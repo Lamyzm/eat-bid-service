@@ -40,13 +40,13 @@ export function DismissNewCustomer({
     const closeOnEscape = (event: KeyboardEvent<HTMLButtonElement>) => {
       if (event.key === 'Escape' && !dismiss.isPending) ask(false);
     };
-    // 그대로 두기를 위에 둔다 — 처음 단추와 같은 자리에 빼기 확인이 오면 두 번 누름 한 번으로 빠진다.
+    // 처음 단추는 가운데에 있다. 두 단추가 양쪽으로 갈라져 두 번 누름의 둘째 누름이 빼기 확인에 닿지 않는다.
     return (
-      <span role='group' aria-label={customerName} className='flex flex-col items-center gap-2'>
+      <span role='group' aria-label={customerName} className='grid w-full grid-cols-2 gap-10'>
         <Button
           ref={keepRef}
           size='sm'
-          variant='ghost'
+          variant='outline'
           disabled={dismiss.isPending}
           onClick={() => ask(false)}
           onKeyDown={closeOnEscape}
@@ -72,7 +72,7 @@ export function DismissNewCustomer({
       ref={startRef}
       variant='ghost'
       size='sm'
-      className='text-ink-2'
+      className='text-ink-2 underline underline-offset-4'
       aria-label={`${customerName} 새 고객에서 빼기`}
       onClick={() => ask(true)}
     >

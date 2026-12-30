@@ -7,6 +7,8 @@ import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 
 /** code value id → 지역 이름이다. 모르면 null이다. */
 export type AreaNameOf = (codeValueId: string) => string | null;
+/** 등록한 사업장 id → 상호다. 이미 뺐거나 상호를 모르는 사업장이면 null이다. */
+export type BusinessLabelOf = (registeredBusinessId: string) => string | null;
 
 const REVOKER_TEXT = { customer: '고객', operator: '운영자', unknown: '–' } as const;
 
@@ -43,12 +45,15 @@ function areasText(ids: readonly string[], nameOf: AreaNameOf): string {
 
 export function changeDetailText(
   change: OperatorCustomerChange,
-  nameOf: AreaNameOf
+  nameOf: AreaNameOf,
+  labelOf: BusinessLabelOf
 ): string | null {
   if (change.kind === 'new-customer-dismissed') return null;
+  const label = labelOf(change.registeredBusinessId);
   const number = businessNumberText(change.businessNumber);
-  if (change.kind !== 'area-changed') return number;
-  const parts = [number];
+  const business = label === null ? number : `${label} ${number}`;
+  if (change.kind !== 'area-changed') return business;
+  const parts = [business];
   if (change.addedCodeValueIds.length > 0) {
     parts.push(`추가: ${areasText(change.addedCodeValueIds, nameOf)}`);
   }

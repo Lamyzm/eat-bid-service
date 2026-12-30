@@ -76,6 +76,9 @@ function setup(api: Sql, clock: Clock) {
 
 const listing = { state: "all", changed: "all", sort: "number", page: 1 } as const;
 
+const sameNumberIds = (business: { readonly sameNumberCustomers: readonly { readonly workspaceId: bigint }[] }) =>
+  business.sameNumberCustomers.map((other) => other.workspaceId);
+
 describe("운영자 고객 조회", () => {
   test("검색·상태 칩·정렬·이름 규칙·사업장 상태를 서버에서 정한다", async () => {
     await withAccountDatabase(async ({ api }) => {
@@ -97,7 +100,7 @@ describe("운영자 고객 조회", () => {
 
       const all = await run(browse.list(listing));
       expect(all.total).toBe(3);
-      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0 });
+      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0, unobserved: 2 });
       expect(all.items.map((item) => [item.workspaceId, item.pass.state, item.isNew])).toEqual([
         [household, "active", false],
         [ending, "ending", false],
@@ -129,6 +132,8 @@ describe("운영자 고객 조회", () => {
       expect(endingOnly.items.map((item) => item.workspaceId)).toEqual([ending]);
       expect(endingOnly.counts.all).toBe(3);
       expect((await run(browse.list({ ...listing, state: "no-value" }))).items.map((item) => item.workspaceId)).toEqual([ending]);
+      // 투찰 기록을 못 찾은 사업장은 이용권이 없는 새 고객에게도 있다.
+      expect((await run(browse.list({ ...listing, state: "unobserved" }))).items.map((item) => item.workspaceId)).toEqual([ending, fresh]);
 
       // 만료일 가까운 순: 새 고객 → 끝이 가까운 고객 → 먼 고객.
       expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
@@ -148,7 +153,7 @@ describe("운영자 고객 조회", () => {
       // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고 상태는 값 상태 그대로다, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
       const freshView = await run(browse.get(fresh));
       expect(freshView.members.map((member) => member.email)).toEqual(["user-b@example.com"]);
-      expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["unobserved", [ending]]]);
+      expect(freshView.businesses.map((business) => [business.status, sameNumberIds(business)])).toEqual([["unobserved", [ending]]]);
       const householdView = await run(browse.get(household));
       // 지정이 없으면 대표 사업장의 업체가 학습 업체다(ADR 0089 결정 4).
       expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["learned", "linked"]]);
@@ -161,7 +166,7 @@ describe("운영자 고객 조회", () => {
       expect(wrong).toContain("Operator customer was not found");
       const afterRevoke = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }));
       expect(afterRevoke.businesses).toEqual([]);
-      expect((await run(browse.get(ending))).businesses.map((business) => business.sameNumberWorkspaceIds)).toEqual([[]]);
+      expect((await run(browse.get(ending))).businesses.map(sameNumberIds)).toEqual([[]]);
       const again = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }))
         .then(() => null, (error: unknown) => String(error));
       expect(again).toContain("Operator customer was not found");
@@ -220,8 +225,8 @@ describe("운영자 고객 조회", () => {
       }
       const [first] = (await run(browse.list(listing))).items;
       expect(first!.workspaceId).toBe(workspaceId);
-      expect(first!.businesses[0]!.sameNumberWorkspaceIds).toHaveLength(maxSameNumberCustomers);
-      expect((await run(browse.get(workspaceId))).businesses[0]!.sameNumberWorkspaceIds).toHaveLength(maxSameNumberCustomers);
+      expect(first!.businesses[0]!.sameNumberCustomers).toHaveLength(maxSameNumberCustomers);
+      expect((await run(browse.get(workspaceId))).businesses[0]!.sameNumberCustomers).toHaveLength(maxSameNumberCustomers);
     });
   }, 180_000);
 
@@ -246,12 +251,21 @@ describe("운영자 고객 조회", () => {
       const all = await run(browse.list(listing));
       expect(all.items.map((item) => [item.workspaceId, item.businessCount, item.businessSlots])).toEqual([[over, 2, 1], [full, 1, 1], [undecided, 2, null]]);
       // 목록 줄의 사업장은 등록 차례이고, 같은 번호인 다른 고객과 명단에서 못 찾은 사업장이 함께 보인다.
-      expect(all.items.map((item) => item.businesses.map((business) => [business.businessNumber, business.supplier.kind, business.sameNumberWorkspaceIds]))).toEqual([
+      expect(all.items.map((item) => item.businesses.map((business) => [business.businessNumber, business.supplier.kind, sameNumberIds(business)]))).toEqual([
         [[observedBusinessNumber, "linked", [full, undecided]], [unobservedBusinessNumber, "unobserved", [undecided]]],
         [[observedBusinessNumber, "linked", [over, undecided]]],
         [[observedBusinessNumber, "linked", [over, full]], [unobservedBusinessNumber, "unobserved", [over]]],
       ]);
       expect(all.counts).toMatchObject({ all: 3, over: 1 });
+
+      // 같은 번호 고객의 이름은 그 고객 자신의 이름과 같다: 운영자 이름이 먼저이고, 없으면 상호, 상호도 없으면 이름 없음이다.
+      await run(browse.rename(full, "홍길동"));
+      const named = await run(browse.list(listing));
+      const nameOf = new Map(named.items.map((item) => [item.workspaceId, item.name]));
+      expect(nameOf.get(full)).toEqual({ kind: "operator", text: "홍길동" });
+      for (const shown of [named.items[0]!.businesses, (await run(browse.get(over))).businesses]) {
+        expect(shown[0]!.sameNumberCustomers).toEqual([full, undecided].map((workspaceId) => ({ workspaceId, name: nameOf.get(workspaceId)! })));
+      }
       const overOnly = await run(browse.list({ ...listing, state: "over" }));
       expect([overOnly.total, overOnly.items.map((item) => item.workspaceId)]).toEqual([1, [over]]);
     });

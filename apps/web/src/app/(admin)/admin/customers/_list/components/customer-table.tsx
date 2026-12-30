@@ -63,7 +63,6 @@ export function CustomerTable({ view, sort, onSort }: CustomerTableProps) {
               <BusinessGrid
                 id={panelIdOf(row.original)}
                 businesses={row.original.businesses ?? []}
-                nameOfWorkspace={view.nameOfWorkspace}
                 customerName={view.nameOf(row.original)}
               />
             </div>

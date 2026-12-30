@@ -12,6 +12,7 @@ mock.module('@/api/operator', () => ({
   ...real,
   terminateAccountPass: async (_workspaceId: string, command: unknown) => {
     sent.push(command);
+    if (outcome === null) throw new Error('저장 실패');
     return outcome;
   }
 }));
@@ -30,14 +31,14 @@ beforeEach(() => {
   outcome = { kind: 'saved' };
 });
 
-async function openDialog(valueBusinesses = 3) {
+async function openDialog(businessCount = 3) {
   const user = userEvent.setup();
   const screen = render(
     <QueryClientProvider client={new QueryClient()}>
       <TerminateDialog
         workspaceId='42'
         name='해들푸드'
-        valueBusinesses={valueBusinesses}
+        businessCount={businessCount}
         headingId='customer-title'
         today={today}
       />
@@ -119,6 +120,20 @@ describe('계정 끄기 창', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  test('저장하지 못하면 창을 닫지 않고 창 안에서 말한다', async () => {
+    outcome = null;
+    const { user, screen, confirm } = await openDialog();
+
+    await user.click(screen.getByRole('radio', { name: '환불' }));
+    await user.type(confirm, '42');
+    await user.click(submitButton(screen));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('계정을 끄지 못했어요. 다시 눌러 주세요.');
+    expect(screen.getByRole('dialog').contains(alert)).toBe(true);
+    expect(submitButton(screen).disabled).toBe(false);
+  });
+
   test('값이 끊기는 사업장 수를 보이고, 날을 고르면 그다음 날부터라고 말한다', async () => {
     const { user, screen } = await openDialog();
     expect(screen.getByText('3곳에서 0곳으로')).toBeTruthy();
@@ -129,7 +144,7 @@ describe('계정 끄기 창', () => {
     expect(screen.getByText('12-21부터 값을 받는 사업장')).toBeTruthy();
   });
 
-  test('값을 받는 사업장이 없으면 그 줄을 두지 않는다', async () => {
+  test('등록한 사업장이 없으면 값을 받는 사업장 줄을 두지 않는다', async () => {
     const { screen } = await openDialog(0);
 
     expect(screen.queryByText('값을 받는 사업장')).toBeNull();

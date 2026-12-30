@@ -5,7 +5,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function CustomerScreenSkeleton() {
   return (
     <PageFrame
-      width='flow'
+      width='panels'
       labelledBy='customer-title-loading'
       slot='admin-customer'
       className='gap-5 pt-5 lg:pt-6'

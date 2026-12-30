@@ -34,7 +34,7 @@ export function CustomerScreen({ customer, board, contact, slots }: CustomerScre
   const payerName = lastPayerNameOf(board.passes);
   return (
     <PageFrame
-      width='flow'
+      width='panels'
       labelledBy={CUSTOMER_HEADING_ID}
       slot='admin-customer'
       className='gap-5 pt-5 lg:pt-6'

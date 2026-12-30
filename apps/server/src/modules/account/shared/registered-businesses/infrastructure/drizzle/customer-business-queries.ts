@@ -10,7 +10,7 @@ import { maxSameNumberCustomers } from "@eatbid/contracts";
 
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { BUSINESS_NUMBER_SCHEME } from "../../../../../../platform/database/supplier-party-of-number";
-import type { OperatorCustomerBusinessRow, OperatorCustomerListBusinessRow } from "../../../../application/operator-customer-reader";
+import type { OperatorCustomerBusinessRow, OperatorCustomerListBusinessRow, OperatorSameNumberCustomerRow } from "../../../../application/operator-customer-reader";
 import { UTC_INSTANT_FORMAT, at, count, identifier, instantOf, rows, textArray, type AccountDatabase, type Count } from "../../../../infrastructure/drizzle/account-sql";
 
 /**
@@ -98,7 +98,50 @@ const listBusinessColumns: SQL = sql`
      limit ${maxSameNumberCustomers}
   ) as same_number_workspace_ids`;
 
-function listBusiness(row: ListBusinessRowShape): OperatorCustomerListBusinessRow {
+function sameNumberIdsOf(row: ListBusinessRowShape): readonly bigint[] {
+  return textArray(
+    Array.isArray(row.same_number_workspace_ids)
+      ? row.same_number_workspace_ids.map(String)
+      : String(row.same_number_workspace_ids),
+  ).map((id) => identifier(id));
+}
+
+/** 읽은 사업장 줄이 가리키는 같은 번호 고객들의 이름 재료다. 같은 번호가 없으면 묻지 않는다. */
+async function sameNumberCustomersOf(
+  database: AccountDatabase,
+  found: readonly ListBusinessRowShape[],
+): Promise<ReadonlyMap<bigint, OperatorSameNumberCustomerRow>> {
+  const ids = [...new Set(found.flatMap(sameNumberIdsOf))];
+  if (ids.length === 0) return new Map();
+  const asked = sql`any(${bigintArrayLiteral(ids)}::bigint[])`;
+  const named = rows<{ workspace_id: string | bigint; operator_name: string | null; representative_label: string | null; business_count: Count }>(
+    await database.execute(sql`
+      with ${businessCte}
+      select workspace.workspace_id, workspace.operator_name, summary.representative_label,
+             coalesce(summary.business_count, 0) as business_count
+        from app.workspace workspace
+        left join (
+          select workspace_id, count(*) as business_count,
+                 max(supplier_label) filter (where position = 1) as representative_label
+            from labeled
+           where workspace_id = ${asked}
+           group by workspace_id
+        ) summary on summary.workspace_id = workspace.workspace_id
+       where workspace.workspace_id = ${asked}
+    `),
+  );
+  return new Map(named.map((row) => [identifier(row.workspace_id), {
+    workspaceId: identifier(row.workspace_id),
+    operatorName: row.operator_name,
+    representativeLabel: row.representative_label,
+    businessCount: count(row.business_count),
+  }]));
+}
+
+function listBusiness(
+  row: ListBusinessRowShape,
+  customers: ReadonlyMap<bigint, OperatorSameNumberCustomerRow>,
+): OperatorCustomerListBusinessRow {
   const supplier: OperatorCustomerBusinessRow["supplier"] = count(row.supplier_party_count) > 1
     ? { kind: "conflict" }
     : row.supplier_party_id === null
@@ -112,11 +155,7 @@ function listBusiness(row: ListBusinessRowShape): OperatorCustomerListBusinessRo
     // "이 사업장이 학습 값을 받는 업체로 이어졌나"다. 계정이 등록한 사업장은 모두 자기 업체의 학습 값을 받으므로(#827) 업체로 하나만 이어지면
     // 참이다 — 값 판정(`decide-learned-pick.ts`의 `firmsOf`)과 같은 규칙이다. 옛 스위치 표와 값 받는 업체 지정은 보지 않는다.
     learned: supplier.kind === "linked",
-    sameNumberWorkspaceIds: textArray(
-      Array.isArray(row.same_number_workspace_ids)
-        ? row.same_number_workspace_ids.map(String)
-        : String(row.same_number_workspace_ids),
-    ).map((id) => identifier(id)),
+    sameNumberCustomers: sameNumberIdsOf(row).flatMap((id) => customers.get(id) ?? []),
   };
 }
 
@@ -141,7 +180,8 @@ export async function businessesOf(
      where labeled.workspace_id = ${workspaceId}
      order by labeled.position
   `));
-  return found.map((row) => ({ ...listBusiness(row), monthBidCount: count(row.bid_count) }));
+  const customers = await sameNumberCustomersOf(database, found);
+  return found.map((row) => ({ ...listBusiness(row, customers), monthBidCount: count(row.bid_count) }));
 }
 
 /** 목록 한 쪽 고객의 사업장이다. 고객마다 등록 차례이고, 사업장이 없는 고객은 없다. 쪽 줄에만 읽는다. */
@@ -157,12 +197,13 @@ export async function businessesOfPage(
      where labeled.workspace_id = any(${bigintArrayLiteral(workspaceIds)}::bigint[])
      order by labeled.workspace_id, labeled.position
   `));
+  const customers = await sameNumberCustomersOf(database, found);
   const byWorkspace = new Map<bigint, OperatorCustomerListBusinessRow[]>();
   for (const row of found) {
     const workspaceId = identifier(row.workspace_id);
     const businesses = byWorkspace.get(workspaceId);
-    if (businesses === undefined) byWorkspace.set(workspaceId, [listBusiness(row)]);
-    else businesses.push(listBusiness(row));
+    if (businesses === undefined) byWorkspace.set(workspaceId, [listBusiness(row, customers)]);
+    else businesses.push(listBusiness(row, customers));
   }
   return byWorkspace;
 }

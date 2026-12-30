@@ -43,8 +43,9 @@ export function ExpiryCell({
   readonly now: Temporal.Instant;
   readonly today: Temporal.PlainDate;
 }) {
-  const extend = usePassCommand((command: PassFormCommand) =>
-    extendAccountPass(target.workspaceId, command)
+  const extend = usePassCommand(
+    (command: PassFormCommand) => extendAccountPass(target.workspaceId, command),
+    { quiet: true }
   );
   const action = extendActionOf(target, today);
   const daysLeft = daysLeftOf(endsAt, today);

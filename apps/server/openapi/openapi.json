@@ -22755,6 +22755,13 @@
           "registeredBusinessId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
+          "sameNumberCustomers": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSameNumberCustomer"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "sameNumberWorkspaceIds": {
             "items": {
               "$ref": "#/components/schemas/PositiveBigintText"
@@ -23059,9 +23066,9 @@
           "registeredBusinessId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
-          "sameNumberWorkspaceIds": {
+          "sameNumberCustomers": {
             "items": {
-              "$ref": "#/components/schemas/PositiveBigintText"
+              "$ref": "#/components/schemas/OperatorSameNumberCustomer"
             },
             "maxItems": 50,
             "type": "array"
@@ -23075,8 +23082,8 @@
           "businessNumber",
           "registeredAt",
           "label",
-          "sameNumberWorkspaceIds",
-          "status"
+          "status",
+          "sameNumberCustomers"
         ],
         "type": "object"
       },
@@ -23102,6 +23109,13 @@
             "$ref": "#/components/schemas/NonNegativeCount"
           },
           "over": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
+          "unobserved": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/NonNegativeCount"
@@ -23399,7 +23413,8 @@
           "ending",
           "expired",
           "no-value",
-          "over"
+          "over",
+          "unobserved"
         ],
         "type": "string"
       },
@@ -24435,6 +24450,22 @@
           "writtenByPrincipalId",
           "retractedAt",
           "retractedByPrincipalId"
+        ],
+        "type": "object"
+      },
+      "OperatorSameNumberCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/OperatorCustomerName"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
         ],
         "type": "object"
       },
@@ -41256,6 +41287,16 @@
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "same-number-customers"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -41268,6 +41309,16 @@
               }
             },
             "description": "고객 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로 또는 query 형식 오류"
           },
           "401": {
             "content": {

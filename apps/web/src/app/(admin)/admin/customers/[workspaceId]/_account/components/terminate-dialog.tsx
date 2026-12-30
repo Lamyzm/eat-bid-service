@@ -36,8 +36,8 @@ const REASONS = (Object.keys(TERMINATION_REASON_TEXT) as AccountPassTerminationR
 interface TerminateDialogProps {
   readonly workspaceId: string;
   readonly name: string;
-  /** 지금 값을 받는 사업장 수다. */
-  readonly valueBusinesses: number;
+  /** 등록한 사업장 수다. 켜진 계정에서는 모두 값을 받으므로(ADR 0118) 계정을 끄면 이만큼 끊긴다. */
+  readonly businessCount: number;
   /** 계정을 끄면 이 단추가 사라진다. 초점을 보낼 화면 제목이다. */
   readonly headingId: string;
   readonly today: Temporal.PlainDate;
@@ -47,7 +47,7 @@ interface TerminateDialogProps {
 export function TerminateDialog({
   workspaceId,
   name,
-  valueBusinesses,
+  businessCount,
   headingId,
   today,
   className
@@ -70,7 +70,9 @@ export function TerminateDialog({
     form.reset();
   }
 
-  const rejected = rejectedTextOf(command.data, today);
+  const failure = command.isError
+    ? '계정을 끄지 못했어요. 다시 눌러 주세요.'
+    : rejectedTextOf(command.data, today);
 
   return (
     // 달력을 펴면 창이 화면보다 길어진다. 긴 내용 꼴이라 머리·바닥은 제자리에 두고 본문만 스크롤해 단추가 늘 보인다(#900).
@@ -129,8 +131,8 @@ export function TerminateDialog({
                         initialMonth={today.toPlainYearMonth()}
                       />
                     ) : null}
-                    {valueBusinesses === 0 ? null : (
-                      <LostValues point={point} count={valueBusinesses} today={today} />
+                    {businessCount === 0 ? null : (
+                      <LostValues point={point} count={businessCount} today={today} />
                     )}
                   </div>
                 );
@@ -185,9 +187,9 @@ export function TerminateDialog({
           </AppDialogBody>
           <AppDialogFooter
             message={
-              rejected === null ? null : (
+              failure === null ? null : (
                 <p role='alert' className='text-label font-semibold text-danger'>
-                  {rejected}
+                  {failure}
                 </p>
               )
             }

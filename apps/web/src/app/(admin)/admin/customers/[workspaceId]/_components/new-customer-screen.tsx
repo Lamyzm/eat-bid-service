@@ -23,7 +23,7 @@ export function NewCustomerScreen({ customer, board, contact, slots }: CustomerS
   const name = customerNameText(customer.name, createdAt, today);
   return (
     <PageFrame
-      width='flow'
+      width='panels'
       labelledBy={CUSTOMER_HEADING_ID}
       slot='admin-customer'
       className='gap-5 pt-5 lg:pt-6'

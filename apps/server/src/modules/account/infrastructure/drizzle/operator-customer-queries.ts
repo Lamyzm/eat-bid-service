@@ -48,6 +48,7 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
            count(*) filter (where shared) as same_number_count,
            -- 같은 번호는 값을 막지 않는다(#473). 값이 안 나가는 사업장은 업체를 못 찾았거나 업체가 둘인 곳뿐이다.
            count(*) filter (where supplier_party_id is null or supplier_party_count > 1) as blocked_count,
+           count(*) filter (where supplier_party_id is null) as unobserved_count,
            max(supplier_label) filter (where position = 1) as representative_label
       from labeled
      group by workspace_id
@@ -70,6 +71,7 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
            ${decidedBusinessSlots(sql`workspace.workspace_id`)} as business_slots,
            coalesce(summary.same_number_count, 0) as same_number_count,
            coalesce(summary.blocked_count, 0) as blocked_count,
+           coalesce(summary.unobserved_count, 0) as unobserved_count,
            summary.representative_label,
            pass_end.ends_at,
            case
@@ -170,6 +172,8 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
       return sql`scoped.no_value`;
     case "over":
       return sql`scoped.over_slots`;
+    case "unobserved":
+      return sql`scoped.unobserved_count > 0`;
   }
 }
 
@@ -228,7 +232,8 @@ export async function findCustomerPage(
            count(*) filter (where pass_state = 'ending') as "ending",
            count(*) filter (where pass_state = 'expired') as "expired",
            count(*) filter (where no_value) as "noValue",
-           count(*) filter (where over_slots) as "over"
+           count(*) filter (where over_slots) as "over",
+           count(*) filter (where unobserved_count > 0) as "unobserved"
       from scoped
   `))[0];
   const counts: OperatorCustomerStateCountsRecord = {
@@ -239,6 +244,7 @@ export async function findCustomerPage(
     expired: count(counted?.expired),
     noValue: count(counted?.noValue),
     over: count(counted?.over),
+    unobserved: count(counted?.unobserved),
   };
   const ids = page.map((row) => identifier(row.workspace_id));
   const bids = await monthBidCounts(database, ids, filter.monthStart, filter.monthEnd);
@@ -274,6 +280,7 @@ function stateTotal(counts: OperatorCustomerStateCountsRecord, filter: OperatorC
     case "expired": return counts.expired;
     case "no-value": return counts.noValue;
     case "over": return counts.over;
+    case "unobserved": return counts.unobserved;
   }
 }
 

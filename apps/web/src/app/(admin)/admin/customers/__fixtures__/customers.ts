@@ -46,7 +46,7 @@ export function listBusiness(
     businessNumber: '1112233330',
     registeredAt: '2026-10-01T01:00:00Z',
     label: '해들푸드',
-    sameNumberWorkspaceIds: [],
+    sameNumberCustomers: [],
     status: 'learned',
     ...change
   };

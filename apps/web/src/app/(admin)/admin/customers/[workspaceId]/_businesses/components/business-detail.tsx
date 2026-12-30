@@ -11,7 +11,9 @@ import type { ReactNode } from 'react';
 import type { OperatorCustomerBusiness } from '@/api/operator';
 import { businessNumberText, dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
+import { sameNumberNamesOf } from '@/app/(admin)/admin/customers/_utils/present-business';
 import { buildCustomerRoute, buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
+import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 
 import { BusinessAreaLine } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-line';
@@ -24,21 +26,29 @@ interface BusinessDetailProps {
   /** 사업장을 빼면 이 자리가 사라진다. 초점을 보낼 사업장 제목이다. */
   readonly headingId: string;
   readonly today: Temporal.PlainDate;
-  /** 등록일 위에 더할 줄(`DetailRow`)이다. 표의 펼친 줄은 표에 이미 있는 값을 되풀이하지 않는다. */
+  /** 등록일 위에 더할 줄(`DetailRow`)이다. */
   readonly children?: ReactNode;
 }
 
 export function DetailRow({
   label,
+  className,
   children
 }: {
   readonly label: string;
+  /** 어느 폭에서 보일지만 정한다. */
+  readonly className?: string;
   readonly children: ReactNode;
 }) {
   return (
     <>
-      <dt>{label}</dt>
-      <dd className='flex flex-wrap justify-end gap-x-2 font-bold text-ink-1 tabular-nums'>
+      <dt className={className}>{label}</dt>
+      <dd
+        className={cn(
+          'flex flex-wrap justify-end gap-x-2 font-bold text-ink-1 tabular-nums',
+          className
+        )}
+      >
         {children}
       </dd>
     </>
@@ -52,7 +62,8 @@ export function BusinessDetail({
   today,
   children
 }: BusinessDetailProps) {
-  const { registeredBusinessId, sameNumberWorkspaceIds } = business;
+  const { registeredBusinessId } = business;
+  const sameNumber = sameNumberNamesOf(business);
   const name = business.label ?? businessNumberText(business.businessNumber);
   return (
     <div className='@container text-body'>
@@ -63,15 +74,15 @@ export function BusinessDetail({
             <DetailRow label='등록일'>
               {dateText(kstDateOfText(business.registeredAt), today)}
             </DetailRow>
-            {sameNumberWorkspaceIds.length === 0 ? null : (
+            {sameNumber.length === 0 ? null : (
               <DetailRow label='같은 사업자번호'>
-                {sameNumberWorkspaceIds.map((other) => (
+                {sameNumber.map((other) => (
                   <Link
-                    key={other}
-                    href={buildCustomerRoute(other)}
+                    key={other.workspaceId}
+                    href={buildCustomerRoute(other.workspaceId)}
                     className='text-brand-strong hover:underline'
                   >
-                    고객 {other}
+                    {other.text}
                   </Link>
                 ))}
               </DetailRow>

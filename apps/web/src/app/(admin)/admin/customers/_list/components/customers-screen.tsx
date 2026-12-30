@@ -25,6 +25,7 @@ import { TablePagination } from '@/shared/ui/table-pagination';
 
 import { useCustomerList } from '../hooks/use-customer-list';
 import { usePinnedRows } from '../hooks/use-pinned-rows';
+import { useSelectedCustomers } from '../hooks/use-selected-customers';
 import { noteMatchHead, noteSnippet } from '../utils/note-match';
 import { extendedSummary } from '../utils/pinned-rows';
 import { isSelectable } from '../utils/present-row';
@@ -94,39 +95,31 @@ function CustomerBoard({
   readonly q: string;
   readonly setQ: (q: string) => void;
 }) {
-  const [selected, setSelected] = useState<ReadonlyMap<string, OperatorCustomerSummary>>(new Map());
   const [openId, setOpenId] = useState<string | null>(null);
   const [leftBulk, setLeftBulk] = useState(false);
-  const { rows, pin } = usePinnedRows(JSON.stringify([current, list.q]), response.items);
+  const viewKey = JSON.stringify([current, list.q]);
+  const { rows, pin } = usePinnedRows(viewKey, response.items);
+  const { selected, select, clear } = useSelectedCustomers(viewKey);
 
   // 화면의 오늘과 미리보기의 지금은 서버가 답한 시각이다. 컴포넌트 안에서 시계를 읽지 않는다.
   const now = Temporal.Instant.from(response.asOf);
   const today = kstDateOf(now);
   const nameOf = (customer: OperatorCustomerSummary) =>
     customerNameText(customer.name, customer.createdAt, today);
-  const names = new Map(rows.map((customer) => [customer.workspaceId, nameOf(customer)]));
 
   const goPage = (next: number) => void setSearch({ page: next === 1 ? null : next });
   // 정렬 고르기와 표 머리글이 같은 주소 값을 바꾼다. 정렬이 바뀌면 첫 쪽부터 본다.
   const sortBy = (sort: CustomerSearch['sort']) =>
     void setSearch({ sort: sort === 'ends' ? null : sort, page: null });
-  const select = (customers: readonly OperatorCustomerSummary[], checked: boolean) => {
+  const pick = (customers: readonly OperatorCustomerSummary[], checked: boolean) => {
     // 일괄 연장 줄의 단추로 닫았을 때만 찾기 칸이 초점을 받는다. 고르기 칸을 풀어 줄이 닫히면 초점은 누른 칸에 남는다.
     setLeftBulk(false);
-    setSelected((previous) => {
-      const next = new Map(previous);
-      for (const customer of customers) {
-        if (checked) next.set(customer.workspaceId, customer);
-        else next.delete(customer.workspaceId);
-      }
-      return next;
-    });
+    select(customers, checked);
   };
 
   const view: CustomerRowView = {
     items: rows,
     nameOf,
-    nameOfWorkspace: (workspaceId) => names.get(workspaceId) ?? null,
     matchOf: (customer) => {
       const note = list.noteMatches.get(customer.workspaceId);
       return note === undefined
@@ -135,11 +128,11 @@ function CustomerBoard({
     },
     selected: new Set(selected.keys()),
     onSelect: (workspaceId, checked) =>
-      select(
+      pick(
         rows.filter((customer) => customer.workspaceId === workspaceId),
         checked
       ),
-    onSelectPage: (checked) => select(rows.filter(isSelectable), checked),
+    onSelectPage: (checked) => pick(rows.filter(isSelectable), checked),
     openId,
     onToggle: (workspaceId) => setOpenId(openId === workspaceId ? null : workspaceId),
     onExtended: (customer, accountPass) =>
@@ -183,7 +176,7 @@ function CustomerBoard({
               onExtended={(ids) => pin(ids.map((workspaceId) => ({ workspaceId, held: null })))}
               onClose={() => {
                 setLeftBulk(true);
-                setSelected(new Map());
+                clear();
               }}
             />
           </div>

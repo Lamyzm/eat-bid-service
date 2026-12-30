@@ -85,6 +85,7 @@ export type {
   OperatorCustomerChange,
   OperatorCustomerChangedFilter,
   OperatorCustomerChangesV1Response,
+  OperatorSameNumberCustomer,
   OperatorCustomerListBusiness,
   OperatorCustomerListV1Response,
   OperatorCustomerName,

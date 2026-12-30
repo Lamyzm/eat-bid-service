@@ -1,6 +1,6 @@
 /**
- * @module 책임: 일괄 연장이 끝난 뒤 도구 줄 자리에 몇 곳을 연장했는지 남기고, 연장하지 못한 고객만 까닭과 함께 아래에 적는다(admin-area §7.2).
- * 연장한 고객은 목록의 자기 줄이 새 만료일로 말한다.
+ * @module 책임: 일괄 연장이 끝난 뒤 도구 줄 자리에 몇 곳을 연장했는지와 그 고객들의 이름을 남기고, 연장하지 못한 고객은 까닭과 함께 아래에
+ * 적는다(admin-area §7.2). 새 만료일은 목록의 자기 줄이 말한다.
  */
 'use client';
 
@@ -41,11 +41,12 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
   const told = useRef<HTMLHeadingElement>(null);
   useEffect(() => told.current?.focus(), []);
   const names = new Map(customers.map((customer) => [customer.workspaceId, nameOf(customer)]));
+  const nameById = (workspaceId: string) => names.get(workspaceId) ?? `고객 ${workspaceId}`;
   const failures = result.items.flatMap((item) => {
     const reason = failureText(item, today);
     return reason === null ? [] : [{ workspaceId: item.workspaceId, reason }];
   });
-  const done = result.items.length - failures.length;
+  const extended = result.items.filter((item) => failureText(item, today) === null);
   return (
     <section aria-labelledby='bulk-result-title' data-slot='bulk-result' className='grid gap-2'>
       <div className='flex min-h-11 items-center gap-3'>
@@ -53,16 +54,21 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
           id='bulk-result-title'
           ref={told}
           tabIndex={-1}
-          className='rounded-chip text-control font-bold'
+          className='shrink-0 rounded-chip text-control font-bold'
         >
-          {done > 0 ? `${done}곳 연장했어요` : '연장하지 못했어요'}
+          {extended.length > 0 ? `${extended.length}곳 연장했어요` : '연장하지 못했어요'}
         </h2>
-        {failures.length > 0 && done > 0 ? (
-          <span className='text-label font-semibold text-danger'>
+        {extended.length === 0 ? null : (
+          <p className='line-clamp-2 min-w-0 text-table leading-snug break-keep text-ink-2'>
+            {extended.map((item) => nameById(item.workspaceId)).join(', ')}
+          </p>
+        )}
+        {failures.length > 0 && extended.length > 0 ? (
+          <span className='shrink-0 text-label font-semibold text-danger'>
             {failures.length}곳은 연장하지 못했어요
           </span>
         ) : null}
-        <Button type='button' variant='outline' className='ms-auto h-11' onClick={onClose}>
+        <Button type='button' variant='outline' className='ms-auto h-11 shrink-0' onClick={onClose}>
           닫기
         </Button>
       </div>
@@ -74,7 +80,7 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
                 href={buildCustomerRoute(failure.workspaceId)}
                 className='font-bold text-ink-1 underline-offset-4 hover:underline'
               >
-                {names.get(failure.workspaceId) ?? `고객 ${failure.workspaceId}`}
+                {nameById(failure.workspaceId)}
               </Link>
               <span className='text-ink-2'>{failure.reason}</span>
             </li>

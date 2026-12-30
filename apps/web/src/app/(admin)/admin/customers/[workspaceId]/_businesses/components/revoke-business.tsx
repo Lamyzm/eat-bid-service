@@ -35,7 +35,7 @@ export function RevokeBusiness({
         ref={startRef}
         size='sm'
         variant='ghost'
-        className='justify-self-center text-ink-2'
+        className='justify-self-center text-ink-2 underline underline-offset-4'
         aria-label={`사업장 빼기, ${businessLabel}`}
         onClick={() => ask(true)}
       >

@@ -1,14 +1,10 @@
 /**
- * @module 책임: 고객 한 명 화면의 하늘색 띠가 말하는 계정 상태(이용 중·만료와 그 아래 날짜)와 계정을 끌 때 값이 끊기는 사업장 수,
- * 다음 연장에 이을 입금자, 저장할 수 있는 칸 수를 정한다.
+ * @module 책임: 고객 한 명 화면의 하늘색 띠가 말하는 계정 상태(이용 중·만료와 그 아래 날짜)와 다음 연장에 이을 입금자, 저장할 수 있는 칸 수를
+ * 정한다.
  */
 import { Temporal } from '@eatbid/domain';
 
-import type {
-  AccountPass,
-  OperatorCustomerBusiness,
-  OperatorCustomerPassSummary
-} from '@/api/operator';
+import type { AccountPass, OperatorCustomerPassSummary } from '@/api/operator';
 import { dateText, momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 import { expiryText } from '@/app/(admin)/admin/customers/_utils/present-customer';
@@ -79,9 +75,4 @@ export function lastPayerNameOf(passes: readonly AccountPass[]): string | null {
 /** 비운 칸과 지금 그대로인 수는 저장하지 않는다. */
 export function canSaveSlots(next: number | null, current: number | null): next is number {
   return next !== null && next !== current;
-}
-
-/** 지금 값을 받는 사업장 수다. 계정을 끄면 이만큼의 사업장에서 값이 끊긴다. */
-export function valueBusinessCount(businesses: readonly OperatorCustomerBusiness[]): number {
-  return businesses.filter(({ status }) => status === 'learned' || status === 'formula').length;
 }

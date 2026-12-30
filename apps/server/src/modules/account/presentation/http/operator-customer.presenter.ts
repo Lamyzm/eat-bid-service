@@ -49,7 +49,7 @@ function listBusiness(business: OperatorCustomerListBusinessView): OperatorCusto
     businessNumber: business.businessNumber,
     registeredAt: instantText(business.registeredAt),
     label: business.supplier.kind === "linked" ? business.supplier.label : null,
-    sameNumberWorkspaceIds: business.sameNumberWorkspaceIds.map((id) => bigintText(id)),
+    sameNumberCustomers: business.sameNumberCustomers.map((other) => ({ workspaceId: bigintText(other.workspaceId), name: other.name })),
     status: business.status,
   };
 }
@@ -71,32 +71,38 @@ function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCu
   };
 }
 
-/** 칸 수와 사업장 목록은 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
+/** 칸 수·사업장 목록과 새 칩 수는 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
 export function toOperatorCustomerListResponse(view: OperatorCustomerPageView, withSlots: boolean): OperatorCustomerListV1Response {
-  const { over, ...counts } = view.counts;
+  const { over, unobserved, ...counts } = view.counts;
   return {
     items: view.items.map((row) => item(row, withSlots)),
     total: view.total,
     page: view.page,
     pageSize: operatorCustomerPageSize,
-    counts: withSlots ? { ...counts, over } : counts,
+    counts: withSlots ? { ...counts, over, unobserved } : counts,
     asOf: instantText(view.asOf),
   };
 }
 
-export function toOperatorCustomerResponse(view: OperatorCustomerView): OperatorCustomerV1Response {
+/** 같은 번호 고객의 이름은 물은 요청에만 싣는다(`withNames`). 옛 화면은 고객 번호만 안다. */
+export function toOperatorCustomerResponse(view: OperatorCustomerView, withNames = false): OperatorCustomerV1Response {
   return {
     workspaceId: bigintText(view.workspaceId),
     name: view.name,
     operatorName: view.operatorName,
     createdAt: instantText(view.createdAt),
     members: view.members.map((member) => ({ email: member.email, joinedAt: instantText(member.joinedAt) })),
-    businesses: view.businesses.map((business) => ({
-      ...listBusiness(business),
-      supplierPartyId: business.supplier.kind === "linked" ? bigintText(business.supplier.supplierPartyId) : null,
-      learned: business.learned,
-      monthBidCount: business.monthBidCount,
-    })),
+    businesses: view.businesses.map((business) => {
+      const { sameNumberCustomers, ...shown } = listBusiness(business);
+      return {
+        ...shown,
+        sameNumberWorkspaceIds: sameNumberCustomers.map((other) => other.workspaceId),
+        ...(withNames ? { sameNumberCustomers } : {}),
+        supplierPartyId: business.supplier.kind === "linked" ? bigintText(business.supplier.supplierPartyId) : null,
+        learned: business.learned,
+        monthBidCount: business.monthBidCount,
+      };
+    }),
     pass: pass(view.pass),
     asOf: instantText(view.asOf),
   };

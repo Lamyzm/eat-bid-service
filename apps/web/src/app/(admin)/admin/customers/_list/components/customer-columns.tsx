@@ -7,7 +7,7 @@
 import type { Temporal } from '@eatbid/domain';
 import type { ColumnDef } from '@tanstack/react-table';
 import Link from 'next/link';
-import { createContext, use } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 
 import type { OperatorAccountPass, OperatorCustomerSummary } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
@@ -17,15 +17,13 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 
 import type { NoteSnippet } from '../utils/note-match';
 import { isSelectable, rowExpiryOf, rowStateOf, shownName } from '../utils/present-row';
-import { BusinessCells, type NameOfWorkspace } from './business-cells';
+import { BusinessCells } from './business-cells';
 import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
 
 export interface CustomerRowView {
   readonly items: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
-  /** 같은 번호를 등록한 다른 고객의 이름이다. 이 화면이 모르는 고객이면 null이다. */
-  readonly nameOfWorkspace: NameOfWorkspace;
   /** 검색어가 연락 기록 글로만 걸린 줄의 머리(`연락 기록 12-03 · `)와 조각이다. 다른 칸으로 걸렸거나 검색어가 없으면 null이다. */
   readonly matchOf: (customer: OperatorCustomerSummary) => NoteMatchView | null;
   readonly selected: ReadonlySet<string>;
@@ -61,14 +59,26 @@ function SelectPageHead() {
   const { items, selected, onSelectPage } = useRowView();
   const selectable = items.filter(isSelectable);
   const picked = selectable.filter((customer) => selected.has(customer.workspaceId)).length;
+  // 새 고객이나 만료된 고객만 거르면 고를 줄이 없다. 꺼진 칸을 두지 않고 열 이름만 남긴다.
+  if (selectable.length === 0) return <span className='sr-only'>고르기</span>;
   return (
-    <Checkbox
-      aria-label='이 페이지의 고객 모두 고르기'
-      disabled={selectable.length === 0}
-      checked={selectable.length > 0 && picked === selectable.length}
-      indeterminate={picked > 0 && picked < selectable.length}
-      onCheckedChange={(checked) => onSelectPage(checked)}
-    />
+    <CheckArea name='이 페이지의 고객 모두 고르기'>
+      <Checkbox
+        checked={picked === selectable.length}
+        indeterminate={picked > 0 && picked < selectable.length}
+        onCheckedChange={(checked) => onSelectPage(checked)}
+      />
+    </CheckArea>
+  );
+}
+
+/** 고르기 칸의 누르는 자리다. 칸은 20px이지만 줄 높이 안에서 44px을 눌러도 골라진다. */
+function CheckArea({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+  return (
+    <label className='-m-3 flex size-11 cursor-pointer items-center justify-center'>
+      {children}
+      <span className='sr-only'>{name}</span>
+    </label>
   );
 }
 
@@ -76,11 +86,12 @@ function SelectCell({ customer }: CustomerCell) {
   const { nameOf, selected, onSelect } = useRowView();
   if (!isSelectable(customer)) return null;
   return (
-    <Checkbox
-      aria-label={`${nameOf(customer)} 고르기`}
-      checked={selected.has(customer.workspaceId)}
-      onCheckedChange={(checked) => onSelect(customer.workspaceId, checked)}
-    />
+    <CheckArea name={`${nameOf(customer)} 고르기`}>
+      <Checkbox
+        checked={selected.has(customer.workspaceId)}
+        onCheckedChange={(checked) => onSelect(customer.workspaceId, checked)}
+      />
+    </CheckArea>
   );
 }
 
@@ -140,13 +151,12 @@ function ActionCell({ customer }: CustomerCell) {
 }
 
 function BusinessCell({ customer }: CustomerCell) {
-  const { nameOf, nameOfWorkspace, openId, onToggle, matchOf } = useRowView();
+  const { nameOf, openId, onToggle, matchOf } = useRowView();
   const match = matchOf(customer);
   return (
     <>
       <BusinessCells
         businesses={customer.businesses ?? []}
-        nameOfWorkspace={nameOfWorkspace}
         customerName={nameOf(customer)}
         open={openId === customer.workspaceId}
         panelId={panelIdOf(customer)}

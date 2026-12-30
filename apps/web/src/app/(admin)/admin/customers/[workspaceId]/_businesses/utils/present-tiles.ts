@@ -41,7 +41,7 @@ export function businessTilesOf(
     business,
     over: slots !== null && index >= slots,
     flags: [
-      ...businessFlagsOf(business, () => null),
+      ...businessFlagsOf(business),
       ...(areaUnset(business, areas)
         ? [{ kind: 'caution' as const, text: '넣을 지역 정하지 않음' }]
         : [])

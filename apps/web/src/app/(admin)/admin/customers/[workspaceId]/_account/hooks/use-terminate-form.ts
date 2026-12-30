@@ -19,11 +19,13 @@ const EMPTY: TerminationValues = {
 
 export function useTerminateForm(input: {
   readonly workspaceId: string;
-  /** 저장되면 부른다(창 닫기). 거절은 창 안에 글로 남는다. */
+  /** 저장되면 부른다(창 닫기). 거절과 실패는 창 안에 글로 남는다. */
   readonly onSaved: () => void;
 }) {
-  const command = usePassCommand((next: NonNullable<ReturnType<typeof terminationCommandOf>>) =>
-    terminateAccountPass(input.workspaceId, next)
+  const command = usePassCommand(
+    (next: NonNullable<ReturnType<typeof terminationCommandOf>>) =>
+      terminateAccountPass(input.workspaceId, next),
+    { quiet: true }
   );
   const form = useAppForm({
     defaultValues: EMPTY,

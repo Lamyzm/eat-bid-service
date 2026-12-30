@@ -9,7 +9,7 @@ import { Temporal } from "@eatbid/domain";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 import type { AccountRepository } from "../modules/account/application/account-repository";
-import type { OperatorCustomerReader, OperatorCustomerRow } from "../modules/account/application/operator-customer-reader";
+import type { OperatorCustomerDetailRow, OperatorCustomerReader, OperatorCustomerRow } from "../modules/account/application/operator-customer-reader";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
@@ -38,7 +38,7 @@ const accountRepository = {
 /** 부르면 기록만 한다. 고객 4 하나만 있고 사업장·이용권이 없다. 목록은 `rows`를 준 시험에서만 줄이 있다. */
 function countingReader(
   calls: string[],
-  options: { readonly failing?: boolean; readonly rows?: readonly OperatorCustomerRow[] } = {},
+  options: { readonly failing?: boolean; readonly rows?: readonly OperatorCustomerRow[]; readonly businesses?: OperatorCustomerDetailRow["businesses"] } = {},
 ): OperatorCustomerReader {
   const fail = () => {
     if (options.failing === true) throw new Error("db down");
@@ -47,7 +47,7 @@ function countingReader(
     findPage: async (filter) => {
       calls.push(`page:${filter.state}:${filter.sort}:${filter.offset}:${filter.query?.text ?? ""}`);
       fail();
-      return { rows: options.rows ?? [], histories: new Map(), total: options.rows?.length ?? 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0, over: 0 } };
+      return { rows: options.rows ?? [], histories: new Map(), total: options.rows?.length ?? 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0, over: 0, unobserved: 0 } };
     },
     findNoteMatches: async (filter) => {
       calls.push(`notes:${filter.query?.text ?? ""}`);
@@ -63,7 +63,7 @@ function countingReader(
           operatorName: null,
           createdAt: Temporal.Instant.from("2026-12-08T00:00:00Z"),
           members: [{ email: "user-b@example.com", joinedAt: Temporal.Instant.from("2026-12-08T00:00:00Z") }],
-          businesses: [],
+          businesses: options.businesses ?? [],
           history: { workspaceId, passes: [], events: [] },
         }
         : null;
@@ -160,23 +160,41 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       businessCount: 6, businessSlots: 5, sameNumberBusinessCount: 0, blockedBusinessCount: 0, isNew: false, monthBidCount: 0,
       businesses: [{
         registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
-        supplier: { kind: "linked", supplierPartyId: 77n, label: "가나푸드" }, learned: true, sameNumberWorkspaceIds: [9n],
+        supplier: { kind: "linked", supplierPartyId: 77n, label: "가나푸드" }, learned: true,
+        sameNumberCustomers: [{ workspaceId: 9n, operatorName: "홍길동", representativeLabel: null, businessCount: 1 }],
       }],
     };
     await withServer({ grants: granted, reader: countingReader([], { rows: [row, { ...row, workspaceId: 5n, businessSlots: null }] }) }, async (server) => {
       const plain = await request(server).get(listPath);
       expect(plain.status).toBe(200);
       expect(plain.body.items.map((item: object) => "businessSlots" in item || "businesses" in item)).toEqual([false, false]);
-      expect("over" in plain.body.counts).toBe(false);
+      expect("over" in plain.body.counts || "unobserved" in plain.body.counts).toBe(false);
       const asked = await request(server).get(`${listPath}?include=business-slots&state=over`);
       expect(asked.status).toBe(200);
       expect(asked.body.items.map((item: { businessSlots: number | null }) => item.businessSlots)).toEqual([5, null]);
       expect(asked.body.items[0].businesses).toEqual([{
         registeredBusinessId: "31", businessNumber: "9000000016", registeredAt: "2026-12-08T00:10:00Z", label: "가나푸드",
-        sameNumberWorkspaceIds: ["9"], status: "no-pass",
+        sameNumberCustomers: [{ workspaceId: "9", name: { kind: "operator", text: "홍길동" } }], status: "no-pass",
       }]);
-      expect(asked.body.counts.over).toBe(0);
+      expect(asked.body.counts).toMatchObject({ over: 0, unobserved: 0 });
       expect((await request(server).get(`${listPath}?include=phone`)).status).toBe(400);
+    });
+  });
+
+  test("같은 번호를 등록한 고객의 이름은 물은 고객 한 명 응답에만 있고, 묻지 않은 응답은 고객 번호만 싣는다", async () => {
+    const businesses: OperatorCustomerDetailRow["businesses"] = [{
+      registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
+      supplier: { kind: "unobserved" }, learned: false, monthBidCount: 0,
+      sameNumberCustomers: [{ workspaceId: 9n, operatorName: null, representativeLabel: "해들푸드", businessCount: 3 }],
+    }];
+    await withServer({ grants: granted, reader: countingReader([], { businesses }) }, async (server) => {
+      const plain = await request(server).get(customerPath("4"));
+      expect([plain.status, plain.body.businesses[0].sameNumberWorkspaceIds, "sameNumberCustomers" in plain.body.businesses[0]]).toEqual([200, ["9"], false]);
+      const asked = await request(server).get(`${customerPath("4")}?include=same-number-customers`);
+      expect(asked.body.businesses[0].sameNumberCustomers).toEqual([
+        { workspaceId: "9", name: { kind: "business", label: "해들푸드", otherBusinessCount: 2 } },
+      ]);
+      expect((await request(server).get(`${customerPath("4")}?include=phone`)).status).toBe(400);
     });
   });
 

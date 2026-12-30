@@ -6,7 +6,11 @@
 
 import type { Temporal } from '@eatbid/domain';
 
-import type { OperatorAccountPass, OperatorBusinessSlotChange } from '@/api/operator';
+import type {
+  OperatorAccountPass,
+  OperatorBusinessSlotChange,
+  OperatorCustomerBusiness
+} from '@/api/operator';
 import { useAreaCatalog } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-area-catalog';
 import { areaNameLookup } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/utils/present-area';
 
@@ -25,12 +29,16 @@ export function useAccountHistory(input: {
   readonly workspaceId: string;
   readonly board: OperatorAccountPass;
   readonly slotChanges: readonly OperatorBusinessSlotChange[];
+  readonly businesses: readonly OperatorCustomerBusiness[];
   readonly today: Temporal.PlainDate;
 }): AccountHistoryState {
   const read = useCustomerChanges(input.workspaceId);
   const accountChanges = read.kind === 'ready' ? read.changes.items : [];
   // 지역 이름은 지역을 바꾼 줄이 있을 때만 읽는다.
   const catalog = useAreaCatalog(accountChanges.some((change) => change.kind === 'area-changed'));
+  const labels = new Map(
+    input.businesses.map((business) => [business.registeredBusinessId, business.label])
+  );
   return {
     reading: read.kind === 'reading',
     entries: historyEntriesOf({
@@ -38,6 +46,7 @@ export function useAccountHistory(input: {
       slotChanges: input.slotChanges,
       accountChanges,
       areaNameOf: areaNameLookup(catalog.kind === 'ready' ? catalog.groups : []),
+      businessLabelOf: (registeredBusinessId) => labels.get(registeredBusinessId) ?? null,
       today: input.today
     }),
     retry: read.kind === 'failed' ? read.retry : null

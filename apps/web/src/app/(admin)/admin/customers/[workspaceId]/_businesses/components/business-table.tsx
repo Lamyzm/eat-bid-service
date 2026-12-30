@@ -22,11 +22,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import { useAreaTarget } from '../hooks/use-area-target';
 import { areaCellOf, openRowOf, sharedCellOf, type RowCell } from '../utils/present-rows';
-import { BusinessDetail } from './business-detail';
+import { BusinessDetail, DetailRow } from './business-detail';
 
 const HEADING_ID = 'business-title';
 /** 좁은 폭에서는 상호와 넣을 지역만 남긴다. 나머지 둘은 펼친 줄에 있다. */
 const WIDE_ONLY = 'hidden @min-[34rem]/businesses:table-cell';
+const NARROW_ONLY = '@min-[34rem]/businesses:hidden';
 const HEAD = 'h-10 px-3 text-label font-semibold text-ink-3';
 const CELL = 'px-3 py-2.5';
 
@@ -60,11 +61,11 @@ export function BusinessTable({ workspaceId, businesses, asOf }: BusinessTablePr
             <TableRow className='border-line hover:bg-transparent'>
               <TableHead
                 scope='col'
-                className={cn(HEAD, 'w-1/2 pl-5 tabular-nums @min-[34rem]/businesses:w-3/10')}
+                className={cn(HEAD, 'w-1/2 pl-5 tabular-nums @min-[34rem]/businesses:w-27/100')}
               >
                 사업장 {businesses.length}곳
               </TableHead>
-              <TableHead scope='col' className={cn(HEAD, 'w-1/2 @min-[34rem]/businesses:w-1/4')}>
+              <TableHead scope='col' className={cn(HEAD, 'w-1/2 @min-[34rem]/businesses:w-28/100')}>
                 넣을 지역
               </TableHead>
               <TableHead scope='col' className={cn(HEAD, WIDE_ONLY, 'w-1/5')}>
@@ -96,7 +97,11 @@ export function BusinessTable({ workspaceId, businesses, asOf }: BusinessTablePr
                             business={business}
                             headingId={HEADING_ID}
                             today={today}
-                          />
+                          >
+                            <DetailRow label='이번 달 넣은 공고' className={NARROW_ONLY}>
+                              {business.monthBidCount}건
+                            </DetailRow>
+                          </BusinessDetail>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -161,7 +166,7 @@ function BusinessRow({
           <span className='text-table font-medium text-ink-3 tabular-nums'>
             {businessNumberText(business.businessNumber)}
           </span>
-          {businessFlagsOf(business, () => null).map((flag) => (
+          {businessFlagsOf(business).map((flag) => (
             <span
               key={flag.kind}
               className={cn(

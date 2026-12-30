@@ -10,7 +10,7 @@ import type { Temporal } from "@eatbid/domain";
 import type { AccountPassHistory } from "../../entitlement/application/account-pass-store";
 import type { OperatorNoteChannelRecord } from "./operator-notes";
 
-export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value" | "over";
+export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value" | "over" | "unobserved";
 export type OperatorCustomerChangedFilterRecord = "all" | "today" | "week";
 export type OperatorCustomerSortRecord = "ends" | "joined" | "name" | "number";
 
@@ -70,6 +70,7 @@ export interface OperatorCustomerStateCountsRecord {
   readonly expired: number;
   readonly noValue: number;
   readonly over: number;
+  readonly unobserved: number;
 }
 
 export interface OperatorCustomerPage {
@@ -85,13 +86,22 @@ export type OperatorBusinessSupplierRecord =
   | { readonly kind: "unobserved" }
   | { readonly kind: "conflict" };
 
+/** 같은 번호를 살아 있게 등록한 다른 고객과 그 이름의 재료다. 이름은 use case가 다른 고객 줄과 같은 규칙으로 정한다. */
+export interface OperatorSameNumberCustomerRow {
+  readonly workspaceId: bigint;
+  readonly operatorName: string | null;
+  readonly representativeLabel: string | null;
+  readonly businessCount: number;
+}
+
 export interface OperatorCustomerBusinessRow {
   readonly registeredBusinessId: bigint;
   readonly businessNumber: string;
   readonly registeredAt: Temporal.Instant;
   readonly supplier: OperatorBusinessSupplierRecord;
   readonly learned: boolean;
-  readonly sameNumberWorkspaceIds: readonly bigint[];
+  // 고객 번호 차례다.
+  readonly sameNumberCustomers: readonly OperatorSameNumberCustomerRow[];
   readonly monthBidCount: number;
 }
 

@@ -11,7 +11,8 @@ import { useState } from 'react';
 import {
   cancelAccountPass,
   type OperatorAccountPass,
-  type OperatorBusinessSlotChange
+  type OperatorBusinessSlotChange,
+  type OperatorCustomerBusiness
 } from '@/api/operator';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
@@ -35,12 +36,24 @@ interface AccountHistoryProps {
   readonly workspaceId: string;
   readonly board: OperatorAccountPass;
   readonly slotChanges: readonly OperatorBusinessSlotChange[];
+  readonly businesses: readonly OperatorCustomerBusiness[];
 }
 
-export function AccountHistory({ workspaceId, board, slotChanges }: AccountHistoryProps) {
+export function AccountHistory({
+  workspaceId,
+  board,
+  slotChanges,
+  businesses
+}: AccountHistoryProps) {
   const today = kstDateOf(Temporal.Instant.from(board.asOf));
   const [all, setAll] = useState(false);
-  const { reading, entries, retry } = useAccountHistory({ workspaceId, board, slotChanges, today });
+  const { reading, entries, retry } = useAccountHistory({
+    workspaceId,
+    board,
+    slotChanges,
+    businesses,
+    today
+  });
   const shown = all ? entries : entries.slice(0, FIRST_ROWS);
   return (
     <section
@@ -83,6 +96,11 @@ export function AccountHistory({ workspaceId, board, slotChanges }: AccountHisto
   );
 }
 
+/** 가운뎃점이 다음 줄 머리로 넘어가지 않게 앞말에 붙인다. */
+function keepDots(text: string): string {
+  return text.replaceAll(' · ', '\u00a0· ');
+}
+
 function HistoryRow({
   entry,
   workspaceId,
@@ -95,7 +113,7 @@ function HistoryRow({
   return (
     <li className='grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-x-3 py-2 text-label'>
       <span className='text-ink-3 tabular-nums'>{entry.at}</span>
-      <b className='font-bold break-keep tabular-nums'>{entry.title}</b>
+      <b className='font-bold text-balance break-keep tabular-nums'>{keepDots(entry.title)}</b>
       <span className='text-ink-3'>{entry.actor}</span>
       {entry.detail === null ? null : (
         <span className='col-span-2 col-start-2 wrap-anywhere break-keep text-ink-2 tabular-nums'>

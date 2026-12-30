@@ -24,7 +24,8 @@ import {
   changeActorText,
   changeDetailText,
   changeTitleText,
-  type AreaNameOf
+  type AreaNameOf,
+  type BusinessLabelOf
 } from './present-change';
 
 export interface HistoryEntry {
@@ -42,6 +43,7 @@ interface HistorySource {
   readonly slotChanges: readonly OperatorBusinessSlotChange[];
   readonly accountChanges: readonly OperatorCustomerChange[];
   readonly areaNameOf: AreaNameOf;
+  readonly businessLabelOf: BusinessLabelOf;
   readonly today: Temporal.PlainDate;
 }
 
@@ -52,7 +54,7 @@ interface TimedEntry {
 
 /** 새것부터다. 같은 시각이면 이용권 기록, 칸 수, 계정 쪽 차례다. */
 export function historyEntriesOf(source: HistorySource): readonly HistoryEntry[] {
-  const { board, slotChanges, accountChanges, areaNameOf, today } = source;
+  const { board, slotChanges, accountChanges, areaNameOf, businessLabelOf, today } = source;
   const grantedSlots = slotsByGrant(board.events, slotChanges);
   const merged: TimedEntry[] = [
     ...board.events.map((event) => ({
@@ -64,7 +66,7 @@ export function historyEntriesOf(source: HistorySource): readonly HistoryEntry[]
       .map((change) => ({ at: change.changedAt, entry: slotEntry(change, today) })),
     ...accountChanges.map((change) => ({
       at: change.occurredAt,
-      entry: accountEntry(change, areaNameOf, today)
+      entry: accountEntry(change, areaNameOf, businessLabelOf, today)
     }))
   ];
   return merged
@@ -101,12 +103,12 @@ function passEntry(
     title: joined([
       passTitle(event, board.events),
       event.kind === 'granted' || event.kind === 'extended' ? lengthText(event, board) : null,
-      reasonText(event)
+      reasonText(event),
+      slots === null ? null : `${slots}칸`
     ]),
     detail:
       joined([
         next === null ? null : `만료일 ${next}${canceled ? '로 돌아감' : ''}`,
-        slots === null ? null : `사업장 ${slots}칸`,
         event.payerName === null ? null : `입금자 ${event.payerName}`,
         event.memo
       ]) || null,
@@ -186,8 +188,8 @@ function slotEntry(change: OperatorBusinessSlotChange, today: Temporal.PlainDate
     at: momentText(change.changedAt, today),
     title:
       change.previousSlots === null
-        ? `사업장 칸 ${change.slots}곳으로 정함`
-        : `사업장 칸 ${change.previousSlots}곳 → ${change.slots}곳`,
+        ? `사업장 ${change.slots}칸으로 정함`
+        : `사업장 칸 ${change.previousSlots} → ${change.slots}`,
     detail: null,
     actor: '운영자',
     cancel: null
@@ -197,6 +199,7 @@ function slotEntry(change: OperatorBusinessSlotChange, today: Temporal.PlainDate
 function accountEntry(
   change: OperatorCustomerChange,
   areaNameOf: AreaNameOf,
+  businessLabelOf: BusinessLabelOf,
   today: Temporal.PlainDate
 ): HistoryEntry {
   return {
@@ -206,7 +209,7 @@ function accountEntry(
         : `${change.kind}-${change.registeredBusinessId}-${change.occurredAt}`,
     at: momentText(change.occurredAt, today),
     title: changeTitleText(change),
-    detail: changeDetailText(change, areaNameOf),
+    detail: changeDetailText(change, areaNameOf, businessLabelOf),
     actor: changeActorText(change),
     cancel: null
   };

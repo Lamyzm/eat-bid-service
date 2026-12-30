@@ -80,7 +80,13 @@ export async function getOperatorCustomerWith(
   const path = { workspaceId: input.workspaceId };
   try {
     const [customer, pass, contact, slots] = await Promise.all([
-      request({ operation: operations.getOperatorCustomer, path, signal: input.signal }),
+      request({
+        operation: operations.getOperatorCustomer,
+        path,
+        // 같은 번호를 등록한 고객의 이름은 물은 요청에만 실린다. 배포 사이의 옛 web이 모르는 key를 거절하지 않게 서버가 그렇게 나눴다.
+        query: { include: 'same-number-customers' },
+        signal: input.signal
+      }),
       request({
         operation: operatorAccountPassV1Operations.getOperatorAccountPass,
         path,

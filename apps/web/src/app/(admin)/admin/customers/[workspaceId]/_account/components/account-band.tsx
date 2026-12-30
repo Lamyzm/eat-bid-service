@@ -13,7 +13,7 @@ import type {
 } from '@/api/operator';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 
-import { accountStateOf, valueBusinessCount } from '../utils/present-account';
+import { accountStateOf } from '../utils/present-account';
 import { BandCell, BandValue, ON_BAND } from './band-cell';
 import { ExpiryCell } from './expiry-cell';
 import { SlotsCell } from './slots-cell';
@@ -54,7 +54,7 @@ export function AccountBand({
             <TerminateDialog
               workspaceId={workspaceId}
               name={name}
-              valueBusinesses={valueBusinessCount(businesses)}
+              businessCount={businesses.length}
               headingId={headingId}
               today={today}
               className={ON_BAND}

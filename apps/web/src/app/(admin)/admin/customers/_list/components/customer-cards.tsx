@@ -46,7 +46,8 @@ function CustomerCard({
       <div className='flex items-start gap-2'>
         <Link
           href={buildCustomerRoute(customer.workspaceId)}
-          className='text-body leading-snug font-bold break-keep text-ink-1 hover:underline'
+          // 글은 한 줄이어도 손가락으로 누르는 자리는 44px이다.
+          className='relative text-body leading-snug font-bold break-keep text-ink-1 after:absolute after:-inset-x-1 after:-inset-y-2.5 hover:underline'
         >
           {shownName(customer, view.nameOf)}
         </Link>
@@ -58,7 +59,6 @@ function CustomerCard({
       <SlotCell customer={customer} />
       <BusinessCells
         businesses={businesses}
-        nameOfWorkspace={view.nameOfWorkspace}
         customerName={name}
         open={open}
         panelId={panelId}
@@ -67,12 +67,7 @@ function CustomerCard({
       {match === null ? null : <NoteMatchText match={match} />}
       {open ? (
         <div className='rounded-control bg-surface p-4'>
-          <BusinessGrid
-            id={panelId}
-            businesses={businesses}
-            nameOfWorkspace={view.nameOfWorkspace}
-            customerName={name}
-          />
+          <BusinessGrid id={panelId} businesses={businesses} customerName={name} />
         </div>
       ) : null}
       <ExtendCell

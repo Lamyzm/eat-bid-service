@@ -87,15 +87,16 @@ function ExtendForm({
       });
     }
   });
-  const rejected = rejectedTextOf(command.data, today);
+  const failure = command.isError ? '연장하지 못했어요' : rejectedTextOf(command.data, today);
   return (
     <form.AppForm>
       <form.FormFrame blocked={command.isPending} aria-label='연장' className='grid gap-3'>
         <PassTermField form={form} base={base} today={today} expiryLabel='새 만료일' />
         <PassReasonField form={form} />
         <PassNoteFields form={form} />
+        {/* 실패 글이 들어와도 아래 단추가 밀리지 않게 한 줄을 늘 비워 둔다. */}
         <p role='alert' className='min-h-6 text-label font-semibold text-danger'>
-          {rejected}
+          {failure}
         </p>
         <div className='grid grid-cols-2 gap-2'>
           <PopoverClose render={<Button variant='outline' size='sm' />}>취소</PopoverClose>
@@ -106,7 +107,7 @@ function ExtendForm({
                 loading={command.isPending}
                 disabled={extendCommandOf(values) === null}
               >
-                연장
+                {command.isError ? '다시 시도' : '연장'}
               </form.SubmitButton>
             )}
           </form.Subscribe>

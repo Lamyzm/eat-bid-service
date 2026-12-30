@@ -24,7 +24,7 @@ const CELLS: readonly {
   { state: 'ending', count: 'ending', text: '만료 7일 전', watch: true },
   { state: 'expired', count: 'expired', text: '만료', watch: true },
   { state: 'over', count: 'over', text: '칸 초과', watch: true },
-  { state: 'no-value', count: 'noValue', text: '값 못 받는 사업장', watch: true }
+  { state: 'unobserved', count: 'unobserved', text: '투찰 기록 못 찾음', watch: true }
 ];
 
 export function StateStrip({

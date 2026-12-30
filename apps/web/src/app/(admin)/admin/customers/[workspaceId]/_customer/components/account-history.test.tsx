@@ -42,7 +42,7 @@ function renderHistory() {
   );
   const history = (board: typeof extended) => (
     <QueryClientProvider client={client}>
-      <AccountHistory workspaceId='42' board={board} slotChanges={[]} />
+      <AccountHistory workspaceId='42' board={board} slotChanges={[]} businesses={[]} />
     </QueryClientProvider>
   );
   const screen = render(history(extended));

@@ -61,7 +61,9 @@ export function BusinessBoard({
       {open === undefined ? null : (
         <aside
           aria-labelledby='open-business-title'
-          className='grid content-start gap-4 self-start rounded-summary bg-panel p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1'
+          // 사업장이 많으면 칸을 훑어 내리며 고르므로 판이 따라 내려온다. 판보다 낮은 창에서 붙이면 맨 아래 단추에 닿지 못해 그대로 둔다.
+          // 운영 머리는 높이 변수를 두지 않아 그 높이(4rem)를 대신 쓴다.
+          className='grid content-start gap-4 self-start rounded-summary bg-panel p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:[@media(min-height:54rem)]:sticky lg:[@media(min-height:54rem)]:top-20 lg:[@media(min-height:54rem)]:max-h-[calc(100dvh-var(--workspace-header-height,4rem)-2rem)] lg:[@media(min-height:54rem)]:overflow-y-auto'
         >
           <div className='grid'>
             <h3 id='open-business-title' className='text-section font-bold wrap-anywhere'>

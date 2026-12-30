@@ -78,6 +78,6 @@ export function businessesInView(
   businesses: readonly OperatorCustomerListBusiness[]
 ): readonly OperatorCustomerListBusiness[] {
   const rank = (business: OperatorCustomerListBusiness) =>
-    businessFlagsOf(business, () => null).length > 0 ? 0 : 1;
+    businessFlagsOf(business).length > 0 ? 0 : 1;
   return businesses.toSorted((left, right) => rank(left) - rank(right));
 }

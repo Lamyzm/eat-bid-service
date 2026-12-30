@@ -83,6 +83,17 @@ describe('운영자 고객의 사업장 칸 수', () => {
     );
   });
 
+  test('고객 한 명은 같은 번호를 등록한 고객의 이름까지 물어본다', async () => {
+    const { inputs, request } = recorder({});
+    await getOperatorCustomerWith(request, { workspaceId: '12' });
+    expect(inputs).toContainEqual(
+      expect.objectContaining({
+        operation: operatorCustomerV1Operations.getOperatorCustomer,
+        query: { include: 'same-number-customers' }
+      })
+    );
+  });
+
   test('바꾸기는 그 고객의 칸 수만 보내고, 1보다 작은 수는 보내기 전에 막는다', async () => {
     const { inputs, request } = recorder({});
     await getOperatorBusinessSlotsWith(request, { workspaceId: '12' });

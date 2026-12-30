@@ -1,6 +1,6 @@
 /**
- * @module 책임: 사업장 하나와 같은 공고에 함께 넣은 다른 고객을 많이 겹친 차례로 그린다(admin-ia README §5.2, #707). 건수를 누르면 그 공고 목록이
- * 열린다. 이 사업장이 셀 수 없으면 0건이 아니라 지역을 정하라고 말하고, 셀 수 없는 상대는 이름으로 보인다.
+ * @module 책임: 사업장 하나와 같은 공고에 함께 넣은 다른 고객을 많이 겹친 차례로 한 줄씩 그린다(admin-ia README §5.2, #707). 건수를 누르면 상대
+ * 쪽 비율과 그 공고 목록이 열린다. 이 사업장이 셀 수 없으면 0건이 아니라 지역을 정하라고 말하고, 셀 수 없는 상대는 이름으로 보인다.
  */
 'use client';
 
@@ -34,6 +34,8 @@ const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
 }).title;
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const FIRST_ROWS = 4;
+const ROW =
+  'grid h-8 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.25rem_3rem] items-center gap-2.5 @min-[60rem]:grid-cols-[10rem_minmax(0,1fr)_3.25rem_3rem]';
 const LINK = 'font-semibold text-ink-1 hover:underline';
 
 interface SharedCustomersProps {
@@ -52,18 +54,19 @@ export function SharedCustomers(props: SharedCustomersProps) {
   const counted = shared.kind === 'ready' ? shared.business : null;
   return (
     <section aria-label='함께 넣은 고객' className='grid gap-2'>
-      <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
+      <div className='grid'>
         <h4 className='text-label font-semibold text-ink-2'>함께 넣은 고객</h4>
-        {shared.kind === 'ready' ? (
-          <span className='text-table text-ink-3 tabular-nums'>
-            {windowText(shared.window)}
-            {counted === null || counted.basis === null
-              ? null
-              : ` · ${basisNoun(counted.basis)} ${counted.attemptCount}건`}
-          </span>
-        ) : null}
+        <span className='min-h-5 text-table text-ink-3 tabular-nums'>
+          {shared.kind === 'ready' ? windowText(shared.window) : null}
+          {counted === null || counted.basis === null
+            ? null
+            : ` · ${basisNoun(counted.basis)} ${counted.attemptCount}건`}
+        </span>
       </div>
-      <SharedBody {...props} shared={shared} />
+      {/* 늦게 오는 줄이 아래 단추를 밀지 않고, 다른 사업장을 골라도 단추가 제자리에 있게 네 줄과 그 아래 두 줄의 자리를 늘 둔다. */}
+      <div className='grid min-h-51 content-start gap-1'>
+        <SharedBody {...props} shared={shared} />
+      </div>
     </section>
   );
 }
@@ -75,9 +78,11 @@ function SharedBody({
   switch (shared.kind) {
     case 'reading':
       return (
-        <div className='grid gap-2.5'>
+        <div className='grid'>
           {Array.from({ length: FIRST_ROWS }, (_, index) => (
-            <Skeleton key={index} className='h-15' />
+            <div key={index} className='grid h-8 items-center'>
+              <Skeleton className='h-5' />
+            </div>
           ))}
         </div>
       );
@@ -121,36 +126,32 @@ function Counterparts({
   const beyond = business.counterpartCount - business.counterparts.length;
   return (
     <>
-      <ul className='grid gap-2.5'>
+      <ul className='grid'>
         {shown.map((counterpart) => {
           const row = counterpartRowOf(counterpart);
           return (
-            <li key={counterpart.registeredBusinessId} className='grid gap-0.5'>
-              <div className='grid grid-cols-[minmax(0,1fr)_5rem_3.25rem_auto] items-center gap-2.5'>
-                <Link href={buildCustomerRoute(row.workspaceId)} className={`truncate ${LINK}`}>
-                  {row.name}
-                </Link>
-                <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>
-                  <span
-                    className='block h-full bg-brand/60'
-                    style={{ width: `${row.ownRatio * 100}%` }}
-                  />
-                </span>
-                <b className='text-right whitespace-nowrap tabular-nums'>
-                  <span className='sr-only'>이 사업장 쪽 </span>
-                  {row.ownPercent}
-                </b>
-                <SharedAttemptsDialog
-                  source={{ kind: 'business', workspaceId, registeredBusinessId }}
-                  counterpartWorkspaceId={row.workspaceId}
-                  businessName={businessName}
-                  counterpartName={row.name}
-                  byArea={row.byArea}
-                  trigger={row.count}
-                  today={today}
+            <li key={counterpart.registeredBusinessId} className={ROW}>
+              <Link href={buildCustomerRoute(row.workspaceId)} className={`truncate ${LINK}`}>
+                {row.name}
+              </Link>
+              <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>
+                <span
+                  className='block h-full bg-brand/60'
+                  style={{ width: `${row.ownRatio * 100}%` }}
                 />
-              </div>
-              <p className='text-table text-ink-3 tabular-nums'>{row.theirs}</p>
+              </span>
+              <b className='text-right whitespace-nowrap tabular-nums'>{row.ownPercent}</b>
+              <SharedAttemptsDialog
+                source={{ kind: 'business', workspaceId, registeredBusinessId }}
+                counterpartWorkspaceId={row.workspaceId}
+                businessName={businessName}
+                counterpartName={row.name}
+                byArea={row.byArea}
+                trigger={row.count}
+                theirs={row.theirs}
+                today={today}
+                className='h-8 justify-self-end'
+              />
             </li>
           );
         })}

@@ -78,6 +78,15 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             supplierPartyId: null,
             learned: false,
             sameNumberWorkspaceIds: ['9', '12'],
+            // 서버는 물은 화면에만 이름을 싣는다. 화면이 묻지 않으면 번호로 보여 시험이 진다.
+            ...(searchParams.get('include') === 'same-number-customers'
+              ? {
+                  sameNumberCustomers: [
+                    { workspaceId: '9', name: { kind: 'operator', text: '김가온' } },
+                    { workspaceId: '12', name: { kind: 'unnamed' } }
+                  ]
+                }
+              : {}),
             monthBidCount: 12,
             status: 'same-number'
           }

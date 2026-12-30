@@ -27,7 +27,7 @@ describe('사업장 칸 글', () => {
   });
 
   test('읽어 주는 글은 빗금 없이 두 수를 따로 말한다', () => {
-    expect(slotReadingText({ slots: 5, used: 6 })).toBe('등록한 사업장 6곳, 사업장 칸 5곳');
+    expect(slotReadingText({ slots: 5, used: 6 })).toBe('등록한 사업장 6곳, 칸 수 5');
     expect(slotReadingText({ slots: null, used: 4 })).toBe('등록한 사업장 4곳, 칸 수 정하지 않음');
   });
 });

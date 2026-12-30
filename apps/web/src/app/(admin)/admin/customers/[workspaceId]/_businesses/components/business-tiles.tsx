@@ -14,7 +14,7 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 import { MAX_EMPTY_TILES, type BusinessTile } from '../utils/present-tiles';
 
 const GRID =
-  'grid w-full auto-rows-fr grid-cols-2 items-stretch gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]';
+  'grid w-full auto-rows-fr grid-cols-2 items-stretch gap-2.5 @min-[38rem]/tiles:grid-cols-3 @min-[52rem]/tiles:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))]';
 // 넣을 지역 표시는 늦게 온다. 네 줄이 들어가는 높이로 두고 위에서부터 채워, 표시가 붙어도 칸이 커지거나 글이 움직이지 않는다.
 const TILE = 'min-h-26 rounded-panel px-3.5 py-3';
 
@@ -28,20 +28,22 @@ interface BusinessTilesProps {
 
 export function BusinessTiles({ tiles, emptyCount, openId, onOpen, today }: BusinessTilesProps) {
   return (
-    <ToggleGroup
-      aria-label='사업장'
-      value={openId === null ? [] : [openId]}
-      // 고른 칸을 다시 누르면 빈 배열이 온다. 판은 늘 한 곳을 펼치므로 무시한다.
-      onValueChange={([next]) => {
-        if (typeof next === 'string') onOpen(next);
-      }}
-      className={GRID}
-    >
-      {tiles.map((tile) => (
-        <Tile key={tile.business.registeredBusinessId} tile={tile} today={today} />
-      ))}
-      <EmptyTiles count={emptyCount} />
-    </ToggleGroup>
+    <div className='@container/tiles'>
+      <ToggleGroup
+        aria-label='사업장'
+        value={openId === null ? [] : [openId]}
+        // 고른 칸을 다시 누르면 빈 배열이 온다. 판은 늘 한 곳을 펼치므로 무시한다.
+        onValueChange={([next]) => {
+          if (typeof next === 'string') onOpen(next);
+        }}
+        className={GRID}
+      >
+        {tiles.map((tile) => (
+          <Tile key={tile.business.registeredBusinessId} tile={tile} today={today} />
+        ))}
+        <EmptyTiles count={emptyCount} />
+      </ToggleGroup>
+    </div>
   );
 }
 
@@ -59,7 +61,8 @@ function Tile({
         TILE,
         'pressable grid h-auto w-full min-w-0 content-start justify-normal justify-items-start gap-0 bg-panel text-left ring-1 ring-line ring-inset hover:bg-surface hover:text-ink-1 aria-pressed:bg-brand-weak aria-pressed:text-ink-1 aria-pressed:ring-2 aria-pressed:ring-brand',
         over &&
-          'bg-caution-weak ring-(--eb-tile-amber-mark) hover:bg-caution-weak aria-pressed:bg-caution-weak'
+          // 바탕은 `초과` 태그보다 옅다. 같은 색이면 태그가 바탕에 묻힌다.
+          'bg-caution-weak/40 ring-(--eb-tile-amber-mark) hover:bg-caution-weak/60 aria-pressed:bg-caution-weak/40'
       )}
     >
       <span className='flex w-full min-w-0 items-center gap-1.5'>

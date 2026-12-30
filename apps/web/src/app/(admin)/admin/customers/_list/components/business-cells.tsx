@@ -10,8 +10,6 @@ import { Button } from '@/shared/ui/button';
 
 import { businessesInView } from '../utils/present-row';
 
-export type NameOfWorkspace = (workspaceId: string) => string | null;
-
 /**
  * 한 곳은 134, 사이 14, `외 N곳`은 62라 N곳을 보이려면 148 × N + 62가 있어야 한다. 단계는 그보다 넓은 첫 container 크기다. 둘째 곳만 한 곳을
  * 118로 좁혀 320부터 보인다 — 1366 창의 칸이 360쯤이라 그대로 두면 한 곳만 남는다.
@@ -54,11 +52,9 @@ const BUTTON_UNTIL = [
 
 export function BusinessLine({
   business,
-  nameOfWorkspace,
   className
 }: {
   readonly business: OperatorCustomerListBusiness;
-  readonly nameOfWorkspace: NameOfWorkspace;
   readonly className?: string;
 }) {
   return (
@@ -69,7 +65,7 @@ export function BusinessLine({
       <span className='whitespace-nowrap text-ink-3 tabular-nums'>
         {businessNumberText(business.businessNumber)}
       </span>
-      {businessFlagsOf(business, nameOfWorkspace).map((flag) => (
+      {businessFlagsOf(business).map((flag) => (
         <span
           key={flag.kind}
           className={cn(
@@ -86,7 +82,6 @@ export function BusinessLine({
 
 interface BusinessCellsProps {
   readonly businesses: readonly OperatorCustomerListBusiness[];
-  readonly nameOfWorkspace: NameOfWorkspace;
   readonly customerName: string;
   readonly open: boolean;
   /** 펼친 줄의 id다. */
@@ -96,7 +91,6 @@ interface BusinessCellsProps {
 
 export function BusinessCells({
   businesses,
-  nameOfWorkspace,
   customerName,
   open,
   panelId,
@@ -109,7 +103,6 @@ export function BusinessCells({
         <BusinessLine
           key={business.registeredBusinessId}
           business={business}
-          nameOfWorkspace={nameOfWorkspace}
           className={cn('w-29.5 shrink-0 @sm/businesses:w-33.5', SHOWN_FROM[index])}
         />
       ))}
@@ -143,12 +136,10 @@ function RestCount({ total }: { readonly total: number }) {
 /** 펼친 줄이다. 사업장을 모두 보인다. */
 export function BusinessGrid({
   businesses,
-  nameOfWorkspace,
   customerName,
   id
 }: {
   readonly businesses: readonly OperatorCustomerListBusiness[];
-  readonly nameOfWorkspace: NameOfWorkspace;
   readonly customerName: string;
   readonly id: string;
 }) {
@@ -160,7 +151,7 @@ export function BusinessGrid({
     >
       {businessesInView(businesses).map((business) => (
         <li key={business.registeredBusinessId} className='grid min-w-0'>
-          <BusinessLine business={business} nameOfWorkspace={nameOfWorkspace} />
+          <BusinessLine business={business} />
         </li>
       ))}
     </ul>

@@ -47,14 +47,14 @@ export function slotChangeText(change: {
   readonly previousSlots: number | null;
 }): string {
   return change.previousSlots === null
-    ? `${change.slots}곳으로 정함`
-    : `${change.previousSlots}곳 → ${change.slots}곳`;
+    ? `${change.slots}칸으로 정함`
+    : `${change.previousSlots} → ${change.slots}`;
 }
 
 /** 막대를 보지 않는 사람이 듣는 글이다. `6/5`는 `5분의 6`처럼 읽혀 뜻이 사라진다. */
 export function slotReadingText({ slots, used }: SlotUse): string {
   if (slots === null) return `등록한 사업장 ${used}곳, ${SLOTS_UNSET_TEXT}`;
-  return `등록한 사업장 ${used}곳, 사업장 칸 ${slots}곳`;
+  return `등록한 사업장 ${used}곳, 칸 수 ${slots}`;
 }
 
 export function slotSegmentsOf(slots: number, used: number): readonly SlotSegment[] {

@@ -28,12 +28,20 @@ export function CustomerRecords({
 }) {
   const { workspaceId } = customer;
   return (
-    <div className='grid items-start gap-4 xl:grid-cols-2'>
-      <div className='grid min-w-0 gap-4'>
-        <CustomerCard customer={customer} name={name} payerName={payerName} today={today} />
-        <NoteBoard target={{ kind: 'customer', workspaceId }} />
+    <div className='@container/records'>
+      <div className='grid items-start gap-4 @min-[39rem]/records:grid-cols-2 @min-[68rem]/records:grid-cols-3'>
+        {/* 두 칸일 때는 이 고객과 연락 기록을 왼쪽에 쌓고, 세 칸이 서는 폭에서는 묶음을 풀어 셋을 나란히 둔다. */}
+        <div className='grid min-w-0 gap-4 @min-[68rem]/records:contents'>
+          <CustomerCard customer={customer} name={name} payerName={payerName} today={today} />
+          <NoteBoard target={{ kind: 'customer', workspaceId }} foldForm />
+        </div>
+        <AccountHistory
+          workspaceId={workspaceId}
+          board={board}
+          slotChanges={slotChanges}
+          businesses={customer.businesses}
+        />
       </div>
-      <AccountHistory workspaceId={workspaceId} board={board} slotChanges={slotChanges} />
     </div>
   );
 }

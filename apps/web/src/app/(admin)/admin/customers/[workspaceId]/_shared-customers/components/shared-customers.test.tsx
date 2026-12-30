@@ -91,6 +91,16 @@ describe('함께 넣은 고객', () => {
     expect(screen.queryByRole('button', { name: /^외/u })).toBeNull();
   });
 
+  test('상대 쪽 비율은 줄에서 빼고 건수를 눌러 연 창에서 말한다', async () => {
+    const user = userEvent.setup();
+    state = ready([business]);
+    const screen = renderShared();
+    expect(screen.queryByText(/60건 중 41건/u)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /41건/u }));
+    expect((await screen.findByRole('dialog')).textContent).toContain('60건 중 41건');
+  });
+
   test('네 줄까지 보이고 나머지는 외 N곳으로 펼친다. 서버가 자른 상대는 펼친 뒤에도 수로 남는다', async () => {
     const user = userEvent.setup();
     state = ready([

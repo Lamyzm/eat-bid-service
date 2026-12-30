@@ -50,10 +50,10 @@ function clientWith(read: OperatorNoteBoardRead) {
   return client;
 }
 
-function showBoard(read: OperatorNoteBoardRead) {
+function showBoard(read: OperatorNoteBoardRead, foldForm = false) {
   return render(
     <QueryClientProvider client={clientWith(read)}>
-      <NoteBoard target={target} />
+      <NoteBoard target={target} foldForm={foldForm} />
     </QueryClientProvider>
   );
 }
@@ -139,6 +139,23 @@ describe('연락 기록 판', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.getAttribute('aria-controls')).toBe('notes-retracted');
     expect(screen.getByText('12-09 14:20 · 전화 · 12-09 15:00에 숨김 · 운영자')).toBeTruthy();
+  });
+
+  test('접어 둔 판은 기록부터 보이고, 기록하기로 펼쳐 쓰던 글은 접었다 펴도 남는다', async () => {
+    const user = userEvent.setup();
+    const screen = showBoard({ kind: 'board', response: board({ items: [note(1)] }) }, true);
+    expect(screen.getByText('기록 1')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: '연락 기록 저장' })).toBeNull();
+
+    const fold = screen.getByRole('button', { name: '기록하기' });
+    await user.click(fold);
+    await user.type(screen.getByRole('textbox'), '단가 문의');
+    await user.click(screen.getByRole('button', { name: '접기' }));
+    expect(screen.queryByRole('form', { name: '연락 기록 저장' })).toBeNull();
+    expect(document.activeElement).toBe(fold);
+
+    await user.click(fold);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('단가 문의');
   });
 
   test('판을 못 읽으면 저장 줄 대신 실패 한 줄과 다시 읽기를 낸다', () => {
