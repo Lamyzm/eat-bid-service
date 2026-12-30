@@ -47,6 +47,13 @@ describe("차례마다 받는 값", () => {
     expect(planTickets({ seats: [seat(GANA, 9956), seat(NARAE)], source: null, takenCells: [], amountOf: distinct })).toEqual([{ businessNumber: GANA, cell: 9956, reason: "carried" }]);
   });
 
+  test("다른 묶음에서 나간 칸은 새로 고를 때만 비켜 가고, 이미 받은 배수는 그 칸과 같아도 바꾸지 않는다", () => {
+    expect(planTickets({ seats: [seat(GANA, 9956), seat(NARAE)], source: list, takenCells: [], avoidCells: [9956, 9971], amountOf: distinct })).toEqual([
+      { businessNumber: GANA, cell: 9956, reason: "carried" },
+      { businessNumber: NARAE, cell: 9940, reason: "next" },
+    ]);
+  });
+
   test("전국 규칙은 순위대로 주고 첫 순위만 원래 받을 값이다", () => {
     expect(planTickets({ seats: [seat(NARAE), seat(DAON)], source: { kind: "rule", cells: [9970, 9950] }, takenCells: [], amountOf: distinct })).toEqual([
       { businessNumber: NARAE, cell: 9970, reason: "own" }, { businessNumber: DAON, cell: 9950, reason: "next" },

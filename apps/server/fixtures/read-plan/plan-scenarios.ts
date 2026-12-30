@@ -954,7 +954,9 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(storedTicketsQuery(state));
       await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));
       await database.execute(ticketNoticesQuery(auctionAttemptIds));
-      await database.execute(firmBidMonthsQuery({ supplierPartyIds, ...windowBefore(samples, 365) }));
+      await database.execute(firmBidMonthsQuery({
+        supplierPartyIds, ...windowBefore(samples, 365), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],
+      }));
     },
   },
   {

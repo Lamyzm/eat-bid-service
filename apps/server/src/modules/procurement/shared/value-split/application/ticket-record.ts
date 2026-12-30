@@ -6,7 +6,8 @@ import { ruleValueOf, type BusinessValueRecord } from "../../../application/deci
 import { positionAmount, positionBaseRelativeRate } from "../../../domain/bid-position-rule";
 import { multipleText } from "../../../domain/market-position-pick";
 import { ledgerAmount } from "../../../application/auction-ledger-row";
-import type { GroupPlan, TicketFacts, TicketTarget } from "./plan-group-tickets";
+import type { GroupPlan, TicketFacts } from "./plan-group-tickets";
+import type { TicketTarget } from "./standing-tickets";
 import type { GroupMember } from "./ticket-group";
 import type { ShownValue, TicketList } from "./ticket-store";
 import { assignedValueOf } from "./value-split-record";

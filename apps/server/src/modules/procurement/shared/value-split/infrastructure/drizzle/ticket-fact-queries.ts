@@ -2,6 +2,7 @@
  * @module 책임: 새 번호를 정할 재료(업체마다의 K2 값 목록, 공고의 올라온 시각·참가제한지역·품목, 업체의 지난 투찰)를 읽는 SQL을 소유한다
  * (ADR 0148 결정 1·2·5). 이미 번호가 모두 있는 요청은 이 조회를 하지 않는다.
  */
+import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
@@ -22,18 +23,6 @@ function latestRevisionCte(auctionAttemptIds: readonly bigint[]): SQL {
        where revision.auction_attempt_id = any(${bigintArrayLiteral(auctionAttemptIds)}::bigint[])
        order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
     )`;
-}
-
-/** 개정본 하나의 지역과 품목이다. 배열 하위 조회라 개정본마다 PK 앞 열로 찾는다. 순서를 정해 두어 같은 집합은 같은 배열이다. */
-function codeArraysOf(revision: SQL): SQL {
-  return sql`
-             array(select area.code_value_id from core.auction_revision_code_value area
-                    where area.auction_revision_id = ${revision} and area.role = ${ELIGIBILITY_AREA_ROLE}
-                    order by area.code_value_id) as area_ids,
-             array(select item.code_value_id from core.auction_revision_code_value item
-                    where item.auction_revision_id = ${revision} and item.role = 'item'
-                      and item.code_value_id in (select item_atom.code_value_id from item_atom)
-                    order by item.code_value_id) as item_ids`;
 }
 
 export type TicketListRow = Readonly<{
@@ -121,7 +110,12 @@ export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
     with ${itemAtomCte()},
     ${latestRevisionCte(auctionAttemptIds)},
     notice as materialized (
-      select latest.auction_attempt_id, latest.announced_at, ${codeArraysOf(sql`latest.auction_revision_id`)}
+      select latest.auction_attempt_id, latest.announced_at,
+             array(select area.code_value_id from core.auction_revision_code_value area
+                    where area.auction_revision_id = latest.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}) as area_ids,
+             array(select item.code_value_id from core.auction_revision_code_value item
+                    where item.auction_revision_id = latest.auction_revision_id and item.role = 'item'
+                      and item.code_value_id in (select item_atom.code_value_id from item_atom)) as item_ids
         from latest_revision latest
     )
     select notice.auction_attempt_id::text as auction_attempt_id,
@@ -137,42 +131,81 @@ export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
       from notice`;
 }
 
-export type FirmBidMonthRow = Readonly<{
+export type FirmBidMonthsRow = Readonly<{
   supplier_party_id: string;
-  opened_month: string;
-  area_ids: readonly string[];
-  item_ids: readonly string[];
-  auction_count: number;
+  months: readonly {
+    readonly opened_month: string;
+    readonly area_ids: readonly string[] | null;
+    readonly item_ids: readonly string[] | null;
+    readonly auction_count: number;
+    readonly first_opened_at: string;
+  }[];
 }>;
+
+/** 개정본의 코드 가운데 물은 것만 남긴 배열이다. 코드가 하나도 없으면(모르는 공고) null, 물은 것이 없으면 빈 배열이다. */
+function askedCodes(asked: SQL): SQL {
+  return sql`case when count(*) > 0
+                  then coalesce(array_agg(code.code_value_id order by code.code_value_id) filter (where code.code_value_id = any(${asked})), '{}'::bigint[]) end`;
+}
 
 /**
  * 업체의 지난 투찰을 (개찰 달, 지역, 품목)으로 묶어 센다. 공고 하나를 여러 개정본으로 읽었어도 한 번만 센다. 공고마다 세지 않고 묶음으로 받는 까닭은 물은 공고
  * 수십 건이 저마다 다른 달·지역·품목으로 같은 기록을 다시 세기 때문이다.
+ *
+ * - 지역과 품목은 물은 공고들의 것만 남긴다. 업체가 넣은 지역의 짝을 모두 돌려주면 짝이 투찰 수에 가깝게 늘어 처음 읽는 요청이 몇 초 걸린다.
+ * - 업체마다 따로 정렬한다. 열 곳의 한 해 기록을 한꺼번에 정렬하면 10만 줄을 넘는다(`largeSortRows`).
+ * - 코드는 개정본마다 PK 앞 열로 찾고, 품목 코드인지는 코드마다 PK로 확인한다. 조인으로 붙이면 계획기가 코드 연결 표를 통째로 훑거나, 개정본마다 코드 표를
+ *   처음부터 훑는 병합 조인을 고른다.
  */
 export function firmBidMonthsQuery(query: {
   readonly supplierPartyIds: readonly bigint[];
   readonly openedFrom: Temporal.Instant;
   readonly openedBefore: Temporal.Instant;
+  readonly areaIds: readonly bigint[];
+  readonly itemIds: readonly bigint[];
 }): SQL {
   return sql`
-    with ${itemAtomCte()},
-    own as materialized (
-      select distinct on (bid.supplier_party_id, bid.auction_attempt_id)
-             bid.supplier_party_id, bid.auction_attempt_id, bid.auction_revision_id,
-             to_char(bid.opened_at at time zone ${KST_TIME_ZONE}, 'YYYY-MM') as opened_month
-        from core.bid_submission bid
-       where bid.supplier_party_id = any(${bigintArrayLiteral(query.supplierPartyIds)}::bigint[])
-         and bid.opened_at >= ${query.openedFrom.toString()}::timestamptz
-         and bid.opened_at < ${query.openedBefore.toString()}::timestamptz
-       order by bid.supplier_party_id, bid.auction_attempt_id, bid.auction_revision_id desc
+    with own as materialized (
+      select firm.supplier_party_id, bid.auction_revision_id, bid.opened_at, to_char(bid.opened_at at time zone ${KST_TIME_ZONE}, 'YYYY-MM') as opened_month
+        from unnest(${bigintArrayLiteral([...new Set(query.supplierPartyIds)])}::bigint[]) as firm(supplier_party_id)
+       cross join lateral (
+         select distinct on (bid.auction_attempt_id) bid.auction_revision_id, bid.opened_at
+           from core.bid_submission bid
+          where bid.supplier_party_id = firm.supplier_party_id
+            and bid.opened_at >= ${query.openedFrom.toString()}::timestamptz
+            and bid.opened_at < ${query.openedBefore.toString()}::timestamptz
+          order by bid.auction_attempt_id, bid.auction_revision_id desc
+       ) bid
     ), notice as materialized (
-      select revision.auction_revision_id, ${codeArraysOf(sql`revision.auction_revision_id`)}
+      select revision.auction_revision_id, area.ids as area_ids, item.ids as item_ids
         from (select distinct own.auction_revision_id from own) revision
+       cross join lateral (
+         select ${askedCodes(sql`${bigintArrayLiteral(query.areaIds)}::bigint[]`)} as ids
+           from core.auction_revision_code_value code
+          where code.auction_revision_id = revision.auction_revision_id and code.role = ${ELIGIBILITY_AREA_ROLE}
+       ) area
+       cross join lateral (
+         select ${askedCodes(sql`${bigintArrayLiteral(query.itemIds)}::bigint[]`)} as ids
+           from core.auction_revision_code_value code
+          where code.auction_revision_id = revision.auction_revision_id and code.role = 'item'
+            and cardinality(area.ids) > 0
+            and (select value.code_scheme_id from core.code_value value where value.code_value_id = code.code_value_id)
+                = any(array(select scheme.code_scheme_id from core.code_scheme scheme where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}))
+       ) item
+    ), month as (
+      select own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids,
+             count(*)::integer as auction_count, min(own.opened_at) as first_opened_at
+        from own
+        join notice on notice.auction_revision_id = own.auction_revision_id
+       group by own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids
     )
-    select own.supplier_party_id::text as supplier_party_id, own.opened_month,
-           to_json(notice.area_ids::text[]) as area_ids, to_json(notice.item_ids::text[]) as item_ids,
-           count(*)::integer as auction_count
-      from own
-      join notice on notice.auction_revision_id = own.auction_revision_id
-     group by own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids`;
+    select month.supplier_party_id::text as supplier_party_id,
+           json_agg(json_build_object(
+             'opened_month', month.opened_month,
+             'area_ids', month.area_ids::text[],
+             'item_ids', month.item_ids::text[],
+             'auction_count', month.auction_count,
+             'first_opened_at', to_char(month.first_opened_at at time zone 'utc', ${UTC_INSTANT_FORMAT}))) as months
+      from month
+     group by month.supplier_party_id`;
 }

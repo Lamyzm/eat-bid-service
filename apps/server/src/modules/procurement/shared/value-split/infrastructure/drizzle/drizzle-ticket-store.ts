@@ -16,7 +16,7 @@ import type {
 import type { FirmBidMonth, TicketNotice } from "../../domain/ticket-notice-fit";
 import { numberGroupFactsOf } from "./drizzle-number-group-reader";
 import {
-  firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, type FirmBidMonthRow, type TicketListRow, type TicketNoticeRow,
+  firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, type FirmBidMonthsRow, type TicketListRow, type TicketNoticeRow,
 } from "./ticket-fact-queries";
 import {
   numberProfilesQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
@@ -75,14 +75,15 @@ export class DrizzleTicketStore implements TicketStore {
 
   async readBidMonths(transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1]): Promise<readonly FirmBidMonth[]> {
     if (query.supplierPartyIds.length === 0) return [];
-    const found = await rowsOf<FirmBidMonthRow>(transaction, firmBidMonthsQuery(query));
-    return found.map((row) => ({
+    const found = await rowsOf<FirmBidMonthsRow>(transaction, firmBidMonthsQuery(query));
+    return found.flatMap((row) => row.months.map((month) => ({
       supplierPartyId: bigintValue(row.supplier_party_id),
-      openedMonth: kstMonth(row.opened_month),
-      areaIds: row.area_ids.map(bigintValue),
-      itemIds: row.item_ids.map(bigintValue),
-      auctionCount: row.auction_count,
-    }));
+      openedMonth: kstMonth(month.opened_month),
+      areaIds: month.area_ids?.map(bigintValue) ?? null,
+      itemIds: month.item_ids?.map(bigintValue) ?? null,
+      auctionCount: month.auction_count,
+      firstOpenedAt: Temporal.Instant.from(month.first_opened_at),
+    })));
   }
 
   async lock(transaction: TransactionHandle, query: Parameters<TicketStore["lock"]>[1]): Promise<void> {

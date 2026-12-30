@@ -105,7 +105,7 @@ export interface TicketStateQuery {
 export interface TicketState {
   /** 이 묶음들의 번호와, 물은 사업자번호가 다른 묶음에서 받은 번호다. 저장한 순서다. */
   readonly tickets: readonly StoredTicket[];
-  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도 든다 — 가르는 일은 읽는 쪽이 한다. */
+  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도 든다. 켜기 전에 본 값인지는 읽는 쪽이 정한다. */
   readonly shown: readonly ShownValue[];
 }
 
@@ -124,11 +124,13 @@ export interface TicketStore {
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<TicketLists>;
   readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>>;
-  /** 업체마다 `[openedFrom, openedBefore)`에 개찰한 공고에 넣은 기록을 달·지역·품목으로 묶어 센 것이다. */
+  /** 업체마다 `[openedFrom, openedBefore)`에 개찰한 공고에 넣은 기록을 달·지역·품목으로 묶어 센 것이다. 견줄 공고들의 지역과 품목만 남겨 묶는다. */
   readBidMonths(transaction: TransactionHandle, query: {
     readonly supplierPartyIds: readonly bigint[];
     readonly openedFrom: Temporal.Instant;
     readonly openedBefore: Temporal.Instant;
+    readonly areaIds: readonly bigint[];
+    readonly itemIds: readonly bigint[];
   }): Promise<readonly FirmBidMonth[]>;
   /** 이 묶음들과 번호들의 저장을 transaction이 끝날 때까지 줄 세운다. 얻는 순서가 늘 같아 서로 기다리다 멈추지 않는다. */
   lock(transaction: TransactionHandle, query: Pick<TicketStateQuery, "groupWorkspaceIds" | "businessNumbers">): Promise<void>;

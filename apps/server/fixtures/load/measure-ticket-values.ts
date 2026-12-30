@@ -76,6 +76,7 @@ async function createAccount({ owner, api }: DisposableDatabase): Promise<Accoun
 
 /** 계정의 사업장을 업체 1번부터 `count`곳으로 바꾼다. 합성 번호는 검증번호가 맞지 않아 등록할 번호로 고쳐 적는다. */
 async function useShops(owner: TestSql, account: Account, count: number): Promise<void> {
+  await forget(owner);
   await owner`delete from app.registered_business where workspace_id = ${account.workspace}::bigint`;
   for (let party = 1; party <= count; party += 1) {
     const number = withBusinessNumberCheckDigit((1_000_000_000 + party * 37).toString());

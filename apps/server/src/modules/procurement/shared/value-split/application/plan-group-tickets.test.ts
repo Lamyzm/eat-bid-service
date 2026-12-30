@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
 
-import { AREA, bidsOf, listOf, OTHER_AREA, POSTED_AT, profileOf, shopOf, ticketRow, type TicketShop } from "../../../../../../fixtures/ticket-values.fixture";
+import {
+  AREA, bidsOf, laterBidOf, listOf, OTHER_AREA, POSTED_AT, profileOf, shopOf, shownValueOf, ticketRow, type TicketShop,
+} from "../../../../../../fixtures/ticket-values.fixture";
 import type { FirmBidMonth } from "../domain/ticket-notice-fit";
 import type { AccountValuePurpose } from "./account-value-request";
 import { planGroupTickets, type GroupPlan } from "./plan-group-tickets";
 import { ticketGroupsOf } from "./ticket-group";
-import type { NumberProfile, StoredTicket, TicketList } from "./ticket-store";
+import type { NumberProfile, ShownValue, StoredTicket, TicketList } from "./ticket-store";
 
 const [GANA, NARAE, DAON] = [1, 2, 3].map((order) => shopOf(order)) as [TicketShop, TicketShop, TicketShop];
 const FEW: TicketList = { kind: "too-few-records" };
@@ -22,17 +24,19 @@ function planOf(input: {
   readonly asked?: readonly TicketShop[];
   readonly profiles?: readonly NumberProfile[];
   readonly tickets?: readonly StoredTicket[];
+  readonly shown?: readonly ShownValue[];
+  readonly baseAmount?: string;
   readonly purpose?: AccountValuePurpose["kind"];
   readonly rule?: "missing";
 }): GroupPlan {
   const { shops } = input;
-  const row = ticketRow(1n);
+  const row = ticketRow(1n, input.baseAmount);
   const bids = input.bids ?? shops.map((shop) => bidsOf(shop.firm!, 20));
   const asked = (input.asked ?? shops).map((shop) => shop.number);
   return planGroupTickets({
     group: ticketGroupsOf(input.profiles ?? shops.map((shop) => profileOf([shop])), asked).byNumber.get(asked[0]!)!,
     target: { auctionAttemptId: 1n, baseAmount: row.auction.baseAmount!, floorRate: row.auction.floorRate!, rule: input.rule === "missing" ? null : row.rule },
-    state: { tickets: input.tickets ?? [], shown: [] },
+    state: { tickets: input.tickets ?? [], shown: input.shown ?? [] },
     asked: new Set(asked),
     purpose: input.purpose ?? "list",
     facts: {
@@ -106,11 +110,15 @@ describe("이 공고에 넣을 수 없는 지역의 사업장", () => {
     expect(givenOf(planOf({ ...input, purpose: "open", asked: [NARAE] })).map(([number]) => number)).toEqual([GANA.number, NARAE.number]);
   });
 
-  test("공고가 올라온 뒤에 이 지역에 넣기 시작한 사업장은 목록에서도 뒤 번호를 받는다", () => {
-    const bids = [...input.bids, bidsOf(NARAE.firm!, 1, [AREA], "2026-12")];
-    expect(givenOf(planOf({ ...input, bids }))).toEqual([[GANA.number, 9940, "learned"], [NARAE.number, 9955, "learned"]]);
-    // 그 사업장에 묻지 않았으면 번호를 미리 쓰지 않는다.
-    expect(givenOf(planOf({ ...input, bids, asked: [GANA] }))).toHaveLength(1);
+  test("공고가 올라온 뒤에 이 지역에 넣기 시작한 사업장들은 처음 넣은 순서로 뒤 번호를 받고, 누가 물었는지는 보지 않는다", () => {
+    const three = { shops: [GANA, NARAE, DAON], lists: [K2(GANA), K2(NARAE), K2(DAON)] };
+    const bids = [
+      ...input.bids, bidsOf(DAON.firm!, 90, [OTHER_AREA]),
+      laterBidOf(NARAE.firm!, "2026-12-05T05:00:00Z"), laterBidOf(DAON.firm!, "2026-12-05T02:00:00Z"),
+    ];
+    for (const asked of [[GANA], [NARAE], [DAON, NARAE]]) {
+      expect(givenOf(planOf({ ...three, bids, asked }))).toEqual([[GANA.number, 9940, "learned"], [DAON.number, 9955, "learned"], [NARAE.number, 9970, "learned"]]);
+    }
   });
 
   test("투찰 기록이 없으면 운영자가 정한 지역으로 가린다", () => {
@@ -128,6 +136,28 @@ describe("묶음이 달라진 뒤", () => {
     // 나래푸드가 다른 묶음에서 받은 9955를 비켜 다음 값을 받는다.
     expect(plan.added).toMatchObject([{ businessNumber: DAON.number, sequence: 2, cell: 9970 }]);
     expect(plan.tickets.get(NARAE.number)).toMatchObject({ workspaceId: 7n, cell: 9955 });
+  });
+
+  test("옮긴 사업장의 공고가 정정되면 원래 묶음의 차례와 배수로 금액만 다시 만들고, 새 묶음의 같은 배수도 바뀌지 않는다", () => {
+    const before = stored(planOf({ shops: [GANA], lists: [K2(GANA)] }));
+    const other = stored(planOf({ shops: [{ ...NARAE, workspaceId: 7n }], lists: [K2(NARAE)] })).map((ticket) => ({ ...ticket, ticketId: 9n }));
+    const profiles = [profileOf([GANA]), profileOf([{ ...NARAE, workspaceId: 7n }], 4n)];
+    const plan = planOf({ shops: [GANA, NARAE], lists: [K2(GANA, 9820), K2(NARAE, 9820)], profiles, tickets: [...before, ...other], baseAmount: "20000000" });
+    expect(plan.added).toMatchObject([
+      { businessNumber: NARAE.number, workspaceId: 7n, sequence: 1, cell: 9940, reason: "carried", amount: { amount: "17892000.00" } },
+      { businessNumber: GANA.number, workspaceId: 4n, sequence: 1, cell: 9940, reason: "carried", amount: { amount: "17892000.00" } },
+    ]);
+  });
+
+  test("켜기 전에 본 공고는 다른 묶음에서 번호를 받은 사업장이 옮겨 와도 형제에게 새 번호를 주지 않는다", () => {
+    const other = stored(planOf({ shops: [{ ...NARAE, workspaceId: 7n }], lists: [K2(NARAE)] }));
+    const profiles = [profileOf([GANA]), profileOf([{ ...NARAE, workspaceId: 7n }], 4n), profileOf([DAON])];
+    const plan = planOf({
+      shops: [GANA, NARAE, DAON], lists: [K2(GANA), K2(NARAE), K2(DAON)], profiles, tickets: other, shown: [shownValueOf(1n, GANA.firm!, "89.8200")],
+    });
+    expect(plan.added).toEqual([]);
+    expect(plan.shown.has(GANA.number)).toBe(true);
+    expect(plan.unnumbered).toEqual(new Map([[DAON.number, "own"]]));
   });
 
   test("묶음에서 빠진 사업장이 받은 배수는 다시 나가지 않는다", () => {

@@ -16,7 +16,8 @@ import { countingMonthsOf, type FirmBidMonth, type TicketNotice } from "../domai
 import type { AccountValueGate } from "./account-value-gate";
 import type { AccountValueAuction, DecideAccountValuesInput } from "./account-value-request";
 import { AccountValues } from "./account-values";
-import { planGroupTickets, type GroupPlan, type TicketFacts, type TicketTarget } from "./plan-group-tickets";
+import { planGroupTickets, type GroupPlan, type TicketFacts } from "./plan-group-tickets";
+import type { TicketTarget } from "./standing-tickets";
 import { ticketGroupsOf, withUngrouped, type TicketGroup, type TicketGroups } from "./ticket-group";
 import { ticketValueOf } from "./ticket-record";
 import type { TicketState, TicketStateQuery, TicketStore } from "./ticket-store";
@@ -47,7 +48,7 @@ export class DecideTicketValues implements AccountValueGate {
     private readonly reads: ValueReads,
   ) {}
 
-  /** 사업장이 하나인 계정도 번호를 받는다. 같은 번호의 묶음에 다른 사업장이 있을 수 있어 계정의 사업장 수로는 가르지 못한다. */
+  /** 사업장이 하나인 계정도 번호를 받는다. 같은 번호의 묶음에 다른 사업장이 있을 수 있어 계정의 사업장 수로는 알 수 없다. */
   replacesOwnValues(businessCount: number): boolean {
     return businessCount > 0;
   }
@@ -97,16 +98,18 @@ export class DecideTicketValues implements AccountValueGate {
       const first = planAll(targets.flatMap((target) => groups.all.map((group) => ({ target, group }))), null);
       const undecided = first.filter((pair) => pair.plan.unnumbered.size > 0);
       if (undecided.length === 0) return { groups, pairs: first, facts: null };
-      const facts = await this.readFacts(transaction, input.asOf, undecided);
+      const facts = await this.readFacts(transaction, input.asOf, undecided, state);
       const again = new Map(planAll(undecided, facts).map((pair) => [pairKey(pair.target, pair.group), pair]));
       return { groups, pairs: first.map((pair) => again.get(pairKey(pair.target, pair.group)) ?? pair), facts };
     });
   }
 
   /** 새 번호를 정할 재료다. 번호를 주지 않는 공고뿐이면 차례에만 쓰는 공고 사실과 지난 투찰은 읽지 않는다. */
-  private async readFacts(transaction: Transaction, asOf: Temporal.Instant, undecided: readonly PlannedPair[]): Promise<TicketFacts> {
+  private async readFacts(transaction: Transaction, asOf: Temporal.Instant, undecided: readonly PlannedPair[], state: TicketState): Promise<TicketFacts> {
     const auctionAttemptIds = distinct(undecided.map((pair) => pair.target.auctionAttemptId));
-    const supplierPartyIds = partiesOf(undecided.map((pair) => pair.group));
+    // 첫 번호를 받은 사업장이 묶음을 떠났어도 뒤 사업장은 그 목록에서 이어 받는다(결정 6).
+    const bases = state.tickets.flatMap((ticket) => ticket.basisSupplierPartyId ?? []);
+    const supplierPartyIds = distinct([...partiesOf(undecided.map((pair) => pair.group)), ...bases]);
     const lists = await this.store.readLists(transaction, { auctionAttemptIds, supplierPartyIds });
     const ordering = undecided.filter((pair) => [...pair.plan.unnumbered.values()].includes("unread"));
     if (ordering.length === 0) return { lists, notices: new Map(), bidMonths: new Map() };
@@ -115,6 +118,8 @@ export class DecideTicketValues implements AccountValueGate {
       supplierPartyIds: partiesOf(ordering.map((pair) => pair.group)),
       openedFrom: kstMonthStart(earliestCountedMonth(notices.values(), asOf)),
       openedBefore: asOf,
+      areaIds: distinct([...notices.values()].flatMap((notice) => notice.areaIds)),
+      itemIds: distinct([...notices.values()].flatMap((notice) => notice.itemIds)),
     });
     const bidMonths = new Map<bigint, FirmBidMonth[]>();
     for (const month of months) bidMonths.set(month.supplierPartyId, [...bidMonths.get(month.supplierPartyId) ?? [], month]);
@@ -183,7 +188,7 @@ function partiesOf(groups: readonly TicketGroup[]): readonly bigint[] {
   return distinct(groups.flatMap((group) => group.members.flatMap((member) => member.supplierPartyId ?? [])));
 }
 
-/** 지난 투찰을 읽기 시작할 달이다. 공고마다 세는 달과, 지금 넣는 지역을 볼 지난 열두 달을 함께 덮는다. */
+/** 지난 투찰을 읽기 시작할 달이다. 공고마다 세는 달을 모두 덮는다. 올라온 시각을 모르는 공고는 셀 달이 없어 읽는 날의 열두 달 앞을 넘지 않는다. */
 function earliestCountedMonth(notices: Iterable<TicketNotice>, asOf: Temporal.Instant): KstMonth {
   return [...notices].flatMap((notice) => countingMonthsOf(notice.postedAt)?.from ?? [])
     .reduce((earliest, month) => month < earliest ? month : earliest, shiftKstMonth(kstMonthOf(asOf), -12));

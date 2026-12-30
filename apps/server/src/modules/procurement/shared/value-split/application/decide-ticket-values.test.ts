@@ -1,15 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { baseRelativeBidRate, bidRate, canonicalDecimal } from "@eatbid/domain";
 
 import {
-  bidsOf, listOf, MemoryTicketStore, profileOf, shopOf, TICKET_NOW, ticketAccountValues, ticketInput, ticketRow, type TicketShop,
+  bidsOf, listOf, MemoryTicketStore, profileOf, shopOf, shownValueOf, TICKET_NOW, ticketAccountValues, ticketInput, ticketRow, type TicketShop,
 } from "../../../../../../fixtures/ticket-values.fixture";
 import { valueReads } from "../../../../../../fixtures/value-reads.fixture";
 import { businessValueLedgerEntries, type AccountValueRecord } from "../../../application/decide-business-value";
 import type { ValueReadFailure } from "../../value-reads/application/value-reads";
 import type { DecideAccountValuesInput } from "./account-value-request";
 import type { AccountValues } from "./account-values";
-import type { ShownValue } from "./ticket-store";
 
 const TEN = Array.from({ length: 10 }, (_, index) => shopOf(index + 1));
 const [GANA, NARAE, DAON] = TEN as [TicketShop, TicketShop, TicketShop];
@@ -30,17 +28,6 @@ const amountsOf = (values: AccountValues, input: DecideAccountValuesInput) =>
   input.rows.map((row) => input.valued.businesses.map((business) => amountOf(values.of(row.auction.auctionAttemptId, business.registeredBusinessId))));
 const cellsOf = (store: MemoryTicketStore) => new Map(store.tickets.map((ticket) =>
   [`${ticket.auctionAttemptId}/${ticket.baseAmount.amount}/${ticket.businessNumber}`, `${ticket.sequence}:${ticket.cell}`]));
-
-const shownValue = (auctionAttemptId: bigint, supplierPartyId: bigint, rate: string): ShownValue => {
-  const baseRelativeRate = baseRelativeBidRate(canonicalDecimal(rate, 4));
-  return {
-    auctionAttemptId, supplierPartyId, method: "segment-pick", baseRelativeRate,
-    entry: {
-      auctionAttemptId, supplierPartyId, method: "segment-pick", methodVersion: "2026-12-20", floorRate: bidRate(canonicalDecimal("90.000", 3)),
-      baseRelativeRates: [baseRelativeRate], singleBaseRelativeRate: baseRelativeRate, basisPeriod: "2026-09~2026-11", basisObservedThrough: null, basisCount: 90,
-    },
-  };
-};
 
 describe("번호를 정하고 저장하기", () => {
   test("읽는 순서와 사람과 화면을 섞어도 같은 번호가 나온다", async () => {
@@ -118,6 +105,19 @@ describe("번호를 정하고 저장하기", () => {
     expect(store.tickets[2]).toMatchObject({ businessNumber: late.number, sequence: 3, reason: "next", basisSupplierPartyId: before[0]!.basisSupplierPartyId });
   });
 
+  test("첫 사업장이 묶음을 떠난 뒤에 등록한 사업장도 그 사업장의 목록에서 이어 받는다", async () => {
+    const store = storeOf([GANA, NARAE, DAON]);
+    store.profiles = [GANA, NARAE].map((shop) => profileOf([shop]));
+    const row = ticketRow(1n);
+    await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [row]));
+    // 이 공고의 첫 차례는 나래푸드다. 그 사업장이 다른 계정으로 옮겨 간 뒤에 다온푸드를 등록한다.
+    store.profiles = [GANA, DAON].map((shop) => profileOf([shop]));
+    await ticketAccountValues(store).decide(ticketInput([GANA, DAON], [row]));
+    expect(store.tickets.map((ticket) => [ticket.businessNumber, ticket.sequence, ticket.cell, ticket.basisSupplierPartyId])).toEqual([
+      [NARAE.number, 1, 9944, NARAE.firm], [GANA.number, 2, 9959, NARAE.firm], [DAON.number, 3, 9974, NARAE.firm],
+    ]);
+  });
+
   test("기초금액이 정정되면 배수와 차례는 그대로이고 금액만 다시 만든다", async () => {
     const store = storeOf([GANA, NARAE, DAON]);
     const gate = ticketAccountValues(store);
@@ -168,7 +168,7 @@ describe("저장하지 못했을 때와 번호를 주지 않는 공고", () => {
 
   test("켜기 전에 본 공고는 번호를 주지 않고, 본 사업장은 화면 장부의 값을 그대로, 보지 않은 형제는 자기 K2를 받는다", async () => {
     const store = storeOf([GANA, NARAE]);
-    store.shown.push(shownValue(1n, GANA.firm!, "89.8200"));
+    store.shown.push(shownValueOf(1n, GANA.firm!, "89.8200"));
     const row = ticketRow(1n);
     const values = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [row]));
     const shown = values.of(1n, GANA.id);
@@ -188,7 +188,7 @@ describe("저장하지 못했을 때와 번호를 주지 않는 공고", () => {
     const row = ticketRow(1n);
     await ticketAccountValues(store).decide(ticketInput([GANA], [row]));
     // 나래푸드는 가나푸드 목록의 다음 값(9955)을 켜기 전에 이미 봤다.
-    store.shown.push(shownValue(1n, NARAE.firm!, "89.5950"));
+    store.shown.push(shownValueOf(1n, NARAE.firm!, "89.5950"));
     store.profiles = [GANA, NARAE, DAON].map((shop) => profileOf([shop]));
     const values = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE, DAON], [row]));
     expect(values.of(1n, NARAE.id)).toMatchObject({ position: { baseRelativeRate: "89.5950" }, source: { kind: "unassigned" } });

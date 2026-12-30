@@ -1,7 +1,7 @@
 /**
  * 번호표 관문(`DecideTicketValues`)을 DB 없이 돌리는 재료다. 메모리 저장소는 배정 표의 유일 제약 셋을 그대로 지켜, 계산이 겹치는 번호를 내면 시험이 실패한다.
  */
-import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import { kstMonth } from "../src/modules/procurement/domain/kst-month";
 import { positionBids } from "../src/modules/procurement/domain/bid-position-rule";
@@ -103,7 +103,10 @@ export class MemoryTicketStore implements TicketStore {
 
   async readBidMonths(_transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1]): Promise<readonly FirmBidMonth[]> {
     this.count("bidMonths");
-    return this.bidMonths.filter((entry) => query.supplierPartyIds.includes(entry.supplierPartyId));
+    const asked = (ids: readonly bigint[] | null, among: readonly bigint[]) => ids?.filter((id) => among.includes(id)) ?? null;
+    return this.bidMonths
+      .filter((entry) => query.supplierPartyIds.includes(entry.supplierPartyId))
+      .map((entry) => ({ ...entry, areaIds: asked(entry.areaIds, query.areaIds), itemIds: asked(entry.itemIds, query.itemIds) }));
   }
 
   async lock(): Promise<void> {
@@ -135,7 +138,23 @@ export class MemoryTicketStore implements TicketStore {
 
 /** 이 지역에 넣은 투찰이다. */
 export const bidsOf = (firm: bigint, auctionCount: number, areaIds: readonly bigint[] = [AREA], month = "2026-10"): FirmBidMonth =>
-  ({ supplierPartyId: firm, openedMonth: kstMonth(month), areaIds, itemIds: [], auctionCount });
+  ({ supplierPartyId: firm, openedMonth: kstMonth(month), areaIds, itemIds: null, auctionCount, firstOpenedAt: Temporal.Instant.from(`${month}-02T02:00:00Z`) });
+
+/** 공고가 올라온 뒤에 이 지역에 처음 넣은 투찰이다. */
+export const laterBidOf = (firm: bigint, firstOpenedAt: string): FirmBidMonth =>
+  ({ ...bidsOf(firm, 1, [AREA], "2026-12"), firstOpenedAt: Temporal.Instant.from(firstOpenedAt) });
+
+/** 켜기 전에 V6로 보여 화면 장부에 남은 값이다. */
+export function shownValueOf(auctionAttemptId: bigint, supplierPartyId: bigint, rate: string): ShownValue {
+  const baseRelativeRate = baseRelativeBidRate(canonicalDecimal(rate, 4));
+  return {
+    auctionAttemptId, supplierPartyId, method: "segment-pick", baseRelativeRate,
+    entry: {
+      auctionAttemptId, supplierPartyId, method: "segment-pick", methodVersion: "2026-12-20", floorRate: bidRate(canonicalDecimal("90.000", 3)),
+      baseRelativeRates: [baseRelativeRate], singleBaseRelativeRate: baseRelativeRate, basisPeriod: "2026-09~2026-11", basisObservedThrough: null, basisCount: 90,
+    },
+  };
+}
 
 export function ticketAccountValues(store: TicketStore, reads = valueReads()): DecideTicketValues {
   return new DecideTicketValues({ run: (work) => work({} as TransactionHandle) }, store, reads);

@@ -29,7 +29,7 @@ export interface PlannedTicket {
 
 /**
  * 순서가 결정이다.
- * 1. 고정된 배수가 먼저 자리를 잡는다. 정정된 기초금액에서 올림 때문에 앞 번호와 금액이 같아졌을 때만 새로 고른다.
+ * 1. 고정된 배수가 먼저 자리를 잡는다. 정정된 기초금액에서 올림 때문에 같은 묶음의 번호와 금액이 같아졌을 때만 새로 고른다.
  * 2. 나머지는 차례대로 목록에서 금액이 겹치지 않는 첫 칸을 받는다. 첫 사업장은 그래서 자기 K2를 받는다.
  * 3. 목록을 다 쓰면 이미 나간 값들 사이의 가장 넓은 빈 곳이다.
  *
@@ -38,8 +38,10 @@ export interface PlannedTicket {
 export function planTickets(input: {
   readonly seats: readonly TicketSeat[];
   readonly source: TicketSource | null;
-  /** 이 공고·기초금액에 이미 나간 칸이다. 빠진 사업장이 받은 배수와 켜기 전에 보인 배수도 든다. */
+  /** 이 묶음이 이 공고에서 이미 준 칸이다. 빠진 사업장이 받은 배수도 든다. 금액이 겹치면 저장할 수 없다. */
   readonly takenCells: readonly number[];
+  /** 새로 고를 때만 비켜 갈 칸이다. 다른 묶음에서 받은 배수와 켜기 전에 보인 배수가 든다. 이미 고정된 배수는 이 칸 때문에 바뀌지 않는다. */
+  readonly avoidCells?: readonly number[];
   readonly amountOf: (cell: number) => string;
 }): readonly PlannedTicket[] {
   const { seats, source, amountOf } = input;
@@ -54,6 +56,10 @@ export function planTickets(input: {
   };
   for (const seat of seats) {
     if (seat.fixedCell !== null && !blocked(seat.fixedCell)) give(seat, seat.fixedCell, "carried");
+  }
+  for (const cell of input.avoidCells ?? []) {
+    taken.push(cell);
+    amounts.add(amountOf(cell));
   }
   if (source !== null && source.cells.length > 0) {
     for (const seat of seats) {
