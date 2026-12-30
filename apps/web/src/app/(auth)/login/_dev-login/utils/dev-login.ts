@@ -21,7 +21,10 @@ export function isDevLoginEnabled(source: DevLoginSource): boolean {
  * `apps/server/src/platform/auth/dev-login-seed.ts`가 만드는 시드 계정이다. 두 값은 운영 비밀이 아니라
  * `docs/operations/local-dev-login.md`에 적힌 공개 개발값이며, 시드가 바뀌면 이 값도 함께 바꾼다.
  */
-export const DEV_LOGIN_ACCOUNT = { email: 'dev@eatbid.local', password: 'eatbid-dev-login' } as const;
+export const DEV_LOGIN_ACCOUNT = {
+  email: 'dev@eatbid.local',
+  password: 'eatbid-dev-login'
+} as const;
 
 /**
  * 로컬 dev에서 로그인 화면이 시드 계정으로 스스로 제출할지다. 개발 로그인 판정을 그대로 요구하므로
