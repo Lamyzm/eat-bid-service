@@ -60,6 +60,12 @@ export const learnedPickValue = martSchema.table(
      * 값 작업이 열 이름을 적은 insert로 줄을 쓰기 때문이다 — not null이면 이미지를 롤백했을 때 값 작업이 멈춘다.
      */
     ticketMultiples: smallint("ticket_multiples").array(),
+    /**
+     * 이 줄을 실제로 계산한 값 build다. 앞 build에서 옮겨 적은 줄은 그 줄에 적힌 번호를 그대로 든다(`mart.value_model_score`와 같다).
+     * 계산한 때, 입력 발행, 코드 버전은 그 build의 원장 행에 있다. 원장 행은 회수하지 않으므로 앞 build의 줄이 지워진 뒤에도 찾을 수 있다.
+     * 목록과 같은 까닭으로 비울 수 있고, 비어 있으면 이 줄의 build가 계산한 것이다.
+     */
+    computedInBuildId: bigint("computed_in_build_id", { mode: "bigint" }),
   },
   (table) => [
     // 서버는 활성 build 안에서 (업체, 공고 목록)으로 읽는다. PK 앞머리가 그 조회라 따로 인덱스를 두지 않는다.
@@ -74,7 +80,7 @@ export const learnedPickValue = martSchema.table(
     check("learned_pick_value_expected_wins_nonnegative", sql`${table.expectedPositionWins} >= 0`),
     // 기억이 하한보다 적은 업체의 값은 만들지 않는다. 하한이 바뀌면 모형 열과 이 체크를 같은 변경에서 고친다.
     check("learned_pick_value_memory_at_least_minimum", sql`${table.memoryRoundCount} >= 70`),
-    // 목록의 첫 값이 고른 배수와 다르면 같은 공고의 값이 두 개가 된다. 마이그레이션에서는 `NOT VALID`로 더한다 — 이미 있는 줄은 모두 null이고
+    // 목록의 첫 값이 고른 배수와 다르면 같은 공고의 값이 두 개가 된다. 목록이 있는 줄은 계산한 build도 있어야 한다. 마이그레이션에서는 `NOT VALID`로 더한다 — 이미 있는 줄은 모두 null이고
     // 하루 안에 회수되므로, 잠금을 쥔 채 표를 훑어 확인할 것이 없다.
     check(
       "learned_pick_value_tickets_shape",
@@ -84,6 +90,7 @@ export const learnedPickValue = martSchema.table(
         and 9800 <= all (${table.ticketMultiples})
         and 10200 >= all (${table.ticketMultiples})
         and array_position(${table.ticketMultiples}, null) is null
+        and ${table.computedInBuildId} is not null
       )`,
     ),
   ],

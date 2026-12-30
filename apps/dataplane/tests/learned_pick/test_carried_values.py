@@ -17,10 +17,11 @@ from .test_research_parity import FIXTURE, _engine
 
 FIRMS = (7, 8, 9)
 MODEL_BUILD_ID = 7
+FIRST_BUILD_ID, NEXT_BUILD_ID = 100, 101
 
 
 def _compute(
-    carried: Collection[LearnedPickValueRow] = (),
+    carried: Collection[LearnedPickValueRow] = (), *, build_id: int = NEXT_BUILD_ID
 ) -> ComputedValues:
     engine, targets = _engine()
     return compute_values(
@@ -30,6 +31,7 @@ def _compute(
         weights=engine.weights,
         firms=FIRMS,
         model_build_id=MODEL_BUILD_ID,
+        build_id=build_id,
         carried={
             (row.supplier_party_id, row.auction_attempt_id): row for row in carried
         },
@@ -38,7 +40,12 @@ def _compute(
 
 @cache
 def _whole() -> ComputedValues:
-    return _compute()
+    return _compute(build_id=FIRST_BUILD_ID)
+
+
+def _values(result: ComputedValues) -> list[LearnedPickValueRow]:
+    """어느 build가 계산했는지만 빼고 본다."""
+    return [replace(row, computed_in_build_id=0) for row in result.rows]
 
 
 def test_업체와_공고의_짝과_첫_값은_목록을_더하기_전과_같다() -> None:
@@ -68,7 +75,11 @@ def test_새것만_계산한_결과는_전부_계산한_결과와_같다(share: 
 
     mixed = _compute(kept)
 
-    assert mixed.rows == whole.rows
+    assert _values(mixed) == _values(whole)
+    # 옮긴 줄은 앞서 계산한 build를, 새로 계산한 줄은 이번 build를 가리킨다.
+    assert [row.computed_in_build_id for row in mixed.rows] == [
+        FIRST_BUILD_ID if row in kept else NEXT_BUILD_ID for row in whole.rows
+    ]
     assert mixed.firm_outcomes == whole.firm_outcomes
     assert mixed.firms_below_memory_minimum == whole.firms_below_memory_minimum
     assert (mixed.carried_count, whole.carried_count) == (len(kept), 0)
@@ -80,7 +91,7 @@ def test_업체_하나의_줄만_옮기면_다른_업체는_모두_계산한다(
 
     mixed = _compute(kept)
 
-    assert mixed.rows == whole.rows
+    assert _values(mixed) == _values(whole)
     assert mixed.carried_count == len(kept)
 
 

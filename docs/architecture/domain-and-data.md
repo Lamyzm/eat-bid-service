@@ -1020,7 +1020,7 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 `ticket_multiples`는 0.0001 단위 정수 20개다. 첫 칸은 `multiple_ten_thousandths`와 같고 뒤 칸은 앞 값들이 이미 있을 때 기대 낙찰을 가장 많이 늘리는
 순서이므로, 순서가 뜻이다. 이 열이 생기기 전의 build는 null이다. 값 build는 대상 줄을 모두 쓰지만 모두 계산하지는 않는다. 활성 build가 같은 규칙과 같은 모형으로
 만든 것이면 관측 입력이 같은 공고의 줄을 최신 개정본 번호로 바꿔 옮겨 적고, 새 공고·입력이 바뀐 공고·새 업체만 계산한다(ADR 0148 결정 2). 그래서 같은 모형
-안에서는 지난 회차의 결과가 늦게 고쳐져도 이미 만든 값이 바뀌지 않는다.
+안에서는 지난 회차의 결과가 늦게 고쳐져도 이미 만든 값이 바뀌지 않는다. `computed_in_build_id`는 줄을 실제로 계산한 값 build다. 계산한 때와 입력 발행, 코드 버전은 그 build의 원장 행에서 찾는다.
 
 **업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.

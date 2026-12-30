@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "55f6a726-3549-4e34-b11e-6c61777efa1c",
+  "id": "f439afa4-6fef-4b50-a26b-f3f807e170c5",
   "prevIds": [
     "678a4f58-2329-464a-bf02-fdd8db95055b"
   ],
@@ -11082,6 +11082,19 @@
     {
       "type": "bigint",
       "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "computed_in_build_id",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "learned_pick_value"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -21523,7 +21536,7 @@
       "table": "learned_pick_value"
     },
     {
-      "value": "\"ticket_multiples\" is null or (\n        cardinality(\"ticket_multiples\") = 20\n        and \"ticket_multiples\"[1] = \"multiple_ten_thousandths\"\n        and 9800 <= all (\"ticket_multiples\")\n        and 10200 >= all (\"ticket_multiples\")\n        and array_position(\"ticket_multiples\", null) is null\n      )",
+      "value": "\"ticket_multiples\" is null or (\n        cardinality(\"ticket_multiples\") = 20\n        and \"ticket_multiples\"[1] = \"multiple_ten_thousandths\"\n        and 9800 <= all (\"ticket_multiples\")\n        and 10200 >= all (\"ticket_multiples\")\n        and array_position(\"ticket_multiples\", null) is null\n        and \"computed_in_build_id\" is not null\n      )",
       "name": "learned_pick_value_tickets_shape",
       "entityType": "checks",
       "schema": "mart",

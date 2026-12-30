@@ -3,7 +3,7 @@
 값은 (모형, 업체의 지난 회차, 공고의 관측 열)로 정해진다. 규칙과 모형이 같은 build인지는 부르는 쪽(`values_job`)이 먼저 보고, 여기서는
 공고의 관측 열이 같은지만 본다. 개정본 번호는 바뀌었어도 열이 모두 같으면 같은 입력이다. 옮긴 줄에는 최신 개정본 번호를 적는다. 서버는
 값이 쓴 개정본과 최신 개정본의 게시·마감·개찰 시각을 초까지 견주는데 계산 입력은 분까지만 담으므로, 옛 번호를 남기면 모두 다시 계산했을
-때는 쓰일 값을 서버가 쓰지 않을 수 있다.
+때는 쓰일 값을 서버가 쓰지 않을 수 있다. 계산한 build(`computed_in_build_id`)는 바꾸지 않는다 — 언제 어느 자료로 계산했는지는 옮겨도 그대로다.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ CarriedValues = Mapping[tuple[int, int], LearnedPickValueRow]
 
 _BUILD_VALUES_SQL = """
 select supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths,
-       expected_position_wins, memory_round_count, model_build_id, ticket_multiples
+       expected_position_wins, memory_round_count, model_build_id, ticket_multiples, computed_in_build_id
   from mart.learned_pick_value
  where build_id = %(build_id)s and auction_attempt_id = any(%(attempts)s)
    and ticket_multiples is not null
@@ -71,7 +71,7 @@ def _same_input(
 
 
 def _value_row(row: Sequence[Any]) -> LearnedPickValueRow:
-    firm, attempt, revision, multiple, wins, memory, model, tickets = row
+    firm, attempt, revision, multiple, wins, memory, model, tickets, computed_in = row
     return LearnedPickValueRow(
         supplier_party_id=int(firm),
         auction_attempt_id=int(attempt),
@@ -81,4 +81,5 @@ def _value_row(row: Sequence[Any]) -> LearnedPickValueRow:
         memory_round_count=int(memory),
         model_build_id=int(model),
         ticket_multiples=tuple(int(ticket) for ticket in tickets),
+        computed_in_build_id=int(computed_in),
     )

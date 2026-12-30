@@ -195,6 +195,24 @@ def _rows(
     }
 
 
+def _computed_in(
+    services: PipelineServices, build_id: int, attempts: set[int]
+) -> dict[Pair, int]:
+    """줄마다 실제로 계산한 build다."""
+    return {
+        (int(firm), int(attempt)): int(computed_in)
+        for firm, attempt, computed_in in fetch_all(
+            services,
+            """
+            select supplier_party_id, auction_attempt_id, computed_in_build_id
+              from mart.learned_pick_value
+             where build_id = %s and auction_attempt_id = any(%s)
+            """,
+            (build_id, list(attempts)),
+        )
+    }
+
+
 def _latest_revision(services: PipelineServices, attempt_id: int) -> int:
     ((revision,),) = fetch_all(
         services,
@@ -320,6 +338,11 @@ def test_새_공고와_입력이_바뀐_공고와_새_업체만_계산하고_전
         pair: _latest_revision(services, pair[1]) for pair in rows
     }
     assert rows[first_firm, changed][1] == 9944
+    # 옮긴 줄은 앞서 계산한 build를, 새로 계산한 줄은 이번 build를 가리킨다.
+    carried = {(first_firm, kept), (first_firm, same_input)}
+    assert _computed_in(services, second.build_id, mine) == {
+        pair: first.build_id if pair in carried else second.build_id for pair in rows
+    }
     assert all(row[-1][0] == row[1] for row in rows.values())
 
     # 옛 코드로 롤백했다가 다시 배포하면 옮길 줄이 없어 모두 계산한다. 그 줄이 위에서 섞어 만든 줄과 같다.
@@ -353,6 +376,13 @@ def test_두_번_돌려도_그대로이고_발행만_새로우면_계산_없이_
     assert engine.asked == []
     assert carried.carried_count == carried.row_count == first.row_count
     assert _rows(services, carried.build_id, mine) == rows
+
+    # 여러 번 옮겨도 처음 계산한 build를 잃지 않는다.
+    _publish(services)
+    again_carried = _build(services, store)
+    assert set(_computed_in(services, again_carried.build_id, mine).values()) == {
+        first.build_id
+    }
 
 
 def test_계산_중에_실패하면_활성_build와_그_줄이_그대로이고_다음_회차가_이어_만든다(
@@ -526,12 +556,15 @@ def test_열을_더한_뒤에도_옛_코드의_쓰기와_읽기가_그대로_동
     old = _build_with_old_code(services, store, {(firm, notice)}, frozen)
 
     assert _active_value_build(services) == old
-    ((multiple, tickets),) = fetch_all(
+    ((multiple, tickets, computed_in),) = fetch_all(
         services,
-        "select multiple_ten_thousandths, ticket_multiples from mart.learned_pick_value where build_id = %s",
+        """
+        select multiple_ten_thousandths, ticket_multiples, computed_in_build_id
+          from mart.learned_pick_value where build_id = %s
+        """,
         (old,),
     )
-    assert (multiple, tickets) == (9921, None)
+    assert (multiple, tickets, computed_in) == (9921, None, None)
 
 
 def test_목록의_꼴이_틀리면_데이터베이스가_막는다(
@@ -543,31 +576,33 @@ def test_목록의_꼴이_틀리면_데이터베이스가_막는다(
     revision = _latest_revision(services, notice)
     _, build_id = _open(services, store, f"k2v1t1-shape-{uuid4().hex[:8]}")
     right = [9921, *range(10001, 10000 + TICKET_COUNT)]
-    wrong: dict[str, list[Any]] = {
-        "열아홉 개": right[:-1],
-        "첫 값이 배수와 다름": [9922, *right[1:]],
-        "칸 밖(위)": [*right[:-1], 10201],
-        "칸 밖(아래)": [*right[:-1], 9799],
-        "빈칸": [*right[:-1], None],
+    wrong: dict[str, tuple[list[Any], int | None]] = {
+        "열아홉 개": (right[:-1], build_id),
+        "첫 값이 배수와 다름": ([9922, *right[1:]], build_id),
+        "칸 밖(위)": ([*right[:-1], 10201], build_id),
+        "칸 밖(아래)": ([*right[:-1], 9799], build_id),
+        "빈칸": ([*right[:-1], None], build_id),
+        "계산한 build 없음": (right, None),
     }
 
-    def insert(tickets: list[Any]) -> None:
+    def insert(tickets: list[Any], computed_in: int | None) -> None:
         with services.connection.transaction(), services.connection.cursor() as cursor:
             cursor.execute(
                 """
                 insert into mart.learned_pick_value
                   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths,
-                   expected_position_wins, memory_round_count, model_build_id, ticket_multiples)
-                values (%s, %s, %s, %s, 9921, 0.1, 80, %s, %s::smallint[])
+                   expected_position_wins, memory_round_count, model_build_id, ticket_multiples,
+                   computed_in_build_id)
+                values (%s, %s, %s, %s, 9921, 0.1, 80, %s, %s::smallint[], %s)
                 """,
-                (build_id, firm, notice, revision, frozen, tickets),
+                (build_id, firm, notice, revision, frozen, tickets, computed_in),
             )
 
-    for name, tickets in wrong.items():
+    for name, (tickets, computed_in) in wrong.items():
         with pytest.raises(psycopg.errors.CheckViolation) as caught:
-            insert(tickets)
+            insert(tickets, computed_in)
         assert (
             caught.value.diag.constraint_name == "learned_pick_value_tickets_shape"
         ), name
-    insert(right)
+    insert(right, build_id)
     store.fail_build(build_id, "CONFIGURATION")

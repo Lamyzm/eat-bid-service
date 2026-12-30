@@ -86,7 +86,7 @@ def _computes(
     """대상 업체마다 공고 전부에 값을 낸다. `short` 업체는 첫 공고만, `below` 업체는 기억 부족으로 건너뛴다."""
 
     def computed(
-        *_: Any, firms: tuple[int, ...], model_build_id: int, **__: Any
+        *_: Any, firms: tuple[int, ...], model_build_id: int, build_id: int, **__: Any
     ) -> ComputedValues:
         rows = tuple(
             LearnedPickValueRow(
@@ -98,6 +98,7 @@ def _computes(
                 memory_round_count=276,
                 model_build_id=model_build_id,
                 ticket_multiples=FAKE_TICKETS,
+                computed_in_build_id=build_id,
             )
             for firm in firms
             if firm not in below

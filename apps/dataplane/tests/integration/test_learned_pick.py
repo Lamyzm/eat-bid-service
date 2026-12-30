@@ -358,7 +358,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
     _import_model(pipeline_services, store)
 
     def computed(
-        *_: Any, firms: tuple[int, ...], model_build_id: int, **__: Any
+        *_: Any, firms: tuple[int, ...], model_build_id: int, build_id: int, **__: Any
     ) -> ComputedValues:
         rows = tuple(
             LearnedPickValueRow(
@@ -370,6 +370,7 @@ def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_
                 memory_round_count=276,
                 model_build_id=model_build_id,
                 ticket_multiples=FAKE_TICKETS,
+                computed_in_build_id=build_id,
             )
             for firm in firms
         )

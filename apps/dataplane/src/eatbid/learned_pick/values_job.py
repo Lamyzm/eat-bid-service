@@ -53,7 +53,8 @@ from eatbid.learned_pick.store import (
 from eatbid.learned_pick.tickets import TICKET_RULE_VERSION
 from eatbid.mart.history_schedule import read_history_schedule
 
-# 배수를 고르는 규칙의 판이다. 특징·곡선·고르기 코드를 바꾸면 올린다 — 같은 발행·같은 모형이라도 새 규칙의 build가 새로 만들어진다.
+# 배수를 고르는 규칙의 판이다. 특징·곡선·고르기 코드, 지난 시장과 대상 공고를 읽는 질의(`reader`), 예정가 분포 표처럼 같은 원본에서 다른 배수를
+# 낼 수 있는 것을 바꾸면 올린다. 잊으면 앞 build에서 옮긴 옛 규칙의 줄과 새 규칙의 줄이 다음 모형까지 한 build에 섞인다.
 # 재생 성적(`value_check`)의 K2 버전에도 들어가므로, 고른 배수가 그대로인 변경(값 목록 등)에서는 올리지 않는다.
 VALUE_RULE_VERSION = "k2v1"
 WEIGHTS_FORMAT = "npz-v1"
@@ -175,7 +176,7 @@ class ComputedValues:
 
 
 def _value_row(
-    firm: int, result: LearnedPickTickets, model_build_id: int
+    firm: int, result: LearnedPickTickets, *, model_build_id: int, build_id: int
 ) -> LearnedPickValueRow:
     pick = result.pick
     if not (math.isfinite(pick.seat_value) and math.isfinite(pick.margin)):
@@ -193,6 +194,7 @@ def _value_row(
         memory_round_count=pick.memory_rounds,
         model_build_id=model_build_id,
         ticket_multiples=result.multiples,
+        computed_in_build_id=build_id,
     )
 
 
@@ -204,9 +206,10 @@ def compute_values(
     weights: AttentionWeights,
     firms: tuple[int, ...],
     model_build_id: int,
+    build_id: int,
     carried: CarriedValues,
 ) -> ComputedValues:
-    """업체마다 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산한다."""
+    """업체마다 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산해 `build_id`가 계산했다고 적는다."""
     engine = LearnedPickEngine(market, award_month_index, weights)
     rows: list[LearnedPickValueRow] = []
     below: list[int] = []
@@ -220,7 +223,9 @@ def compute_values(
             below.append(firm)
             continue
         fresh = {
-            result.pick.attempt_id: _value_row(firm, result, model_build_id)
+            result.pick.attempt_id: _value_row(
+                firm, result, model_build_id=model_build_id, build_id=build_id
+            )
             for result in results
         }
         margins.extend(result.pick.margin for result in results)
@@ -324,6 +329,7 @@ def build_learned_pick_values(
                 weights=weights,
                 firms=firms,
                 model_build_id=model.build_id,
+                build_id=opened.build_id,
                 carried=carried,
             )
             compute_seconds = time.monotonic() - started
