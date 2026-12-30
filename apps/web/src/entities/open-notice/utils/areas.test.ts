@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AREAS, BASIS } from '../__fixtures__/notices';
+import { AREAS, BASIS } from '@/app/(workspace)/work/__fixtures__/notices';
 import { areaFullName, areaOf, areaShortName, resolveAreas, toggleArea } from './areas';
 
 const untouched = { chosen: null, without: [] };

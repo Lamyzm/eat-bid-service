@@ -14,9 +14,9 @@ import type {
 } from '@/api/auctions';
 import type { IntakeStatusV1Response } from '@/api/intake';
 
-import { presentFilter } from './_utils/notice-filter';
-import { catalogInputOf, listInputOf, summaryInputOf } from './_utils/notice-input';
-import type { NoticeSearch } from './_utils/notice-search';
+import { presentFilter } from '@/entities/open-notice/utils/notice-filter';
+import { catalogInputOf, listInputOf, summaryInputOf } from '@/entities/open-notice/utils/notice-input';
+import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 
 /** 어떤 조건으로 읽었는지를 함께 넘긴다. 브라우저가 같은 조건을 다시 묻지 않게 하는 key가 된다. */
 interface Read<Input, Value> {

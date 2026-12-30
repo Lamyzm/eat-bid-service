@@ -5,10 +5,10 @@ import type {
 } from '@eatbid/contracts/api/v1/auctions';
 
 import type { OpenAuction } from '@/api/auctions';
-import type { NoticeSummary } from '../_utils/notice-summary';
-import { areaOf, type AreaBasis } from '../_utils/areas';
-import { narrowNotices } from '../_utils/notice-filter';
-import { NO_CONDITIONS, type NoticeSearch } from '../_utils/notice-search';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
+import { areaOf, type AreaBasis } from '@/entities/open-notice/utils/areas';
+import { narrowNotices } from '@/entities/open-notice/utils/notice-filter';
+import { NO_CONDITIONS, type NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 
 /** 시험이 못 박은 오늘이다(목요일). */
 export const TODAY = '2026-12-24';

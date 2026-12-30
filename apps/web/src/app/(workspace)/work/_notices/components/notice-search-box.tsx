@@ -6,7 +6,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 
-import { MAX_SEARCH_LENGTH } from '@/app/(workspace)/work/_utils/notice-search';
+import { MAX_SEARCH_LENGTH } from '@/entities/open-notice/utils/notice-search';
 import type { SearchText } from '../hooks/use-search-text';
 import { enterPick, type NamePick } from '../utils/present-name-picks';
 

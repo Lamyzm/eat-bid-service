@@ -3,7 +3,7 @@ import type { NoticeListInput } from '@/api/auctions';
 
 import { AREAS, CATALOG, TODAY } from './__fixtures__/notices';
 import { loadNotices, type NoticesDependencies } from './load-notices';
-import { NO_CONDITIONS } from './_utils/notice-search';
+import { NO_CONDITIONS } from '@/entities/open-notice/utils/notice-search';
 
 const forbidden = async () => ({ kind: 'forbidden' }) as never;
 const fail = async () => Promise.reject(new Error('끊김'));

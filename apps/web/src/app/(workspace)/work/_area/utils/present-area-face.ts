@@ -1,7 +1,7 @@
 /** @module 책임: 접힌 `참가 제한 지역`의 이름과 지도의 짙기를 정한다. 건수가 많은 시도일수록 짙다. */
 import type { OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
-import { areaFullName, areaShortName, type AreaScope } from '@/app/(workspace)/work/_utils/areas';
+import { areaFullName, areaShortName, type AreaScope } from '@/entities/open-notice/utils/areas';
 
 /** 0건도 지도의 모양은 보이게 한다. */
 const FAINTEST = 0.16;

@@ -7,8 +7,8 @@ import { useState } from 'react';
 
 import { noticeQueries } from '@/api/auctions';
 
-import { catalogInputOf, summaryInputOf } from '../_utils/notice-input';
-import type { NoticeSummary } from '../_utils/notice-summary';
+import { catalogInputOf, summaryInputOf } from '@/entities/open-notice/utils/notice-input';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import type { ReadState } from '../_utils/read-state';
 import { useNoticeFilter } from './use-notice-filter';
 

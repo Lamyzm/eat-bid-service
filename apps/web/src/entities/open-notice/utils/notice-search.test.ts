@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createLoader } from 'nuqs/server';
 
-import { TODAY } from '../__fixtures__/notices';
+import { TODAY } from '@/app/(workspace)/work/__fixtures__/notices';
 import { resolveItems } from './items';
 import { listInputOf, summaryInputOf } from './notice-input';
 import {

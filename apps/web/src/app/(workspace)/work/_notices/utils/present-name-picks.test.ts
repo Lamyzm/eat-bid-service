@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { BASIS } from '@/app/(workspace)/work/__fixtures__/notices';
-import { areaOf } from '@/app/(workspace)/work/_utils/areas';
+import { areaOf } from '@/entities/open-notice/utils/areas';
 import { enterPick, namePicks } from './present-name-picks';
 
 const names = (text: string) =>

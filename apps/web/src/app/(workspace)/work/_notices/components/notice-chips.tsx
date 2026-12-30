@@ -6,8 +6,8 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Toggle } from '@/shared/ui/toggle';
 
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
-import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
+import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 import { conditionChips, filterChips, includeChips, type FilterChip } from '../utils/present-chips';
 import { HeldCount } from './held-count';
 

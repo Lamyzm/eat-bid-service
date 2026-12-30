@@ -1,20 +1,20 @@
 /** @module 책임: 표 위의 두 가지 칩 — 누르면 걸리는 거름(건수와 함께)과 이미 고른 조건(누르면 빠진다) — 을 정한다. 건수는 모두 눌렀을 때의 목록 수다. */
-import { itemsName } from '@/app/(workspace)/work/_utils/items';
+import { itemsName } from '@/entities/open-notice/utils/items';
 import {
   areaChange,
   EVERY_ITEM,
   toggleItemUnknown
 } from '@/app/(workspace)/work/_utils/notice-change';
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import {
   areaFullName,
   areaShortName,
   toggleArea,
   type Area,
   type AreaChoice
-} from '@/app/(workspace)/work/_utils/areas';
+} from '@/entities/open-notice/utils/areas';
 import { shortDay } from '@/app/(workspace)/work/_utils/day-text';
-import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
+import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 
 /** 칩을 눌렀을 때 주소에 적을 것이다. */
 type Patch = Partial<NoticeSearch>;

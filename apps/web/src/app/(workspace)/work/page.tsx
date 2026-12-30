@@ -48,7 +48,7 @@ import { NoticesTile } from './_notices/components/notices-tile';
 import { NOTICES_TILE } from './_notices/utils/tile';
 import { ValueTile } from './_value/components/value-tile';
 import { VALUE_TILE } from './_value/utils/tile';
-import { noticeSearchParsers } from './_utils/notice-search';
+import { noticeSearchParsers } from '@/entities/open-notice/utils/notice-search';
 import { loadNotices, type NoticeFirstReads } from './load-notices';
 
 export const metadata = constructMetadata({ title: '넣을 공고' });

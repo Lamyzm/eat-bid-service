@@ -10,7 +10,7 @@ import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-fa
 import { ShowNotices } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import { dayName } from '@/app/(workspace)/work/_utils/day-text';
 import { dueDays } from '../utils/present-days';
 import { dueHours } from '../utils/present-hours';

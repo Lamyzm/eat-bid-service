@@ -15,7 +15,7 @@ import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import { toggleItem, toggleItemUnknown } from '@/app/(workspace)/work/_utils/notice-change';
 import { itemBars, itemFaceName, unknownBar } from '../utils/present-items';
 import { soonNotices } from '../utils/present-soon';

@@ -2,7 +2,7 @@
 import type { OpenAuction } from '@/api/auctions';
 import { groupDigits } from '@/shared/lib/number-format';
 
-import { areaFullName, areaOf } from '@/app/(workspace)/work/_utils/areas';
+import { areaFullName, areaOf } from '@/entities/open-notice/utils/areas';
 import { kstDayOf, timeText } from '@/app/(workspace)/work/_utils/day-text';
 
 export interface NoticeLine {

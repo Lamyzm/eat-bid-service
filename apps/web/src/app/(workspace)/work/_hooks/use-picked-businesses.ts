@@ -7,7 +7,7 @@
 import { useQueryStates } from 'nuqs';
 import { useCallback } from 'react';
 
-import { noticeSearchParsers } from '../_utils/notice-search';
+import { noticeSearchParsers } from '@/entities/open-notice/utils/notice-search';
 
 export interface PickedBusinesses {
   /** 비면 계정의 모든 사업장이다. */

@@ -1,7 +1,7 @@
 /** @module 책임: 품목마다의 건수를 많은 차례의 막대로 옮기고, 고른 품목의 이름을 정한다. */
 import type { AuctionItemAtom, OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
-import { itemsName, type ItemScope } from '@/app/(workspace)/work/_utils/items';
+import { itemsName, type ItemScope } from '@/entities/open-notice/utils/items';
 
 export interface ItemBar {
   readonly item: AuctionItemAtom;

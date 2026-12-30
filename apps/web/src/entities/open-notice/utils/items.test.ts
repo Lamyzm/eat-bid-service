@@ -2,7 +2,7 @@ import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 import { describe, expect, test } from 'bun:test';
 
 import { recentItems, resolveItems } from './items';
-import { EVERY_ITEM, toggleItem, toggleItemUnknown } from './notice-change';
+import { EVERY_ITEM, toggleItem, toggleItemUnknown } from '@/app/(workspace)/work/_utils/notice-change';
 
 const historyOf = (items: readonly string[]) =>
   ({ total: { items: items.map((item) => ({ item })) } }) as never;
