@@ -23,8 +23,6 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '공고 상세', path: `/auctions/${SUCCESS_AUCTION_ID}` },
   { name: '학교', path: `/organizations/${FIXTURE_SCHOOL_ID}` },
   { name: '업체', path: `/firms/${FIXTURE_FIRM_ID}` },
-  { name: '심화 분석', path: '/analysis' },
-  { name: '심화 분석 전국', path: '/analysis/national' },
   { name: '성적', path: '/review' },
   { name: '홈', path: '/home' },
   { name: '내 계정', path: '/account' }

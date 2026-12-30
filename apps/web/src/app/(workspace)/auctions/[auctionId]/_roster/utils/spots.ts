@@ -3,9 +3,10 @@
  */
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
+
 import {
   NATIONAL_NAME,
-  RECOMMENDED_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import {

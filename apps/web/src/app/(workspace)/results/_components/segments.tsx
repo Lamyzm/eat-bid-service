@@ -1,6 +1,8 @@
 /** @module 책임: 여럿 가운데 하나를 고르는 붙은 단추 줄이다(기간, 값 방식, 정렬, 배율). 공식 Toggle Group이라 화살표로 옮기고, 고른 것을 다시 눌러도 풀리지 않는다. */
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
@@ -13,7 +15,7 @@ export function Segments<Value extends string>({
 }: {
   /** 읽기 도구가 읽는 줄 이름이다. */
   readonly label: string;
-  readonly options: readonly { readonly value: Value; readonly label: string }[];
+  readonly options: readonly { readonly value: Value; readonly label: ReactNode }[];
   readonly value: Value;
   readonly onPick: (value: Value) => void;
   readonly className?: string;

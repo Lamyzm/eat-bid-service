@@ -32,7 +32,9 @@ test('값을 바꾸면 비교한 공고에서 센 낙찰이 원천과 같고 고
   await expect(mylist).toContainText(`비교한 공고 ${items(v6.compared)}`);
   await expect(mylist.getByRole('status')).toContainText(`낙찰 ${items(v6.won)},`);
   await expect(page).toHaveURL(/v=v6/);
-  await expect(mylist.getByRole('heading', { name: `낙찰됐을 공고 ${items(v6.won)}` })).toBeVisible();
+  await expect(
+    mylist.getByRole('heading', { name: `낙찰됐을 공고 ${items(v6.won)}` })
+  ).toBeVisible();
 });
 
 test('그림을 주소로 바로 열어도 그림이 뒤늦게 커져 아래를 밀지 않는다', async ({ page }) => {
@@ -68,7 +70,7 @@ test('옮겨 가는 중에 되돌려도 점이 처음 자리로 돌아오고 화
         seen.shift += (entry as PerformanceEntry & { value: number }).value;
     }).observe({ type: 'layout-shift', buffered: false });
   });
-  await mylist.getByRole('button', { name: 'eatbid 추천', exact: true }).click();
+  await mylist.getByRole('button', { name: 'eatbid 추천 K2', exact: true }).click();
   await expect.poll(async () => await canvas.evaluate(picture)).not.toBe(before);
   await mylist.getByRole('button', { name: '내가 넣은 값', exact: true }).click();
   await expect.poll(async () => await canvas.evaluate(picture)).toBe(before);

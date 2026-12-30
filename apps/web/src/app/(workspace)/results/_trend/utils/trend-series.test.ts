@@ -61,6 +61,20 @@ describe('펼친 월별 낙찰의 열', () => {
     expect(tallest(columns, 'v6')).toBe(7);
   });
 
+  test('eatbid 추천이 어느 방식인지는 비교한 공고가 있는 달만 안다', () => {
+    const { source } = trendSeries('month', counted, {
+      methods,
+      selectedSource: {
+        method: null,
+        months: [
+          { month: '2025-11', method: null },
+          { month: '2025-12', method: 'k2' }
+        ]
+      }
+    });
+    expect(source).toEqual({ sole: null, months: [{ month: '2025-12', method: 'k2' }] });
+  });
+
   test('연도별은 해 하나가 한 열이고, 누르면 그해를 고른다', () => {
     const { columns } = trendSeries('year', counted, { methods });
     expect(columns.map(({ label, period }) => [label, period])).toEqual([

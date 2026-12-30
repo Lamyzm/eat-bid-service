@@ -5,6 +5,7 @@ import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { monthSource } from '@/entities/value-method/utils/selected-source';
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
@@ -13,6 +14,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useBoardScope } from '../_hooks/use-board-scope';
+import { useReceivedSource } from '../_hooks/use-selected-source';
 import { useMethod } from '../_hooks/use-method';
 import { useMineName } from '../_hooks/use-mine-name';
 import { usePickedBusinesses } from '../_hooks/use-picked-businesses';
@@ -91,6 +93,7 @@ function ReadyCard({
   readonly refreshing: boolean;
 }) {
   const { method } = useMethod();
+  const source = useReceivedSource();
   const mineName = useMineName();
   const { picked } = usePickedBusinesses();
   return (
@@ -110,7 +113,17 @@ function ReadyCard({
           <NoticeLink auctionId={row.auctionId} name={row.organization.label ?? '이름 없는 기관'} />
         </h4>
         <CardFacts row={row} />
-        <ValueLadder lines={ladderLines(row, { picked: method, mineName })} />
+        {source === null ? (
+          <Skeleton className='min-h-48 w-full flex-1' />
+        ) : (
+          <ValueLadder
+            lines={ladderLines(row, {
+              picked: method,
+              sole: monthSource(source, openingDay(row.openedAt).slice(0, 7)),
+              mineName
+            })}
+          />
+        )}
       </Refreshing>
     </CardFrame>
   );

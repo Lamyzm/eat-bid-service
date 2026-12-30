@@ -4,9 +4,10 @@
  */
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
+import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-name';
+
 import {
   modelNameOf,
-  RECOMMENDED_SHORT,
   soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';

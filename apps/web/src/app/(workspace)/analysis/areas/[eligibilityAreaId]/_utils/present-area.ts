@@ -20,7 +20,7 @@ import {
   tooFewReason,
   type AreaFigureText
 } from '@/entities/area-figure/utils/area-figure';
-import { buildNationalRoute, type NationalRoute } from '@/routing/analysis';
+import { NATIONAL_BOARD_PATH } from '@/routing/dashboard';
 import { ANALYSIS_PERIOD_LABEL, type AnalysisPeriod } from '@/shared/lib/analysis-search';
 import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
 import type { AnswerNumberView } from '@/shared/ui/answer-number';
@@ -29,8 +29,8 @@ import { KST, pad } from './area-dates';
 
 export interface Crumb {
   readonly label: string;
-  /** 지금 화면(마지막 조각)은 null이다. 시도 조각은 전국 탭의 그 시도를 펼친 채로 연다. */
-  readonly href: '/analysis' | NationalRoute | null;
+  /** 갈 수 있는 화면이 없는 조각(시도, 지금 화면)은 null이다. 전국 현황판은 시도를 주소로 받지 않는다. */
+  readonly href: typeof NATIONAL_BOARD_PATH | null;
 }
 
 export interface AreaHeadingView {
@@ -58,14 +58,10 @@ export function presentHeading(
   period: AnalysisPeriod
 ): AreaHeadingView {
   const name = areaName(summary);
-  const sido = summary.area.sido;
-  const sidoName = name.sido ?? null;
+  const sidoName = summary.area.sido === null ? null : (name.sido ?? null);
   const crumbs: Crumb[] = [
-    { label: '심화 분석', href: '/analysis' },
-    { label: '전국', href: '/analysis/national' },
-    ...(sido === null || sidoName === null
-      ? []
-      : [{ label: sidoName, href: buildNationalRoute({ sidoId: sido.codeValueId }) }]),
+    { label: '전국', href: NATIONAL_BOARD_PATH },
+    ...(sidoName === null ? [] : [{ label: sidoName, href: null }]),
     { label: areaTitle(name), href: null }
   ];
   const range = summary.meta.period;

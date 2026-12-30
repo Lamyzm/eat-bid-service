@@ -1,12 +1,13 @@
 /**
  * @module 책임: 같은 시도의 다른 시군구 목록(지역 이름 | 공고 수, 둘째 줄 낙찰 값 가운데)을 그리고 줄마다 그 지역 상세로 잇는다. 지도 모양은
- * 그리지 않는다(12-14 결정 1). 머리의 시도 이름은 전국 탭의 그 시도를 펼친 채로 연다.
+ * 그리지 않는다(12-14 결정 1). 다른 시도는 홈의 전국 현황판에서 본다.
  */
 import { customerStateCopy } from '@eatbid/state-words';
 import Link from 'next/link';
 
 import { AreaFigure } from '@/entities/area-figure/components/area-figure';
 import { buildAreaDetailRoute } from '@/routing/analysis';
+import { NATIONAL_BOARD_PATH } from '@/routing/dashboard';
 import type { AnalysisPeriod } from '@/shared/lib/analysis-search';
 import { formatCount } from '@/shared/lib/number-format';
 import { Card } from '@/shared/ui/card';
@@ -57,7 +58,10 @@ export function SiblingAreas({
         </ul>
       )}
       <p className='mt-1 border-t border-line pt-3 text-table'>
-        <Link href='/analysis/national' className='font-semibold text-brand-strong hover:underline'>
+        <Link
+          href={NATIONAL_BOARD_PATH}
+          className='font-semibold text-brand-strong hover:underline'
+        >
           전국에서 다른 지역 보기 ›
         </Link>
       </p>
