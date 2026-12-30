@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { getTableConfig } from "drizzle-orm/pg-core";
 
 import { learnedPickModel } from "./learned-pick-model";
-import { learnedPickValue } from "./learned-pick-value";
+import { learnedPickTickets, learnedPickValue } from "./learned-pick-value";
 import { learnedPickValueFirm } from "./learned-pick-value-firm";
 import {
   checkNames,
@@ -92,6 +92,8 @@ describe("학습 맞춤 값 표 스키마", () => {
       "expected_position_wins",
       "memory_round_count",
       "model_build_id",
+      "ticket_multiples",
+      "computed_in_build_id",
     ]);
     // 금액은 서버가 배수와 그때의 기초금액·하한율로 만든다. 저장하면 같은 공고에 금액 진실이 둘이 된다.
     for (const name of columnNames(learnedPickValue)) {
@@ -107,6 +109,26 @@ describe("학습 맞춤 값 표 스키마", () => {
     expect(checks).toContain("learned_pick_value_multiple_in_grid");
     expect(checks).toContain("learned_pick_value_memory_at_least_minimum");
     expect(checks).toContain("learned_pick_value_expected_wins_nonnegative");
+  });
+
+  test("값 목록과 계산한 build는 비울 수 있고, 목록이 있으면 스무 칸이며 첫 칸이 고른 배수이고 계산한 build도 있다", () => {
+    const added = getTableConfig(learnedPickValue).columns.filter((column) =>
+      ["ticket_multiples", "computed_in_build_id"].includes(column.name),
+    );
+
+    // 두 열을 모르는 앞 버전 값 작업으로 롤백해도 줄을 쓸 수 있어야 한다.
+    expect(added.map((column) => column.notNull)).toEqual([false, false]);
+    expect(checkNames(learnedPickValue)).toContain("learned_pick_value_tickets_shape");
+    const sql = migrationSql("20261230103542_learned_pick_ticket_multiples");
+    expect(sql).toContain(`ADD COLUMN "ticket_multiples" smallint[]`);
+    expect(sql).toContain(`cardinality("ticket_multiples") = ${learnedPickTickets.count}`);
+    expect(sql).toContain(`"ticket_multiples"[1] = "multiple_ten_thousandths"`);
+    expect(sql).toContain(`${learnedPickTickets.fromTenThousandths} <= all ("ticket_multiples")`);
+    expect(sql).toContain(`${learnedPickTickets.toTenThousandths} >= all ("ticket_multiples")`);
+    expect(sql).toContain(`ADD COLUMN "computed_in_build_id" bigint`);
+    expect(sql).toContain(`"computed_in_build_id" is not null`);
+    // 잠금을 쥔 채 값 표를 훑지 않게 한다.
+    expect(sql).toContain("NOT VALID");
   });
 
   test("공고 번호에는 FK를 걸지 않고 build 둘만 가리킨다", () => {

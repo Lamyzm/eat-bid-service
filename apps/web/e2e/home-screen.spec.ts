@@ -10,8 +10,10 @@ import {
   HOME_TILES,
   homeReady,
   openHome,
+  pressTile,
   settled,
   sheet,
+  signInHome,
   tileBoxes,
   toggle,
   watchShifts
@@ -27,6 +29,8 @@ import {
   recountWinners,
   sourceOf
 } from './support/home/recount';
+import { hydrated } from './support/hydrated';
+import { slowDevice } from './support/slow-device';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const LAPTOP = { width: 1366, height: 633 } as const;
@@ -72,6 +76,16 @@ test.describe('화면 숫자', () => {
     await openHome(page, { search: '?open=missed&biz=304,310' });
     const link = frame(page, 'missed').getByRole('link', { name: '결과 화면에서 자세히 보기' });
     await expect(link).toHaveAttribute('href', '/results?open=model&biz=304%2C310');
+  });
+
+  test('놓쳤지만 칸의 자세히 보기로 간 결과에서 값마다의 표가 보인다(#1355)', async ({ page }) => {
+    await openHome(page, { search: '?open=missed' });
+    await frame(page, 'missed').getByRole('link', { name: '결과 화면에서 자세히 보기' }).click();
+    // 개발 서버는 결과 화면을 처음 열 때 화면을 짓느라 몇 초 걸린다.
+    await page.waitForURL(/\/results\?open=model/, { timeout: 30_000 });
+    // 홈에서 받은 CSS는 화면을 옮겨도 남는다. 홈의 규칙이 결과의 표를 숨기면 이 머리를 찾지 못한다.
+    const model = page.locator('#main-content [data-tile="model"]');
+    await expect(model.getByRole('columnheader', { name: '낙찰 금액' })).toBeVisible();
   });
 
   test('놓쳤지만 칸을 펼치면 건수와 금액과 두 막대의 합이 원천과 같고, 달을 누르면 그달의 건수로 바뀐다', async ({
@@ -129,15 +143,15 @@ test.describe('여닫기', () => {
   test('모든 칸이 Esc와 뒤로 가기로 닫히고, 문서 높이와 칸 자리와 흔들림은 그대로다', async ({
     page
   }) => {
+    // 칸마다 두 번씩 여닫는다.
+    test.slow();
     await openHome(page, { account: '10-quiet' });
     const height = await documentHeight(page);
     const before = await tileBoxes(page);
-    // 머리의 계정 자리는 세션을 다 읽으면 글이 짧아진다. 그 뒤부터 센다.
-    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
     const shifts = await watchShifts(page);
     for (const { id } of HOME_TILES) {
       for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
-        await toggle(page, id).click();
+        await pressTile(page, id);
         await expect(page).toHaveURL(new RegExp(`\\?open=${id}$`));
         await homeReady(page);
         expect(await documentHeight(page), id).toBe(height);
@@ -149,6 +163,22 @@ test.describe('여닫기', () => {
       }
     }
     expect(await shifts()).toBe(0);
+  });
+
+  test('느린 기기에서 칸을 열자마자 뒤로 가도 닫히고, 다시 열고 닫을 수 있다', async ({ page }) => {
+    await slowDevice(page);
+    await signInHome(page, '10-quiet');
+    await page.goto('/home');
+    await hydrated(toggle(page, 'results'));
+    await toggle(page, 'results').click();
+    await expect(page).toHaveURL(/\?open=results$/);
+    await page.goBack();
+    await expect(page.locator('[data-expanded]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/home$/);
+    await toggle(page, 'results').click();
+    await expect(toggle(page, 'results')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-expanded]')).toHaveCount(0);
   });
 
   test('새로고침해도 펼친 칸과 고른 사업장이 그대로 열린다', async ({ page }) => {
@@ -231,8 +261,6 @@ test.describe('머리 자리', () => {
 
   test('업체를 골라 단추의 글이 바뀌어도 머리의 찾기 칸은 움직이지 않는다', async ({ page }) => {
     await openHome(page);
-    // 계정 자리는 세션을 읽는 동안 글이 더 길다. 다 읽은 뒤의 자리에서 견준다.
-    await expect(page.getByRole('banner').getByText('내 계정')).toBeVisible();
     const search = page.locator('[data-slot="workspace-search"]');
     const before = await search.boundingBox();
     await page.getByRole('button', { name: /전체 사업장 10곳/ }).click();
@@ -348,6 +376,8 @@ test.describe('창 크기 열한 가지', () => {
   }
 
   test('누를 수 있는 것은 모두 손 모양 커서다', async ({ page }) => {
+    // 칸마다 홈을 새로 연다.
+    test.slow();
     for (const { id } of HOME_TILES) {
       await openHome(page, { search: `?open=${id}` });
       const cursors = await page

@@ -5,6 +5,7 @@ import { sidoId, sigunguId } from '@/app/(workspace)/home/__fixtures__/national-
 
 import { NEWS_KINDS, newsCount } from './news';
 import {
+  dayPictureOf,
   openingLook,
   openingProgress,
   pickedName,
@@ -182,5 +183,24 @@ describe('갈래의 건수', () => {
   test('개찰 수는 어느 갈래에도 세지 않는다', () => {
     const counts = countsOf({ notices: 3, results: 4, openings: 50, opened: 9 });
     expect(NEWS_KINDS.map((kind) => newsCount(counts, kind))).toEqual([7, 3, 4]);
+  });
+});
+
+describe('하루 그림으로 가는 링크', () => {
+  const { day } = board.meta;
+
+  test('전국은 오늘만 싣고, 시도를 고르면 그 시도를 함께 싣는다', () => {
+    expect(dayPictureOf(board, openingPick(GYEONGNAM))).toEqual({ day, area: null });
+    expect(dayPictureOf(board, pickSido(GYEONGNAM))).toEqual({ day, area: GYEONGNAM });
+  });
+
+  test('시군구를 골라도 시도까지만 싣는다', () => {
+    const picked = pickSigungus(pickSido(GYEONGNAM), [GIMHAE, CHANGWON]);
+    expect(dayPictureOf(board, picked)).toEqual({ day, area: GYEONGNAM });
+  });
+
+  test('고른 시도에 오늘 개찰이 없으면 날을 비운다', () => {
+    const sejong = board.sidos.find(({ sido }) => sido.label === '세종')!.sido.codeValueId;
+    expect(dayPictureOf(board, pickSido(sejong))).toEqual({ day: null, area: sejong });
   });
 });

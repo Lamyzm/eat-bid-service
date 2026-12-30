@@ -5,9 +5,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { toggle } from './support/auction-board/board-page';
-import { openHome, signInHome } from './support/home/home-page';
+import { openHome, pickBusiness, signInHome } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
+import { openResults, resultsReady } from './support/result-board/page';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 import { card, openWork, rows as workRows, workReady } from './support/work/work-page';
 
@@ -28,6 +29,10 @@ test.beforeAll(async ({ request }) => {
 
 const chevron = (page: Page) => page.getByRole('link', { name: '돌아가기', exact: true });
 const scrollTop = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+/** 상세가 기준으로 삼은 사업장이다. */
+const standing = (page: Page) =>
+  page.getByRole('banner').getByRole('button', { name: /해오름푸드|들꽃축산/ });
 
 /** 서버가 그린 링크는 붙기 전에도 눌려 `/work`로 간다. 판정을 검사하려면 React가 붙은 뒤에 눌러야 한다. */
 async function clickChevron(page: Page) {
@@ -81,6 +86,58 @@ test('결과의 넣은 공고에서 칩을 걸고 들어간 상세의 꺾쇠는 
   await expect(page).toHaveURL(/open=mylist/);
   await expect(page).toHaveURL(/f=below-floor/);
   await expect(rows).toHaveCount(count);
+});
+
+test.describe('결과에서 사업장을 고르고 연 공고', () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  test('고른 둘째 사업장으로 열리고, 꺾쇠로 돌아오면 사업장과 달과 찾기 글자가 그대로다', async ({
+    page
+  }) => {
+    await openResults(page, { search: '?m=2026-11&open=mylist' });
+    await pickBusiness(page, /들꽃축산/);
+    await expect(page).toHaveURL(/biz=302/);
+    const list = page.locator('#main-content [data-tile="mylist"]');
+    const search = list.getByRole('searchbox', { name: '학교 이름으로 찾기' });
+    await search.fill('중학교');
+    await expect(page).toHaveURL(/q=/);
+    await resultsReady(page);
+    const from = page.url();
+    const count = await list.locator('[data-row-pick]').count();
+    expect(count).toBeGreaterThan(0);
+
+    const link = list.locator('tbody a[href^="/auctions/"]').first();
+    await expect(link).toHaveAttribute('href', /\?biz=302$/);
+    await link.click();
+    await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
+    await expect(standing(page)).toContainText('들꽃축산');
+
+    await clickChevron(page);
+    await expect(page).toHaveURL(from);
+    await expect(search).toHaveValue('중학교');
+    await expect(list.locator('[data-row-pick]')).toHaveCount(count);
+    await expect(page.getByRole('button', { name: /사업장 고르기/ })).toContainText('들꽃축산');
+  });
+
+  test('카드의 공고 상세 보기도 고른 사업장으로 연다', async ({ page }) => {
+    await openResults(page, { search: '?open=mylist&biz=302' });
+    const card = page
+      .locator('#main-content [data-tile="mylist"]')
+      .getByRole('region', { name: '고른 공고' });
+    await card.getByRole('link', { name: '공고 상세 보기' }).click();
+    await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
+    await expect(standing(page)).toContainText('들꽃축산');
+  });
+
+  test('내 사업장이 아닌 번호로 열면 주소에 사업장이 없을 때와 같은 사업장이 선다', async ({
+    page
+  }) => {
+    await signInHome(page, '10');
+    await page.goto('/auctions/9301');
+    const first = (await standing(page).textContent())!;
+    await page.goto('/auctions/9301?biz=999');
+    await expect(standing(page)).toHaveText(first);
+  });
 });
 
 test.describe('사업장 셋 계정', () => {

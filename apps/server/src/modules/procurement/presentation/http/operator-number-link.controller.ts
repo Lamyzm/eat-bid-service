@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
@@ -17,7 +18,9 @@ import {
   operatorNumberLinkV1Operations,
   type DesignateLearnedFirmCommand,
   type LearnedFirmDesignationResult,
+  type LinkBusinessNumberCommand,
   type NumberLinkCommandResult,
+  type NumberLinkPreviewQuery,
   type NumberLinkSituation,
 } from "@eatbid/contracts";
 
@@ -60,8 +63,8 @@ function translate(error: unknown): never {
 }
 
 /**
- * 운영자 전용이다. 학습 업체와 연결 계정은 어느 고객 사업장에 어떤 값이 나갈지를 정한다(ADR 0089 결정 3·4·9). 정한 행위자는 guard가
- * 해소한 principal이다 — 요청 body로 받지 않는다. 다섯 operation이 같은 `operator` resource 아래라 controller 경로는 하나다.
+ * 운영자 전용이다. 학습 업체는 계정의 값을 만들 업체를, 연결 계정은 번호가 드는 묶음을 정한다(ADR 0089 결정 4·9, ADR 0148 결정 4). 정한 행위자는
+ * guard가 해소한 principal이다 — 요청 body로 받지 않는다. 다섯 operation이 같은 `operator` resource 아래라 controller 경로는 하나다.
  */
 @UseGuards(OperatorGuard)
 @Controller({ path: designate.controllerPath, version: designate.version ?? VERSION_NEUTRAL })
@@ -110,10 +113,11 @@ export class OperatorNumberLinkController {
   @ResponseSchema(preview.successResponses[200].schema)
   async previewLink(
     @Param("registeredBusinessId", new StandardSchemaPipe(preview.pathSchema.shape.registeredBusinessId)) raw: string,
+    @Query(new StandardSchemaPipe(preview.querySchema)) query: NumberLinkPreviewQuery,
   ): Promise<NumberLinkSituation> {
-    const registeredBusinessId = identifier(raw);
+    const target = { registeredBusinessId: identifier(raw), workspaceId: identifier(query.workspaceId) };
     try {
-      return toNumberLinkSituation(await this.runner.run(this.administer.preview(registeredBusinessId)));
+      return toNumberLinkSituation(await this.runner.run(this.administer.preview(target)));
     } catch (error) {
       return translate(error);
     }
@@ -133,11 +137,12 @@ export class OperatorNumberLinkController {
   async linkNumber(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Param("registeredBusinessId", new StandardSchemaPipe(link.pathSchema.shape.registeredBusinessId)) raw: string,
+    @Body(new StandardSchemaPipe(link.bodySchema)) body: LinkBusinessNumberCommand,
   ): Promise<NumberLinkCommandResult> {
-    const registeredBusinessId = identifier(raw);
+    const target = { registeredBusinessId: identifier(raw), workspaceId: identifier(body.workspaceId) };
     try {
       return toNumberLinkCommandResult(await this.runner.run(this.administer.link({
-        registeredBusinessId,
+        ...target,
         actorPrincipalId: principal.principalId,
       })));
     } catch (error) {
@@ -159,11 +164,12 @@ export class OperatorNumberLinkController {
   async relinkNumber(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Param("registeredBusinessId", new StandardSchemaPipe(relink.pathSchema.shape.registeredBusinessId)) raw: string,
+    @Body(new StandardSchemaPipe(relink.bodySchema)) body: LinkBusinessNumberCommand,
   ): Promise<NumberLinkCommandResult> {
-    const registeredBusinessId = identifier(raw);
+    const target = { registeredBusinessId: identifier(raw), workspaceId: identifier(body.workspaceId) };
     try {
       return toNumberLinkCommandResult(await this.runner.run(this.administer.relink({
-        registeredBusinessId,
+        ...target,
         actorPrincipalId: principal.principalId,
       })));
     } catch (error) {

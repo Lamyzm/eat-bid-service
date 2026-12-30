@@ -5,11 +5,11 @@ import { useState } from 'react';
 
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
+import { Segments } from '@/shared/ui/segments';
 
 import { useBoardScope } from '../_hooks/use-board-scope';
 import { usePeriod } from '../_hooks/use-period';
 import { periodOfKind, periodTitle, stepped, type Period, type PeriodKind } from '../_utils/period';
-import { Segments } from './segments';
 
 const KINDS = [
   { value: 'month', label: '월' },

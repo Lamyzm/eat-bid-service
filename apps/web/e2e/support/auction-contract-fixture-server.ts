@@ -12,6 +12,7 @@ import {
   observedLineage,
   resetObservations
 } from './cache-observability';
+import { myAccountResponse, resetAccounts } from './my-account-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import {
@@ -20,6 +21,7 @@ import {
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionBoardResponse } from './auction-board/responses';
+import { valueSourceResponse } from './auction-board/value-source';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -28,6 +30,8 @@ import { firmResponse } from './firm-fixture';
 import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { workBoardFixtureResponse } from './work-board-fixture';
+import { openingsResponse } from './openings-fixture';
+import { openingAuctionResponse } from './openings/detail';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
 import { operatorCustomerResponse } from './operator-customer-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
@@ -49,7 +53,6 @@ import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { resultBoardResponse } from './result-board-fixture';
 import { sessionResponse } from './session-fixture';
-import { todayIntakeFixtureResponse } from './today-intake-fixture';
 
 // 호가창이 코호트를 만들 재료다. 하한율 90·낙찰방식 003·경남 창원은 남산초 실관측 회차의 값이며
 // 이 셋이 없으면 비교집단 탭이 조회 자체를 만들지 못한다.
@@ -300,6 +303,7 @@ Bun.serve({
       resetValueChecks();
       resetHomeSeen();
       resetNationalArrivals();
+      resetAccounts();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -315,6 +319,10 @@ Bun.serve({
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
 
+    // 공고 상세는 추천이 어느 방식의 값인지를 결과 화면과 같은 경로로 묻는다(#1510).
+    const valueSource = valueSourceResponse(request);
+    if (valueSource) return valueSource;
+
     // 결과 펼침판(#1180)은 새 홈과 같은 계정을 쓰고, 달 구간을 물은 요청에만 답한다.
     const resultBoard = await resultBoardResponse(request);
     if (resultBoard) return resultBoard;
@@ -323,9 +331,18 @@ Bun.serve({
     const myHome = await myHomeResponse(request);
     if (myHome) return myHome;
 
+    // 전국 개찰(#1453)도 새 홈과 같은 계정을 쓴다.
+    const openings = openingsResponse(request);
+    if (openings) return openings;
+
     // 새 넣을 공고(#1249)는 `fixture-work-` 계정에만 답한다.
     const myWork = await myWorkResponse(request);
     if (myWork) return myWork;
+
+    // 내 계정(#1250)은 `fixture-account-` 계정에 답하고, 문의 연락처와 연락받을 번호는 로그인한 모든 계정에 답한다. 등록·빼기·번호 저장이 쓰기라
+    // GET 문턱 앞에 둔다.
+    const myAccount = await myAccountResponse(request);
+    if (myAccount) return myAccount;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
@@ -360,11 +377,11 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
-    // 지역 상세는 조건이 걸린 요약·달마다 숫자가 든 분포·학교 표·낙찰 업체 표를 더 읽는다(#930). 세 탭보다 먼저 답한다.
+    // 지역 상세는 조건이 걸린 요약·달마다 숫자가 든 분포·학교 표·낙찰 업체 표를 더 읽는다(#930). 아래 응답기보다 먼저 답한다.
     const areaDetail = areaDetailFixtureResponse(request);
     if (areaDetail) return areaDetail;
 
-    // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
+    // 지역 상세는 전국 지역과 고른 지역의 요약·분포·내 성적도 읽는다.
     const analysisAreas = analysisAreasFixtureResponse(request);
     if (analysisAreas) return analysisAreas;
 
@@ -393,12 +410,9 @@ Bun.serve({
     if (floorLines) return floorLines;
 
     // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
-    // 오늘 수집(A4)은 새 공고·개찰 결과 두 갈래를 읽는다. 수집 표지는 넣을 공고 응답기가 답한다.
     // 새 홈 계정이 읽는 같은 조회는 전국 칸 응답기가 먼저 답한다(#1182).
     const nationalHome = await nationalHomeResponse(request);
     if (nationalHome) return nationalHome;
-    const todayIntake = todayIntakeFixtureResponse(request);
-    if (todayIntake) return todayIntake;
     const workBoard = workBoardFixtureResponse(request);
     if (workBoard) return workBoard;
     const myResults = myResultsFixtureResponse(request);
@@ -423,6 +437,8 @@ Bun.serve({
     const itemCells = auctionItemCellsResponse(request);
     if (itemCells) return itemCells;
 
+    const openingAuction = openingAuctionResponse(request);
+    if (openingAuction) return openingAuction;
     if (pathname === auctionPath(SUCCESS_AUCTION_ID)) {
       await Bun.sleep(SUCCESS_RESPONSE_DELAY_MILLISECONDS);
       return Response.json(auctionResponse(SUCCESS_AUCTION_ID));

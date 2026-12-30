@@ -20,6 +20,7 @@ import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auct
 import type { MyHomeReader, MyHomeRosterFactRecord } from "./my-home-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 const PRINCIPAL = 70n;
@@ -203,14 +204,14 @@ function harness(options: Options = {}) {
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
   const clock = fixedClock(options.now ?? NOW);
   const replay = options.replay ?? REPLAY;
-  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, replay);
+  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
   const readiness: ReadinessReader = {
     read: async () => ({
       businesses: businesses.map((each) => ({ registeredBusinessId: each.registeredBusinessId, firstEatObservedAt: options.connected?.get(each.registeredBusinessId) ?? null })),
       passes: [],
     }),
   };
-  const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, replay, cursors, readiness, clock);
+  const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, new AccountReplayValues(replay), cursors, readiness, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
   return { home, periods, basisCalls, topSidoCalls };
 }

@@ -49,12 +49,10 @@ export function toNumberLinkSituation(record: SituationRecord): NumberLinkSituat
     currentDecision: record.currentDecision === null ? null : decisionWire(record.currentDecision),
     effects: record.effects.map((effect) => ({
       workspace: { workspaceId: bigintText(effect.workspaceId), name: effect.workspaceName },
-      registeredBusinessId: bigintText(effect.registeredBusinessId),
+      registeredBusinessId: effect.registeredBusinessId === null ? null : bigintText(effect.registeredBusinessId),
       firm: firmWire(effect.firm),
       holdsBefore: effect.holdsBefore,
       holdsAfter: effect.holdsAfter,
-      learnedFirmBefore: firmWire(effect.learnedFirmBefore),
-      learnedFirmAfter: firmWire(effect.learnedFirmAfter),
     })),
   };
 }

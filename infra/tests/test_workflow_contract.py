@@ -198,7 +198,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 확인 대상 재생은 2026-12-10에 더했다 — 운영자가 넣은 업체의 지난 12달 성적을 몇 분 안에 낸다(#471, ADR 0090).
     # 감시 줄은 2026-12-11에 더했다 — 24시간 2분마다 새 공고만 불러 밤·주말 공고가 아침까지 비지 않게 한다(#636, ADR 0115).
     # 업체 회차 mart는 2026-12-14에 더했다 — 업체 상세의 공고×업체 이력을 밤에 한 번 만든다(#935, ADR 0099).
-    assert manifests.kinds.count("CronWorkflow") == 16
+    # 기다리는 업체 회차는 2026-12-30에 더했다 — 막 등록한 업체가 다음 정규 회차를 기다리지 않고 값을 받는다(#1535, ADR 0148).
+    assert manifests.kinds.count("CronWorkflow") == 17
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -459,6 +460,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
             "eatbid-replay-advance",
             "eatbid-lock-release",
             "eatbid-learned-pick-values",
+            "eatbid-learned-pick-waiting-firms",
             "eatbid-learned-pick-train",
             "eatbid-value-check-replay",
         }
@@ -2402,6 +2404,63 @@ def test_확인_대상_재생_예약은_5분마다_다른_예약과_다른_분�
             str(item["name"]) for item in _sequence(container["env"]) if isinstance(item, Mapping)
         }
         assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
+
+
+def test_기다리는_업체_예약은_5분마다_정규_값_계산과_같은_mutex와_우선순위로_같은_명령을_좁혀_부른다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 이 회차가 계산할 때 읽는 양은 정규 값 회차와 같다. 다른 mutex를 잡거나 다른 명령을 부르면 두 회차가 활성 build 하나를
+    동시에 갈아 끼운다. 정규 회차 쪽에 `--only-if-firm-waiting`가 섞이면 새 공고의 값이 멈춘다(#1535, ADR 0148 결정 2)."""
+    cron = manifests.named("CronWorkflow", "eatbid-learned-pick-waiting-firms")
+    spec = _spec(cron)
+    assert spec["schedules"] == ["4-59/5 * * * *"]
+    assert spec["timezone"] == "Asia/Seoul"
+    assert spec["suspend"] is False
+    assert spec["concurrencyPolicy"] == "Forbid"
+    # 감시는 끝난 실패 회차 둘을 봐야 자물쇠를 기다리는 회차가 낀 동안에도 위반을 열어 둔다(monitoring/cluster.py).
+    assert spec["failedJobsHistoryLimit"] == 2
+    workflow_spec = _mapping(spec["workflowSpec"])
+    assert _mapping(workflow_spec["workflowTemplateRef"])["name"] == "eatbid-dataplane"
+    assert workflow_spec["entrypoint"] == "learned-pick-waiting-firms"
+
+    regular = _mapping(
+        _spec(manifests.named("CronWorkflow", "eatbid-learned-pick-values"))["workflowSpec"]
+    )
+    assert workflow_spec["priority"] == regular["priority"]
+    assert workflow_spec["activeDeadlineSeconds"] == regular["activeDeadlineSeconds"]
+
+    minutes = {
+        str(_metadata(item)["name"]): {
+            minute
+            for schedule in _sequence(_spec(item)["schedules"])
+            for minute in _cron_minutes(str(schedule).split()[0])
+        }
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    mine = minutes.pop("eatbid-learned-pick-waiting-firms")
+    assert len(mine) == 12
+    # 정규 회차의 54분과만 겹친다. 같은 mutex를 잡고, 뒤에 잡은 회차는 할 일이 없어 바로 끝난다. 감시 줄은 홀수 분 전부를 쓰고
+    # mart mutex를 잡지 않는다(확인 대상 재생 시험과 같은 까닭).
+    assert mine & minutes.pop("eatbid-learned-pick-values") == {54}
+    minutes.pop("eatbid-watch")
+    for name, other in minutes.items():
+        assert mine.isdisjoint(other), name
+
+    templates = _templates(manifests.workflow_template("eatbid-dataplane"))
+    template = templates["learned-pick-waiting-firms"]
+    assert template["synchronization"] == templates["learned-pick-values"]["synchronization"]
+    container = _mapping(template["container"])
+    regular_container = _mapping(templates["learned-pick-values"]["container"])
+    assert container["resources"] == regular_container["resources"]
+    assert container["env"] == regular_container["env"]
+
+    argv = _render_shell_argv(str(_sequence(container["args"])[0]), SAMPLE_STAGE_ENV)
+    regular_argv = _render_shell_argv(
+        str(_sequence(regular_container["args"])[0]), SAMPLE_STAGE_ENV
+    )
+    assert argv[0:2] == regular_argv[0:2] == ["eatbid", "learned-pick-values"]
+    assert build_parser().parse_args(argv[1:]).only_if_firm_waiting is True
+    assert build_parser().parse_args(regular_argv[1:]).only_if_firm_waiting is False
 
 
 def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않는다(

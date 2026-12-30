@@ -1,4 +1,5 @@
-/** @module 책임: 펼친 `가장 많이 낙찰받은 업체` 칸 — 왼쪽 순위, 오른쪽 고른 업체가 낙찰한 내 공고 — 을 잇는다. 처음에는 1위를 고른다. */
+/** @module 책임: 펼친 `가장 많이 낙찰받은 업체` 칸 — 왼쪽 순위, 오른쪽 고른 업체가 낙찰한 내 공고 — 을 잇는다. 처음에는 접은 칸에서 누른 업체나
+ * 1위를 고른다. */
 'use client';
 
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
@@ -9,6 +10,7 @@ import { buildFirmRoute } from '@/routing/firm';
 import { formatCount } from '@/shared/lib/number-format';
 import { buttonVariants } from '@/shared/ui/button';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
+import { useRevealPick } from '@/shared/ui/expand-board/use-reveal-pick';
 import { Icons } from '@/shared/ui/icons';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -23,13 +25,17 @@ import { RankList } from './rank-list';
 import { WinnerTable } from './winner-table';
 
 export default function TakerFull({
-  ranking
+  ranking,
+  firstPick
 }: {
   /** 새 기간의 순위를 받는 동안 null이다. */
   readonly ranking: MyWinnerRankingV1Response | null;
+  /** 접은 칸에서 눌러 온 업체다. */
+  readonly firstPick: string | null;
 }) {
   const { businesses } = useBoardBusinesses();
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState(firstPick);
+  const reveal = useRevealPick(firstPick !== null);
   if (ranking === null) return <TakerWait />;
   const rows = fullRanks(ranking, businesses);
   // 기간을 바꿔 고른 업체가 순위에서 빠지면 다시 1위다.
@@ -39,7 +45,12 @@ export default function TakerFull({
       <TileSide
         description={`넣은 공고 ${formatCount(ranking.entered)}에서 ${formatCount(ranking.winnerCount, '곳')}이 낙찰받았어요`}
       >
-        <RankList rows={rows} pickedId={picked?.supplierPartyId ?? null} onPick={setChosen} />
+        <RankList
+          rows={rows}
+          pickedId={picked?.supplierPartyId ?? null}
+          listRef={reveal}
+          onPick={setChosen}
+        />
       </TileSide>
       {picked === undefined ? null : <WinnerSheet picked={picked} />}
     </TileFull>

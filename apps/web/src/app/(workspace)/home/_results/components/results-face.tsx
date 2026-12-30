@@ -11,10 +11,12 @@ import {
   TileLegend,
   TileNumber
 } from '@/shared/ui/expand-board/tile-face';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
-import { UnreadCount } from '@/app/(workspace)/home/_components/unread-count';
-import { useUnreadLanes } from '@/app/(workspace)/home/_hooks/use-unread-lanes';
+import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
+import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
+import { useFilledPlaces } from '../hooks/use-filled-places';
 import { useNewResults } from '../hooks/use-seen-results';
 import {
   isMonthUnread,
@@ -28,9 +30,14 @@ import { waffleMarks } from '../utils/waffle';
 import { NewBadge } from './new-badge';
 import { GhostWaffle, Waffle } from './waffle';
 
-export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
+export function ResultsFace({
+  home,
+  unreadLanes
+}: {
+  readonly home: MyHomeV2Response;
+  readonly unreadLanes: readonly IntakeLane[];
+}) {
   const fresh = useNewResults(home);
-  const unreadLanes = useUnreadLanes();
   const view = resultsView(home);
   switch (view.kind) {
     case 'no-business':
@@ -39,7 +46,12 @@ export function ResultsFace({ home }: { readonly home: MyHomeV2Response }) {
       return <EmptyResults>넣은 공고가 개찰되면 나와요</EmptyResults>;
     case 'month':
       return (
-        <MonthFace figures={view.figures} unread={isMonthUnread(home, unreadLanes)} news={fresh} />
+        <MonthFace
+          figures={view.figures}
+          unread={isMonthUnread(home, unreadLanes)}
+          scope={home.businesses.map(({ businessId }) => businessId).join()}
+          news={fresh}
+        />
       );
   }
 }
@@ -58,25 +70,24 @@ function EmptyResults({ children }: { readonly children: string }) {
 function MonthFace({
   figures,
   unread,
+  scope,
   news
 }: {
   readonly figures: ResultFigures;
   /** 이번 달 결과를 하나도 읽지 못했는가다. */
   readonly unread: boolean;
+  readonly scope: string;
   readonly news: NewCount | null;
 }) {
+  const filling = useFilledPlaces(figures, scope);
   return (
     <>
-      {unread ? (
-        <TileNumber>
-          <UnreadCount />
-        </TileNumber>
-      ) : (
-        <TileNumber unit='건'>{groupDigits(figures.won)}</TileNumber>
-      )}
+      <TileNumber unit={unread ? undefined : '건'}>
+        <ReadCount followed>{unread ? null : groupDigits(figures.won)}</ReadCount>
+      </TileNumber>
       <TileCaption>
         {/* 옆에 지난달의 새 결과가 함께 설 수 있어 어느 달의 결과가 없는지 밝힌다. */}
-        {unread ? '이번 달 결과는 아직 안 들어왔어요' : monthCaption(figures)}
+        <FlowText>{unread ? '이번 달 결과는 아직 안 들어왔어요' : monthCaption(figures)}</FlowText>
         {news === null ? null : <NewBadge news={news} />}
       </TileCaption>
       <TileFigure>
@@ -84,14 +95,20 @@ function MonthFace({
           <GhostWaffle />
         ) : (
           <>
-            <Waffle marks={waffleMarks(figures)} />
+            <Waffle
+              marks={waffleMarks(figures)}
+              filling={filling.places}
+              onFilled={filling.clear}
+            />
             <TileLegend>
-              <LegendMark className='bg-tile-won'>낙찰 {groupDigits(figures.won)}</LegendMark>
+              <LegendMark className='bg-tile-won'>
+                <FlowText>{`낙찰 ${groupDigits(figures.won)}`}</FlowText>
+              </LegendMark>
               <LegendMark className='bg-tile-mark'>
-                하한 위 {groupDigits(figures.aboveFloor)}
+                <FlowText>{`하한 위 ${groupDigits(figures.aboveFloor)}`}</FlowText>
               </LegendMark>
               <LegendMark className='bg-tile-track'>
-                하한미달 {groupDigits(figures.belowFloor)}
+                <FlowText>{`하한미달 ${groupDigits(figures.belowFloor)}`}</FlowText>
               </LegendMark>
             </TileLegend>
           </>

@@ -29,6 +29,7 @@ import { toMyResultAuctionsResponse } from "../modules/procurement/result-auctio
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid, TARGET_ORGANIZATION_ID } from "../../fixtures/own-bid.fixture";
+import { AccountReplayValues } from "../modules/procurement/shared/value-split/application/account-replay-values";
 
 /** 2026-09-20 12:00 KST다. 9월 회차는 모두 지금 앞에 개찰했다. */
 const NOW = Temporal.Instant.from("2026-09-20T03:00:00Z");
@@ -144,7 +145,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       ]);
 
       const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(
-        new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, replay,
+        new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, new AccountReplayValues(replay),
       ), ledgerRows, clock);
       const response = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(
         periods.execute({ workspaceId: workspace.workspaceId, businessIds: null }),
@@ -153,7 +154,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       expect(response.meta.roundSummaryBuildId).toBe(ACTIVE_BUILD_ID.toString());
 
       const ledger = new GetMyAuctionLedger(snapshot, new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows,
-        new DrizzleLearnedPickReader(database), clock, replay);
+        new DrizzleLearnedPickReader(database), clock, new AccountReplayValues(replay));
       for (const month of ["2018-03", "2026-09"]) {
         const page = await Effect.runPromise(ledger.execute({
           workspaceId: workspace.workspaceId,
@@ -202,7 +203,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
 
       // 결과 공고 목록은 같은 칸을 공고 한 줄로 편다 — 공고 단위 건수가 기간 집계와 같고 줄 수가 넣은 공고 수다.
       const list = new ListMyResultAuctions(snapshot, new MyResultTallyReader(
-        new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, replay,
+        new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, new AccountReplayValues(replay),
       ), ledgerRows, new DrizzleResultAuctionLabelReader(), clock);
       const listed = myResultAuctionsV1ResponseSchema.parse(toMyResultAuctionsResponse(await Effect.runPromise(list.execute({
         workspaceId: workspace.workspaceId,

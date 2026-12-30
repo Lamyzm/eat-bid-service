@@ -4,8 +4,10 @@
 'use client';
 
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
-import { Fragment } from 'react';
+import { Fragment, type RefCallback } from 'react';
 
+import { noticeSubject } from '@/entities/notice/utils/notice-subject';
+import { floorRateText } from '@/entities/notice/utils/floor-rate-text';
 import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -26,8 +28,6 @@ import { useRowKeys } from '@/app/(workspace)/results/_hooks/use-row-keys';
 import { firmNameOf } from '@/app/(workspace)/results/_utils/firm-name';
 import { dayInYear, openingDay, timeText } from '@/app/(workspace)/results/_utils/kst-text';
 import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
-import { noticeSubject } from '@/app/(workspace)/results/_utils/notice-subject';
-import { floorRateText } from '@/app/(workspace)/results/_utils/rate-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { MineValues } from './mine-values';
 
@@ -41,16 +41,22 @@ export function NoticeTable({
   listed: { rows, days, more },
   method,
   pickedId,
+  firstId,
+  bodyRef,
   onPick
 }: {
   readonly listed: Pick<ListedAuctions, 'rows' | 'days' | 'more'>;
   readonly method: ValueMethod;
   readonly pickedId: string | null;
+  /** 접은 칸에서 눌러 온 공고다. 처음부터 그 줄까지 붙인다. */
+  readonly firstId: string | null;
+  readonly bodyRef: RefCallback<HTMLElement>;
   readonly onPick: (auctionId: string) => void;
 }) {
   const { thisMonth } = useBoardScope();
   const onKeyDown = useRowKeys(onPick);
-  const { drawn, end } = useGrowingRows(rows, more);
+  const firstAt = rows.findIndex(({ auctionId }) => auctionId === firstId);
+  const { drawn, end } = useGrowingRows(rows, more, firstAt + 1);
   return (
     <>
       <BoardTable>
@@ -79,7 +85,7 @@ export function NoticeTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody onKeyDown={onKeyDown}>
+        <TableBody ref={bodyRef} onKeyDown={onKeyDown}>
           {drawn.map((row, index) => {
             const day = openingDay(row.openedAt);
             const before = drawn[index - 1];

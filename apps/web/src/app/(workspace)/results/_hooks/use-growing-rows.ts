@@ -11,9 +11,15 @@ const ROWS_AT_ONCE = 16;
 /**
  * 줄을 붙일 때마다 브라우저가 칸 전체의 스타일을 다시 계산하고(`:has()` 규칙), 칸이 커지는 동안이면 두 번 한다. 그래서 펼치자마자 끝까지 붙이지 않는다. 받은
  * 줄을 다 붙인 뒤에야 다음 쪽을 읽는다. 돌려주는 값은 `MoreRows`가 그대로 받는다.
+ *
+ * @param atLeast 처음부터 붙일 줄 수의 아래 끝이다. 골라 온 줄이 뒤에 있으면 그 줄까지 붙인다.
  */
-export function useGrowingRows<Row>(rows: readonly Row[], next: MoreRead | null = null) {
-  const [limit, setLimit] = useState(ROWS_AT_ONCE);
+export function useGrowingRows<Row>(
+  rows: readonly Row[],
+  next: MoreRead | null = null,
+  atLeast = 0
+) {
+  const [limit, setLimit] = useState(Math.max(ROWS_AT_ONCE, atLeast));
   if (limit >= rows.length) return { drawn: rows, end: { more: next } };
   const load = () => startTransition(() => setLimit(limit + ROWS_AT_ONCE));
   return {

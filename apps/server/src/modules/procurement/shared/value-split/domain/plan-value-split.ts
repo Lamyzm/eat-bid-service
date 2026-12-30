@@ -32,15 +32,12 @@ export interface PlannedSplit {
 }
 
 export interface SplitPlanInput {
-  readonly auctionAttemptId: bigint;
-  /** 지금 공고를 열어 새로 배정할 사업장이다. 등록 순이다. */
+  /** 새로 배정할 사업장이다. 차례는 `turn`이 정한다. */
   readonly unassigned: readonly SplitBusiness[];
-  /** 계정의 활성 사업장 전부다(등록 순). 번호를 돌리는 단위다. */
-  readonly businessIds: readonly bigint[];
+  /** 번호 순서다. 앞으로 넣을 공고는 `turnOf`, 이미 넣은 공고는 실제로 넣은 순서(`submissionTurn`)로 정한다. */
+  readonly turn: readonly bigint[];
   /** 이 공고·기초금액에서 첫 값을 이미 받은 사업장이다. 그 회차로 다음 값을 이어 고른다. 아직 없으면 null이다. */
   readonly firstBusinessId: bigint | null;
-  /** 최근 1년 그 지역·품목에 넣은 사업장이다. 앞 번호를 받는다. */
-  readonly recentIds: ReadonlySet<bigint>;
   /** 새 배정에 쓰지 못하는 칸이다: 이 공고·기초금액에 이미 배정한 칸과, 이번에 정하지 않는 사업장이 전에 받은 칸(그 값으로 이미 넣었을 수 있다). */
   readonly takenCells: readonly number[];
   /** 전국 규칙의 칸(1순위부터)이다. 규칙이 서지 않으면 비어 있다. */
@@ -84,7 +81,7 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
       give(business!, business!.ownCell!, "own", null);
     }
   }
-  const basis = turnOf(input.auctionAttemptId, input.businessIds, input.recentIds).find((id) => input.gainOf(id) !== null) ?? null;
+  const basis = input.turn.find((id) => input.gainOf(id) !== null) ?? null;
   const headBasis = planned.find((entry) => entry.reason === "own" && input.gainOf(entry.registeredBusinessId) !== null)?.registeredBusinessId;
   const first = input.firstBusinessId !== null && input.gainOf(input.firstBusinessId) !== null ? input.firstBusinessId : null;
   const gainBusiness = headBasis ?? first ?? basis;
@@ -109,7 +106,7 @@ export function planValueSplit(input: SplitPlanInput): readonly PlannedSplit[] {
 
 function inTurn(input: SplitPlanInput): readonly SplitBusiness[] {
   const byId = new Map(input.unassigned.map((business) => [business.registeredBusinessId, business]));
-  return turnOf(input.auctionAttemptId, input.businessIds, input.recentIds).flatMap((id) => byId.get(id) ?? []);
+  return input.turn.flatMap((id) => byId.get(id) ?? []);
 }
 
 /**

@@ -21,20 +21,21 @@ import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import { AdministerNumberLink } from "./application/administer-number-link";
 import { DesignateLearnedFirm } from "./application/designate-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
-import type { FirmDescriber, NumberLinkStore } from "./application/number-link-store";
+import type { NumberLinkStore } from "./application/number-link-store";
 import { OperatorNumberLinkController } from "./presentation/http/operator-number-link.controller";
+import { DrizzleNumberGroupReader } from "./shared/value-split/infrastructure/drizzle/drizzle-number-group-reader";
 
 @Module({
   controllers: [OperatorNumberLinkController],
   providers: [
     {
       provide: AccountLearnedFirmReader,
-      inject: [REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE],
-      useFactory: (businesses: RegisteredBusinessReader, links: NumberLinkStore, designations: LearnedPickDesignationStore) =>
-        new AccountLearnedFirmReader(businesses, links, designations),
+      inject: [REGISTERED_BUSINESS_READER, LEARNED_PICK_DESIGNATION_STORE],
+      useFactory: (businesses: RegisteredBusinessReader, designations: LearnedPickDesignationStore) =>
+        new AccountLearnedFirmReader(businesses, designations),
     },
     {
-      // 등록 대조·연결 계정 확인·지정 쓰기를 한 쓰기 transaction에서 한다.
+      // 등록 대조와 지정 쓰기를 한 쓰기 transaction에서 한다.
       provide: DesignateLearnedFirm,
       inject: [UNIT_OF_WORK, AccountLearnedFirmReader, LEARNED_PICK_DESIGNATION_STORE, CLOCK],
       useFactory: (
@@ -45,16 +46,11 @@ import { OperatorNumberLinkController } from "./presentation/http/operator-numbe
       ) => new DesignateLearnedFirm(unitOfWork, accounts, designations, clock),
     },
     {
-      // 연결 결정과 그 결정이 닫는 학습 지정을 번호 잠금 아래 한 transaction에서 쓴다.
+      // 묶음을 정할 사실 읽기와 연결 결정 쓰기를 번호 잠금 아래 한 transaction에서 한다.
       provide: AdministerNumberLink,
-      inject: [UNIT_OF_WORK, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, AccountLearnedFirmReader, CLOCK],
-      useFactory: (
-        unitOfWork: UnitOfWork,
-        links: NumberLinkStore & FirmDescriber,
-        designations: LearnedPickDesignationStore,
-        accounts: AccountLearnedFirmReader,
-        clock: Clock,
-      ) => new AdministerNumberLink(unitOfWork, links, designations, accounts, links, clock),
+      inject: [UNIT_OF_WORK, NUMBER_LINK_STORE, CLOCK],
+      useFactory: (unitOfWork: UnitOfWork, links: NumberLinkStore, clock: Clock) =>
+        new AdministerNumberLink(unitOfWork, links, new DrizzleNumberGroupReader(), clock),
     },
   ],
 })

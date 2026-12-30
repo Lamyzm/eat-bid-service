@@ -7,10 +7,17 @@ import {
   type OperationSuccess,
   type PublicHttpOperation
 } from '@eatbid/contracts/api';
+import { z } from 'zod';
+
 import { markSignInRequired } from '@/shared/ui/state-page-signal';
 
 import { parseApiOrigin } from './api-origin';
-import { ContractResponseError, HttpProblemError, HttpStatusError, isUpstreamUnavailable } from './http-problem';
+import {
+  ContractResponseError,
+  HttpProblemError,
+  HttpStatusError,
+  isUpstreamUnavailable
+} from './http-problem';
 import {
   sendWithResilience,
   type FetchImplementation,
@@ -47,6 +54,10 @@ export interface ContractRequestOptions {
    */
   readonly onSignInRequired?: () => void;
 }
+
+/** operation이 자기 400에 칸을 더해도(`invalidFields`) 공통 다섯 칸은 같은 꼴로 읽는다. 더한 칸은 operation이 선언한 schema가 먼저 검증한다. */
+const commonProblemSchema = problemDetailsSchema.strip();
+const invalidFieldsSchema = z.object({ invalidFields: z.array(z.string()).optional() });
 
 const safeRequestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -105,10 +116,11 @@ async function failureOf(
   const decoded = await jsonBody(response);
   const statusContract = operation.problemResponses[response.status];
   if (decoded.ok && statusContract) {
-    const common = problemDetailsSchema.safeParse(decoded.value);
     const specific = statusContract.schema.safeParse(decoded.value);
-    if (common.success && specific.success && common.data.status === response.status) {
-      return new HttpProblemError(common.data);
+    const common = commonProblemSchema.safeParse(specific.data);
+    if (common.success && common.data.status === response.status) {
+      const { invalidFields } = invalidFieldsSchema.parse(specific.data);
+      return new HttpProblemError(common.data, invalidFields);
     }
   }
   return new HttpStatusError(response.status, safeRequestId(response));

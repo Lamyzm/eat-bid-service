@@ -129,7 +129,9 @@ export class GetMyWinnerRanking {
     const { asOf, span: record } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
     const span = winnerRankingSpan(record, input.range);
     // 공고 고르기는 결과 기간 집계와 같은 칸이다 — 같은 구간이면 넣은 공고 수가 같다. 소유 판정(남의 사업장 403)도 여기서 먼저 한다.
-    const tally = await this.tallies.read(this.snapshot, { workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withWinner: true });
+    const rows = await this.tallies.readRows(this.snapshot, { workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withWinner: true });
+    // 이 응답은 다시 계산한 값을 싣지 않는다. 재생 성적과 지난 값 나누기를 묻지 않는다.
+    const tally = await this.tallies.readTallies(rows, { replayFor: new Set() });
     const auctions = tally.tallies.auctionWinners(span);
     const counts = winnerCounts(auctions);
     const selectedParties = partiesOf(tally.selected);

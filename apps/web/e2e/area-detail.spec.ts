@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { hydrated } from './support/hydrated';
 import {
   collectConsoleErrors,
   expectNoComputedGreen,
@@ -38,12 +39,11 @@ for (const owner of [1, 3] as const) {
         const crumbs = page.getByRole('navigation', { name: '현재 위치' });
         await expect(crumbs.getByRole('link', { name: '전국' })).toHaveAttribute(
           'href',
-          '/analysis/national'
+          '/home?open=national'
         );
-        await expect(crumbs.getByRole('link', { name: '경남' })).toHaveAttribute(
-          'href',
-          '/analysis/national?sido=4900'
-        );
+        // 시도 이름은 갈 곳이 없어 글자다.
+        await expect(crumbs.locator('a')).toHaveCount(1);
+        await expect(crumbs.getByText('경남', { exact: true })).toBeVisible();
         // 첫 그림은 낙찰 값 분포 막대이고(core9), 점 그림은 보기 분절로 고른다.
         await expect(page.getByRole('group', { name: /^낙찰 값 분포 그래프예요/ })).toBeVisible();
         await page.getByRole('radio', { name: '점 그림' }).click();
@@ -101,6 +101,27 @@ test.describe('조건·이동·상태', () => {
     await expect(page.getByRole('heading', { name: /공고 398건/ })).toBeVisible();
   });
 
+  test('분포 그림은 탭 정지 하나이고 방향키로 막대와 내 점을 짚어 팁 글을 읽어 준다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    const chart = page.getByRole('group', { name: /낙찰 값 분포 그래프예요\. 방향키로/ });
+    // ECharts는 그림이 보일 때 받아 그린다. 그려지기 전의 방향키는 짚을 것이 없다.
+    await expect(chart.locator('svg')).toBeVisible();
+    await chart.focus();
+    await page.keyboard.press('Home');
+    const live = page.locator('figure [aria-live="polite"]');
+    await expect(live).toContainText('하한선보다');
+    // 막대와 점은 가로 순서로 섞여 있다. 내 점(`… 내 값`)에 닿을 때까지 오른쪽으로 옮긴다.
+    for (let step = 0; step < 80; step += 1) {
+      if ((await live.textContent())?.includes('내 값')) break;
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(live).toContainText('내 값');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('내 값');
+  });
+
   test('50건 아래 지역은 숫자 대신 `–`와 까닭, 그림 대신 공고 표다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis/areas/4911');
@@ -133,9 +154,7 @@ test.describe('조건·이동·상태', () => {
     }
   });
 
-  test('같은 시도 다른 지역을 누르면 그 지역 상세로, 내 지역에서 보기는 내 지역 탭으로 간다', async ({
-    page
-  }) => {
+  test('같은 시도 다른 지역을 누르면 그 지역 상세로 간다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(GIMHAE);
     await page.getByRole('link', { name: /양산시 제한/ }).click();
@@ -143,8 +162,6 @@ test.describe('조건·이동·상태', () => {
     await expect(
       page.getByRole('heading', { name: '경남 양산시 제한 공고', level: 2 })
     ).toBeVisible();
-    await page.getByRole('link', { name: '내 지역에서 보기 ›' }).click();
-    await expect(page).toHaveURL(/\/analysis\?r=4903$/, { timeout: 15_000 });
   });
 
   test('크게 보기 판을 열면 전국 낙찰 옅은 점이 켜지고 확대 단추가 선다', async ({ page }) => {
@@ -159,5 +176,57 @@ test.describe('조건·이동·상태', () => {
       'true'
     );
     await expect(dialog.getByRole('button', { name: '확대' })).toBeVisible();
+  });
+});
+
+test.describe('옛 심화 분석 주소(#1509)', () => {
+  test.use({
+    storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}1`)
+  });
+
+  const MOVED = [
+    ['/analysis?r=4901', '/analysis/areas/4901'],
+    ['/analysis?r=4901&period=6m', '/analysis/areas/4901?period=6m'],
+    ['/analysis', '/home'],
+    ['/analysis?r=abc', '/home'],
+    ['/analysis/national?sido=4900', '/home?sido=4900'],
+    ['/analysis/today', '/home'],
+    ['/floor', '/home']
+  ] as const;
+
+  test('옛 주소는 한 번에 새 자리로 영구 이동한다', async ({ page }) => {
+    for (const [from, to] of MOVED) {
+      const response = await page.request.get(from, { maxRedirects: 0 });
+      expect(response.status(), from).toBe(308);
+      expect(response.headers()['location'], from).toBe(to);
+    }
+  });
+
+  test('지역 상세의 링크는 옛 주소를 가리키지 않고 전국은 홈의 전국 현황판을 연다', async ({
+    page
+  }) => {
+    await page.goto('/analysis/areas/4901');
+    const main = page.locator('#main-content');
+    await expect(main.getByRole('link', { name: '전국', exact: true })).toBeVisible();
+    const hrefs = await main
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+    expect(hrefs.filter((href) => /^\/(?:floor|analysis(?!\/areas\/))/u.test(href))).toEqual([]);
+    const other = main.getByRole('link', { name: '전국에서 다른 지역 보기 ›' });
+    await hydrated(other);
+    await other.click();
+    // 개발 서버는 홈을 처음 열 때 그 자리에서 컴파일하므로 주소가 바뀌기까지 기본 대기보다 오래 걸릴 수 있다.
+    await expect(page).toHaveURL(/\/home\?open=national$/, { timeout: 30_000 });
+  });
+
+  test('로그인하지 않고 옛 주소로 오면 로그인 뒤 돌아갈 곳이 새 자리다', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+    await page.goto('/analysis?r=4901');
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/analysis/areas/4901');
+    await page.goto('/analysis/today');
+    await expect(page).toHaveURL(/\/login\?next=%2Fhome$/);
+    await context.close();
   });
 });

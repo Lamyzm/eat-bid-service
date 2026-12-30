@@ -83,6 +83,8 @@ type DockSlotName = 'panel' | 'rail' | 'header';
   남겼다. slot별로 안정된 mount 노드를 만들고 layout Effect에서 host에 붙이거나 해제한다.
   Activity의 Effect 정리에 따라 지면을 비우고 다시 활성화하면 같은 노드를 붙여 상태를 복원한다.
   provider는 host만 소유하며 API나 전역 selector를 추가하지 않는다.
+- host는 context 값에 담지 않고 구독하게 한다. host는 셸이 붙는 순간 생기는데, 그때 화면은 서버가 그린 채로 아직
+  이어받기 전이다. 화면 위의 context 값이 바뀌면 React는 그 화면을 버리고 처음부터 새로 그린다(#1289).
 - `AttemptSelectionProvider`는 중앙 분석 대상과 다른 `selectedId`, 공고/기록 관점, 열림을 유지한다.
   이번 실제 연결은 기존의 한 개 활성 패널만 사용한다. 전역 세 목록을 연결하는 후속 작업에서도
   동시에 다른 패널을 추가하지 않고 이 한 공간의 활성 관점을 전환해야 한다.

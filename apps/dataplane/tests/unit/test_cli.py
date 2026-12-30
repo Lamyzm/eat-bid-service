@@ -173,6 +173,7 @@ class _기록애플리케이션:
             model_build_id=None,
             award_month=None,
             row_count=0,
+            carried_count=0,
             enabled_firms=0,
             firms_below_memory_minimum=(),
             target_count=0,
@@ -563,6 +564,17 @@ def test_학습_명령은_달_꼴이_아닌_개찰_달을_거절한다(value: st
                 value,
             ]
         )
+
+
+def test_값_명령은_인자를_적었을_때만_기다리는_업체가_있는_회차로_좁힌다() -> None:
+    # 정규 회차(매시 54분, 17:10, 21:10)는 이 인자 없이 돌아야 한다. 기본값이 바뀌면 새 공고의 값이 멈춘다.
+    regular = build_parser().parse_args(_명령("learned-pick-values"))
+    waiting = build_parser().parse_args(
+        [*_명령("learned-pick-values"), "--only-if-firm-waiting"]
+    )
+
+    assert regular.only_if_firm_waiting is False
+    assert waiting.only_if_firm_waiting is True
 
 
 def test_감시_command는_release에_매이지_않아_인수_없이_해석된다() -> None:

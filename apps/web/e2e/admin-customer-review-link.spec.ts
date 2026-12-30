@@ -1,7 +1,7 @@
 /**
- * @module 책임: 운영 고객 한 명 화면(`/admin/customers/7`)의 사업장 표에서 `성적 보기`가 옛 성적 화면(`/review?firm=`)이 아니라 운영 업체
- * 성적 자리(`/admin/firms/[업체번호]/review`)로 가는지, 업체와 이어지지 않은 사업장 줄에는 그 링크가 없는지 검사한다(#1176). 고객과
- * 이용권은 fixture 서버의 합성 표본이다.
+ * @module 책임: 운영 고객 한 명 화면(`/admin/customers/7`)을 브라우저에서 검사한다 — 칸을 넘은 계정의 띠와 사업장 칸, 고른 사업장의 `성적 보기`가
+ * 옛 성적 화면(`/review?firm=`)이 아니라 운영 업체 성적 자리로 가는지, 업체와 이어지지 않은 사업장에는 그 링크가 없는지, 연락받을 사람의
+ * 이름이 번호와 함께 보이는지(#1176, #1090, #1445). 고객과 이용권은 fixture 서버의 합성 표본이다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -9,47 +9,72 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-test('고객 사업장 표에서 업체와 이어진 사업장의 성적 보기를 누르면 그 업체의 운영 성적 화면이 열린다', async ({
+test('사업장 칸을 고르면 오른쪽이 그 사업장으로 바뀌고 업체와 이어진 사업장에서만 성적 보기로 업체의 운영 성적 화면이 열린다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/admin/customers/7');
-  const businesses = page.getByRole('region', { name: '사업장' });
-  await expect(businesses).toBeVisible();
-  // 업체가 하나로 대조된 줄에만 링크가 있다. 이어지지 않은 사업장 줄에는 `성적 보기`가 없다.
-  const link = businesses.getByRole('link', { name: '성적 보기' });
-  await expect(link).toHaveCount(1);
+  const tiles = page.getByRole('group', { name: '사업장', exact: true });
+  const linked = tiles.getByRole('button', { name: /^가나식품/u });
+  const link = page.getByRole('link', { name: '성적 보기, 가나식품' });
+  await expect(linked).toHaveAttribute('aria-pressed', 'true');
   await expect(link).toHaveAttribute('href', '/admin/firms/7701/review');
+
+  // 화면이 붙은 뒤에 눌러야 고른 칸이 바뀐다.
+  await expect(async () => {
+    await tiles.getByRole('button', { name: /^대성식자재유통센터/u }).click();
+    await expect(page.getByRole('heading', { name: '대성식자재유통센터' })).toBeVisible({
+      timeout: 1_000
+    });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole('link', { name: /^성적 보기/u })).toHaveCount(0);
+
+  await linked.click();
   await link.click();
-  await expect(page).toHaveURL(/\/admin\/firms\/7701\/review$/u);
+  // 개발 서버는 성적 화면을 이 누름에서 처음 컴파일할 수 있어 이동만 오래 기다린다.
+  await expect(page).toHaveURL(/\/admin\/firms\/7701\/review$/u, { timeout: 30_000 });
   await expect(page.locator('[data-slot="review-firm"]')).toContainText('가나식품');
 });
 
-test('1366과 1920 폭에서 고객 사업장 표가 판 안에 들어와 성적 보기가 가로 스크롤 없이 다 보인다', async ({
+test('칸을 넘은 계정은 몇 곳이 넘었는지와 넘은 사업장을 말하고, 좁은 창과 넓은 창에서 가로로 넘치지 않는다', async ({
   page
 }) => {
-  for (const width of [1366, 1920]) {
+  for (const width of [390, 1366, 1920]) {
     await page.setViewportSize({ width, height: 768 });
     await page.goto('/admin/customers/7');
-    const businesses = page.getByRole('region', { name: '사업장' });
-    await expect(businesses).toBeVisible();
-
-    // 표 바깥 틀이 가로로 넘치면(scrollWidth > clientWidth) 가장 오른쪽 열의 링크가 스크롤 뒤로 잘린다. 표본의 가장 넓은 줄은
-    // 긴 상호·같은 번호 고객·빼기 조치가 겹친 세 번째 사업장이다.
-    const fit = await businesses
-      .locator('[data-slot="table-container"]')
-      .evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
-    expect(fit.scrollWidth, `폭 ${width}에서 표가 판보다 넓다`).toBeLessThanOrEqual(
-      fit.clientWidth
+    await expect(page.getByText('3/2', { exact: true })).toBeVisible();
+    await expect(page.getByText('1곳 초과')).toBeVisible();
+    await expect(page.getByRole('button', { name: '칸 늘리기, 2곳에서 3곳으로' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^대성식자재유통센터\s*초과/u }),
+      `폭 ${width}에서 넘은 사업장 칸을 못 찾음`
+    ).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
-
-    const panel = await businesses.boundingBox();
-    const link = await businesses.getByRole('link', { name: '성적 보기' }).boundingBox();
-    expect(panel, `폭 ${width}에서 판을 못 찾음`).not.toBeNull();
-    expect(link, `폭 ${width}에서 성적 보기를 못 찾음`).not.toBeNull();
-    if (panel === null || link === null) continue;
-    expect(link.x + link.width, `폭 ${width}에서 성적 보기가 판 오른쪽 밖`).toBeLessThanOrEqual(
-      panel.x + panel.width
-    );
+    expect(overflow, `폭 ${width}에서 화면이 가로로 넘친다`).toBeLessThanOrEqual(0);
   }
+});
+
+test('글꼴이 오기 전과 온 뒤의 계정 띠 높이가 같아 아래 화면이 밀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const band = page.getByRole('region', { name: '계정과 사업장 칸' });
+  const heightOf = async () => {
+    await page.goto('/admin/customers/7');
+    await page.evaluate(() => document.fonts.ready);
+    return (await band.boundingBox())?.height;
+  };
+  await page.route('**/*.woff2', (route) => route.abort());
+  const before = await heightOf();
+  await page.unroute('**/*.woff2');
+  expect(before).toBeGreaterThan(0);
+  expect(await heightOf()).toBe(before);
+});
+
+test('운영자는 연락받을 번호 옆에서 전화할 사람의 이름을 본다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/admin/customers/7');
+  const call = page.getByRole('link', { name: '홍길동 010-0000-0000 전화 걸기' });
+  await expect(call).toBeVisible();
+  await expect(call).toHaveAttribute('href', 'tel:010-0000-0000');
 });

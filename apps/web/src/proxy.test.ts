@@ -37,6 +37,12 @@ describe('로그인 게이트 proxy', () => {
     expect(redirectTarget('/today?_rsc=abc123')).toBe('/login?next=%2Ftoday');
   });
 
+  it('첫 화면에 옛 로그인 실패 주소로 들어오면 안내가 있는 로그인 화면으로 옮긴다', () => {
+    expect(redirectTarget('/?error=invalid_code')).toBe('/login?error=invalid_code');
+    expect(redirectTarget('/')).toBeNull();
+    expect(redirectTarget('/?utm_source=search')).toBeNull();
+  });
+
   it('목록에 없는 새 화면도 기본이 로그인이다', () => {
     // 열 것을 적는 목록이므로 화면이 늘어도 공개가 기본값이 되지 않는다.
     expect(redirectTarget('/reports/2026-09')).toBe('/login?next=%2Freports%2F2026-09');
@@ -52,6 +58,12 @@ describe('로그인 게이트 proxy', () => {
       expect([path, redirectTarget(path)]).toEqual([path, null]);
       expect([path, proxy(requestFor(path)).headers.get('x-robots-tag')]).toEqual([path, null]);
     }
+  });
+
+  it('시행일로 고른 방침은 세션 없이 열리고 검색에는 나오지 않는다', () => {
+    const response = proxy(requestFor('/privacy/2026-12-10'));
+    expect(redirectTarget('/privacy/2026-12-10')).toBeNull();
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
 
   it('robots·sitemap·manifest·공유 그림은 로그인 없이 받는다', () => {

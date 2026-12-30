@@ -14,6 +14,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
+import { AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import type { CodeReferenceRecord } from "./auction-reader";
 import {
@@ -24,7 +25,7 @@ import {
   ledgerRow,
   type AuctionLedgerRowRecord,
 } from "./auction-ledger-row";
-import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type ReplayValueReader } from "./auction-ledger-replay";
+import { REPLAY_NOT_COMPUTED, replayKey } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
@@ -118,7 +119,7 @@ export class GetAuctionLedger {
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
     /** 다시 계산한 값의 재료다. 묻지 않는 호출만 있는 조립(시험)은 비워 둔다 — 비운 채 물으면 503이다(값을 없다고 말하지 않는다). */
-    private readonly replay: ReplayValueReader | null = null,
+    private readonly replay: AccountReplayValues = new AccountReplayValues(null),
   ) {}
 
   execute(input: { readonly workspaceId: bigint; readonly scope: AuctionLedgerScope }): Effect.Effect<AuctionLedgerRecord, AuctionLedgerFailure> {
@@ -136,7 +137,7 @@ export class GetAuctionLedger {
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
     const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
     const lookups = await this.lookups(read, withBeforePass);
-    const replay = input.scope.withReplay === true ? await readReplayValues(this.replay, read.facts) : undefined;
+    const replay = input.scope.withReplay === true ? await this.replay.read({ workspaceId: input.workspaceId, facts: read.facts }) : undefined;
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
@@ -157,7 +158,7 @@ export class GetAuctionLedger {
     });
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay?.splitRule ?? null),
       window,
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,

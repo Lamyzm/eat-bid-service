@@ -1,0 +1,53 @@
+/* 막대가 자라는 움직임만 소유한다(#1289). 처음 보일 때 한 번만 0에서 자라고, 값이 바뀌면 지금 길이에서 이어 움직인다. 뒤로 가기로 돌아온 화면은
+   `--entry-name`을 `none`으로 두어 다 자란 막대로 시작한다(`expand-board.css`). */
+@layer theme, base, components, utilities;
+
+@layer components {
+  :is([data-slot='row-fill'], [data-slot='column-fill'], [data-slot='column-over']) {
+    transition: translate var(--motion-duration-grow) var(--motion-easing-settle);
+  }
+  [data-slot='row-fill'] {
+    position: absolute;
+    inset: 0;
+    animation: var(--entry-name, row-grow) var(--motion-duration-grow) var(--motion-easing-settle)
+      backwards;
+  }
+  /* 아래로 밀린 막대는 바닥에서 잘리고, 막대보다 넓은 글은 양옆으로 나온다. */
+  [data-slot='column-lane'] {
+    position: relative;
+    display: block;
+    min-height: 0;
+    flex: 1;
+    overflow-x: visible;
+    overflow-y: clip;
+  }
+  :is([data-slot='column-fill'], [data-slot='column-over']) {
+    position: absolute;
+    inset: var(--over, 0px) 0 0;
+    animation: var(--entry-name, column-grow) var(--motion-duration-grow)
+      var(--motion-easing-settle) backwards;
+  }
+  /* 한 번 다 자란 막대다(`stay-grown.ts`). */
+  :is([data-slot='row-fill'], [data-slot='column-fill'], [data-slot='column-over'])[data-grown] {
+    animation: none;
+  }
+  [data-slot='column-over'] {
+    z-index: 1;
+  }
+  [data-slot='column-over'] > * {
+    position: absolute;
+    inset: auto 0 100%;
+  }
+}
+
+@keyframes row-grow {
+  from {
+    translate: -100%;
+  }
+}
+
+@keyframes column-grow {
+  from {
+    translate: 0 100%;
+  }
+}

@@ -2,11 +2,11 @@
  * @module 책임: 펼친 점 그림을 canvas에 그린다 — 눈금선, 하한부터 낙찰값까지의 막대, 낙찰값 선, 방식의 도형, 내 값의 점. 한 해면 값이 수천 개라 요소로
  * 만들지 않는다. 상태가 없고, 받은 줄과 크기만으로 그린다.
  */
-import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
+import { VALUE_METHODS, type ValueMethod } from '@eatbid/contracts/api/v1/me';
 
-import type { Canvas } from '@/app/(workspace)/results/_utils/canvas';
+import type { Canvas } from '@/shared/ui/plot/canvas';
+
 import { METHOD_PATH } from '@/app/(workspace)/results/_utils/method-path';
-import { METHODS } from '@/app/(workspace)/results/_utils/methods';
 import type { FullRow, PlotScale } from './full-plot';
 import { plotFrame, type PlotMark } from './scatter';
 
@@ -94,7 +94,7 @@ export function paintScatter(canvas: Canvas, { rows, scale, shown }: ScatterPict
   const panel = color('--eb-panel');
   const eatbid = color('--eb-eatbid');
   // 고른 방식의 값은 다른 방식 하나와 늘 같다. 마름모가 맨 위에 서야 가려지지 않는다.
-  for (const method of METHODS.toReversed()) {
+  for (const method of VALUE_METHODS.toReversed()) {
     if (!shown.has(method)) continue;
     const shape = new Path2D(METHOD_PATH[method]);
     const zoom = (radius * 0.95) / 5;

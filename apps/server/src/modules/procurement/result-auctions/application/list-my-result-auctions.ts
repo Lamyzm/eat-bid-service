@@ -36,6 +36,7 @@ import {
 } from "./result-auction-list";
 import type { ResultAuctionLabelReader } from "./result-auction-label-reader";
 import { resultAuctionRowOf, type ResultAuctionRowRecord } from "./result-auction-row";
+import { splitCalculationVersion } from "../../shared/value-split/application/account-replay-values";
 
 /** 한 쪽의 공고 수다. 공개 계약 `resultAuctionsPageSize`와 같다. */
 export const RESULT_AUCTIONS_PAGE_SIZE = 120;
@@ -154,7 +155,7 @@ export class ListMyResultAuctions {
     const last = pageIds.at(-1);
     return {
       asOf,
-      calculationVersion: RESULT_AUCTIONS_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(RESULT_AUCTIONS_CALCULATION_VERSION, valued.splitRule),
       span,
       counts: input.withCounts ? { results: countsOf(auctions), compare: compareCountsOf(auctions) } : null,
       rows: rowsOf(page, pageLabels),
@@ -172,7 +173,7 @@ export class ListMyResultAuctions {
     const labels = await this.labels(context, page);
     return {
       asOf: context.asOf,
-      calculationVersion: RESULT_AUCTIONS_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(RESULT_AUCTIONS_CALCULATION_VERSION, valued.splitRule),
       span: context.span,
       counts: null,
       rows: rowsOf(page, labels),

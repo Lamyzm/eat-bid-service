@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
@@ -9,12 +9,14 @@ import { auctionId } from "../domain/auction-id";
 import { percentagePointDifference } from "../domain/percentage-point-difference";
 import { kstMonth } from "../domain/kst-month";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
+import type { LedgerEatbid } from "./auction-ledger-row";
 import { GetMyAuctionOutcome } from "./auction-outcome";
 import type { AuctionReader, AuctionRecord } from "./auction-reader";
 import type { AuctionRosterReader, AuctionRosterRecord } from "./auction-roster-reader";
 import { AuctionNotFound } from "./find-auction";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
+import { ReceivedValues } from "../shared/value-split/application/received-values";
 
 const WORKSPACE = 4n;
 const AUCTION = 900n;
@@ -69,6 +71,7 @@ function harness(options: {
   readonly noPass?: boolean;
   readonly withBeforePass?: boolean;
   readonly withBeforeOpening?: boolean;
+  readonly received?: ReceivedValues;
   readonly beforeOpeningCalls?: { readonly businesses: readonly bigint[]; readonly asOf: Temporal.Instant }[];
 }) {
   const reads = options.reads ?? [];
@@ -145,6 +148,7 @@ function harness(options: {
   };
   const subject = new GetMyAuctionOutcome(
     snapshot, businesses, auctions, ledger, myLedger, roster, learned, fixedClock(Temporal.Instant.from(options.now)), beforeOpening,
+    options.received ?? new ReceivedValues(null),
   );
   return Effect.runPromise(Effect.match(subject.execute({
     workspaceId: WORKSPACE,
@@ -200,6 +204,14 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     expect([lost!.shownValue, lost!.sameAsShown]).toEqual([{ state: "none", reason: "not-computed" }, null]);
     expect(record.roundSummaryBuildId).toBe(601n);
     expect(record.learnedValueBuild?.buildId).toBe(900n);
+  });
+
+  test("나누는 계정은 따로 계산한 값이 아니라 받은 값을 보이고, 넣은 금액도 그 값과 견준다(#1416)", async () => {
+    const received = { read: async () => (registeredBusinessId: bigint, _baseAmount: unknown, computed: LedgerEatbid): LedgerEatbid =>
+      registeredBusinessId === 2n ? { state: "value", value: { rate: baseRelativeBidRate(canonicalDecimal("90.5000", 4)), amount: krw(canonicalDecimal("905000.00", 2)) }, modelVersion: "split" } : computed } as unknown as ReceivedValues;
+    const record = await right(harness({ now: "2026-11-05T05:20:00Z", received }));
+    if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
+    expect(record.rows.slice(0, 2).map((row) => [row.shownValue.state === "value" && row.shownValue.modelVersion, row.sameAsShown])).toEqual([["0123456789ab", false], ["split", true]]);
   });
 
   test("20분이 지났어도 요약이 명단을 관측하지 못했으면 명단 대기다 — 안 넣음으로 단정하지 않는다", async () => {

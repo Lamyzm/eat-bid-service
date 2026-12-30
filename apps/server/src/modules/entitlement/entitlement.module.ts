@@ -12,10 +12,12 @@ import { AdministerAccountPasses } from "./application/administer-account-passes
 import { AdministerMarketSeats } from "./application/administer-market-seats";
 import { CheckAuctionAmountAccess } from "./application/auction-amount-access";
 import type { MarketSeatAdminStore } from "./application/market-seat-admin-store";
+import { BusinessSlotsModule } from "./business-slots/business-slots.module";
 import { OperatorAccountPassController } from "./presentation/http/operator-account-pass.controller";
 import { OperatorMarketSeatController } from "./presentation/http/operator-market-seat.controller";
 
 @Module({
+  imports: [BusinessSlotsModule],
   controllers: [OperatorMarketSeatController, OperatorAccountPassController],
   providers: [
     {

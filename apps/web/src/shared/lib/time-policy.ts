@@ -36,21 +36,20 @@ export const queryFreshness = Object.freeze({
   operatorFirm: elapsedSeconds(0),
   /** 수집 표지는 읽을 때마다 새 판정이다. 옛 `asOf`가 남으면 `마지막 수집 N분 전`이 거짓이 되므로 화면에 들어올 때마다 다시 읽는다. */
   intake: elapsedSeconds(0),
+  /** 홈 전국 칸의 목록·건수·순위다. 스스로 다시 읽지 않고, 표지보다 뒤처졌을 때 화면이 그 조회만 다시 부른다(ADR 0129 결정 4). */
+  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds,
   /**
-   * 오늘 수집 줄·회차 쪽은 표지 시점(`mark`)·쪽 키가 key에 들어 있어 같은 key는 같은 사실이다. 스스로 다시 읽으면 보던 줄이 통째로 갈리므로
-   * 다시 묻지 않고, 새 줄은 표지 시점이 바뀐 새 key로만 받는다(web redesign 05 §5.5).
+   * 전국 개찰의 하루다. 스스로 다시 읽으면 보던 줄이 최대 110px 밀리므로 다시 묻지 않는다. 새 결과는 제목 옆 단추를 눌렀을 때만 받는다(PDR-0040 결정 7).
    */
-  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
+  openingDay: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
-/**
- * 화면이 보지 않는 query를 cache에 남기는 시간. 오늘 수집 목록은 시도 거름을 바꿨다 돌아오면 남은 옛 쪽(그사이 들어온 줄이 빠진 쪽)이
- * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
- */
+/** 화면이 보지 않는 query를 cache에 남기는 시간. */
 export const queryKeep = Object.freeze({
-  intakeTodayList: elapsedSeconds(0),
   /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
-  openTile: elapsedMinutes(60)
+  openTile: elapsedMinutes(60),
+  /** 전국 개찰의 하루다. 공고를 보고 돌아왔을 때 보던 그림이 다시 읽히지 않을 만큼이고, 많은 날 하나가 몇 MB라 홈 칸만큼 오래 두지는 않는다. */
+  openingDay: elapsedMinutes(10)
 });
 
 /**
@@ -64,7 +63,7 @@ export const collectionPoll = Object.freeze({
 /**
  * 수집 즉시 반영(ADR 0121, web redesign 02 §2.2·§2.4). 표지는 성수기 수집 회차(수 분)보다 촘촘하게 읽어 줄이 늦게 와도 30초 안에 보인다.
  * 강조는 1.2초 옅은 파랑이 0.8초에 걷히고 `animationend`로 거두지만, 숨은 탭은 움직임을 돌리지 않아 타이머가 한 번 더 거둔다.
- * 들어온 줄 표지와 머리 건수는 수집 뒤 30분까지 둔다.
+ * 들어온 줄 표지는 수집 뒤 30분까지 둔다.
  */
 export const intakePoll = Object.freeze({
   interval: elapsedSeconds(30),
@@ -81,11 +80,45 @@ export const intakeUnread = Object.freeze({
   after: elapsedMinutes(90)
 });
 
-/** 홈의 남은 시간이 초마다 바뀌는 주기와, 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
+  minute: elapsedMinutes(1),
+  bySecond: elapsedMinutes(10),
   raceMonth: elapsedSeconds(0.95)
 });
+
+/**
+ * 굴러가는 숫자(`shared/ui/flow-number`)의 시간이다. 누른 결과를 읽기까지 기다리게 하지 않을 만큼 짧다(#1289).
+ * `settle`은 다 선 뒤 보통 글자로 돌아가기까지다. 움직임이 끝나기 전에 바꾸면 마지막 자리가 튄다.
+ */
+export const flowNumberTime = Object.freeze({
+  roll: elapsedSeconds(0.45),
+  fade: elapsedSeconds(0.2),
+  settle: elapsedSeconds(0.5)
+});
+
+/**
+ * 칸을 여닫을 때 점이 옮겨 가는 시간이다(`shared/ui/expand-board/dot-flight`). 점 하나가 `travel` 동안 가고 맨 나중 점은 `stagger`만큼 늦게 떠나, 한 동작이
+ * 0.48초다. `wait`은 펼친 내용을 받는 동안 제자리에서 기다리는 한도다(#1289).
+ */
+export const dotFlightTime = Object.freeze({
+  travel: elapsedSeconds(0.34),
+  stagger: elapsedSeconds(0.14),
+  wait: elapsedSeconds(0.4)
+});
+
+/** 고른 표시가 옆 것으로 미끄러지는 시간이다. 누른 반응이 늦어 보이지 않게 펼침판이 옮겨 가는 시간(0.32초)보다 짧다. */
+export const pickedMarkTime = elapsedSeconds(0.24);
+
+/** 보는 동안 순위가 바뀐 줄이 새 자리로 가는 시간이다. 함께 바뀌는 막대(`--motion-duration-grow`)·숫자와 같이 끝난다(#1289). */
+export const changedRowTime = elapsedSeconds(0.44);
+/** 새것이 목록 맨 위에 들어오고 보던 것이 그만큼 내려가는 시간이다(`shared/ui/arriving-list`). */
+export const arrivedItemTime = elapsedSeconds(0.44);
+/** 새 소식이 들어온 시도가 한 번 짙어졌다 제 색으로 돌아오는 시간이다. 함께 바뀌는 건수보다 조금 늦게 끝나 어느 곳인지 눈이 따라간다. */
+export const arrivedFlashTime = elapsedSeconds(0.5);
+/** 바뀐 이름이 서서히 서는 시간이다. */
+export const changedTextTime = elapsedSeconds(0.24);
 
 /** 적거나 줄을 옮기는 손이 멈췄다고 보는 시간이다. 그동안에는 새로 묻지 않는다(넣을 공고, #1249). */
 export const settleWait = Object.freeze({
@@ -144,6 +177,25 @@ export const searchPause = Object.freeze({
  */
 export const dotTravel = Object.freeze({
   move: elapsedSeconds(0.48)
+});
+
+/**
+ * 개찰 하루 그림이 바뀌는 시간이다(PDR-0040 `크기와 움직임`). 처음에는 왼쪽 줄부터 나타나고(`appear`), 순서나 지역을 바꾸면 줄이 새 자리로 옮겨
+ * 가며(`move`), 공고가 아주 많은 날에는 두 장을 겹쳐 바꾼다(`fade`). 명단이 늦게 오면 모여 있던 점이 넣은 순서대로 옆으로 펴진다(`fan`).
+ */
+export const dayPictureTime = Object.freeze({
+  appear: Object.freeze({
+    wait: elapsedSeconds(0.12),
+    lasts: elapsedSeconds(1.75),
+    boxes: elapsedSeconds(0.3),
+    lanes: elapsedSeconds(1),
+    lane: elapsedSeconds(0.6),
+    text: elapsedSeconds(0.9),
+    textLasts: elapsedSeconds(0.5)
+  }),
+  move: Object.freeze({ lasts: elapsedSeconds(0.95), travel: elapsedSeconds(0.9) }),
+  fade: Object.freeze({ lasts: elapsedSeconds(0.3) }),
+  fan: Object.freeze({ lasts: elapsedSeconds(0.5) })
 });
 
 /**

@@ -18,8 +18,7 @@ const GROW_MAX_PX = 480;
 
 /**
  * 넓은 판에서 폭 대 높이 2:1로 커지는 그림 칸의 꼴이다. `minHeight`보다 낮아지지 않고 480을 넘지 않는다. 높이를 JS로 재서 정하지 않고
- * CSS `aspect-ratio`가 첫 칠부터 정하므로 그림을 받은 뒤 아래 칸이 밀리지 않는다(CLS 0). 두 보기(분포 막대·누적 곡선)가 같은 꼴을 써야 보기를
- * 바꿔도 높이가 같다.
+ * CSS `aspect-ratio`가 첫 칠부터 정하므로 그림을 받은 뒤 아래 칸이 밀리지 않는다(CLS 0).
  */
 export function growingPlotStyle(minHeight: number): CSSProperties {
   return {

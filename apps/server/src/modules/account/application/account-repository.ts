@@ -59,10 +59,23 @@ export type RevokeBusinessResult =
   | { readonly kind: "forbidden" }
   | { readonly kind: "not-found" };
 
+/** 가입할 때 받은 네 가지다. 두 번호는 저장 꼴로 맞춘 뒤이고, 약관은 시행일(KST 달력일 `YYYY-MM-DD`)로 가린다(ADR 0144). */
+export interface SignupDetails {
+  readonly termsEffectiveDate: string;
+  readonly contactName: string;
+  readonly phoneNumber: string;
+  readonly businessNumber: string;
+}
+
 export interface InitializeAccountInput {
   readonly subject: string;
   /** 조직 이름을 묻지 않기 위해 서버가 정한 초기 이름이다. 이름 변경은 owner의 나중 선택이다. */
   readonly workspaceName: string;
+  /**
+   * 이 호출이 워크스페이스를 새로 만들 때만 계정과 같은 transaction에 저장한다. 이미 있는 계정에는 쓰지 않는다 — 다시 부르는 일은 복구
+   * 경로라, 그사이 사용자가 바꾼 번호나 뺀 사업장을 가입 때 값으로 되돌리면 안 된다.
+   */
+  readonly signup?: SignupDetails;
 }
 
 export interface RegisterBusinessInput {

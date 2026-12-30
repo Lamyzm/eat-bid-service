@@ -17,11 +17,13 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
-import { hasPass, isLinked, readinessResponse } from './account-scene';
+import { hasEntered, hasPass, isComputed, isOffered, readinessResponse } from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
+import { chosenMethod, recommendedRate, valueVersion } from './value-source';
 import {
   BEFORE_ID,
+  BEFORE_LOW_FLOOR_ID,
   BOARD_ORGANIZATION_ID,
   BOARD_RESET_PATH,
   BOARD_ROSTER_ARRIVE_PATH,
@@ -29,6 +31,7 @@ import {
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  LOW_FLOOR_ID,
   LATE_ID,
   OPENED_ID,
   LATE_ORGANIZATION_ID,
@@ -71,13 +74,19 @@ function outcomeOf(round: Round) {
     : { state: 'awarded' as const, winning: at(round, winner.rate) };
 }
 
-/** 명단이 나온 공고와 아직 안 나온 공고 셋을 한 이름으로 찾는다. */
+const isBefore = (auctionId: string) =>
+  auctionId === BEFORE_ID || auctionId === BEFORE_LOW_FLOOR_ID;
+
+/** 명단이 나온 공고와 아직 안 나온 공고 넷을 한 이름으로 찾는다. */
 function roundOf(auctionId: string): Round | undefined {
   const rounds = schoolRounds();
   const [sample] = rounds.filter((round) => round.id === '9301');
   if (sample === undefined) return undefined;
-  if (auctionId === BEFORE_ID)
-    return { ...sample, id: BEFORE_ID, openedAt: minutesFromNow(18), bids: sample.bids };
+  if (isBefore(auctionId)) {
+    const round =
+      auctionId === BEFORE_ID ? sample : rounds.find((other) => other.id === LOW_FLOOR_ID);
+    return round && { ...round, id: auctionId, openedAt: minutesFromNow(18) };
+  }
   if (auctionId === WAITING_ID)
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
@@ -100,8 +109,9 @@ function auctionResponse(round: Round, withRebid: boolean) {
     schedule: { announcedAt: kstAt(-9), deadlineAt: round.openedAt, openedAt: round.openedAt },
     pricing: {
       baseAmount: won(round.base),
-      plannedAmount:
-        round.id === BEFORE_ID ? null : won((round.base * round.floor) / Number(round.floorRate))
+      plannedAmount: isBefore(round.id)
+        ? null
+        : won((round.base * round.floor) / Number(round.floorRate))
     },
     provenance: {
       sourceSystem: 'eat',
@@ -134,9 +144,11 @@ function auctionResponse(round: Round, withRebid: boolean) {
 function beforeOpening(request: Request, round: Round) {
   return {
     calculationVersion: 'before-v1',
-    rows: businessesFor(request).businesses.map(({ businessId, supplier }) => {
+    rows: businessesFor(request).businesses.map(({ businessId, supplier }, index) => {
       const party = supplier.kind === 'linked' ? supplier.supplierPartyId : '';
-      const bid = isLinked(request) ? round.bids.find((line) => line.party === party) : undefined;
+      const bid = hasEntered(request, index)
+        ? round.bids.find((line) => line.party === party)
+        : undefined;
       const own = modelRate(round, party, 'k2');
       const value = own ?? modelRate(round, party, 'national');
       const position = value === null ? null : at(round, value);
@@ -146,16 +158,20 @@ function beforeOpening(request: Request, round: Round) {
         eatbid:
           position === null
             ? { state: 'floor-rate-excluded' as const }
-            : !hasPass(request)
-              ? { state: 'no-pass' as const }
-              : {
-                  state: 'value' as const,
-                  modelId: own === null ? ('national' as const) : ('k2' as const),
-                  position: { amount: position.amount, baseRelativeRate: position.rate },
-                  nationalReason:
-                    own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
-                  basis: 'live' as const
-                }
+            : !isOffered(request, index)
+              ? { state: 'not-offered' as const }
+              : !hasPass(request)
+                ? { state: 'no-pass' as const }
+                : !isComputed(request, index)
+                  ? { state: 'not-computed' as const }
+                  : {
+                      state: 'value' as const,
+                      modelId: own === null ? ('national' as const) : ('k2' as const),
+                      position: { amount: position.amount, baseRelativeRate: position.rate },
+                      nationalReason:
+                        own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
+                      basis: 'live' as const
+                    }
       };
     })
   };
@@ -163,7 +179,7 @@ function beforeOpening(request: Request, round: Round) {
 
 function outcomeResponse(request: Request, round: Round) {
   const asOf = minutesFromNow(0);
-  if (round.id === BEFORE_ID)
+  if (isBefore(round.id))
     return myAuctionOutcomeV1ResponseSchema.parse({
       state: 'not-opened',
       asOf,
@@ -324,7 +340,7 @@ function rostersResponse(url: URL) {
     rosters: url.searchParams.getAll('ids').map((auctionId) => {
       const round = roundOf(auctionId);
       if (round === undefined) return { auctionId, state: 'not-found' };
-      if (auctionId === BEFORE_ID || (auctionId === WAITING_ID && !arrived))
+      if (isBefore(auctionId) || (auctionId === WAITING_ID && !arrived))
         return { auctionId, state: 'pending' };
       return {
         auctionId,
@@ -348,7 +364,7 @@ function modelValuesResponse(request: Request, url: URL) {
   const ids = url.searchParams.getAll('auctionId');
   return myAuctionModelValuesV1ResponseSchema.parse({
     asOf: minutesFromNow(0),
-    calculationVersion: 'model-values-v2',
+    calculationVersion: valueVersion(request),
     modelIds: MODELS,
     basis: {
       roundSummaryBuildId: '88',
@@ -366,13 +382,30 @@ function modelValuesResponse(request: Request, url: URL) {
       return {
         businessId,
         linked: party !== '',
-        selections: months.toSorted().map((month) => ({ month, modelId: 'k2', reason: 'leader' })),
-        replayedAuctions: ids.filter((id) => modelRate(roundOf(id)!, party, 'k2') !== null).length,
+        selections: months.toSorted().map((month) => ({
+          month,
+          modelId: chosenMethod(request, businessId, month),
+          reason: 'leader'
+        })),
+        replayedAuctions: ids.filter((id) => {
+          const round = roundOf(id);
+          return round !== undefined && modelRate(round, party, 'k2') !== null;
+        }).length,
         rows: ids.map((auctionId) => {
-          const round = roundOf(auctionId)!;
+          const round = roundOf(auctionId);
+          // 홈의 자료에서 온 공고는 이 자료에 없다. 서버도 모르는 공고는 오류 대신 값 없음으로 답한다.
+          if (round === undefined) {
+            const none = { state: 'none', reason: 'not-computed' } as const;
+            return {
+              auctionId,
+              openedMonth: null,
+              replay: none,
+              models: MODELS.map((modelId) => ({ modelId, ...none }))
+            };
+          }
           const winner = winnerOf(round);
           const reason = round.floorRate === '90.000' ? 'not-computed' : 'not-offered';
-          const chosen = modelRate(round, party, 'k2');
+          const chosen = recommendedRate(request, round, { businessId, party });
           const chosenWins =
             chosen !== null && winner !== null && replayRank(round, party, chosen) === 1;
           return {
@@ -384,7 +417,7 @@ function modelValuesResponse(request: Request, url: URL) {
                 : {
                     state: 'value',
                     value: at(round, chosen),
-                    modelId: 'k2',
+                    modelId: chosenMethod(request, businessId, round.openedAt.slice(0, 7)),
                     won: chosenWins,
                     inSample: false
                   },

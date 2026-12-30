@@ -7,14 +7,17 @@
 import { useState } from 'react';
 
 import type { IntakeRegionsV1Response } from '@/api/intake';
+import { buildOpeningsRoute } from '@/routing/openings';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
+import { SheetLink } from '@/app/(workspace)/home/_components/sheet-link';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { useFeed } from '../hooks/use-feed';
 import { regionsBuilt } from '../hooks/use-regions';
 import { useRereadMarksWhenApart } from '../hooks/use-reread-marks';
 import { newsCount, type NewsKind } from '../utils/news';
 import {
+  dayPictureOf,
   openingLook,
   openingProgress,
   pickedName,
@@ -61,6 +64,7 @@ export default function NationalFull({
         <div data-slot='national-maps'>
           <SidoPicker
             sidos={sidos}
+            counted={kind}
             pick={pick}
             unknown={unplaced}
             onNation={() => setPick(pickNation(pick))}
@@ -91,6 +95,11 @@ export default function NationalFull({
           <span title={name} className='block truncate'>
             {name}
           </span>
+        }
+        link={
+          <SheetLink href={buildOpeningsRoute(dayPictureOf(regions, pick))}>
+            그림으로 보기
+          </SheetLink>
         }
         description={<OpeningLine progress={openingProgress(regions, pick, unreadLanes)} />}
       >

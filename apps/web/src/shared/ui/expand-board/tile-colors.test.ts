@@ -69,6 +69,8 @@ describe('펼침판 칸 색', () => {
           ['--eb-tile-amber-ink', '--eb-tile-amber-track'],
           ['--eb-tile-sky-ink', '--eb-tile-sky-track'],
           ['--eb-tile-teal-ink', '--eb-tile-teal-track'],
+          // 청록 칸 안에서 내 것을 가리키는 글자다.
+          ['--eb-tile-sky-ink', '--eb-tile-teal'],
           ['--eb-tile-on-won', '--eb-tile-won']
         ],
         4.5

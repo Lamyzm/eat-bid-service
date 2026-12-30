@@ -62,7 +62,7 @@ export interface TaskRow {
   readonly href: TaskHref;
   /** 줄 끝 단추 글이다. 단추는 그 일을 하는 화면으로 갈 뿐이고, 쓰기는 그 화면의 기존 동작이 한다(PDR-0015 결정 1). */
   readonly action: string;
-  /** 새 고객의 이용권 발급만 파란 단추다 — 받을지 정하는 일이 고객이 기다리는 유일한 일이다(시안 A). */
+  /** 새 고객의 계정 켜기만 파란 단추다 — 받을지 정하는 일이 고객이 기다리는 유일한 일이다(시안 A). */
   readonly primary: boolean;
 }
 
@@ -232,7 +232,7 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         date: `등록 ${momentText(task.registeredAt, today)}`,
         overdue: false,
         href: buildCustomerRoute(task.customer.workspaceId),
-        action: '이용권 발급',
+        action: '계정 켜기',
         primary: true
       };
     case 'expiring':
@@ -244,7 +244,7 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         date: expiryDate(task.endsAt, today),
         overdue: false,
         href: buildCustomerRoute(task.customer.workspaceId),
-        action: task.kind === 'expiring' ? '연장' : '다시 발급',
+        action: '연장',
         primary: false
       };
     case 'unset-area':

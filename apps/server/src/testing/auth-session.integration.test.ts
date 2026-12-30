@@ -63,6 +63,40 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
     });
   }, 300_000);
 
+  test("서버 두 대가 한 주소의 로그인 시작을 PostgreSQL에서 함께 세고 한도를 넘으면 기다릴 시간과 함께 429로 답한다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const servers = [createTestAuth(api).auth, createTestAuth(api).auth];
+      const startSignIn = (index: number, address: string) => servers[index % 2]!.handler(
+        new Request("http://localhost:3000/api/auth/sign-in/social", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+            "cf-connecting-ip": address,
+          },
+          body: JSON.stringify({ provider: "google", callbackURL: "/home" }),
+        }),
+      );
+
+      // 한꺼번에 눌러도 처음 세는 줄 하나를 두고 다투다 실패하는 요청이 없어야 한다.
+      const together = await Promise.all(
+        Array.from({ length: 10 }, (_, index) => startSignIn(index, "203.0.113.10")),
+      );
+      expect(together.map((response) => response.status)).toEqual(Array<number>(10).fill(200));
+
+      const over = await startSignIn(0, "203.0.113.10");
+      expect(over.status).toBe(429);
+      expect(Number(over.headers.get("x-retry-after"))).toBeGreaterThan(0);
+      expect((await startSignIn(1, "203.0.113.11")).status).toBe(200);
+
+      const stored = await owner.unsafe(`select key, count from app.auth_rate_limit order by key`);
+      expect(stored.map(({ key, count }) => ({ key, count }))).toEqual([
+        { key: "203.0.113.10|/sign-in/social", count: 10 },
+        { key: "203.0.113.11|/sign-in/social", count: 1 },
+      ]);
+    });
+  }, 300_000);
+
   test("canonical 세션 검증은 갱신 창을 넘긴 세션도 연장하지 않는다", async () => {
     await withAccountDatabase(async ({ api, owner }) => {
       const { auth } = createTestAuth(api);

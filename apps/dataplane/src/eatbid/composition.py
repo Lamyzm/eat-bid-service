@@ -691,6 +691,8 @@ class Application:
     def learned_pick_values(self, args: argparse.Namespace) -> Any:
         """예약 entrypoint다. 활성 모형으로 켜진 업체 × 마감 전 하한 90% 공고의 값을 새 값 build로 만든다(ADR 0076 결정 4).
 
+        5분 회차는 `--only-if-firm-waiting`으로 부른다. 활성 값 build가 다루지 않은 대상 업체가 있을 때만 계산한다(ADR 0148 결정 2).
+
         계산 모듈(numpy)은 이 명령이 불릴 때만 적재한다. 다른 명령의 시작 비용에 얹지 않으려는 것이다.
         """
         from eatbid.learned_pick.values_job import build_learned_pick_values
@@ -701,6 +703,7 @@ class Application:
             as_of=args.as_of,
             built_at=args.built_at,
             build_sha=args.build_sha,
+            only_if_firm_waiting=args.only_if_firm_waiting,
         )
 
     def learned_pick_model_import(self, args: argparse.Namespace) -> Any:

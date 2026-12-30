@@ -3,6 +3,7 @@
 
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { noticeSubject } from '@/entities/notice/utils/notice-subject';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -15,7 +16,6 @@ import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope'
 import { useGrowingRows } from '@/app/(workspace)/results/_hooks/use-growing-rows';
 import { gapBetween } from '@/app/(workspace)/results/_utils/gap';
 import { openingDay, shortDay } from '@/app/(workspace)/results/_utils/kst-text';
-import { noticeSubject } from '@/app/(workspace)/results/_utils/notice-subject';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { aboveFloorText } from '@/app/(workspace)/results/_utils/value-note';
 import { closestMine } from '../utils/closest-mine';

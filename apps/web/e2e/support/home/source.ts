@@ -25,6 +25,8 @@ export interface SourceBid {
   readonly rate: Rate;
   readonly rank: number | null;
   readonly values: Readonly<Record<Method, Rate | null>>;
+  /** 그 달에 이 사업장이 고른 방식이다. */
+  readonly chosen: Method;
 }
 
 export interface SourceAuction {
@@ -134,8 +136,32 @@ function workDays(): readonly string[] {
 }
 
 /** 원천 줄이 달라지는 장면이다. */
-export const HOME_SCENES = ['usual', 'off', 'tomorrow', 'zero', 'away'] as const;
+export const HOME_SCENES = [
+  'usual',
+  'off',
+  'tomorrow',
+  'zero',
+  'away',
+  'busy',
+  'packed',
+  'solo',
+  'varied'
+] as const;
 export type HomeScene = (typeof HOME_SCENES)[number];
+
+/** 이번 달에 이미 개찰한 날의 공고를 이만큼 곱한다. */
+const CROWD: Readonly<Partial<Record<HomeScene, number>>> = { busy: 3, packed: 6 };
+
+/**
+ * 사업장이 그 달에 고른 방식이다. 보통 계정은 모든 사업장이 같은 달에 방식을 바꿨고(B0, 6월부터 V6, 10월부터 K2), `solo`는 늘 K2, `varied`는 같은 달에도
+ * 사업장마다 다르다(K2와 V6). 숫자를 세는 자리와 `selectedSource` 응답이 함께 읽는다.
+ */
+function chosenMethodOf(scene: HomeScene, businessId: string, month: string): Method {
+  if (scene === 'solo') return 'k2';
+  if (scene === 'varied') return Number(businessId) % 2 === 1 ? 'k2' : 'v6';
+  if (month <= '2026-05') return 'b0';
+  return month <= '2026-09' ? 'v6' : 'k2';
+}
 
 /** 사업장 수에 맞춰 하루 공고 수를 늘린다. 개찰 전 공고는 확장이 본 것만 있어 사흘 뒤부터는 드물다. */
 function auctionsOn(day: string, businesses: number, random: () => number): number {
@@ -171,10 +197,19 @@ function pickBidders(businesses: readonly Linked[], random: () => number): reado
   return picked;
 }
 
-function valuesOf(floor: Rate, offered: boolean, random: () => number): SourceBid['values'] {
+/** 다른 방식의 값은 드물게 비어 있다. 고른 방식은 값을 내지 못한 공고에 B0 값을 냈다 — 비워 두면 그 달의 추천이 어느 방식과도 같지 않게 된다. */
+function valuesOf(
+  { floor, offered, chosen }: { floor: Rate; offered: boolean; chosen: Method },
+  random: () => number
+): SourceBid['values'] {
   const around = (low: number, high: number) =>
     offered && random() > 0.03 ? floor + Math.round(low + random() * (high - low)) : null;
-  return { k2: around(-4_000, 14_000), b0: around(-6_000, 18_000), v6: around(-5_000, 15_000) };
+  const values = {
+    k2: around(-4_000, 14_000),
+    b0: around(-6_000, 18_000),
+    v6: around(-5_000, 15_000)
+  };
+  return { ...values, [chosen]: values[chosen] ?? values.b0 };
 }
 
 function stageOf(openedAt: number, publishedAt: number, random: () => number) {
@@ -193,7 +228,8 @@ export function homeSource(
   const random = randomFrom(1179 + businesses.length);
   const auctions: SourceAuction[] = [];
   for (const day of workDays()) {
-    const count = auctionsOn(day, businesses.length, random);
+    const crowd = day >= HOME_MONTH && day <= HOME_TODAY ? (CROWD[scene] ?? 1) : 1;
+    const count = auctionsOn(day, businesses.length, random) * crowd;
     for (let index = 0; index < count; index += 1) {
       const hour = HOURS[Math.floor(random() * HOURS.length)]!;
       const openedAt = Date.parse(`${day}T00:00:00Z`) + (hour - 9) * 60 * MINUTE;
@@ -229,13 +265,17 @@ export function homeSource(
         },
         publishedAt:
           stage === 'before-opening' || stage === 'roster-pending' ? null : instant(publishedAt),
-        bids: pickBidders(businesses, random).map((business) => ({
-          ...business,
-          // 자릿수를 빠뜨린 투찰이 실제로 있다. 값 자가 한쪽으로 눌리는지 본다.
-          rate: random() < 0.004 ? 88_000 : floor + Math.round(-6_000 + random() * 30_000),
-          rank: random() < 0.1 ? null : 1 + Math.floor(random() * bidderCount),
-          values: valuesOf(floor, offered, random)
-        }))
+        bids: pickBidders(businesses, random).map((business) => {
+          const chosen = chosenMethodOf(scene, business.businessId, day.slice(0, 7));
+          return {
+            ...business,
+            // 자릿수를 빠뜨린 투찰이 실제로 있다. 값 자가 한쪽으로 눌리는지 본다.
+            rate: random() < 0.004 ? 88_000 : floor + Math.round(-6_000 + random() * 30_000),
+            rank: random() < 0.1 ? null : 1 + Math.floor(random() * bidderCount),
+            values: valuesOf({ floor, offered, chosen }, random),
+            chosen
+          };
+        })
       };
       const hidden =
         (scene === 'off' && stage === 'before-opening') ||

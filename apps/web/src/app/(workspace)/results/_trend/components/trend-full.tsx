@@ -3,18 +3,18 @@
 
 import { useState } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { Segments } from '@/shared/ui/segments';
 
 import { MethodSegments } from '@/app/(workspace)/results/_components/method-segments';
 import { ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
-import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
-import { othersNote } from '@/app/(workspace)/results/_utils/results';
-import { useTrendSeries } from '../hooks/use-trend-series';
-import type { TrendUnit } from '../utils/trend-series';
+import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
+import { useTrendCounts, useTrendSeries } from '../hooks/use-trend-series';
+import type { TrendCounts, TrendUnit } from '../utils/trend-series';
 import { ReportLink } from './report-link';
 import { TrendTable } from './trend-table';
 
@@ -41,7 +41,7 @@ export default function TrendFull() {
         tools={
           <>
             <Segments label='묶는 단위' options={UNITS} value={unit} onPick={setUnit} />
-            <MethodSegments />
+            <TrendMethods key={unit} unit={unit} />
           </>
         }
       >
@@ -49,6 +49,12 @@ export default function TrendFull() {
       </WidePanel>
     </WideFull>
   );
+}
+
+/** 이 구간의 `eatbid 추천`이 어느 방식인지 받기 전에는 고른 기간의 단추를 보인다. */
+function TrendMethods({ unit }: { readonly unit: TrendUnit }) {
+  const state = useTrendSeries(unit);
+  return <MethodSegments own={state.kind === 'ready' ? state.value.source.sole : undefined} />;
 }
 
 function TrendReport({ unit }: { readonly unit: TrendUnit }) {
@@ -64,25 +70,36 @@ function Sheet({ unit }: { readonly unit: TrendUnit }) {
   );
 }
 
+const NOTHING: TrendCounts = { entered: 0, won: 0, others: null };
+
 function Facts({ unit }: { readonly unit: TrendUnit }) {
-  const { method } = useMethod();
   const state = useTrendSeries(unit);
-  // 받는 동안에도 한 줄 높이를 지켜 아래 그림이 밀리지 않는다.
-  if (state.kind !== 'ready') return <span className='min-h-lh' />;
-  const { won, replay, columns } = state.value;
-  const others = othersNote(columns.map(({ figures }) => figures));
+  const counted = useTrendCounts(unit);
+  const recent = useTrendCounts('month');
+  const { method, sole } = useMethod(state.kind === 'ready' ? state.value.source.sole : undefined);
+  // 좁은 칸에서는 글이 다섯 줄까지 꺾인다. 아직 받지 못한 글은 줄 수가 비슷한 것을 숨겨 그려 아래의 단추와 그림이 밀리지 않게 한다. 연도별은 이미 받은 열두 달의
+  // 글이고, 비교한 공고는 넣은 공고 전체의 건수다.
+  const total = counted.kind === 'ready' ? counted.value : null;
+  const { entered, won, others } = total ?? (recent.kind === 'ready' ? recent.value : NOTHING);
+  const wins = state.kind === 'ready' ? state.value.methods[method] : null;
+  const { compared, actual, replay } = wins ?? { compared: entered, actual: won, replay: won };
+  const hiddenUntilRead = total === null ? 'invisible' : undefined;
   return (
-    <p className='flex flex-wrap gap-x-3'>
-      <span>
+    <p className='@container flex w-full flex-wrap gap-x-3'>
+      <span className={hiddenUntilRead}>
         넣은 공고 전체에서 실제 낙찰 <b>{formatCount(won)}</b>
       </span>
-      {replay === null ? null : (
-        <span>
-          eatbid 값이 있는 {formatCount(replay.compared)}에서 {METHOD_NAME[method]}{' '}
-          <b>{formatCount(replay.won[method])}</b>
+      {others === null ? null : <span className={hiddenUntilRead}>{others}</span>}
+      {/* 늘 제 줄에 서고, 줄을 바꾸는 자리는 글의 길이가 아니라 칸의 폭이 정한다. 자릿수가 바뀌거나 이름 옆에 작은 표시가 붙어도 줄 수가 그대로다.
+          비교한 공고가 없으면 빈 줄로 남는다. */}
+      <span className={cn('basis-full', wins === null && 'invisible')}>
+        <span className='block @md:inline'>
+          비교한 공고 {formatCount(compared)}에서 실제 낙찰 <b>{formatCount(actual)}</b>,
+        </span>{' '}
+        <span className='block @md:inline'>
+          <MethodLabel method={method} sole={sole} /> <b>{formatCount(replay)}</b>
         </span>
-      )}
-      {others === null ? null : <span>{others}</span>}
+      </span>
     </p>
   );
 }

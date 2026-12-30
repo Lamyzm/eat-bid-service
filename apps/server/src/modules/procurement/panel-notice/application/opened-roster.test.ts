@@ -46,6 +46,18 @@ describe("개찰한 공고의 명단 셈", () => {
     expect(verdictOf(roster, won("899999.00"), 4n)).toBe("below-floor");
   });
 
+  test("같은 계정의 다른 업체는 실제 투찰을 빼고 받은 값으로 견준다", () => {
+    const received = (amount: string) => new Map([[1n, won(amount)]]);
+    // 1번이 실제로는 가장 낮게 넣었지만 받은 값은 더 높다.
+    expect(verdictOf(roster, won("900500.00"), 4n)).toBe("lost");
+    expect(verdictOf(roster, won("900500.00"), 4n, received("900800.00"))).toBe("won");
+    expect(verdictOf(roster, won("900800.00"), 4n, received("900500.00"))).toBe("lost");
+    expect(verdictOf(roster, won("900800.00"), 4n, received("899000.00"))).toBe("won");
+    // 받은 값이 서로 같으면 둘 다 낙찰이라고 하지 않는다. 다른 업체에 지면 그대로 졌다.
+    expect(verdictOf(roster, won("900500.00"), 4n, received("900500.00"))).toBeNull();
+    expect(verdictOf(roster, won("902000.00"), 4n, received("902000.00"))).toBe("lost");
+  });
+
   test("하한을 모르거나 견줄 다른 업체가 없으면 판정하지 않는다", () => {
     expect([belowFloorCountOf(floorUnknown), placeOf(floorUnknown, 1n), verdictOf(floorUnknown, won("900020.00"), 4n)]).toEqual([null, null, null]);
     expect(verdictOf(rosterOf([rosterRow(1n, "900020.00", "90.002")]), won("900010.00"), 1n)).toBeNull();

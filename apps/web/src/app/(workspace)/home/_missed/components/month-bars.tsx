@@ -3,6 +3,9 @@
  * 폭에서는 `missed-face.css`가 몇 달만 남긴다.
  */
 import { cn } from '@/shared/lib/cn';
+import { TilePick } from '@/shared/ui/expand-board/tile-pick';
+import { FlowText } from '@/shared/ui/flow-number';
+import { ColumnBar } from '@/shared/ui/grow-bar';
 
 import { widestDigits, type MonthBar } from '../utils/present-missed';
 import './missed-face.css';
@@ -12,7 +15,16 @@ const BARS = 'flex h-[min(100%,16rem)] gap-[1%]';
 const TEXT = 'flex justify-center leading-tight whitespace-nowrap';
 const GHOST = [0.4, 0.55, 0.45, 0.7, 0.6, 0.8, 0.5, 0.65, 0.75, 0.55, 0.85, 0.7] as const;
 
-export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
+/** 막대 위 건수 한 줄과 아래 달 이름 한 줄의 높이다. */
+const TEXTS = '2.0625rem';
+
+export function MonthBars({
+  bars,
+  onPick
+}: {
+  readonly bars: readonly MonthBar[];
+  readonly onPick: (month: string) => void;
+}) {
   return (
     <ol
       aria-label='달마다 건수'
@@ -20,25 +32,27 @@ export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
       data-digits={widestDigits(bars.map(({ count }) => count))}
       className={cn(BARS, 'font-bold tabular-nums')}
     >
-      {bars.map(({ month, label, count, share, everyOther, landmark }) => (
-        <li key={month} className='flex min-w-0 flex-1 flex-col justify-end'>
+      {bars.map(({ month, label, count, isCounted, share, everyOther, landmark }) => (
+        <li key={month} className='relative flex min-w-0 flex-1 flex-col'>
           <span className='sr-only'>
-            {label}월 {count}
+            {label}월 {isCounted ? count : '비교한 공고 없음'}
           </span>
-          <span
-            aria-hidden
-            data-slot='month-count'
-            data-every-other={everyOther || undefined}
-            data-landmark={landmark || undefined}
-            className={TEXT}
+          {/* 두 글을 뺀 높이에 막대가 선다. */}
+          <ColumnBar
+            share={share}
+            className='leading-tight [--over:calc(2.0625rem-1lh)]'
+            barClassName='bg-tile-mark'
           >
-            {count === 0 ? null : count}
-          </span>
-          <span
-            aria-hidden
-            className='min-h-0.5 rounded-t-badge bg-tile-mark'
-            style={{ height: `calc((100% - 2.0625rem) * ${share})` }}
-          />
+            <span
+              aria-hidden
+              data-slot='month-count'
+              data-every-other={everyOther || undefined}
+              data-landmark={landmark || undefined}
+              className={TEXT}
+            >
+              {count === 0 ? null : <FlowText>{String(count)}</FlowText>}
+            </span>
+          </ColumnBar>
           <span
             aria-hidden
             data-slot='month-label'
@@ -47,6 +61,14 @@ export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
           >
             {label}
           </span>
+          {/* 건수와 막대, 달 이름까지만 덮는다. 낮은 막대 위의 빈 자리와 비교한 공고가 없는 달을 누르면 칸만 열린다. */}
+          {isCounted ? (
+            <TilePick
+              className='top-auto'
+              style={{ height: `calc((100% - ${TEXTS}) * ${share} + ${TEXTS})` }}
+              onPick={() => onPick(month)}
+            />
+          ) : null}
         </li>
       ))}
     </ol>

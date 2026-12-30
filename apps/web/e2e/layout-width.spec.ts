@@ -25,8 +25,6 @@ const ROUTES = [
   // 업체 찾기(flow)·업체 상세(panels)다(#1005). 이 스위트의 web은 업체 화면 플래그를 연 web이다.
   '/firms?q=%EA%B0%80%EB%9E%8C',
   `/firms/${FIXTURE_FIRM_ID}`,
-  '/analysis',
-  '/analysis/national',
   '/analysis/areas/4901'
 ] as const;
 

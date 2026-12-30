@@ -9,7 +9,6 @@ import type {
   MyFilterCombinationCountsV1Response,
   MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
-import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import { cache } from 'react';
 
@@ -22,12 +21,7 @@ import {
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
-import {
-  getMyAreaRecordWith,
-  getMyAreasOverviewWith,
-  type MyAreaRecordRead,
-  type MyAreasOverviewRead
-} from './my-areas';
+import { getMyAreaRecordWith, type MyAreaRecordRead } from './my-areas';
 import {
   getOrganizationAuctionLedgerWith,
   type OrganizationAuctionLedgerInput
@@ -35,6 +29,7 @@ import {
 import { homeServerReadsWith } from './home-reads';
 import { noticeServerReadsWith } from './notices';
 import { resultBoardServerReadsWith } from './result-board-reads';
+import { listMyOpeningDaysWith, type MyOpeningDaysRead } from './my-opening-days';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   accountBoardReadsWith,
@@ -51,6 +46,7 @@ import {
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 import { listMyAreaAwardsWith, type MyAreaAwardsRead } from './my-results';
+import { scopeOfSession, type CurrentSessionRead } from './session-scope';
 import { getWorkBoardWith, type WorkBoardConditions, type WorkBoardRead } from './work-board';
 
 /**
@@ -58,9 +54,8 @@ import { getWorkBoardWith, type WorkBoardConditions, type WorkBoardRead } from '
  * 읽을 수조차 없다(ADR 0028 §4, ADR 0032 §1). 요청 하나 안에서 여러 컴포넌트가 같은 답을 필요로 하면
  * `React.cache`로 요청 범위 안에서만 공유한다.
  */
-export type CurrentSessionRead =
-  | { readonly kind: 'session'; readonly response: CurrentSessionV1Response }
-  | { readonly kind: 'auth-unavailable' };
+export { scopeOfSession };
+export type { CurrentSessionRead };
 
 /**
  * 인증 의존성이 없는 배포는 예외가 아니라 화면이 말해야 하는 상태다. 여기서 던지면 진입 화면이
@@ -178,20 +173,13 @@ export async function getBusinessAuctionLedgerFromServer(
 }
 export type { BusinessAuctionLedgerRead };
 
-/** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
-export async function getMyAreasOverviewFromServer(input: {
-  readonly period: AwardPointPeriod;
-}): Promise<MyAreasOverviewRead> {
-  return await getMyAreasOverviewWith(privateServerRequest, input);
-}
-
 /** 지역 하나의 내 사업장 성적이다. 넣은 공고마다 한 줄을 실어 와 분포 그림의 넣은 자리 점이 된다. */
 export async function getMyAreaRecordFromServer(
   input: Omit<Parameters<typeof getMyAreaRecordWith>[1], 'signal'>
 ): Promise<MyAreaRecordRead> {
   return await getMyAreaRecordWith(privateServerRequest, input);
 }
-export type { MyAreaRecordRead, MyAreasOverviewRead };
+export type { MyAreaRecordRead };
 
 /**
  * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.
@@ -246,6 +234,14 @@ export { myHomeQueryKeys } from './home-queries';
 /** 넣을 공고의 목록과 건수가 이 답(최근 넣은 지역)을 기다려 첫 화면에서 가장 먼저 읽는다. */
 export const { summarizeMyBidHistoryFromServer } = noticeServerReadsWith(privateServerRequest);
 export { myNoticeQueryKeys } from './notice-queries';
+/** 전국 개찰의 날짜 화살표와 내 시도가 첫 화면부터 쓰는, 내가 넣은 개찰일 목록이다. */
+export async function listMyOpeningDaysFromServer(
+  businessIds: readonly string[]
+): Promise<MyOpeningDaysRead> {
+  return await listMyOpeningDaysWith(privateServerRequest, { businessIds });
+}
+export type { MyOpeningDaysRead };
+export { myOpeningDayQueryKeys } from './my-opening-day-queries';
 /** 결과 펼침판의 접은 칸 여섯이다. 사업장 열 곳의 한 해 줄까지 세므로 무거운 읽기 길을 쓴다. */
 export const {
   getResultPeriodsFromServer,

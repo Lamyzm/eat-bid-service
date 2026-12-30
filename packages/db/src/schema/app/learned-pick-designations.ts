@@ -25,13 +25,14 @@ export const learnedPickDesignation = appSchema.table(
     designatedByPrincipalId: bigint("designated_by_principal_id", { mode: "bigint" }).notNull(),
     /**
      * 줄이 생긴 까닭이다. `operator`는 운영자 지정, `switch-migration`은 옛 학습 맞춤 스위치를 옮긴 줄(ADR 0089 결정 8),
-     * `link-cancelled`는 연결 계정 결정을 무르면서 그 결정이 닫은 지정을 되살린 줄이다.
+     * `link-cancelled`는 연결 계정 결정을 무르면서 그 결정이 닫은 지정을 되살린 줄이다. 연결 결정이 지정을 건드리지 않게 된 #1545부터는 새로
+     * 생기지 않는다.
      */
     cause: text("cause").notNull(),
     // 비어 있으면 지금 지정이다.
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endedByPrincipalId: bigint("ended_by_principal_id", { mode: "bigint" }),
-    // 연결 계정이 다른 계정으로 정해져 이 지정 업체를 잃어 닫혔으면 그 결정이다. 결정을 무를 때 되살릴 줄을 이것으로 찾는다.
+    // 연결 계정이 다른 계정으로 정해져 닫혔던 줄이면 그 결정이다. #1545부터는 새로 채우지 않는다.
     endedByBusinessNumberLinkId: bigint("ended_by_business_number_link_id", { mode: "bigint" }),
   },
   (table) => [

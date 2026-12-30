@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   dayTitle,
   daysOfMonth,
+  leftClock,
   leftMinutesText,
-  leftSecondsText,
   relativeDay,
   shiftMonth,
   timeText,
@@ -29,9 +29,9 @@ describe('홈의 KST 날짜와 시각 글', () => {
   });
 
   test('남은 초는 두 자리로 맞춘다', () => {
-    expect(leftSecondsText(17 * MINUTE + 9_000)).toBe('17분 09초');
-    expect(leftSecondsText(-5)).toBe('0분 00초');
-    expect(leftSecondsText(61 * MINUTE)).toBe('1시간 1분 00초');
+    expect(leftClock(17 * MINUTE + 9_000)).toEqual({ minutes: '17분', seconds: '09초' });
+    expect(leftClock(-5)).toEqual({ minutes: '0분', seconds: '00초' });
+    expect(leftClock(61 * MINUTE)).toEqual({ minutes: '1시간 1분', seconds: '00초' });
   });
 
   test('오늘·내일을 먼저 쓰고 그 뒤는 날짜를 쓴다', () => {

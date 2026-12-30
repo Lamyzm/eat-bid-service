@@ -32,7 +32,12 @@ from eatbid.learned_pick.market import (
     month_index_of,
     observable_columns,
 )
-from eatbid.learned_pick.model import load_weights, pair_features, predict_curves
+from eatbid.learned_pick.model import (
+    attention_weights,
+    load_weights,
+    pair_features,
+    predict_curves,
+)
 from eatbid.learned_pick.model_import import frozen_model
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "learned_pick"
@@ -217,7 +222,7 @@ def test_겹침_특징_짝_특징은_비트까지_같고_예측_곡선은_허용
     pairs = pair_features(target, memory.features, len(memory.curves), extra)
     assert pairs.dtype == np.float32
     assert _digest(pairs, np.float32) == digests[f"firm{firm}.pairs"]
-    predicted = predict_curves(engine.weights, pairs, memory.curves)
+    predicted = predict_curves(attention_weights(engine.weights, pairs), memory.curves)
     assert np.max(np.abs(predicted - arrays[f"firm{firm}.predicted"])) < CURVE_TOLERANCE
 
 

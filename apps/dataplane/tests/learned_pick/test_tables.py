@@ -16,6 +16,7 @@ from eatbid.learned_pick.grid import (
     cumulative,
 )
 from eatbid.learned_pick.observable import CODE_COLUMNS, OBSERVABLE, TIME_COLUMNS
+from eatbid.learned_pick.tickets import TICKET_COUNT, TICKET_GRID, TICKET_LAST
 
 REPOSITORY = Path(__file__).resolve().parents[4]
 SERVER_DOMAIN = (
@@ -49,6 +50,18 @@ def test_후보_배수_격자와_창_최소_공고_수는_서버_시장_맞춤_�
         in text
     )
     assert GRID.tolist() == list(range(GRID_FIRST, GRID_LAST + 1))
+
+
+def test_값_목록의_길이와_칸은_데이터베이스_스키마와_같다() -> None:
+    # 스키마의 CHECK가 같은 숫자로 막는다. 한쪽만 넓히면 운영에서 값 build가 회차마다 실패한다.
+    text = (REPOSITORY / "packages/db/src/schema/mart/learned-pick-value.ts").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        f"learnedPickTickets = {{ count: {TICKET_COUNT}, fromTenThousandths: {GRID_FIRST}, toTenThousandths: {TICKET_LAST} }}"
+        in text
+    )
+    assert TICKET_GRID.tolist() == list(range(GRID_FIRST, TICKET_LAST + 1))
 
 
 def test_누적_분포는_매듭_밖에서_끝값이고_매듭_사이는_선형이다() -> None:

@@ -62,8 +62,9 @@ values (%(build_id)s, %(award_month_kst)s, %(weights)s, %(weights_format)s, %(mo
 _INSERT_VALUE_SQL = """
 insert into mart.learned_pick_value
   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id,
-   multiple_ten_thousandths, expected_position_wins, memory_round_count, model_build_id)
-values (%s, %s, %s, %s, %s, %s, %s, %s)
+   multiple_ten_thousandths, expected_position_wins, memory_round_count, model_build_id, ticket_multiples,
+   computed_in_build_id)
+values (%s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s)
 """
 
 _INSERT_VALUE_FIRM_SQL = """
@@ -162,6 +163,10 @@ class LearnedPickValueRow:
     expected_position_wins: Decimal
     memory_round_count: int
     model_build_id: int
+    # 값 목록이다. 첫 값은 `multiple_ten_thousandths`이고 순서가 뜻이다(ADR 0148 결정 2).
+    ticket_multiples: tuple[int, ...]
+    # 이 줄을 실제로 계산한 값 build다. 옮겨 적은 줄은 지금 채우는 build가 아니라 앞서 계산한 build를 가리킨다.
+    computed_in_build_id: int
 
 
 class PsycopgLearnedPickStore:
@@ -312,6 +317,8 @@ class PsycopgLearnedPickStore:
                         row.expected_position_wins,
                         row.memory_round_count,
                         row.model_build_id,
+                        list(row.ticket_multiples),
+                        row.computed_in_build_id,
                     )
                     for row in rows
                 ],

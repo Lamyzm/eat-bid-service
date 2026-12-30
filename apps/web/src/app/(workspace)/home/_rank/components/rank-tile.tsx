@@ -6,6 +6,7 @@
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
+import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
@@ -20,9 +21,9 @@ const RankFull = lazyFull(() => import('./rank-full'));
 
 export function RankTile() {
   const state = useRanking();
-  const { nameOf } = useHomeBusinesses();
+  const { nameOf, firmOf } = useHomeBusinesses();
   if (state.kind !== 'ready') return <MyRankTile state={state} />;
-  const view = rankView(state.value, nameOf);
+  const view = rankView(state.value, nameOf, firmOf);
   switch (view.kind) {
     case 'unranked':
       return <TodayWinnersTile />;
@@ -33,6 +34,7 @@ export function RankTile() {
 
 function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
   const prepare = usePrepareRace();
+  const { picked, pick } = useTilePick(RANK_TILE.id);
   const ranked = state.kind === 'ready';
   return (
     <BoardTile
@@ -42,9 +44,9 @@ function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
         RankFull.preload();
         if (ranked) prepare();
       }}
-      full={ranked ? <RankFull /> : null}
+      full={ranked ? <RankFull firstPick={picked} /> : null}
     >
-      <ReadFace state={state}>{(view) => <RankFace view={view} />}</ReadFace>
+      <ReadFace state={state}>{(view) => <RankFace view={view} onPick={pick} />}</ReadFace>
     </BoardTile>
   );
 }

@@ -18,6 +18,9 @@ export type HomeTileId = (typeof HOME_TILES)[number]['id'];
 export const frame = (page: Page, id: HomeTileId) => page.locator(`[data-tile="${id}"]`);
 export const toggle = (page: Page, id: HomeTileId) =>
   frame(page, id).locator('[data-slot="tile-toggle"]');
+/** 칸의 그림에는 달이나 업체를 따로 고르는 자리가 있다(#1519). 제목 자리를 눌러 칸만 여닫는다. */
+export const TILE_CORNER = { position: { x: 20, y: 20 } } as const;
+export const pressTile = (page: Page, id: HomeTileId) => toggle(page, id).click(TILE_CORNER);
 export const sheet = (page: Page) => page.locator('[data-expanded] [data-slot="tile-sheet"]');
 
 /** 칸이 자리를 다 잡을 때까지 기다린다. 칸 움직임은 Motion이 그리므로 네모가 몇 장 동안 그대로인지로 안다. */
@@ -42,12 +45,16 @@ export async function settled(page: Page): Promise<void> {
   );
 }
 
-/** 사업장 고르기에서 하나를 눌러 적용한다. 전체일 때 업체를 누르면 그 업체만 남는다. */
+/**
+ * 사업장 고르기에서 하나를 눌러 적용한다. 전체일 때 업체를 누르면 그 업체만 남는다. 적용은 마우스를 치우고 키보드로 한다. 고르기가 닫힌 자리에 마우스가
+ * 남으면 그 밑의 칸이 떠올라, 자리가 밀리는지 보는 시험이 그것까지 센다.
+ */
 export async function pickBusiness(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('button', { name: /사업장 고르기/ }).click();
   const picker = page.getByRole('dialog', { name: '사업장 고르기' });
   await picker.getByRole('option', { name }).click();
-  await picker.getByRole('button', { name: '적용' }).click();
+  await page.mouse.move(2, 2);
+  await picker.getByRole('button', { name: '적용' }).press('Enter');
 }
 
 /** 읽는 중인 자리가 없고 누를 수 있을 때까지 기다린다. */
@@ -70,6 +77,10 @@ export async function openHome(
   await signInHome(page, account);
   await page.goto(`/home${search}`);
   await homeReady(page);
+  // 머리의 계정 자리는 세션을 다 읽으면 글이 짧아져 옆의 사업장 단추가 밀린다. 그 뒤에 돌려줘야 시험이 그 밀림을 세지 않는다.
+  await expect(page.getByRole('banner').getByRole('button', { name: '계정 메뉴' })).toHaveText(
+    /내 계정$/
+  );
 }
 
 /** 화면을 열기 전에 계정만 바꾼다. `use.storageState`의 세션 쿠키를 덮어쓴다. */
@@ -108,9 +119,13 @@ export const documentHeight = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollHeight);
 
 /** 칸마다 놓인 자리다. */
-export const tileBoxes = (page: Page) =>
-  page
+export async function tileBoxes(page: Page): Promise<string[]> {
+  // 마우스가 놓인 칸은 살짝 떠올라 있다. 자리만 견주도록 마우스를 치우고 센다.
+  await page.mouse.move(2, 2);
+  await settled(page);
+  return await page
     .locator('[data-slot="board-tile"]')
     .evaluateAll((all) =>
       all.map((tile) => Object.values(tile.getBoundingClientRect().toJSON()).join())
     );
+}

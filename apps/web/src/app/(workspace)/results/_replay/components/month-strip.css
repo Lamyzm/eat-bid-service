@@ -1,0 +1,113 @@
+/* 펼친 `eatbid 값이었다면 낙찰`의 가운데 자리다. 한 해나 전체를 보면 달마다 막대 판이 공고 판 위에 선다(#1508). 막대 판의 높이는 자료와 상관없이 같다. */
+@layer components {
+  [data-slot='tile-full'][data-layout='trio']:has(> [data-slot='model-middle']) {
+    --strip-bars: 3.5rem;
+    /* 막대 아래로 달 이름, 두 건수, 두 줄로 꺾이는 `비교한 공고`가 선다. `전체`는 해를 적는 줄이 하나 더 있다. */
+    --strip-table: calc(var(--strip-bars) + 5.5rem);
+    grid-template-rows: max-content max-content 27.5rem;
+    &:has([data-span='all']) {
+      --strip-table: calc(var(--strip-bars) + 6.5rem);
+    }
+  }
+  [data-slot='model-middle'] {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    gap: 0.625rem;
+    grid-template: max-content minmax(26rem, 70cqh) / minmax(0, 1fr);
+  }
+  [data-slot='model-middle'] > [data-slot='tile-sheet']:first-child {
+    [data-slot='wide-head'] {
+      padding-block: 0.75rem 0.25rem;
+    }
+    [data-slot='wide-title'] {
+      flex-basis: auto;
+    }
+    /* 달이 많으면 옆으로 넘긴다. 막대 자리를 늘 두어야 표가 넘치거나 받는 동안에도 높이가 같아 아래 공고 판이 움직이지 않는다. 안쪽 여백이 있으면 옆으로
+       넘긴 숫자가 붙박이 이름 열의 왼쪽으로 비친다. */
+    [data-slot='tile-sheet-scroll'] {
+      container: strip / inline-size;
+      /* 마지막 달이 보이는 자리에서 열고, 창의 폭이 바뀌어도 그 자리를 지킨다. */
+      direction: rtl;
+      overflow: scroll hidden;
+      margin-inline: 0.75rem;
+      padding: 0 0 0.125rem;
+    }
+  }
+  [data-slot='strip-wait'],
+  [data-slot='strip-table'] {
+    height: var(--strip-table);
+  }
+  [data-slot='strip-table'] {
+    --names: 3rem;
+    /* 넘칠 때 한 번에 보이는 달의 수다. 그만큼으로 나눠떨어져야 숫자가 이름 열에 반쯤 가려 다른 수로 읽히지 않는다. */
+    --shown: 12;
+    direction: ltr;
+    width: 100%;
+    min-width: calc(
+      var(--names) + var(--columns) * max(1.75rem, (100cqi - var(--names)) / var(--shown))
+    );
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: center;
+    :is(th, td) {
+      padding: 0;
+      font-weight: inherit;
+    }
+    tr > :first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      width: var(--names);
+      padding-left: 0.375rem;
+      background-color: var(--eb-panel);
+      text-align: left;
+      word-break: keep-all;
+    }
+    thead {
+      color: var(--eb-ink-2);
+      white-space: nowrap;
+    }
+    /* 해가 막 바뀌면 마지막 해에 달이 하나뿐이라 이름이 칸보다 넓다. 표 밖이 아니라 앞 해 쪽으로 넘친다. */
+    [data-slot='strip-year'][colspan='1']:last-child > span {
+      display: flex;
+      justify-content: flex-end;
+    }
+    tbody :is(th, td) {
+      border-top: 1px solid var(--eb-line);
+    }
+  }
+  @container strip (width < 24rem) {
+    [data-slot='strip-table'] {
+      --shown: 8;
+    }
+  }
+  @container strip (width >= 45rem) {
+    [data-slot='strip-table'] {
+      --shown: 24;
+    }
+  }
+  [data-slot='strip-bars'] {
+    display: flex;
+    height: var(--strip-bars);
+  }
+
+  /* 태블릿에서는 두 판이 왼쪽 설명 아래에 함께 서고, 카드가 오른쪽을 다 쓴다. */
+  @container tile (width >= 47rem) {
+    [data-slot='tile-full'][data-layout='trio']:has(> [data-slot='model-middle']) {
+      grid-template-rows: max-content minmax(calc(var(--strip-table) + 23rem), 1fr);
+    }
+    [data-slot='model-middle'] {
+      grid-template-rows: max-content minmax(0, 1fr);
+    }
+  }
+  @container tile (width >= 62rem) {
+    [data-slot='tile-full'][data-layout='trio']:has(> [data-slot='model-middle']) {
+      --strip-bars: clamp(3rem, 11cqh, 9rem);
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+}

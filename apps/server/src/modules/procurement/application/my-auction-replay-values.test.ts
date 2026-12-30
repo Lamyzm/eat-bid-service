@@ -13,6 +13,7 @@ import { ProcurementDependencyUnavailable } from "./failures";
 import { GetAuctionLedger } from "./get-auction-ledger";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import { GetMyAuctionReplayValues, type ReplayAuctionFactRecord, type ReplayAuctionFactReader } from "./my-auction-replay-values";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
@@ -84,7 +85,7 @@ function harness(options: {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetMyAuctionReplayValues(snapshot, businesses, reader, replay, fixedClock(NOW));
+  const useCase = new GetMyAuctionReplayValues(snapshot, businesses, reader, new AccountReplayValues(replay), fixedClock(NOW));
   const run = (registeredBusinessId: bigint, auctionAttemptIds: readonly bigint[]) =>
     Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, query: { registeredBusinessId, auctionAttemptIds } }), {
       onFailure: (left) => ({ _tag: "Left" as const, left }),
@@ -208,7 +209,7 @@ describe("장부 include=replay와 같은 값", () => {
       list: async () => [linked(3n, 7701n)],
     };
     const ledger = await Effect.runPromise(new GetAuctionLedger(
-      createUnitOfWork({ transaction: (work) => work({} as never) }), businesses, ledgerReader, learned, fixedClock(NOW), replay,
+      createUnitOfWork({ transaction: (work) => work({} as never) }), businesses, ledgerReader, learned, fixedClock(NOW), new AccountReplayValues(replay),
     ).execute({
       workspaceId: WORKSPACE,
       scope: { kind: "business", registeredBusinessId: 3n, fromMonth: kstMonth("2026-11"), throughMonth: kstMonth("2026-11"), withBeforePass: false, withReplay: true },

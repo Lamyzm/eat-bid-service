@@ -16,6 +16,7 @@ import {
 } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
+import { CollapsibleContent } from '@/shared/ui/collapsible';
 import { FormFieldError, fieldMessages } from '@/shared/ui/form';
 
 import { useNoteForm } from '../hooks/use-note-form';
@@ -38,120 +39,143 @@ interface NoteFormProps {
   readonly followUpClosed?: boolean;
   readonly standing: FollowUpStanding;
   readonly today: Temporal.PlainDate;
+  /** 판이 저장 줄을 접었다. 접는 일은 판의 `Collapsible`이 한다. */
+  readonly folded: boolean;
+  readonly onAdded: () => void;
 }
 
-export function NoteForm({ target, followUpClosed = false, standing, today }: NoteFormProps) {
+export function NoteForm({
+  target,
+  followUpClosed = false,
+  standing,
+  today,
+  folded,
+  onAdded
+}: NoteFormProps) {
   const id = useId();
   const { form, saving, serverAsked, failed, forgetServerAnswer } = useNoteForm({
     target,
     followUpClosed,
     standing,
-    today
+    today,
+    onAdded
   });
   const followUpMissing = followUpMissingId(id);
 
   return (
     <form.AppForm>
-      {/* 틀린 제출이면 첫 틀린 칸으로 초점이 간다. 칩 칸(연락 방법·날)이면 고른 칩, 없으면 첫 칩이 받는다. */}
-      <form.FormFrame
-        blocked={saving}
-        aria-label='연락 기록 저장'
-        className='grid gap-3.5 px-3.5 pb-4'
-      >
-        <form.AppField
-          name='channel'
-          validators={{ onSubmit: ({ value }) => (value === null ? CHOOSE_CHANNEL : undefined) }}
+      {/* 접어도 지우지 않는다. 쓰던 글이 접었다 펼친 뒤에도 남는다. */}
+      <CollapsibleContent keepMounted>
+        {/* 틀린 제출이면 첫 틀린 칸으로 초점이 간다. 칩 칸(연락 방법·날)이면 고른 칩, 없으면 첫 칩이 받는다. */}
+        <form.FormFrame
+          blocked={saving}
+          aria-label='연락 기록 저장'
+          className='grid gap-3.5 px-3.5 pb-4'
         >
-          {(field) => (
-            <div className='grid gap-1.5'>
-              <span
-                id={`${id}-channel`}
-                className={cn(
-                  'text-label',
-                  field.state.meta.errors.length > 0 ? 'text-destructive' : 'text-ink-2'
-                )}
-              >
-                연락 방법
-              </span>
-              <ChoiceChips
-                labelledBy={`${id}-channel`}
-                describedBy={
-                  field.state.meta.errors.length > 0 ? `${id}-channel-missing` : undefined
-                }
-                invalid={field.state.meta.errors.length > 0}
-                choices={CHANNELS.map((value) => ({ value, label: CHANNEL_TEXT[value] }))}
-                value={field.state.value}
-                onValueChange={field.handleChange}
-              />
-              <FormFieldError
-                id={`${id}-channel-missing`}
-                errors={fieldMessages(field.state.meta.errors)}
-              />
-            </div>
-          )}
-        </form.AppField>
-        <form.AppField
-          name='body'
-          validators={{ onSubmit: ({ value }) => (value.trim() === '' ? WRITE_BODY : undefined) }}
-        >
-          {(field) => (
-            <field.TextareaField
-              label='내용'
-              fieldClassName='gap-1.5'
-              labelClassName='text-label text-ink-2'
-              maxLength={maxOperatorNoteBodyLength}
-              rows={2}
-              placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
-            />
-          )}
-        </form.AppField>
-        {followUpClosed ? null : (
           <form.AppField
-            name='followUp'
-            validators={{
-              onSubmit: ({ value }) =>
-                draftFollowUpChoice(value, standing, today, followUpClosed) === null
-                  ? CHOOSE_FOLLOW_UP
-                  : undefined
-            }}
+            name='channel'
+            validators={{ onSubmit: ({ value }) => (value === null ? CHOOSE_CHANNEL : undefined) }}
           >
             {(field) => (
-              <FollowUpField
-                idBase={id}
-                standing={standing}
-                today={today}
-                draft={field.state.value}
-                missing={field.state.meta.errors.length > 0}
-                serverAsked={serverAsked}
-                onDraftChange={field.handleChange}
-                onPicked={forgetServerAnswer}
+              <div className='grid gap-1.5'>
+                <span
+                  id={`${id}-channel`}
+                  className={cn(
+                    'text-label',
+                    field.state.meta.errors.length > 0 ? 'text-destructive' : 'text-ink-2'
+                  )}
+                >
+                  연락 방법
+                </span>
+                <ChoiceChips
+                  labelledBy={`${id}-channel`}
+                  describedBy={
+                    field.state.meta.errors.length > 0 ? `${id}-channel-missing` : undefined
+                  }
+                  invalid={field.state.meta.errors.length > 0}
+                  choices={CHANNELS.map((value) => ({ value, label: CHANNEL_TEXT[value] }))}
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
+                />
+                <FormFieldError
+                  id={`${id}-channel-missing`}
+                  errors={fieldMessages(field.state.meta.errors)}
+                />
+              </div>
+            )}
+          </form.AppField>
+          <form.AppField
+            name='body'
+            validators={{ onSubmit: ({ value }) => (value.trim() === '' ? WRITE_BODY : undefined) }}
+          >
+            {(field) => (
+              <field.TextareaField
+                label='내용'
+                fieldClassName='gap-1.5'
+                labelClassName='text-label text-ink-2'
+                maxLength={maxOperatorNoteBodyLength}
+                rows={2}
+                placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
               />
             )}
           </form.AppField>
-        )}
-        <div className='flex flex-wrap items-center gap-3'>
-          <form.Subscribe selector={(state) => state.fieldMeta.followUp?.errors.length ?? 0}>
-            {(followUpErrors) => (
-              <form.SubmitButton
-                size='sm'
-                loading={saving}
-                aria-describedby={
-                  !followUpClosed && (followUpErrors > 0 || serverAsked)
-                    ? followUpMissing
+          {followUpClosed ? null : (
+            <form.AppField
+              name='followUp'
+              validators={{
+                onSubmit: ({ value }) =>
+                  draftFollowUpChoice(value, standing, today, followUpClosed) === null
+                    ? CHOOSE_FOLLOW_UP
                     : undefined
-                }
-              >
-                저장
-              </form.SubmitButton>
-            )}
-          </form.Subscribe>
-          {failed ? (
-            <span role='alert' className='text-label text-danger'>
-              {SAVE_FAILED}
-            </span>
-          ) : null}
-        </div>
-      </form.FormFrame>
+              }}
+            >
+              {(field) => (
+                <FollowUpField
+                  idBase={id}
+                  standing={standing}
+                  today={today}
+                  draft={field.state.value}
+                  missing={field.state.meta.errors.length > 0}
+                  serverAsked={serverAsked}
+                  onDraftChange={field.handleChange}
+                  onPicked={forgetServerAnswer}
+                />
+              )}
+            </form.AppField>
+          )}
+          <div className='flex flex-wrap items-center gap-3'>
+            <form.Subscribe selector={(state) => state.fieldMeta.followUp?.errors.length ?? 0}>
+              {(followUpErrors) => (
+                <form.SubmitButton
+                  size='sm'
+                  loading={saving}
+                  aria-describedby={
+                    !followUpClosed && (followUpErrors > 0 || serverAsked)
+                      ? followUpMissing
+                      : undefined
+                  }
+                >
+                  저장
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+            {failed ? (
+              <span role='alert' className='text-label text-danger'>
+                {SAVE_FAILED}
+              </span>
+            ) : null}
+          </div>
+        </form.FormFrame>
+      </CollapsibleContent>
+      {folded ? (
+        <form.Subscribe selector={(state) => state.values.body.trim() !== ''}>
+          {(left) =>
+            left ? (
+              <p className='px-3.5 pb-3 text-label text-ink-2'>저장하지 않은 기록이 있어요</p>
+            ) : null
+          }
+        </form.Subscribe>
+      ) : null}
     </form.AppForm>
   );
 }

@@ -7,7 +7,13 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { RESULT_TILES, tile, toggleOf, type ResultTileId } from './support/result-board/page';
+import { TILE_CORNER } from './support/home/home-page';
+import {
+  pressResultTile,
+  RESULT_TILES,
+  tile,
+  type ResultTileId
+} from './support/result-board/page';
 import {
   compareWithBaseline,
   describeComparison,
@@ -84,7 +90,7 @@ const BOARDS = [
 
 /** 결과의 칸도 같은 펼침판이다. 첫 칸의 이름은 달마다 달라 자리로 찾는다(#1180). */
 const openResultTile = (id: ResultTileId) => async (page: Page) => {
-  await toggleOf(page, id).click();
+  await pressResultTile(page, id);
   await expect(tile(page, id)).toHaveAttribute('data-expanded');
 };
 
@@ -100,7 +106,7 @@ const INTERACTIONS: readonly Interaction[] = [
       path,
       open: async (page: Page) => {
         const board = page.locator(`[data-tile="${id}"]`);
-        await board.locator('[data-slot="tile-toggle"]').click();
+        await board.locator('[data-slot="tile-toggle"]').click(TILE_CORNER);
         await expect(board).toHaveAttribute('data-expanded');
       }
     }))

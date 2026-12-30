@@ -16,7 +16,7 @@ import {
 import { myAreaRecordV1ResponseSchema, myAreasV1Operations } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import { myAreaRecordFixture } from '../../src/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
+import { myAreaRecordFixture } from '../../src/app/(workspace)/analysis/areas/[eligibilityAreaId]/__fixtures__/areas';
 import {
   areaAwardPointsFixture,
   areaDistributionWithMonths,

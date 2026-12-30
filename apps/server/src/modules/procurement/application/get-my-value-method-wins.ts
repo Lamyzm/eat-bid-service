@@ -18,7 +18,9 @@ import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { readLedgerAuctions, type LedgerAuctionRecord } from "./my-ledger-auctions";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
 import { yearSpansOf, type ResultSpan } from "./result-period-tally";
-import { comparisonsOf, replayComparisonOf, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
+import type { SelectableValueModel } from "../domain/value-model-selection";
+import { comparisonsOf, replayComparisonOf, selectedSourceOf, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
+import { splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 
 /** 방식 줄의 순서다 — 그 달 선정이 첫 줄이라 홈 기본 칸(`replayWins`)과 같은 숫자가 표 맨 위에 선다. 공개 계약 `VALUE_METHODS`와 같다. */
 export const VALUE_METHOD_PICKS: readonly ReplayPick[] = ["selected", "k2", "b0", "v6"];
@@ -57,6 +59,11 @@ export interface MyValueMethodWinsRecord {
     readonly linked: boolean;
     readonly methods: readonly { readonly method: ReplayPick; readonly compared: number; readonly replayWon: number }[];
   }[] | null;
+  /** 그 달 선정 값이 어느 방식의 값과 같은가다. `include=selected-source`를 고르지 않았으면 null이다. */
+  readonly selectedSource: {
+    readonly method: SelectableValueModel | null;
+    readonly months: readonly { readonly month: KstMonth; readonly method: SelectableValueModel | null }[];
+  } | null;
   /** 방식을 고르지 않았으면 null이다. */
   readonly missed: {
     readonly method: ReplayPick;
@@ -77,8 +84,8 @@ export interface GetMyValueMethodWinsInput {
   readonly missedMethod: ReplayPick | null;
   /** 앞 쪽 마지막 공고 id다. */
   readonly cursor: bigint | null;
-  /** 덧붙일 칸이다(#1244). 보내지 않으면 둘 다 거짓이다. */
-  readonly include?: { readonly businesses: boolean; readonly years: boolean };
+  /** 덧붙일 칸이다(#1244·#1416). 보내지 않으면 모두 거짓이다. */
+  readonly include?: { readonly businesses: boolean; readonly years: boolean; readonly selectedSource?: boolean };
 }
 
 /** 쪽 키의 공고가 놓친 공고 목록에 없다. 빈 쪽으로 위장하면 "끝"과 "목록이 바뀜"을 가르지 못하므로 400이다. */
@@ -133,7 +140,11 @@ export class GetMyValueMethodWins {
         return { method, compared: comparison?.compared ?? 0, replayWon: comparison?.replayWon ?? 0 };
       }),
     }));
-    const head = { asOf, calculationVersion: VALUE_METHOD_CALCULATION_VERSION, span, methods, businesses, roundSummaryBuildId: tally.roundSummary?.buildId ?? null, replayBuild: tally.replayBuild };
+    const selectedSource = input.include?.selectedSource !== true ? null : {
+      method: selectedSourceOf(tally.tallies.auctions(span)),
+      months: shownMonths.map((month) => ({ month, method: selectedSourceOf(tally.tallies.auctions({ fromMonth: month, throughMonth: month })) })),
+    };
+    const head = { asOf, calculationVersion: splitCalculationVersion(VALUE_METHOD_CALCULATION_VERSION, tally.splitRule), span, methods, businesses, selectedSource, roundSummaryBuildId: tally.roundSummary?.buildId ?? null, replayBuild: tally.replayBuild };
     if (input.missedMethod === null) return { ...head, missed: null };
     // 놓친 공고는 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다 — 숫자의 `replayWonMissed`와 같은 공고다.
     const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missedMethod)]

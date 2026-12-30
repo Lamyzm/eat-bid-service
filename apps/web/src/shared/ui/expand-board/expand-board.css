@@ -56,6 +56,15 @@
     --tile-line: var(--eb-tile-grey-line);
   }
 
+  /* ── 첫 움직임: 뒤로 가기로 다시 받은 문서(`entry-roll.ts`)는 숫자와 막대가 다 선 모습으로 시작한다. 숫자·막대·시계 고리의 CSS가 이 이름을 읽는다. 거기서
+     칸을 펴면 펼친 내용은 처음 서는 것이라 움직인다. ── */
+  html[data-returning] [data-slot='expand-board'] {
+    --entry-name: none;
+  }
+  html[data-returning] [data-slot='expand-board'][data-moved] [data-expanded] {
+    --entry-name: initial;
+  }
+
   /* ── 칸 ── */
   /* `scale: 1`은 보이는 모습을 바꾸지 않는다. 누를 때와 움직일 때만 변형이 생겼다 없어지면 그때마다 안쪽 자리의 기준이 바뀌어 칸 안의 모든 자리를 다시
      잰다. 기준을 늘 같게 두어 누른 뒤 멈추지 않게 한다. */
@@ -71,11 +80,13 @@
     background-color: var(--tile-ground);
     color: var(--tile-ink);
     /* 닫은 칸은 제자리로 다 줄어든 뒤에 앞에서 내려온다(`board-tile.tsx`의 움직임 320ms). 바로 내려오면 줄어드는 칸 위로 옆 칸이 겹친다. */
-    transition: z-index 0s 320ms;
+    transition:
+      z-index 0s 320ms,
+      translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   /* 다른 칸이 열린 채 닫히는 칸은 바로 내려온다. 기다리면 새로 여는 칸을 덮는다. */
   [data-slot='expand-board']:has([data-expanded]) [data-slot='board-tile'] {
-    transition: none;
+    transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
   }
   [data-slot='tile-body'] {
     position: absolute;
@@ -184,7 +195,7 @@
     height: 0.625rem;
     border-radius: 0.1875rem;
   }
-  @container tile (width >= 40rem) {
+  @container tile (width >= 48rem) {
     [data-slot='tile-legend'][data-place='head'] {
       position: absolute;
       top: 1.125rem;
@@ -232,6 +243,30 @@
     margin-block: auto;
   }
 
+  /* 그림 안에서 달·공고·업체 하나를 따로 누르는 자리다(`tile-pick.tsx`). 그림을 누름 단추 앞에 세우되 그림은 누름을 받지 않아, 빈 자리를 누르면 칸이 열린다. */
+  [data-slot='tile-figure']:has([data-slot='tile-pick']) {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+  }
+  [data-slot='tile-pick'] {
+    pointer-events: auto;
+  }
+  [data-slot='tile-pick']::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--tile-ink);
+    opacity: 0;
+    transition: opacity var(--motion-duration-state) var(--motion-easing-standard);
+    content: '';
+  }
+  @media (hover: hover) {
+    [data-slot='tile-pick']:hover::before {
+      opacity: 0.1;
+    }
+  }
+
   /* 초점 테두리는 칸 글자색이다. 부품의 파랑 테두리는 파란 칸에서 보이지 않는다. 부품이 utility로 테두리를 지우므로 !important로 이긴다. */
   [data-slot='tile-actions'] :focus-visible {
     outline: 2px solid var(--tile-action-ring) !important;
@@ -265,13 +300,62 @@
       rotate: 90deg;
     }
   }
-  /* 누르는 동안만 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 전환은 `:active`에만 둔다. `:active`를 `:has()` 안에 두면
-     누르고 놓을 때마다 화면 전체의 스타일을 다시 계산해, 칸이 커지기 전에 멈춘다. 그래서 칸의 `:active`를 읽고, 안에 따로 누를 것이 있는 칸은 뺀다. */
-  [data-slot='board-tile']:has(> * > [data-slot='tile-toggle'][aria-expanded='false']):not(
+  /* 마우스를 올린 칸은 살짝 떠오른다. 움직이지 않는 자리(`board-cell`)에 올렸는지를 묻는다 — 칸에 물으면 아래 끝에 걸친 마우스 밑에서 칸이 달아나 떨린다.
+     그림자는 자리가 그리고 진하기만 바뀐다. 내려앉을 자리를 미리 세는 움직임이 도는 칸은 `--tile-lift`를 0으로 두어 그동안 떠오르지 않게 한다. */
+  @media (hover: hover) {
+    [data-slot='expand-board']:not(:has([data-expanded])) [data-slot='board-cell']::before {
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      box-shadow: var(--eb-shadow-lift);
+      opacity: 0;
+      transition:
+        opacity var(--motion-duration-enter) var(--motion-easing-standard),
+        translate var(--motion-duration-enter) var(--motion-easing-standard);
+      content: '';
+    }
+    [data-slot='expand-board']:not(:has([data-expanded]))
+      [data-slot='board-cell']:hover:has(> * > * > [data-slot='tile-toggle'])::before {
+      opacity: 1;
+      translate: 0 var(--tile-lift, -0.1875rem);
+    }
+    [data-slot='expand-board']:not(:has([data-expanded]))
+      [data-slot='board-cell']:hover
+      > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle']) {
+      translate: 0 var(--tile-lift, -0.1875rem);
+    }
+    /* 옆으로 비킨 칸은 자리가 따로 없다(`contents`). 칸은 두고 안쪽 층을 통째로 올린다. 제목이나 `tile-face`만 올리면 올린 것이 안쪽 자리의 기준과 쌓임의
+       기준이 되어, 칸 전체에 맞춰 놓은 그림이 옮겨지고 `다시 시도`가 누름 단추 밑으로 들어간다. */
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded]):hover
+      > [data-slot='tile-body']:has(> [data-slot='tile-toggle']) {
+      translate: 0 -0.125rem;
+    }
+    /* 누름 단추는 층이 올라간 만큼 내려 제자리에 둔다. 함께 올라가면 칸 밖으로 나가고, 칸의 아래 끝을 눌렀을 때 판이 닫힌다. */
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded]):hover
+      > [data-slot='tile-body']
+      > [data-slot='tile-toggle'] {
+      translate: 0 0.125rem;
+    }
+  }
+  /* 누름 단추의 전환(`board-tile.tsx`의 `TOGGLE_WHOLE`)과 시간과 곡선이 같아야 둘이 서로 지워져 단추가 멈춰 있다. */
+  [data-slot='board-tile']:not([data-expanded]) > [data-slot='tile-body'] {
+    transition: translate var(--motion-duration-enter) var(--motion-easing-standard);
+  }
+  /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. `:active`를 `:has()`
+     안에 두면 누르고 놓을 때마다 화면 전체의 스타일을 다시 계산해, 칸이 커지기 전에 멈춘다. 그래서 칸의 `:active`를 읽고, 안에 따로 누를 것이 있는 칸은
+     뺀다. */
+  [data-slot='expand-board']
+    [data-slot='board-cell']
+    > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle'][aria-expanded='false']):not(
       :has([data-slot='tile-actions'], [data-failed])
     ):active {
+    translate: 0 0;
     scale: 0.985;
-    transition: scale var(--motion-duration-press) var(--motion-easing-standard);
+    transition:
+      translate var(--motion-duration-press) var(--motion-easing-standard),
+      scale var(--motion-duration-press) var(--motion-easing-standard);
   }
 
   /* ── 읽기에 실패한 칸: 칸이 스스로 둔 경계의 실패만 다룬다(펼친 내용 안의 경계는 그 자리의 것). 다시 시도 단추는 칸 전체를 덮은 누름 자리보다 위에
@@ -380,12 +464,40 @@
     font-size: 0.875rem;
     line-height: 1.45;
   }
+  [data-slot='tile-sheet-head']:has(> [data-slot='tile-sheet-link']) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+  [data-slot='tile-sheet-link'] {
+    font-size: 0.9375rem;
+    margin-block: -0.25rem;
+  }
+  [data-slot='tile-sheet-link'] ~ div {
+    grid-column: 1 / -1;
+  }
+  @media (width < 1024px) {
+    /* 글줄은 그대로 두고 누를 자리만 44px로 넓힌다. */
+    [data-slot='tile-sheet-link'] > a {
+      position: relative;
+    }
+    [data-slot='tile-sheet-link'] > a::after {
+      content: '';
+      position: absolute;
+      inset: -0.375rem 0;
+    }
+  }
   [data-slot='tile-sheet-scroll'] {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0 0.75rem 0.875rem;
+  }
+  /* 고른 것이 바뀌어 새로 선 목록이다. 줄이 비슷하게 생겨 바로 갈아 끼우면 바뀐 줄 모른다. */
+  [data-slot='tile-sheet-scroll'][data-renewed] {
+    animation: tile-appear var(--motion-duration-panel) ease-out;
   }
   [data-slot='tile-sheet-scroll']:focus-visible {
     outline: 2px solid var(--eb-brand);
@@ -405,13 +517,15 @@
   }
 
   /* ── 여닫은 뒤에는 새로 나타난 것만 떠오른다: 펼친 내용, 그리고 큰 창에서 옆으로 밀려나 숨었던 그림·설명·범례(`display`가 돌아올 때 다시 돈다). 제목과
-     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음). ── */
+     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음).
+     끝난 움직임을 쥐고 있지 않게 `both`가 아니라 `backwards`로 둔다. `both`면 끝난 뒤에도 따로 떼어 그린 층이 남고, 화면이 바쁠 때 그 층이 투명한 채 굳어 펼친 칸이
+     통째로 비어 보였다. ── */
   [data-slot='expand-board'][data-moved] [data-slot='tile-full'] {
-    animation: tile-appear 220ms var(--motion-easing-enter) both;
+    animation: tile-appear 220ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대는 조금 기다렸다 나온다. 그 안에 다 받으면 뼈대가 번쩍이지 않고 내용이 바로 떠오른다. */
   [data-slot='expand-board'][data-moved] [data-slot='full-skeleton'] > [data-slot='tile-full'] {
-    animation: tile-appear 180ms 180ms var(--motion-easing-enter) both;
+    animation: tile-appear 180ms 180ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대가 이미 보였으면 내용은 그 자리에서 바뀐다. 다시 떠오르면 흰 판이 사라졌다 나타난다(`full-place.tsx`). */
   [data-slot='expand-board'][data-moved]
@@ -424,8 +538,15 @@
   [data-slot='expand-board'][data-moved] [data-slot='tile-toggle'][aria-expanded='false'] {
     animation: tile-ring-wait 320ms step-end;
   }
+  /* 떠오름 그림자는 자리가 그린다. 판을 닫자마자 뜨면 칸이 아직 오지 않은 자리에 빈 네모로 보인다. */
+  [data-slot='expand-board'][data-moved]:not(:has([data-expanded]))
+    [data-slot='board-cell']::before {
+    animation: tile-appear var(--motion-duration-enter) 320ms var(--motion-easing-enter) backwards;
+  }
+  /* 바탕 칸이 있는 판은 옆 칸의 그림이 숨은 적이 없다. 거기서도 떠오르게 하면 첫 칸을 여는 순간 보이던 그림이 모두 깜빡인다. 그래서 방금 닫은 칸의 그림도 떠오르지 않고 바로
+     보인다. */
   @variant lg {
-    [data-slot='expand-board'][data-moved]
+    [data-slot='expand-board'][data-moved]:not([data-has-base])
       [data-slot='tile-face']
       :is(
         [data-slot='tile-figure'],
@@ -433,8 +554,18 @@
         [data-slot='tile-legend'],
         [data-slot='tile-actions']
       ) {
-      animation: tile-appear 200ms 60ms var(--motion-easing-enter) both;
+      animation: tile-appear 200ms 60ms var(--motion-easing-enter) backwards;
     }
+  }
+
+  /* ── 점이 나는 동안: 떠난 그림과 내려앉을 그림을 함께 감추고 맨 위의 canvas 한 장이 점을 그린다(`tile-dots.tsx`). 자리는 그대로 남는다. ── */
+  [data-slot='board-tile'][data-dots-flying] [data-dots] {
+    visibility: hidden;
+  }
+  [data-slot='dot-flight'] {
+    position: fixed;
+    z-index: 51;
+    pointer-events: none;
   }
 
   /* ── 휴대폰·좁은 창: 두 칸 폭 목록. 칸은 제 자리(`board-cell`) 위에 떠 있어, 화면을 다 덮어도 자리와 문서 높이가 남는다. ── */
@@ -452,6 +583,7 @@
     display: contents;
   }
   [data-slot='board-cell'] {
+    position: relative;
     display: grid;
   }
   [data-slot='board-cell'][data-phone='full'] {
@@ -630,6 +762,13 @@
       [data-slot='tile-face']
       [data-slot='tile-number'][data-size='name'] {
       font-size: 1.5rem;
+    }
+    /* 숫자 줄(1.875rem × 1.1)과 같은 높이다. 뼈대가 이름으로, 남은 시간이 숫자에서 이름 크기로 바뀌어도 제목이 움직이지 않는다. 바탕 칸이 있는 판은 내용을
+       위에서부터 놓아 제목이 밀리지 않으므로, 줄을 높여 그림 자리만 줄이지 않게 뺀다. */
+    [data-slot='expand-board']:not([data-has-base]):has([data-expanded])
+      [data-slot='tile-face']
+      [data-slot='tile-number'][data-size='name'] {
+      line-height: 1.375;
     }
     [data-slot='expand-board']:has([data-expanded])
       [data-slot='tile-face']

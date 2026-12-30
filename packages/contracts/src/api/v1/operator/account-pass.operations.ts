@@ -63,7 +63,7 @@ export const operatorAccountPassV1Operations = {
     route: { resource: "operator", segments: ["account-passes", pathParameter("workspaceId")] },
     operationId: "grantAccountPass",
     implementationOwner: "server",
-    summary: "이용 중이 아닌 계정에 오늘부터 이용권을 발급한다. 저장하지 못하면 이유를 결과로 돌려준다.",
+    summary: "이용 중이 아닌 계정에 오늘부터 이용권을 발급하고 사업장 칸 수를 함께 정한다. 저장하지 못하면 둘 다 그대로 두고 이유를 결과로 돌려준다.",
     tags,
     pathSchema: workspacePathSchema,
     querySchema: z.undefined(),

@@ -12,6 +12,12 @@ let siteOrigin: string;
 const VALUE_PATH = /\/bid-value$/u;
 const BUSINESSES_PATH = /\/me\/businesses$/u;
 
+/** 가짜 공고의 마감은 사흘 뒤다(`fake-notices.mjs`). 마감이 다른 해이면 화면이 연도까지 쓴다. */
+const closesYearPrefix = () => {
+  const koreanYear = (days: number) => new Date(Date.now() + (9 + days * 24) * 60 * 60 * 1000).getUTCFullYear();
+  return koreanYear(3) === koreanYear(0) ? '' : `${koreanYear(3)}-`;
+};
+
 test.beforeAll(async ({}, testInfo) => {
   fakeEatOrigin = String(testInfo.config.metadata.fakeEatOrigin);
   siteOrigin = String(testInfo.config.metadata.siteOrigin);
@@ -117,7 +123,7 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   await expect(panel.getByTestId('panel-notice-head')).toHaveText('가온중학교');
   await expect(panel.getByTestId('panel-notice-title')).toHaveText('2027년 1월 육류 구매');
   await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
-  await expect(panel.getByTestId('panel-notice-closes')).toHaveText(/^\d{2}-\d{2} \d{2}:\d{2}, 3일 0시간 남음$/u);
+  await expect(panel.getByTestId('panel-notice-closes')).toHaveText(new RegExp(`^${closesYearPrefix()}\\d{2}-\\d{2} \\d{2}:\\d{2}, 3일 0시간 남음$`, 'u'));
   await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
   await expect(panel.getByTestId('panel-notice-floor')).toHaveText('90%');
   await expect(panel.getByTestId('panel-account')).toHaveText('t***@example.com');

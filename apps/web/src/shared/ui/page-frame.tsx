@@ -33,7 +33,9 @@ type PageFrameProps = {
 /**
  * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 틀 안의 머리 줄과 내용은 꼴의 상한에서 함께 멈추고 가운데에
  * 선다 — 화면 제목과 내용은 늘 한 덩이이고, 위 머리 안쪽이 보이는 틀의 꼴을 따라 로고와도 한 세로줄이다. 상한·정렬·좌우 여백은
- * `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css).
+ * `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css). 바닥글처럼 틀 밖에 있는 것은 보이는 화면의 틀만 따라야 하므로 `data-shown`을 함께
+ * 그리고, 화면이 숨으면 셸의 본문 자리(`WorkspacePage`)가 끈다. 틀은 client 부품으로 만들지 않는다 — 모든 화면의 뼈대가 쓰므로 메뉴를 미리 받을 때 그
+ * 화면의 JS까지 따라온다.
  */
 export function PageFrame({
   labelledBy,
@@ -48,6 +50,7 @@ export function PageFrame({
       data-slot={slot ?? 'page-frame'}
       data-page-frame={width}
       data-page-streams={streams ? '' : undefined}
+      data-shown='on'
       aria-labelledby={labelledBy}
       className={cn('grid w-full min-w-0 content-start gap-8 pt-8 pb-16 lg:pt-9', className)}
     >

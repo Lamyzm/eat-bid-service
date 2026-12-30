@@ -15,6 +15,26 @@ export function waffleMarks(figures: ResultFigures): readonly WaffleMark[] {
 }
 
 /**
+ * 새 결과로 늘어난 네모의 자리다. 결과끼리 모아 그리므로 낙찰이 하나 늘면 뒤의 네모가 한 칸씩 밀린다. 밀린 것까지 움직이면 무엇이 늘었는지 보이지 않아,
+ * 늘어난 결과의 끝에서 늘어난 만큼만 고른다.
+ */
+export function filledPlaces(before: ResultFigures, after: ResultFigures): ReadonlySet<number> {
+  const ends = [
+    { end: after.won, more: after.won - before.won },
+    { end: after.won + after.aboveFloor, more: after.aboveFloor - before.aboveFloor },
+    {
+      end: after.won + after.aboveFloor + after.belowFloor,
+      more: after.belowFloor - before.belowFloor
+    }
+  ];
+  return new Set(
+    ends.flatMap(({ end, more }) =>
+      Array.from({ length: Math.max(0, more) }, (_, index) => end - 1 - index)
+    )
+  );
+}
+
+/**
  * 자리의 가로/세로 비를 백분율로 적었다(`150`은 1.5:1). `results.css`의 container 조건과 짝이다. 이웃한 둘의 차이만큼 칸이 옆으로 넓어지므로 촘촘히 둔다.
  */
 export const WAFFLE_RATIOS = [

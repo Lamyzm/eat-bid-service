@@ -22,7 +22,7 @@ import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { SheetTable } from '@/app/(workspace)/home/_components/sheet-table';
+import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
 import { SubjectText } from '@/app/(workspace)/home/_components/subject-text';
 import { noticeSubject } from '@/app/(workspace)/home/_utils/notice-subject';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';

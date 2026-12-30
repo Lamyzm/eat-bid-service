@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   addOperatorNote,
@@ -18,6 +18,7 @@ import {
   type OperatorNoteChannel,
   type OperatorNoteTarget
 } from '@/api/operator';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 export type NotesState =
   | { readonly kind: 'reading' }
@@ -59,7 +60,7 @@ function useBoardWriter(target: OperatorNoteTarget) {
 export function useAddNote(target: OperatorNoteTarget, onAdded: () => void) {
   const client = useQueryClient();
   const write = useBoardWriter(target);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (input: AddNoteInput): Promise<AddOperatorNoteResult> =>
       addOperatorNote(target, input),
     onSuccess: (result) => {
@@ -81,7 +82,7 @@ export function useAddNote(target: OperatorNoteTarget, onAdded: () => void) {
 
 export function useRetractNote(target: OperatorNoteTarget) {
   const write = useBoardWriter(target);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (noteId: string) => retractOperatorNote(noteId),
     onSuccess: write
   });

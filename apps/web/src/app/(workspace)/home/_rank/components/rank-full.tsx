@@ -1,4 +1,5 @@
-/** @module 책임: 펼친 1위 업체 칸 — 왼쪽 달마다 누적 선과 달 고르기, 오른쪽 고른 달까지의 순위 — 을 잇는다. 고른 달과 업체는 펼쳐 있는 동안만 산다. */
+/** @module 책임: 펼친 1위 업체 칸 — 왼쪽 달마다 누적 선과 달 고르기, 오른쪽 고른 달까지의 순위 — 을 잇는다. 고른 달과 업체는 펼쳐 있는 동안만 산다. 처음에는 접은
+ * 칸에서 누른 업체나 1위를 고른다. */
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -17,7 +18,12 @@ import { RaceChart } from './race-chart';
 import { RaceControls } from './race-controls';
 import { RankSheet } from './rank-sheet';
 
-export default function RankFull() {
+export default function RankFull({
+  firstPick
+}: {
+  /** 접은 칸에서 눌러 온 업체다. */
+  readonly firstPick: string | null;
+}) {
   const state = useRaceRanking();
   switch (state.kind) {
     case 'pending':
@@ -41,21 +47,25 @@ export default function RankFull() {
         </TileFull>
       );
     case 'ready':
-      return <RaceBoard ranking={state.value} refreshing={state.refreshing} />;
+      return (
+        <RaceBoard ranking={state.value} refreshing={state.refreshing} firstPick={firstPick} />
+      );
   }
 }
 
 function RaceBoard({
   ranking,
-  refreshing
+  refreshing,
+  firstPick
 }: {
   readonly ranking: RaceRanking;
   readonly refreshing: boolean;
+  readonly firstPick: string | null;
 }) {
   const { response, cumulative } = ranking;
   const { businesses } = useHomeBusinesses();
   const race = useRace(cumulative.months.length);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState(firstPick);
   const picked = pickedFirm(ranking, pickedId);
   const mine = useMemo(
     () =>

@@ -2,8 +2,6 @@
   "$comment": "화면 결함 막기 e2e(#1166)의 옛 위반. 줄어들기만 한다 — 손으로 늘리지 않는다. 고쳐서 사라지면 그 열쇠를 지운다(시험이 사라진 열쇠를 실패로 알려 준다).",
   "interaction-long-task": [],
   "pointer-cursor": [
-    "/analysis/national|button \"경기\"",
-    "/analysis|button[toggle]",
     "/firms/3234|button \"가람초등학교 넣은 공고를 표에서 보기\"",
     "/firms/3234|button[role=tab][tabs-trigger]",
     "/organizations/42|button[toggle]",
@@ -13,8 +11,6 @@
   ],
   "pointer-focus-visible": [],
   "pointer-hover": [
-    "/analysis|a \"창원시 제한낙찰 값 가운데 +#%p사업장 #\"",
-    "/analysis|span[role=radio][radio-group-segment]",
     "/firms/3234|a \"지난 #년\"",
     "/firms/3234|button[role=tab][tabs-trigger]",
     "/organizations/42|span[role=radio][radio-group-segment]",

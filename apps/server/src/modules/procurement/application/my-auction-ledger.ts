@@ -15,9 +15,10 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstDayAfter, kstDayStart, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
+import { AccountReplayValues, splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, insidePass, type AuctionLedgerRowRecord } from "./auction-ledger-row";
-import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type ReplayValueReader } from "./auction-ledger-replay";
+import { REPLAY_NOT_COMPUTED, replayKey } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import {
@@ -205,7 +206,7 @@ export class GetMyAuctionLedger {
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
     /** 다시 계산한 값의 재료다. 비운 채 `includeReplay`로 물으면 503이다(값을 없다고 말하지 않는다). */
-    private readonly replay: ReplayValueReader | null = null,
+    private readonly replay: AccountReplayValues = new AccountReplayValues(null),
   ) {}
 
   execute(input: { readonly workspaceId: bigint; readonly query: MyAuctionLedgerQuery }): Effect.Effect<MyAuctionLedgerRecord, MyAuctionLedgerFailure> {
@@ -236,11 +237,11 @@ export class GetMyAuctionLedger {
     const lookups = await this.lookups(page.rows, before, read.passPeriods, query.includeBeforePass);
     // 업체로 이어지지 않은 관측 줄은 물을 업체가 없어 `계산 전`이다.
     const replay = query.includeReplay === true
-      ? await readReplayValues(this.replay, page.rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]))
+      ? await this.replay.read({ workspaceId, facts: page.rows.flatMap((row) => row.partyFact === null ? [] : [row.partyFact]) })
       : undefined;
     return {
       asOf,
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(AUCTION_LEDGER_CALCULATION_VERSION, replay?.splitRule ?? null),
       month,
       months: monthsOf(read, asOf),
       insidePass: insidePass(read.passPeriods, kstMonthStart(month)),
