@@ -13,10 +13,12 @@ export interface PickedRow {
   readonly card: CardState;
 }
 
+/** @param first 처음 고를 공고다. 없으면 목록의 첫 공고다. */
 export function usePickedRow(
-  state: ReadState<{ readonly rows: readonly ResultAuctionRowWire[] }>
+  state: ReadState<{ readonly rows: readonly ResultAuctionRowWire[] }>,
+  first: string | null = null
 ): PickedRow {
-  const [chosen, pick] = useState<string | null>(null);
+  const [chosen, pick] = useState(first);
   if (state.kind === 'pending') return { pickedId: null, pick, card: { kind: 'pending' } };
   // 실패는 표가 말하고 다시 시도도 거기서 한다.
   if (state.kind === 'failed') return { pickedId: null, pick, card: PICK_NOTE };

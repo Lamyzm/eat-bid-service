@@ -24,6 +24,23 @@ for (const account of ['10', '3']) {
   }
 }
 
+// 창을 줄이면 표가 첫 달에 머물지만, 휴대폰에서 바로 열면 고른 달이 보이게 옆으로 넘어가 있다. 그때 이름 열 옆의 달과 숫자가 반쯤 가려지지 않아야 한다.
+for (const [name, account, search] of [
+  ['월별', '10', '&m=2026-12'],
+  ['연도별', '10', '&m=2026'],
+  ['고른 방식이 하나인 계정의 월별', '10-solo', '&m=2026-12'],
+  ['두 자리 건수뿐인 연도별', '3', '&m=2026']
+] as const)
+  test(`휴대폰에서 바로 연 ${name} 낙찰 표는 고른 열까지 넘어가도 겹치거나 잘리지 않는다`, async ({
+    page
+  }) => {
+    for (const width of [360, 390, 430, 600]) {
+      await page.setViewportSize({ width, height: 844 });
+      await openResults(page, { account, search: `?open=trend${search}` });
+      await expectWindowFit(page, `${width}`);
+    }
+  });
+
 test('접은 낙찰 칸의 설명이 창 열한 가지에서 막대에 가리지 않는다', async ({ page }) => {
   await openResults(page);
   for (const size of WINDOW_SIZES) {

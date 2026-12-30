@@ -43,6 +43,7 @@ export function todayWinnersView(
     caption: others[0]?.rank === first.rank ? `공동 1위, ${share}` : share,
     rows: others.map(({ supplierPartyId, rank, name, auctionCount }) => ({
       key: supplierPartyId,
+      firmId: supplierPartyId,
       rank,
       name: firmNameOf(name),
       count: auctionCount,

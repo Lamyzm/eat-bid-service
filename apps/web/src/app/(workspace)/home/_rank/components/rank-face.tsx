@@ -6,7 +6,13 @@ import { ChangedText } from '@/shared/ui/changed-text';
 import { firstCaption, type RankedView } from '../utils/present-ranking';
 import { RankLines } from './rank-bar';
 
-export function RankFace({ view: { first, rows } }: { readonly view: RankedView }) {
+export function RankFace({
+  view: { first, rows },
+  onPick
+}: {
+  readonly view: RankedView;
+  readonly onPick: (firmId: string) => void;
+}) {
   return (
     <>
       <TileNumber size='name'>
@@ -16,7 +22,7 @@ export function RankFace({ view: { first, rows } }: { readonly view: RankedView 
         <FlowText>{firstCaption(first)}</FlowText>
       </TileCaption>
       <TileFigure>
-        <RankLines rows={rows} />
+        <RankLines rows={rows} onPick={onPick} />
       </TileFigure>
     </>
   );

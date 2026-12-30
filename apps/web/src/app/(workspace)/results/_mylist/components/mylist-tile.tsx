@@ -8,6 +8,7 @@ import { ReadFace } from '@/app/(workspace)/results/_components/read-face';
 import { WideWait } from '@/app/(workspace)/results/_components/wide-full';
 import { usePickedPeriods } from '@/app/(workspace)/results/_hooks/use-periods';
 import { bothRead } from '@/app/(workspace)/results/_utils/read-state';
+import { useNoticePick } from '../hooks/use-notice-pick';
 import { useRecentNotices } from '../hooks/use-recent-notices';
 import { recentNotices } from '../utils/present-recent';
 import { MYLIST_TILE } from '../utils/tile';
@@ -18,6 +19,7 @@ const MylistFull = lazyFull(() => import('./mylist-full'));
 export function MylistTile() {
   const periods = usePickedPeriods();
   const state = bothRead(periods, useRecentNotices());
+  const { picked, pick } = useNoticePick();
   const figures = periods.kind === 'ready' ? periods.value.total.figures : null;
   return (
     <BoardTile
@@ -26,14 +28,18 @@ export function MylistTile() {
       full={
         periods.kind === 'failed' || figures?.entered === 0 ? null : (
           <WideWait layout='duo'>
-            <MylistFull figures={figures} />
+            <MylistFull figures={figures} firstPick={picked} />
           </WideWait>
         )
       }
     >
       <ReadFace state={state}>
         {([response, rows]) => (
-          <MylistFace entered={response.total.figures.entered} notices={recentNotices(rows)} />
+          <MylistFace
+            entered={response.total.figures.entered}
+            notices={recentNotices(rows)}
+            onPick={pick}
+          />
         )}
       </ReadFace>
     </BoardTile>

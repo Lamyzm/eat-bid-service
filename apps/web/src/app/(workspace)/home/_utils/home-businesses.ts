@@ -38,3 +38,13 @@ export function businessNamesOf(businesses: readonly HomeBusiness[]): BusinessNa
   const names = new Map(businesses.map((business) => [business.businessId, business.shortName]));
   return (businessId) => names.get(businessId) ?? '사업장';
 }
+
+/** 사업장 id로 eaT 명단의 업체를 찾는다. 목록을 못 읽었거나 아직 찾지 못한 사업장이면 null이다. */
+export type BusinessFirms = (businessId: string) => string | null;
+
+export function businessFirmsOf(businesses: readonly HomeBusiness[]): BusinessFirms {
+  const firms = new Map(
+    businesses.map(({ businessId, supplierPartyId }) => [businessId, supplierPartyId])
+  );
+  return (businessId) => firms.get(businessId) ?? null;
+}

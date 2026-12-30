@@ -7,6 +7,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
 import { usePrepareMissedAuctions } from '../hooks/use-missed-auctions';
+import { useOpenMonth } from '../hooks/use-picked-month';
 import { missedView } from '../utils/present-missed';
 import { MISSED_TILE } from '../utils/tile';
 import { MissedFace } from './missed-face';
@@ -18,6 +19,7 @@ const MissedFull = lazyFull(() => import('./missed-full'));
 export function MissedTile() {
   const state = useHome();
   const prepare = usePrepareMissedAuctions();
+  const openMonth = useOpenMonth();
   const view = state.kind === 'ready' ? missedView(state.value) : null;
   return (
     <BoardTile
@@ -33,7 +35,9 @@ export function MissedTile() {
         ) : null
       }
     >
-      <ReadFace state={state}>{(home) => <MissedFace view={missedView(home)} />}</ReadFace>
+      <ReadFace state={state}>
+        {(home) => <MissedFace view={missedView(home)} onPick={openMonth} />}
+      </ReadFace>
     </BoardTile>
   );
 }

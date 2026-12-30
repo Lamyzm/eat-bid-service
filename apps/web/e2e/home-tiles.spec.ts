@@ -10,6 +10,7 @@ import {
   frame,
   homeReady,
   openHome,
+  pressTile,
   pickBusiness,
   settled,
   sheet,
@@ -102,7 +103,7 @@ test.describe('새 결과', () => {
     const badge = frame(page, 'results').getByText(/^새 결과 \d+건$/);
     await expect(badge).toBeVisible();
     const before = await tileBoxes(page);
-    await toggle(page, 'rank').click();
+    await pressTile(page, 'rank');
     await homeReady(page);
     await page.keyboard.press('Escape');
     await settled(page);
@@ -552,7 +553,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await openHome(page);
     const place = page.locator('[data-slot="board-cell"]:has(> [data-tile="national"])');
     const { x, y, width, height } = (await place.boundingBox())!;
-    await toggle(page, 'rank').click();
+    await pressTile(page, 'rank');
     await settled(page);
     await page.mouse.move(x + width / 2, y + height / 2);
     const frames = await place.evaluateHandle((node) => {
