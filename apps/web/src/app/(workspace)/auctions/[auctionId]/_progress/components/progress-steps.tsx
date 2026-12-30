@@ -1,4 +1,4 @@
-/** @module 책임: 공고가 지나는 단계를 세로로 잇고 지금 단계를 크게 보인다. 재공고로 가는 링크는 펼친 칸에서만 건다. */
+/** @module 책임: 공고가 지나는 단계를 세로로 잇고 지금 단계를 크게 보인다. 높이는 부르는 쪽이 준 자리를 채운다. 재공고로 가는 링크는 펼친 칸에서만 건다. */
 import Link from 'next/link';
 
 import { buildAuctionRoute } from '@/routing/auction';
@@ -18,7 +18,7 @@ export function ProgressSteps({
   return (
     <ol
       data-slot='progress-steps'
-      className='flex max-h-57 min-h-25.5 flex-1 flex-col text-control'
+      className='flex min-h-0 flex-1 flex-col text-control'
     >
       {steps.map(({ name, note, state, auctionId }, index) => (
         <li

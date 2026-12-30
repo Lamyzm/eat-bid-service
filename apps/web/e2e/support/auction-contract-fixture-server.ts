@@ -21,6 +21,7 @@ import {
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionBoardResponse } from './auction-board/responses';
+import { valueSourceResponse } from './auction-board/value-source';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -316,6 +317,10 @@ Bun.serve({
     // 막히지 않게 여기 둔다.
     const valueCheck = valueCheckResponse(request);
     if (valueCheck) return valueCheck;
+
+    // 공고 상세는 추천이 어느 방식의 값인지를 결과 화면과 같은 경로로 묻는다(#1510).
+    const valueSource = valueSourceResponse(request);
+    if (valueSource) return valueSource;
 
     // 결과 펼침판(#1180)은 새 홈과 같은 계정을 쓰고, 달 구간을 물은 요청에만 답한다.
     const resultBoard = await resultBoardResponse(request);

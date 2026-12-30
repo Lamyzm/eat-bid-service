@@ -10,7 +10,7 @@ import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 import { DockSlot, HeaderSlot } from '@/shared/ui/workspace-dock-slots';
 
-import { QUIET_LINK } from './notice-link';
+import { QUIET_LINK } from '../_utils/quiet-link';
 
 export function BoardHeaderRow({
   late = null,

@@ -10,6 +10,8 @@ export const BOARD_SCHOOL = '가온중학교';
 export const OPENED_ID = '9301';
 /** 18분 뒤 개찰할 공고다. */
 export const BEFORE_ID = '9302';
+/** 18분 뒤 개찰할 하한율 88% 공고다. eatbid 값을 내지 않는다. */
+export const BEFORE_LOW_FLOOR_ID = '9310';
 /** 8분 전에 개찰했고 명단을 기다린다. */
 export const WAITING_ID = '9303';
 /** 어제 유찰됐고 재공고가 있다. */
