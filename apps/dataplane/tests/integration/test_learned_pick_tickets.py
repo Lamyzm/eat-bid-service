@@ -51,15 +51,19 @@ class FakeEngine:
 
     asked: list[Pair] = field(default_factory=list)
     breaks_at_firm: int | None = None
+    # 학습 기억이 모자라 값을 만들지 못하는 업체다.
+    below_memory: set[int] = field(default_factory=set)
 
     def __call__(self, *_: Any) -> FakeEngine:
         return self
 
     def pick_with_tickets(
         self, firm: int, targets: Sequence[AuctionInput]
-    ) -> list[LearnedPickTickets]:
+    ) -> list[LearnedPickTickets] | None:
         if firm == self.breaks_at_firm:
             raise RuntimeError("계산 중 멈춤")
+        if firm in self.below_memory:
+            return None
         self.asked.extend((firm, target.attempt_id) for target in targets)
         return [self._result(target) for target in targets]
 
@@ -167,6 +171,7 @@ def _build(
     store: PsycopgLearnedPickStore,
     *,
     as_of: datetime = DECEMBER,
+    only_waiting_firms: bool = False,
 ) -> Any:
     return values_job.build_learned_pick_values(
         services.connection,
@@ -174,6 +179,7 @@ def _build(
         as_of=as_of,
         built_at=_tick(),
         build_sha=BUILD_SHA,
+        only_waiting_firms=only_waiting_firms,
     )
 
 

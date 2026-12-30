@@ -7,6 +7,7 @@ from uuid import uuid4
 from eatbid.learned_pick.store import ActiveValueBuild
 from eatbid.learned_pick.values_job import (
     can_carry_from,
+    has_waiting_firm,
     is_same_value_build,
     value_calc_version,
 )
@@ -70,6 +71,15 @@ def test_키는_직전_활성_build가_다르면_같은_대상이어도_갈리�
     assert value_calc_version(7, (2, 1), 41) == returned
     assert first.startswith("k2v1t1-m7-f")
     assert len(value_calc_version(9_999_999, (1,), 9_999_999)) <= 32
+
+
+def test_활성_build가_다루지_않은_대상_업체가_있을_때만_기다리는_업체가_있다() -> None:
+    assert has_waiting_firm(_active((1,)), (1, 2))
+    assert not has_waiting_firm(_active((1, 2)), (2, 1))
+    # 이용권이 끝나 대상에서 빠진 업체는 정규 회차가 정리한다.
+    assert not has_waiting_firm(_active((1, 2)), (1,))
+    # 활성 값 build가 없으면 모두 기다린다.
+    assert has_waiting_firm(None, (1,))
 
 
 def test_앞_build의_줄은_규칙과_모형이_같을_때만_옮긴다() -> None:

@@ -17,6 +17,7 @@ resources:
   - history-marts.yaml
   - firm-marts.yaml
   - learned-pick-values.yaml
+  - learned-pick-waiting-firms.yaml
   - learned-pick-train.yaml
   - value-check-replay.yaml
   - replay-advance.yaml
