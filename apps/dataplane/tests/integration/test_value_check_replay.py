@@ -17,21 +17,22 @@ from eatbid.value_check.job import run_value_check_replay
 from eatbid.value_check.model_archive import archive_value_check_models, archived_models
 from eatbid.value_check.store import PsycopgValueCheckStore
 
+from . import conftest
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_history_marts_schedule import _publish_latest
 
 BUILD_SHA = "e" * 40
-# 과거 기록 mart(0~)·학습 맞춤(100~) 시험보다 뒤라 이 파일의 발행이 최신 발행이 된다.
+# 과거 기록 mart(0~)·학습 맞춤(100~) 시험의 발행보다 늦다.
 _publication_order = itertools.count(300)
 _ticks = itertools.count()
 # 원본 고정 파일의 공고는 2025-11 개찰이다. 이 시각이면 재생 달이 2025-01~2025-12라 그 달이 든다.
 AS_OF = datetime(2026, 1, 15, 3, 0, tzinfo=UTC)
 
-
-# 모형 build는 활성 모형을 앞 활성 build보다 뒤 시각에만 넘긴다. 학습 맞춤 시험(2027-03~)이 같은 DB에서 먼저 모형을 올리므로
-# 보관 시험은 그보다 뒤 시각을 쓴다.
+# 보관 시험이 모형을 활성으로 물리는 시각이다. 다른 파일의 모형보다 늦어 나눠 쓰는 DB에 남기면 그 파일이 모형을 물리지 못한다.
 MODEL_CLOCK_START = datetime(2027, 9, 1, tzinfo=UTC)
+
+migrated_db = conftest.fresh_db
 
 
 def _tick() -> datetime:
