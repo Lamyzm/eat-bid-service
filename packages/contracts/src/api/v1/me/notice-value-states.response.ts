@@ -9,8 +9,8 @@ import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { maxNoticeValueIds, NOTICE_VALUE_ABSENT_REASONS } from "./notice-values.response";
 
 /**
- * 공고 하나의 상태다. 보이는 쪽 값(`getMyNoticeValues`)의 표 한 칸(`summary`)과 같은 판정이다. 고른 사업장 가운데 하나라도 값이 있으면 `value`이고,
- * 값이 하나도 없으면 그 까닭이다. 까닭의 뜻은 `NOTICE_VALUE_ABSENT_REASONS`와 같다.
+ * 공고 하나의 상태다. 보이는 쪽 값(`getMyNoticeValues`)의 표 한 칸(`summary`)과 같은 판정이다. 그 칸에 값이 있으면 `value`이고, 없으면 그 까닭이다.
+ * 사업장 값이 섞였을 때의 판정은 `summary`가 소유하고 여기서 다시 정하지 않는다. 까닭의 뜻은 `NOTICE_VALUE_ABSENT_REASONS`와 같다.
  */
 export const NOTICE_VALUE_STATES = ["value", ...NOTICE_VALUE_ABSENT_REASONS] as const;
 export const noticeValueStateSchema = z.enum(NOTICE_VALUE_STATES).meta({ id: "NoticeValueState" });

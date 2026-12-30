@@ -199,8 +199,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 결과 공고 목록은 `전체` 기간에 찾기와 비교 거름, 건수를 함께 쓴 꼴이 가장 무겁다 — 구간 전체의 기관 이름과 방식 넷의 재생 값을 읽는다(#1244).
   listMyResultAuctions: () => ({ query: { q: "학교", compare: "differs", method: "k2", include: "counts" } }),
   // 홈은 사업장 10곳 전부를 고르고 내 지역까지 묻는 꼴이 가장 무겁다(놓쳤지만 eatbid면 낙찰 12달 셈, 지난달 첫날부터의 줄·개찰 전 참여 수, 최근 1년
-  // 넣은 공고의 시도, #1240·#1182). 화면이 보내는 꼴이기도 하다.
-  getMyHome: () => ({ query: { include: "region" } }),
+  // 넣은 공고의 시도, 오늘 마감하는 내 공고의 마감 시각, #1240·#1182·#1546). 화면이 보내는 꼴이기도 하다.
+  getMyHome: () => ({ query: { include: ["region", "collected", "closing-today"] } }),
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),

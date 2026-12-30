@@ -133,6 +133,9 @@ export function toMyHomeResponse(record: MyHomeRecord, wire: { readonly collecte
         ? null
         : { sido: codeReferenceWire(record.region.sido), auctionCount: record.region.auctionCount, countedAuctions: record.region.countedAuctions },
     }),
+    ...(record.closingToday === undefined ? {} : {
+      closingToday: record.closingToday.map(({ row, closesAt }) => ({ ...homeRowWire(row), closesAt: instantText(closesAt) })),
+    }),
     basis: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

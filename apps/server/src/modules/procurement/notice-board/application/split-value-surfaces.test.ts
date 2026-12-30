@@ -36,7 +36,12 @@ const newStore = () => new MemoryValueSplitStore(new Map(businesses.map((busines
 type Shown = ReadonlyMap<bigint, string>;
 const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 
-function surfaces(accountValues: DecideAccountValues, ledger: BidDisplayLedger = NO_BID_DISPLAY_LEDGER): Readonly<Record<string, () => Promise<Shown>>> {
+function surfaces(
+  accountValues: DecideAccountValues,
+  ledger: BidDisplayLedger = NO_BID_DISPLAY_LEDGER,
+  /** `states`는 값이 있는지만 묻는 조회(`listMyNoticeValueStates`)다. 보이는 쪽 값과 같은 use case를 쓴다. */
+  shown: "values" | "states" = "values",
+): Readonly<Record<string, () => Promise<Shown>>> {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const registrations: RegisteredBusinessReader = {
@@ -86,7 +91,7 @@ function surfaces(accountValues: DecideAccountValues, ledger: BidDisplayLedger =
       return shown;
     },
     "넣을 공고 보이는 쪽": async () => {
-      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false, shown: "values" }));
+      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false, shown }));
       return new Map(record.rows[0]!.businesses.map((entry) =>
         [entry.registeredBusinessId, entry.cell.kind === "value" ? amountOf(entry.cell.value) : entry.cell.kind]));
     },
@@ -119,6 +124,9 @@ describe("사업장끼리 나눈 값은 사이트와 확장에서 같다", () =>
     };
     const { 확장: extension, ...lists } = surfaces(splitAccountValues(store), ledger);
     for (const show of Object.values(lists)) expect(new Set((await show()).values())).toEqual(new Set(["not-opened"]));
+    // 값이 있는지만 묻는 조회도 열지 않음을 내고 배정하지 않는다(#1546).
+    const states = await surfaces(splitAccountValues(store), ledger, "states")["넣을 공고 보이는 쪽"]!();
+    expect(new Set(states.values())).toEqual(new Set(["not-opened"]));
     expect(store.assignments).toEqual([]);
     expect(new Set((await extension!()).values()).size).toBe(businesses.length);
   });

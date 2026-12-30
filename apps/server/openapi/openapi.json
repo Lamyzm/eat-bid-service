@@ -16889,6 +16889,83 @@
         ],
         "type": "object"
       },
+      "MyHomeClosingRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "closesAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "state": {
+            "discriminator": {
+              "mapping": {
+                "before-opening": "#/components/schemas/MyHomeBeforeOpeningState",
+                "opened": "#/components/schemas/MyHomeOpenedState"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MyHomeOpenedState"
+              },
+              {
+                "$ref": "#/components/schemas/MyHomeBeforeOpeningState"
+              }
+            ],
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "businessId",
+          "openedAt",
+          "organization",
+          "title",
+          "itemLabel",
+          "state",
+          "closesAt"
+        ],
+        "type": "object"
+      },
       "MyHomeMonth": {
         "oneOf": [
           {
@@ -17552,6 +17629,13 @@
               "type": "object"
             },
             "maxItems": 50,
+            "type": "array"
+          },
+          "closingToday": {
+            "items": {
+              "$ref": "#/components/schemas/MyHomeClosingRow"
+            },
+            "maxItems": 1000,
             "type": "array"
           },
           "month": {
@@ -45857,11 +45941,12 @@
               "items": {
                 "enum": [
                   "region",
-                  "collected"
+                  "collected",
+                  "closing-today"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }
@@ -45929,7 +46014,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "홈 한 화면의 계정 사실(개찰 날의 시간대와 줄·이번 달 내 개찰·마감 임박 넣을 공고·놓쳤지만 eatbid면 낙찰·월별 결과·새로 나온 결과·확장 연결·내 참가제한지역)을 고른 사업장으로 한 번에 낸다. 숫자는 공고 단위다.",
+        "summary": "홈 한 화면의 계정 사실(개찰 날의 시간대와 줄·오늘 마감하는 내 공고·이번 달 내 개찰·놓쳤지만 eatbid면 낙찰·새로 나온 결과·확장 연결·가장 많이 넣은 공고지역 시도)을 고른 사업장으로 한 번에 낸다. 숫자는 공고 단위다.",
         "tags": [
           "내 계정과 조건"
         ]

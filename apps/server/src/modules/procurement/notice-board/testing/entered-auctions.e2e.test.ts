@@ -6,7 +6,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { Effect } from "effect";
 import request from "supertest";
 import { myEnteredAuctionsV1Operations, myNoticeValueStatesV1Operations } from "@eatbid/contracts";
-import { fixedClock, Temporal } from "@eatbid/domain";
+import { canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 
 import { anonymousSessionAuthenticator, signedInSessionAuthenticator } from "../../../../../fixtures/session-authenticator.fixture";
 import { createApp } from "../../../../bootstrap/create-app";
@@ -90,5 +90,34 @@ describe("개찰 전 넣은 공고 HTTP 경계(#1334)", () => {
       { workspaceId: 7n, businessIds: [3n, 999n] },
       { workspaceId: 7n, businessIds: null },
     ]);
+  });
+
+  test("`include=amounts`를 보낸 요청에만 넣은 금액을 싣고, 값 상태 조회는 장부에 남기지 않는 읽기로 묻는다(#1546)", async () => {
+    const entered = {
+      execute: () => Effect.succeed({
+        asOf: Temporal.Instant.from("2026-12-24T03:00:00Z"),
+        truncated: false,
+        auctions: [{
+          auctionAttemptId: 8101n,
+          observedAt: Temporal.Instant.from("2026-12-24T01:00:00Z"),
+          bids: [{ registeredBusinessId: 3n, amount: krw(canonicalDecimal("908390.00", 2)), rate: null }],
+        }],
+      }),
+    } as unknown as ListMyEnteredAuctions;
+    const asked: Parameters<GetMyNoticeValues["execute"]>[0][] = [];
+    const values = {
+      execute: (input: Parameters<GetMyNoticeValues["execute"]>[0]) => {
+        asked.push(input);
+        return Effect.fail(new RegisteredBusinessForbidden());
+      },
+    } as unknown as GetMyNoticeValues;
+    const controller = new NoticeBoardController(values, {} as ListMyRecentBidAreas, entered, new EffectRunner());
+    const caller = principal as unknown as ResolvedPrincipal;
+    expect((await controller.enteredAuctions(caller, {})).auctions[0]).not.toHaveProperty("amounts");
+    expect((await controller.enteredAuctions(caller, { include: ["amounts"] })).auctions[0]?.amounts).toEqual([
+      { businessId: "3", amount: { amount: "908390.00", currency: "KRW" }, rate: null },
+    ]);
+    await expect(controller.valueStates(caller, { ids: ["8101"] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(asked.map(({ shown, auctionAttemptIds, businessIds }) => [shown, auctionAttemptIds, businessIds])).toEqual([["states", [8101n], null]]);
   });
 });

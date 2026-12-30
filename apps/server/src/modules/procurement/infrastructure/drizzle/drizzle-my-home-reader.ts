@@ -1,6 +1,6 @@
 /**
  * @module 책임: 홈 집계 줄 사실 port를 업체들의 명단 투찰에서 출발하는 회차 요약 집합 SQL 하나와 행 매핑으로 구현한다(#1178). `내 지역`을
- * 고르는 SQL은 `home-region-sql.ts`가 소유한다.
+ * 고르는 SQL은 `home-region-sql.ts`가, 공고의 마감 시각을 읽는 SQL은 `home-closing-sql.ts`가 소유한다.
  *
  * 회차 선택과 결과 판정 재료는 결과 기간 집계 SQL(`drizzle-result-period-reader.ts`의 `resultFactsQuery`)과 같은 꼴이다: 업체 투찰이 그 회차
  * 요약 revision 명단에 있고, 격리되지 않았고, 개찰 시각이 창 안이며, 명단을 요약 개찰 시각 등호로 붙이고, eaT 낙찰 결정이 관측된 회차는 명단을
@@ -12,6 +12,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type { MyHomeReader, MyHomeRosterFactRecord } from "../../application/my-home-reader";
 import type { MyHomeSidoTally } from "../../home/application/home-region";
+import { homeClosingsQuery } from "../../home/infrastructure/drizzle/home-closing-sql";
 import { homeTopSidoQuery } from "../../home/infrastructure/drizzle/home-region-sql";
 import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
@@ -57,6 +58,8 @@ type HomeFactRow = Readonly<{
   own_rank: number | string | null;
   result_visible_at: PostgresTimestamp;
 }>;
+
+type ClosingRow = Readonly<{ auction_attempt_id: string; deadline_at: PostgresTimestamp }>;
 
 type TopSidoRow = Readonly<{ sido_id: string | bigint; auction_count: number; counted_auctions: number }>;
 
@@ -179,5 +182,14 @@ export class DrizzleMyHomeReader implements MyHomeReader {
     return top === undefined
       ? null
       : { sidoId: bigintValue(top.sido_id), auctionCount: top.auction_count, countedAuctions: top.counted_auctions };
+  }
+
+  async findClosings(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): ReturnType<MyHomeReader["findClosings"]> {
+    if (auctionAttemptIds.length === 0) return new Map();
+    const rows = await rowsOf<ClosingRow>(snapshot, homeClosingsQuery(auctionAttemptIds));
+    return new Map(rows.flatMap((row) => {
+      const closesAt = postgresInstant(row.deadline_at);
+      return closesAt === null ? [] : [[bigintValue(row.auction_attempt_id), closesAt] as const];
+    }));
   }
 }

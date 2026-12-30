@@ -41,6 +41,7 @@ const NOW = Temporal.Instant.from("2026-10-05T03:00:00Z");
  * - 8104는 eaT 낙찰 결정이 내 업체다. 다른 업체(7702)의 하한 위 투찰을 더해 장부 SQL은 명단을 훑고 홈 SQL은 결정 회차라 훑지 않는다 — 판정이
  *   결정을 먼저 쓰는 동안에만 둘이 같은 결과(낙찰)다. 8106은 결정이 다른 업체다.
  * - 8101은 결과가 처음 실린 시각을 갖는다.
+ * - 마감 시각은 8101이 개정본마다 다르고(나중 관측이 하루 늦다), 8104는 하나, 8105는 관측하지 못했다(#1546).
  * - 공고지역 시도는 8101·8104·8105가 경남(48), 8106이 부산(26)이고 나머지는 번역하지 못했다(#1182).
  */
 const homeSeed = `
@@ -59,6 +60,9 @@ const homeSeed = `
    where scheme.namespace = 'eat:auction-location-sido';
   update mart.org_round_summary set region_sido_code_value_id = case when auction_attempt_id = 8106 then 98002 else 98001 end
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id in (8101, 8104, 8105, 8106);
+  update core.auction_revision set deadline_at = case auction_revision_id
+      when 9101 then '2026-09-04T04:00:00Z'::timestamptz when 9111 then '2026-09-05T04:00:00Z'::timestamptz else '2026-09-08T04:00:00Z'::timestamptz end
+   where auction_revision_id in (9101, 9111, 9104);
   insert into core.bid_submission
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
@@ -135,6 +139,11 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       expect(await topSido("2026-09-20T00:00:00Z", "2026-10-01T00:00:00Z")).toBeNull();
       // 업체 하나만 고르면 그 업체가 넣은 공고만 센다.
       expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", [7702n])).toEqual({ sidoId: 98001n, auctionCount: 2, countedAuctions: 2 });
+      // 마감 시각은 가장 나중 관측의 개정본에서 읽는다. 재입찰 전의 옛 개정본을 읽으면 이미 지난 시각을 마감이라고 한다. 관측하지 못한 공고와 없는 공고는 빠진다.
+      expect(await snapshot.run((handle) => homeRows.findClosings(handle, [8101n, 8104n, 8105n, 1n]))).toEqual(new Map([
+        [8101n, Temporal.Instant.from("2026-09-05T04:00:00Z")],
+        [8104n, Temporal.Instant.from("2026-09-08T04:00:00Z")],
+      ]));
       // 손으로 다시 센 9월: 8104 낙찰(결정), 8101·8106 하한 미달, 8105·8108·8109 유찰. 재생 성적 build가 없어 eatbid 값은 없음이다.
       const september = periods.months.find((row) => row.month === "2026-09")!.figures;
       expect(september).toEqual({ entered: 6, won: 1, aboveFloor: 0, belowFloor: 2, failed: 3, unknown: 0, rosterPending: 0, replay: { kind: "none" } });
