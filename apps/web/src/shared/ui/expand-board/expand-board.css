@@ -492,8 +492,8 @@
     z-index: 2;
     margin-top: 0.75rem;
   }
-  /* 좁은 칸(휴대폰 반 폭)에서는 흰 판 없이 칸 색 위에 바로 써서, 두 줄 제목 아래에도 안내와 단추가 다 든다. */
-  @container tile (width < 15rem) {
+  /* 좁은 칸(휴대폰 반 폭)과 낮은 칸에서는 흰 판 없이 칸 색 위에 바로 써서, 두 줄 제목 아래에도 안내와 단추가 다 든다. */
+  @container tile ((width < 15rem) or (height < 10.25rem)) {
     [data-slot='tile-face'] > [data-slot='section-boundary'] > [data-failed] {
       margin-top: 0.5rem;
       color: inherit;
@@ -501,6 +501,18 @@
     [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-state'] {
       background: none !important;
       padding: 0 !important;
+    }
+  }
+  /* 낮은 칸은 제목 아래에 두 줄이 설 높이가 없어 안내와 단추를 한 줄에 세운다. 배치가 utility라 !important로 이긴다. */
+  @container tile ((width >= 15rem) and (height < 10.25rem)) {
+    [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-state'] {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 1rem !important;
+    }
+    [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-content'] {
+      width: auto !important;
+      margin-top: 0 !important;
     }
   }
   [data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed] {

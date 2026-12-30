@@ -15,6 +15,7 @@ import {
   signInHome
 } from './support/home/home-page';
 import { enteredBy, items, recountMethod, recountMonth, sourceOf } from './support/home/recount';
+import { measureWindowFit } from './support/window-fit';
 
 test.afterEach(stopRewriting);
 
@@ -45,6 +46,26 @@ test('홈 집계만 끊기면 그 칸들만 다시 시도를 내고 순위 칸�
   await page.goto('/home');
   await expect(page.getByRole('button', RETRY)).toHaveCount(3, GIVEN_UP);
   await expect(frame(page, 'rank')).toContainText('가나푸드');
+});
+
+test('읽지 못한 칸의 안내와 다시 시도는 가장 낮은 칸에서도 잘리지 않고 눌린다', async ({
+  page
+}) => {
+  await signInHome(page, '10-down-cut');
+  await page.goto('/home');
+  const retries = page.getByRole('button', RETRY);
+  await expect(retries).toHaveCount(4, GIVEN_UP);
+  for (const viewport of [
+    { width: 1366, height: 633 },
+    { width: 1280, height: 585 },
+    { width: 390, height: 664 }
+  ]) {
+    await page.setViewportSize(viewport);
+    const { cuts, overlaps } = await measureWindowFit(page);
+    expect(cuts, `${viewport.width}×${viewport.height}`).toEqual([]);
+    expect(overlaps, `${viewport.width}×${viewport.height}`).toEqual([]);
+    for (const retry of await retries.all()) await retry.click({ trial: true });
+  }
 });
 
 test('eatbid 값이었다면 낙찰 칸의 공고 목록을 못 읽어도 왼쪽은 새로 고른 사업장의 숫자로 서고, 다시 시도하면 목록이 선다', async ({
