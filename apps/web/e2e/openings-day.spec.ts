@@ -67,7 +67,8 @@ test('뒤로 가면 보던 날과 공고가 그대로고, 링크로 새로 들�
 });
 
 test('그림에 없는 공고 단추를 누르면 표의 그 묶음이 맨 위에 선다', async ({ page }) => {
-  await openOpenings(page, 'usual');
+  // 묶음이 표의 끝에 있어, 몇 건뿐인 날에는 더 내릴 자리가 없어 맨 위까지 오지 못한다.
+  await openOpenings(page, 'crowded', { area: 'all' });
   await stage(page)
     .getByRole('button', { name: /^그림에 없는 \d+건$/ })
     .click();

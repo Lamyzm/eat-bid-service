@@ -234,12 +234,14 @@ test('재생하는 동안 그림 밖의 글과 단추가 움직이지 않는다'
 });
 
 test('다시 볼 수 없는 공고와 좁은 창은 공고 상세로 간다', async ({ page }) => {
+  // 하루의 공고를 다 읽은 뒤에야 다시 볼 수 없는 공고인지 안다.
+  const loaded = { timeout: 30_000 };
   await signInHome(page, '10');
   await page.goto(addressOf('replays', { area: 'all', auction: auctionOf('no-floor') }));
-  await expect(page).toHaveURL(new RegExp(`/auctions/${auctionOf('no-floor')}$`));
+  await expect(page).toHaveURL(new RegExp(`/auctions/${auctionOf('no-floor')}$`), loaded);
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.goto(addressOf('replays', { area: 'all', auction: auctionOf('usual') }));
-  await expect(page).toHaveURL(new RegExp(`/auctions/${auctionOf('usual')}$`));
+  await expect(page).toHaveURL(new RegExp(`/auctions/${auctionOf('usual')}$`), loaded);
 });
 
 test('Ctrl을 누른 채 줄을 누르면 새 탭에서 다시 보기가 열린다', async ({ page, context }) => {

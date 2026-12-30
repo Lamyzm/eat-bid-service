@@ -167,6 +167,18 @@ export function noticesOn(
   return notices;
 }
 
+/** 오늘 개찰 전인 공고만 있는 시도다. 어느 시도인지는 씨앗이 정하므로 코드로 적어 두지 않는다. */
+export function waitingSidoToday(): string {
+  const today = plannedDays().find(({ ago }) => ago === OPENING_DAYS.today.ago);
+  const notices = today === undefined ? [] : noticesOn(today, []);
+  const drawn = new Set(
+    notices.filter(({ state }) => state !== 'scheduled').map((notice) => notice.sidoId)
+  );
+  const waiting = notices.find((notice) => notice.sidoId !== null && !drawn.has(notice.sidoId));
+  if (waiting?.sidoId) return waiting.sidoId;
+  throw new Error('오늘 개찰 전인 공고만 있는 시도가 시험 자료에 없습니다.');
+}
+
 /** 공고 id에서 날을 되찾는다. 명단만 묻는 요청에는 날이 없다. */
 export function plannedDayOf(auctionId: string): PlannedDay | undefined {
   const ago = Math.floor(Number(auctionId) / NOTICES_PER_DAY) - 71;
@@ -265,6 +277,8 @@ function bidsOf({
   readonly random: () => number;
 }): readonly OpeningBid[] {
   const count = 4 + Math.floor(random() ** 1.5 * 70);
+  const submittedAt = (from: () => number) =>
+    instant(openedAt - Math.round((1 + from() * 72) * 60 * MINUTE));
   const others = Array.from({ length: count }, (_, index) => {
     const firm = Math.floor(random() * 900);
     const below = index > 0 && random() < 0.22;
@@ -277,21 +291,18 @@ function bidsOf({
           : `${pick(HEADS, random)}${firm % 2 ? '유통' : '푸드'} ${firm}`,
       gap
     };
-  });
+  }).map((bid) => ({ ...bid, submittedAt: submittedAt(random) }));
   // 계정의 업체 수가 달라도 다음 공고의 학교와 값이 그대로이게, 내 값은 따로 뽑는다.
   const ownRandom = randomFrom(base + count);
   const ours = own
     ? mine.slice(0, 1 + Math.floor(ownRandom() * 3)).map(({ supplierPartyId, name }) => ({
         supplierPartyId,
         name,
-        gap: ownRandom() < 0.2 ? -ownRandom() * 0.006 : ownRandom() ** 2 * 0.02
+        gap: ownRandom() < 0.2 ? -ownRandom() * 0.006 : ownRandom() ** 2 * 0.02,
+        submittedAt: submittedAt(ownRandom)
       }))
     : [];
   return [...others, ...ours]
-    .map(({ gap, ...firm }) => ({
-      ...firm,
-      won: Math.round(floorWon + gap * base),
-      submittedAt: instant(openedAt - Math.round((1 + random() * 72) * 60 * MINUTE))
-    }))
+    .map(({ gap, ...bid }) => ({ ...bid, won: Math.round(floorWon + gap * base) }))
     .toSorted((left, right) => left.won - right.won);
 }
