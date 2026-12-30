@@ -54,9 +54,15 @@ describe('보는 범위의 eatbid 추천이 어느 방식인가', () => {
     expect(monthSource(source, '2026-09')).toBe('v6');
   });
 
-  test('사업장마다 다르거나 값을 나눈 달은 어느 방식의 달로도 적지 않는다', () => {
+  test('해를 넘겨 이어진 달은 앞뒤 달을 모두 적는다', () => {
+    const source = sourceOf(null, run(2, 9, 'v6'), run(10, 12, 'k2'), run(1, 1, 'k2', 2027));
+    expect(sourceRuns(source)).toBe('2~9월 V6, 10월~1월 K2');
+  });
+
+  test('사업장마다 다르거나 값을 나눈 달이 끼면 그 달을 빠뜨린 글을 적지 않는다', () => {
     const source = sourceOf(null, run(9, 9, 'v6'), run(10, 11, null), run(12, 12, 'v6'));
-    expect(sourceRuns(source)).toBe('9월 V6, 12월 V6');
+    expect(sourceRuns(source)).toBeNull();
+    expect(monthSource(source, '2026-09')).toBe('v6');
     expect(monthSource(source, '2026-10')).toBeNull();
     expect(sourceRuns(sourceOf(null, run(1, 12, null)))).toBeNull();
   });

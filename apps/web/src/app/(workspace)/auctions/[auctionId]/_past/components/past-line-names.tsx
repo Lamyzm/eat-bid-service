@@ -36,7 +36,7 @@ export const PastLineNames = memo(function PastLineNames({
   return (
     <ul aria-label='차트에 표시할 값' className='pt-(--past-head) text-table'>
       {lines.map((line) => {
-        const { key, name, method = null, on, added } = line;
+        const { key, name, method, on, added } = line;
         const remove =
           added === undefined
             ? null
@@ -60,10 +60,10 @@ export const PastLineNames = memo(function PastLineNames({
             >
               <LineIcon line={line} />
               <span className='truncate'>
-                {key === 'eatbid' ? (
-                  <RecommendedName sole={method} brandClassName='sm:max-lg:hidden' />
-                ) : (
+                {method === undefined ? (
                   name
+                ) : (
+                  <RecommendedName sole={method} brandClassName='max-lg:hidden' />
                 )}
               </span>
             </Button>

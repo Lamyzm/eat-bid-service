@@ -18,9 +18,9 @@ import { rateOf, type Rate } from './rate';
 
 export const NATIONAL_MODEL = 'national';
 export const NATIONAL_NAME = '전국 값';
-export const RECOMMENDED_NAME = 'eatbid 추천';
 /** 이름 자리가 좁은 표와 단추에서 쓴다. 방식까지 붙여도 잘리지 않아야 한다. */
 export const RECOMMENDED_SHORT = '추천';
+export const RECOMMENDED_NAME = `eatbid ${RECOMMENDED_SHORT}`;
 
 export interface ModelValue {
   readonly modelId: string;
@@ -111,7 +111,7 @@ export function soleSourceOf(
 
 /** 글만 쓰는 자리의 추천 이름이다(`eatbid 추천 K2`). 눈으로 읽는 자리는 `MergedName`이 방식을 작게 그린다. */
 export function recommendedNameOf(same: SelectableValueMethod | null): string {
-  return same === null ? RECOMMENDED_NAME : `${RECOMMENDED_NAME} ${SOURCE_NAME[same]}`;
+  return `eatbid ${shortRecommendedNameOf(same)}`;
 }
 
 /** 그림 안의 값표에 적는 추천 이름이다(`추천 K2`). */
