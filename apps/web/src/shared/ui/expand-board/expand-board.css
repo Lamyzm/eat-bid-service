@@ -493,13 +493,15 @@
   }
 
   /* ── 여닫은 뒤에는 새로 나타난 것만 떠오른다: 펼친 내용, 그리고 큰 창에서 옆으로 밀려나 숨었던 그림·설명·범례(`display`가 돌아올 때 다시 돈다). 제목과
-     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음). ── */
+     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음).
+     끝난 움직임을 쥐고 있지 않게 `both`가 아니라 `backwards`로 둔다. `both`면 끝난 뒤에도 따로 떼어 그린 층이 남고, 화면이 바쁠 때 그 층이 투명한 채 굳어 펼친 칸이
+     통째로 비어 보였다. ── */
   [data-slot='expand-board'][data-moved] [data-slot='tile-full'] {
-    animation: tile-appear 220ms var(--motion-easing-enter) both;
+    animation: tile-appear 220ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대는 조금 기다렸다 나온다. 그 안에 다 받으면 뼈대가 번쩍이지 않고 내용이 바로 떠오른다. */
   [data-slot='expand-board'][data-moved] [data-slot='full-skeleton'] > [data-slot='tile-full'] {
-    animation: tile-appear 180ms 180ms var(--motion-easing-enter) both;
+    animation: tile-appear 180ms 180ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대가 이미 보였으면 내용은 그 자리에서 바뀐다. 다시 떠오르면 흰 판이 사라졌다 나타난다(`full-place.tsx`). */
   [data-slot='expand-board'][data-moved]
@@ -528,7 +530,7 @@
         [data-slot='tile-legend'],
         [data-slot='tile-actions']
       ) {
-      animation: tile-appear 200ms 60ms var(--motion-easing-enter) both;
+      animation: tile-appear 200ms 60ms var(--motion-easing-enter) backwards;
     }
   }
 
