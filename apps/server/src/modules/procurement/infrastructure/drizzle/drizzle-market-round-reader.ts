@@ -59,20 +59,25 @@ export function ownMarketRevisions(query: MarketRoundQuery, parties: SQL = party
 
 /**
  * 투찰률(예정가격 대비 %)을 하한 기준액 대비로 옮긴다: x = 투찰률 ÷ 하한율 × 예정가격 ÷ 기초금액. 실격 투찰의 금액 열은
- * 자리표시자라 쓰지 않고 투찰률로 계산한다(실험 기록 §2). 예정가격이 기초금액 ±3.1% 밖이면 추첨 장치 밖의 값이라 뺀다.
+ * 자리표시자라 쓰지 않고 투찰률로 계산한다(실험 기록 §2). 아래 세 식은 `latest`·`bid` 별칭 위에 서고, 지난 값 나누기도 같은 식을 쓴다.
  */
+export const FLOOR_RELATIVE_BID = sql`round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount), ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text`;
+/** 견줄 수 있는 투찰이다. 원본의 0과 200 이상은 잘못 적힌 투찰률이다. */
+export const COMPARABLE_BID = sql`bid.bid_rate > 0 and bid.bid_rate < 200`;
+/** 예정가격이 기초금액 ±3.1% 밖이면 추첨 장치 밖의 값이라 뺀다. */
+export const DRAWN_PLANNED_AMOUNT = sql`latest.planned_amount / latest.base_amount between 0.969 and 1.031`;
+
 export function marketRoundQuery(query: MarketRoundQuery, parties: SQL = partyArray(query.supplierPartyIds)): SQL {
   return sql`
     with ${ownMarketRevisions(query, parties)}
     select latest.auction_attempt_id,
-           array_agg(round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount),
-                           ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text
+           array_agg(${FLOOR_RELATIVE_BID}
                      order by bid.bid_rate, bid.roster_ordinal)
              filter (where not (bid.supplier_party_id = any(${parties}))
-                       and bid.bid_rate > 0 and bid.bid_rate < 200) as competitor_ratios
+                       and ${COMPARABLE_BID}) as competitor_ratios
       from latest
       join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
-     where latest.planned_amount / latest.base_amount between 0.969 and 1.031
+     where ${DRAWN_PLANNED_AMOUNT}
      group by latest.auction_attempt_id
     -- 마지막 revision에 우리 투찰이 있어야 그 회차가 우리 시장이다. 앞 revision에만 있던 투찰은 정정 전 기록이다.
     having bool_or(bid.supplier_party_id = any(${parties}))
@@ -105,14 +110,13 @@ function firmMarketRoundQuery(query: MarketRoundQuery, parties: SQL): SQL {
            to_char(latest.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as opened_month_kst,
            round(latest.base_amount, 2)::text as base_amount,
            ${traitColumns(sql`latest.auction_revision_id`)},
-           array_agg(round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount),
-                           ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text
+           array_agg(${FLOOR_RELATIVE_BID}
                      order by bid.bid_rate, bid.roster_ordinal)
              filter (where not (bid.supplier_party_id = any(${parties}))
-                       and bid.bid_rate > 0 and bid.bid_rate < 200) as competitor_ratios
+                       and ${COMPARABLE_BID}) as competitor_ratios
       from latest
       join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
-     where latest.planned_amount / latest.base_amount between 0.969 and 1.031
+     where ${DRAWN_PLANNED_AMOUNT}
      group by latest.auction_attempt_id, latest.auction_revision_id, latest.base_amount, latest.opened_at
     having bool_or(bid.supplier_party_id = any(${parties}))
      order by latest.auction_attempt_id

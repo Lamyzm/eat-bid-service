@@ -1,9 +1,9 @@
 # 부하 시험 prepare 단계 이미지(#1016, ADR 0125 결정 5). 로컬 k3d 회차가 `pnpm workflow:load-test`로 빌드해 들인다 — 운영에 올리지 않는다.
 # 계획 생성(apps/server/fixtures/load)은 bun과 server 의존성이 필요해 서버 이미지(dist만 담는다)로는 돌지 않는다. 서버 이미지의 build
 # 단계와 같은 기반·같은 설치를 쓰고 bun과 tools/load만 더한다.
-FROM node:24.20.0-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e
+FROM node:24.24.0-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate && npm install --global bun@1.2.22
+RUN corepack enable && corepack prepare pnpm@10.34.10 --activate && npm install --global bun@1.2.22
 WORKDIR /workspace
 
 COPY pnpm-workspace.yaml package.json turbo.json tsconfig.json pnpm-lock.yaml ./

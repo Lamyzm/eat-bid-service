@@ -2,7 +2,7 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 
-import { getCurrentSessionFromServer } from '@/api/account/server';
+import { getCurrentSessionFromServer, getMyReadinessFromServer } from '@/api/account/server';
 import { Button } from '@/shared/ui/button';
 
 import { AccountHub } from './account-hub';
@@ -28,7 +28,15 @@ async function ServerSessionAccountHub() {
   await connection();
   const read = await getCurrentSessionFromServer();
   // 인증 의존성이 없는 배포는 넘길 답이 없다. 그 사실은 브라우저의 같은 조회가 실패 상태로 말한다.
-  return <AccountHub initialSession={read.kind === 'session' ? read.response : undefined} />;
+  const session = read.kind === 'session' ? read.response : undefined;
+  // 업무 화면의 문과 내 계정이 같은 요청에서 이미 읽는 답이라(요청 범위 memo) 여기서 조회가 늘지 않는다. 못 읽었으면 점이 없을 뿐이다.
+  const readiness = session?.state === 'active' ? await getMyReadinessFromServer() : undefined;
+  return (
+    <AccountHub
+      initialSession={session}
+      initialReadiness={readiness?.kind === 'readiness' ? readiness.response : undefined}
+    />
+  );
 }
 
 /**

@@ -28,9 +28,7 @@ async function CustomerLoader({ params }: Props) {
       </PageFrame>
     );
   }
-  return (
-    <CustomerScreen customer={read.customer} board={read.pass} contactPhone={read.contactPhone} />
-  );
+  return <CustomerScreen customer={read.customer} board={read.pass} contact={read.contact} />;
 }
 
 export default function CustomerPage(props: Props) {

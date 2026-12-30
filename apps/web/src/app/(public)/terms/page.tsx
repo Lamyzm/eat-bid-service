@@ -5,6 +5,9 @@
  * 초안이며 법적 확정은 사장님 몫이다 — 판단이 필요한 조(요금·환불·책임 제한)는 #486 댓글에 질문으로 모았다. 자동 투찰을 하지
  * 않는다는 제품 경계(AGENTS 8, ADR 0077)를 바꾸면 제5조를 같이 고친다.
  */
+import { currentTermsEffectiveDate } from '@eatbid/contracts/api/v1/me';
+import { Temporal } from '@eatbid/domain';
+
 import { LegalList, LegalOrderedList, LegalSection } from '@/shared/ui/legal-document';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { businessInfo } from '@/shell/site/business-info';
@@ -27,8 +30,9 @@ const OPERATOR_CLAUSE =
     ? 'eatbid를 운영하는 사업자(이하 회사)가 제공하는'
     : `${businessInfo.companyName}(이하 회사)가 운영하는`;
 
-/** 약관을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
-const EFFECTIVE_DATE = '2026년 12월 10일';
+const termsDate = Temporal.PlainDate.from(currentTermsEffectiveDate);
+/** 가입할 때 동의 기록에 남는 시행일과 같은 값이다. 약관을 바꾸면 계약의 `currentTermsEffectiveDate`를 바꾼다. */
+const EFFECTIVE_DATE = `${termsDate.year}년 ${termsDate.month}월 ${termsDate.day}일`;
 
 export default function TermsPage() {
   return (

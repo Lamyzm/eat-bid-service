@@ -8,10 +8,10 @@ import {
 
 describe("compile된 framework 호환성 probe", () => {
   test("정확히 고정한 Node runtime만 허용한다", () => {
-    expect(expectedNodeVersion).toBe("v24.20.0");
-    expect(assertExactNodeVersion("v24.20.0")).toBe("v24.20.0");
+    expect(expectedNodeVersion).toBe("v24.24.0");
+    expect(assertExactNodeVersion("v24.24.0")).toBe("v24.24.0");
     expect(() => assertExactNodeVersion("v24.2.0")).toThrow(
-      "Expected Node v24.20.0, received v24.2.0",
+      "Expected Node v24.24.0, received v24.2.0",
     );
   });
 

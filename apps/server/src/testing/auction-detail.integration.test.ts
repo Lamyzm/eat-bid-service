@@ -19,6 +19,7 @@ import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/
 import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { toMyAuctionOutcomeResponse } from "../modules/procurement/presentation/http/auction-detail.presenter";
 import { toAwardPointsResponse } from "../modules/procurement/presentation/http/award-points.presenter";
+import { ReceivedValues } from "../modules/procurement/shared/value-split/application/received-values";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
@@ -141,6 +142,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         fixedClock(Temporal.Instant.from(now)),
         // 개찰 전 칸은 묻지 않는다. 그 칸의 읽기는 `before-opening-fact.integration.test.ts`가 맡는다.
         { decide: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); } },
+        new ReceivedValues(null),
       ).execute({ workspaceId: workspace.workspaceId, auctionAttemptId }));
 
       const early = await read(8101n, "2026-09-05T05:19:00Z");
