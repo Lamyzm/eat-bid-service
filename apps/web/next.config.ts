@@ -31,8 +31,11 @@ const baseConfig: NextConfig = {
     { source: '/seats', destination: '/admin/customers', permanent: true },
     // 옛 결과(`/today`)는 걷고 새 결과(`/results`)로 옮겼다(#925). 옛 즐겨찾기와 메뉴(N1이 바꾸기 전)를 살린다.
     { source: '/today', destination: '/results', permanent: true },
-    // 옛 하한선 자리는 심화 분석 내 지역 탭이 대체한다(#928, PDR-0032). 옛 주소의 query(region·month)는 새 화면이 읽지 않아 버린다.
-    { source: '/floor', destination: '/analysis', permanent: true },
+    // 옛 심화 분석 탭은 걷었다(#1509, PDR-0035). 첫 주소 `/analysis`는 질의의 `r`을 떼야 해서 `src/proxy.ts`가 보낸다.
+    { source: '/analysis/national', destination: '/home', permanent: true },
+    { source: '/analysis/today', destination: '/home', permanent: true },
+    // 옛 하한선 자리(#928)가 가던 심화 분석이 없어져 곧장 홈으로 보낸다.
+    { source: '/floor', destination: '/home', permanent: true },
     // 옛 설정(`/setup`)은 내 계정 사업장 탭(`/account`)으로 옮겼다(#317). 확장 패널의 `사이트에서 사업장 등록`이 여는 `/setup#business-number=…`와
     // 로그인 뒤 복귀 query(`?next=`)도 이 redirect가 그대로 넘긴다 — 조각(hash)은 브라우저가 redirect 뒤에도 남긴다.
     { source: '/setup', destination: '/account', permanent: true }

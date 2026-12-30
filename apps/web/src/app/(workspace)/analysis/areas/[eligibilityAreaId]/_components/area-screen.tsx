@@ -31,7 +31,7 @@ export function AreaScreen({
   if (view.kind === 'empty')
     return (
       <div className='area-frame grid gap-4'>
-        <AreaHeading id={view.id} heading={view.heading} period={period} />
+        <AreaHeading heading={view.heading} />
         <div className='area-board'>
           <div className='area-chart'>
             <EmptyState title={EMPTY.title} description={EMPTY.detail[0]} />
@@ -44,7 +44,7 @@ export function AreaScreen({
     );
   return (
     <div className='area-frame grid gap-4'>
-      <AreaHeading id={view.id} heading={view.heading} period={period} />
+      <AreaHeading heading={view.heading} />
       <div className='area-board'>
         <div className='area-chart grid min-w-0 gap-4'>
           <AreaSummary stats={view.stats} />

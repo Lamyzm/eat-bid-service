@@ -1,5 +1,5 @@
 /**
- * 심화 분석 내 지역·전국 탭의 합성 표본이다. 경남 숫자는 확정 시안(core9 analysis, 2026-11-24 되감기)의 규모를 따르고 이름은 eaT
+ * 지역 상세와 그 옅은 점이 읽는 요약·분포·전국 지역·내 성적의 합성 표본이다. 경남 숫자는 확정 시안(core9 analysis, 2026-11-24 되감기)의 규모를 따르고 이름은 eaT
  * 참가제한지역 라벨 꼴(`시도/지역`)이다. 김해시·양산시 id는 넣을 공고 표본(`work/__fixtures__/work-board.ts`)과 같아 열린 공고 줄이
  * 그 지역에 붙는다. 사업장 id는 계정마다 다르게 받아 지역마다 넣을 수 있는 사업장을 나눈다.
  */
@@ -10,10 +10,7 @@ import type {
   NationalAreaRow,
   NationalAreasV1Response
 } from '@eatbid/contracts/api/v1/analysis';
-import type {
-  MyAreaRecordV1Response,
-  MyAreasOverviewV1Response
-} from '@eatbid/contracts/api/v1/me';
+import type { MyAreaRecordV1Response } from '@eatbid/contracts/api/v1/me';
 
 type Period = '12m' | '6m';
 
@@ -325,36 +322,6 @@ function areaBusinesses(businessIds: readonly string[]): ReadonlyMap<string, rea
     if (index >= 2) add(CHANGWON_ID, business);
   });
   return map;
-}
-
-const OPEN_COUNT: Readonly<Record<string, number>> = { [GIMHAE_ID]: 6, [YANGSAN_ID]: 3 };
-
-export function myAreasOverviewFixture(
-  businessIds: readonly string[],
-  period: Period = '12m'
-): MyAreasOverviewV1Response {
-  const byArea = areaBusinesses(businessIds);
-  const areas = [...byArea.entries()].flatMap(([id, ids]) => {
-    const seed = SEED_BY_ID.get(id);
-    const areaReference = reference(id);
-    if (seed === undefined || areaReference === null) return [];
-    const n = scale(seed[3], period);
-    return [
-      {
-        reference: areaReference,
-        auctionCount: n,
-        aboveFloorPp: figure(seed[4], n),
-        openCount: OPEN_COUNT[id] ?? 0,
-        businessIds: [...ids]
-      }
-    ];
-  });
-  const { sampleCount: _unused, ...meta } = areaMeta(period, 0);
-  return {
-    businesses: businessIds.map((businessId) => ({ businessId, areaSource: 'past-bids' as const })),
-    areas: areas.toSorted((a, b) => b.auctionCount - a.auctionCount),
-    meta
-  };
 }
 
 export function areaSummaryFixture(
