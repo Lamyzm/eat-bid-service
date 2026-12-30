@@ -38,7 +38,12 @@ export const RosterRow = memo(function RosterRow({ line, ...row }: RowProps) {
       return <Divider>{line.text}</Divider>;
     case 'recommended':
       return (
-        <li className={cn(MARKER, 'justify-between text-control font-bold text-replay-k2-ink')}>
+        <li
+          className={cn(
+            MARKER,
+            'justify-between text-control font-bold text-replay-recommended-ink'
+          )}
+        >
           <span className='truncate'>
             eatbid 추천
             {line.wins ? <Tag>이 값이면 낙찰</Tag> : null}
