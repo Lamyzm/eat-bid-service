@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { monthPairs, pairDigits } from './month-pairs';
+import { monthPairs } from './month-pairs';
 
 const month = (name: string, compared: number, won: number, replayWon: number) => ({
   month: name,
@@ -22,17 +22,5 @@ describe('달마다의 두 낙찰 건수', () => {
     const [none, zero] = monthPairs([month('2026-10', 0, 0, 0), month('2026-11', 3, 0, 0)]);
     expect(none?.counted).toBeNull();
     expect(zero?.counted?.actual).toEqual({ count: 0, share: 0 });
-  });
-
-  test('자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
-    const digits = [
-      [3, 9],
-      [3, 10],
-      [100, 9]
-    ].map(([won = 0, replayWon = 0]) =>
-      pairDigits(monthPairs([month('2026-11', 200, won, replayWon)]))
-    );
-    expect(digits).toEqual([1, 2, 3]);
-    expect(pairDigits([])).toBe(1);
   });
 });

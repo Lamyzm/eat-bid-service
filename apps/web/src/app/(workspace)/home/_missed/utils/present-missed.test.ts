@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
+import { monthPairs } from '@/entities/value-method/utils/month-pairs';
+
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { missedMonthBars, missedView } from './present-missed';
+import { missedMonthBars, missedView, pairDigits } from './present-missed';
 
 const wins = {
   kind: 'counted' as const,
@@ -20,6 +22,22 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
       ['10', 4, 1],
       ['11', 2, 0.5]
     ]);
+  });
+
+  test('자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
+    const digits = [
+      [3, 9],
+      [3, 10],
+      [100, 9]
+    ].map(([won = 0, replayWon = 0]) =>
+      pairDigits(
+        monthPairs([
+          { month: '2026-11', figures: replayFigures({ compared: 200, won, replayWon }) }
+        ])
+      )
+    );
+    expect(digits).toEqual([1, 2, 3]);
+    expect(pairDigits([])).toBe(1);
   });
 
   test('한 달 걸러 적을 때는 이번 달부터 거꾸로 세고, 둘만 적을 때는 가장 높은 달과 이번 달이 남는다', () => {

@@ -36,18 +36,3 @@ export function monthPairs(months: readonly MonthFigures[]): readonly MonthPair[
     counted: compared === 0 ? null : { compared, actual: side(won), replay: side(replayWon) }
   }));
 }
-
-/** 막대에 적을 건수가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 어떻게 적을지 정한다. */
-export function widestDigits(counts: readonly number[]): 1 | 2 | 3 {
-  const most = Math.max(0, ...counts);
-  if (most >= 100) return 3;
-  return most >= 10 ? 2 : 1;
-}
-
-export function pairDigits(pairs: readonly MonthPair[]): 1 | 2 | 3 {
-  return widestDigits(
-    pairs.flatMap(({ counted }) =>
-      counted === null ? [] : [counted.actual.count, counted.replay.count]
-    )
-  );
-}

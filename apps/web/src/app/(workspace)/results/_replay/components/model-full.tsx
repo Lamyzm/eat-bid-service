@@ -44,10 +44,9 @@ export default function ModelFull({
 }) {
   const { method, pickMethod } = useMethod();
   const source = useSelectedSource();
-  const { period } = usePeriod();
+  const { period, span } = usePeriod();
   const { chips, compare, pickCompare, listed } = useCompared(figures);
   const { pickedId, pick, card } = usePickedRow(listed);
-  const shown = methods?.find((entry) => entry.method === method);
   const notices = (
     <WidePanel
       title={
@@ -98,12 +97,13 @@ export default function ModelFull({
           </>
         )}
       </TileSide>
-      {period.kind === 'month' ? (
+      {/* 한 달만 보는 때(1월에 고른 올해도 그렇다)는 왼쪽 표가 곧 그달이다. */}
+      {period.kind === 'month' || span.fromMonth === span.throughMonth ? (
         notices
       ) : (
         <div data-slot='model-middle' data-span={period.kind}>
           <MonthStrip
-            strip={shown === undefined ? null : monthStrip(shown, period.kind)}
+            strip={methods === null ? null : monthStrip(methods, method, period.kind)}
             method={method}
             sole={source.sole}
           />

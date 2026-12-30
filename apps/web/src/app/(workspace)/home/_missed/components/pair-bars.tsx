@@ -7,13 +7,13 @@
 import { useState } from 'react';
 
 import { PairLanes } from '@/entities/value-method/components/pair-lanes';
-import { monthPairs, pairDigits, type MonthPair } from '@/entities/value-method/utils/month-pairs';
+import { monthPairs, type MonthPair } from '@/entities/value-method/utils/month-pairs';
 import { formatCount } from '@/shared/lib/number-format';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
-import { EATBID_NAME, type ReplayWins } from '../utils/present-missed';
+import { EATBID_NAME, pairDigits, type ReplayWins } from '../utils/present-missed';
 
 const MARKS = ['bg-tile-won', 'bg-tile-mark'] as const;
 
@@ -29,7 +29,9 @@ export function PairBars({
 }) {
   const [pointed, setPointed] = useState<string | null>(null);
   const pairs = monthPairs(months);
-  const shown = pairs.find(({ month }) => month === (pointed ?? picked));
+  const shown = pairs.find(
+    ({ month, counted }) => counted !== null && month === (pointed ?? picked)
+  );
   return (
     <div data-slot='pair-bars' data-digits={pairDigits(pairs)}>
       <TileLegend>
@@ -60,7 +62,7 @@ export function PairBars({
             key={pair.month}
             pair={pair}
             look={shown === undefined ? 'plain' : shown === pair ? 'shown' : 'faded'}
-            onPoint={() => setPointed(pair.month)}
+            onPoint={() => setPointed(pair.counted === null ? null : pair.month)}
           />
         ))}
       </ToggleGroup>
@@ -93,7 +95,7 @@ function Month({
       onPointerEnter={({ pointerType }) => {
         if (pointerType === 'mouse') onPoint();
       }}
-      className='h-auto min-w-0 flex-1 shrink cursor-pointer flex-col items-stretch gap-0 rounded-badge px-0 text-table leading-tight text-tile-ink tabular-nums hover:bg-transparent hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-default disabled:opacity-100 aria-pressed:bg-transparent'
+      className='h-auto min-w-0 flex-1 shrink cursor-pointer flex-col items-stretch gap-0 rounded-badge px-0 text-table leading-tight text-tile-ink tabular-nums hover:bg-transparent hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100 aria-pressed:bg-transparent'
     >
       {counted === null ? (
         <span aria-hidden className='flex flex-1 items-end justify-center pb-0.5 text-tile-sub'>

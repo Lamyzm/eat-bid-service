@@ -53,13 +53,19 @@ export default function MissedFull({
         <TileSide>
           <MissedTotal figures={figures} widest={wins.figures} />
           <PairBars wins={wins} picked={month} onPick={pickMonth} />
-          <MethodTable
-            rows={methodRows(
-              figures,
-              methods === null || month === null ? methods : comparisonIn(methods, month)
-            )}
-            reading={comparison.kind === 'pending'}
-          />
+          {comparison.kind === 'failed' && listed.kind !== 'failed' ? (
+            <div data-slot='missed-methods'>
+              <ReadFailure subject='값 방식' onRetry={comparison.retry} />
+            </div>
+          ) : (
+            <MethodTable
+              rows={methodRows(
+                figures,
+                methods === null || month === null ? methods : comparisonIn(methods, month)
+              )}
+              reading={comparison.kind === 'pending'}
+            />
+          )}
           <Basis compared={figures.compared} month={month} />
         </TileSide>
       </Refreshing>

@@ -3,19 +3,19 @@
  * 기간의 숫자를 받는 동안에도 높이가 같아 아래 공고 목록이 움직이지 않는다.
  */
 import type { SelectableValueMethod, ValueMethod } from '@eatbid/contracts/api/v1/me';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 
 import { PairLanes } from '@/entities/value-method/components/pair-lanes';
 import { SOURCE_NAME } from '@/entities/value-method/utils/selected-source';
 import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
-import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { LegendMark } from '@/shared/ui/expand-board/tile-face';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
 import { WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { methodText } from '@/app/(workspace)/results/_utils/methods';
-import type { MonthStrip as Strip } from '../utils/month-strip';
+import type { StripMonths } from '../utils/month-strip';
 
 const MARKS = ['bg-tile-won', 'bg-(--eb-eatbid)'] as const;
 
@@ -31,12 +31,13 @@ export function MonthStrip({
   sole
 }: Picked & {
   /** 새 기간의 숫자를 받는 동안 null이다. */
-  readonly strip: Strip | null;
+  readonly strip: StripMonths | null;
 }) {
+  const title = strip?.isCut ? `최근 ${strip.pairs.length}달 낙찰 건수` : '달마다 낙찰 건수';
   return (
     <WidePanel
       scrollKey={strip?.pairs[0]?.month}
-      title={strip?.isCut ? `최근 ${strip.pairs.length}달 낙찰 건수` : '달마다 낙찰 건수'}
+      title={title}
       tools={
         <p className='flex flex-wrap items-center gap-x-3 pt-0.5 text-table text-ink-2'>
           <LegendMark className={MARKS[0]}>실제 낙찰</LegendMark>
@@ -49,44 +50,34 @@ export function MonthStrip({
       {strip === null ? (
         <Skeleton data-slot='strip-wait' className='w-full' />
       ) : (
-        <StripTable strip={strip} method={method} sole={sole} />
+        <StripTable title={title} strip={strip} method={method} sole={sole} />
       )}
     </WidePanel>
   );
 }
 
-function LegendMark({
-  className,
-  children
-}: {
-  readonly className: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <span className='flex items-center gap-1.5'>
-      <span aria-hidden className={cn('size-2.5 rounded-badge', className)} />
-      {children}
-    </span>
-  );
-}
-
-function StripTable({ strip: { pairs, years }, method, sole }: Picked & { readonly strip: Strip }) {
+function StripTable({
+  title,
+  strip: { pairs, years },
+  method,
+  sole
+}: Picked & { readonly title: string; readonly strip: StripMonths }) {
   const rows = [
     {
       name: '실제',
-      title: '실제 낙찰',
+      fullName: '실제 낙찰',
       textOf: ({ actual }: Counted) => groupDigits(actual.count),
       className: 'font-bold text-caution'
     },
     {
       name: method === 'selected' ? 'eatbid' : SOURCE_NAME[method],
-      title: methodText(method, sole),
+      fullName: methodText(method, sole),
       textOf: ({ replay }: Counted) => groupDigits(replay.count),
       className: 'font-bold text-eatbid'
     },
     {
       name: '비교한 공고',
-      title: '비교한 공고',
+      fullName: '비교한 공고',
       textOf: ({ compared }: Counted) => groupDigits(compared),
       className: 'text-ink-2'
     }
@@ -94,7 +85,7 @@ function StripTable({ strip: { pairs, years }, method, sole }: Picked & { readon
   return (
     <table
       ref={showLatest}
-      aria-label='달마다 낙찰 건수'
+      aria-label={title}
       data-slot='strip-table'
       className='tabular-nums'
       style={{ '--columns': pairs.length } as CSSProperties}
@@ -106,7 +97,7 @@ function StripTable({ strip: { pairs, years }, method, sole }: Picked & { readon
               <span className='sr-only'>해</span>
             </th>
             {years.map(({ year, months }) => (
-              <th key={year} scope='colgroup' colSpan={months}>
+              <th key={year} data-slot='strip-year' scope='colgroup' colSpan={months}>
                 <span>{year}년</span>
               </th>
             ))}
@@ -127,9 +118,9 @@ function StripTable({ strip: { pairs, years }, method, sole }: Picked & { readon
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ name, title, textOf, className }) => (
-          <tr key={title} className={className}>
-            <th scope='row' aria-label={title}>
+        {rows.map(({ name, fullName, textOf, className }) => (
+          <tr key={fullName} className={className}>
+            <th scope='row' aria-label={fullName}>
               {name}
             </th>
             {pairs.map(({ month, counted }) => (

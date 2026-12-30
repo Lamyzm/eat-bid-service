@@ -92,7 +92,7 @@ describe('값 방식 표', () => {
     ]);
     expect(october.at(-1)?.figures).toBeNull();
     const september = comparisonIn(all, '2026-09');
-    expect(september.source.sole).toBe('v6');
+    expect(september.source).toEqual({ sole: 'v6', months: [{ month: '2026-09', method: 'v6' }] });
     expect(september.methods.map((row) => [row.method, row.figures.replayWon])).toEqual([
       ['v6', 3]
     ]);

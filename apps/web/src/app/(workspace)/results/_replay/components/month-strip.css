@@ -23,10 +23,12 @@
     [data-slot='wide-title'] {
       flex-basis: auto;
     }
-    /* 안쪽 여백이 있으면 옆으로 넘긴 숫자가 붙박이 이름 열의 왼쪽으로 비친다. */
+    /* 달이 많으면 옆으로 넘긴다. 막대 자리를 늘 두어야 표가 넘치거나 받는 동안에도 높이가 같아 아래 공고 판이 움직이지 않는다. 안쪽 여백이 있으면 옆으로
+       넘긴 숫자가 붙박이 이름 열의 왼쪽으로 비친다. */
     [data-slot='tile-sheet-scroll'] {
+      overflow: scroll hidden;
       margin-inline: 0.75rem;
-      padding: 0 0 0.625rem;
+      padding: 0 0 0.125rem;
     }
   }
   [data-slot='strip-wait'],
@@ -59,6 +61,12 @@
     }
     thead {
       color: var(--eb-ink-2);
+      white-space: nowrap;
+    }
+    /* 해가 막 바뀌면 마지막 해에 달이 하나뿐이라 이름이 칸보다 넓다. 표 밖이 아니라 앞 해 쪽으로 넘친다. */
+    [data-slot='strip-year'][colspan='1']:last-child > span {
+      display: flex;
+      justify-content: flex-end;
     }
     tbody :is(th, td) {
       border-top: 1px solid var(--eb-line);

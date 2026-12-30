@@ -5,7 +5,7 @@
 import type { SelectableValueMethod, ValueMethodRowWire } from '@eatbid/contracts/api/v1/me';
 
 import {
-  onlyMonth,
+  monthSource,
   SOURCE_NAME,
   sourceRuns,
   shownMethods,
@@ -31,7 +31,10 @@ export function comparisonIn(
       const own = months.filter((entry) => entry.month === month);
       return own.map(({ figures }) => ({ method, figures, months: own }));
     }),
-    source: onlyMonth(source, month)
+    source: {
+      sole: monthSource(source, month),
+      months: source.months.filter((entry) => entry.month === month)
+    }
   };
 }
 

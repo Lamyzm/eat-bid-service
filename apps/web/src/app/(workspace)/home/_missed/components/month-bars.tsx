@@ -2,12 +2,11 @@
  * @module 책임: 기본 칸의 달마다 막대와, 아직 숫자가 없을 때의 옅은 막대를 그린다. 막대 높이는 자리 높이의 비율이라 칸 크기를 따르고, 열두 달 건수가 다 서지 못하는
  * 폭에서는 `missed-face.css`가 몇 달만 남긴다.
  */
-import { widestDigits } from '@/entities/value-method/utils/month-pairs';
 import { cn } from '@/shared/lib/cn';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ColumnBar } from '@/shared/ui/grow-bar';
 
-import type { MonthBar } from '../utils/present-missed';
+import { widestDigits, type MonthBar } from '../utils/present-missed';
 import './missed-face.css';
 
 const BARS = 'flex h-[min(100%,16rem)] gap-[1%]';
