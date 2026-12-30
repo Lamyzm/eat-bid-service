@@ -53,7 +53,7 @@ test.describe('결과', () => {
   });
 
   for (const width of [390, 1366])
-    test(`월별 표의 이름 열은 폭 ${width}에서 합친 이름을 다 담는다`, async ({ page }) => {
+    test(`연도별 표는 폭 ${width}에서 합친 이름과 막대 위 숫자를 다 담는다`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openResults(page, { account: '10-solo', search: '?open=trend&m=2026' });
       const names = tile(page, 'trend').locator('[data-slot="trend-table"] tr > :first-child');
@@ -66,6 +66,19 @@ test.describe('결과', () => {
         })
       );
       expect(Math.max(...over)).toBeLessThanOrEqual(0);
+
+      const lastBar = tile(page, 'trend')
+        .locator('thead th')
+        .last()
+        .locator('button > span')
+        .first();
+      const outside = await lastBar.evaluate((bars) => {
+        const room = bars.closest('[data-slot="trend-room"]')?.getBoundingClientRect().right ?? 0;
+        const text = document.createRange();
+        text.selectNodeContents(bars);
+        return text.getBoundingClientRect().right - room;
+      });
+      expect(outside).toBeLessThanOrEqual(0);
     });
 
   test('합친 방식을 가리키는 옛 주소로 열면 eatbid 추천이 골라져 있다', async ({ page }) => {
@@ -139,6 +152,16 @@ test.describe('넣을 공고', () => {
           expect(Math.abs(each.length - (each.won * length) / won)).toBeLessThan(0.5);
           expect(each.spare).toBeGreaterThan(0);
         }
+        const heads = await workTile(page, 'value')
+          .locator('th[data-method]')
+          .evaluateAll((all) =>
+            all.map((head) => {
+              const text = document.createRange();
+              text.selectNodeContents(head);
+              return head.getBoundingClientRect().right - text.getBoundingClientRect().right;
+            })
+          );
+        expect(Math.min(...heads)).toBeGreaterThan(0);
       });
 });
 

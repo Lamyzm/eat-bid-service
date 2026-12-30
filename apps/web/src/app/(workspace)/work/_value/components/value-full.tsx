@@ -124,7 +124,7 @@ function MonthTable({ methods, source }: Methods) {
                 key={key}
                 scope='col'
                 data-method={key}
-                className='px-2 text-table whitespace-normal'
+                className='px-2 text-table whitespace-normal **:data-[slot=merged-name]:whitespace-normal'
               >
                 <MergedName name={name} sole={sole} />
               </TableHead>

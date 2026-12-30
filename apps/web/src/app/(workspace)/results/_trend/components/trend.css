@@ -26,8 +26,9 @@
   [data-slot='trend-table'] {
     --bar: clamp(0.75rem, 34cqw / var(--columns), 2.75rem);
     --names: 7rem;
+    --column: 2.875rem;
     width: 100%;
-    min-width: calc(var(--names) + var(--columns) * 2.875rem);
+    min-width: calc(var(--names) + var(--columns) * var(--column));
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
@@ -70,6 +71,10 @@
     }
     [data-slot='trend-table'][data-merged] {
       --names: 6.75rem;
+    }
+    /* 세 자리 수 둘이 나란히 서는 열은 숫자가 창 밖으로 잘리지 않게 넓힌다. */
+    [data-slot='trend-table'][data-wide] {
+      --column: 3.5rem;
     }
     [data-slot='trend-table'] tr > :first-child {
       padding-left: 0.25rem;

@@ -96,6 +96,7 @@ export function TrendTable({ series }: { readonly series: TrendSeries }) {
       <table
         data-slot='trend-table'
         data-merged={sole === null ? undefined : true}
+        data-wide={most >= 100 || undefined}
         style={{ '--columns': columns.length, '--rows': rows.length } as CSSProperties}
         className='text-table tabular-nums'
       >
