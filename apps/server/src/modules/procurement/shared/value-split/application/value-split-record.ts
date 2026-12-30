@@ -111,8 +111,14 @@ function basisOf(input: Parameters<typeof assignmentOf>[0]): AssignmentBasis {
   };
 }
 
+/** 화면 값과 장부 줄을 만드는 데 보는 배정의 조각이다. 계정마다 나눈 배정(`split-1`)과 사업자번호마다의 번호(`split-2`)가 함께 쓴다. */
+type AssignedCell = Pick<
+  ValueSplitAssignment,
+  "auctionAttemptId" | "floorRate" | "cell" | "amount" | "reason" | "method" | "methodVersion" | "basisPeriod" | "basisObservedThrough" | "basisCount"
+>;
+
 /** 배정을 화면 값으로 바꾼다. 금액과 %는 배정할 때와 같은 식으로 만든다. */
-export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyId: bigint | null): BusinessValueRecord {
+export function assignedValueOf(assignment: AssignedCell, supplierPartyId: bigint | null): BusinessValueRecord {
   const multiple = multipleText(assignment.cell);
   const baseRelativeRate = positionBaseRelativeRate(assignment.floorRate, multiple);
   return {
@@ -121,6 +127,7 @@ export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyI
     position: { amount: assignment.amount, baseRelativeRate },
     source: {
       kind: "assigned",
+      methodVersion: assignment.methodVersion,
       entry: ledgerEntryOf(assignment, supplierPartyId, baseRelativeRate),
     },
   };
@@ -131,7 +138,7 @@ export function assignedValueOf(assignment: ValueSplitAssignment, supplierPartyI
  * 업체로 이어지지 않은 사업장의 나눈 값은 줄을 남기지 않는다 — 장부를 읽는 복기와 마감 뒤 상세는 전국 규칙 줄을 계정 전체에 보인 값으로 읽는다. 그 값은
  * 배정 기록에 있다.
  */
-function ledgerEntryOf(assignment: ValueSplitAssignment, supplierPartyId: bigint | null, rate: BaseRelativeBidRate): BidDisplayEntry | null {
+function ledgerEntryOf(assignment: AssignedCell, supplierPartyId: bigint | null, rate: BaseRelativeBidRate): BidDisplayEntry | null {
   const plainRule = assignment.method === "national-rule" && assignment.reason === "own";
   if (!plainRule && (supplierPartyId === null || assignment.method === "national-rule")) return null;
   return {

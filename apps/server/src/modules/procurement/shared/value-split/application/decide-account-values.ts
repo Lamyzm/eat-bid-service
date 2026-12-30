@@ -10,6 +10,7 @@ import { decisionForBusiness, type WorkspaceBusinessRecord, type WorkspaceLearne
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import type { ValueReads } from "../../value-reads/application/value-reads";
 import { VALUE_SPLIT_RULE_VERSION } from "../domain/plan-value-split";
+import type { AccountValueGate } from "./account-value-gate";
 import type { AccountValueAuction, DecideAccountValuesInput } from "./account-value-request";
 import { AccountValues } from "./account-values";
 import { byAuctionOf, gainsOf, planFor, unassignedAuctionIds, type GainOf, type PlannedAuction, type SplitTarget } from "./plan-auction-assignments";
@@ -17,7 +18,7 @@ import { readRecentBidders } from "./recent-bidders";
 import { assignedValueOf } from "./value-split-record";
 import type { ValueSplitStore } from "./value-split-store";
 
-export class DecideAccountValues {
+export class DecideAccountValues implements AccountValueGate {
   constructor(
     private readonly transactions: UnitOfWork,
     private readonly store: ValueSplitStore,
@@ -25,6 +26,11 @@ export class DecideAccountValues {
     /** `EATBID_VALUE_SPLIT`이다. 꺼져 있으면 배정 표를 읽지도 쓰지도 않는다. */
     readonly enabled: boolean,
   ) {}
+
+  /** 사업장이 하나인 계정은 나눌 상대가 없어 자기 값을 그대로 받는다. */
+  replacesOwnValues(businessCount: number): boolean {
+    return this.enabled && businessCount > 1;
+  }
 
   /** 값을 정한다. 공고를 열었으면(`open`) 배정을 남기고 그 값을 낸다. 남긴 배정은 되돌리지 않는다. */
   async decide(input: DecideAccountValuesInput): Promise<AccountValues> {

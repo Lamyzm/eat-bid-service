@@ -2,6 +2,7 @@
  * @module 책임: 공고 하나에서 계정의 사업장마다 어느 배수 칸을 받을지 정하는 순서(번호 돌리기, 이어받기, 첫 값, 다음 값)와 원 단위 올림 뒤에도 금액이
  * 겹치지 않는다는 규칙을 소유한다(ADR 0142, #1347). 읽기·쓰기와 화면 칸은 모른다.
  */
+import { rotatedByAuction } from "./auction-rotation";
 import { widestGapCell, type SplitGain } from "./split-gain";
 
 /** 배정 규칙의 판이다. 번호 돌리기, 다음 값 식, 이어받기 순서를 바꾸면 올린다. 이미 배정한 값은 판이 바뀌어도 그대로다. */
@@ -114,17 +115,6 @@ function inTurn(input: SplitPlanInput): readonly SplitBusiness[] {
  * 묶음의 사업장이 같은 횟수로 앞 번호를 받는다. 넣지 않을 공고의 앞 번호를 받아 다른 사업장의 값만 밀리는 일을 줄인다.
  */
 export function turnOf(auctionAttemptId: bigint, businessIds: readonly bigint[], recentIds: ReadonlySet<bigint>): readonly bigint[] {
-  const start = spread(auctionAttemptId);
-  const rotated = (ids: readonly bigint[]) => ids.length === 0 ? [] : [...ids.slice(start % ids.length), ...ids.slice(0, start % ids.length)];
+  const rotated = (ids: readonly bigint[]) => rotatedByAuction(ids, auctionAttemptId);
   return [...rotated(businessIds.filter((id) => recentIds.has(id))), ...rotated(businessIds.filter((id) => !recentIds.has(id)))];
-}
-
-/** 공고 번호를 흩는 FNV-1a다. 번호를 그대로 나누면 같은 날 잇달아 올라온 공고의 순서가 규칙적으로 이어진다. */
-function spread(auctionAttemptId: bigint): number {
-  let hash = 0x811c9dc5;
-  for (const character of auctionAttemptId.toString(10)) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 0x01000193) >>> 0;
-  }
-  // 아래 비트만 쓰면 나머지가 치우친다. 위 비트를 섞어 내린다.
-  return (hash ^ (hash >>> 15)) >>> 0;
 }

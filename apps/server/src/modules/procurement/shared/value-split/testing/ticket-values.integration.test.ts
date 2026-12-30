@@ -1,0 +1,176 @@
+// docker PostgreSQL이 필요한 통합 테스트다. 메모리 저장소로는 볼 수 없는 것 — 배포되는 api 권한, 동시에 읽은 요청의 잠금과 유일 제약, SQL이 가르는 K2 상태,
+// 화면 장부의 왕복, 조회 횟수 — 만 본다. 차례와 값의 규칙은 순수 시험이 본다.
+import { describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+
+import type { TestSql } from "../../../../../../fixtures/disposable-database.fixture";
+import { baseAmountOf, databaseGate, LIST_COMPUTED_AT, NOTICE_IDS, revisionOf, rewrite, TEN_SHOPS, ticketDatabase } from "../../../../../../fixtures/ticket-database.fixture";
+import { TICKET_NOW, ticketInput, ticketRow, type TicketShop } from "../../../../../../fixtures/ticket-values.fixture";
+import { businessValueLedgerEntries, type AccountValueRecord } from "../../../application/decide-business-value";
+import { DrizzleBidDisplayLedger, type BidDisplayLedgerDatabase } from "../../../infrastructure/drizzle/drizzle-bid-display-ledger";
+import type { DecideAccountValuesInput } from "../application/account-value-request";
+
+const { withDatabase, expectOwnedContainersCleanedUp } = ticketDatabase;
+const rowsOf = (ids: readonly bigint[]) => ids.map((id) => ticketRow(id, baseAmountOf(id)));
+const [GANA, NARAE, DAON] = TEN_SHOPS as readonly TicketShop[] as [TicketShop, TicketShop, TicketShop];
+const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+
+/** 사업장마다, 공고마다 보인 금액이다. 읽지 못해 닫힌 값이 있으면 시험이 실패한다. */
+async function read(api: TestSql, input: DecideAccountValuesInput) {
+  const { gate, statements, failures } = databaseGate(api);
+  const values = await gate.decide(input);
+  expect(failures).toEqual([]);
+  return {
+    values,
+    statements: statements.count,
+    amounts: input.rows.map((row) => input.valued.businesses.map((business) => amountOf(values.of(row.auction.auctionAttemptId, business.registeredBusinessId)))),
+  };
+}
+
+const list = (shops: readonly TicketShop[], ids: readonly bigint[]) => ticketInput(shops, rowsOf(ids));
+const storedTickets = (owner: TestSql) => owner.unsafe(`
+  select auction_attempt_id::int as auction, base_amount::text as base, business_number as number, assignment_sequence as sequence,
+         multiple_ten_thousandths as cell, reason, workspace_id::int as workspace
+    from app.value_split_assignment order by auction_attempt_id, base_amount, assignment_sequence`);
+/** 추가 전용 표라 소유자도 고치지 못한다. 처음부터 다시 정할 때만 비운다. */
+const forget = (owner: TestSql) => rewrite(owner, "delete from app.value_split_assignment");
+
+describe("번호표 PostgreSQL 경계", () => {
+  test("목록·상세·확장·다른 계정이 동시에 처음 읽어도 번호가 겹치거나 비지 않고, 혼자 읽을 때와 같은 번호다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const ids = NOTICE_IDS.slice(0, 6);
+      const alone = await read(api, list(TEN_SHOPS, ids));
+      const expected = await storedTickets(owner);
+      expect(expected).toHaveLength(60);
+      for (const row of alone.amounts) expect(new Set(row).size).toBe(10);
+      await forget(owner);
+
+      // 다른 계정이 뒤에 같은 번호 둘을 등록했다. 원래 묶음의 값은 그대로이고 그 계정도 같은 값을 본다.
+      await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
+        values (2, ${NARAE.number}, '2026-11-01T00:00:00Z', 1), (2, ${GANA.number}, '2026-11-02T00:00:00Z', 1)`;
+      const neighbour = [NARAE, GANA].map((shop, index) => ({ ...shop, id: BigInt(1001 + index), workspaceId: 2n }));
+      const [first, second, third, ...opened] = await Promise.all([
+        read(api, list(TEN_SHOPS, ids)),
+        read(api, list(neighbour, [...ids].reverse())),
+        read(api, list(TEN_SHOPS.slice(4), ids.slice(2))),
+        ...TEN_SHOPS.map((shop, index) => read(api, ticketInput(TEN_SHOPS, rowsOf([ids[index % ids.length]!]), { purpose: { kind: "open", businessIds: [shop.id] } }))),
+      ]);
+      expect(opened).toHaveLength(10);
+      expect(await storedTickets(owner)).toEqual(expected);
+      expect(first!.amounts).toEqual(alone.amounts);
+      expect(second!.amounts).toEqual([...alone.amounts].reverse().map((row) => [row[1]!, row[0]!]));
+      expect(third!.amounts).toEqual(alone.amounts.slice(2).map((row) => row.slice(4)));
+      expect(expected.every((ticket) => ticket.workspace === 1)).toBe(true);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("조회 수는 공고 수와 사업장 수에 따라 늘지 않고, 다시 읽을 때는 저장한 번호만 읽는다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const counts: number[][] = [];
+      for (const [shops, ids] of [[TEN_SHOPS.slice(0, 1), NOTICE_IDS.slice(0, 1)], [TEN_SHOPS, NOTICE_IDS]] as const) {
+        await forget(owner);
+        const first = await read(api, list(shops, ids));
+        const again = await read(api, list(shops, ids));
+        expect(again.amounts).toEqual(first.amounts);
+        counts.push([first.statements, again.statements]);
+      }
+      // 처음: 번호·보인 값·저장한 번호 + 목록·공고·지난 투찰 + 잠금·다시 읽기 둘·저장. 다시: 번호·보인 값·저장한 번호.
+      expect(counts).toEqual([[10, 3], [10, 3]]);
+      expect(await storedTickets(owner)).toHaveLength(400);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("K2의 네 상태와 바뀐 입력을 SQL이 가르고, 계산 시각은 줄을 옮긴 build가 아니라 계산한 build의 것이다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const three = [GANA, NARAE, DAON];
+      const [normal, missing, changed, bare] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint];
+      await rewrite(owner, `
+        -- 묶음은 계정이 등록한 번호 전부라, 세 곳만 남긴다.
+        update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23;
+        -- 다온푸드는 기록이 모자라다. 나래푸드는 계산한 적이 없다.
+        update mart.learned_pick_value_firm set outcome = 'below-memory-minimum' where supplier_party_id = ${DAON.firm};
+        delete from mart.learned_pick_value_firm where supplier_party_id = ${NARAE.firm};
+        delete from mart.learned_pick_value where supplier_party_id in (${NARAE.firm}, ${DAON.firm});
+        -- 새 공고, 품목이 정정된 공고, 목록을 모르는 앞 버전 값 작업이 쓴 줄이다.
+        delete from mart.learned_pick_value where auction_attempt_id = ${missing};
+        insert into core.auction_revision (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, source_status, title,
+            announced_at, deadline_at, base_amount, floor_rate, currency, lineage_observed, posted_at) overriding system value
+          select 5000 + auction_attempt_id, auction_attempt_id, 5000 + auction_attempt_id, 5000 + auction_attempt_id, repeat('f', 64), source_status, title,
+                 announced_at, deadline_at, base_amount, floor_rate, currency, lineage_observed, posted_at
+            from core.auction_revision where auction_revision_id = ${revisionOf(changed)};
+        insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${5000n + changed}, 411, 'eligibility_area');
+        update mart.learned_pick_value set ticket_multiples = null, computed_in_build_id = null where auction_attempt_id = ${bare}`);
+
+      const { values } = await read(api, list(three, [normal, missing, changed, bare]));
+      const kindsOf = (id: bigint) => three.map((shop) => values.of(id, shop.id).kind);
+      expect([normal, missing, changed, bare].map(kindsOf)).toEqual([
+        ["value", "not-computed", "value"],
+        ["not-computed", "not-computed", "not-computed"],
+        ["not-computed", "not-computed", "not-computed"],
+        ["not-computed", "not-computed", "not-computed"],
+      ]);
+      const tickets = await owner.unsafe(`
+        select business_number as number, reason, method, method_version as version, basis_period as period, basis_count as rounds, ordering_bid_count as bids,
+               basis_supplier_party_id::int as basis, to_char(basis_observed_through at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as computed_at
+          from app.value_split_assignment order by assignment_sequence`);
+      const basis = { method: "learned", period: "2025-06~2026-10", rounds: 300, basis: Number(GANA.firm), computed_at: LIST_COMPUTED_AT };
+      expect(tickets).toEqual<object[]>([
+        { number: GANA.number, reason: "own", version: "0123456789ab", bids: 59, ...basis },
+        { number: DAON.number, reason: "next", version: "0123456789ab+split-2", bids: 57, ...basis },
+      ]);
+
+      // 나래푸드의 계산이 끝나면 앞 번호를 두고 다음 번호를 받는다.
+      await rewrite(owner, `insert into mart.learned_pick_value_firm (build_id, supplier_party_id, outcome) values (903, ${NARAE.firm}, 'below-memory-minimum')`);
+      expect((await read(api, list(three, [normal]))).amounts[0]![1]).toMatch(/^\d+\.00$/u);
+      expect((await storedTickets(owner)).map((ticket) => [ticket.number, ticket.sequence])).toEqual([[GANA.number, 1], [DAON.number, 2], [NARAE.number, 3]]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("정정·늦은 등록·운영자 이동 뒤에도 앞 번호가 남고, 켜기 전에 본 공고는 장부의 배수를 마감까지 보인다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const [notice, shownNotice] = [NOTICE_IDS[0]!, NOTICE_IDS[1]!];
+      const three = [GANA, NARAE, DAON];
+      await rewrite(owner, "update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23");
+      const before = await read(api, list(three, [notice]));
+
+      // 기초금액이 정정되면 이미 받은 배수로 금액만 다시 만든다. 값 작업이 새 목록을 만들 때까지 기다리지 않는다.
+      await rewrite(owner, `update core.auction_revision set base_amount = 8000000 where auction_attempt_id = ${notice}`);
+      const corrected = await read(api, ticketInput(three, [ticketRow(notice, "8000000")]));
+      expect(corrected.amounts).not.toEqual(before.amounts);
+      const slots = (await storedTickets(owner)).map((ticket) => [ticket.base, ticket.number, ticket.sequence, ticket.cell, ticket.reason]);
+      expect(slots.slice(3).map(([, ...slot]) => slot.slice(0, 3))).toEqual(slots.slice(0, 3).map(([, ...slot]) => slot.slice(0, 3)));
+      expect(slots.slice(3).every(([base, , , , reason]) => base === "8000000.00" && reason === "carried")).toBe(true);
+
+      // 다른 계정의 번호를 운영자가 이 묶음으로 옮겼다. 등록하지 않은 번호라도 묶음에 들고, 그 계정이 읽으면 이 묶음의 다음 번호를 받는다.
+      const moved: TicketShop = { ...TEN_SHOPS[3]!, id: 1001n, workspaceId: 3n };
+      await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
+        values (3, ${moved.number}, '2026-12-05T00:00:00Z', 1)`;
+      await owner`insert into app.business_number_link (business_number, workspace_id, decided_at, decided_by_principal_id, cause)
+        values (${moved.number}, 1, '2026-12-05T01:00:00Z', 1, 'link')`;
+      await read(api, ticketInput([moved], [ticketRow(notice, "8000000")]));
+      expect((await storedTickets(owner)).slice(6)).toMatchObject([{ number: moved.number, sequence: 4, reason: "next", workspace: 1 }]);
+
+      // 켜기 전에 다른 계정에서 본 V6 값이다. 다시 보여도 장부 줄은 늘지 않고, 묶음의 누구에게도 번호를 주지 않는다.
+      await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
+        values (2, ${GANA.number}, '2026-11-01T00:00:00Z', 1)`;
+      await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
+          first_base_relative_rate, single_base_relative_rate, basis_period, basis_count, first_served_at, last_served_at)
+        values (2, ${shownNotice}, ${GANA.firm}, 'market-pick', '2026-11-20', 90, 88.6410, 88.6410, '2026-08~2026-10', 90, '2026-12-04T05:00:00Z', '2026-12-04T05:00:00Z'),
+               (2, ${shownNotice}, ${GANA.firm}, 'segment-pick', '2026-12-01', 90, 89.8200, 89.8200, '2026-09~2026-11', 90, '2026-12-05T05:00:00Z', '2026-12-05T05:00:00Z')`;
+      const row = rowsOf([shownNotice])[0]!;
+      const { values } = await read(api, ticketInput(three, [row]));
+      expect(values.of(shownNotice, GANA.id)).toMatchObject({ method: "segment-pick", position: { baseRelativeRate: "89.8200" }, source: { kind: "unassigned" } });
+      expect(values.of(shownNotice, NARAE.id)).toMatchObject({ method: "learned", source: { kind: "unassigned" } });
+      const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
+      await ledger.record({ workspaceId: 2n, servedAt: TICKET_NOW, entries: businessValueLedgerEntries(row.auction, null, [values.of(shownNotice, GANA.id)]) });
+      expect(await owner.unsafe(`select method, served_count::int as served from app.bid_display_record order by bid_display_record_id`)).toEqual<object[]>([
+        { method: "market-pick", served: 1 }, { method: "segment-pick", served: 2 },
+      ]);
+      expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice))).toEqual([]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+});

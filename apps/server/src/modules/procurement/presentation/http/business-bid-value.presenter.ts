@@ -17,6 +17,9 @@ import type { OpenAuctionRecord } from "../../application/open-auction-reader";
 import { businessValueModelsWire } from "./value-models.presenter";
 import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
+/** 옛 칸의 `version`은 모형 sha256 앞 12자리만 받는다. 첫 칸이 아닌 번호의 방법 버전에는 그 뒤에 배정 규칙이 붙어 있다. */
+const LEARNED_VERSION_LENGTH = 12;
+
 /** 응답에 더 실을 것이다. 요청하지 않은 칸은 key째 빼 옛 확장·web이 모르는 key를 받지 않게 한다. */
 type BusinessBidValueInclude = { readonly businessValue: boolean; readonly auctionContext: boolean };
 
@@ -53,11 +56,15 @@ export function businessValueWire(value: AccountValueRecord): BusinessValueWire 
 function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): BidBoardLearnedFirmCellWire | null {
   switch (value.source.kind) {
     case "learned-firm": return learnedFirmCellWire(value.source.firm);
+    // 번호표로 받은 K2 값은 옛 확장에도 그대로 준다. 비우면 그 확장을 쓰는 사업장만 값이 없고, 자기 K2를 대신 주면 형제 사업장과 같은 값이 된다
+    // (ADR 0148 결정 7). 다른 방법으로 받은 값은 옛 칸에 말할 자리가 없다.
+    case "assigned":
+    case "unassigned": return value.method === "learned"
+      ? { state: "learned", version: value.source.methodVersion.slice(0, LEARNED_VERSION_LENGTH), position: learnedPositionWire(value.position) }
+      : null;
     // 이번 달 선정으로 낸 값(ADR 0124)도 옛 칸에 그 까닭을 말할 자리가 없어 전국 규칙과 같이 값 없음으로 낸다.
     case "selected-market":
     case "selected-segment":
-    // 형제 사업장과 나눠 배정한 값(ADR 0142)도 같다. 옛 확장에 나누기 전 값을 내면 사이트와 다른 값이 된다.
-    case "assigned":
     case "rule": return null;
   }
 }

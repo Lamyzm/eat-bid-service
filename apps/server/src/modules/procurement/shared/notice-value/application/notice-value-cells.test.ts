@@ -8,7 +8,7 @@ const positionOf = (rate: string) => ({
 });
 const nationalCell = (rate: string): NoticeValueCellRecord => ({
   kind: "value", nationalReason: null,
-  value: { kind: "value", method: "national-rule", position: positionOf(rate), source: { kind: "assigned", entry: null } },
+  value: { kind: "value", method: "national-rule", position: positionOf(rate), source: { kind: "assigned", methodVersion: "2026-10-10+split-1", entry: null } },
 });
 
 describe("사업장끼리 나눈 전국 규칙 값의 요약", () => {

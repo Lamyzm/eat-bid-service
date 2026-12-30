@@ -3,7 +3,7 @@
  * 이용권 확인과 넣을 공고와 같은 사업장 값 칸 판정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270·#533,
  * ADR 0071·0076·0078).
  *
- * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`DecideAccountValues`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
+ * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`AccountValueGate`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
  */
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
@@ -23,7 +23,7 @@ import type { DecideLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
-import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 
 export interface GetBusinessBidValueInput {
   readonly principal: ResolvedPrincipal;
@@ -35,7 +35,7 @@ export interface GetBusinessBidValueInput {
 }
 
 /**
- * 공고를 못 찾은 것과 값 칸을 따져 본 것 둘이다. 값 칸은 넣을 공고의 사업장 칸과 같은 판정(`DecideAccountValues`)이다 — 이용권 없음,
+ * 공고를 못 찾은 것과 값 칸을 따져 본 것 둘이다. 값 칸은 넣을 공고의 사업장 칸과 같은 판정(`AccountValueGate`)이다 — 이용권 없음,
  * 계산 전 같은 까닭도 그 칸이 말한다(#533).
  */
 export type BusinessBidValueRecord =
@@ -57,7 +57,7 @@ export class GetBusinessBidValue {
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
-    private readonly accountValues: DecideAccountValues,
+    private readonly accountValues: AccountValueGate,
   ) {}
 
   execute(input: GetBusinessBidValueInput): Effect.Effect<
@@ -109,7 +109,7 @@ export class GetBusinessBidValue {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    // 확장이 연 사업장 하나만 배정한다. 열지 않은 사업장에 미리 값을 주지 않는다(ADR 0142).
+    // 확장이 연 사업장 하나의 값만 묻는다. 번호는 관문이 묶음의 다른 사업장에도 함께 준다(ADR 0148 결정 7).
     const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "open", businessIds: [business.registeredBusinessId] } });
     const value = values.opened(auction.auctionAttemptId, business.registeredBusinessId);
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
