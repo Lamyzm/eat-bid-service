@@ -6,6 +6,7 @@
 import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { useState } from 'react';
 
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
@@ -17,7 +18,7 @@ import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import { dateText } from '@/app/(workspace)/home/_utils/kst-text';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
 import type { MissedAuctions } from '../hooks/use-missed-auctions';
-import { EATBID_NAME, WOULD_WIN_TITLE } from '../utils/present-missed';
+import { WOULD_WIN_TITLE } from '../utils/present-missed';
 import { valueGauge, wholeWon, type NameOfTone } from '../utils/value-gauge';
 import { AuctionsTable } from './auctions-table';
 import { ValueGauge } from './value-gauge';
@@ -64,7 +65,7 @@ function PickedAuction({ auction }: { readonly auction: ValueMethodMissedAuction
       case 'floor':
         return '하한';
       case 'eatbid':
-        return EATBID_NAME;
+        return RECOMMENDED_NAME;
       case 'mine':
         return businesses.length === 1 || businessId === null ? '내 값' : nameOf(businessId);
     }

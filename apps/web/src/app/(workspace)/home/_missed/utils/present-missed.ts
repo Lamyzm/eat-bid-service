@@ -5,6 +5,7 @@
 import type { MyHomeReplayFiguresWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
 import { monthNumber } from '@/app/(workspace)/home/_utils/kst-text';
@@ -62,10 +63,8 @@ export function missedMonthBars(wins: ReplayWins): readonly MonthBar[] {
   }));
 }
 
-/** 펼친 칸이 부르는 우리 값의 이름이다. 공고 상세의 이름과 같다. */
-export const EATBID_NAME = 'eatbid 추천';
 /** 공고 목록이 비었거나 못 읽었을 때 판에 서는 제목이다. 공고가 있으면 고른 학교 이름이 제목이다. */
-export const WOULD_WIN_TITLE = `${EATBID_NAME} 값이면 낙찰인 공고`;
+export const WOULD_WIN_TITLE = `${RECOMMENDED_NAME} 값이면 낙찰인 공고`;
 
 /** 막대에 적을 건수가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 적을지 정한다(`missed.css`·`missed-face.css`). */
 export function widestDigits(counts: readonly number[]): 1 | 2 | 3 {

@@ -2,8 +2,7 @@
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import { MergedName } from '@/entities/value-method/components/merged-name';
-
-import { RECOMMENDED_SHORT } from '../_utils/eatbid-value';
+import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-name';
 
 export function RecommendedName({
   sole,
