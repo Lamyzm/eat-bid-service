@@ -1,4 +1,6 @@
 /** @module 책임: 접은 사업장 칸 — 몇 곳인지와 사업장마다의 지난 1년 성적·확장 연결 — 을 그린다. 자리에 다 들어가는 줄까지만 보인다. */
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
@@ -18,11 +20,14 @@ function focusTileToggle(face: HTMLElement | null) {
 
 export function BusinessFace({
   rows,
-  notice
+  notice,
+  action
 }: {
   readonly rows: readonly BusinessRow[];
   /** 방금 등록하거나 뺐다는 글이다. 읽기 도구에는 칸이 따로 알린다. */
   readonly notice: string | null;
+  /** 방금 한 일에 이어서 누를 것이다. 칸 전체가 펼침 단추라 부르는 쪽이 `TileActions`에 담아 준다. */
+  readonly action: ReactNode;
 }) {
   return (
     <>
@@ -85,6 +90,7 @@ export function BusinessFace({
           ))}
         </TileList>
       </TileFigure>
+      {action}
     </>
   );
 }

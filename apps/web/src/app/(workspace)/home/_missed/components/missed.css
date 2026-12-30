@@ -6,13 +6,21 @@
     font-size: 0.9375rem;
     line-height: 1.35;
     [data-slot='tile-number'] {
-      min-width: calc(var(--digits) * 1ch + 0.55em);
       margin-top: -0.25rem;
       font-size: clamp(2.125rem, min(20cqh, 20.5cqw), 7rem);
       line-height: 1;
       > small {
         margin-left: 0.15em;
         font-size: 0.4em;
+      }
+      /* 달을 골라 자릿수가 줄어도 옆의 금액이 움직이지 않게, 1년의 숫자를 보이지 않게 한 벌 더 깔아 그 폭만큼 자리를 둔다. 뒤의 여백은 `건`의 폭이다. */
+      &::after {
+        display: block;
+        height: 0;
+        padding-right: 0.4em;
+        overflow: hidden;
+        visibility: hidden;
+        content: var(--widest);
       }
     }
     > p {

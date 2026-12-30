@@ -46,6 +46,14 @@ test('루트는 로그인 없이 랜딩을 열고 로그인 화면도 세션 없
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('첫 화면에 옛 로그인 실패 주소로 들어온 사람은 로그인 화면에서 그 사실을 본다(#1450)', async ({
+  page
+}) => {
+  await page.goto('/?error=invalid_code');
+  await expect(page).toHaveURL(/\/login\?error=invalid_code$/);
+  await expect(page.getByRole('alert').filter({ hasText: '로그인하지 못했어요' })).toBeVisible();
+});
+
 test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루트 공유 그림을 낸다(#569)', async ({
   page
 }) => {

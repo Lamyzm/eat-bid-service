@@ -387,9 +387,22 @@ function modelValuesResponse(request: Request, url: URL) {
           modelId: chosenMethod(request, businessId, month),
           reason: 'leader'
         })),
-        replayedAuctions: ids.filter((id) => modelRate(roundOf(id)!, party, 'k2') !== null).length,
+        replayedAuctions: ids.filter((id) => {
+          const round = roundOf(id);
+          return round !== undefined && modelRate(round, party, 'k2') !== null;
+        }).length,
         rows: ids.map((auctionId) => {
-          const round = roundOf(auctionId)!;
+          const round = roundOf(auctionId);
+          // 홈의 자료에서 온 공고는 이 자료에 없다. 서버도 모르는 공고는 오류 대신 값 없음으로 답한다.
+          if (round === undefined) {
+            const none = { state: 'none', reason: 'not-computed' } as const;
+            return {
+              auctionId,
+              openedMonth: null,
+              replay: none,
+              models: MODELS.map((modelId) => ({ modelId, ...none }))
+            };
+          }
           const winner = winnerOf(round);
           const reason = round.floorRate === '90.000' ? 'not-computed' : 'not-offered';
           const chosen = recommendedRate(request, round, { businessId, party });
