@@ -84,6 +84,17 @@ for (const viewport of WINDOWS)
       await expect(picked).toHaveAccessibleName(/^2026년 12월 /);
     });
 
+    test('막대를 두 번 이어 눌러도 둘째 누름이 펼친 표의 다른 달을 고르지 않는다', async ({
+      page
+    }) => {
+      const trend = tile(page, 'trend');
+      await openResults(page);
+      await picks(trend).nth(1).dblclick();
+      await resultsReady(page);
+      await expect(trend).toHaveAttribute('data-expanded', 'true');
+      await expect(page).toHaveURL(/m=2026-02/);
+    });
+
     test('넣은 공고의 줄을 누르면 그 공고가 골라진 채 보이는 자리에서 펼쳐진다', async ({
       page
     }) => {
@@ -141,19 +152,37 @@ for (const viewport of WINDOWS)
     test('홈의 순위 줄과 놓쳤지만 막대도 누른 업체와 달이 골라진 채 펼쳐진다', async ({ page }) => {
       await openHome(page);
       const rank = frame(page, 'rank');
-      const [index] = (await pressable(rank)).slice(-2);
-      const row = await textOfRow(rank, index!);
-      let shifted = await pressAt(page, rank, index!);
-      await homeReady(page);
-      const picked = rank.locator('[data-slot="tile-sheet"] ol [aria-pressed="true"]');
-      await expect(picked).toHaveCount(1);
-      expect(row).toContain((await picked.locator('.truncate').first().textContent())!.trim());
-      expect(await shifted()).toBeLessThan(0.001);
-      await page.keyboard.press('Escape');
-      await settled(page);
+      const lines = (await pressable(rank)).slice(-2);
+      expect(lines).toHaveLength(2);
+      let shifted = await watchShifts(page);
+      // 마지막 줄은 열 곳 아래의 내 사업장이다. 펼친 판에서는 목록 아래 `내 사업장 순위`에 있다.
+      for (const index of lines) {
+        const row = await textOfRow(rank, index);
+        shifted = await pressAt(page, rank, index);
+        await homeReady(page);
+        const picked = rank
+          .locator('[data-slot="tile-sheet"]')
+          .locator('[aria-pressed="true"], li[aria-current="true"]');
+        await expect(picked).toHaveCount(1);
+        const name = (await picked.locator('.truncate').first().textContent())!.trim();
+        expect(row).toContain(name);
+        await expect(rank.getByRole('link', { name: `${name} 보기` })).toBeVisible();
+        expect(await shifted()).toBeLessThan(0.001);
+        await page.keyboard.press('Escape');
+        await settled(page);
+      }
 
       const missed = frame(page, 'missed');
-      const bar = (await pressable(missed)).at(-2)!;
+      const bars = await pressable(missed);
+      // 휴대폰의 막대는 손가락으로 고르기에 너무 좁아 누르면 칸만 열린다.
+      if (viewport.width < 768) {
+        expect(bars).toEqual([]);
+        await missed.locator('[data-slot="month-bars"]').click({ force: true });
+        await expect(missed).toHaveAttribute('data-expanded', 'true');
+        await expect(page).not.toHaveURL(/m=/);
+        return;
+      }
+      const bar = bars.at(-2)!;
       const month = /^\d+월/.exec(await textOfRow(missed, bar))![0];
       shifted = await pressAt(page, missed, bar);
       await homeReady(page);

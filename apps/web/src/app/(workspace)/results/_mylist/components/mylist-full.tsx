@@ -115,6 +115,7 @@ export default function MylistFull({
                   listed={ready}
                   method={method}
                   pickedId={pickedId}
+                  firstId={firstPick}
                   bodyRef={reveal}
                   onPick={pick}
                 />

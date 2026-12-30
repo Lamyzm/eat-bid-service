@@ -7,7 +7,7 @@
 import { parseAsString, useQueryState } from 'nuqs';
 import { useCallback } from 'react';
 
-import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
+import { useBoard } from '@/shared/ui/expand-board/expand-board';
 
 import type { ReplayWins } from '../utils/present-missed';
 import { MISSED_TILE } from '../utils/tile';
@@ -35,12 +35,12 @@ export function usePickedMonth(months: readonly Month[]): PickedMonth {
 /** 접은 칸의 막대를 누르면 그달을 고르고 칸을 연다. */
 export function useOpenMonth(): (month: string) => void {
   const { pickMonth } = useAskedMonth();
-  const { pick } = useTilePick(MISSED_TILE.id);
+  const { open } = useBoard();
   return useCallback(
     (month: string) => {
       pickMonth(month);
-      pick(month);
+      open(MISSED_TILE.id);
     },
-    [pickMonth, pick]
+    [pickMonth, open]
   );
 }

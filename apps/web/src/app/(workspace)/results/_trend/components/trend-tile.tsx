@@ -3,8 +3,8 @@
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
+import { useBoard } from '@/shared/ui/expand-board/expand-board';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
-import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/results/_components/read-face';
 import { WideWait } from '@/app/(workspace)/results/_components/wide-full';
@@ -19,7 +19,7 @@ const TrendFull = lazyFull(() => import('./trend-full'));
 export function TrendTile() {
   const state = useRecentPeriods();
   const { period, pickPeriod } = usePeriod();
-  const { pick } = useTilePick(TREND_TILE.id);
+  const { open } = useBoard();
   return (
     <BoardTile
       {...TREND_TILE}
@@ -37,7 +37,7 @@ export function TrendTile() {
             pickedMonth={period.kind === 'month' ? period.month : null}
             onPick={(month) => {
               pickPeriod({ kind: 'month', month });
-              pick(month);
+              open(TREND_TILE.id);
             }}
           />
         )}

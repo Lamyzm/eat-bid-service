@@ -34,13 +34,19 @@ interface TrendRow {
   readonly key: string;
   readonly name: ReactNode;
   readonly text: (column: TrendColumn) => string;
-  readonly tone?: 'won' | 'eatbid';
+  /** 막대와 같은 수의 줄만 막대 색을 쓴다. */
+  readonly tone?: 'all-won' | 'won' | 'eatbid';
 }
 
 /** 넣은 공고 전체의 결과다. */
 const RESULT_ROWS: readonly TrendRow[] = [
   { key: 'entered', name: '넣은 공고', text: ({ figures }) => groupDigits(figures.entered) },
-  { key: 'won', name: '실제 낙찰', text: ({ figures }) => groupDigits(figures.won), tone: 'won' },
+  {
+    key: 'won',
+    name: '실제 낙찰',
+    text: ({ figures }) => groupDigits(figures.won),
+    tone: 'all-won'
+  },
   { key: 'rate', name: '낙찰률', text: ({ figures }) => shareText(figures.won, figures.entered) },
   { key: 'above', name: '하한 위', text: ({ figures }) => groupDigits(figures.aboveFloor) },
   { key: 'below', name: '하한미달', text: ({ figures }) => groupDigits(figures.belowFloor) }
@@ -143,6 +149,7 @@ export function TrendTable({ series }: { readonly series: TrendSeries }) {
             <tr
               key={key}
               className={cn(
+                tone === 'all-won' && 'font-bold',
                 tone === 'won' && 'font-bold text-caution',
                 tone === 'eatbid' && 'text-eatbid',
                 key === method && 'font-bold'

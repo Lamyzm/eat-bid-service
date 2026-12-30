@@ -56,9 +56,11 @@
       font-size: 0.75rem;
     }
   }
+  /* 이름이 없는 달이 생기는 폭이면 막대 하나가 손가락보다 훨씬 좁다. 그때는 달을 고르지 않고 칸만 연다. */
   @container figure (width < 13.25rem) {
     [data-slot='month-label']:not([data-every-other]),
-    [data-digits='2'] [data-slot='month-count']:not([data-every-other]) {
+    [data-digits='2'] [data-slot='month-count']:not([data-every-other]),
+    [data-slot='month-bars'] [data-slot='tile-pick'] {
       visibility: hidden;
     }
   }

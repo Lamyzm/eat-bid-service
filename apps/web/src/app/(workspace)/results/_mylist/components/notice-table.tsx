@@ -41,19 +41,22 @@ export function NoticeTable({
   listed: { rows, days, more },
   method,
   pickedId,
+  firstId,
   bodyRef,
   onPick
 }: {
   readonly listed: Pick<ListedAuctions, 'rows' | 'days' | 'more'>;
   readonly method: ValueMethod;
   readonly pickedId: string | null;
+  /** 접은 칸에서 눌러 온 공고다. 처음부터 그 줄까지 붙인다. */
+  readonly firstId: string | null;
   readonly bodyRef: RefCallback<HTMLElement>;
   readonly onPick: (auctionId: string) => void;
 }) {
   const { thisMonth } = useBoardScope();
   const onKeyDown = useRowKeys(onPick);
-  const pickedAt = rows.findIndex(({ auctionId }) => auctionId === pickedId);
-  const { drawn, end } = useGrowingRows(rows, more, pickedAt + 1);
+  const firstAt = rows.findIndex(({ auctionId }) => auctionId === firstId);
+  const { drawn, end } = useGrowingRows(rows, more, firstAt + 1);
   return (
     <>
       <BoardTable>

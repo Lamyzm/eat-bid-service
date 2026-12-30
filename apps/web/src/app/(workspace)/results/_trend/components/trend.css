@@ -21,6 +21,8 @@
     --row: clamp(1.5rem, 5.4cqh, 2.125rem);
     height: 100%;
     overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: 6.75rem;
     container-type: size;
   }
   [data-slot='trend-table'] {
@@ -68,12 +70,10 @@
   /* 표가 창보다 넓으면 이름 열 옆에 열이 반쯤 가려지지 않게, 남는 폭을 보이는 열 수(`--shown`)로 나누고 열의 경계에서 멈춘다. 세 자리 수 둘이 나란히 서는
      표(`data-wide`)는 열을 덜 보이고 넓게 쓴다. */
   @container (width < 40rem) {
-    [data-slot='trend-room'] {
-      scroll-snap-type: x proximity;
-      scroll-padding-left: 6.75rem;
-    }
-    [data-slot='trend-table'],
     [data-slot='trend-table'][data-merged] {
+      --names: 6.75rem;
+    }
+    [data-slot='trend-table'] {
       --names: 6.75rem;
       --shown: 8;
       --column: calc((100cqw - var(--names)) / var(--shown));
