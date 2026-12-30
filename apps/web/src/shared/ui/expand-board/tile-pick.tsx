@@ -42,8 +42,8 @@ export function TilePick({
         className
       )}
       style={style}
-      // 읽기 도구에 없는 자리라 초점도 받지 않는다. 누른 채 밖에서 놓아도 초점이 여기 남지 않는다.
-      onMouseDown={(event) => event.preventDefault()}
+      // 읽기 도구에 없는 자리다. 누른 채 밖으로 나가 놓으면 초점이 여기 남지 않게 한다.
+      onMouseLeave={({ currentTarget }) => currentTarget.blur()}
       onClick={({ currentTarget }) => {
         focusTile(currentTarget);
         onPick();

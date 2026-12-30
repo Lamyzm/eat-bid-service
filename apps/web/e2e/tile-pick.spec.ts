@@ -13,7 +13,13 @@ import {
   watchShifts
 } from './support/home/home-page';
 import { recountMethod, sourceOf } from './support/home/recount';
-import { openResults, pressResultTile, resultsReady, tile } from './support/result-board/page';
+import {
+  openResults,
+  pressResultTile,
+  resultsReady,
+  tile,
+  toggleOf
+} from './support/result-board/page';
 import { inSpan, recountSpan } from './support/result-board/recount';
 
 /** 시험 브라우저는 스크롤 막대를 숨긴다. PC의 크롬처럼 보이게 해야 막대가 생기며 아래가 밀리는 것을 잡는다. */
@@ -73,6 +79,11 @@ for (const viewport of WINDOWS)
       await expect(picked).toHaveCount(1);
       await expect(picked).toHaveAccessibleName(/^2026년 2월 /);
       expect(await shifted()).toBeLessThan(0.001);
+      // 초점은 칸의 단추로 옮기지만, 마우스로 눌렀으니 키보드용 테두리는 서지 않는다.
+      await expect(toggleOf(page, 'trend')).toBeFocused();
+      expect(await toggleOf(page, 'trend').evaluate((node) => node.matches(':focus-visible'))).toBe(
+        false
+      );
 
       // 한 번에 달을 고르고 칸을 열었으므로 뒤로 한 번이면 둘 다 돌아온다.
       await page.goBack();
@@ -232,4 +243,25 @@ test('월별 낙찰의 두 막대는 비교한 공고 안에서 센 수이고, �
   expect(await cells(/^비교한 공고/)).toEqual(counted.map(({ compared }) => compared));
   expect(await cells(/^그중 실제 낙찰/)).toEqual(counted.map(({ mine }) => mine));
   expect(await cells(/^eatbid 추천/)).toEqual(counted.map(({ won }) => won));
+});
+
+test('스크롤 막대가 자리를 차지하는 좁은 창에서도 마지막 달의 숫자가 막대에 가리지 않는다', async ({
+  page
+}) => {
+  for (const [width, height] of [
+    [390, 844],
+    [390, 640]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const search of ['&m=2026-12', '&m=2026']) {
+      await openResults(page, { search: `?open=trend${search}` });
+      const hidden = await tile(page, 'trend')
+        .locator('[data-slot="trend-room"]')
+        .evaluate((room) => {
+          const last = room.querySelector('thead th:last-child')!.getBoundingClientRect();
+          return last.right - (room.getBoundingClientRect().left + room.clientWidth);
+        });
+      expect(hidden, `${width}x${height}${search}`).toBeLessThanOrEqual(1);
+    }
+  }
 });

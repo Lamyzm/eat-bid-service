@@ -40,7 +40,7 @@
     --names: 7.75rem;
   }
   [data-slot='trend-table'] thead > tr {
-    height: max(7.25rem, 100cqh - var(--rows) * var(--row) - 0.25rem);
+    height: max(7.25rem, 100cqh - var(--rows) * var(--row) - var(--spare, 0.25rem));
   }
   [data-slot='trend-table'] thead :is(th, td) {
     position: relative;
@@ -75,6 +75,8 @@
     }
     [data-slot='trend-table'] {
       --names: 6.75rem;
+      /* 옆으로 넘기는 스크롤 막대의 자리다. 비워 두지 않으면 그 높이만큼 넘쳐 세로 스크롤 막대까지 생긴다. */
+      --spare: 1rem;
       --shown: 8;
       --column: calc((100cqw - var(--names)) / var(--shown));
     }
@@ -83,6 +85,10 @@
     }
     [data-slot='trend-table'] thead th {
       scroll-snap-align: start;
+    }
+    /* 세로 스크롤 막대가 자리를 차지하는 창에서도 마지막 열의 숫자가 막대에 가리지 않는다. */
+    [data-slot='trend-table'] thead th:last-child {
+      scroll-snap-align: end;
     }
     [data-slot='trend-table'] tr > :first-child {
       padding-left: 0.25rem;

@@ -169,10 +169,10 @@ export function TrendTable({ series }: { readonly series: TrendSeries }) {
   );
 }
 
-/** 표가 옆으로 넘치는 좁은 창에서는 고른 달이 보이는 자리에서 연다. */
+/** 표가 옆으로 넘치는 좁은 창에서는 고른 달이 보이는 자리에서 연다. 한 열을 더 넘겨 고른 달이 세로 스크롤 막대에 가리지 않게 한다. */
 function showPicked(room: HTMLDivElement | null) {
-  const picked = room?.querySelector('th[data-picked]');
+  const picked = room?.querySelector('th[data-picked]')?.getBoundingClientRect();
   if (!room || !picked) return;
-  const beyond = picked.getBoundingClientRect().right - room.getBoundingClientRect().right;
-  if (beyond > 0) room.scrollLeft += beyond;
+  const beyond = picked.right - room.getBoundingClientRect().right;
+  if (beyond > 0) room.scrollLeft += beyond + picked.width;
 }
