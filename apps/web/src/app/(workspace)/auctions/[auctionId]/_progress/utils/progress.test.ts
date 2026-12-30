@@ -33,6 +33,9 @@ describe('개찰 단계', () => {
     expect(progressAt('2026-12-24T00:59:59Z').biddable).toBe(true);
     expect(progressAt('2026-12-24T01:00:00Z').biddable).toBe(false);
     expect(progressAt('2026-12-24T02:00:00Z').biddable).toBe(false);
+    const unknown = { ...TIMES, deadlineAt: null };
+    expect(presentProgress({ ...unknown, now: at('2026-12-24T01:30:00Z') }).biddable).toBe(true);
+    expect(presentProgress({ ...unknown, now: at('2026-12-24T02:00:00Z') }).biddable).toBe(false);
   });
 
   test('오늘이 아닌 시각에는 날짜를 붙인다', () => {

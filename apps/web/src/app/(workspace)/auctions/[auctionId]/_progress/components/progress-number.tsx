@@ -4,10 +4,7 @@ import { Fragment } from 'react';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import type { Progress } from '../utils/progress';
-
-/** 다른 칸이 펼쳐져 옆으로 비키면 이 칸의 숫자도 이웃과 같은 크기여야 해서, 아무 칸도 펼치지 않은 판에서만 줄인다. */
-const QUIET =
-  '[[data-slot=expand-board]:not(:has([data-expanded]))_&>[data-slot=tile-number]]:text-stat';
+import './progress-number.css';
 
 export function ProgressNumber({
   main,
@@ -18,7 +15,7 @@ export function ProgressNumber({
   readonly quiet?: boolean;
 }) {
   return (
-    <div className={quiet ? QUIET : undefined}>
+    <div data-slot='progress-time' data-quiet={quiet || undefined}>
       <Main main={main} />
     </div>
   );

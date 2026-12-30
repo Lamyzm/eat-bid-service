@@ -109,7 +109,8 @@ export function presentProgress(input: {
           },
     steps,
     failed: false,
-    biddable: beforeDeadline
+    // 마감을 모르는 공고는 서버도 마감 전으로 보고 값을 준다.
+    biddable: !waiting && (deadline === null || now < deadline)
   };
 }
 

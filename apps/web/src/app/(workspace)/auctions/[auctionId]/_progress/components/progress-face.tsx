@@ -8,6 +8,7 @@ import { TileCaption, TileFigure, TileList } from '@/shared/ui/expand-board/tile
 import type { CrowdGuess } from '../utils/crowd';
 import type { OwnValue } from '../utils/own-values';
 import type { Progress } from '../utils/progress';
+import { standingValueOf } from '../utils/standing';
 import { ProgressNumber } from './progress-number';
 import { ProgressSteps } from './progress-steps';
 import { StandingValue } from './standing-value';
@@ -30,19 +31,21 @@ export function ProgressFace({
 }) {
   const entered = values.filter(({ bid }) => bid !== null);
   // 유찰된 공고에는 이번에 넣을 값이 없다.
-  const standing = failed ? undefined : values.find(({ businessId }) => businessId === standingId);
+  const standing = failed ? null : standingValueOf(values, standingId);
   return (
     <>
-      <ProgressNumber main={main} quiet={standing !== undefined} />
+      <ProgressNumber main={main} quiet={standing !== null} />
       {crowd === null ? null : (
         <TileCaption>예상 참여 업체 수 {formatCount(crowd.middle, '곳')}</TileCaption>
       )}
       <TileFigure>
         <div className='flex h-full flex-col justify-end gap-3'>
-          {standing === undefined ? null : (
+          {standing === null ? null : (
             <StandingValue value={standing} copyable={biddable} roomForBid={entered.length > 0} />
           )}
-          <ProgressSteps steps={steps} failed={failed} />
+          <div className='flex max-h-1/2 min-h-21 flex-1 flex-col'>
+            <ProgressSteps steps={steps} failed={failed} />
+          </div>
           {unread ? (
             <p className='shrink-0 text-label font-semibold text-tile-sub'>
               {customerStateCopy('block.read-failed', { subject: '사업장' }).title}
@@ -52,7 +55,7 @@ export function ProgressFace({
             <OwnBids
               entered={entered}
               extensionMissing={extensionMissing}
-              belowValue={standing !== undefined}
+              belowValue={standing !== null}
             />
           )}
         </div>
@@ -75,7 +78,7 @@ function OwnBids({
     <div
       className={cn(
         'flex min-h-0 shrink flex-col gap-1.5 border-t border-tile-line pt-3 text-label',
-        // 휴대폰에서 고른 사업장의 값까지 서면 목록이 한 줄도 안 들어간다. 제목만 남기지 않고 펼친 칸에 맡긴다.
+        // 낮은 칸(휴대폰, 태블릿)에 고른 사업장의 값까지 서면 목록이 한 줄도 안 들어간다. 제목만 남기지 않고 펼친 칸에 맡긴다.
         belowValue && entered.length > 0 && '[@container_figure_(height<22.5rem)]:hidden'
       )}
     >

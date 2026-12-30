@@ -17,12 +17,13 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
-import { hasEntered, hasPass, isComputed, readinessResponse } from './account-scene';
+import { hasEntered, hasPass, isComputed, isOffered, readinessResponse } from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import { chosenMethod, recommendedRate, valueVersion } from './value-source';
 import {
   BEFORE_ID,
+  BEFORE_LOW_FLOOR_ID,
   BOARD_ORGANIZATION_ID,
   BOARD_RESET_PATH,
   BOARD_ROSTER_ARRIVE_PATH,
@@ -30,6 +31,7 @@ import {
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  LOW_FLOOR_ID,
   LATE_ID,
   OPENED_ID,
   LATE_ORGANIZATION_ID,
@@ -72,13 +74,19 @@ function outcomeOf(round: Round) {
     : { state: 'awarded' as const, winning: at(round, winner.rate) };
 }
 
-/** 명단이 나온 공고와 아직 안 나온 공고 셋을 한 이름으로 찾는다. */
+const isBefore = (auctionId: string) =>
+  auctionId === BEFORE_ID || auctionId === BEFORE_LOW_FLOOR_ID;
+
+/** 명단이 나온 공고와 아직 안 나온 공고 넷을 한 이름으로 찾는다. */
 function roundOf(auctionId: string): Round | undefined {
   const rounds = schoolRounds();
   const [sample] = rounds.filter((round) => round.id === '9301');
   if (sample === undefined) return undefined;
-  if (auctionId === BEFORE_ID)
-    return { ...sample, id: BEFORE_ID, openedAt: minutesFromNow(18), bids: sample.bids };
+  if (isBefore(auctionId)) {
+    const round =
+      auctionId === BEFORE_ID ? sample : rounds.find((other) => other.id === LOW_FLOOR_ID);
+    return round && { ...round, id: auctionId, openedAt: minutesFromNow(18) };
+  }
   if (auctionId === WAITING_ID)
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
@@ -101,8 +109,9 @@ function auctionResponse(round: Round, withRebid: boolean) {
     schedule: { announcedAt: kstAt(-9), deadlineAt: round.openedAt, openedAt: round.openedAt },
     pricing: {
       baseAmount: won(round.base),
-      plannedAmount:
-        round.id === BEFORE_ID ? null : won((round.base * round.floor) / Number(round.floorRate))
+      plannedAmount: isBefore(round.id)
+        ? null
+        : won((round.base * round.floor) / Number(round.floorRate))
     },
     provenance: {
       sourceSystem: 'eat',
@@ -149,18 +158,20 @@ function beforeOpening(request: Request, round: Round) {
         eatbid:
           position === null
             ? { state: 'floor-rate-excluded' as const }
-            : !hasPass(request)
-              ? { state: 'no-pass' as const }
-              : !isComputed(request, index)
-                ? { state: 'not-computed' as const }
-                : {
-                    state: 'value' as const,
-                    modelId: own === null ? ('national' as const) : ('k2' as const),
-                    position: { amount: position.amount, baseRelativeRate: position.rate },
-                    nationalReason:
-                      own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
-                    basis: 'live' as const
-                  }
+            : !isOffered(request, index)
+              ? { state: 'not-offered' as const }
+              : !hasPass(request)
+                ? { state: 'no-pass' as const }
+                : !isComputed(request, index)
+                  ? { state: 'not-computed' as const }
+                  : {
+                      state: 'value' as const,
+                      modelId: own === null ? ('national' as const) : ('k2' as const),
+                      position: { amount: position.amount, baseRelativeRate: position.rate },
+                      nationalReason:
+                        own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
+                      basis: 'live' as const
+                    }
       };
     })
   };
@@ -168,7 +179,7 @@ function beforeOpening(request: Request, round: Round) {
 
 function outcomeResponse(request: Request, round: Round) {
   const asOf = minutesFromNow(0);
-  if (round.id === BEFORE_ID)
+  if (isBefore(round.id))
     return myAuctionOutcomeV1ResponseSchema.parse({
       state: 'not-opened',
       asOf,
@@ -329,7 +340,7 @@ function rostersResponse(url: URL) {
     rosters: url.searchParams.getAll('ids').map((auctionId) => {
       const round = roundOf(auctionId);
       if (round === undefined) return { auctionId, state: 'not-found' };
-      if (auctionId === BEFORE_ID || (auctionId === WAITING_ID && !arrived))
+      if (isBefore(auctionId) || (auctionId === WAITING_ID && !arrived))
         return { auctionId, state: 'pending' };
       return {
         auctionId,

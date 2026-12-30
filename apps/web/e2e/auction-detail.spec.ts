@@ -218,9 +218,10 @@ test.describe('개찰 단계', () => {
       const before = await tileBoxes(page);
       await arriveRoster(page);
       // 명단을 기다리는 동안 30초마다 다시 묻는다.
-      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]')).toContainText('등', {
-        timeout: 45_000
-      });
+      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]').first()).toContainText(
+        '등',
+        { timeout: 45_000 }
+      );
       await expect(header(page)).toContainText('명단 공개');
       await settled(page);
       expect(await tileBoxes(page)).toEqual(before);
