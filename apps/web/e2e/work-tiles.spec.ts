@@ -95,7 +95,9 @@ test('뒤로 가기는 펼친 칸을 닫아 목록으로 돌아오고, 앞으로
 test('화면에 들어와 첫 Tab을 누르면 본문으로 건너뛰기에 선다', async ({ page }) => {
   await openWork(page);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
+  const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS('padding', '8px 12px');
 });
 
 test('주소의 칸 이름이 없는 이름이면 목록이 펼쳐진다', async ({ page }) => {

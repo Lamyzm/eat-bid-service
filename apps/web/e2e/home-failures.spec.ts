@@ -6,7 +6,14 @@ import { valueMethodMissedPageSize } from '@eatbid/contracts/api/v1/me';
 import { expect, test, type Page } from '@playwright/test';
 
 import { stopRewriting, watchBuild } from './support/home/home-intake';
-import { frame, openHome, pickBusiness, sheet, signInHome, toggle } from './support/home/home-page';
+import {
+  frame,
+  openHome,
+  pickBusiness,
+  pressTile,
+  sheet,
+  signInHome
+} from './support/home/home-page';
 import {
   enteredBy,
   exactly,
@@ -96,7 +103,7 @@ test('사업장을 바꾼 숫자가 오기 전에 놓쳤지만 칸을 펼쳐도,
       await route.fallback();
     });
   await pickBusiness(page, '온누리미트');
-  await toggle(page, 'missed').click();
+  await pressTile(page, 'missed');
   const total = frame(page, 'missed').locator('[data-slot="missed-total"]');
   await expect(total).toContainText(exactly(recountMethod(sourceOf(10), 'selected').missedWon));
   await expect(total.locator('xpath=ancestor::*[@aria-busy][1]')).toHaveAttribute(

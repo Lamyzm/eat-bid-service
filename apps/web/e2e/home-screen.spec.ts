@@ -10,6 +10,7 @@ import {
   HOME_TILES,
   homeReady,
   openHome,
+  pressTile,
   settled,
   sheet,
   signInHome,
@@ -150,7 +151,7 @@ test.describe('여닫기', () => {
     const shifts = await watchShifts(page);
     for (const { id } of HOME_TILES) {
       for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
-        await toggle(page, id).click();
+        await pressTile(page, id);
         await expect(page).toHaveURL(new RegExp(`\\?open=${id}$`));
         await homeReady(page);
         expect(await documentHeight(page), id).toBe(height);

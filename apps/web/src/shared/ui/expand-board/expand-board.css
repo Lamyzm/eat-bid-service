@@ -243,6 +243,30 @@
     margin-block: auto;
   }
 
+  /* 그림 안에서 달·공고·업체 하나를 따로 누르는 자리다(`tile-pick.tsx`). 그림을 누름 단추 앞에 세우되 그림은 누름을 받지 않아, 빈 자리를 누르면 칸이 열린다. */
+  [data-slot='tile-figure']:has([data-slot='tile-pick']) {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+  }
+  [data-slot='tile-pick'] {
+    pointer-events: auto;
+  }
+  [data-slot='tile-pick']::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--tile-ink);
+    opacity: 0;
+    transition: opacity var(--motion-duration-state) var(--motion-easing-standard);
+    content: '';
+  }
+  @media (hover: hover) {
+    [data-slot='tile-pick']:hover::before {
+      opacity: 0.1;
+    }
+  }
+
   /* 초점 테두리는 칸 글자색이다. 부품의 파랑 테두리는 파란 칸에서 보이지 않는다. 부품이 utility로 테두리를 지우므로 !important로 이긴다. */
   [data-slot='tile-actions'] :focus-visible {
     outline: 2px solid var(--tile-action-ring) !important;
@@ -469,13 +493,15 @@
   }
 
   /* ── 여닫은 뒤에는 새로 나타난 것만 떠오른다: 펼친 내용, 그리고 큰 창에서 옆으로 밀려나 숨었던 그림·설명·범례(`display`가 돌아올 때 다시 돈다). 제목과
-     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음). ── */
+     숫자는 늘 보인 채 자리만 옮긴다. 첫 그림과 다른 화면에서 돌아온 판에는 없다(`data-moved` 없음).
+     끝난 움직임을 쥐고 있지 않게 `both`가 아니라 `backwards`로 둔다. `both`면 끝난 뒤에도 따로 떼어 그린 층이 남고, 화면이 바쁠 때 그 층이 투명한 채 굳어 펼친 칸이
+     통째로 비어 보였다. ── */
   [data-slot='expand-board'][data-moved] [data-slot='tile-full'] {
-    animation: tile-appear 220ms var(--motion-easing-enter) both;
+    animation: tile-appear 220ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대는 조금 기다렸다 나온다. 그 안에 다 받으면 뼈대가 번쩍이지 않고 내용이 바로 떠오른다. */
   [data-slot='expand-board'][data-moved] [data-slot='full-skeleton'] > [data-slot='tile-full'] {
-    animation: tile-appear 180ms 180ms var(--motion-easing-enter) both;
+    animation: tile-appear 180ms 180ms var(--motion-easing-enter) backwards;
   }
   /* 뼈대가 이미 보였으면 내용은 그 자리에서 바뀐다. 다시 떠오르면 흰 판이 사라졌다 나타난다(`full-place.tsx`). */
   [data-slot='expand-board'][data-moved]
@@ -504,7 +530,7 @@
         [data-slot='tile-legend'],
         [data-slot='tile-actions']
       ) {
-      animation: tile-appear 200ms 60ms var(--motion-easing-enter) both;
+      animation: tile-appear 200ms 60ms var(--motion-easing-enter) backwards;
     }
   }
 
