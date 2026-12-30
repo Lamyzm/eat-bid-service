@@ -43,13 +43,13 @@
   [data-slot='sigungu-tiles'] > [data-heat='full'] {
     color: var(--eb-panel);
   }
-  [data-heat='full']::before {
+  [data-slot='sigungu-tiles'] > [data-heat='full']::before {
     opacity: 1;
   }
   [data-slot='sigungu-tiles'] > [data-heat='none'] {
     color: var(--tile-sub);
   }
-  [data-heat='none']::before {
+  [data-slot='sigungu-tiles'] > [data-heat='none']::before {
     background-color: var(--eb-panel);
     opacity: 0.35;
   }
