@@ -57,7 +57,7 @@ test.describe('홈에서 고른 달', () => {
     await expect(side(page)).toContainText(`10월, 내가 넣은 공고 ${items(october.compared)} 기준`);
 
     await side(page).getByRole('link', { name: '결과 화면에서 자세히 보기' }).click();
-    await expect(page).toHaveURL(/\/results\?m=2026-10&open=model&biz=304,310$/);
+    await expect(page).toHaveURL(/\/results\?m=2026-10&open=model&biz=304(,|%2C)310$/);
     await resultsReady(page);
     await expect(
       tile(page, 'model').getByRole('button', { name: /^eatbid 값만 낙찰/ })
