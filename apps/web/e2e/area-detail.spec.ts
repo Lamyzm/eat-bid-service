@@ -101,6 +101,27 @@ test.describe('조건·이동·상태', () => {
     await expect(page.getByRole('heading', { name: /공고 398건/ })).toBeVisible();
   });
 
+  test('분포 그림은 탭 정지 하나이고 방향키로 막대와 내 점을 짚어 팁 글을 읽어 준다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    const chart = page.getByRole('group', { name: /낙찰 값 분포 그래프예요\. 방향키로/ });
+    // ECharts는 그림이 보일 때 받아 그린다. 그려지기 전의 방향키는 짚을 것이 없다.
+    await expect(chart.locator('svg')).toBeVisible();
+    await chart.focus();
+    await page.keyboard.press('Home');
+    const live = page.locator('figure [aria-live="polite"]');
+    await expect(live).toContainText('하한선보다');
+    // 막대와 점은 가로 순서로 섞여 있다. 내 점(`… 내 값`)에 닿을 때까지 오른쪽으로 옮긴다.
+    for (let step = 0; step < 80; step += 1) {
+      if ((await live.textContent())?.includes('내 값')) break;
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(live).toContainText('내 값');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('내 값');
+  });
+
   test('50건 아래 지역은 숫자 대신 `–`와 까닭, 그림 대신 공고 표다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis/areas/4911');
