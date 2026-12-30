@@ -87,7 +87,7 @@ B·C·D가 등록하기 전과 뒤에 가나푸드와 나래푸드의 값은 같
 | 표 | 소유 | 바꾸는 것 |
 |---|---|---|
 | `mart.learned_pick_value` | dataplane | `ticket_multiples`와 `computed_in_build_id`를 더한다(#1531) |
-| `mart.value_model_score_round` | dataplane | K2 행에 같은 열을 더한다 |
+| `mart.value_model_score_round` | dataplane | K2 행에 `ticket_multiples`를 더한다 |
 | `app.value_split_assignment` | 서버 | 사업자번호와 순서를 정한 투찰 횟수를 더하고 기대 낙찰 열을 뺀다. `workspace_id`는 묶음의 기준 계정이다. 유일 제약은 (공고, 기초금액, 사업자번호), (묶음, 공고, 기초금액, 금액), (묶음, 공고, 기초금액, 순번) 셋이다 |
 | `app.business_number_link` | 서버 | 그대로 쓴다. 등록한 계정이 하나인 번호도 운영자가 묶을 수 있게 결정의 조건을 푼다 |
 
@@ -99,7 +99,8 @@ B·C·D가 등록하기 전과 뒤에 가나푸드와 나래푸드의 값은 같
 1. 값 20개의 목록과 새것만 계산(#1531). 서버와 화면은 목록을 읽지 않고, 지난 시장이 같으면 고객 값은 전과 같다. 지난 회차가 나중에 고쳐지면 전에는 다음 발행에서 값이 바뀌었고 이제는 처음 계산한 값이 남는다.
 2. 막 등록한 업체만 계산하는 5분 회차와, 마감이 가까운데 K2가 없는 공고의 운영 알림.
 3. 결정 4~8을 하는 서버와 배정 표. 다음 달 개찰 공고 계산과 "모형이 바뀌어도 목록 유지"를 같은 때 켠다.
-   화면 장부의 계산 시각(`basis_observed_through`)도 이때 줄을 계산한 build의 것으로 바꾼다. 그 전까지는 줄을 옮겨 담은 활성 build의 시각이 적힌다.
+   화면 장부의 계산 시각(`basis_observed_through`)과 응답의 `valueBuild.computedAt`도 이때 줄을 계산한 build의 것으로 바꾼다. 그 전까지는 줄을 옮겨 담은 활성 build의 시각이 적히고, 그동안 적힌 장부 줄은
+   나중에 고치지 못한다.
 4. 지난 공고의 `eatbid 추천`(결정 9)과 화면. 그다음 스위치를 켜고 옛 경로를 지운다.
 
 ## Consequences
