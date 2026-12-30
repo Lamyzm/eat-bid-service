@@ -1,5 +1,5 @@
 /**
- * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
+ * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 칸 수·지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
  * 넣기·빼기, 수집 관제 조회 공개 표면을 제공한다.
  *
  * @boundary-waiver source-file-size owner=#712 reason="계약 타입 다시 내보내기와 browserRequest를 묶는 한 줄짜리 명령 함수만 있는 공개 표면이라 나누면 소비자 import 자리만 갈라진다" splitTrigger="명령 함수에 조회 조립이나 결과 해석이 들어가거나 업체 영업 명령이 셋을 넘으면 업체 명령을 따로 묶는다"
@@ -15,6 +15,7 @@ import type {
   GrantAccountPassCommand,
   OperatorAccountPass,
   OperatorBusinessAreasV1Response,
+  OperatorBusinessSlotsV1Response,
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
   TerminateAccountPassCommand,
@@ -35,6 +36,7 @@ import {
 } from './account-passes';
 import { putOperatorContactSettingWith } from './contact-setting';
 import { setOperatorBusinessAreasWith } from './business-areas';
+import { setOperatorBusinessSlotsWith } from './business-slots';
 import {
   dismissOperatorNewCustomerWith,
   renameOperatorCustomerWith,
@@ -76,11 +78,13 @@ export type {
   OperatorAccountPass,
   OperatorBusinessArea,
   OperatorBusinessAreasV1Response,
+  OperatorBusinessSlotsV1Response,
   OperatorBusinessStatus,
   OperatorCustomerBusiness,
   OperatorCustomerChange,
   OperatorCustomerChangedFilter,
   OperatorCustomerChangesV1Response,
+  OperatorCustomerListBusiness,
   OperatorCustomerListV1Response,
   OperatorCustomerName,
   OperatorCustomerPassState,
@@ -144,6 +148,7 @@ export {
   maxAccountPassMonths,
   maxOperatorNoteBodyLength,
   operatorFirmDeclineReasonMaxLength,
+  maxBusinessSlots,
   maxOperatorCustomerNameLength,
   operatorCustomerChangedFilterSchema,
   operatorCustomerSortSchema,
@@ -324,4 +329,12 @@ export function setOperatorBusinessAreas(
     registeredBusinessId,
     codeValueIds
   });
+}
+
+/** 고객 계정에 함께 등록할 수 있는 사업장 칸 수를 바꾼다. 바꾼 뒤의 칸 수와 기록을 돌려받는다(#1445). */
+export function setOperatorBusinessSlots(
+  workspaceId: string,
+  slots: number
+): Promise<OperatorBusinessSlotsV1Response> {
+  return setOperatorBusinessSlotsWith(browserRequest, { workspaceId, slots });
 }

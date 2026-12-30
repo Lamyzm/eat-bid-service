@@ -27,6 +27,8 @@ export function oneClickPlan(customer: OperatorCustomerSummary): ExtensionPlan |
 }
 
 export interface TodayExtension {
+  /** 끝난 계정을 연장하면 서버는 지금부터 새로 켠 것(`granted`)으로 남긴다. 뒤에 이어 붙인 것은 `extended`다. */
+  readonly kind: 'granted' | 'extended';
   readonly workspaceId: string;
   readonly accountPassId: string;
   readonly previousEndsAt: string | null;
@@ -34,16 +36,19 @@ export interface TodayExtension {
 }
 
 /**
- * 오늘 연장했고 아직 취소할 수 있는 줄이다. 서버가 가장 나중 줄의 취소 기한을 줄 때만 취소를 보인다 — 기한 셈은 서버가 소유한다.
+ * 오늘 켜거나 연장했고 아직 취소할 수 있는 줄이다. 서버가 가장 나중 줄의 취소 기한을 줄 때만 취소를 보인다 — 기한 셈은 서버가 소유한다.
+ * 끝난 계정을 연장한 줄을 빼면 같은 자리에 연장 단추가 다시 서서, 한 번 더 누른 것이 두 번째 연장이 된다.
  */
 export function todayExtensionOf(
   customer: OperatorCustomerSummary,
   today: Temporal.PlainDate
 ): TodayExtension | null {
   const event = customer.pass.latestEvent;
-  if (event === null || event.kind !== 'extended' || event.cancelableUntil === null) return null;
+  if (event === null || event.cancelableUntil === null) return null;
+  if (event.kind !== 'granted' && event.kind !== 'extended') return null;
   if (!kstDateOfText(event.occurredAt).equals(today)) return null;
   return {
+    kind: event.kind,
     workspaceId: customer.workspaceId,
     accountPassId: event.accountPassId,
     previousEndsAt: event.previousEndsAt,

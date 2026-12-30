@@ -4,13 +4,13 @@ import { sortingOf, sortOfSorting } from './column-sort';
 
 describe('고객 표 머리글 정렬과 주소', () => {
   test('주소의 정렬은 같은 이름의 열을 오름차순으로 표시한다', () => {
-    expect(sortingOf('number')).toEqual([{ id: 'number', desc: false }]);
     expect(sortingOf('name')).toEqual([{ id: 'name', desc: false }]);
     expect(sortingOf('ends')).toEqual([{ id: 'ends', desc: false }]);
   });
 
-  test('가입 최근 순은 맞는 열이 없어 어느 머리글도 정렬로 표시하지 않는다', () => {
+  test('가입 최근 순과 고객 번호 순은 맞는 열이 없어 어느 머리글도 정렬로 표시하지 않는다', () => {
     expect(sortingOf('joined')).toEqual([]);
+    expect(sortingOf('number')).toEqual([]);
   });
 
   test('누른 머리글은 방향과 상관없이 그 열의 정렬이 된다', () => {

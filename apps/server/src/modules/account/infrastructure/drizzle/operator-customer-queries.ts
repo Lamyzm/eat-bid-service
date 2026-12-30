@@ -177,8 +177,9 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
 function ordering(filter: OperatorCustomerFilter): SQL {
   switch (filter.sort) {
     case "ends":
-      // 아직 안 끝난 고객을 끝이 가까운 순으로, 그다음 최근에 끝난 고객, 마지막에 이용권 없는 고객이다.
-      return sql`(scoped.ends_at is null), (scoped.ends_at <= ${at(filter.now)}),
+      // 손볼 고객이 위에 온다: 새 고객을 신청이 늦은 순으로, 최근에 끝난 고객, 아직 안 끝난 고객을 끝이 가까운 순으로 두고 나머지는 마지막이다.
+      return sql`(not scoped.is_new), case when scoped.is_new then scoped.created_at end desc,
+        (scoped.ends_at is null), (scoped.ends_at > ${at(filter.now)}),
         case when scoped.ends_at > ${at(filter.now)} then scoped.ends_at end asc,
         scoped.ends_at desc, scoped.workspace_id`;
     case "joined":

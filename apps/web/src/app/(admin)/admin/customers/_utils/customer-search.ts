@@ -7,7 +7,15 @@
  */
 import { createSerializer, parseAsInteger, parseAsStringLiteral } from 'nuqs/server';
 
-export const CUSTOMER_STATES = ['all', 'new', 'active', 'ending', 'expired', 'no-value'] as const;
+export const CUSTOMER_STATES = [
+  'all',
+  'new',
+  'active',
+  'ending',
+  'expired',
+  'over',
+  'no-value'
+] as const;
 export const CUSTOMER_CHANGED = ['all', 'today', 'week'] as const;
 export const CUSTOMER_SORTS = ['ends', 'joined', 'name', 'number'] as const;
 

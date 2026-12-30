@@ -129,8 +129,8 @@ describe("운영자 고객 조회", () => {
       expect(endingOnly.counts.all).toBe(3);
       expect((await run(browse.list({ ...listing, state: "no-value" }))).items.map((item) => item.workspaceId)).toEqual([ending]);
 
-      // 만료일 가까운 순: 끝이 가까운 고객 → 먼 고객 → 이용권 없는 고객.
-      expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([ending, household, fresh]);
+      // 만료일 가까운 순: 새 고객 → 끝이 가까운 고객 → 먼 고객.
+      expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
       expect((await run(browse.list({ ...listing, sort: "joined" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
 
       // 최근 변경: 오늘 이용권 기록이 생긴 고객과 오늘 가입한 고객만.

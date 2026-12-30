@@ -8,7 +8,7 @@ import type { bulkExtendAccountPasses, OperatorCustomerSummary } from '@/api/ope
 
 type BulkExtendAccountPassCommand = Parameters<typeof bulkExtendAccountPasses>[0];
 
-/** 서버 왕복은 여기서 증명하지 않는다. 폼 틀로 옮긴 띠가 고른 기간·사유를 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓰는지만 본다. */
+/** 서버 왕복은 여기서 증명하지 않는다. 이 줄이 고른 기간·사유를 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓰는지만 본다. */
 const real = await import('@/api/operator');
 let sent: BulkExtendAccountPassCommand[] = [];
 mock.module('@/api/operator', () => ({
@@ -24,7 +24,7 @@ mock.module('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {} })
 }));
 
-const { BulkBand } = await import('./bulk-band');
+const { BulkBar } = await import('./bulk-bar');
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -39,23 +39,24 @@ const customer = {
 function show() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <BulkBand
+      <BulkBar
         selected={[customer]}
         nameOf={() => '해들푸드'}
         today={Temporal.PlainDate.from('2026-12-12')}
-        onDone={() => {}}
+        onExtended={() => {}}
+        onClose={() => {}}
       />
     </QueryClientProvider>
   );
 }
 
-describe('일괄 연장 띠', () => {
+describe('일괄 연장 줄', () => {
   test('사유를 고르기 전에는 연장 단추가 꺼져 있고, 연장 단추는 폼을 보내는 단추다', () => {
     const screen = show();
-    const submit = screen.getByRole('button', { name: '선택한 1곳 연장' });
+    const submit = screen.getByRole('button', { name: '연장 선택한 1곳' });
     expect(submit.getAttribute('type')).toBe('submit');
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: '선택 풀기' }).getAttribute('type')).toBe('button');
+    expect(screen.getByRole('button', { name: '취소' }).getAttribute('type')).toBe('button');
   });
 
   test('고른 기간·사유로 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓴다', async () => {
@@ -64,7 +65,7 @@ describe('일괄 연장 띠', () => {
 
     await user.click(screen.getByRole('combobox', { name: '사유' }));
     await user.click(await screen.findByRole('option', { name: '입금' }));
-    const submit = screen.getByRole('button', { name: '선택한 1곳 연장' });
+    const submit = screen.getByRole('button', { name: '연장 선택한 1곳' });
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
 
     await user.click(submit);

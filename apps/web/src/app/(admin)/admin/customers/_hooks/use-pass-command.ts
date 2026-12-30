@@ -9,16 +9,27 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { operatorQueryKeys, type AccountPassCommandResult } from '@/api/operator';
+import {
+  operatorQueryKeys,
+  type AccountPassCommandResult,
+  type OperatorAccountPass
+} from '@/api/operator';
 import { notifyFailure } from '@/shared/ui/notify';
 
-export function usePassCommand<Input>(send: (input: Input) => Promise<AccountPassCommandResult>) {
+export function usePassCommand<Input>(
+  send: (input: Input) => Promise<AccountPassCommandResult>,
+  options: {
+    /** 저장된 바로 뒤, 목록을 다시 읽기 전에 부른다. 거른 목록에서는 다시 읽으면 누른 줄이 사라져 그 뒤에는 부를 자리가 없다. */
+    readonly onSaved?: (accountPass: OperatorAccountPass) => void;
+  } = {}
+) {
   const client = useQueryClient();
   const router = useRouter();
   return useMutation({
     mutationFn: send,
     onSuccess: async (result) => {
       if (result.kind !== 'saved') return;
+      options.onSaved?.(result.accountPass);
       await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
       router.refresh();
     },

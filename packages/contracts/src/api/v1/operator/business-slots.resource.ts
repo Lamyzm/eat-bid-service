@@ -6,11 +6,14 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { maxRegisteredBusinesses } from "../me/business.resource";
 
+/** 칸 수의 위쪽이다. 계정 하나가 등록할 수 있는 사업장 수와 같다 — 그보다 큰 칸 수는 뜻이 없다. */
+export const maxBusinessSlots = maxRegisteredBusinesses;
+
 /**
- * 계정이 등록하기로 한 사업장 수다. 위쪽은 계정 하나가 등록할 수 있는 사업장 수와 같다 — 그보다 큰 칸 수는 뜻이 없다.
+ * 계정이 등록하기로 한 사업장 수다.
  * 등록된 사업장 수보다 작은 값도 받는다. 그 계정은 칸을 넘은 상태로 보이고 등록과 값은 그대로다(PDR-0044 결정 2·3).
  */
-export const businessSlotCountSchema = z.number().int().min(1).max(maxRegisteredBusinesses).meta({ id: "BusinessSlotCount" });
+export const businessSlotCountSchema = z.number().int().min(1).max(maxBusinessSlots).meta({ id: "BusinessSlotCount" });
 
 /** 한 응답이 싣는 바꾼 기록의 상한이다. 새것부터 싣고 넘친 옛 기록은 뺀다. */
 export const maxBusinessSlotChanges = 200;

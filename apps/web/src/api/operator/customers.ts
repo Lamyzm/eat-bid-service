@@ -1,11 +1,12 @@
 /**
- * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
+ * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처·사업장 칸 수 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
  * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689·#1090).
  */
 import {
   operatorAccountPassV1Operations,
   operatorCustomerV1Operations,
   type OperatorAccountPass,
+  type OperatorBusinessSlotsV1Response,
   type OperatorCustomerChangesV1Response,
   type OperatorCustomerListQuery,
   type OperatorCustomerListV1Response,
@@ -13,11 +14,12 @@ import {
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { ContractRequest } from '../_transport/request-contract';
+import { getOperatorBusinessSlotsWith } from './business-slots';
 
 const operations = operatorCustomerV1Operations;
 
 /** 목록 조건이다. 검색어는 주소에 남기지 않으므로 화면이 따로 들고 와 더한다. */
-export type OperatorCustomerListInput = Partial<OperatorCustomerListQuery>;
+export type OperatorCustomerListInput = Partial<Omit<OperatorCustomerListQuery, 'include'>>;
 
 /** 운영자가 아니면 서버가 403을 낸다. 운영 틀이 먼저 막지만, 그사이 권한이 빠진 경우를 장애가 아니라 "볼 수 없음"으로 그린다. */
 export type OperatorCustomerListRead =
@@ -36,6 +38,7 @@ export type OperatorCustomerRead =
       readonly customer: OperatorCustomerV1Response;
       readonly pass: OperatorAccountPass;
       readonly contact: OperatorCustomerContact;
+      readonly slots: OperatorBusinessSlotsV1Response;
     }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'forbidden' };
@@ -51,7 +54,11 @@ export async function listOperatorCustomersWith(
       response: await request({
         operation: operations.listOperatorCustomers,
         path: undefined,
-        query: operations.listOperatorCustomers.querySchema.parse(query),
+        // 칸 수와 칸에 든 사업장은 물은 요청에만 실린다. 배포가 겹치는 동안 옛 web이 새 응답을 거절하지 않게 서버가 그렇게 나눴다.
+        query: operations.listOperatorCustomers.querySchema.parse({
+          ...query,
+          include: 'business-slots'
+        }),
         signal
       })
     };
@@ -62,8 +69,9 @@ export async function listOperatorCustomersWith(
 }
 
 /**
- * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락처를 함께 그린다. 셋은 다른 operation이라 나란히 묻고, 어느 쪽이든 404면
- * 없는 고객이다. 연락처를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이의 옛 web이 깨지기 때문이다(#682).
+ * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락처, 사업장 칸 수를 함께 그린다. 넷은 다른 operation이라 나란히 묻고, 어느 쪽이든
+ * 404면 없는 고객이다. 연락처와 칸 수를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이의 옛 web이 깨지기
+ * 때문이다(#682).
  */
 export async function getOperatorCustomerWith(
   request: ContractRequest,
@@ -71,7 +79,7 @@ export async function getOperatorCustomerWith(
 ): Promise<OperatorCustomerRead> {
   const path = { workspaceId: input.workspaceId };
   try {
-    const [customer, pass, contact] = await Promise.all([
+    const [customer, pass, contact, slots] = await Promise.all([
       request({ operation: operations.getOperatorCustomer, path, signal: input.signal }),
       request({
         operation: operatorAccountPassV1Operations.getOperatorAccountPass,
@@ -83,14 +91,16 @@ export async function getOperatorCustomerWith(
         path,
         query: { include: 'contact-name' },
         signal: input.signal
-      })
+      }),
+      getOperatorBusinessSlotsWith(request, input)
     ]);
     return {
       kind: 'customer',
       customer,
       pass,
       // 배포가 겹치는 동안의 옛 서버는 이름을 싣지 않는다. 그때는 이름이 없는 것과 같게 그린다.
-      contact: { phoneNumber: contact.phoneNumber, name: contact.contactName ?? null }
+      contact: { phoneNumber: contact.phoneNumber, name: contact.contactName ?? null },
+      slots
     };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };

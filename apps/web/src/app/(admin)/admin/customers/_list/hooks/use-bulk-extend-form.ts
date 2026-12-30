@@ -27,6 +27,8 @@ const DEFAULTS: BulkExtendValues = { months: '3', reason: null };
 
 export function useBulkExtendForm(input: {
   readonly selected: readonly OperatorCustomerSummary[];
+  /** 저장된 바로 뒤, 목록을 다시 읽기 전에 연장한 고객 번호를 알린다. */
+  readonly onExtended?: (workspaceIds: readonly string[]) => void;
 }) {
   const client = useQueryClient();
   const router = useRouter();
@@ -43,7 +45,10 @@ export function useBulkExtendForm(input: {
       readonly months: number;
       readonly reason: AccountPassGrantReason;
     }) => bulkExtendAccountPasses({ ...command, workspaceIds: [...command.workspaceIds] }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      input.onExtended?.(
+        result.items.filter((item) => item.kind === 'extended').map((item) => item.workspaceId)
+      );
       await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
       router.refresh();
     },
