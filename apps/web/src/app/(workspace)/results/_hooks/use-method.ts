@@ -18,7 +18,7 @@ export interface PickedMethod {
 }
 
 /** @param own 고른 기간이 아닌 범위(열두 달·연도별)를 보는 칸이 그 범위에서 합친 방식이다. */
-export function useMethod(own?: SelectableValueMethod | null): PickedMethod {
+export function useMethod(own?: SelectableValueMethod | null | undefined): PickedMethod {
   const [picked, setPicked] = useQueryState('v', boardSearchParsers.v);
   const spanned = useSelectedSource().sole;
   const sole = own === undefined ? spanned : own;

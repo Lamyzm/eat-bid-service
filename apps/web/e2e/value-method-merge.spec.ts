@@ -81,6 +81,55 @@ test.describe('결과', () => {
       expect(outside).toBeLessThanOrEqual(0);
     });
 
+  for (const width of [390, 1366, 2560])
+    test(`접은 칸의 막대 이름은 폭 ${width}에서 한 줄에 선다`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openResults(page, { account: '10-solo', search: '?m=2026-12' });
+      const names = tile(page, 'model').locator(
+        '[data-slot="method-bars"] > li > span:first-child'
+      );
+      await expect(names.nth(1)).toHaveText('eatbid 추천 K2');
+      const lines = await names.evaluateAll((all) =>
+        all.map((name) => {
+          const text = document.createRange();
+          text.selectNodeContents(name);
+          return {
+            tops: new Set([...text.getClientRects()].map(({ bottom }) => Math.round(bottom / 4)))
+              .size,
+            spare: name.getBoundingClientRect().right - text.getBoundingClientRect().right
+          };
+        })
+      );
+      for (const { tops, spare } of lines) {
+        expect(tops).toBe(1);
+        expect(spare).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+  test('다른 방식을 쓴 달로 옮기는 동안 고른 공고의 값에 앞 달의 방식을 붙이지 않는다', async ({
+    page
+  }) => {
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    await page.route('**/api/v1/me/value-method-wins*', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openResults(page, { search: '?open=mylist&m=2026-10' });
+    const card = tile(page, 'mylist').getByRole('region', { name: '고른 공고' });
+    const recommended = card.locator('li > span[title^="eatbid 추천"]');
+    await expect(recommended).toHaveAttribute('title', /^eatbid 추천 K2/);
+    await page.getByRole('button', { name: '이전 달' }).click();
+    await expect(
+      tile(page, 'mylist').getByRole('heading', { name: /9월 넣은 공고/ })
+    ).toBeVisible();
+    await expect(card.getByRole('link', { name: '공고 상세 보기' })).toBeVisible();
+    await expect(recommended).toHaveCount(0);
+    const place = await card.getByRole('link', { name: '공고 상세 보기' }).boundingBox();
+    release();
+    await expect(recommended).toHaveAttribute('title', /^eatbid 추천 V6/);
+    expect(await card.getByRole('link', { name: '공고 상세 보기' }).boundingBox()).toEqual(place);
+  });
+
   test('합친 방식을 가리키는 옛 주소로 열면 eatbid 추천이 골라져 있다', async ({ page }) => {
     await openResults(page, { account: '10-solo', search: '?open=mylist&v=k2' });
     await expect(methodButtons(page, 'mylist').first()).toHaveAttribute('aria-pressed', 'true');
@@ -174,7 +223,7 @@ test.describe('홈', () => {
     { name: '달마다 바뀐', account: '10', lines: 5 },
     { name: '사업장마다 다른', account: '10-varied', lines: 5 }
   ]) {
-    test(`${name} 계정의 방식 표는 ${lines}줄이고 읽는 동안에도 막대가 움직이지 않는다`, async ({
+    test(`${name} 계정의 방식 표는 ${lines}줄이고 읽는 동안에도 막대와 숫자가 움직이지 않는다`, async ({
       page
     }) => {
       const { promise: held, resolve: release } = Promise.withResolvers<void>();
@@ -188,11 +237,17 @@ test.describe('홈', () => {
       await expect(names).toHaveCount(5);
       const bars = page.locator('[data-slot="pair-bars"]');
       await settled(page);
-      const before = await bars.boundingBox();
+      // `eatbid 추천`의 낙찰 건수는 방식을 읽기 전부터 서 있다.
+      const won = page
+        .locator('[data-slot="missed-methods"] tbody tr')
+        .nth(1)
+        .locator('td')
+        .first();
+      const before = [await bars.boundingBox(), await won.boundingBox()];
       release();
       await homeReady(page);
       await expect(names).toHaveCount(lines);
-      expect(await bars.boundingBox()).toEqual(before);
+      expect([await bars.boundingBox(), await won.boundingBox()]).toEqual(before);
       if (lines === 4) await expect(names.nth(1)).toHaveText('eatbid 추천 K2');
       else await expect(names.nth(2)).toHaveText('eatbid K2');
     });

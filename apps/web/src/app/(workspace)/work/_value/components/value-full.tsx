@@ -22,22 +22,27 @@ export default function ValueFull() {
   const state = useMethodWins();
   return (
     <ReadFull state={state}>
-      {(response, refreshing) => (
-        <TileFull>
-          <Refreshing active={refreshing}>
-            <TileSide description='최근 1년 동안 넣은 공고에서 이 방식의 값이었다면 낙찰받았을 건수예요'>
-              <MethodTable methods={response.methods} source={selectedSourceOf(response)} />
-              <p data-slot='value-note-88'>하한율 88% 공고에는 아직 eatbid 값을 제공하지 않아요</p>
-            </TileSide>
-          </Refreshing>
-          <TileSheet title='달마다 낙찰 건수'>
+      {(response, refreshing) => {
+        const methods = { methods: response.methods, source: selectedSourceOf(response) };
+        return (
+          <TileFull>
             <Refreshing active={refreshing}>
-              <MonthTable methods={response.methods} source={selectedSourceOf(response)} />
+              <TileSide description='최근 1년 동안 넣은 공고에서 이 방식의 값이었다면 낙찰받았을 건수예요'>
+                <MethodTable {...methods} />
+                <p data-slot='value-note-88'>
+                  하한율 88% 공고에는 아직 eatbid 값을 제공하지 않아요
+                </p>
+              </TileSide>
             </Refreshing>
-            <SheetFoot />
-          </TileSheet>
-        </TileFull>
-      )}
+            <TileSheet title='달마다 낙찰 건수'>
+              <Refreshing active={refreshing}>
+                <MonthTable {...methods} />
+              </Refreshing>
+              <SheetFoot />
+            </TileSheet>
+          </TileFull>
+        );
+      }}
     </ReadFull>
   );
 }

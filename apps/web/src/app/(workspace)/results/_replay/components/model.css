@@ -8,9 +8,13 @@
   /* 줄의 `display`는 여기서만 정한다. 클래스로 주면 아래의 숨기는 규칙을 이긴다. */
   [data-slot='method-bars'] > li {
     display: grid;
-    grid-template-columns: 4.75rem 1fr;
+    grid-template-columns: var(--names, 4.75rem) minmax(0, 1fr);
     align-items: center;
     gap: 0.5rem;
+  }
+  /* `eatbid 추천 K2`가 한 줄에 서는 폭이다. 막대의 시작을 맞추려고 모든 줄이 함께 넓어진다. */
+  [data-slot='method-bars']:has([data-slot='merged-name']) {
+    --names: 5.75rem;
   }
   [data-slot='method-bars'] [data-tone='actual'] {
     background-color: var(--eb-tile-won);

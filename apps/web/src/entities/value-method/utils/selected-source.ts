@@ -63,21 +63,33 @@ export function monthSource(
 /** 이보다 여러 번 바뀌면 한 줄에 서지 않는다. */
 const MOST_RUNS = 3;
 
-/** 섞인 범위를 `1~9월 V6, 10~12월 K2`로 적는다. 섞이지 않았거나, 달 이름이 겹치거나, 한 줄에 서지 않으면 null이다. 같은 방식이 없는 달은 적지 않는다. */
+interface SourceRun {
+  readonly method: SelectableValueMethod;
+  readonly from: number;
+  through: number;
+}
+
+/**
+ * 섞인 범위를 `1~9월 V6, 10~12월 K2`로 적는다. 섞이지 않았거나, 달 이름이 겹치거나, 한 줄에 서지 않으면 null이다. 같은 방식이 없는 달이 하나라도 끼면 그
+ * 달을 빠뜨린 글이 되므로 적지 않는다.
+ */
 export function sourceRuns({ sole, months }: SelectedSource): string | null {
   const repeated = new Set(months.map(({ month }) => month.slice(5))).size < months.length;
   if (sole !== null || repeated) return null;
-  const runs: { method: SelectableValueMethod | null; from: number; through: number }[] = [];
+  const runs: SourceRun[] = [];
   for (const { month, method } of months) {
+    if (method === null) return null;
     const at = Number(month.slice(5));
     const last = runs.at(-1);
     if (last?.method === method) last.through = at;
     else runs.push({ method, from: at, through: at });
   }
-  const named = runs.flatMap(({ method, from, through }) =>
-    method === null
-      ? []
-      : [`${from === through ? `${from}월` : `${from}~${through}월`} ${SOURCE_NAME[method]}`]
-  );
-  return named.length === 0 || named.length > MOST_RUNS ? null : named.join(', ');
+  return runs.length === 0 || runs.length > MOST_RUNS ? null : runs.map(runText).join(', ');
+}
+
+/** 해를 넘기면 `10월~1월`로 적는다. `10~1월`은 거꾸로 읽힌다. */
+function runText({ method, from, through }: SourceRun): string {
+  const name = SOURCE_NAME[method];
+  if (from === through) return `${from}월 ${name}`;
+  return from < through ? `${from}~${through}월 ${name}` : `${from}월~${through}월 ${name}`;
 }

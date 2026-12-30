@@ -5,12 +5,14 @@ import type {
   ValueMethod
 } from '@eatbid/contracts/api/v1/me';
 
-import { methodText } from '@/app/(workspace)/results/_utils/methods';
+import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
 import { shownMethods } from '@/entities/value-method/utils/selected-source';
 
 export interface MethodBar {
   readonly key: 'actual' | ValueMethod;
   readonly name: string;
+  /** `eatbid 추천`과 합친 방식이다. 이름 뒤에 작게 붙인다. */
+  readonly sole: SelectableValueMethod | null;
   readonly count: number;
   /** 가장 많은 막대를 1로 본 길이다. */
   readonly share: number;
@@ -47,13 +49,15 @@ export function modelView(
       {
         key: 'actual',
         name: '실제 낙찰',
+        sole: null,
         count: own.won,
         share: own.won / most,
         tone: 'actual'
       },
       ...shown.map(({ method, figures }) => ({
         key: method,
-        name: methodText(method, sole),
+        name: METHOD_NAME[method],
+        sole: method === 'selected' ? sole : null,
         count: figures.replayWon,
         share: figures.replayWon / most,
         tone: method === picked ? ('picked' as const) : ('other' as const)

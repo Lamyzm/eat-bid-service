@@ -12,19 +12,22 @@ import { Segments } from './segments';
 export function MethodSegments({
   own
 }: {
-  /** 고른 기간이 아닌 범위를 보는 칸이 그 범위에서 합친 방식이다. */
-  readonly own?: SelectableValueMethod | null;
+  /** 고른 기간이 아닌 범위를 보는 칸이 그 범위에서 합친 방식이다. 없으면 고른 기간의 것을 쓴다. */
+  readonly own?: SelectableValueMethod | null | undefined;
 }) {
   const { method, sole, pickMethod } = useMethod(own);
+  // 단추가 셋과 넷을 오가도 옆의 단추와 찾기 칸이 움직이지 않게 넷인 때의 폭을 지킨다.
   return (
-    <Segments
-      label='값 방식'
-      options={shownMethods(sole).map((value) => ({
-        value,
-        label: <MethodLabel method={value} sole={sole} />
-      }))}
-      value={method}
-      onPick={pickMethod}
-    />
+    <div className='flex min-w-60 shrink-0 justify-end max-sm:justify-start'>
+      <Segments
+        label='값 방식'
+        options={shownMethods(sole).map((value) => ({
+          value,
+          label: <MethodLabel method={value} sole={sole} />
+        }))}
+        value={method}
+        onPick={pickMethod}
+      />
+    </div>
   );
 }

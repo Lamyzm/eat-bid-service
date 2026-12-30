@@ -21,7 +21,11 @@ describe('eatbid 값이었다면 낙찰 칸', () => {
     });
     if (view.kind !== 'counted') throw new Error('값이 있어야 한다');
     // B0는 건수가 같아도 고른 방식이 아니므로 남는다.
-    expect(view.bars.map(({ name }) => name)).toEqual(['실제 낙찰', 'eatbid 추천 K2', 'B0']);
+    expect(view.bars.map(({ name, sole }) => [name, sole])).toEqual([
+      ['실제 낙찰', null],
+      ['eatbid 추천', 'k2'],
+      ['B0', null]
+    ]);
   });
 
   test('고른 방식의 낙찰을 앞에 세우고, 실제 낙찰은 비교한 공고 안에서 센다', () => {

@@ -23,6 +23,10 @@ const METHOD_NOTE: Readonly<Record<ValueMethod, string>> = {
   v6: '금액대와 참여 업체 수별로 정한 값'
 };
 
+function selectedNote(source: SelectedSource): string {
+  return sourceRuns(source) ?? METHOD_NOTE[source.sole ?? 'selected'];
+}
+
 export function methodLines(
   methods: readonly { readonly method: ValueMethod; readonly figures: ValueMethodFiguresWire }[],
   own: ValueMethodFiguresWire,
@@ -40,10 +44,7 @@ export function methodLines(
       .filter(({ method }) => shown.includes(method))
       .map(({ method, figures }) => ({
         method,
-        note:
-          method === 'selected'
-            ? (sourceRuns(source) ?? METHOD_NOTE[source.sole ?? method])
-            : METHOD_NOTE[method],
+        note: method === 'selected' ? selectedNote(source) : METHOD_NOTE[method],
         won: figures.compared === 0 ? '–' : groupDigits(figures.replayWon),
         amount: figures.compared === 0 ? '–' : formatEokWon(figures.replayAmount.amount)
       }))

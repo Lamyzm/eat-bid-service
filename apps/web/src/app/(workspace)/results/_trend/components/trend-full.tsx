@@ -51,14 +51,10 @@ export default function TrendFull() {
   );
 }
 
-/** 방식 단추는 이 구간의 `eatbid 추천`이 어느 방식인지 받은 뒤에 보인다. 넷인 때의 폭을 지켜 옆 단추가 움직이지 않는다. */
+/** 이 구간의 `eatbid 추천`이 어느 방식인지 받기 전에는 고른 기간의 단추를 보인다. */
 function TrendMethods({ unit }: { readonly unit: TrendUnit }) {
   const state = useTrendSeries(unit);
-  return (
-    <div className='flex min-w-60 justify-end max-sm:justify-start'>
-      {state.kind === 'ready' ? <MethodSegments own={state.value.source.sole} /> : null}
-    </div>
-  );
+  return <MethodSegments own={state.kind === 'ready' ? state.value.source.sole : undefined} />;
 }
 
 function TrendReport({ unit }: { readonly unit: TrendUnit }) {

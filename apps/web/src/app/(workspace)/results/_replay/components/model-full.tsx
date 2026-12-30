@@ -36,7 +36,7 @@ export default function ModelFull({
   /** 고른 방식의 숫자다. */
   readonly figures: Figures | null;
 }) {
-  const { method, sole, pickMethod } = useMethod();
+  const { method, pickMethod } = useMethod();
   const source = useSelectedSource();
   const { chips, compare, pickCompare, listed } = useCompared(figures);
   const { pickedId, pick, card } = usePickedRow(listed);
@@ -50,7 +50,7 @@ export default function ModelFull({
             <TileNumber unit='건'>{groupDigits(figures.replayWon)}</TileNumber>
             <MethodTable
               lines={methodLines(methods, figures, source)}
-              sole={sole}
+              sole={source.sole}
               picked={method}
               onPick={pickMethod}
             />

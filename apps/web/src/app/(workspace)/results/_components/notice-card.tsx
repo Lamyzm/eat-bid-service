@@ -14,7 +14,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useBoardScope } from '../_hooks/use-board-scope';
-import { useSelectedSource } from '../_hooks/use-selected-source';
+import { useReceivedSource } from '../_hooks/use-selected-source';
 import { useMethod } from '../_hooks/use-method';
 import { useMineName } from '../_hooks/use-mine-name';
 import type { CardState } from '../_utils/card-state';
@@ -92,7 +92,7 @@ function ReadyCard({
   readonly refreshing: boolean;
 }) {
   const { method } = useMethod();
-  const source = useSelectedSource();
+  const source = useReceivedSource();
   const mineName = useMineName();
   return (
     <CardFrame
@@ -111,13 +111,17 @@ function ReadyCard({
           <NoticeLink auctionId={row.auctionId} name={row.organization.label ?? '이름 없는 기관'} />
         </h4>
         <CardFacts row={row} />
-        <ValueLadder
-          lines={ladderLines(row, {
-            picked: method,
-            sole: monthSource(source, openingDay(row.openedAt).slice(0, 7)),
-            mineName
-          })}
-        />
+        {source === null ? (
+          <Skeleton className='min-h-48 w-full flex-1' />
+        ) : (
+          <ValueLadder
+            lines={ladderLines(row, {
+              picked: method,
+              sole: monthSource(source, openingDay(row.openedAt).slice(0, 7)),
+              mineName
+            })}
+          />
+        )}
       </Refreshing>
     </CardFrame>
   );

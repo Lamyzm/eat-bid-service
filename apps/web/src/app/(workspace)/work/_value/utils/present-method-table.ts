@@ -53,17 +53,18 @@ export function methodRows(
       key: method,
       name: methodName(method),
       sole: method === SELECTED ? sole : null,
-      note:
-        method === SELECTED
-          ? (sourceRuns(source) ??
-            (sole === null ? '달마다 선정한 방식의 값' : valueModelWords(sole).description))
-          : valueModelWords(method).description,
+      note: method === SELECTED ? selectedNote(source) : valueModelWords(method).description,
       compared: groupDigits(figures.compared),
       won: figures.compared === 0 ? NONE : groupDigits(figures.replayWon),
       amount: figures.compared === 0 ? NONE : formatEokWon(figures.replayAmount.amount),
       shown: method === SELECTED
     }))
   ];
+}
+
+function selectedNote(source: SelectedSource): string {
+  if (source.sole !== null) return valueModelWords(source.sole).description;
+  return sourceRuns(source) ?? '달마다 선정한 방식의 값';
 }
 
 const shownOf = (methods: readonly MethodWire[], sole: SelectableValueMethod | null) =>
