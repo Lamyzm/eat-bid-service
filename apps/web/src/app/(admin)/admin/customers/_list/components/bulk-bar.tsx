@@ -8,11 +8,11 @@ import type { Temporal } from '@eatbid/domain';
 
 import type { AccountPassGrantReason, OperatorCustomerSummary } from '@/api/operator';
 import { OptionSelect } from '@/app/(admin)/admin/customers/_components/option-select';
+import { differingLastPeriods } from '@/app/(admin)/admin/customers/_utils/extension-plan';
 import { GRANT_REASON_TEXT } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { Button } from '@/shared/ui/button';
 
 import { useBulkExtendForm } from '../hooks/use-bulk-extend-form';
-import { differingLastPeriods } from '../utils/extension-plan';
 import { BulkResult } from './bulk-result';
 
 const MONTH_OPTIONS = [1, 3, 6, 12].map((months) => ({

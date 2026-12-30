@@ -39,6 +39,19 @@ export function qualifiedAreaName(area: EligibilityArea, index: SidoIndex): stri
   return sido === undefined || name.startsWith(sido) ? name : `${sido} ${name}`;
 }
 
+/** code value id로 지역 이름을 찾는 함수다. 목록에 없으면 null이다. */
+export function areaNameLookup(
+  groups: readonly EligibilityAreaGroup[]
+): (codeValueId: string) => string | null {
+  const index = sidoIndex(groups);
+  const names = new Map(
+    groups
+      .flatMap((group) => [group.all, ...group.parts])
+      .map((area) => [area.codeValueId, qualifiedAreaName(area, index)])
+  );
+  return (codeValueId) => names.get(codeValueId) ?? null;
+}
+
 /** 출처 칩이다. 지역 모름만 할 일이라 호박색, 운영자가 정한 지역은 사람이 바꿀 수 있는 값이라 파랑, 지난 투찰은 사실이라 회색이다. */
 export function sourceTag(source: OperatorBusinessArea['source']): { text: string; tone: Tone } {
   switch (source) {

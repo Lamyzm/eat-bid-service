@@ -13,7 +13,7 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 import { rowStateOf } from '../utils/present-row';
 import { BusinessCells, BusinessGrid } from './business-cells';
 import { NoteMatchText, RowExpiryText, shownName, type CustomerRowView } from './customer-columns';
-import { ExtendButton } from './extend-button';
+import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
 
 export function CustomerCards({ view }: { readonly view: CustomerRowView }) {
@@ -75,7 +75,7 @@ function CustomerCard({
           />
         </div>
       ) : null}
-      <ExtendButton
+      <ExtendCell
         customer={customer}
         name={name}
         today={view.today}

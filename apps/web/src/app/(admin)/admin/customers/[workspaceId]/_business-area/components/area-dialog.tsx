@@ -73,7 +73,7 @@ export function AreaDialog({
         <Button
           variant='ghost'
           size='sm'
-          className='text-brand-strong'
+          className='-ml-4 justify-self-start text-brand-strong'
           aria-label={`${businessName} ${trigger}`}
         >
           {trigger}

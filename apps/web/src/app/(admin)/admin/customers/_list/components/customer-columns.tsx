@@ -18,7 +18,7 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 import type { NoteSnippet } from '../utils/note-match';
 import { rowExpiryOf, rowStateOf } from '../utils/present-row';
 import { BusinessCells, type NameOfWorkspace } from './business-cells';
-import { ExtendButton } from './extend-button';
+import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
 
 export interface CustomerRowView {
@@ -139,10 +139,10 @@ export function RowExpiryText({
   );
 }
 
-function ExtendCell({ customer }: CustomerCell) {
+function ActionCell({ customer }: CustomerCell) {
   const { nameOf, today, now, onExtended } = useRowView();
   return (
-    <ExtendButton
+    <ExtendCell
       customer={customer}
       name={nameOf(customer)}
       today={today}
@@ -231,7 +231,7 @@ export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
     header: '연장',
     enableSorting: false,
     meta: { headClassName: cn(HEAD, 'w-36'), cellClassName: cn(CELL, 'whitespace-normal') },
-    cell: ({ row }) => <ExtendCell customer={row.original} />
+    cell: ({ row }) => <ActionCell customer={row.original} />
   },
   {
     id: 'slots',

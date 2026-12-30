@@ -159,6 +159,7 @@ export {
 /** 이용권 판의 줄 하나와 변경 기록 하나다. 계약이 이름을 따로 내지 않아 판의 형태에서 꺼낸다. */
 export type AccountPass = OperatorAccountPass['passes'][number];
 export type AccountPassEvent = OperatorAccountPass['events'][number];
+export type OperatorBusinessSlotChange = OperatorBusinessSlotsV1Response['changes'][number];
 export type {
   OperatorCustomerContact,
   DismissNewCustomerResult,

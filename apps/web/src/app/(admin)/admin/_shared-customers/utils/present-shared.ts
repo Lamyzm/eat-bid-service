@@ -104,7 +104,7 @@ function topSummary(top: OperatorSharedCounterpart): string {
 }
 
 /** `투찰 24건 중 21건(88%)`. 건수와 비율을 함께 쓴다 — `24건 중 88%`는 읽다가 멈춘다. */
-function shareCount(basis: OperatorSharedBasis, whole: number, part: number): string {
+export function shareCount(basis: OperatorSharedBasis, whole: number, part: number): string {
   return `${basisNoun(basis)} ${whole}건 중 ${part}건(${percentText(part, whole)})`;
 }
 

@@ -1,0 +1,194 @@
+/**
+ * @module 책임: 사업장 하나와 같은 공고에 함께 넣은 다른 고객을 많이 겹친 차례로 그린다(admin-ia README §5.2, #707). 건수를 누르면 그 공고 목록이
+ * 열린다. 이 사업장이 셀 수 없으면 0건이 아니라 지역을 정하라고 말하고, 셀 수 없는 상대는 이름으로 보인다.
+ */
+'use client';
+
+import type { Temporal } from '@eatbid/domain';
+import { customerStateCopy } from '@eatbid/state-words';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import type { OperatorSharedBusiness } from '@/api/operator';
+import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
+import {
+  basisNoun,
+  NO_COUNTERPART_TEXT,
+  UNCOUNTABLE_COUNTERPART_TEXT,
+  UNCOUNTABLE_TARGET_TEXT,
+  uncountableText,
+  windowText
+} from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import { buildCustomerRoute } from '@/routing/admin';
+import { stateActionLabel } from '@/shared/lib/state-action';
+import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+import { Fold } from '@/app/(admin)/admin/customers/[workspaceId]/_components/fold';
+import { useSharedCustomers } from '../hooks/use-shared-customers';
+import { counterpartRowOf } from '../utils/counterpart-row';
+import { sharedBusinessOf } from '../utils/shared-business';
+
+const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
+  subject: '함께 넣은 고객'
+}).title;
+const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
+const FIRST_ROWS = 4;
+const LINK = 'font-semibold text-ink-1 hover:underline';
+
+interface SharedCustomersProps {
+  readonly workspaceId: string;
+  readonly registeredBusinessId: string;
+  /** 공고 창 제목의 이 사업장 이름이다. 상호를 모르면 사업자번호다. */
+  readonly businessName: string;
+  readonly today: Temporal.PlainDate;
+}
+
+export function SharedCustomers(props: SharedCustomersProps) {
+  const shared = sharedBusinessOf(
+    useSharedCustomers(props.workspaceId),
+    props.registeredBusinessId
+  );
+  const counted = shared.kind === 'ready' ? shared.business : null;
+  return (
+    <section aria-label='함께 넣은 고객' className='grid gap-2'>
+      <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
+        <h4 className='text-label font-semibold text-ink-2'>함께 넣은 고객</h4>
+        {shared.kind === 'ready' ? (
+          <span className='text-table text-ink-3 tabular-nums'>
+            {windowText(shared.window)}
+            {counted === null || counted.basis === null
+              ? null
+              : ` · ${basisNoun(counted.basis)} ${counted.attemptCount}건`}
+          </span>
+        ) : null}
+      </div>
+      <SharedBody {...props} shared={shared} />
+    </section>
+  );
+}
+
+function SharedBody({
+  shared,
+  ...rest
+}: SharedCustomersProps & { readonly shared: ReturnType<typeof sharedBusinessOf> }) {
+  switch (shared.kind) {
+    case 'reading':
+      return (
+        <div className='grid gap-2.5'>
+          {Array.from({ length: FIRST_ROWS }, (_, index) => (
+            <Skeleton key={index} className='h-15' />
+          ))}
+        </div>
+      );
+    case 'failed':
+      return (
+        <p role='alert' className='flex items-center justify-between gap-2 text-label text-ink-3'>
+          {SHARED_READ_FAILED}
+          <Button variant='outline' size='sm' onClick={shared.retry}>
+            {RETRY_LABEL}
+          </Button>
+        </p>
+      );
+    case 'ready':
+      if (shared.business.basis === null) {
+        return <p className='text-label text-ink-3'>{UNCOUNTABLE_TARGET_TEXT}</p>;
+      }
+      return (
+        <>
+          {shared.business.counterparts.length === 0 ? (
+            <p className='text-label text-ink-3'>{NO_COUNTERPART_TEXT}</p>
+          ) : (
+            <Counterparts {...rest} business={shared.business} />
+          )}
+          <UncountableCounterparts business={shared.business} />
+        </>
+      );
+  }
+}
+
+function Counterparts({
+  workspaceId,
+  registeredBusinessId,
+  businessName,
+  today,
+  business
+}: SharedCustomersProps & { readonly business: OperatorSharedBusiness }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? business.counterparts : business.counterparts.slice(0, FIRST_ROWS);
+  const folded = business.counterparts.length - shown.length;
+  // 서버가 줄 수를 자른 나머지다. 펼쳐도 이름을 볼 수 없으므로 수만 말한다.
+  const beyond = business.counterpartCount - business.counterparts.length;
+  return (
+    <>
+      <ul className='grid gap-2.5'>
+        {shown.map((counterpart) => {
+          const row = counterpartRowOf(counterpart);
+          return (
+            <li key={counterpart.registeredBusinessId} className='grid gap-0.5'>
+              <div className='grid grid-cols-[minmax(0,1fr)_5rem_3.25rem_auto] items-center gap-2.5'>
+                <Link href={buildCustomerRoute(row.workspaceId)} className={`truncate ${LINK}`}>
+                  {row.name}
+                </Link>
+                <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>
+                  <span
+                    className='block h-full bg-brand/60'
+                    style={{ width: `${row.ownRatio * 100}%` }}
+                  />
+                </span>
+                <b className='text-right whitespace-nowrap tabular-nums'>
+                  <span className='sr-only'>이 사업장 쪽 </span>
+                  {row.ownPercent}
+                </b>
+                <SharedAttemptsDialog
+                  source={{ kind: 'business', workspaceId, registeredBusinessId }}
+                  counterpartWorkspaceId={row.workspaceId}
+                  businessName={businessName}
+                  counterpartName={row.name}
+                  byArea={row.byArea}
+                  trigger={row.count}
+                  today={today}
+                />
+              </div>
+              <p className='text-table text-ink-3 tabular-nums'>{row.theirs}</p>
+            </li>
+          );
+        })}
+      </ul>
+      {business.counterparts.length > FIRST_ROWS ? (
+        <Button
+          variant='link'
+          size='sm'
+          className='justify-self-start px-0'
+          aria-expanded={all}
+          onClick={() => setAll((shownAll) => !shownAll)}
+        >
+          {all ? '접기' : `외 ${folded + beyond}곳`}
+        </Button>
+      ) : null}
+      {folded === 0 && beyond > 0 ? (
+        <p className='text-label text-ink-3 tabular-nums'>그 밖에 {beyond}곳</p>
+      ) : null}
+    </>
+  );
+}
+
+/** 셀 수 없는 상대는 그 고객 화면에서 지역을 정해야 셀 수 있다. 이름이 곧 그 화면으로 가는 길이다. */
+function UncountableCounterparts({ business }: { readonly business: OperatorSharedBusiness }) {
+  if (business.uncountableCount === 0) return null;
+  const hidden = business.uncountableCount - business.uncountableCounterparts.length;
+  return (
+    <Fold label={`${UNCOUNTABLE_COUNTERPART_TEXT} ${business.uncountableCount}곳`}>
+      <ul className='flex flex-wrap gap-x-2 gap-y-1'>
+        {business.uncountableCounterparts.map((other) => (
+          <li key={other.registeredBusinessId}>
+            <Link href={buildCustomerRoute(other.customer.workspaceId)} className={LINK}>
+              {uncountableText(other)}
+            </Link>
+          </li>
+        ))}
+        {hidden > 0 ? <li className='text-ink-3'>그 밖에 {hidden}곳</li> : null}
+      </ul>
+    </Fold>
+  );
+}

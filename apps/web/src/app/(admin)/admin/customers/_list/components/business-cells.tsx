@@ -4,10 +4,11 @@
  */
 import type { OperatorCustomerListBusiness } from '@/api/operator';
 import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
+import { businessFlagsOf } from '@/app/(admin)/admin/customers/_utils/present-business';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
-import { businessFlagsOf, businessesInView } from '../utils/present-row';
+import { businessesInView } from '../utils/present-row';
 
 export type NameOfWorkspace = (workspaceId: string) => string | null;
 
