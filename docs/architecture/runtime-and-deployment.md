@@ -74,7 +74,7 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 
 막 등록한 업체는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다 먼저
-값을 만든다(#1535, ADR 0148 결정 2). 같은 명령에 `--only-waiting-firms`를 더해 부르며, 계산 대상 view에는 있는데 활성 값 build의
+값을 만든다(#1535, ADR 0148 결정 2). 같은 명령에 `--only-if-firm-waiting`을 더해 부르며, 계산 대상 view에는 있는데 활성 값 build의
 `mart.learned_pick_value_firm`에 없는 업체가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build를 묻는 짧은 조회 셋만 하고 끝난다.
 mutex·priority·실행 시간 상한이 정규 회차와 같아 두 회차가 함께 계산하지 않는다. 뒤에 mutex를 잡은 회차는 앞 회차가 만든 build를 보고 할 일이 없음을
 확인한다. 과거 기록 mart나 월 학습이 mutex를 쓰는 동안에는 이 회차 하나만 기다리고 다음 회차들은 만들어지지 않는다(`Forbid`). 이어서 실패해도 감시 알림은

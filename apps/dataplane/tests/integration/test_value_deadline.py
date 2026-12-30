@@ -153,21 +153,6 @@ def _pending(services: PipelineServices, at: datetime = AT) -> list[tuple[Any, .
     return _judge(services, VALUE_PENDING_NEAR_DEADLINE, at)
 
 
-def _registered_at(
-    services: PipelineServices, supplier_party_id: int, at: datetime
-) -> None:
-    """그 업체의 사업장을 그 시각에 등록한 것으로 옮긴다."""
-    with services.connection.transaction(), services.connection.cursor() as cursor:
-        cursor.execute(
-            """
-            update app.registered_business b set registered_at = %s
-              from app.learned_pick_value_target t
-             where t.registered_business_id = b.registered_business_id and t.supplier_party_id = %s
-            """,
-            (at, supplier_party_id),
-        )
-
-
 def test_정규_회차가_빠뜨린_공고가_여럿이어도_한_건으로_열고_값이_생기면_닫는다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
@@ -185,11 +170,9 @@ def test_정규_회차가_빠뜨린_공고가_여럿이어도_한_건으로_열�
     sooner = _listed_notice(services, 1_000_013)
     _show(services, valued, later, sooner)
 
-    ((notices, firms, earliest, notice_ids, firm_ids, build_id, slot),) = _pending(
-        services
-    )
-    assert (notices, firms) == (2, 0)
-    assert (earliest, notice_ids, firm_ids) == (DEADLINE, f"{sooner} {later}", None)
+    ((notices, earliest, notice_ids, build_id, slot),) = _pending(services)
+    assert notices == 2
+    assert (earliest, notice_ids) == (DEADLINE, f"{sooner} {later}")
     assert (build_id, slot) == (built.build_id, SLOT)
     # 어느 업체에도 없는 공고는 업체끼리 견주는 기대에 걸리지 않는다. 이 기대를 따로 두는 까닭이다.
     assert _judge(services, VALUE_COVERAGE, AT) == []
@@ -250,7 +233,7 @@ def test_밤에_올라온_공고는_아침_첫_정규_회차가_지난_뒤에_�
     assert (notices, slot) == (1, datetime(2027, 12, 9, 22, 54, tzinfo=UTC))
 
 
-def test_등록하고_90분_넘게_기다린_업체를_세고_5분_회차가_다루면_닫는다(
+def test_기다리는_업체만_있으면_열지_않고_그_업체는_다음_정규_회차가_받는다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
     engine: FakeEngine,
@@ -259,31 +242,18 @@ def test_등록하고_90분_넘게_기다린_업체를_세고_5분_회차가_다
     services = pipeline_services
     _party(services)
     notice = _listed_notice(services, 1_000_041)
-    built_as_of = AT - timedelta(hours=2)
-    built = _build(services, store, as_of=built_as_of)
-    _show(services, notice)
-    waiting, recent, missed = _party(services), _party(services), _party(services)
-    _registered_at(services, waiting, AT - timedelta(minutes=91))
-    _registered_at(services, recent, AT - timedelta(minutes=89))
-    # build가 봤어야 하는데 빠뜨린 업체는 `value-coverage`가 알린다.
-    _registered_at(services, missed, built_as_of - timedelta(minutes=1))
-
-    ((notices, firms, earliest, _, firm_ids, build_id, _),) = _pending(services)
-    assert (notices, firms, firm_ids) == (0, 1, str(waiting))
-    assert (earliest, build_id) == (DEADLINE, built.build_id)
-    assert [
-        (party, gap) for _, _, party, gap, *_ in _judge(services, VALUE_COVERAGE, AT)
-    ] == [(missed, "not-in-build")]
-
-    # 마감이 가까운 대상 공고가 없으면 기다리는 업체만으로는 열지 않는다.
-    _show(services)
-    assert _pending(services) == []
+    _build(services, store, as_of=SLOT - timedelta(hours=1))
     _show(services, notice)
 
-    # 기억이 모자라 값을 만들지 못한 업체도 결과가 남았으므로 기다리는 것이 아니다.
-    engine.below_memory.add(waiting)
-    _build(services, store, as_of=AT, only_waiting_firms=True)
+    # 5분 회차가 멈춰 있어도 정규 회차가 새 업체를 함께 다룬다. 그래서 업체를 기다리는 일은 따로 알리지 않는다.
+    waiting = _party(services)
     assert _pending(services) == []
+    regular = _build(services, store, as_of=SLOT)
+    assert fetch_all(
+        services,
+        "select outcome from mart.learned_pick_value_firm where build_id = %s and supplier_party_id = %s",
+        (regular.build_id, waiting),
+    ) == [("computed",)]
 
 
 def test_대상_업체가_모두_기억이_모자라면_값이_없는_공고를_세지_않는다(

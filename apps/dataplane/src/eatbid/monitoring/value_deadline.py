@@ -1,14 +1,11 @@
-"""모듈 책임: 마감이 가까운데 K2 값이 아직 없는 공고를 찾는 기대 `value-pending-near-deadline`(ADR 0115 결정 9) 하나를 소유한다.
+"""모듈 책임: 마감이 가까운데 K2 값이 하나도 없는 공고를 찾는 기대 `value-pending-near-deadline`(ADR 0115 결정 9) 하나를 소유한다.
 
-`value_coverage`는 등록 사업장 사이에 빠진 값을 찾는다. 업체별 공고 수를 서로 견주므로 어느 업체에도 값이 없는 새 공고는 보지 못한다.
-이 기대는 공고에서 시작해 두 가지를 센다.
+`value_coverage`는 업체별 공고 수를 서로 견주어 빠진 값을 찾으므로, 어느 업체에도 값이 없는 새 공고는 보지 못한다. 이 기대는 공고에서
+시작해 직전 정규 회차가 다뤘어야 하는데 활성 값 build에 값이 없는 공고를 센다.
 
-- 직전 정규 회차가 다뤘어야 하는데 활성 값 build에 값이 하나도 없는 공고
-- 활성 값 build 뒤에 등록해 5분 회차를 기다리는데 오래 지난 업체
-
-값이 없는 것이 정상인 경우는 세지 않는다: 학습 기억이 모자란 업체(build의 업체 기록에 결과가 있다), 활성 모형의 달이 아닌 달에
-개찰하는 공고, 직전 정규 회차 뒤에 올라온 공고. build가 다뤘어야 하는데 빠뜨린 업체와 활성 값 build가 없는 일은 `value-coverage`가
-알리므로 여기서 다시 세지 않는다.
+값이 없는 것이 정상인 경우는 세지 않는다: 값을 받는 업체가 모두 학습 기억이 모자란 때, 활성 모형의 달이 아닌 달에 개찰하는 공고, 직전 정규
+회차 뒤에 올라온 공고. 업체에서 시작하는 일도 세지 않는다. build가 빠뜨린 업체와 활성 값 build가 없는 일은 `value-coverage`가 알리고, 막 등록한
+업체는 5분 회차가 못 다뤄도 다음 정규 회차가 받는다.
 
 공고가 여럿이어도 위반은 한 건이다. 값 작업이 멈추면 공고마다가 아니라 한 번 알려야 한다.
 """
@@ -39,9 +36,6 @@ REGULAR_SLOT_TIMES = (
 SLOT_GRACE = "30 minutes"
 """정규 회차가 값을 물릴 때까지 기다리는 시간이다. 54분 회차는 40분에 시작한 과거 기록 mart(약 19분)를 기다릴 수 있다."""
 
-FIRM_GRACE = "90 minutes"
-"""기다리는 업체를 세기까지의 시간이다. 5분 회차는 매달 3일 학습이 mutex를 쓰는 약 한 시간을 기다린다."""
-
 DEADLINE_WITHIN = "12 hours"
 
 # - 후보는 활성 열린 공고 스냅숏에서 마감 시각으로 고른다. `core.auction_revision`에는 마감 색인이 없어 직접 물으면 15분마다 표 전체를 훑는다.
@@ -71,7 +65,7 @@ _SQL = f"""
          where b.mart_name = 'learned_pick_model' and b.status = 'active'
     ),
     value_build as (
-        select b.build_id, b.as_of
+        select b.build_id
           from mart.build b
          where b.mart_name = 'learned_pick_value' and b.status = 'active'
     ),
@@ -105,56 +99,32 @@ _SQL = f"""
                     and greatest(p.activated_at, p.projection_progressed_at) < slot.slot_at
                )
     ),
-    target_firm as (
-        -- 같은 업체가 두 계정의 대상이어도 값은 업체 단위다. 먼저 대상이 된 때부터 기다린 것이다.
-        select t.supplier_party_id, min(t.target_since) as target_since, f.outcome
-          from app.learned_pick_value_target t
-         cross join value_build
-          left join mart.learned_pick_value_firm f
-            on f.build_id = value_build.build_id and f.supplier_party_id = t.supplier_party_id
-         group by t.supplier_party_id, f.outcome
-    ),
     missing_notice as (
-        select due_notice.auction_attempt_id, due_notice.deadline_at
+        select due_notice.auction_attempt_id, due_notice.deadline_at, value_build.build_id
           from due_notice
          cross join value_build
-         where exists (select 1 from target_firm where outcome = 'computed')
+         where exists (
+                 select 1
+                   from app.learned_pick_value_target t
+                   join mart.learned_pick_value_firm f using (supplier_party_id)
+                  where f.build_id = value_build.build_id and f.outcome = 'computed'
+               )
            and not exists (
                  select 1 from mart.learned_pick_value v
                   where v.build_id = value_build.build_id
                     and v.auction_attempt_id = due_notice.auction_attempt_id
                )
-    ),
-    waiting_firm as (
-        select target_firm.supplier_party_id
-          from target_firm
-         cross join value_build
-         cross join base
-         where target_firm.outcome is null
-           and target_firm.target_since >= value_build.as_of
-           and target_firm.target_since < base.at_time - %(firm_grace)s::interval
-           and exists (select 1 from due_notice)
-    ),
-    counted as (
-        select (select count(*) from missing_notice) as notices_without_value,
-               (select count(*) from waiting_firm) as waiting_firms
     )
-    select counted.notices_without_value,
-           counted.waiting_firms,
-           coalesce((select min(deadline_at) from missing_notice),
-                    (select min(deadline_at) from due_notice)) as earliest_deadline,
+    select count(*) as notices_without_value,
+           min(missing_notice.deadline_at) as earliest_deadline,
            (select string_agg(first.auction_attempt_id::text, ' ' order by first.deadline_at, first.auction_attempt_id)
               from (select * from missing_notice order by deadline_at, auction_attempt_id limit 5) first
            ) as first_auction_attempt_ids,
-           (select string_agg(first.supplier_party_id::text, ' ' order by first.supplier_party_id)
-              from (select * from waiting_firm order by supplier_party_id limit 5) first
-           ) as first_waiting_supplier_party_ids,
-           value_build.build_id as value_build_id,
+           missing_notice.build_id as value_build_id,
            slot.slot_at as expected_slot
-      from counted
-     cross join value_build
+      from missing_notice
      cross join slot
-     where counted.notices_without_value > 0 or counted.waiting_firms > 0
+     group by missing_notice.build_id, slot.slot_at
 """
 
 
@@ -167,19 +137,15 @@ def value_deadline_expectation() -> Expectation:
 
     return Expectation(
         key=VALUE_PENDING_NEAR_DEADLINE,
-        title="마감이 12시간 안인 공고는 직전 정규 회차와 5분 회차가 값을 만들었다",
+        title="마감이 12시간 안인 공고는 직전 정규 회차가 값을 만들었다",
         what="마감이 12시간 안인 공고에 학습 맞춤 값이 아직 없습니다",
-        impact=(
-            "그 공고를 여는 고객은 학습 맞춤 값 대신 계산식 값을 받습니다. 기다리는 업체가 있으면 "
-            "그 업체는 넣을 공고 전부에서 계산식 값을 받습니다"
-        ),
+        impact="그 공고를 여는 고객은 학습 맞춤 값 대신 계산식 값을 받습니다",
         runbook=RUNBOOK,
         sql=_SQL,
         parameters={
             "at": None,
             "slot_times": list(REGULAR_SLOT_TIMES),
             "slot_grace": SLOT_GRACE,
-            "firm_grace": FIRM_GRACE,
             "deadline_within": DEADLINE_WITHIN,
         },
     )

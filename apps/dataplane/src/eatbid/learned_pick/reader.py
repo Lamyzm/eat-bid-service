@@ -288,7 +288,8 @@ def _read_targets(
     cursor: Any, as_of: datetime, award_month_index: int
 ) -> tuple[AuctionInput, ...]:
     cursor.execute(_TARGETS_SQL, {"as_of": as_of})
-    # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다.
+    # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다. 값이 없는 공고를 찾는 감시
+    # (`monitoring/value_deadline.py`)도 같은 달만 본다. 이 조건을 풀면 감시의 조건도 함께 푼다(ADR 0148 나눠 넣는 순서 3).
     return tuple(
         _revision_input(row)
         for row in cursor.fetchall()

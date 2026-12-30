@@ -171,7 +171,7 @@ def _build(
     store: PsycopgLearnedPickStore,
     *,
     as_of: datetime = DECEMBER,
-    only_waiting_firms: bool = False,
+    only_if_firm_waiting: bool = False,
 ) -> Any:
     return values_job.build_learned_pick_values(
         services.connection,
@@ -179,7 +179,7 @@ def _build(
         as_of=as_of,
         built_at=_tick(),
         build_sha=BUILD_SHA,
-        only_waiting_firms=only_waiting_firms,
+        only_if_firm_waiting=only_if_firm_waiting,
     )
 
 

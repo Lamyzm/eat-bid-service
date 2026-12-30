@@ -38,7 +38,7 @@ frozen = tickets.frozen
 def _wait_round(
     services: PipelineServices, store: PsycopgLearnedPickStore, **options: Any
 ) -> Any:
-    return _build(services, store, only_waiting_firms=True, **options)
+    return _build(services, store, only_if_firm_waiting=True, **options)
 
 
 def test_기다리는_업체가_없으면_새_발행이_있어도_지난_시장을_읽지_않고_끝난다(
@@ -145,7 +145,7 @@ def test_월_학습을_기다린_5분_회차는_새_모형으로_모두_계산�
     assert (following.reason, following.build_id) == ("already-active", waited.build_id)
 
 
-def test_5분_회차가_이어서_실패해도_활성_build가_그대로이고_실패_기록은_하나만_남는다(
+def test_5분_회차가_이어서_실패해도_활성_build가_그대로이고_같은_발행의_실패_기록은_하나다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
     engine: FakeEngine,
@@ -164,7 +164,7 @@ def test_5분_회차가_이어서_실패해도_활성_build가_그대로이고_�
             _wait_round(services, store)
 
     assert _active_value_build(services) == regular.build_id
-    # 같은 입력의 실패는 앞 기록을 갈아 끼운다. 5분마다 실패해도 원장이 불어나지 않는다.
+    # 같은 발행의 실패는 앞 기록을 갈아 끼운다. 실패 기록은 5분마다가 아니라 새 발행마다 하나씩 남는다.
     assert _failed_builds(services) == failed_before + 1
 
     engine.breaks_at_firm = None

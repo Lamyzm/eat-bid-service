@@ -2410,7 +2410,7 @@ def test_기다리는_업체_예약은_5분마다_정규_값_계산과_같은_mu
     manifests: ManifestSet,
 ) -> None:
     """왜: 이 회차가 계산할 때 읽는 양은 정규 값 회차와 같다. 다른 mutex를 잡거나 다른 명령을 부르면 두 회차가 활성 build 하나를
-    동시에 갈아 끼운다. 정규 회차 쪽에 `--only-waiting-firms`가 섞이면 새 공고의 값이 멈춘다(#1535, ADR 0148 결정 2)."""
+    동시에 갈아 끼운다. 정규 회차 쪽에 `--only-if-firm-waiting`가 섞이면 새 공고의 값이 멈춘다(#1535, ADR 0148 결정 2)."""
     cron = manifests.named("CronWorkflow", "eatbid-learned-pick-waiting-firms")
     spec = _spec(cron)
     assert spec["schedules"] == ["4-59/5 * * * *"]
@@ -2459,8 +2459,8 @@ def test_기다리는_업체_예약은_5분마다_정규_값_계산과_같은_mu
         str(_sequence(regular_container["args"])[0]), SAMPLE_STAGE_ENV
     )
     assert argv[0:2] == regular_argv[0:2] == ["eatbid", "learned-pick-values"]
-    assert build_parser().parse_args(argv[1:]).only_waiting_firms is True
-    assert build_parser().parse_args(regular_argv[1:]).only_waiting_firms is False
+    assert build_parser().parse_args(argv[1:]).only_if_firm_waiting is True
+    assert build_parser().parse_args(regular_argv[1:]).only_if_firm_waiting is False
 
 
 def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않는다(
