@@ -32,10 +32,14 @@ const WINDOWS = [
 ] as const;
 
 const picks = (board: Locator) => board.locator('[data-slot="tile-pick"]');
-/** 자리가 모자라 가려진 줄을 뺀, 실제로 눌리는 자리의 차례다. */
+/** 자리가 모자라 가려진 줄을 뺀, 실제로 눌리는 자리의 차례다. 휴대폰에서는 칸이 화면 아래에 있어 문서를 내려서 본다. 칸 안에 가려진 줄은 그대로 가려 둔다. */
 const pressable = (board: Locator) =>
   picks(board).evaluateAll((spots) =>
     spots.flatMap((spot, index) => {
+      window.scrollBy({
+        top: spot.getBoundingClientRect().top - window.innerHeight / 2,
+        behavior: 'instant'
+      });
       const { x, y, width, height } = spot.getBoundingClientRect();
       return document.elementFromPoint(x + width / 2, y + height / 2) === spot ? [index] : [];
     })
@@ -257,7 +261,7 @@ test('월별 낙찰의 두 막대는 비교한 공고 안에서 센 수이고, �
     )
   );
   expect(await cells(/^실제 낙찰/)).toEqual(all);
-  expect(await cells(/^비교한 공고/)).toEqual(counted.map(({ compared }) => compared));
+  expect(await cells(/^비교한 공고 /)).toEqual(counted.map(({ compared }) => compared));
   expect(await cells(/^그중 실제 낙찰/)).toEqual(counted.map(({ mine }) => mine));
   expect(await cells(/^eatbid 추천/)).toEqual(counted.map(({ won }) => won));
 });
