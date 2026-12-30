@@ -12,6 +12,7 @@ import { documentHeight, pickBusiness, settled } from './support/home/home-page'
 import { exactly, grouped, items, sourceOf } from './support/home/recount';
 import {
   openResults,
+  pressResultTile,
   RESULT_TILES,
   resultsReady,
   tile,
@@ -51,9 +52,9 @@ test.describe('화면 숫자', () => {
     const auctions = inSpan(sourceOf(10), MONTH);
     await openResults(page, { search: '?open=model' });
     const model = tile(page, 'model');
+    // 이 달은 모든 사업장이 K2를 골라 K2 단추가 따로 서지 않는다(#1406).
     for (const [name, method] of [
-      ['eatbid 추천', 'selected'],
-      ['K2', 'k2'],
+      ['eatbid 추천 K2', 'selected'],
       ['B0', 'b0'],
       ['V6', 'v6']
     ] as const) {
@@ -355,14 +356,15 @@ test.describe('펼친 칸 안에서 하는 일', () => {
       await expect.poll(widthOf).toBe(wide);
     });
 
-  test('다음 쪽을 펼치면 줄이 이어진다', async ({ page }) => {
+  test('목록을 끝까지 내리면 받은 줄이 붙고, 이어서 다음 쪽의 줄이 붙는다', async ({ page }) => {
     await openResults(page, { search: '?open=mylist' });
-    const rows = tile(page, 'mylist').locator('[data-row-pick]');
-    const first = await rows.count();
-    await tile(page, 'mylist')
-      .getByRole('button', { name: /더 보기/ })
-      .click();
-    await expect.poll(() => rows.count()).toBeGreaterThan(first);
+    const list = tile(page, 'mylist').locator('[data-slot="tile-sheet-scroll"]');
+    const rowsAfterScroll = async () => {
+      await list.evaluate((node) => node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }));
+      return list.locator('[data-row-pick]').count();
+    };
+    // 한 쪽은 50줄이다.
+    await expect.poll(rowsAfterScroll).toBeGreaterThan(50);
   });
 
   test('점 그림을 누르면 공고가 골라지고 화살표로 옆 공고로 간다', async ({ page }) => {
@@ -450,7 +452,7 @@ test.describe('빈 상황과 실패', () => {
     await openResults(page);
     const path = `**${myResultAuctionsV1Operations.listMyResultAuctions.openApiPath}?*`;
     await page.route(path, (route) => route.fulfill({ status: 503, json: {} }));
-    await toggleOf(page, 'mylist').click();
+    await pressResultTile(page, 'mylist');
     await tile(page, 'mylist')
       .getByRole('button', { name: /^낙찰/ })
       .click();
@@ -459,6 +461,37 @@ test.describe('빈 상황과 실패', () => {
     await page.unroute(path);
     await retry.click();
     await expect(tile(page, 'mylist').locator('[data-row-pick]').first()).toBeVisible();
+  });
+
+  test('다음 쪽을 읽지 못하면 받은 줄을 둔 채 말하고, 자판으로 다시 읽으면 줄이 늘고 초점은 단추에 남는다', async ({
+    page
+  }) => {
+    let cut = true;
+    await page.route(
+      `**${myResultAuctionsV1Operations.listMyResultAuctions.openApiPath}?*cursor=*`,
+      (route) => (cut ? route.fulfill({ status: 503, json: {} }) : route.fallback())
+    );
+    await openResults(page, { search: '?open=mylist&p=all' });
+    const mylist = tile(page, 'mylist');
+    const list = mylist.locator('[data-slot="tile-sheet-scroll"]');
+    const rows = list.locator('[data-row-pick]');
+    const toEnd = () =>
+      list.evaluate((node) => node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }));
+    const more = list.getByRole('button', { name: /^(다시 시도|더 보기)$/ });
+    await expect(async () => {
+      await toEnd();
+      await expect(more).toHaveText('다시 시도', { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(list.getByRole('alert')).toHaveText('공고를 더 불러오지 못했어요');
+    const read = await rows.count();
+    expect(read).toBeGreaterThan(0);
+
+    cut = false;
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await expect(list.getByRole('alert')).toHaveCount(0);
+    await expect.poll(() => rows.count()).toBeGreaterThan(read);
+    await expect(more).toBeFocused();
   });
 });
 

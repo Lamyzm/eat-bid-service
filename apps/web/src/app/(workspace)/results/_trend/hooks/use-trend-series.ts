@@ -10,9 +10,15 @@ import { usePickedBusinesses } from '@/app/(workspace)/results/_hooks/use-picked
 import { useReadState } from '@/app/(workspace)/results/_hooks/use-read-state';
 import { recentSpan, spanOf } from '@/app/(workspace)/results/_utils/period';
 import { bothRead, type ReadState } from '@/app/(workspace)/results/_utils/read-state';
-import { trendSeries, type TrendSeries, type TrendUnit } from '../utils/trend-series';
+import {
+  trendCounts,
+  trendSeries,
+  type TrendCounts,
+  type TrendSeries,
+  type TrendUnit
+} from '../utils/trend-series';
 
-export function useTrendSeries(unit: TrendUnit): ReadState<TrendSeries> {
+function useTrendScope(unit: TrendUnit) {
   const { owner, thisMonth } = useBoardScope();
   const { picked } = usePickedBusinesses();
   const scope = useMemo(
@@ -22,7 +28,24 @@ export function useTrendSeries(unit: TrendUnit): ReadState<TrendSeries> {
     }),
     [unit, thisMonth, picked]
   );
-  const periods = useReadState(useQuery(resultBoardQueries.periods(owner, scope, 'months')));
+  return { owner, scope };
+}
+
+function useTrendPeriods(unit: TrendUnit) {
+  const { owner, scope } = useTrendScope(unit);
+  return useReadState(useQuery(resultBoardQueries.periods(owner, scope, 'months')));
+}
+
+/** 값 방식의 답을 기다리지 않는다. 월별의 것은 접은 칸이 이미 받아 두었다. */
+export function useTrendCounts(unit: TrendUnit): ReadState<TrendCounts> {
+  const state = useTrendPeriods(unit);
+  if (state.kind !== 'ready') return state;
+  return { ...state, value: trendCounts(unit, state.value.response) };
+}
+
+export function useTrendSeries(unit: TrendUnit): ReadState<TrendSeries> {
+  const { owner, scope } = useTrendScope(unit);
+  const periods = useTrendPeriods(unit);
   const methods = useReadState(
     useQuery(resultBoardQueries.methods(owner, scope, unit === 'month' ? 'span' : 'years'))
   );

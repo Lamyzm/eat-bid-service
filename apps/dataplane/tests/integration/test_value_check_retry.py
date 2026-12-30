@@ -1,7 +1,7 @@
 """업체 재생이 실패한 뒤의 길을 실제 PostgreSQL로 본다(#1308): 일시 오류는 정한 횟수까지 다시 계산하고, 계산 오류는 되풀이하지 않고,
 실패한 build와 같은 키로 다시 막히지 않고, 등록 업체의 실패도 감시에 걸린다.
 
-기준 시각은 `test_value_check_replay.py`가 쓴 달들보다 뒤라 앞 시험의 성적이 있어도 달 넘김으로 다시 매긴다.
+이 파일의 발행은 학습 맞춤 시험의 발행보다 늦어 최신 발행으로 남으므로 다른 파일과 DB를 나눠 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from eatbid.value_check import job
 from eatbid.value_check.reader import read_check_state
 from eatbid.value_check.store import PsycopgValueCheckStore
 
+from . import conftest
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_learned_pick import _business_number_of, _end_all_passes, _grant
@@ -31,6 +32,8 @@ from .test_value_check_replay import (
     _scores,
     _tick,
 )
+
+migrated_db = conftest.fresh_db
 
 
 @pytest.fixture

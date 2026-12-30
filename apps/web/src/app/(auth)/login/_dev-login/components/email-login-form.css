@@ -1,0 +1,13 @@
+/* 로컬에서만 열리는 이메일 폼이다. 확정한 자리를 밀지 않게 그림 위에 따로 띄운다. */
+.login-dev {
+  position: fixed;
+  z-index: 3;
+  right: 16px;
+  bottom: 16px;
+  width: 280px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--color-panel);
+  color: var(--color-foreground);
+  box-shadow: var(--eb-login-shadow);
+}

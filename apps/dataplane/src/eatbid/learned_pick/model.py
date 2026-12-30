@@ -223,12 +223,10 @@ def _gelu(x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
     return 0.5 * x * (1.0 + np.asarray(_erf(x / math.sqrt(2.0)), dtype=np.float64))
 
 
-def predict_curves(
-    weights: AttentionWeights,
-    pairs: npt.NDArray[np.float32],
-    curves: npt.NDArray[np.float64],
+def attention_weights(
+    weights: AttentionWeights, pairs: npt.NDArray[np.float32]
 ) -> npt.NDArray[np.float64]:
-    """(T, M, 23) 짝 특징과 (M, 241) 기억 곡선 → (T, 241) 예측 자리 곡선(기억 곡선들의 볼록 결합)."""
+    """(T, M, 23) 짝 특징 → (T, M) 주의 무게. 대상 공고마다 기억 공고에 매긴 무게이고 합이 1이다."""
     layers = {k: np.asarray(v, dtype=np.float64) for k, v in weights.layers.items()}
     x = pairs.astype(np.float64)
     # BLAS를 거치지 않는 einsum이라 덧셈 순서가 기계마다 같다(로컬 대조와 운영 값이 같은 계산에서 나온다).
@@ -248,7 +246,13 @@ def predict_curves(
     )
     logits = logits - logits.max(axis=1, keepdims=True)
     w = np.exp(logits)
-    w = w / w.sum(axis=1, keepdims=True)
+    return np.asarray(w / w.sum(axis=1, keepdims=True), dtype=np.float64)
+
+
+def predict_curves(
+    attention: npt.NDArray[np.float64], curves: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """(T, M) 주의 무게와 (M, 241) 기억 곡선 → (T, 241) 예측 자리 곡선(기억 곡선들의 볼록 결합)."""
     # torch는 기억 곡선을 float32로 올려 평균했다. 같은 입력을 쓰려고 float32로 한 번 내린 값을 평균한다.
     c32 = curves.astype(np.float32).astype(np.float64)
-    return np.einsum("tm,mg->tg", w, c32, optimize=False)
+    return np.einsum("tm,mg->tg", attention, c32, optimize=False)

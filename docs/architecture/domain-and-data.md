@@ -1009,13 +1009,18 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
 | `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
-| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄 |
+| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 아직 읽는 곳이 없다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
 | `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
 값 표는 계산 대상 업체(이용권 계정의 학습 업체)와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
 값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
+
+`ticket_multiples`는 0.0001 단위 정수 20개다. 첫 칸은 `multiple_ten_thousandths`와 같고 뒤 칸은 앞 값들이 이미 있을 때 기대 낙찰을 가장 많이 늘리는
+순서이므로, 순서가 뜻이다. 이 열이 생기기 전의 build는 null이다. 값 build는 대상 줄을 모두 쓰지만 모두 계산하지는 않는다. 활성 build가 같은 규칙과 같은 모형으로
+만든 것이면 관측 입력이 같은 공고의 줄을 최신 개정본 번호로 바꿔 옮겨 적고, 새 공고·입력이 바뀐 공고·새 업체만 계산한다(ADR 0148 결정 2). 그래서 같은 모형
+안에서는 지난 회차의 결과가 늦게 고쳐져도 이미 만든 값이 바뀌지 않는다. `computed_in_build_id`는 줄을 실제로 계산한 값 build다. 계산한 때와 입력 발행, 코드 버전은 그 build의 원장 행에서 찾는다.
 
 **업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.

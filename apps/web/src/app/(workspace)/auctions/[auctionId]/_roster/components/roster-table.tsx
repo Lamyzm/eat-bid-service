@@ -9,8 +9,13 @@ import { Button } from '@/shared/ui/button';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
+import { RecommendedName } from '@/app/(workspace)/auctions/[auctionId]/_components/recommended-name';
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
-import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import {
+  LOOKS,
+  recommendedLook,
+  swatchShape
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { LensWindow } from '../utils/lens';
 import type { LineKind, RosterLine } from '../utils/roster-lines';
@@ -25,12 +30,18 @@ const INK = {
 
 /** 접힌 칸의 점과 같은 업체다. 낙찰과 내 사업장은 조금 크다. */
 const DOT = {
-  won: `size-2.5 ${LOOKS.won.swatch}`,
-  mine: `size-2.5 ${LOOKS.mine.swatch}`,
-  eatbid: `size-2.5 ${LOOKS.k2.swatch}`,
-  national: `size-2 rotate-45 rounded-none ${LOOKS.national.swatch}`,
-  other: `size-2 ${LOOKS.crowd.swatch}`
+  won: `size-2.5 rounded-full ${LOOKS.won.swatch}`,
+  mine: `size-2.5 rounded-full ${LOOKS.mine.swatch}`,
+  eatbid: LOOKS.eatbid.swatch,
+  national: `size-2 rotate-45 ${LOOKS.national.swatch}`,
+  other: `size-2 rounded-full ${LOOKS.crowd.swatch}`
 } as const satisfies Record<LineKind, string>;
+
+/** 돋보기에 선 추천의 점과 같은 모양이다. */
+function recommendedDot(method: RosterLine['method']) {
+  const look = recommendedLook(method);
+  return cn(look.shape === 'diamond' ? 'size-2' : 'size-2.5', swatchShape(look));
+}
 
 /** 휴대폰에서는 칸 사이를 좁혀 업체 이름에 자리를 준다. */
 const TIGHT = 'max-sm:*:px-1 max-sm:*:first:pl-2';
@@ -99,7 +110,7 @@ export function RosterTable({
 }
 
 const Line = memo(function Line({
-  line: { key, kind, place, won, name, party, rate, amount, gap },
+  line: { key, kind, place, won, name, method, party, rate, amount, gap },
   seen,
   onPick
 }: {
@@ -128,10 +139,16 @@ const Line = memo(function Line({
             <span
               aria-hidden
               data-flight={kind === 'eatbid' || kind === 'national' ? undefined : key}
-              className={cn('rounded-full', DOT[kind])}
+              className={cn(DOT[kind], kind === 'eatbid' && recommendedDot(method))}
             />
           </span>
-          <span className='truncate'>{name}</span>
+          <span className='truncate'>
+            {kind === 'eatbid' ? (
+              <RecommendedName sole={method} brandClassName='max-sm:hidden' />
+            ) : (
+              name
+            )}
+          </span>
         </Button>
       </TableHead>
       <TableCell className={cn('font-bold', INK[kind], cell)}>

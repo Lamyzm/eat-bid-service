@@ -44,8 +44,6 @@ const GAPS_FROM = 1024;
 const ROUTES = [
   '/results/others',
   '/review',
-  '/analysis',
-  '/analysis/national',
   '/analysis/areas/4901',
   '/organizations/42',
   '/admin',
@@ -340,17 +338,23 @@ for (const path of ROUTES) {
  * 짚은 자리는 폭을 바꿔도 남는다. 짚기가 실패하면 기본 범례만 재고 통과하므로 범례 글이 실제로 바뀌었는지 먼저 본다.
  */
 const PICKED_PLOTS = [
-  { path: '/analysis', plot: /분포 그래프예요/, label: '낙찰 값 분포 범례' },
-  { path: '/analysis?chart=curve', plot: /누적 곡선 그래프예요/, label: '누적 곡선 범례' },
+  // 지역 상세의 분포 막대는 크게 보기가 없어 화면에서만 잰다.
+  {
+    path: '/analysis/areas/4901',
+    plot: /분포 그래프예요/,
+    label: '낙찰 값 분포 범례',
+    views: [false]
+  },
   {
     path: '/organizations/42',
     plot: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요',
-    label: '지난 공고 범례'
+    label: '지난 공고 범례',
+    views: [false, true]
   }
 ] as const;
 
-for (const { path, plot, label } of PICKED_PLOTS) {
-  for (const big of [false, true] as const) {
+for (const { path, plot, label, views } of PICKED_PLOTS) {
+  for (const big of views) {
     const where = big ? '크게 보기 판' : '화면';
     test(`${path} ${where} 그림 범례는 짚은 값으로 글이 바뀌어도 375~7680 어느 폭에서도 칸 높이를 넘지 않는다`, async ({
       page

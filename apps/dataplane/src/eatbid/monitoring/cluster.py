@@ -65,6 +65,7 @@ CRON_LABEL = "workflows.argoproj.io/cron-workflow"
 CRON_FAILURE_WINDOW = timedelta(hours=2)
 
 _FAILED_PHASES: frozenset[str] = frozenset({"Failed", "Error"})
+_FINISHED_PHASES: frozenset[str] = _FAILED_PHASES | {"Succeeded"}
 
 
 def _name(resource: Mapping[str, Any]) -> str:
@@ -90,12 +91,35 @@ def _created_at(resource: Mapping[str, Any]) -> datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
+def _phase(workflow: Mapping[str, Any]) -> str:
+    status = workflow.get("status")
+    return str(status.get("phase") or "") if isinstance(status, Mapping) else ""
+
+
+def _failed_round(
+    newest_first: Sequence[Mapping[str, Any]],
+) -> Mapping[str, Any] | None:
+    """위반으로 볼 회차다. 없으면 None이다.
+
+    가장 최근 회차가 끝났으면 그 회차의 결과를 따른다. 아직 돌거나 자물쇠를 기다리면 결과를 모르므로, 그 앞의 끝난 두 회차가
+    이어서 실패했을 때만 위반을 유지한다. 유지하지 않으면 5분마다 실패하는 cron이 감시 때마다 "해소"와 "발생"을 번갈아 알린다.
+    한 번만 실패했고 다음 회차가 도는 중이면 전처럼 알리지 않는다.
+    """
+    newest = newest_first[0]
+    if _phase(newest) in _FINISHED_PHASES:
+        return newest if _phase(newest) in _FAILED_PHASES else None
+    last_two = [w for w in newest_first if _phase(w) in _FINISHED_PHASES][:2]
+    if len(last_two) == 2 and all(_phase(w) in _FAILED_PHASES for w in last_two):
+        return last_two[0]
+    return None
+
+
 def judge_cron_workflows(
     workflows: Sequence[Mapping[str, Any]],
     *,
     now: datetime,
 ) -> list[Violation]:
-    """cron마다 가장 최근 회차 하나를 보고, 그것이 최근에 실패했으면 위반으로 돌려준다.
+    """cron마다 가장 최근 회차가 최근에 실패했으면 위반으로 돌려준다. 회차가 아직 안 끝난 때의 규칙은 `_failed_round`가 갖는다.
 
     cron 라벨이 없는 Workflow는 보지 않는다. 사람이 직접 제출한 한 번짜리 실행이라 다음 회차라는 것이
     없고, 실패했다면 제출한 사람이 그 자리에서 본다.
@@ -104,28 +128,25 @@ def judge_cron_workflows(
     구분할 수 없고, 구분할 수 없는 것을 위반이라 부르면 매일 울린다. 회차를 아예 건너뛰는 사고는
     `capture-freshness` 기대가 DB 쪽에서 따로 본다.
     """
-    latest: dict[str, Mapping[str, Any]] = {}
+    rounds: dict[str, list[tuple[datetime, Mapping[str, Any]]]] = {}
     for workflow in workflows:
         labels = _metadata(workflow).get("labels")
         cron = labels.get(CRON_LABEL) if isinstance(labels, Mapping) else None
         if not isinstance(cron, str) or not cron:
             continue
         created = _created_at(workflow)
-        if created is None:
-            continue
-        current = latest.get(cron)
-        if current is None or created > (_created_at(current) or created):
-            latest[cron] = workflow
-
-    violations: list[Violation] = []
-    for cron, workflow in sorted(latest.items()):
-        status = workflow.get("status")
-        phase = str(status.get("phase") or "") if isinstance(status, Mapping) else ""
-        if phase not in _FAILED_PHASES:
-            continue
-        created = _created_at(workflow)
         if created is None or now - created >= CRON_FAILURE_WINDOW:
             continue
+        rounds.setdefault(cron, []).append((created, workflow))
+
+    violations: list[Violation] = []
+    for cron, dated in sorted(rounds.items()):
+        dated.sort(key=lambda item: item[0], reverse=True)
+        workflow = _failed_round([item for _, item in dated])
+        if workflow is None:
+            continue
+        status = workflow.get("status")
+        phase = _phase(workflow)
         message = ""
         if isinstance(status, Mapping):
             message = str(status.get("message") or "")

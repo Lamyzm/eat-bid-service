@@ -26,13 +26,15 @@ import numpy as np
 from eatbid.learned_pick.grid import FLOOR_RATE_PERCENT
 from eatbid.learned_pick.market import AuctionInput, BidColumns
 from eatbid.learned_pick.observable import CODE_COLUMNS
+from eatbid.learned_pick.target_notice import (
+    TARGET_FLOOR_RATE,
+    target_notice_predicate,
+)
 from eatbid.transaction_scope import require_idle
 
 # 지난 공고의 하한율이다. 88% 공고도 읽는 이유는 같은 공고가 하한율을 바꿔 다시 나온 경우 더 나중 개정본이 88%면 그 공고는 90% 시장에서
 # 빠져야 하기 때문이다(연구 `data.build`의 하한율 사이 중복 정리).
 _PAST_FLOOR_RATES = ("90.000", "88.000")
-_TARGET_FLOOR_RATE = "90.000"
-_CANCELLED_STATUS = "공고취소"
 
 
 class LearnedPickReadError(RuntimeError):
@@ -101,7 +103,7 @@ select {_observable_select("p")},
        (extract(year from p.round_opened_at at time zone 'Asia/Seoul')::int * 12
         + extract(month from p.round_opened_at at time zone 'Asia/Seoul')::int - 1) as round_month_index
   from picked p
- where p.round_floor_rate = {_TARGET_FLOOR_RATE}
+ where p.round_floor_rate = {TARGET_FLOOR_RATE}
    and p.round_opened_at >= %(round_from)s and p.round_opened_at < %(round_before)s
  order by p.auction_attempt_id
 """
@@ -137,10 +139,15 @@ latest as (
 )
 select {_observable_select("l")}
   from latest l
- where l.deadline_at > %(as_of)s and l.base_amount > 0 and l.floor_rate = {_TARGET_FLOOR_RATE}
-   and l.opened_at is not null
-   and l.source_status is distinct from '{_CANCELLED_STATUS}'
+ where l.deadline_at > %(as_of)s and {target_notice_predicate("l")}
  order by l.auction_attempt_id
+"""
+
+# 앞 build가 값을 계산한 개정본들의 입력이다. 대상 공고와 같은 열을 같은 식으로 읽어야 "입력이 같다"가 뜻을 갖는다.
+_REVISION_INPUTS_SQL = f"""
+select {_observable_select("r")}
+  from core.auction_revision r
+ where r.auction_revision_id = any(%(revisions)s)
 """
 
 # 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). 같은 업체가 두 계정에
@@ -281,21 +288,30 @@ def _read_targets(
     cursor: Any, as_of: datetime, award_month_index: int
 ) -> tuple[AuctionInput, ...]:
     cursor.execute(_TARGETS_SQL, {"as_of": as_of})
-    targets: list[AuctionInput] = []
-    for row in cursor.fetchall():
-        month_index = int(row[4])
-        if month_index != award_month_index:
-            # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다.
-            continue
-        targets.append(
-            _auction(
-                row,
-                month_index=month_index,
-                floor=_floor_percent(row[2]),
-                revision_id=int(row[1]),
-            )
-        )
-    return tuple(targets)
+    # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다. 값이 없는 공고를 찾는 감시
+    # (`monitoring/value_deadline.py`)도 같은 달만 본다. 이 조건을 풀면 감시의 조건도 함께 푼다(ADR 0148 나눠 넣는 순서 3).
+    return tuple(
+        _revision_input(row)
+        for row in cursor.fetchall()
+        if int(row[4]) == award_month_index
+    )
+
+
+def _revision_input(row: Sequence[Any]) -> AuctionInput:
+    return _auction(
+        row,
+        month_index=int(row[4]),
+        floor=_floor_percent(row[2]),
+        revision_id=int(row[1]),
+    )
+
+
+def read_revision_inputs(
+    cursor: Any, revision_ids: Sequence[int]
+) -> dict[int, AuctionInput]:
+    """개정본 번호마다의 관측 열이다. 대상 공고로 읽었을 때와 같은 꼴이라 그대로 견줄 수 있다."""
+    cursor.execute(_REVISION_INPUTS_SQL, {"revisions": list(revision_ids)})
+    return {int(row[1]): _revision_input(row) for row in cursor.fetchall()}
 
 
 @dataclass(frozen=True, slots=True)

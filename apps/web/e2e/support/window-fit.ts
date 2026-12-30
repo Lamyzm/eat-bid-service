@@ -62,9 +62,26 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         };
       };
       const styleOf = remember((element) => {
-        const { overflowX, overflowY, textOverflow, visibility, opacity, clipPath, fontSize } =
-          getComputedStyle(element);
-        return { overflowX, overflowY, textOverflow, visibility, opacity, clipPath, fontSize };
+        const {
+          overflowX,
+          overflowY,
+          textOverflow,
+          visibility,
+          opacity,
+          clipPath,
+          fontSize,
+          position
+        } = getComputedStyle(element);
+        return {
+          overflowX,
+          overflowY,
+          textOverflow,
+          visibility,
+          opacity,
+          clipPath,
+          fontSize,
+          position
+        };
       });
       const boxOf = remember((element) => element.getBoundingClientRect());
       /** 눈에는 없고 읽기 도구에만 있는 글이다(`sr-only`, 건너뛰기 링크). */
@@ -106,6 +123,15 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
           bottom = Math.min(bottom, frame.bottom);
         }
         return { left, right, top, bottom, cut };
+      };
+      /**
+       * 옆으로 넘기는 표에서 왼쪽에 고정한 이름 열의 오른쪽 끝이다. 그 밑으로 들어간 글은 이름 열의 바탕에 가려 보이지 않는다. 그런 열이 없거나 글이
+       * 그 열의 것이면 null이다.
+       */
+      const pinnedEdge = (element: Element) => {
+        const name = element.closest('tr')?.firstElementChild;
+        if (!name || name.contains(element) || styleOf(name).position !== 'sticky') return null;
+        return boxOf(name).right;
       };
       /** 위나 아래가 반쯤 가려진 줄이 있는지다. 통째로 숨은 줄(들어가는 만큼만 보이는 목록, 말줄임한 뒤의 줄)과 스크롤 자리의 끝 줄은 잘림이 아니다. */
       const halfHidden = (lines: DOMRectList, from: Element) =>
@@ -187,9 +213,12 @@ export function measureWindowFit(page: Page): Promise<WindowFit> {
         const drawn = range.getBoundingClientRect();
         if (drawn.width < 2 || drawn.height < 2) continue;
         const clipped = clip(drawn, element);
+        const edge = pinnedEdge(element) ?? clipped.left;
         const box = {
           ...clipped,
-          cut: clipped.cut || halfHidden(range.getClientRects(), element)
+          left: Math.max(clipped.left, edge),
+          cut:
+            clipped.cut || clipped.left < edge - 1.5 || halfHidden(range.getClientRects(), element)
         };
         if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
         texts.push({

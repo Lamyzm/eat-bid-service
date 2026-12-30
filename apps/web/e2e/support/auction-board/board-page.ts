@@ -9,6 +9,8 @@ export const NOTICE = {
   opened: '9301',
   upcoming: '9302',
   waiting: '9303',
+  /** 하한율 88%라 eatbid 값을 내지 않는, 개찰 전 공고다. */
+  upcomingOtherFloor: '9310',
   failed: '9304',
   otherFloor: '9305',
   oneBidder: '9306',

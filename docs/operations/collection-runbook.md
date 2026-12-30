@@ -743,6 +743,10 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
   ```
 
+- 다시 돌려도 이미 있는 값은 다시 계산하지 않는다(ADR 0148 결정 2). 활성 build가 같은 규칙과 같은 모형의 것이면 공고의 관측 입력이 바뀐 줄만 계산하고 나머지는 옮겨 적는다.
+  지난 회차의 원본이나 파서를 고쳐 그달 값을 모두 다시 만들어야 하면 `learned_pick/tickets.py`의 `TICKET_RULE_VERSION`을 올려 배포한다. 고른 배수의 규칙까지 바꿨으면
+  `values_job.py`의 `VALUE_RULE_VERSION`을 올린다. 모형이 바뀌면 저절로 모두 다시 계산한다. 줄을 어느 build가 계산했는지는 `mart.learned_pick_value.computed_in_build_id`에 있다.
+
 - 2026-12에는 운영 학습이 없다(ADR 0076 2026-12 한시 보완). 그달 모형은 이미지에 실린 연구 동결본을 운영자가 한 번 올린다.
   활성 모형이 없으면 값 회차는 `no-active-model`로 건너뛰고 이 기대도 울리지 않는다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
 
@@ -1040,3 +1044,30 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 
 - 숫자가 늦으면 `poll-results` 회차가 돌았는지(§4.4), 발행이 `projecting`에 멈췄는지, 회차 요약 build가 밀려 함께 읽을 공고가 쌓였는지 순서로 본다. build가 하루 넘게 밀리면 홈 조회가
   느려진다. 재처리와 백필이 실은 결과는 다음 build가 반영하므로 여기서 재지 않는다.
+
+### 4.18 마감이 가까운 공고에 값이 없다 — `value-pending-near-deadline` (2026-12-30, #1535, ADR 0115)
+
+마감이 12시간 안인 공고 가운데 직전 정규 회차(07~22시 매시 54분, 17:10, 21:10)가 다뤘어야 하는데 활성 값 build에 값이 하나도 없는 것을 센다. 회차 뒤 30분은 기다린다. 공고가 늘어도 다시
+알리지 않고, 모두 풀리면 해소를 한 번 알린다. 처음 2주는 보통 등급이라 그동안은 아침저녁 상태 보고에만 다시 실린다(ADR 0115 결정 9).
+
+아래는 정상이라 세지 않는다.
+
+- 값을 받는 업체가 모두 석 달 기록이 모자란 때. 그 업체들은 `mart.learned_pick_value_firm`에 `below-memory-minimum`으로 남아 있다.
+- 활성 모형의 달이 아닌 달에 개찰하는 공고.
+- 직전 정규 회차가 시작한 뒤에 발행이 끝난 공고. 22:54 뒤에 올라온 공고는 다음 날 07:54 회차가 처음 다루므로 08:24부터 센다.
+- 하한 90%가 아니거나 기초금액이 없거나 취소된 공고. 값 계산과 같은 조건(`learned_pick/target_notice.py`)을 쓴다.
+
+업체에서 시작하는 일은 세지 않는다. 활성 값 build가 없는 일, build가 다뤘어야 하는데 빠뜨린 업체, 업체 사이에 값 수가 다른 일은 `value-coverage`다. 막 등록한 업체는 5분 회차가 못 다뤄도 다음 정규 회차가 받는다.
+
+값 회차가 실패하면 `cron-workflow` 알림이 먼저 온다. 이 기대는 그 실패가 마감이 가까운 공고까지 이어졌을 때 열린다. 17:10이나 21:10 회차가 두 시간 넘게 밀리면 `learned-pick-value-lag`(§4.12)도 함께 열리며 원인은 같다. 순서대로 본다.
+
+1. 정규 회차와 5분 회차의 최근 결과를 본다. 끝난 회차의 마지막 JSON 한 줄에 `status`와 `reason`이 있다. `no-waiting-firm`과 `already-active`는 할 일이 없었다는 뜻이다.
+
+   ```powershell
+   argo list -n eatbid --prefix eatbid-learned-pick-values
+   argo list -n eatbid --prefix eatbid-learned-pick-waiting-firms
+   ```
+
+2. 둘 다 `Pending`이면 mutex `eatbid-mart-build`를 누가 쓰는지 본다(§4.4). 매달 3일 새벽에는 학습이 쓴다.
+3. 정규 회차가 성공했는데 공고가 남아 있으면 값 계산이 그 공고를 뺀 것이다. 알림의 `first_auction_attempt_ids`로 공고의 최신 개정본을 읽어 위 조건과 견준다.
+4. 원인을 고쳤으면 정규 회차를 손으로 한 번 돌린다(§4.12). 5분 회차는 기다리는 업체가 있을 때만 계산하므로, 빠진 공고만 남았을 때 돌리면 아무것도 하지 않는다.

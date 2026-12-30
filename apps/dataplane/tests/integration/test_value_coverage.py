@@ -27,6 +27,7 @@ from eatbid.monitoring.value_coverage import VALUE_COVERAGE, VALUE_TARGET_DRIFT
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_learned_pick import (
+    FAKE_TICKETS,
     _attempt,
     _build_values,
     _end_all_passes,
@@ -85,7 +86,7 @@ def _computes(
     """대상 업체마다 공고 전부에 값을 낸다. `short` 업체는 첫 공고만, `below` 업체는 기억 부족으로 건너뛴다."""
 
     def computed(
-        *_: Any, firms: tuple[int, ...], model_build_id: int, **__: Any
+        *_: Any, firms: tuple[int, ...], model_build_id: int, build_id: int, **__: Any
     ) -> ComputedValues:
         rows = tuple(
             LearnedPickValueRow(
@@ -96,6 +97,8 @@ def _computes(
                 expected_position_wins=Decimal("0.123457"),
                 memory_round_count=276,
                 model_build_id=model_build_id,
+                ticket_multiples=FAKE_TICKETS,
+                computed_in_build_id=build_id,
             )
             for firm in firms
             if firm not in below
@@ -111,6 +114,7 @@ def _computes(
                 )
                 for firm in firms
             ),
+            carried_count=0,
             target_count=len(auctions),
             narrow_margin_count=0,
             smallest_margin=0.01,

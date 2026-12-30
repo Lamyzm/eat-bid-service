@@ -1,6 +1,6 @@
 /**
  * @module 책임: 결과 펼침판(`/results`, #1180)이 읽는 네 조회를 새 홈 시험과 같은 원천 줄에서 세어 답하는 브라우저 검증 전용 fixture 응답기다. 홈의 요청(고른 달의
- * 날짜별 숫자, 최근 1년 순위)에는 답하지 않고 홈 응답기에 넘긴다. 제품 코드는 import하지 않는다.
+ * 날짜별 숫자와 놓친 목록, 최근 1년 순위)에는 답하지 않고 홈 응답기에 넘긴다. 제품 코드는 import하지 않는다.
  */
 import {
   VALUE_METHODS,
@@ -54,9 +54,9 @@ export async function resultBoardResponse(request: Request): Promise<Response | 
   ].find((entry) => entry.openApiPath === pathname);
   const fromMonth = searchParams.get('fromMonth');
   const throughMonth = searchParams.get('throughMonth');
-  // 홈은 달 구간 없이 묻거나 고른 달의 날짜를 묻는다.
+  // 홈은 달 구간 없이 묻거나 고른 달의 날짜나 목록을 묻는다.
   if (operation === undefined || fromMonth === null || throughMonth === null) return undefined;
-  if (searchParams.has('daysOfMonth')) return undefined;
+  if (searchParams.has('daysOfMonth') || searchParams.has('missedMethod')) return undefined;
   if (account.scene === 'slow') await Bun.sleep(SLOW_MILLISECONDS);
 
   const input = homeAccountInput(account, searchParams.getAll('businessId'));

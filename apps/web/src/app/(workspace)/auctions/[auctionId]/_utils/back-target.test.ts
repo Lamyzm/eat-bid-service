@@ -24,6 +24,13 @@ describe('공고 상세에서 돌아갈 자리', () => {
     expect(stepsBack([], -1)).toBeNull();
   });
 
+  test('로그인을 거쳐 들어왔으면 로그인 화면을 건너뛰고 그 앞의 화면으로 간다', () => {
+    const login = at('/login?next=%2Fauctions%2F7');
+    expect(stepsBack([at('/home'), login, at('/auctions/7')], 2)).toBe(2);
+    expect(stepsBack([at('/home'), at('/auctions/7'), login, at('/auctions/7')], 3)).toBe(3);
+    expect(stepsBack([login, at('/auctions/7')], 1)).toBeNull();
+  });
+
   test('주소를 숨긴 앞 기록은 다른 화면으로 본다', () => {
     expect(stepsBack([null, at('/auctions/7'), at('/auctions/7?open=past')], 2)).toBe(2);
   });
