@@ -25,6 +25,8 @@ const BUSINESSES = [
  * - `off` 확장을 연결하지 않음, `tomorrow` 오늘 개찰 없음, `zero` 넣은 적 없음, `quiet` 새 결과 없음
  * - `away` 지난달 26일 뒤로 넣지도 들어와 보지도 않음, `down` 홈 집계만 끊김, `slow` 읽기마다 늦음
  * - `busy` 이번 달 하루 공고가 세 배(10곳이면 하루 90건 안팎), `packed` 여섯 배(하루 120건이 넘는 날이 있음)
+ * - `done` 오늘 남은 개찰과 마감이 없음, `nopass` 이용권 없음, `nolist` 마감 전 공고만 못 읽음
+ * - `split` 사업장끼리 값을 나눠 공고를 열어야 값이 나옴. 뒤에 `-<시험 이름>`을 붙인다(`split-values.ts`)
  * - `solo` 고른 방식이 늘 K2, `varied` 같은 달에도 사업장마다 고른 방식이 다름. 나머지 계정은 달마다 방식이 바뀌었다(#1406)
  */
 export const HOME_ACCOUNT_SCENES = [
@@ -38,6 +40,10 @@ export const HOME_ACCOUNT_SCENES = [
   'slow',
   'busy',
   'packed',
+  'done',
+  'nopass',
+  'nolist',
+  'split',
   'solo',
   'varied'
 ] as const;

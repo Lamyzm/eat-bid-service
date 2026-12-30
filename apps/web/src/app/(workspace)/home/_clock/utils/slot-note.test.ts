@@ -1,0 +1,52 @@
+import { describe, expect, test } from 'bun:test';
+
+import { waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
+import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
+import type { HourNote, HourSlot } from './day-board';
+import { dayNotices, type DayNoticesInput } from './day-notices';
+import { slotNote } from './slot-note';
+
+const NOW = Date.parse(kst(10, 42));
+const TODAY = '2026-11-23';
+const slot = (
+  note: HourNote | null,
+  input: Partial<Pick<DayNoticesInput, 'listed' | 'rows'>> = {}
+): HourSlot => ({
+  hour: 14,
+  count: 1,
+  state: note === null ? 'next' : 'past',
+  note,
+  notices: dayNotices({
+    now: NOW,
+    listed: [],
+    rows: [],
+    countedHours: [],
+    entered: null,
+    states: null,
+    ...input
+  })
+});
+
+describe('시각 제목 옆의 한마디', () => {
+  const at = { day: TODAY, today: TODAY, now: NOW };
+
+  test('마감 전이면 마감까지, 개찰 전이면 개찰까지 남은 시간이다', () => {
+    const listed = [openAuction('1', kst(14)), openAuction('2', kst(12))];
+    expect(slotNote(slot(null, { listed }), at)).toBe('18분 뒤 마감');
+    const rows = [closingRow(waitingRow({ openedAt: kst(11) }))];
+    expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }, { rows }), at)).toBe('18분 뒤 개찰');
+    expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }), at)).toBe('개찰 전');
+  });
+
+  test('개찰했으면 결과를 말한다', () => {
+    expect(slotNote(slot({ kind: 'won', text: '낙찰 1건' }), at)).toBe('낙찰 1건');
+    expect(slotNote(slot({ kind: 'roster-pending', text: '명단 나오기 전' }), at)).toBe(
+      '명단 나오기 전'
+    );
+    expect(slotNote(slot({ kind: 'no-win', text: '낙찰 없음' }), at)).toBe('결과가 나왔어요');
+  });
+
+  test('다음 마감일이면 날짜를 말한다', () => {
+    expect(slotNote(slot(null), { ...at, day: '2026-11-24' })).toContain('11월 24일');
+  });
+});

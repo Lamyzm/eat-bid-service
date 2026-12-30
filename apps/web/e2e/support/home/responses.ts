@@ -13,6 +13,7 @@ import {
   FIXTURE_SIDOS,
   sidoReference
 } from '../../../src/app/(workspace)/home/__fixtures__/national-regions';
+import { kstDateOf } from '../open-auction-rows';
 import { homeRow, ledgerRow, organizationOf, rateValue, winningRate } from './rows';
 import { HOME_MONTH, HOME_NOW, HOME_TODAY, type SourceAuction } from './source';
 import {
@@ -97,6 +98,20 @@ function openingDayOf({ auctions, nameOf }: HomeInput) {
   };
 }
 
+/** 오늘 마감하는 공고에 내가 넣은 줄이다. 마감이 이른 차례다. */
+const closingTodayOf = ({ auctions, nameOf }: HomeInput) =>
+  auctions
+    .filter(({ closesAt }) => kstDateOf(closesAt) === HOME_TODAY)
+    .toSorted(
+      (left, right) => left.closesAt.localeCompare(right.closesAt) || earliestFirst(left, right)
+    )
+    .flatMap((auction) =>
+      auction.bids.map((bid) => ({
+        ...homeRow(auction, bid, nameOf),
+        closesAt: auction.closesAt
+      }))
+    );
+
 function situationOf(input: HomeInput & { readonly seenThrough: string }) {
   const { auctions, nameOf, seenThrough } = input;
   const arrived = auctions
@@ -138,6 +153,8 @@ export function homeResponse(
     readonly seenThrough: string;
     /** `include=region`을 물었는가다. */
     readonly withRegion: boolean;
+    /** `include=closing-today`를 물었는가다. */
+    readonly withClosing: boolean;
     /** 담은 마지막 결과 수집의 시각이다. 묻지 않았으면 null이고, 그때는 응답에 싣지 않는다. */
     readonly resultsThrough: string | null;
   }
@@ -159,6 +176,7 @@ export function homeResponse(
     ...(input.withRegion ? { region: homeRegionOf(auctions) } : {}),
     situation: situationOf({ ...input, auctions: input.all }),
     openingDay: openingDayOf(input),
+    ...(input.withClosing ? { closingToday: closingTodayOf(input) } : {}),
     thisMonth:
       rows.length === 0
         ? { kind: 'empty', month: HOME_MONTH }

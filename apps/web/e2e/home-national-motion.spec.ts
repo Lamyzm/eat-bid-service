@@ -13,8 +13,17 @@ import {
   still,
   watchShifts
 } from './support/home/home-motion';
-import { frame, openHome, sheet } from './support/home/home-page';
-import { groups, newsButton, rows, sidoLabels } from './support/home/national-board';
+import { frame, homeReady, openHome, sheet, toggle } from './support/home/home-page';
+import {
+  board,
+  countsOf,
+  groups,
+  newsButton,
+  numberIn,
+  regionOf,
+  rows,
+  sidoLabels
+} from './support/home/national-board';
 
 const OPEN = '?open=national';
 const SECOND = 1_000;
@@ -45,8 +54,8 @@ test('접힌 칸에 새 결과가 들어오면 합계가 구르고, 건수가 �
   page
 }) => {
   await openBoard(page);
-  const labels = () => sidoLabels(page).allTextContents();
-  const before = await labels();
+  const counts = board(page).locator('[data-slot="national-counts"] .sr-only');
+  const before = await counts.allTextContents();
   const runs = await countRuns(page, FLASH);
   const seen = await movementOf(
     page,
@@ -56,18 +65,29 @@ test('접힌 칸에 새 결과가 들어오면 합계가 구르고, 건수가 �
     },
     async () => {
       await resultsArrive(page);
-      await expect.poll(labels).not.toEqual(before);
+      await expect.poll(() => counts.allTextContents()).not.toEqual(before);
     }
   );
   expect(seen.합계).toBeGreaterThanOrEqual(MOVING);
   expect(seen.시도).toBeGreaterThanOrEqual(MOVING);
-  const after = await labels();
-  expect(await runs()).toEqual(after.map((label, index) => (label === before[index] ? 0 : 1)));
+  const flashed = await runs();
   await still(page);
   const opacities = await page
     .locator(FLASH)
     .evaluateAll((shapes) => shapes.map((shape) => getComputedStyle(shape).opacity));
   expect(new Set(opacities)).toEqual(new Set(['0']));
+
+  // 시도마다의 수는 펼친 지도에 적혀 있다.
+  await toggle(page, 'national').click();
+  await homeReady(page);
+  const labels = await sidoLabels(page).allTextContents();
+  const grown = labels.map((label) => {
+    const [, name = '', count] = /^(\D+)([\d,]+)$/u.exec(label) ?? [];
+    const { notices, results } = countsOf(regionOf(name));
+    return numberIn(count ?? null) === notices + results ? 0 : 1;
+  });
+  expect(grown).toContain(1);
+  expect(flashed).toEqual(grown);
 });
 
 test('목록 맨 위를 보고 있으면 새 묶음이 위에서 한 번에 들어오고 화면은 밀리지 않는다', async ({

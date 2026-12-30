@@ -12,7 +12,12 @@ import { WORK_SIDOS } from './areas';
 import { matches, without } from './filter';
 import type { WorkNotice } from './notices';
 
-export function noticeListResponse(all: readonly WorkNotice[], query: OpenAuctionListQuery) {
+/** @param now 응답을 만드는 시각이다. 새 홈 시험은 고정한 시각을 쓴다. */
+export function noticeListResponse(
+  all: readonly WorkNotice[],
+  query: OpenAuctionListQuery,
+  now = Date.now()
+) {
   const found = all.filter((notice) => matches(notice, query));
   const start =
     query.cursor === undefined
@@ -29,7 +34,7 @@ export function noticeListResponse(all: readonly WorkNotice[], query: OpenAuctio
       start + page.length < found.length ? (page.at(-1)?.wire.auctionAttemptId ?? null) : null,
     meta: {
       sampleCount: found.length,
-      asOf: instantSecondsIso(Date.now()),
+      asOf: instantSecondsIso(now),
       sido: null,
       sigungu: null,
       eligibilityArea: areas,
@@ -75,9 +80,8 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
   const byFloor = without(all, query, 'floor');
   const byKind = without(all, query, 'kind');
   const facetDay = query.facetDay ?? query.closesOn ?? today;
-  const hours = countBy(
-    byDay.filter(({ closesOn }) => closesOn === facetDay).map(({ closesHour }) => closesHour)
-  );
+  const ofDay = byDay.filter(({ closesOn }) => closesOn === facetDay);
+  const hours = countBy(ofDay.map(({ closesHour }) => closesHour));
   const withArea = (ids: readonly string[]) =>
     byArea.filter(({ wire }) =>
       wire.eligibilityAreas?.some(({ codeValueId }) => ids.includes(codeValueId))
@@ -137,8 +141,12 @@ function facetsOf(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery, to
   };
 }
 
-export function noticeSummaryResponse(all: readonly WorkNotice[], query: OpenAuctionSummaryQuery) {
-  const today = kstDateOf(instantSecondsIso(Date.now()));
+export function noticeSummaryResponse(
+  all: readonly WorkNotice[],
+  query: OpenAuctionSummaryQuery,
+  now = Date.now()
+) {
+  const today = kstDateOf(instantSecondsIso(now));
   const found = all.filter((notice) => matches(notice, query));
   const byItem = without(all, query, 'item');
   const next = found[0];
@@ -167,7 +175,7 @@ export function noticeSummaryResponse(all: readonly WorkNotice[], query: OpenAuc
           },
     ...(query.include?.includes('facets') ? { facets: facetsOf(all, query, today) } : {}),
     meta: {
-      asOf: instantSecondsIso(Date.now()),
+      asOf: instantSecondsIso(now),
       calendarFrom: query.calendarFrom,
       calendarTo: query.calendarTo,
       openAuctionSnapshotBuild: lineage('open-auctions-v2', null)

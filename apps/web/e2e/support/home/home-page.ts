@@ -6,9 +6,9 @@ import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './account';
 
 export const HOME_TILES = [
-  { id: 'clock', name: '다음 개찰까지' },
+  { id: 'clock', name: '오늘 넣을 공고' },
   { id: 'results', name: '이번 달 낙찰' },
-  { id: 'missed', name: '놓쳤지만 eatbid면 낙찰' },
+  { id: 'missed', name: 'eatbid 값이었다면 낙찰' },
   { id: 'rank', name: '낙찰 1위 업체' },
   { id: 'national', name: '전국 현황판' }
 ] as const;

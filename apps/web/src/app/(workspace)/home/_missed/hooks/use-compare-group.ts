@@ -1,0 +1,19 @@
+/** @module 책임: 고른 묶음(eatbid 값만·내 값만·둘 다)을 주소(`compare`)에서 읽고 바꾼다. 접은 칸에서 고른 묶음이 펼친 칸에도 이어진다. */
+'use client';
+
+import { useQueryState } from 'nuqs';
+import { useCallback } from 'react';
+
+import type { CompareGroupKey } from '../utils/compare-groups';
+import { COMPARE_SEARCH_KEY, compareGroupParser } from '../utils/compare-search';
+
+export interface PickedGroup {
+  readonly group: CompareGroupKey;
+  readonly pickGroup: (group: CompareGroupKey) => void;
+}
+
+export function useCompareGroup(): PickedGroup {
+  const [group, setGroup] = useQueryState(COMPARE_SEARCH_KEY, compareGroupParser);
+  const pickGroup = useCallback((next: CompareGroupKey) => void setGroup(next), [setGroup]);
+  return { group, pickGroup };
+}

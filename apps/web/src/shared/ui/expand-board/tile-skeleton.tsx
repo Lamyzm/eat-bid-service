@@ -20,12 +20,15 @@ export function FaceSkeleton() {
 /** 숫자 한 줄의 뼈대다. 숫자와 줄 높이가 같다. 옆으로 밀려난 칸은 내용을 가운데에 놓으므로, 높이가 다르면 숫자가 들어올 때 제목까지 밀린다. */
 export function NumberSkeleton({
   size = 'lead',
+  asideOnly = false,
   className
-}: Pick<TileNumberProps, 'size'> & { readonly className?: string }) {
+}: Pick<TileNumberProps, 'size' | 'asideOnly'> & { readonly className?: string }) {
   return (
-    <span data-slot='tile-number' data-size={size} className='flex min-h-lh items-center'>
-      <Skeleton className={cn('h-[0.8em] bg-tile-line', className)} />
-    </span>
+    <div data-slot='tile-number' data-size={size} data-aside-only={asideOnly || undefined}>
+      <div className='flex min-h-lh items-center'>
+        <Skeleton className={cn('h-[0.8em] bg-tile-line', className)} />
+      </div>
+    </div>
   );
 }
 

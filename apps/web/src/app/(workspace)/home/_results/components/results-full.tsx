@@ -27,14 +27,17 @@ import { SheetRowsSkeleton } from './sheet-rows-skeleton';
 export default function ResultsFull({
   home,
   unreadLanes,
-  refreshing
+  refreshing,
+  firstPick
 }: {
   readonly home: MyHomeV2Response;
   readonly unreadLanes: readonly IntakeLane[];
   readonly refreshing: boolean;
+  /** 접은 칸에서 누른 날이다. 빈 자리를 눌러 열었으면 null이다. */
+  readonly firstPick: string | null;
 }) {
   const fresh = useSeenResults(home, refreshing);
-  const [picked, setPicked] = useState(() => firstLanding(home, fresh));
+  const [picked, setPicked] = useState(() => firstLanding(home, fresh, firstPick));
   const { month } = picked;
   const unread = month === home.month && isMonthUnread(home, unreadLanes);
   const { state, prepare } = useMonthDays(home, month);

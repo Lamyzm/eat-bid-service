@@ -1,0 +1,218 @@
+/**
+ * @module 책임: 하루에 마감하는 공고를 한 줄씩 만든다. 아직 넣을 수 있는 공고(넣을 공고 화면과 같은 목록)에 내가 넣고 마감한 공고와 그 결과를 더한다.
+ */
+import type { OpenAuction } from '@/api/auctions';
+import type { MyEnteredAuctionsRead, MyNoticeValueStatesRead } from '@/api/account';
+import type { MyHomeClosingRowWire, MyHomeRowWire } from '@eatbid/contracts/api/v2/me';
+
+import { compareInstants, instantMilliseconds, kstTimeOf } from '@/shared/lib/instant-clock';
+
+import { noticeSubject, type NoticeSubject } from '@/app/(workspace)/home/_utils/notice-subject';
+import {
+  openedNoticesOfHome,
+  organizationNameOf,
+  waitingNoticesOfHome,
+  type NoticeBid,
+  type NoticeResult
+} from '@/app/(workspace)/home/_utils/notices';
+
+export type EnteredAuction = Extract<
+  MyEnteredAuctionsRead,
+  { kind: 'entered' }
+>['response']['auctions'][number];
+export type ValueState = Extract<
+  MyNoticeValueStatesRead,
+  { kind: 'states' }
+>['response']['rows'][number]['state'];
+
+export interface DayResult {
+  readonly result: NoticeResult;
+  /** 넣은 사업장 가운데 가장 앞선 개찰 순위다. 모르면 null이다. */
+  readonly rank: number | null;
+}
+
+export interface DayBid extends NoticeBid {
+  /** 넣은 금액이다. 모르면 null이다. */
+  readonly amount: string | null;
+}
+
+export interface DayNotice {
+  readonly auctionId: string;
+  readonly organization: string;
+  readonly subject: NoticeSubject;
+  /** 마감 시각이다. 시각 줄은 이 시각으로 공고를 묶는다. */
+  readonly closesAt: string;
+  /** 개찰 예정 시각이다. 모르면 null이다. */
+  readonly opensAt: string | null;
+  readonly baseAmount: string | null;
+  /** 아직 넣을 수 있는가다. */
+  readonly isOpen: boolean;
+  /** 개찰하지 않았으면 null이다. */
+  readonly result: DayResult | null;
+  /** 넣은 사업장과 넣은 값이다. */
+  readonly bids: readonly DayBid[];
+  /** eatbid 값이 있는지다. 아직 모르면 null이다. */
+  readonly valueState: ValueState | null;
+}
+
+const hasClosed = (closesAt: string, now: number) => instantMilliseconds(closesAt) <= now;
+
+function listedNotice(
+  notice: OpenAuction,
+  { now, states }: Pick<DayNoticesInput, 'now' | 'states'>
+): readonly DayNotice[] {
+  if (notice.closesAt === null) return [];
+  const label = notice.organization?.label ?? null;
+  return [
+    {
+      auctionId: notice.auctionAttemptId,
+      organization: organizationNameOf(label),
+      subject: noticeSubject({
+        organization: label,
+        itemLabel: notice.itemLabel,
+        title: notice.title
+      }),
+      closesAt: notice.closesAt,
+      opensAt: notice.opensAt ?? null,
+      baseAmount: notice.baseAmount?.amount ?? null,
+      // 화면을 켜 둔 사이 마감된 공고다. 새 목록을 받기 전에도 넣을 수 있다고 하지 않는다.
+      isOpen: !hasClosed(notice.closesAt, now),
+      result: null,
+      bids: [],
+      valueState: states?.get(notice.auctionAttemptId) ?? null
+    }
+  ];
+}
+
+function bestRank(rows: readonly MyHomeRowWire[], auctionId: string): number | null {
+  const ranks = rows.flatMap((row) =>
+    row.auctionId === auctionId && row.state.kind === 'opened' && row.state.rank !== null
+      ? [row.state.rank.rank]
+      : []
+  );
+  return ranks.length === 0 ? null : Math.min(...ranks);
+}
+
+const withoutAmount = (bids: readonly NoticeBid[]): readonly DayBid[] =>
+  bids.map(({ businessId, rate }) => ({ businessId, rate, amount: null }));
+
+/** 내가 넣은 공고다. 개찰 시각이 지났는데 명단이 없으면 명단을 기다리는 공고다. */
+function myNotices(rows: readonly MyHomeClosingRowWire[], now: number): readonly DayNotice[] {
+  const closings = new Map(rows.map(({ auctionId, closesAt }) => [auctionId, closesAt]));
+  const mine = (
+    notice: Pick<
+      ReturnType<typeof waitingNoticesOfHome>[number],
+      'auctionId' | 'openedAt' | 'organization' | 'subject' | 'bids'
+    >,
+    result: DayResult | null
+  ): readonly DayNotice[] => {
+    const { auctionId, openedAt, organization, subject, bids } = notice;
+    const closesAt = closings.get(auctionId);
+    return closesAt === undefined
+      ? []
+      : [
+          {
+            auctionId,
+            organization,
+            subject,
+            closesAt,
+            opensAt: openedAt,
+            baseAmount: null,
+            isOpen: false,
+            result,
+            bids: withoutAmount(bids),
+            valueState: null
+          }
+        ];
+  };
+  return [
+    ...openedNoticesOfHome(rows).flatMap((notice) =>
+      mine(notice, { result: notice.result, rank: bestRank(rows, notice.auctionId) })
+    ),
+    ...waitingNoticesOfHome(rows).flatMap((notice) =>
+      mine(
+        notice,
+        instantMilliseconds(notice.openedAt) <= now
+          ? { result: 'roster-pending', rank: null }
+          : null
+      )
+    )
+  ];
+}
+
+function bidsOfEntered({ businessIds, amounts }: EnteredAuction): readonly DayBid[] {
+  return (
+    amounts?.map(({ businessId, rate, amount }) => ({
+      businessId,
+      rate: rate?.value ?? null,
+      amount: amount.amount
+    })) ?? businessIds.map((businessId) => ({ businessId, rate: null, amount: null }))
+  );
+}
+
+/** 같은 사업장의 값은 하나다. 금액까지 아는 넣은 공고 조회의 값을 앞세우고, 그 조회가 값을 모르면 홈 줄의 값을 남긴다. */
+function mergeBids(known: readonly DayBid[], entered: readonly DayBid[]): readonly DayBid[] {
+  const bids = new Map(known.map((bid) => [bid.businessId, bid]));
+  for (const bid of entered)
+    if (bid.rate !== null || !bids.has(bid.businessId)) bids.set(bid.businessId, bid);
+  return [...bids.values()];
+}
+
+export interface DayNoticesInput {
+  readonly now: number;
+  /** 그날 마감하는, 아직 넣을 수 있는 공고다. */
+  readonly listed: readonly OpenAuction[];
+  /** 그날 마감하는 공고에 내가 넣은 줄(공고×사업장)이다. */
+  readonly rows: readonly MyHomeClosingRowWire[];
+  /** 읽은 목록에는 없어도 서버가 넣을 공고가 있다고 센 시각이다. 목록을 끝까지 읽었으면 비어 있다. */
+  readonly countedHours: readonly number[];
+  readonly entered: ReadonlyMap<string, EnteredAuction> | null;
+  readonly states: ReadonlyMap<string, ValueState> | null;
+}
+
+/**
+ * 마감이 이른 공고부터다. 두 원천에 모두 있는 공고는 한 줄이다. 마감한 공고는 내가 넣은 것만, 그 시각의 넣을 공고가 모두 마감한 뒤에 나온다. 그래야 아직 마감하지 않은
+ * 시각의 수가 넣을 공고의 수와 같다(PDR-0046 결정 1).
+ */
+export function dayNotices({
+  listed,
+  rows,
+  entered,
+  countedHours,
+  ...input
+}: DayNoticesInput): readonly DayNotice[] {
+  const notices = new Map(
+    listed
+      .flatMap((notice) => listedNotice(notice, input))
+      .map((notice) => [notice.auctionId, notice])
+  );
+  for (const mine of myNotices(rows, input.now)) {
+    const listedOne = notices.get(mine.auctionId);
+    notices.set(
+      mine.auctionId,
+      listedOne === undefined ? mine : { ...listedOne, bids: mine.bids, result: mine.result }
+    );
+  }
+  const all = [...notices.values()].map((notice) => {
+    const known = entered?.get(notice.auctionId);
+    return known === undefined
+      ? notice
+      : { ...notice, bids: mergeBids(notice.bids, bidsOfEntered(known)) };
+  });
+  const open = all.filter(({ isOpen }) => isOpen);
+  const openHours = new Set([...countedHours, ...open.map(({ closesAt }) => hourOf(closesAt))]);
+  const closed = all.filter(
+    ({ isOpen, bids, closesAt }) =>
+      !isOpen &&
+      bids.length > 0 &&
+      hasClosed(closesAt, input.now) &&
+      !openHours.has(hourOf(closesAt))
+  );
+  return [...open, ...closed].toSorted((left, right) =>
+    compareInstants(left.closesAt, right.closesAt)
+  );
+}
+
+export function hourOf(instant: string): number {
+  return kstTimeOf(instantMilliseconds(instant)).hour;
+}

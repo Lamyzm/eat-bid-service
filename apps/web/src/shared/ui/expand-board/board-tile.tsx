@@ -17,7 +17,6 @@ import { SectionBoundary } from '@/shared/ui/section-boundary';
 
 import { useBoard } from './expand-board';
 import { FullPlace } from './full-place';
-import { TileDots, type TileDotPlaces } from './tile-dots';
 import { FaceSkeleton } from './tile-skeleton';
 import { useCoverFocus } from './use-cover-focus';
 
@@ -57,12 +56,12 @@ export interface BoardTileProps {
   readonly tone: TileTone;
   /** 펼쳤을 때 자료 판을 넓히고 설명을 좁힌다(큰 그림·표처럼 자료가 주인공일 때). 설명은 숫자 하나에 두 줄까지다. */
   readonly wideSheet?: boolean;
+  /** 휴대폰에서 펼치면 설명과 자료를 위아래로 이어 붙여 칸 전체를 한 번에 스크롤한다. 자료 판만 스크롤하면 표가 서너 줄만 보이는 칸이 쓴다. */
+  readonly phoneFlow?: boolean;
   /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. 펼쳐 볼 것이 없는 칸(번호 적기, 아직 값이 없는 칸)은 주지 않는다 — `+`가 사라지고 눌러도 커지지 않는다. `조건 && <Full />`은 빈 칸을 펼치므로 형에서 막는다. */
   readonly full?: ReactElement | null;
   /** 칸에 마우스를 올리거나 초점이 오면 부른다. 펼친 내용을 미리 받는 자리다. */
   readonly onIntent?: () => void;
-  /** 기본 모습의 점이 펼친 내용의 자기 자리로 옮겨 가는 칸이 준다. 자료가 그대로인 동안 같은 값이어야 한다(`useMemo`). */
-  readonly dots?: TileDotPlaces;
   /** 기본 모습을 받는 동안의 뼈대다. 숫자 한 줄이 아닌 칸이 준다. 옆으로 밀려났을 때 기본 모습과 높이가 같아야 제목이 밀리지 않는다. */
   readonly skeleton?: ReactElement;
   /** 기본 모습이다(`TileNumber`·`TileCaption`·`TileFigure`). */
@@ -75,9 +74,9 @@ export function BoardTile({
   fullTitle = title,
   tone,
   wideSheet = false,
+  phoneFlow = false,
   full,
   onIntent,
-  dots,
   skeleton = <FaceSkeleton />,
   children
 }: BoardTileProps) {
@@ -105,8 +104,8 @@ export function BoardTile({
       data-expanded={isOpen || undefined}
       data-base={isBase || undefined}
       data-wide-sheet={wideSheet || undefined}
+      data-phone-flow={phoneFlow || undefined}
     >
-      {dots === undefined ? null : <TileDots tile={tile} isOpen={isOpen} places={dots} />}
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}
       <m.div
         layout='position'

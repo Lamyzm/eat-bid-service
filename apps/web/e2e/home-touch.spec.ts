@@ -4,8 +4,8 @@
  */
 import { expect, test, type Locator } from '@playwright/test';
 
-import { frame, openHome, pickBusiness, settled, sheet, toggle } from './support/home/home-page';
-import { percent, sourceOf } from './support/home/recount';
+import { frame, openHome, pickBusiness, settled, sheet, pressTile } from './support/home/home-page';
+import { percent, recountDay, sourceOf } from './support/home/recount';
 
 /** 누르는 것의 최소 높이다(screen-system §11). */
 const TOUCH = 32;
@@ -35,7 +35,7 @@ for (const size of [LAPTOP, SMALL_LAPTOP, PHONE]) {
   test.describe(`${size.width}×${size.height}`, () => {
     test.use({ viewport: size });
 
-    test('놓쳤지만 칸의 공고 줄은 어디를 눌러도 그 공고를 고르고, 달 단추까지 누를 높이가 32px 이상이다', async ({
+    test('eatbid 값이었다면 낙찰 칸의 공고 줄은 어디를 눌러도 그 공고를 고르고, 달 단추까지 누를 높이가 32px 이상이다', async ({
       page
     }) => {
       await openHome(page, { search: '?open=missed' });
@@ -145,6 +145,37 @@ test.describe('휴대폰에서 공고 줄 펴기', () => {
     await expect(line.getByRole('table')).toBeVisible();
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
   });
+});
+
+test('휴대폰의 접힌 판에서 시각과 묶음과 공고 줄은 누를 자리가 44px 이상이고, 시각을 누르면 그 시각의 학교가 나온다', async ({
+  page
+}) => {
+  await page.setViewportSize(PHONE);
+  await openHome(page);
+  const hours = frame(page, 'clock').getByRole('group', { name: '마감 시각마다 공고 수' });
+  const missed = frame(page, 'missed');
+  const targets = [
+    hours.locator('[data-slot="hour-bead"]'),
+    missed.getByRole('group', { name: '결과가 달라진 공고' }).getByRole('button'),
+    missed.locator('[data-slot="compare-row"]')
+  ];
+  for (const target of targets) {
+    await expect(target.first()).toBeVisible();
+    for (const { width, height } of await target.evaluateAll((all) =>
+      all
+        .map((element) => element.getBoundingClientRect())
+        .map(({ width, height }) => ({ width, height }))
+    )) {
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  const { nextHour, at } = recountDay(10);
+  await hours.getByRole('button', { name: new RegExp(`^${nextHour}시 `) }).click();
+  const notices = page.getByRole('dialog').getByRole('link');
+  await expect(notices).toHaveCount(at(nextHour!));
+  for (const notice of await notices.all())
+    expect((await notice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
 test('좁은 창에서도 달력의 날에 낙찰 건수가 보인다', async ({ page }) => {
@@ -258,9 +289,9 @@ test.describe('그림', () => {
     expect(await frames()).toMatchObject({ empty: 0 });
     await openHome(page);
     for (let round = 0; round < 2; round += 1) {
-      await toggle(page, 'results').click();
+      await pressTile(page, 'results');
       await expect(sheet(page).getByRole('listitem').first()).toBeVisible();
-      await toggle(page, 'results').click();
+      await pressTile(page, 'results');
       await expect(page.locator('[data-expanded]')).toHaveCount(0);
     }
     const { empty, filled } = await frames();
@@ -268,12 +299,14 @@ test.describe('그림', () => {
     expect(filled).toBeGreaterThan(0);
   });
 
-  test('휴대폰의 놓쳤지만 칸은 달마다 건수를 한 줄에 쓴다', async ({ page }) => {
+  test('휴대폰의 eatbid 값이었다면 낙찰 칸은 달마다 건수와 이름을 한 줄에 쓴다', async ({
+    page
+  }) => {
     await page.setViewportSize(PHONE);
     await openHome(page);
     const broken = await frame(page, 'missed')
       .getByRole('listitem')
-      .locator('[data-slot="month-count"], [data-slot="month-label"]')
+      .locator('[data-slot="pair-over"], [data-slot="pair-month"]')
       .evaluateAll((all) =>
         all.flatMap((part) => {
           const range = document.createRange();

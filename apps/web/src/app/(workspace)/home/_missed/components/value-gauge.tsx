@@ -89,15 +89,14 @@ function Label({ label, name }: { readonly label: GaugeLabel; readonly name: str
   return (
     <span
       className={cn(
-        'pointer-events-auto absolute left-0 text-table leading-tight font-semibold whitespace-nowrap lg:text-label lg:leading-tight',
+        'pointer-events-auto absolute left-0 text-table leading-tight font-semibold whitespace-nowrap',
         UPPER.has(label.tone) ? 'top-0' : 'bottom-0',
-        TONE[label.tone],
         SIDE[label.side]
       )}
       style={{ maxWidth: roomOf(label) }}
     >
-      <span className='block truncate'>{name}</span>
-      <b className='block text-subhead leading-tight font-bold lg:text-heading lg:leading-tight'>
+      <span className='block truncate text-ink-2'>{name}</span>
+      <b className={cn('block text-control leading-tight font-bold', TONE[label.tone])}>
         <FlowText>{rateText(label.tone, label.rate)}</FlowText>
       </b>
     </span>
@@ -115,9 +114,12 @@ export function ValueGauge({
   const tip = (tone: GaugeTone, rate: string, businessId: string | null = null) =>
     `${nameOf(tone, businessId)} ${rateText(tone, rate)}`;
   return (
-    <div className='@container relative h-29 [--edge-end:5rem] [--edge:5.75rem] tabular-nums lg:h-34 lg:[--edge-end:5.75rem] lg:[--edge:6.5rem]'>
+    <div
+      data-slot='value-gauge'
+      className='@container relative [--edge-end:5rem] [--edge:5rem] tabular-nums'
+    >
       <MarkTips className='absolute inset-0'>
-        <div className='absolute inset-x-0 top-10.5 h-8 overflow-hidden rounded-control bg-brand-weak lg:top-11.5 lg:h-11'>
+        <div className='absolute inset-x-0 top-(--band-top) h-(--band) overflow-hidden rounded-chip bg-brand-weak'>
           {floor === null ? null : (
             <At place={floor.place}>
               <span className='absolute inset-y-0 right-full w-[100cqw] bg-line-2' />
@@ -140,7 +142,7 @@ export function ValueGauge({
           <At place={floor.place}>
             <Mark
               tip={tip('floor', floor.rate)}
-              className='top-10.5 left-0 h-8 w-px lg:top-11.5 lg:h-11'
+              className='top-(--band-top) left-0 h-(--band) w-px'
             />
           </At>
         )}
@@ -148,19 +150,35 @@ export function ValueGauge({
           <At place={winning.place}>
             <Mark
               tip={tip('winning', winning.rate)}
-              className='top-9.5 left-0 h-10 w-1 -translate-x-1/2 rounded-full bg-tile-won lg:top-10.5 lg:h-13'
+              className='top-[calc(var(--band-top)-0.1875rem)] left-0 h-[calc(var(--band)+0.375rem)] w-1 -translate-x-1/2 bg-tile-won'
             />
           </At>
         )}
         {/* 이름표가 붙은 점이 다른 내 값의 점 위에 선다. */}
-        {mine.toReversed().map(({ businessId, rate, place }) => (
+        {mine.toReversed().map(({ businessId, rate, place, isBelowFloor }) => (
           <At key={businessId} place={place} inside>
-            <Mark tip={tip('mine', rate, businessId)} className={cn(DOT, 'bg-brand-strong')} />
+            <Mark
+              tip={tip('mine', rate, businessId)}
+              className={cn(
+                DOT,
+                isBelowFloor ? 'border-brand-strong bg-panel' : 'border-panel bg-brand-strong'
+              )}
+            />
           </At>
         ))}
-        <At place={eatbid.place}>
-          <Mark tip={tip('eatbid', eatbid.rate)} tone='teal' className={cn(DOT, 'bg-tile-mark')} />
-        </At>
+        {eatbid === null ? null : (
+          <At place={eatbid.place}>
+            <Mark
+              tip={tip('eatbid', eatbid.rate)}
+              className={cn(
+                DOT,
+                eatbid.isBelowFloor
+                  ? 'border-(--eb-tile-teal-mark) bg-panel'
+                  : 'border-panel bg-(--eb-tile-teal-mark)'
+              )}
+            />
+          </At>
+        )}
       </MarkTips>
       {labels.map((label) => (
         <At key={label.tone} place={label.place}>
@@ -172,4 +190,4 @@ export function ValueGauge({
 }
 
 const DOT =
-  'top-14.5 left-0 size-5.5 -translate-1/2 rounded-full border-3 border-panel lg:top-17 lg:size-6';
+  'top-[calc(var(--band-top)+var(--band)/2)] left-0 size-4.5 -translate-1/2 rounded-full border-2';

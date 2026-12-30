@@ -7,10 +7,8 @@ import { useMemo } from 'react';
 import { accountQueries } from '@/api/account';
 
 import {
-  businessFirmsOf,
   businessNamesOf,
   presentHomeBusinesses,
-  type BusinessFirms,
   type BusinessNames,
   type HomeBusiness
 } from '../_utils/home-businesses';
@@ -19,7 +17,6 @@ import { useHomeScope } from './use-home-scope';
 export interface HomeBusinesses {
   readonly businesses: readonly HomeBusiness[];
   readonly nameOf: BusinessNames;
-  readonly firmOf: BusinessFirms;
 }
 
 export function useHomeBusinesses(): HomeBusinesses {
@@ -27,10 +24,6 @@ export function useHomeBusinesses(): HomeBusinesses {
   const { data } = useQuery(accountQueries.businesses(scope));
   return useMemo(() => {
     const businesses = presentHomeBusinesses(data ?? null);
-    return {
-      businesses,
-      nameOf: businessNamesOf(businesses),
-      firmOf: businessFirmsOf(businesses)
-    };
+    return { businesses, nameOf: businessNamesOf(businesses) };
   }, [data]);
 }

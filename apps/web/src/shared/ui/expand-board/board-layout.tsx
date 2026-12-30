@@ -50,8 +50,21 @@ export function BoardRow({ share, children }: ShareProps) {
   );
 }
 
-/** 휴대폰(두 칸 폭)에서의 크기다. 반 폭 한 줄, 전체 폭 한 줄, 전체 폭 두 줄. */
-export type PhoneSize = 'half' | 'full' | 'tall';
+/**
+ * 휴대폰(두 칸 폭)에서의 크기다. 반 폭 한 줄, 전체 폭 한 줄, 전체 폭 두 줄이고, 길이로 주면 전체 폭에 그 높이다. 칸 안의 것은 칸 크기를 물어 놓이므로 높이를
+ * 내용에 맡기지 않는다.
+ */
+export type PhoneSize = 'half' | 'full' | 'tall' | `${number}rem`;
+
+/** 높이를 길이로 준 칸은 이름이 `long`이고 그 길이를 변수로 받는다(`expand-board.css`). */
+function phoneCell(phone: PhoneSize, share: number) {
+  return phone === 'half' || phone === 'full' || phone === 'tall'
+    ? { 'data-phone': phone, style: shareStyle(share) }
+    : {
+        'data-phone': 'long',
+        style: { ...shareStyle(share), '--phone-height': phone } as CSSProperties
+      };
+}
 
 /**
  * 칸 하나의 자리다. 자리마다 `BoardTile` 하나만 서므로 `children`이 아니라 `tile`로 받는다 — 판을 조립하는 화면에서 칸 하나가 한 줄이 된다. 휴대폰에서
@@ -67,7 +80,26 @@ export function BoardCell({
   readonly tile: ReactNode;
 }) {
   return (
-    <div data-slot='board-cell' data-phone={phone} style={shareStyle(share)}>
+    <div data-slot='board-cell' {...phoneCell(phone, share)}>
+      {tile}
+    </div>
+  );
+}
+
+/**
+ * 판 맨 위를 가로지르는 낮은 칸의 자리다. 아래 줄과 나누되 글 두세 줄의 높이에서 멈춰(`expand-board.css`), 창이 커져도 아래 칸들이 남은 높이를 갖는다.
+ */
+export function BoardStrip({
+  share,
+  phone,
+  tile
+}: {
+  readonly share: number;
+  readonly phone: PhoneSize;
+  readonly tile: ReactNode;
+}) {
+  return (
+    <div data-slot='board-cell' data-strip {...phoneCell(phone, share)}>
       {tile}
     </div>
   );

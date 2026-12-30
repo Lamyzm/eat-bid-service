@@ -80,12 +80,20 @@ export const intakeUnread = Object.freeze({
   after: elapsedMinutes(90)
 });
 
-/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 순위 펼침의 `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
+/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 하루가 끝나기 전에 다음 마감일을 미리 읽는 때(`readAhead`, #1546), 순위 펼침의
+ * `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
   minute: elapsedMinutes(1),
   bySecond: elapsedMinutes(10),
+  readAhead: elapsedMinutes(10),
   raceMonth: elapsedSeconds(0.95)
+});
+
+/** 홈 시각 줄의 구슬을 짚고 `delay`가 지나면 그 시각의 학교가 뜬다. `closeDelay`는 뜬 판으로 손을 옮기는 동안 닫히지 않을 만큼이다(#1546). */
+export const beadHover = Object.freeze({
+  delay: elapsedSeconds(0.06),
+  closeDelay: elapsedSeconds(0.18)
 });
 
 /**
@@ -96,16 +104,6 @@ export const flowNumberTime = Object.freeze({
   roll: elapsedSeconds(0.45),
   fade: elapsedSeconds(0.2),
   settle: elapsedSeconds(0.5)
-});
-
-/**
- * 칸을 여닫을 때 점이 옮겨 가는 시간이다(`shared/ui/expand-board/dot-flight`). 점 하나가 `travel` 동안 가고 맨 나중 점은 `stagger`만큼 늦게 떠나, 한 동작이
- * 0.48초다. `wait`은 펼친 내용을 받는 동안 제자리에서 기다리는 한도다(#1289).
- */
-export const dotFlightTime = Object.freeze({
-  travel: elapsedSeconds(0.34),
-  stagger: elapsedSeconds(0.14),
-  wait: elapsedSeconds(0.4)
 });
 
 /** 고른 표시가 옆 것으로 미끄러지는 시간이다. 누른 반응이 늦어 보이지 않게 펼침판이 옮겨 가는 시간(0.32초)보다 짧다. */

@@ -22,17 +22,20 @@ export function HomeSkeleton({ children }: { readonly children: ReactNode }) {
 }
 
 export function HomeTileSkeleton({
+  id,
   title,
   tone,
   face = <FaceSkeleton />
 }: {
+  /** 칸 전용 배치(`[data-tile='…']`)를 뼈대도 받게 하는 이름이다. */
+  readonly id: string;
   readonly title: string;
   readonly tone: TileTone;
   /** 숫자 한 줄이 아닌 칸이 제 뼈대를 준다. */
   readonly face?: ReactElement;
 }) {
   return (
-    <div data-slot='board-tile' data-tile-tone={tone} className='rounded-[24px]'>
+    <div data-slot='board-tile' data-tile={id} data-tile-tone={tone} className='rounded-[24px]'>
       <div data-slot='tile-body'>
         <p data-slot='tile-title'>{title}</p>
         <div data-slot='tile-face'>{face}</div>

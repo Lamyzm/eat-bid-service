@@ -48,13 +48,6 @@ export function resultParts(countOf: (result: NoticeResult) => number): readonly
     }));
 }
 
-/** `낙찰 1건, 하한 위 3건, 하한미달 6건`. */
-export function resultSummary(countOf: (result: NoticeResult) => number): string {
-  return resultParts(countOf)
-    .map(({ text }) => text)
-    .join(', ');
-}
-
 export interface NoticeBid {
   readonly businessId: string;
   /** 기초금액 대비 %다. 셀 수 없었으면 null이다. */

@@ -3,48 +3,63 @@ import { describe, expect, test } from 'bun:test';
 import {
   beadRadius,
   dialAngle,
-  dialPoint,
+  dialArc,
+  dialPlace,
   dialRange,
-  dialShare,
-  nearestHour,
-  RING_RADIUS
+  labelPlace,
+  nearestHour
 } from './dial-geometry';
 
-const day = { from: 8, to: 15 } as const;
+const day = { from: 9, to: 17 } as const;
 
-describe('개찰 다이얼의 자리', () => {
-  test('8시부터 15시까지 270도에 펴고 가운데 시각이 위를 가리킨다', () => {
-    expect(dialAngle(8, day)).toBe(-135);
-    expect(dialAngle(15, day)).toBe(135);
-    expect(dialAngle(11.5, day)).toBe(0);
-    expect(dialPoint(0, RING_RADIUS)).toEqual({ x: 200, y: 22 });
-  });
+/** 가운데에서 그 시각 쪽으로 나간 자리다. */
+const toward = (hour: number) => {
+  const radian = (dialAngle(hour, day) * Math.PI) / 180;
+  return { x: Math.sin(radian) * 90, y: -Math.cos(radian) * 90 };
+};
 
-  test('고리의 채움은 처음 시각에서 0, 마지막 시각에서 1이다', () => {
-    expect([8, 11.5, 15].map((hour) => dialShare(hour, day))).toEqual([0, 0.5, 1]);
+describe('시계 다이얼의 자리', () => {
+  test('9시부터 17시까지 260도에 펴고 가운데 시각이 위를 가리킨다', () => {
+    expect(dialAngle(9, day)).toBe(-130);
+    expect(dialAngle(17, day)).toBe(130);
+    expect(dialAngle(13, day)).toBe(0);
+    expect(dialPlace(0)).toEqual({
+      left: 'calc(50% + 0 * (50% + 0rem))',
+      top: 'calc(50% - 1 * (50% + 0rem))'
+    });
+    expect(dialArc(-90, 90)).toBe('M0 100A100 100 0 0 1 200 100');
   });
 
   test('지금이 고리 밖의 시각이면 끝에 멈춘다', () => {
-    expect(dialAngle(6, day)).toBe(-135);
-    expect(dialAngle(20, day)).toBe(135);
+    expect(dialAngle(6, day)).toBe(-130);
+    expect(dialAngle(20, day)).toBe(130);
   });
 
   test('이른 아침이나 저녁에 개찰하는 공고가 있으면 고리를 넓힌다', () => {
-    expect(dialRange([])).toEqual({ from: 8, to: 15 });
-    expect(dialRange([{ hour: 7 }, { hour: 17 }])).toEqual({ from: 7, to: 17 });
+    expect(dialRange([])).toEqual({ from: 9, to: 17 });
+    expect(dialRange([{ hour: 7 }, { hour: 19 }])).toEqual({ from: 7, to: 19 });
   });
 
   test('바늘을 끌면 가장 가까운 시간대에 붙는다', () => {
-    const hours = [9, 11, 14];
-    expect(nearestHour(dialPoint(dialAngle(11.4, day), 90), hours, day)).toBe(11);
-    expect(nearestHour(dialPoint(dialAngle(13, day), 90), hours, day)).toBe(14);
+    const hours = [10, 12, 15];
+    expect(nearestHour(toward(12.4), hours, day)).toBe(12);
+    expect(nearestHour(toward(14), hours, day)).toBe(15);
     // 고리가 끊긴 아래쪽을 지나면 가까운 끝으로 간다.
-    expect(nearestHour({ x: 210, y: 380 }, hours, day)).toBe(14);
-    expect(nearestHour({ x: 190, y: 380 }, hours, day)).toBe(9);
+    expect(nearestHour({ x: 10, y: 180 }, hours, day)).toBe(15);
+    expect(nearestHour({ x: -10, y: 180 }, hours, day)).toBe(10);
   });
 
-  test('구슬은 건수가 늘면 커지고 옆 시간대를 덮기 전에 멈춘다', () => {
-    expect(beadRadius(1)).toBeLessThan(beadRadius(23));
-    expect(beadRadius(400)).toBe(34);
+  test('구슬은 건수가 늘면 커지고, 시각이 많아 촘촘하면 더 일찍 멈춘다', () => {
+    expect(beadRadius(1, day)).toBe('min(1rem, 12.3125%)');
+    expect(beadRadius(6, day)).toBe('min(1.625rem, 12.3125%)');
+    expect(beadRadius(400, day)).toBe('min(2.125rem, 12.3125%)');
+    expect(beadRadius(1, { from: 7, to: 19 })).toBe('min(1rem, 8.2699%)');
+  });
+
+  test('시각 글은 구슬 바깥에 서고 공고가 없으면 고리에 붙는다', () => {
+    expect(labelPlace(0, 6, day).top).toBe(
+      'calc(50% - 1 * (50% + min(1.625rem, 12.3125%) + 0.8125rem))'
+    );
+    expect(labelPlace(0, 0, day).top).toBe('calc(50% - 1 * (50% + 1.125rem))');
   });
 });

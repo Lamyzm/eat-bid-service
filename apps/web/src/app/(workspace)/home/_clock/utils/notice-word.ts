@@ -1,0 +1,49 @@
+/** @module 책임: 공고 하나의 옆에 설 말 — 결과, 넣은 사업장 수, 값이 없는 까닭 — 과 그 말의 색을 정한다. */
+import { formatCount } from '@/shared/lib/number-format';
+import { customerStateCopy } from '@eatbid/state-words';
+
+import { RESULT_LABEL } from '@/app/(workspace)/home/_utils/notices';
+import type { DayNotice, DayResult, ValueState } from './day-notices';
+
+export const NOT_YET = customerStateCopy('value.not-yet', { schoolName: '' }).label ?? '';
+export const NO_PASS = customerStateCopy('value.pass-waiting').label ?? '';
+/** 값을 내지 않는 하한율의 공고다. 지금은 88%뿐이다(ADR 0089 결정 7). */
+export const FLOOR_88 = '하한율 88%';
+export const NOT_OFFERED = '값 없음';
+
+export interface NoticeWord {
+  readonly text: string;
+  readonly tone: 'won' | 'mine' | 'eatbid' | 'quiet';
+}
+
+/** 결과의 이름이다. 낙찰하지 못했어도 하한 위면 순위로 말한다. */
+function resultWord({ result, rank }: DayResult): NoticeWord {
+  const text = result === 'above-floor' && rank !== null ? `${rank}등` : RESULT_LABEL[result];
+  return { text, tone: result === 'won' ? 'won' : 'quiet' };
+}
+
+/** 값이 없는 까닭이다. 값이 있거나 아직 모르면 null이다. */
+export function absentWord(state: ValueState | null): string | null {
+  switch (state) {
+    case 'floor-rate-excluded':
+      return FLOOR_88;
+    case 'not-computed':
+      return NOT_YET;
+    case 'not-offered':
+      return NOT_OFFERED;
+    default:
+      return null;
+  }
+}
+
+/** 공고 하나에 지금 할 말이다: 결과, 넣은 사업장 수, 값이 없는 까닭 차례다. 할 말이 없으면 null이다. */
+export function noticeWord(notice: DayNotice, isMany: boolean): NoticeWord | null {
+  if (notice.result !== null) return resultWord(notice.result);
+  if (notice.bids.length > 0)
+    return {
+      text: isMany ? `넣음 ${formatCount(notice.bids.length, '곳')}` : '넣음',
+      tone: 'mine'
+    };
+  const absent = absentWord(notice.valueState);
+  return absent === null ? null : { text: absent, tone: 'quiet' };
+}

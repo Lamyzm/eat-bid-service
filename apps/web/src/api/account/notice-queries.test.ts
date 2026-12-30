@@ -5,7 +5,7 @@ import { queryFreshness } from '@/shared/lib/time-policy';
 
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
-import { createMyNoticeQueries, myNoticeQueryKeys } from './notice-queries';
+import { createMyNoticeQueries, knownNoticeValues, myNoticeQueryKeys } from './notice-queries';
 import { listMyEnteredAuctionsWith } from './notices';
 import { unopenedValuePolicy } from './queries';
 
@@ -22,6 +22,24 @@ test('이미 읽은 값은 같은 사업장으로 읽은 것만 찾는다. 전�
         .getQueriesData({ queryKey: myNoticeQueryKeys.valuesOf(scope, picked) })
         .map(([, read]) => read)
     ).toEqual([picked.join('+')]);
+});
+
+test('이미 읽은 값은 나중에 받은 답의 줄이 뒤에 오고, 못 받은 답은 뺀다', () => {
+  const cache = new QueryClient();
+  const read = (ids: readonly string[], updatedAt: number, data: unknown) =>
+    cache.setQueryData(myNoticeQueryKeys.values(scope, ['1'], ids), data as never, { updatedAt });
+  const values = (...auctionIds: string[]) => ({
+    kind: 'values',
+    response: { rows: auctionIds.map((auctionId) => ({ auctionId })) }
+  });
+  read(['900', '901'], 2_000, values('900', '901'));
+  read(['900'], 1_000, values('900'));
+  read(['902'], 3_000, { kind: 'forbidden' });
+  expect(knownNoticeValues(cache, scope, ['1']).map(({ auctionId }) => auctionId)).toEqual([
+    '900',
+    '900',
+    '901'
+  ]);
 });
 
 test('열지 않은 공고가 남은 답만 바로 낡고, 나머지는 1분 동안 다시 묻지 않는다', () => {

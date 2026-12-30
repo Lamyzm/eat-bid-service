@@ -1,17 +1,10 @@
 /**
  * @module 책임: `eatbid 추천`과 그 기간에 고른 방식을 한 줄·한 단추로 합치는 규칙(#1406)을 실제 브라우저에서 확인한다. 고른 방식이 늘 K2인 계정, 달마다 바뀐
- * 계정, 같은 달에도 사업장마다 다른 계정에서 결과·넣을 공고·홈의 단추와 줄 수를 세고, 합쳐지는 동안 화면이 밀리지 않는지 잰다.
+ * 계정, 같은 달에도 사업장마다 다른 계정에서 결과·넣을 공고의 단추와 줄 수를 세고, 합쳐지는 동안 화면이 밀리지 않는지 잰다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import {
-  homeReady,
-  openHome,
-  pickBusiness,
-  pressTile,
-  settled,
-  watchShifts
-} from './support/home/home-page';
+import { pickBusiness, settled, watchShifts } from './support/home/home-page';
 import { openResults, resultsReady, tile } from './support/result-board/page';
 import { openWork, tile as workTile } from './support/work/work-page';
 
@@ -221,44 +214,4 @@ test.describe('넣을 공고', () => {
           );
         expect(Math.min(...heads)).toBeGreaterThan(0);
       });
-});
-
-test.describe('홈', () => {
-  // 방식 표는 높은 창에서만 선다.
-  test.use({ viewport: { width: 2560, height: 1307 } });
-
-  for (const { name, account, lines } of [
-    { name: '늘 K2인', account: '10-solo', lines: 4 },
-    { name: '달마다 바뀐', account: '10', lines: 5 },
-    { name: '사업장마다 다른', account: '10-varied', lines: 5 }
-  ]) {
-    test(`${name} 계정의 방식 표는 ${lines}줄이고 읽는 동안에도 막대와 숫자가 움직이지 않는다`, async ({
-      page
-    }) => {
-      const { promise: held, resolve: release } = Promise.withResolvers<void>();
-      await page.route('**/api/v1/me/value-method-wins*', async (route) => {
-        await held;
-        await route.continue();
-      });
-      await openHome(page, { account });
-      await pressTile(page, 'missed');
-      const names = page.locator('[data-slot="missed-methods"] tbody th');
-      await expect(names).toHaveCount(5);
-      const bars = page.locator('[data-slot="pair-bars"]');
-      await settled(page);
-      // `eatbid 추천`의 낙찰 건수는 방식을 읽기 전부터 서 있다.
-      const won = page
-        .locator('[data-slot="missed-methods"] tbody tr')
-        .nth(1)
-        .locator('td')
-        .first();
-      const before = [await bars.boundingBox(), await won.boundingBox()];
-      release();
-      await homeReady(page);
-      await expect(names).toHaveCount(lines);
-      expect([await bars.boundingBox(), await won.boundingBox()]).toEqual(before);
-      if (lines === 4) await expect(names.nth(1)).toHaveText('eatbid 추천 K2');
-      else await expect(names.nth(2)).toHaveText('eatbid K2');
-    });
-  }
 });

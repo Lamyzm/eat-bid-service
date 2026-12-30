@@ -6,17 +6,17 @@
 
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 
-import { DIAL_VIEW, dialRange, nearestHour } from '../utils/dial-geometry';
-import type { DialHour } from '../utils/opening-clock';
+import { dialRange, nearestHour } from '../utils/dial-geometry';
+import type { HourSlot } from '../utils/day-board';
 
 interface DialHourInput {
-  readonly hours: readonly DialHour[];
+  readonly hours: readonly Pick<HourSlot, 'hour'>[];
   readonly hour: number;
   readonly onPick: (hour: number) => void;
 }
 
 interface DialHourControl {
-  /** 그림이 선 상자다. 누른 자리를 그림 좌표로 바꾸는 기준이다. */
+  /** 고리에 꼭 맞는 상자다. 누른 자리를 이 상자의 가운데에서 잰다. */
   readonly dial: RefObject<HTMLDivElement | null>;
   readonly handlers: {
     readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
@@ -32,11 +32,11 @@ export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourCon
   const hourAt = (event: PointerEvent<HTMLDivElement>): number | null => {
     const box = dial.current?.getBoundingClientRect();
     if (box === undefined) return null;
-    const point = {
-      x: DIAL_VIEW.left + ((event.clientX - box.left) / box.width) * DIAL_VIEW.width,
-      y: DIAL_VIEW.top + ((event.clientY - box.top) / box.height) * DIAL_VIEW.height
+    const fromCenter = {
+      x: event.clientX - (box.left + box.width / 2),
+      y: event.clientY - (box.top + box.height / 2)
     };
-    return nearestHour(point, listed, dialRange(hours));
+    return nearestHour(fromCenter, listed, dialRange(hours));
   };
 
   return {

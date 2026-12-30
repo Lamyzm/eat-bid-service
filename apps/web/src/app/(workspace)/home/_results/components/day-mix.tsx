@@ -4,16 +4,23 @@
  */
 import { cn } from '@/shared/lib/cn';
 
-import { dayRuns, dotCenter, dotsBox, DOT_SIZE, type DotGrid, type ResultRun } from '../utils/dots';
+import {
+  dayRuns,
+  dotCenter,
+  dotsBox,
+  DOT_SIZE,
+  type DotGrid,
+  type ResultMark,
+  type ResultRun
+} from '../utils/dots';
 import type { ResultFigures } from '../utils/month-results';
-import type { WaffleMark } from '../utils/waffle';
 
-const STROKE: Readonly<Record<WaffleMark, string>> = {
+const STROKE: Readonly<Record<ResultMark, string>> = {
   won: 'stroke-tile-won',
   above: 'stroke-tile-mark',
   below: 'stroke-tile-track'
 };
-export const RESULT_GROUND: Readonly<Record<WaffleMark, string>> = {
+export const RESULT_GROUND: Readonly<Record<ResultMark, string>> = {
   won: 'bg-tile-won',
   above: 'bg-tile-mark',
   below: 'bg-tile-track'
@@ -31,7 +38,7 @@ export function DayMix({
   return (
     <>
       {grid === null ? null : <DayDots runs={runs} grid={grid} />}
-      <span aria-hidden data-slot='calendar-day-mix' data-dots>
+      <span aria-hidden data-slot='calendar-day-mix'>
         {runs.map(({ mark, count }) => (
           <span
             key={mark}
@@ -55,12 +62,7 @@ function dotsPath(grid: DotGrid, { start, count }: ResultRun): string {
 function DayDots({ runs, grid }: { readonly runs: readonly ResultRun[]; readonly grid: DotGrid }) {
   const { width, height } = dotsBox(grid);
   return (
-    <span
-      aria-hidden
-      data-slot='calendar-day-dots'
-      data-dots
-      style={{ aspectRatio: `${width} / ${height}` }}
-    >
+    <span aria-hidden data-slot='calendar-day-dots' style={{ aspectRatio: `${width} / ${height}` }}>
       {/* 이름에 `size-`가 든 클래스가 없으면 단추가 안의 svg를 아이콘 크기로 줄인다. */}
       <svg
         className='size-full'

@@ -1,8 +1,13 @@
 /**
- * @module 책임: 넣을 공고 펼침판이 읽는 두 공개 조회 — 고른 조건의 공고 줄(100건씩 이어 읽기)과 칸마다의 건수 — 의 query key와 queryOptions를 소유한다.
+ * @module 책임: 마감 전 공고를 읽는 공개 조회 — 고른 조건의 공고 줄(100건씩 이어 읽기), 칸마다의 건수, 하루의 건수 — 의 query key와 queryOptions를 소유한다.
  * RSC가 같은 key로 첫 읽기를 넘긴다(#1249).
  */
-import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  skipToken
+} from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
@@ -18,11 +23,15 @@ export const NOTICE_PAGE_SIZE = 100;
 export const noticeQueryKeys = {
   root: () => ['auctions', 'notices'] as const,
   list: (input: NoticeListInput) => ['auctions', 'notices', 'list', input] as const,
-  summary: (input: NoticeSummaryInput) => ['auctions', 'notices', 'summary', input] as const
+  summary: (input: NoticeSummaryInput) => ['auctions', 'notices', 'summary', input] as const,
+  /** 홈이 읽는 하루의 요약이다. 묻는 칸이 달라 넣을 공고의 요약과 자리를 나눈다. */
+  day: (input: NoticeSummaryInput | null) => ['auctions', 'notices', 'day', input] as const
 };
 
 /** 시군구 단추에는 그 시도의 `전체` 제한까지 함께 켠 수가 필요하다. RSC와 브라우저가 같은 것을 묻는다. */
 export const NOTICE_SUMMARY_INCLUDE = ['facets' as const, 'area-with-sido' as const];
+/** 홈의 하루는 칸마다의 수만 있으면 된다. */
+export const NOTICE_DAY_INCLUDE = ['facets' as const];
 
 /** 첫 쪽과 다음 쪽이 같은 크기와 같은 칸(개찰 예정 시각)을 묻는다. */
 export function noticePageInput(input: NoticeListInput, cursor: string | null) {
@@ -53,6 +62,21 @@ export function createNoticeQueries(request: ContractRequest) {
         queryFn: ({ signal }) =>
           summarizeOpenAuctionsWith(request, { ...input, include: NOTICE_SUMMARY_INCLUDE, signal }),
         placeholderData: keepPreviousData
+      });
+    },
+    /** 물을 날을 아직 모르면 null이고, 그때는 부르지 않는다. */
+    day(input: NoticeSummaryInput | null) {
+      return queryOptions({
+        queryKey: noticeQueryKeys.day(input),
+        queryFn:
+          input === null
+            ? skipToken
+            : ({ signal }) =>
+                summarizeOpenAuctionsWith(request, {
+                  ...input,
+                  include: NOTICE_DAY_INCLUDE,
+                  signal
+                })
       });
     }
   };

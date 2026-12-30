@@ -9,13 +9,13 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { stopRewriting, watchAnswers } from './support/home/home-intake';
 import { looksDuring, watchShifts } from './support/home/home-motion';
-import { openHome, sheet, toggle } from './support/home/home-page';
+import { openHome, sheet, pressTile } from './support/home/home-page';
 import { COLLECTED_THROUGH, USUAL_THROUGH } from './support/national/scene';
 
-/** 확장을 연결하지 않아 시계 칸도 결과를 센다. */
 const ACCOUNT = '10-off';
+/** 시계 칸의 오늘 넣을 공고 수와, 들어온 결과를 세는 줄이다. */
+const CLOCK_LINES = '[data-tile="clock"] [data-slot="strip-count"]';
 const NUMBERS = {
-  시계: '[data-tile="clock"] [data-slot="tile-figure"]',
   '이번 달 낙찰': '[data-tile="results"] [data-slot="tile-number"]',
   전국: '[data-tile="national"] [data-slot="national-counts"]'
 } as const;
@@ -53,10 +53,22 @@ const UNREAD = {
   home: (home: MyHomeV2Response): MyHomeV2Response => {
     if (home.thisMonth.kind !== 'rows' || home.openingDay.kind !== 'rows')
       throw new Error('이번 달과 오늘의 숫자가 없다');
-    const { auctionCount } = home.openingDay;
+    const { auctionCount, rows } = home.openingDay;
     return {
       ...home,
-      openingDay: { ...home.openingDay, resulted: 0, rosterPending: auctionCount },
+      openingDay: {
+        ...home.openingDay,
+        resulted: 0,
+        rosterPending: auctionCount,
+        rows: rows.map((row) => ({
+          ...row,
+          state: { kind: 'before-opening', submitted: null, listedBidCount: null }
+        }))
+      },
+      closingToday: home.closingToday?.map((row) => ({
+        ...row,
+        state: { kind: 'before-opening', submitted: null, listedBidCount: null }
+      })),
       thisMonth: { kind: 'empty', month: home.month }
     };
   },
@@ -106,7 +118,6 @@ for (const [where, search, numbers] of [
       else expect(await texts()).toEqual(after);
       expect(seen).toEqual({
         // 앞 글과 뒤 글 둘뿐이다. 셋이면 `0건`을 거쳤다.
-        시계: 2,
         '이번 달 낙찰': 2,
         전국: 2,
         칸: 1,
@@ -148,15 +159,15 @@ test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아
   const asked = page.waitForRequest('**/api/v2/me/home*');
   const arrived = answers.arrive(READ);
   await asked;
-  await toggle(page, 'results').click();
+  await pressTile(page, 'results');
   // 펼친 내용의 코드를 여기서 처음 받는다. 바쁜 개발 서버는 이것을 내주는 데만 10초가 걸린다.
   await expect(sheet(page)).toContainText('들어온 결과가 아직 없어요', { timeout: 20_000 });
   await page.keyboard.press('Escape');
   await expect(number).toContainText('–');
   // 방금 수집한 시각을 읽지 못한 건수 곁에 쓰지 않는다.
-  await expect(page.locator(NUMBERS.시계)).toContainText('결과 마지막 수집 어제 18:30');
+  await expect(page.locator(CLOCK_LINES)).toContainText('결과 마지막 수집어제 18:30');
   slowAnswer.resolve();
   await arrived;
   await expect(number).toHaveText(read);
-  await expect(page.locator(NUMBERS.시계)).not.toContainText('마지막 수집');
+  await expect(page.locator(CLOCK_LINES)).not.toContainText('마지막 수집');
 });

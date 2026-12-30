@@ -22,12 +22,13 @@ import {
   exactly,
   items,
   percent,
+  recountDay,
   recountMonth,
   recountNews,
-  recountToday,
   sourceOf
 } from './support/home/recount';
 import { AWAY_SEEN, LAST_SEEN } from './support/my-home-fixture';
+import { noticePercent } from './support/notice-value';
 
 /** 확인한 결과는 계정에 남으므로 시험마다, 다시 돌릴 때마다 새 계정을 쓴다. */
 const freshAccount = (account = '10-usual') => `${account}-${crypto.randomUUID().slice(0, 8)}`;
@@ -42,44 +43,20 @@ const calendarDay = (page: Page, day: string) =>
     name: new RegExp(`^${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 `)
   });
 
-/** 하루치 목록에서 개찰 시각마다의 묶음이다. */
-const openingHours = (page: Page, hour?: number) =>
-  sheet(page).locator(hour === undefined ? '[data-opening-hour]' : `[data-opening-hour="${hour}"]`);
+/** 펼친 시계에서 시각을 고르는 단추다. */
+const dialHour = (page: Page, hour: number | string) =>
+  page
+    .getByRole('group', { name: '마감 시각', exact: true })
+    .getByRole('button', { name: new RegExp(`^${hour}시 `) });
 
-/** 자료 판의 위 끝이나 위에 붙은 열 머리에 걸려 학교 이름이 보이지 않는 공고 줄의 수다. */
-const rowsCutAtTop = (page: Page) =>
-  sheet(page)
-    .locator('[data-slot="tile-sheet-scroll"]')
-    .evaluate((view) => {
-      const rows = [...view.querySelectorAll('[data-slot="collapsible"], [data-waiting]')];
-      return rows.filter((row) => {
-        const head = row.closest('table')?.tHead?.getBoundingClientRect().height ?? 0;
-        const edge = view.getBoundingClientRect().top + head;
-        const { top, bottom } = row.getBoundingClientRect();
-        return top < edge - 2 && bottom > edge + 2;
-      }).length;
-    });
+/** 하루치 목록에서 시각마다의 묶음이다. 고른 시각이 맨 위에 선다. */
+const hourSections = (page: Page) => sheet(page).getByRole('region', { name: /^\d+시$/ });
 
 /** 자료 판을 얼마나 내려 두었는지다. */
 const scrolled = (page: Page) =>
   sheet(page)
     .locator('[data-slot="tile-sheet-scroll"]')
     .evaluate((view) => Math.round(view.scrollTop));
-
-/** 부드럽게 움직이던 목록이 멈출 때까지 기다린다. */
-async function rested(page: Page): Promise<void> {
-  let last = -1;
-  await expect
-    .poll(
-      async () => {
-        const before = last;
-        last = await scrolled(page);
-        return last === before;
-      },
-      { intervals: [150] }
-    )
-    .toBe(true);
-}
 
 /** 품목을 적지 않은 공고의 제목에서 학교 이름을 뺀 나머지다(`support/home/source.ts`). */
 const TITLE_REST = '2027년 1월 학교급식 식재료 구매 입찰 공고';
@@ -109,7 +86,7 @@ test.describe('새 결과', () => {
     await settled(page);
     await expect(badge).toBeVisible();
 
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await homeReady(page);
     await expect(newMarks(page)).not.toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -147,7 +124,7 @@ test.describe('새 결과', () => {
     const results = frame(page, 'results');
     await expect(results).toContainText('이번 달은 아직 개찰된 공고가 없어요');
     await expect(results).toContainText(`새 결과 ${items(total)}`);
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await homeReady(page);
     await expect(sheet(page).getByRole('heading')).toHaveText(/^11월 30일/);
     await expect(newMarks(page)).toHaveCount(days.at(-1)![1]);
@@ -171,7 +148,7 @@ test.describe('새 결과', () => {
     await expect(results.locator('[data-slot="tile-number"]')).toHaveText('–건수 모름');
     // 지난달의 새 결과가 함께 서므로 어느 달의 결과가 없는지 밝힌다.
     await expect(results).toContainText(/이번 달 결과는 아직 안 들어왔어요새 결과 \d+건/);
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await homeReady(page);
     // 새 결과가 있는 지난달이 먼저 열린다. 지난달은 다 읽은 달이라 합계를 그대로 쓴다.
     await expect(results).toContainText(/개찰 \d+건 중/);
@@ -187,7 +164,7 @@ test.describe('새 결과', () => {
     await openHome(page, { account: freshAccount(), search: '?biz=304' });
     const badge = frame(page, 'results').getByText(/^새 결과 \d+건$/);
     await expect(badge).toHaveCount(0);
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await homeReady(page);
     await page.goto('/home');
     await homeReady(page);
@@ -273,102 +250,128 @@ test.describe('보는 동안 들어온 결과', () => {
 });
 
 test.describe('펼친 칸 안에서 하는 일', () => {
-  for (const businesses of [10, 3]) {
-    test(`사업장 ${businesses}곳 계정의 시계를 펼치면 오늘 내 공고가 시각 순서로 모두 있고, 다음 개찰이 보이는 데서 시작한다`, async ({
+  for (const businesses of [10, 3, 1]) {
+    test(`사업장 ${businesses}곳 계정의 시계를 펼치면 오늘 공고가 다음 마감 시각부터 모두 서고, 제목은 그 시각의 건수를 말한다`, async ({
       page
     }) => {
-      const { total, nextHour } = recountToday(sourceOf(businesses));
+      const { nextHour, at, hours } = recountDay(businesses);
       await openHome(page, { account: `${businesses}-usual`, search: '?open=clock' });
       await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText(
-        `다음 개찰 ${nextHour}:00`
+        `${nextHour}시 ${items(at(nextHour))}`
       );
-      const heads = await openingHours(page).evaluateAll((all) =>
-        all.map((each) => /^(\d\d:\d\d) (\d+)건/.exec(each.textContent ?? '')?.slice(1) ?? [])
-      );
-      const times = heads.map(([time]) => time);
-      expect(times).toEqual(times.toSorted());
-      expect(heads.reduce((sum, [, count]) => sum + Number(count), 0)).toBe(total);
-      await expect(openingHours(page, nextHour)).toBeInViewport({ ratio: 1 });
-      expect(await rowsCutAtTop(page)).toBe(0);
+      const place = hours.indexOf(nextHour);
+      const inOrder = [...hours.slice(place), ...hours.slice(0, place)];
+      const sections = hourSections(page);
+      await expect(sections).toHaveCount(hours.length);
+      for (const [index, hour] of inOrder.entries()) {
+        const section = sections.nth(index);
+        await expect(section).toHaveAccessibleName(`${hour}시`);
+        await expect(section.locator('a[href^="/auctions/"]')).toHaveCount(at(hour));
+      }
     });
   }
 
-  test('시계의 시각을 누르면 목록이 그 시각 공고로 이동한다', async ({ page }) => {
-    const at = recountToday(sourceOf(10)).at;
+  test('시계의 시각을 누르거나 자판으로 고르면 그 시각 공고가 목록 맨 위에 선다', async ({
+    page
+  }) => {
+    const { at } = recountDay(10);
     await openHome(page, { search: '?open=clock' });
-    await expect(openingHours(page, 9)).not.toBeInViewport();
-    const nine = page.getByRole('button', { name: `9시 ${at(9)}건, 결과 나옴` });
-    await nine.click();
-    await expect(nine).toHaveAttribute('aria-pressed', 'true');
-    await expect(openingHours(page, 9)).toBeInViewport({ ratio: 1 });
-    await page.getByRole('button', { name: `15시 ${at(15)}건, 개찰 전` }).focus();
+    const title = sheet(page).getByRole('heading', { level: 3 });
+    await dialHour(page, 9).click();
+    await expect(dialHour(page, 9)).toHaveAttribute('aria-pressed', 'true');
+    await expect(title).toHaveText(`9시 ${items(at(9))}`);
+    await expect(hourSections(page).first()).toHaveAccessibleName('9시');
+    await dialHour(page, 15).focus();
     await page.keyboard.press('Enter');
-    await expect(openingHours(page, 15)).toBeInViewport({ ratio: 1 });
-    await expect(openingHours(page, 9)).not.toBeInViewport();
+    await expect(title).toHaveText(`15시 ${items(at(15))}`);
+    await expect(hourSections(page).first()).toHaveAccessibleName('15시');
+    await expect(dialHour(page, 15)).toBeFocused();
   });
 
-  test('어느 시각을 눌러도 목록은 공고 줄의 시작에서 멈추고, 목록을 옮긴 뒤 같은 시각을 다시 누르면 그 시각으로 돌아온다', async ({
-    page
-  }) => {
+  test('접힌 시각 줄은 자판만으로 시각을 고르고 그 시각의 공고를 연다', async ({ page }) => {
+    const { nextHour, at } = recountDay(10);
+    await openHome(page);
+    const bead = page
+      .getByRole('group', { name: '마감 시각마다 공고 수' })
+      .getByRole('button', { name: new RegExp(`^${nextHour}시 `) });
+    await bead.focus();
+    await page.keyboard.press('Enter');
+    const notices = page.getByRole('dialog').getByRole('link');
+    await expect(notices).toHaveCount(at(nextHour!));
+    await expect(notices.first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(bead).toBeFocused();
+    await expect(notices).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(notices.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/auctions\/\d+/);
+  });
+
+  test('목록을 내린 뒤 다른 시각을 고르면 그 시각의 첫 공고부터 보인다', async ({ page }) => {
     await openHome(page, { search: '?open=clock' });
-    const hours = await openingHours(page).evaluateAll((groups) =>
-      groups.map((group) => Number(group.getAttribute('data-opening-hour')))
-    );
-    expect(new Set(hours).size).toBeGreaterThan(3);
-    for (const hour of [...new Set(hours)].reverse()) {
-      await page.getByRole('button', { name: new RegExp(`^${hour}시 `) }).click();
-      await rested(page);
-      await expect(openingHours(page, hour).first()).toBeInViewport();
-      expect(await rowsCutAtTop(page)).toBe(0);
-    }
-    const first = openingHours(page, hours[0]).first();
-    await openingHours(page).last().scrollIntoViewIfNeeded();
-    await expect(first).not.toBeInViewport();
-    await page.getByRole('button', { name: new RegExp(`^${hours[0]}시 `) }).click();
-    await expect(first).toBeInViewport({ ratio: 1 });
+    await hourSections(page).last().scrollIntoViewIfNeeded();
+    expect(await scrolled(page)).toBeGreaterThan(0);
+    await dialHour(page, 14).click();
+    await expect.poll(() => scrolled(page)).toBe(0);
+    await expect(hourSections(page).first().getByRole('link').first()).toBeInViewport({ ratio: 1 });
   });
 
-  test('시계를 돌린 뒤 사업장을 바꾸면 바늘도 목록도 그 사업장의 다음 개찰로 가고, 같은 시간대에 끝난 개찰이 있어도 다음 개찰이 보인다', async ({
+  test('시계를 돌린 뒤 사업장을 바꾸면 바늘도 목록도 그 사업장의 다음 마감으로 돌아간다', async ({
     page
   }) => {
-    // 시험 자료의 개찰은 모두 정시라, 다음 개찰을 결과가 나온 11:00과 같은 시간대인 11:30으로 옮긴다.
-    const half = '2026-12-23T02:30:00Z';
-    const { nextHour } = recountToday(sourceOf(10));
-    await page.route('**/api/v2/me/home*', async (route) => {
-      const response = await route.fetch();
-      const home = await response.json();
-      const { next, rows, hours } = home.openingDay;
-      for (const row of rows) if (row.openedAt === next.openedAt) row.openedAt = half;
-      next.openedAt = half;
-      home.openingDay.hours = hours.filter((entry: { hour: number }) => entry.hour !== nextHour);
-      await route.fulfill({ response, json: home });
-    });
     await openHome(page, { search: '?biz=304&open=clock' });
-    const beads = page.getByRole('group', { name: '개찰 시각' }).getByRole('button');
-    await beads.first().click();
-    await expect(beads.first()).toHaveAttribute('aria-pressed', 'true');
+    const beads = page.getByRole('group', { name: '마감 시각', exact: true }).getByRole('button');
+    await beads.last().click();
+    await expect(beads.last()).toHaveAttribute('aria-pressed', 'true');
     await pickBusiness(page, /^전체 사업장/);
     await homeReady(page);
-    await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText('다음 개찰 11:30');
-    await expect(page.getByRole('button', { name: /^11시 / })).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    const { nextHour, at } = recountDay(10);
+    await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText(
+      `${nextHour}시 ${items(at(nextHour))}`
     );
-    await expect(openingHours(page, 11)).toHaveCount(2);
-    await expect(openingHours(page, 11).last()).toBeInViewport({ ratio: 1 });
-    expect(await rowsCutAtTop(page)).toBe(0);
+    await expect(dialHour(page, nextHour)).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('시계를 돌려 본 공고에 다녀오면 바늘과 목록이 떠날 때 그대로다', async ({ page }) => {
     await openHome(page, { search: '?open=clock' });
-    const three = page.getByRole('button', { name: /^15시 / });
-    await three.click();
-    const link = openingHours(page, 15).getByRole('link').last();
+    await dialHour(page, 15).click();
+    const link = hourSections(page).first().getByRole('link').last();
     await link.scrollIntoViewIfNeeded();
     const before = await scrolled(page);
     await visitAndReturn(page, link);
-    await expect(three).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialHour(page, 15)).toHaveAttribute('aria-pressed', 'true');
     expect(await scrolled(page)).toBe(before);
+  });
+
+  test('공고 줄에는 사업장마다 값이 서고, 넣은 사업장은 넣은 값을, 추천과 다르게 넣었으면 추천도 함께 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=clock' });
+    const waiting = sourceOf(10).filter(
+      ({ day, stage }) => day === '2026-12-23' && stage === 'before-opening'
+    );
+    const entered = waiting.flatMap(({ auctionId, bids }) =>
+      bids.map(({ businessId, rate }) => ({ auctionId, businessId, rate }))
+    );
+    const recommended = (auctionId: string, businessId: string) =>
+      (Math.floor(noticePercent(auctionId, Number(businessId) - 301) * 1_000) / 1_000).toFixed(3);
+    expect(entered.length).toBeGreaterThan(0);
+    let differs = 0;
+    for (const { auctionId, businessId, rate } of entered) {
+      const line = sheet(page)
+        .getByRole('listitem')
+        .filter({ has: page.locator(`a[href="/auctions/${auctionId}"]`) });
+      const cell = line.getByRole('listitem').nth(Number(businessId) - 301);
+      await expect(cell).toContainText(percent(rate).slice(0, -1));
+      await expect(cell).toContainText('넣음');
+      const shown = percent(rate).slice(0, -1);
+      const value = recommended(auctionId, businessId);
+      if (shown === value) continue;
+      differs += 1;
+      await expect(cell).toContainText(`추천 ${value}`);
+    }
+    expect(differs).toBeGreaterThan(0);
   });
 
   test('줄을 여럿 편 채 위 줄의 공고에 다녀와도 목록이 아래 줄로 끌려가지 않는다', async ({
@@ -511,7 +514,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(line.getByTitle(notice.title)).toHaveText(TITLE_REST);
   });
 
-  test('놓쳤지만 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({
+  test('eatbid 값이었다면 낙찰 칸에서 공고를 누르면 값 자가 그 공고로 바뀌고, 아래 방향키로 다음 공고로 간다', async ({
     page
   }) => {
     await openHome(page, { search: '?open=missed' });
@@ -528,7 +531,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
 
   test('옆으로 비킨 칸은 맨 아래 끝을 눌러도 판이 닫히지 않고 그 칸이 열린다', async ({ page }) => {
     await openHome(page);
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await settled(page);
     const { x, y, width, height } = (await frame(page, 'missed').boundingBox())!;
     // 마우스를 올리면 칸의 안쪽이 떠오르고 누름 단추는 제자리에 있다. 다 떠오른 뒤에 누른다.
@@ -581,7 +584,9 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     expect(coming.filter(({ shadow }) => shadow > 0)).toEqual([]);
   });
 
-  test('놓쳤지만 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({ page }) => {
+  test('eatbid 값이었다면 낙찰 칸의 값 자에 적힌 값은 두 번 눌러 고르고 복사할 수 있다', async ({
+    page
+  }) => {
     await openHome(page, { search: '?open=missed' });
     const values = sheet(page)
       .locator('b')

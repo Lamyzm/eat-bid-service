@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { useEffect, useRef } from 'react';
 
-import { myHomeQueryKeys } from '@/api/account';
+import { myHomeQueryKeys, myNoticeQueryKeys, resultBoardQueryKeys } from '@/api/account';
 
 import { refreshMark } from '../_utils/refresh-mark';
 import { useHomeScope } from './use-home-scope';
@@ -30,12 +30,20 @@ export function useHomeRefresh(home: MyHomeV2Response | null): void {
     if (!changed && !unread.current) return;
     if (changed) asked.current = mark;
     unread.current = false;
-    const queryKey = myHomeQueryKeys.root(scope);
+    // 홈 집계와 함께, 접은 칸의 공고 줄과 넣은 공고도 같은 때의 것이어야 칸끼리 수가 맞는다. 열린 공고의 목록은 공고 build를 따르므로 시계 칸이 다시 읽는다.
+    // 새 공고가 함께 반영됐으면 넣은 공고는 그 칸이 방금 불렀다. 그 요청은 끊지 않고 기다린다.
+    const roots = [
+      { queryKey: myHomeQueryKeys.root(scope), cancelRefetch: true },
+      { queryKey: resultBoardQueryKeys.root(scope), cancelRefetch: true },
+      { queryKey: myNoticeQueryKeys.root(scope), cancelRefetch: false }
+    ];
     // 실패한 뒤에는 그때 못 읽은 것만 다시 읽는다. 읽은 것까지 되풀이하면 서버가 힘들 때 요청이 네 배가 된다.
-    const reading = changed
-      ? client.invalidateQueries({ queryKey }, { throwOnError: true })
-      : client.refetchQueries({ queryKey, type: 'active', stale: true }, { throwOnError: true });
-    reading.catch(() => {
+    const readings = roots.map(({ queryKey, cancelRefetch }) =>
+      changed
+        ? client.invalidateQueries({ queryKey }, { throwOnError: true, cancelRefetch })
+        : client.refetchQueries({ queryKey, type: 'active', stale: true }, { throwOnError: true })
+    );
+    Promise.all(readings).catch(() => {
       unread.current = true;
     });
   }, [mark, readAt, client, scope]);

@@ -8,6 +8,7 @@ import {
   getResultPeriodsWith,
   getResultWinnersWith,
   listResultAuctionsWith,
+  type ResultAuctionFilter,
   type ResultAuctionsRead,
   type ResultPeriodsRead,
   type ResultScope
@@ -20,8 +21,11 @@ export interface ResultBoardServerReads {
   ) => Promise<ResultPeriodsRead>;
   readonly getResultMethodsFromServer: (scope: ResultScope) => Promise<MyValueMethodWinsRead>;
   readonly getResultWinnersFromServer: (scope: ResultScope) => Promise<MyWinnerRankingRead>;
-  /** 접은 칸이 보이는 최근 공고다. 거름과 건수는 펼칠 때 브라우저가 묻는다. */
-  readonly listResultAuctionsFromServer: (scope: ResultScope) => Promise<ResultAuctionsRead>;
+  /** 접은 칸이 보이는 첫 쪽이다. 거르지 않으면 최근 공고부터이고, 건수는 펼칠 때 브라우저가 묻는다. */
+  readonly listResultAuctionsFromServer: (
+    scope: ResultScope,
+    filter?: ResultAuctionFilter
+  ) => Promise<ResultAuctionsRead>;
 }
 
 export function resultBoardServerReadsWith(request: ContractRequest): ResultBoardServerReads {
@@ -32,10 +36,10 @@ export function resultBoardServerReadsWith(request: ContractRequest): ResultBoar
       await getResultMethodsWith(request, { scope, detail: 'span' }),
     getResultWinnersFromServer: async (scope) =>
       await getResultWinnersWith(request, { scope, winnerId: null }),
-    listResultAuctionsFromServer: async (scope) =>
+    listResultAuctionsFromServer: async (scope, filter = { kind: 'all' }) =>
       await listResultAuctionsWith(request, {
         scope,
-        page: { filter: { kind: 'all' }, q: '', cursor: null, counts: false }
+        page: { filter, q: '', cursor: null, counts: false }
       })
   };
 }

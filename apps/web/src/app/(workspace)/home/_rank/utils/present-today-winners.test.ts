@@ -6,8 +6,8 @@ import { todayWinnersView } from './present-today-winners';
 
 const read = (winners: TodayWinnersRead['winners']) => ({ winners }) as TodayWinnersRead;
 
-describe('오늘 전국 낙찰 1위 칸', () => {
-  test('1위의 건수를 오늘 나온 결과 수와 함께 말하고, 아래 줄은 서버가 매긴 순위를 그대로 쓴다', () => {
+describe('오늘 전국 1위 칸', () => {
+  test('1위의 건수를 말하고, 아래 줄은 서버가 매긴 순위를 그대로 쓴다', () => {
     const view = todayWinnersView(
       read({
         results: 340,
@@ -22,7 +22,7 @@ describe('오늘 전국 낙찰 1위 칸', () => {
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
     expect(view.first).toBe('가나푸드');
-    expect(view.caption).toBe('개찰 결과 340건 중 8건 낙찰');
+    expect(view.caption).toBe('8건');
     expect(view.rows.map(({ rank, name, share }) => [rank, name, share])).toEqual([
       [2, '해들푸드', 0.5],
       [2, '이름 없는 업체', 0.5]
@@ -43,7 +43,7 @@ describe('오늘 전국 낙찰 1위 칸', () => {
       []
     );
     if (view.kind !== 'ranked') throw new Error('순위 칸이 아니다');
-    expect(view.caption).toBe('공동 1위, 개찰 결과 340건 중 8건 낙찰');
+    expect(view.caption).toBe('공동 1위, 8건');
     expect(view.rows.map(({ rank, name, share }) => [rank, name, share])).toEqual([
       [1, '해들푸드', 1],
       [3, '다라유통', 0.5]

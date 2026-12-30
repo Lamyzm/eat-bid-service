@@ -6,13 +6,19 @@
  */
 import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { noticePercent } from '../notice-value';
+
 export const HOME_NOW = '2026-12-23T02:24:12Z';
 export const HOME_TODAY = '2026-12-23';
 export const HOME_MONTH = '2026-12';
+/** 새 홈이 읽는 넣을 공고의 build다. 수집 표지와 공고 요약이 다른 번호를 답하면 시계 칸이 표지를 읽을 때마다 공고를 다시 읽는다. */
+export const HOME_NOTICE_BUILD = '7001';
 const FIRST_DAY = '2025-10-01';
 const LAST_DAY = '2026-12-31';
 const DAY = 86_400_000;
 const MINUTE = 60_000;
+/** 사업장 번호는 여기서부터 하나씩 는다(`account.ts`). */
+const FIRST_BUSINESS = 301;
 
 /** 값은 기초금액 대비 %의 만분의 일 정수다(89.3500% → 893500). 소수로 세면 같은 값이 다르게 나온다. */
 export type Rate = number;
@@ -34,6 +40,7 @@ export interface SourceAuction {
   readonly day: string;
   readonly hour: number;
   readonly openedAt: string;
+  readonly closesAt: string;
   readonly organizationId: string;
   readonly school: string;
   /** 원천에는 품목을 적지 않은 공고가 있다. 화면은 그 자리에 제목을 보인다. */
@@ -144,6 +151,7 @@ export const HOME_SCENES = [
   'away',
   'busy',
   'packed',
+  'done',
   'solo',
   'varied'
 ] as const;
@@ -188,6 +196,10 @@ export function linkedBusinesses(
   );
 }
 
+/** 개찰 한 시간 전에 마감한다. 9시에 개찰하는 공고는 전날 17시에 마감한다. */
+const closingOf = (openedAt: number, hour: number) =>
+  openedAt - (hour === 9 ? 16 : 1) * 60 * MINUTE;
+
 function pickBidders(businesses: readonly Linked[], random: () => number): readonly Linked[] {
   const left = [...businesses];
   const count = random() < 0.68 ? 1 : 2 + Math.floor(random() * 2);
@@ -220,6 +232,13 @@ function stageOf(openedAt: number, publishedAt: number, random: () => number) {
   return roll < 0.02 ? 'failed' : roll < 0.03 ? 'unknown' : 'awarded';
 }
 
+/** 개찰 전 공고에는 추천을 그대로 넣은 곳이 많고, 넷에 하나는 조금 다르게 넣었다. */
+export function enteredRate(auctionId: string, businessId: string): Rate {
+  const index = Number(businessId) - FIRST_BUSINESS;
+  const recommended = Math.round(noticePercent(auctionId, index) * 10_000);
+  return (Number(auctionId) + index) % 4 === 0 ? recommended + 713 : recommended;
+}
+
 export function homeSource(
   businesses: readonly Linked[],
   scene: HomeScene
@@ -243,11 +262,13 @@ export function homeSource(
       const stage = stageOf(openedAt, publishedAt, random);
       const item = ITEMS[Math.floor(random() * ITEMS.length)]!;
       const untold = auctions.length % 9 === 4;
+      const auctionId = String(800_001 + auctions.length);
       const auction: SourceAuction = {
-        auctionId: String(800_001 + auctions.length),
+        auctionId,
         day,
         hour,
         openedAt: instant(openedAt),
+        closesAt: instant(closingOf(openedAt, hour)),
         organizationId: String(900 + school),
         school: SCHOOLS[school]!,
         itemLabel: untold ? null : item,
@@ -267,10 +288,11 @@ export function homeSource(
           stage === 'before-opening' || stage === 'roster-pending' ? null : instant(publishedAt),
         bids: pickBidders(businesses, random).map((business) => {
           const chosen = chosenMethodOf(scene, business.businessId, day.slice(0, 7));
+          // 자릿수를 빠뜨린 투찰이 실제로 있다. 값 자가 한쪽으로 눌리는지 본다.
+          const drawn = random() < 0.004 ? 88_000 : floor + Math.round(-6_000 + random() * 30_000);
           return {
             ...business,
-            // 자릿수를 빠뜨린 투찰이 실제로 있다. 값 자가 한쪽으로 눌리는지 본다.
-            rate: random() < 0.004 ? 88_000 : floor + Math.round(-6_000 + random() * 30_000),
+            rate: stage === 'before-opening' ? enteredRate(auctionId, business.businessId) : drawn,
             rank: random() < 0.1 ? null : 1 + Math.floor(random() * bidderCount),
             values: valuesOf({ floor, offered, chosen }, random),
             chosen
@@ -279,6 +301,7 @@ export function homeSource(
       };
       const hidden =
         (scene === 'off' && stage === 'before-opening') ||
+        (scene === 'done' && stage === 'before-opening' && day === HOME_TODAY) ||
         (scene === 'tomorrow' && day === HOME_TODAY) ||
         (scene === 'away' && day >= HOME_MONTH);
       if (!hidden) auctions.push(auction);

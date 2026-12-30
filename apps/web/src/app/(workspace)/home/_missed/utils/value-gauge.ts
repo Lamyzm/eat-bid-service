@@ -1,11 +1,9 @@
 /**
- * @module 책임: 고른 공고의 하한·낙찰·eatbid·내 값을 가로 자 위의 자리와 이름표로 옮긴다. eatbid 값은 늘 하한과 낙찰값 사이이므로 위에는 낙찰과 내 값,
- * 아래에는 하한과 eatbid를 두고 이웃한 이름표를 서로 바깥으로 펼쳐 겹치지 않게 한다. 내 사업장이 여럿 넣은 공고는 낙찰값에 가장 가까운 곳에만 이름표를
- * 붙이고 나머지는 점만 둔다.
+ * @module 책임: 고른 공고의 하한·낙찰·eatbid·내 값을 가로 자 위의 자리와 이름표로 옮긴다. 위에는 낙찰과 내 값, 아래에는 하한과 eatbid를 두고 이웃한 이름표를
+ * 서로 바깥으로 펼쳐 겹치지 않게 한다. 내 사업장이 여럿 넣은 공고는 표에 선 사업장에만 이름표를 붙이고 나머지는 점만 둔다. 내 값이 낙찰값이면 낙찰 표지 하나가
+ * 둘을 말한다.
  */
-import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
-
-import { compareDecimals } from '@/shared/lib/decimal-sum';
+import type { ComparedAuction } from './compared-auction';
 
 export type GaugeTone = 'winning' | 'mine' | 'floor' | 'eatbid';
 /** 이름표가 표지에서 어느 쪽으로 펼쳐지는가다. */
@@ -15,6 +13,11 @@ interface GaugeMark {
   readonly rate: string;
   /** 자 위의 자리(0~1)다. 이름표가 없는 내 값은 이 밖에 있을 수 있고, 그때는 그리는 쪽이 자 끝에 세운다. */
   readonly place: number;
+}
+
+/** 점이다. 하한보다 낮은 값은 속을 비워 그린다. */
+interface GaugeDot extends GaugeMark {
+  readonly isBelowFloor: boolean;
 }
 
 export interface GaugeLabel extends GaugeMark {
@@ -29,15 +32,15 @@ export interface GaugeLabel extends GaugeMark {
 /** 자 위의 점과 이름표를 부르는 이름이다. 내 값이면 어느 사업장인지 함께 받는다. */
 export type NameOfTone = (tone: GaugeTone, businessId: string | null) => string;
 
-export interface GaugeBid extends GaugeMark {
+export interface GaugeBid extends GaugeDot {
   readonly businessId: string;
 }
 
 export interface ValueGauge {
   readonly floor: GaugeMark | null;
   readonly winning: GaugeMark | null;
-  readonly eatbid: GaugeMark;
-  /** 낙찰값에 가까운 값부터다. */
+  readonly eatbid: GaugeDot | null;
+  /** 이름표가 붙은 값부터, 그다음은 낙찰값에 가까운 값부터다. 낙찰값인 내 값은 `winning`이 말하므로 없다. */
   readonly mine: readonly GaugeBid[];
   readonly labels: readonly GaugeLabel[];
 }
@@ -56,30 +59,6 @@ function sidesOf(left: number, right: number): readonly [left: GaugeSide, right:
   return right - left >= ROOMY ? ['center', 'center'] : ['left', 'right'];
 }
 
-export interface NamedBid {
-  readonly businessId: string;
-  readonly rate: string;
-}
-
-/** 내가 넣은 값을 낙찰값에 가까운 차례로 낸다. 사업장이 여럿이면 가장 가까운 값이 이 공고를 가장 잘 말한다. */
-function nearestBids(auction: ValueMethodMissedAuctionWire): readonly NamedBid[] {
-  const target = Number(auction.winning?.rate.value ?? auction.methodValue.rate.value);
-  return auction.mine
-    .flatMap(({ businessId, value }) =>
-      value === null ? [] : [{ businessId, rate: value.rate.value }]
-    )
-    .toSorted(
-      (left, right) =>
-        Math.abs(Number(left.rate) - target) - Math.abs(Number(right.rate) - target) ||
-        compareDecimals(left.rate, right.rate)
-    );
-}
-
-/** 이름표와 표 한 칸에 쓸 내 값 하나다. */
-export function namedBid(auction: ValueMethodMissedAuctionWire): NamedBid | undefined {
-  return nearestBids(auction)[0];
-}
-
 /** 값(%)을 자 위의 자리로 옮기는 함수를 만든다. `nearest`는 이름표가 붙는 내 값이고 없으면 null이다. */
 function scaleOf(market: readonly number[], nearest: number | null): (rate: string) => number {
   const [least, most] = [Math.min(...market), Math.max(...market)];
@@ -90,7 +69,7 @@ function scaleOf(market: readonly number[], nearest: number | null): (rate: stri
   return (rate) => (Number(rate) - low) / span;
 }
 
-function withinRuler(mark: GaugeMark): GaugeMark {
+function withinRuler<Mark extends GaugeMark>(mark: Mark): Mark {
   return { ...mark, place: Math.min(1, Math.max(0, mark.place)) };
 }
 
@@ -111,44 +90,51 @@ function lineOf(...placed: readonly (Placed | null)[]): readonly GaugeLabel[] {
   ];
 }
 
-export function valueGauge(auction: ValueMethodMissedAuctionWire): ValueGauge {
-  const floorRate = auction.floor?.rate.value ?? null;
-  const winningRate = auction.winning?.rate.value ?? null;
-  const eatbidRate = auction.methodValue.rate.value;
-  const [first, ...others] = nearestBids(auction);
-  const placeOf = scaleOf(
-    [floorRate, winningRate, eatbidRate].filter((rate) => rate !== null).map(Number),
-    first === undefined ? null : Number(first.rate)
-  );
+export function valueGauge({
+  floor: floorRate,
+  winning: winningRate,
+  eatbid: eatbidValue,
+  mine,
+  isMineWinning,
+  businessId,
+  others
+}: Pick<
+  ComparedAuction,
+  'floor' | 'winning' | 'eatbid' | 'mine' | 'isMineWinning' | 'businessId' | 'others'
+>): ValueGauge {
+  const eatbidRate = eatbidValue?.rate ?? null;
+  const named = mine === null || isMineWinning ? null : { businessId, rate: mine };
+  const market = [floorRate, winningRate, eatbidRate].filter((rate) => rate !== null);
+  // 시장의 값을 하나도 모르는 공고는 내 값이 자의 기준이다.
+  const basis = market.length > 0 ? market : [named?.rate ?? others[0]?.rate ?? '0'];
+  const placeOf = scaleOf(basis.map(Number), named === null ? null : Number(named.rate));
   const at = (rate: string): GaugeMark => ({ rate, place: placeOf(rate) });
+  const dotAt = (rate: string): GaugeDot => ({
+    ...at(rate),
+    isBelowFloor: floorRate !== null && Number(rate) < Number(floorRate)
+  });
   const floor = floorRate === null ? null : at(floorRate);
   const winning = winningRate === null ? null : at(winningRate);
-  const eatbid = at(eatbidRate);
+  const eatbid = eatbidRate === null ? null : dotAt(eatbidRate);
   const nearest =
-    first === undefined ? null : { businessId: first.businessId, ...withinRuler(at(first.rate)) };
+    named === null ? null : { ...withinRuler(dotAt(named.rate)), businessId: named.businessId };
   return {
     floor,
     winning,
     eatbid,
     mine: [
       ...(nearest === null ? [] : [nearest]),
-      ...others.map(({ businessId, rate }) => ({ businessId, ...at(rate) }))
+      ...others.map((other) => ({ ...dotAt(other.rate), businessId: other.businessId }))
     ],
     labels: [
       ...lineOf(
         winning === null ? null : { ...winning, tone: 'winning', businessId: null },
         nearest === null ? null : { ...nearest, tone: 'mine' }
       ),
-      ...lineOf(floor === null ? null : { ...floor, tone: 'floor', businessId: null }, {
-        ...eatbid,
-        tone: 'eatbid',
-        businessId: null
-      })
+      ...lineOf(
+        floor === null ? null : { ...floor, tone: 'floor', businessId: null },
+        eatbid === null ? null : { ...eatbid, tone: 'eatbid', businessId: null }
+      )
     ]
   };
-}
-
-/** 응답 금액의 원 아래 글을 뗀다: `5449680.00` → `5449680`. */
-export function wholeWon(amount: string): string {
-  return amount.split('.')[0] ?? amount;
 }
