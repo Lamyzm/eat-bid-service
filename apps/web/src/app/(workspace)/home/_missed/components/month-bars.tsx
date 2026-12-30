@@ -2,11 +2,12 @@
  * @module 책임: 기본 칸의 달마다 막대와, 아직 숫자가 없을 때의 옅은 막대를 그린다. 막대 높이는 자리 높이의 비율이라 칸 크기를 따르고, 열두 달 건수가 다 서지 못하는
  * 폭에서는 `missed-face.css`가 몇 달만 남긴다.
  */
+import { widestDigits } from '@/entities/value-method/utils/month-pairs';
 import { cn } from '@/shared/lib/cn';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ColumnBar } from '@/shared/ui/grow-bar';
 
-import { widestDigits, type MonthBar } from '../utils/present-missed';
+import type { MonthBar } from '../utils/present-missed';
 import './missed-face.css';
 
 const BARS = 'flex h-[min(100%,16rem)] gap-[1%]';
@@ -22,10 +23,10 @@ export function MonthBars({ bars }: { readonly bars: readonly MonthBar[] }) {
       data-digits={widestDigits(bars.map(({ count }) => count))}
       className={cn(BARS, 'font-bold tabular-nums')}
     >
-      {bars.map(({ month, label, count, share, everyOther, landmark }) => (
+      {bars.map(({ month, label, count, isCounted, share, everyOther, landmark }) => (
         <li key={month} className='flex min-w-0 flex-1 flex-col'>
           <span className='sr-only'>
-            {label}월 {count}
+            {label}월 {isCounted ? count : '비교한 공고 없음'}
           </span>
           {/* 막대 위 건수 한 줄과 아래 달 이름 한 줄을 뺀 높이에 막대가 선다. */}
           <ColumnBar

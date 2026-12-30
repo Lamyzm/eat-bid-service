@@ -5,7 +5,7 @@ import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 import type { SelectedSource } from '@/entities/value-method/utils/selected-source';
 
 import { replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { methodRows } from './present-methods';
+import { comparisonIn, methodRows } from './present-methods';
 
 type Method = MyValueMethodWinsV1Response['methods'][number];
 
@@ -73,5 +73,28 @@ describe('값 방식 표', () => {
     const rows = methodRows(figures, { methods: [], source: MIXED });
     expect(rows).toHaveLength(5);
     expect(rows[1]).toMatchObject({ sole: null, note: '9월 V6, 10~11월 K2' });
+  });
+
+  test('달을 고르면 이미 받은 그달의 숫자와 그달의 방식으로 표를 다시 세운다', () => {
+    const counts = { compared: 7, replayWon: 3 };
+    const v6 = {
+      ...method('v6', { compared: 30, replayWon: 12 }),
+      months: [{ month: '2026-09', figures: replayFigures(counts) }]
+    };
+    const b0 = { ...method('b0', { compared: 30, replayWon: 8 }), months: [] };
+    const all = { methods: [b0, v6], source: MIXED };
+    const october = methodRows(replayFigures(counts), comparisonIn(all, '2026-10'));
+    expect(october.map(({ name, sole }) => [name, sole])).toEqual([
+      ['내가 넣은 값', null],
+      ['eatbid 추천', 'k2'],
+      ['eatbid B0', null],
+      ['eatbid V6', null]
+    ]);
+    expect(october.at(-1)?.figures).toBeNull();
+    const september = comparisonIn(all, '2026-09');
+    expect(september.source.sole).toBe('v6');
+    expect(september.methods.map((row) => [row.method, row.figures.replayWon])).toEqual([
+      ['v6', 3]
+    ]);
   });
 });

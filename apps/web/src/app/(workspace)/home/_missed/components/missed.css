@@ -6,6 +6,7 @@
     font-size: 0.9375rem;
     line-height: 1.35;
     [data-slot='tile-number'] {
+      min-width: calc(var(--digits) * 1ch + 0.55em);
       margin-top: -0.25rem;
       font-size: clamp(2.125rem, min(20cqh, 20.5cqw), 7rem);
       line-height: 1;

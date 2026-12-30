@@ -7,6 +7,7 @@ import type {
 import {
   mergedMethod,
   monthSource,
+  onlyMonth,
   selectedSourceOf,
   shownMethods,
   sourceRuns
@@ -91,5 +92,13 @@ describe('보는 범위의 eatbid 추천이 어느 방식인가', () => {
     expect(
       sourceRuns(sourceOf(null, run(1, 1, 'v6'), run(2, 2, 'k2'), run(3, 3, 'v6'), run(4, 4, 'b0')))
     ).toBeNull();
+  });
+
+  test('범위를 한 달로 좁히면 섞인 해에서도 그달의 방식 하나로 읽는다', () => {
+    const source = sourceOf(null, run(1, 9, 'v6'), run(10, 11, 'k2'), run(12, 12, null));
+    expect(onlyMonth(source, '2026-09').sole).toBe('v6');
+    expect(onlyMonth(source, '2026-10').sole).toBe('k2');
+    expect(onlyMonth(source, '2026-12').sole).toBeNull();
+    expect(sourceRuns(onlyMonth(source, '2026-12'))).toBeNull();
   });
 });

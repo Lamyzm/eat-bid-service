@@ -34,6 +34,7 @@ export function AuctionsSheet({ listed }: { readonly listed: MissedAuctions }) {
     );
   return (
     <TileSheet
+      resetKey={listed.month ?? 'year'}
       title={
         <NoticeName
           auctionId={picked.auctionId}

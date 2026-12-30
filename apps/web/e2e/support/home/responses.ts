@@ -260,10 +260,16 @@ export function methodsResponse(
     readonly method: ValueMethod | null;
     readonly cursor: string | null;
     readonly include: readonly string[];
+    /** 센 달 구간이다. 묻지 않은 요청은 최근 1년이다. */
+    readonly fromMonth?: string | null;
+    readonly throughMonth?: string | null;
   }
 ) {
   const { method, nameOf } = input;
-  const opened = inYear(input.auctions);
+  const fromMonth = input.fromMonth ?? FROM_MONTH;
+  const throughMonth = input.throughMonth ?? HOME_MONTH;
+  const isAsked = (month: string) => month >= fromMonth && month <= throughMonth;
+  const opened = inYear(input.auctions).filter((auction) => isAsked(monthOf(auction)));
   const missed = (chosen: ValueMethod) => {
     const listed = opened
       .filter(
@@ -305,16 +311,16 @@ export function methodsResponse(
     };
   };
   return myValueMethodWinsV1ResponseSchema.parse({
-    fromMonth: FROM_MONTH,
-    throughMonth: HOME_MONTH,
+    fromMonth,
+    throughMonth,
     methods: VALUE_METHODS.map((entry) => ({
       method: entry,
       figures: comparisonOf(opened, entry),
-      months: monthly(input.auctions, entry)
+      months: monthly(input.auctions, entry).filter(({ month }) => isAsked(month))
     })),
     ...(method === null ? {} : { missed: missed(method) }),
     ...(input.include.includes('selected-source')
-      ? { selectedSource: selectedSourceOf(opened, MONTHS) }
+      ? { selectedSource: selectedSourceOf(opened, MONTHS.filter(isAsked)) }
       : {}),
     basis: {
       asOf: HOME_NOW,

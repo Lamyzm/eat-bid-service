@@ -2,12 +2,10 @@
  * @module 책임: 값 방식 표의 줄을 정한다 — 내가 넣은 값, eatbid 추천, 방식 셋(K2·B0·V6)마다 낙찰 건수와 금액. 앞의 두 줄은 홈이 이미 센 숫자라 방식 숫자를 읽는
  * 동안에도 선다. 1년 내내 고른 방식이 하나면 그 방식을 따로 세우지 않는다(#1406).
  */
-import type {
-  MyValueMethodWinsV1Response,
-  SelectableValueMethod
-} from '@eatbid/contracts/api/v1/me';
+import type { SelectableValueMethod, ValueMethodRowWire } from '@eatbid/contracts/api/v1/me';
 
 import {
+  onlyMonth,
   SOURCE_NAME,
   sourceRuns,
   shownMethods,
@@ -17,10 +15,24 @@ import { formatCount, formatEokWon } from '@/shared/lib/number-format';
 
 import { EATBID_NAME, type ReplayFigures } from './present-missed';
 
-/** 값 방식마다의 숫자와, `eatbid 추천`이 어느 방식인가다. */
+/** 값 방식마다의 1년과 달마다 숫자, 그리고 `eatbid 추천`이 어느 방식인가다. */
 export interface MethodComparison {
-  readonly methods: MyValueMethodWinsV1Response['methods'];
+  readonly methods: readonly Pick<ValueMethodRowWire, 'method' | 'figures' | 'months'>[];
   readonly source: SelectedSource;
+}
+
+/** 그달만 본 비교다. */
+export function comparisonIn(
+  { methods, source }: MethodComparison,
+  month: string
+): MethodComparison {
+  return {
+    methods: methods.flatMap(({ method, months }) => {
+      const own = months.filter((entry) => entry.month === month);
+      return own.map(({ figures }) => ({ method, figures, months: own }));
+    }),
+    source: onlyMonth(source, month)
+  };
 }
 
 export interface MethodRow {

@@ -60,6 +60,14 @@ export function monthSource(
   return sole ?? months.find((entry) => entry.month === month)?.method ?? null;
 }
 
+/** 범위를 그달로 좁힌다. */
+export function onlyMonth(source: SelectedSource, month: string): SelectedSource {
+  return {
+    sole: monthSource(source, month),
+    months: source.months.filter((entry) => entry.month === month)
+  };
+}
+
 /** 이보다 여러 번 바뀌면 한 줄에 서지 않는다. */
 const MOST_RUNS = 3;
 

@@ -11,6 +11,8 @@ import { useMethodWins } from '@/app/(workspace)/results/_hooks/use-method-wins'
 import { modelView } from '../utils/present-model';
 import { MODEL_TILE } from '../utils/tile';
 import { ModelFace } from './model-face';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './month-strip.css';
 
 const ModelFull = lazyFull(() => import('./model-full'));
 

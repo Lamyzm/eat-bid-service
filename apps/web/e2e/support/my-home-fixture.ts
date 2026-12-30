@@ -178,7 +178,9 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
         ...input,
         method: VALUE_METHODS.find((method) => method === searchParams.get('missedMethod')) ?? null,
         cursor: searchParams.get('cursor'),
-        include: searchParams.getAll('include')
+        include: searchParams.getAll('include'),
+        fromMonth: searchParams.get('fromMonth'),
+        throughMonth: searchParams.get('throughMonth')
       })
     );
   if (operation === myResultPeriodsV1Operations.getMyResultPeriods) {
