@@ -7,7 +7,13 @@ import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { missedMonthBars, type MissedView } from '../utils/present-missed';
 import { GhostBars, MonthBars } from './month-bars';
 
-export function MissedFace({ view }: { readonly view: MissedView }) {
+export function MissedFace({
+  view,
+  onPick
+}: {
+  readonly view: MissedView;
+  readonly onPick: (month: string) => void;
+}) {
   switch (view.kind) {
     case 'no-business':
       return <EmptyMissed>사업장을 추가하면 나와요</EmptyMissed>;
@@ -32,7 +38,7 @@ export function MissedFace({ view }: { readonly view: MissedView }) {
             </span>
           </TileCaption>
           <TileFigure>
-            <MonthBars bars={missedMonthBars(view.wins)} />
+            <MonthBars bars={missedMonthBars(view.wins)} onPick={onPick} />
           </TileFigure>
         </>
       );

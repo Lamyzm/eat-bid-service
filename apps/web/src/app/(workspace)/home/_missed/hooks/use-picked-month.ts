@@ -7,7 +7,10 @@
 import { parseAsString, useQueryState } from 'nuqs';
 import { useCallback } from 'react';
 
+import { useBoard } from '@/shared/ui/expand-board/expand-board';
+
 import type { ReplayWins } from '../utils/present-missed';
+import { MISSED_TILE } from '../utils/tile';
 
 type Month = ReplayWins['months'][number];
 
@@ -17,9 +20,27 @@ export interface PickedMonth {
   readonly pickMonth: (month: string | null) => void;
 }
 
-export function usePickedMonth(months: readonly Month[]): PickedMonth {
+function useAskedMonth() {
   const [asked, setAsked] = useQueryState('m', parseAsString);
-  const picked = months.find(({ month, figures }) => month === asked && figures.compared > 0);
   const pickMonth = useCallback((month: string | null) => void setAsked(month), [setAsked]);
+  return { asked, pickMonth };
+}
+
+export function usePickedMonth(months: readonly Month[]): PickedMonth {
+  const { asked, pickMonth } = useAskedMonth();
+  const picked = months.find(({ month, figures }) => month === asked && figures.compared > 0);
   return { picked: picked ?? null, pickMonth };
+}
+
+/** 접은 칸의 막대를 누르면 그달을 고르고 칸을 연다. */
+export function useOpenMonth(): (month: string) => void {
+  const { pickMonth } = useAskedMonth();
+  const { open } = useBoard();
+  return useCallback(
+    (month: string) => {
+      pickMonth(month);
+      open(MISSED_TILE.id);
+    },
+    [pickMonth, open]
+  );
 }

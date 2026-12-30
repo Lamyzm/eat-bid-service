@@ -5,6 +5,8 @@ import type { MyResultFiguresWire } from '@eatbid/contracts/api/v1/me';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 
+import { useRevealPick } from '@/shared/ui/expand-board/use-reveal-pick';
+
 import { CountText } from '@/app/(workspace)/results/_components/count-text';
 import { FilterChips } from '@/app/(workspace)/results/_components/filter-chips';
 import { MethodSegments } from '@/app/(workspace)/results/_components/method-segments';
@@ -33,17 +35,21 @@ const LOOKS = [
 const UNCOUNTED = { counts: undefined, compare: undefined };
 
 export default function MylistFull({
-  figures
+  figures,
+  firstPick
 }: {
   /** 기간 전체의 수다. 새 기간의 수를 받는 동안 null이다. */
   readonly figures: MyResultFiguresWire | null;
+  /** 접은 칸에서 눌러 온 공고다. */
+  readonly firstPick: string | null;
 }) {
   const { period } = usePeriod();
   const [look, setLook] = useQueryState('s', boardSearchParsers.s);
   const dots = look === 'dots';
   const { method, filter, pickFilter, q, search, listed, isRefreshing, isCounting, listKey } =
     useMyList(!dots);
-  const { pickedId, pick, card } = usePickedRow(listed);
+  const { pickedId, pick, card } = usePickedRow(listed, firstPick);
+  const reveal = useRevealPick(firstPick !== null);
   const [isMine, setIsMine] = useState(true);
   const wins = useMethodWins();
   const replay =
@@ -109,6 +115,8 @@ export default function MylistFull({
                   listed={ready}
                   method={method}
                   pickedId={pickedId}
+                  firstId={firstPick}
+                  bodyRef={reveal}
                   onPick={pick}
                 />
               )

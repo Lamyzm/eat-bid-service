@@ -5,7 +5,13 @@ import { EmptyFace } from '@/app/(workspace)/results/_components/read-face';
 import { firstCaption, type RankView } from '../utils/present-ranking';
 import { RankBar, RankLines } from './rank-bar';
 
-export function TakerFace({ view }: { readonly view: RankView }) {
+export function TakerFace({
+  view,
+  onPick
+}: {
+  readonly view: RankView;
+  readonly onPick: (firmId: string) => void;
+}) {
   if (view.kind === 'unranked')
     return <EmptyFace>이 기간에 낙찰 업체가 나온 공고가 없어요</EmptyFace>;
   return (
@@ -15,7 +21,7 @@ export function TakerFace({ view }: { readonly view: RankView }) {
       <TileFigure>
         <RankLines>
           {view.rows.map((row) => (
-            <RankBar key={row.key} row={row} />
+            <RankBar key={row.key} row={row} onPick={onPick} />
           ))}
         </RankLines>
       </TileFigure>

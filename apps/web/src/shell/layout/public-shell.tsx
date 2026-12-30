@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { BrandLink } from './brand-link';
 import { SiteFooter } from './site-footer';
+import { SkipLink } from './skip-link';
 import './workspace-layout.css';
 
 export function PublicShell({
@@ -38,12 +39,7 @@ export function PublicShell({
       data-shell-width={width}
       className='flex min-h-dvh flex-col bg-background'
     >
-      <a
-        href='#main-content'
-        className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
-      >
-        본문으로 건너뛰기
-      </a>
+      <SkipLink />
       {/* 머리는 위에 붙는다. 긴 글(약관·랜딩)을 내려 읽다가도 로고와 메뉴로 바로 돌아가게 하려는 것이다. */}
       <header
         data-slot='workspace-header'
