@@ -17,7 +17,7 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
-import { hasPass, isLinked, readinessResponse } from './account-scene';
+import { hasEntered, hasPass, readinessResponse } from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import { chosenMethod, recommendedRate, valueVersion } from './value-source';
@@ -135,9 +135,11 @@ function auctionResponse(round: Round, withRebid: boolean) {
 function beforeOpening(request: Request, round: Round) {
   return {
     calculationVersion: 'before-v1',
-    rows: businessesFor(request).businesses.map(({ businessId, supplier }) => {
+    rows: businessesFor(request).businesses.map(({ businessId, supplier }, index) => {
       const party = supplier.kind === 'linked' ? supplier.supplierPartyId : '';
-      const bid = isLinked(request) ? round.bids.find((line) => line.party === party) : undefined;
+      const bid = hasEntered(request, index)
+        ? round.bids.find((line) => line.party === party)
+        : undefined;
       const own = modelRate(round, party, 'k2');
       const value = own ?? modelRate(round, party, 'national');
       const position = value === null ? null : at(round, value);

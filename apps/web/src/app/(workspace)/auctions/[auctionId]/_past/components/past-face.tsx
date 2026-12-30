@@ -33,6 +33,8 @@ const COLUMN_NARROW = 60;
 const NARROW = 560;
 /** 그림 아래 달과 낙찰값 두 줄의 높이다. */
 const FOOT = 46;
+/** 값표 위에 그 공고의 날짜를 적는 높이다. */
+const TAG_DATE = 20;
 
 export function PastFace({
   rounds,
@@ -121,7 +123,15 @@ function FacePlot({
     basis: recent,
     series
   });
-  const tags = pastTags({ scale, round: rounds[active], series, floor: true, room: height });
+  const last = rounds[active];
+  const tags = pastTags({
+    scale,
+    round: last,
+    series,
+    floor: true,
+    room: height,
+    top: TAG_DATE
+  });
   return (
     <>
       {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
@@ -153,6 +163,11 @@ function FacePlot({
         ))}
       </g>
       <g transform={`translate(${width - right} 0)`}>
+        {last === undefined ? null : (
+          <text x={8} y={13} className='fill-tile-sub text-table font-semibold tabular-nums'>
+            {last.monthDay}
+          </text>
+        )}
         <PastTags tags={tags} nameWidth={narrow ? 0 : right - 70} />
       </g>
     </>

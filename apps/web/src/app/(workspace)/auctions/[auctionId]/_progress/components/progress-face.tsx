@@ -1,21 +1,18 @@
-/** @module 책임: 명단이 나오기 전 첫 칸의 기본 모습 — 큰 시간, 예상 참여 업체 수, 단계, 내가 넣은 값 — 을 그린다. 값은 자리에 들어가는 만큼만 보인다. */
+/** @module 책임: 명단이 나오기 전 첫 칸의 기본 모습 — 시간, 예상 참여 업체 수, 고른 사업장의 이번 값, 단계, 내가 넣은 값 — 을 그린다. 값은 자리에 들어가는 만큼만 보인다. */
 import { customerStateCopy } from '@eatbid/state-words';
 
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList } from '@/shared/ui/expand-board/tile-face';
 
-import {
-  NATIONAL_MODEL,
-  NATIONAL_NAME
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { CrowdGuess } from '../utils/crowd';
 import type { OwnValue } from '../utils/own-values';
 import type { Progress } from '../utils/progress';
 import { ProgressNumber } from './progress-number';
 import { ProgressSteps } from './progress-steps';
+import { StandingValue } from './standing-value';
 
 export function ProgressFace({
-  progress: { main, steps, failed },
+  progress: { main, steps, failed, biddable },
   crowd,
   values,
   unread,
@@ -30,21 +27,29 @@ export function ProgressFace({
   readonly standingId: string | null;
   readonly extensionMissing: boolean;
 }) {
+  const entered = values.filter(({ bid }) => bid !== null);
+  // 유찰된 공고에는 이번에 넣을 값이 없다.
+  const standing = failed ? undefined : values.find(({ businessId }) => businessId === standingId);
   return (
     <>
-      <ProgressNumber main={main} />
+      <ProgressNumber main={main} quiet={standing !== undefined} />
       {crowd === null ? null : (
         <TileCaption>예상 참여 업체 수 {formatCount(crowd.middle, '곳')}</TileCaption>
       )}
       <TileFigure>
         <div className='flex h-full flex-col justify-end gap-3'>
+          {standing === undefined ? null : (
+            <StandingValue value={standing} copyable={biddable} roomForBid={entered.length > 0} />
+          )}
           <ProgressSteps steps={steps} failed={failed} />
           {unread ? (
             <p className='shrink-0 text-label font-semibold text-tile-sub'>
               {customerStateCopy('block.read-failed', { subject: '사업장' }).title}
             </p>
           ) : null}
-          <OwnBids values={values} standingId={standingId} extensionMissing={extensionMissing} />
+          {values.length === 0 ? null : (
+            <OwnBids entered={entered} extensionMissing={extensionMissing} />
+          )}
         </div>
       </TileFigure>
     </>
@@ -52,34 +57,14 @@ export function ProgressFace({
 }
 
 function OwnBids({
-  values,
-  standingId,
+  entered,
   extensionMissing
 }: {
-  readonly values: readonly OwnValue[];
-  readonly standingId: string | null;
+  readonly entered: readonly OwnValue[];
   readonly extensionMissing: boolean;
 }) {
-  const entered = values.filter(({ bid }) => bid !== null);
-  const standing = values.find(({ businessId }) => businessId === standingId);
-  const national =
-    standing?.bid === null &&
-    standing.eatbid.kind === 'value' &&
-    standing.eatbid.modelId === NATIONAL_MODEL
-      ? standing.eatbid.value.rate
-      : null;
-  if (values.length === 0) return null;
   return (
     <div className='flex min-h-0 shrink flex-col gap-1.5 border-t border-tile-line pt-3 text-label'>
-      {standing === undefined || national === null ? null : (
-        <p className='flex shrink-0 items-center gap-2 text-control font-semibold'>
-          <span className='mr-auto truncate'>{standing.name}</span>
-          <span className='rounded-badge bg-tile-ink px-1.5 text-table font-semibold whitespace-nowrap text-tile-ground'>
-            {NATIONAL_NAME}
-          </span>
-          <b className='tabular-nums'>{formatValuePercent(national.text)}</b>
-        </p>
-      )}
       <p className='shrink-0 font-semibold text-tile-sub'>
         {extensionMissing
           ? '내가 넣은 값은 크롬 확장을 연결하면 개찰 전에도 나와요'
