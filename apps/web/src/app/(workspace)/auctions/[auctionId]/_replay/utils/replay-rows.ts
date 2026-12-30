@@ -45,7 +45,8 @@ export interface ReplayLine {
   readonly head: string;
   /** `eatbid 추천`과 합친 방식이다. */
   readonly method: SelectableValueMethod | null;
-  readonly note: string;
+  /** 이 줄의 값이 무엇인지다. 추천이 어느 방식인지 아는 공고가 하나도 없으면 null이다. */
+  readonly note: string | null;
   readonly mine: boolean;
   readonly won: number;
   readonly above: number;
@@ -63,6 +64,16 @@ export interface ReplaySheet {
 /** 기준 사업장이 넣었고 eatbid 값도 있는 공고다. 접힌 칸이 센 공고와 같다. */
 export function replayedRounds(rounds: readonly Round[], values: EatbidValues): readonly Round[] {
   return rounds.filter(({ auctionId }) => values.of(auctionId).picked !== null);
+}
+
+/** 나눈 값은 어느 방식의 값과도 달라 `방식의 값`이라고 적을 수 없다. */
+function recommendedNoteOf(
+  sole: SelectableValueMethod | null,
+  rows: readonly ReplayRow[]
+): string | null {
+  if (sole !== null) return valueModelWords(sole).description;
+  const known = rows.some(({ cells: [, recommended] }) => recommended?.method != null);
+  return known ? '달마다 선정한 방식의 값' : null;
 }
 
 function cellOf(
@@ -134,7 +145,7 @@ export function presentReplay(
       name: RECOMMENDED_NAME,
       head: RECOMMENDED_SHORT,
       method: sole,
-      note: sole === null ? '달마다 선정한 방식의 값' : valueModelWords(sole).description,
+      note: recommendedNoteOf(sole, rows),
       mine: false
     },
     ...modelIds.map((modelId) => ({

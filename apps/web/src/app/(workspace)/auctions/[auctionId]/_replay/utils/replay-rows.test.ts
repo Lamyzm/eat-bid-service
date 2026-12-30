@@ -82,12 +82,12 @@ describe('펼친 표', () => {
     ]);
   });
 
-  test('나눈 값은 서버가 추천으로 준 값 그대로이고 방식을 붙이지 않는다', () => {
+  test('나눈 값은 서버가 추천으로 준 값 그대로이고 방식도 설명도 붙이지 않는다', () => {
     const { rows } = presentReplay(ROUNDS, SPLIT, STANDING);
     expect(rows.map(({ cells }) => [cells[1]?.rate.text, cells[1]?.method])).toEqual([
       ['88.452', null],
       ['88.451', null]
     ]);
-    expect(linesOf(SPLIT)[1]).toEqual({ name: 'eatbid 추천', note: '달마다 선정한 방식의 값' });
+    expect(linesOf(SPLIT)[1]).toEqual({ name: 'eatbid 추천', note: null });
   });
 });
