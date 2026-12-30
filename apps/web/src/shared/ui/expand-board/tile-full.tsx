@@ -39,11 +39,14 @@ export function TileSide({
  */
 export function TileSheet({
   title,
+  link,
   description,
   resetKey,
   children
 }: {
   readonly title: ReactNode;
+  /** 제목 오른쪽에 붙는 링크 하나다. 제목이 길면 제목을 줄이고 링크는 남긴다. */
+  readonly link?: ReactNode;
   readonly description?: ReactNode;
   readonly resetKey?: string | number;
   readonly children: ReactNode;
@@ -56,6 +59,7 @@ export function TileSheet({
     <div data-slot='tile-sheet'>
       <div data-slot='tile-sheet-head'>
         <h3 id={titleId}>{title}</h3>
+        {link === undefined ? null : <span data-slot='tile-sheet-link'>{link}</span>}
         {description === undefined ? null : <div>{description}</div>}
       </div>
       <div
