@@ -66,7 +66,7 @@ export type AuctionLoad =
 export interface AuctionDependencies {
   readonly auctionId: string;
   readonly asOf: string;
-  /** 주소가 고른 사업장이다. 처음 것이 기준이다. */
+  /** 주소가 고른 사업장이다. 기준은 `standing.ts`가 이 안에서 고른다. */
   readonly picked: readonly string[];
   readonly parseId: (auctionId: string) => string;
   readonly readAuction: (input: {

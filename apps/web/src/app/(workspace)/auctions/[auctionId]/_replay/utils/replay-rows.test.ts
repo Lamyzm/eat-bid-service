@@ -69,10 +69,10 @@ describe('펼친 표', () => {
     ]);
   });
 
-  test('달마다 다르면 어느 달이 어느 방식인지 줄의 설명과 공고의 칸에 적는다', () => {
+  test('달마다 다르면 공고의 칸마다 그 달의 방식을 적는다', () => {
     const { lines, rows } = presentReplay(ROUNDS, MIXED, STANDING);
     expect(lines.map(({ key }) => key)).toEqual(['mine', 'eatbid', 'k2', 'v6', 'b0']);
-    expect(lines[1]?.note).toBe('9월 V6, 12월 K2');
+    expect(lines[1]?.note).toBe('달마다 선정한 방식의 값');
     // 최근 공고부터 선다.
     expect(rows.map(({ cells }) => [cells[1]?.rate.text, cells[1]?.method])).toEqual([
       ['88.400', 'k2'],

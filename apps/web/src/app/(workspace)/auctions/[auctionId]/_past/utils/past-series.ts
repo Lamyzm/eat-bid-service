@@ -8,7 +8,8 @@ import {
   NATIONAL_NAME,
   RECOMMENDED_NAME,
   recommendedNameOf,
-  sourceAmong,
+  shortRecommendedNameOf,
+  soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -41,7 +42,7 @@ export function seriesTitle({ name, method }: Pick<PastSeries, 'name' | 'method'
 
 /** 서버가 추천으로 준 값의 줄이다. 보이는 공고 모두가 한 방식과 같을 때만 그 방식과 합친다. */
 export function recommendedSeries(rounds: readonly Round[], values: EatbidValues) {
-  const { sole } = sourceAmong(values, rounds);
+  const sole = soleSourceOf(values, rounds);
   const picked = (round: Round) => values.of(round.auctionId).picked;
   return {
     key: 'eatbid',
@@ -50,7 +51,7 @@ export function recommendedSeries(rounds: readonly Round[], values: EatbidValues
     look: recommendedLook(sole),
     joined: true,
     rateOf: (round) => picked(round)?.rate ?? null,
-    tagOf: (round) => recommendedNameOf(picked(round)?.same ?? null)
+    tagOf: (round) => shortRecommendedNameOf(picked(round)?.same ?? null)
   } satisfies PastSeries;
 }
 

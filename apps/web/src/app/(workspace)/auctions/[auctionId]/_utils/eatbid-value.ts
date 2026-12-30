@@ -31,9 +31,7 @@ export interface PickedValue {
   readonly rate: Rate;
   readonly won: boolean | null;
   readonly amount: string;
-  /** 개찰한 달(`2026-12`)이다. */
-  readonly month: string | null;
-  /** 서버가 이 달의 추천과 같은 값이라고 말한 방식이다. 나눈 값처럼 같은 방식이 없으면 null이다. 숫자가 같다는 것으로 채우지 않는다(#1510). */
+  /** 서버가 개찰한 달의 추천과 같은 값이라고 말한 방식이다. 나눈 값처럼 같은 방식이 없으면 null이다. 숫자가 같다는 것으로 채우지 않는다(#1510). */
   readonly same: SelectableValueMethod | null;
 }
 
@@ -82,7 +80,6 @@ export function presentEatbidValues(
                   rate: rateOf(row.replay.value.rate.value),
                   won: row.replay.won,
                   amount: row.replay.value.amount.amount,
-                  month: row.openedMonth,
                   same: row.openedMonth === null ? null : monthSource(source, row.openedMonth)
                 }
               : null,
@@ -98,27 +95,26 @@ export function presentEatbidValues(
   };
 }
 
-/** 보이는 공고들의 추천이 어느 방식과 같은가다. 한 건이라도 다르거나 모르면 합치지 않는다. */
-export function sourceAmong(
+/** 보이는 공고 모두의 추천과 같은 방식이다. 한 건이라도 다르거나 모르면 null이고, 그때는 합치지 않는다. */
+export function soleSourceOf(
   values: EatbidValues,
   rounds: readonly { readonly auctionId: string }[]
-): SelectedSource {
-  const picked = rounds.flatMap(({ auctionId }) => values.of(auctionId).picked ?? []);
-  const first = picked[0]?.same ?? null;
-  const months = new Map(
-    picked.flatMap(({ month, same }) => (month === null ? [] : [[month, same]]))
-  );
-  return {
-    sole: picked.every(({ same }) => same === first) ? first : null,
-    months: [...months]
-      .toSorted(([left], [right]) => left.localeCompare(right))
-      .map(([month, method]) => ({ month, method }))
-  };
+): SelectableValueMethod | null {
+  const [first = null, ...rest] = rounds.flatMap(({ auctionId }) => {
+    const { picked } = values.of(auctionId);
+    return picked === null ? [] : [picked.same];
+  });
+  return rest.every((same) => same === first) ? first : null;
 }
 
 /** 글만 쓰는 자리의 추천 이름이다(`eatbid 추천 K2`). 눈으로 읽는 자리는 `MergedName`이 방식을 작게 그린다. */
 export function recommendedNameOf(same: SelectableValueMethod | null): string {
   return same === null ? RECOMMENDED_NAME : `${RECOMMENDED_NAME} ${SOURCE_NAME[same]}`;
+}
+
+/** 값표처럼 이름 자리가 좁은 곳의 추천 이름이다(`추천 K2`). 앞을 줄여야 방식이 잘리지 않는다. */
+export function shortRecommendedNameOf(same: SelectableValueMethod | null): string {
+  return same === null ? '추천' : `추천 ${SOURCE_NAME[same]}`;
 }
 
 export function modelNameOf(modelId: string): string {

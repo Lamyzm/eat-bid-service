@@ -90,7 +90,7 @@ function WonRounds({
               <span className='sr-only'>{RECOMMENDED_NAME} </span>
               {rateDigits(rate)}
               {sole !== null || same === null ? null : (
-                <small className='ml-1 text-table font-medium'>{SOURCE_NAME[same]}</small>
+                <small className='text-table font-medium'> {SOURCE_NAME[same]}</small>
               )}
             </b>
             <span>

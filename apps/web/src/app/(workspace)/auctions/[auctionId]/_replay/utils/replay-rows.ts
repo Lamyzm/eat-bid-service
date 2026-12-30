@@ -5,14 +5,12 @@
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import { valueModelWords } from '@eatbid/state-words';
 
-import { sourceRuns } from '@/entities/value-method/utils/selected-source';
-
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import {
   modelNameOf,
   RECOMMENDED_NAME,
-  sourceAmong,
+  soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -88,8 +86,7 @@ export function presentReplay(
   standing: OwnBusiness
 ): ReplaySheet {
   const party = standing.supplierPartyId;
-  const source = sourceAmong(values, rounds);
-  const { sole } = source;
+  const sole = soleSourceOf(values, rounds);
   const modelIds = values.modelIds.filter((modelId) => modelId !== sole);
   const rows = rounds.toReversed().map((round): ReplayRow => {
     const own = pointOf(round, party);
@@ -126,10 +123,7 @@ export function presentReplay(
       key: 'eatbid',
       name: RECOMMENDED_NAME,
       method: sole,
-      note:
-        sole === null
-          ? (sourceRuns(source) ?? '달마다 선정한 방식의 값')
-          : valueModelWords(sole).description,
+      note: sole === null ? '달마다 선정한 방식의 값' : valueModelWords(sole).description,
       mine: false
     },
     ...modelIds.map((modelId) => ({

@@ -7,7 +7,7 @@ import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import {
   modelNameOf,
   RECOMMENDED_NAME,
-  sourceAmong,
+  soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -55,7 +55,7 @@ export function countReplay(
     .filter(({ picked }) => picked.won === true)
     .map(({ round, picked: { rate, same } }) => ({ round, rate, same, own: ownWin(round) }))
     .toReversed();
-  const { sole } = sourceAmong(
+  const sole = soleSourceOf(
     values,
     found.map(({ round }) => round)
   );

@@ -77,7 +77,6 @@ describe('보고서의 사업장 표', () => {
       rate: rateOf('88.451'),
       won: false,
       amount: '884510',
-      month: null,
       same: null
     };
     const sheet = ownSheet(

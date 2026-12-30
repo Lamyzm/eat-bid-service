@@ -59,10 +59,7 @@ describe('지난 낙찰의 eatbid 줄', () => {
       'eatbid B0'
     ]);
     const recommended = linesOf(values).find(({ key }) => key === 'eatbid');
-    expect(ROUNDS.map((round) => recommended?.tagOf(round))).toEqual([
-      'eatbid 추천 V6',
-      'eatbid 추천 K2'
-    ]);
+    expect(ROUNDS.map((round) => recommended?.tagOf(round))).toEqual(['추천 V6', '추천 K2']);
   });
 
   test('나눈 값은 방식의 값과 다른 줄이고, 줄의 값은 서버가 추천으로 준 값이다', () => {
@@ -76,10 +73,7 @@ describe('지난 낙찰의 eatbid 줄', () => {
     expect(eatbidLines(values)).toHaveLength(4);
     const recommended = linesOf(values).find(({ key }) => key === 'eatbid');
     expect(ROUNDS.map((round) => recommended?.rateOf(round)?.text)).toEqual(['88.451', '88.452']);
-    expect(ROUNDS.map((round) => recommended?.tagOf(round))).toEqual([
-      'eatbid 추천',
-      'eatbid 추천'
-    ]);
+    expect(ROUNDS.map((round) => recommended?.tagOf(round))).toEqual(['추천', '추천']);
   });
 });
 

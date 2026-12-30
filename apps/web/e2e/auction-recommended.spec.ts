@@ -85,6 +85,10 @@ test('늘 K2를 고른 계정은 추천과 K2가 한 단추, 한 줄이고 값�
   expect(await texts(eatbidLines(page))).toEqual(['eatbid 추천 K2', 'eatbid V6', 'eatbid B0']);
   await expect(eatbidLines(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(eatbidLines(page).nth(1)).toHaveAttribute('aria-pressed', 'false');
+  // 값표는 이름 자리가 좁다. 방식이 잘리지 않아야 한다.
+  await expect(
+    tile(page, 'past').locator('svg').getByText('추천 K2', { exact: true })
+  ).toBeVisible();
 
   await open(page, 'rec');
   expect(await texts(summaryNames(page))).toEqual(['eatbid 추천 K2', 'eatbid V6', 'eatbid B0']);
@@ -142,6 +146,42 @@ test('기준 사업장을 바꾸면 합친 방식도 그 사업장의 것으로 
   await page.getByRole('radio', { name: /들꽃축산/ }).click();
   await expect(chips(page)).toHaveCount(4);
   await expect(chips(page).nth(1)).toContainText('eatbid 추천 V6');
+});
+
+test('추천의 방식을 못 읽었으면 합치지 않고, 다시 읽는 동안에도 값을 치우지 않는다', async ({
+  page
+}) => {
+  let again: 'fail' | 'hold' = 'fail';
+  const held = Promise.withResolvers<void>();
+  const asked = { again: 0 };
+  await openNotice(page, NOTICE.opened, { account: '3-mixed' });
+  await page.route('**/api/v1/me/value-method-wins*', async (route) => {
+    if (again === 'fail') return route.fulfill({ status: 400, json: {} });
+    asked.again += 1;
+    await held.promise;
+    await route.continue();
+  });
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /해오름푸드/ })
+    .click();
+  await page.getByRole('radio', { name: /들꽃축산/ }).click();
+  await expect(chips(page)).toHaveCount(5);
+  await expect(chips(page).nth(0)).toContainText('들꽃축산');
+
+  again = 'hold';
+  await open(page, 'past');
+  await expect.poll(() => asked.again).toBeGreaterThan(0);
+  expect(await texts(eatbidLines(page))).toEqual([
+    'eatbid 추천',
+    'eatbid K2',
+    'eatbid V6',
+    'eatbid B0'
+  ]);
+
+  held.resolve();
+  await expect(eatbidLines(page)).toHaveCount(3);
+  await expect(eatbidLines(page).first()).toHaveText(/eatbid 추천\s*V6/);
 });
 
 test('사업장마다 값을 나누는 계정은 추천이 나눈 값이고 어느 방식과도 합치지 않는다', async ({
