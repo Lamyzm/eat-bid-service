@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /** 서버 왕복은 여기서 증명하지 않는다. 무엇을 골라야 켤 수 있고 어떤 명령을 보내며 실패를 어디에 말하는지만 본다. */
@@ -82,6 +82,19 @@ describe('계정 켜기 폼', () => {
         ]
       ])
     );
+  });
+
+  test('계정 켜기를 더블클릭해도 한 번만 보낸다', async () => {
+    const user = userEvent.setup();
+    const screen = renderForm();
+    await user.click(screen.getByRole('radio', { name: '입금' }));
+    const submit = screen.getByRole('button', { name: '계정 켜기' });
+    await act(async () => {
+      submit.click();
+      submit.click();
+    });
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent.length).toBe(1);
   });
 
   test('전에 정한 칸 수가 있으면 그 수에서, 등록한 사업장이 없으면 한 칸에서 시작한다', () => {

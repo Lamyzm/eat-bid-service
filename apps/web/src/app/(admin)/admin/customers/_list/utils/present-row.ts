@@ -11,7 +11,7 @@ import { businessFlagsOf } from '@/app/(admin)/admin/customers/_utils/present-bu
 import { daysLeftOf, expiryNoteText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import type { Tone } from '@/shared/ui/tone-tag';
 
-/** 일괄 연장은 이용 중인 계정만 받는다. 만료된 계정은 오늘부터 새로 켜는 것이라 자기 줄의 단추로 한 곳씩 한다(admin-area §7.2). */
+/** 일괄 연장은 이용 중인 계정만 받는다. 만료된 계정은 오늘부터 새로 켜는 것이라 자기 줄의 단추로 한 명씩 한다(admin-area §7.2). */
 export function isSelectable(customer: OperatorCustomerSummary): boolean {
   return customer.pass.state === 'active' || customer.pass.state === 'ending';
 }

@@ -6,9 +6,8 @@
  */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
-
 import type { AccountPassCommandResult, OperatorAccountPass } from '@/api/operator';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';
 
 import { useCustomerRefresh } from './use-customer-refresh';
@@ -23,7 +22,7 @@ export function usePassCommand<Input>(
   } = {}
 ) {
   const { refresh, reread, refreshing } = useCustomerRefresh();
-  const command = useMutation({
+  const command = useSingleMutation({
     mutationFn: send,
     onSuccess: async (result) => {
       if (result.kind !== 'saved') return;

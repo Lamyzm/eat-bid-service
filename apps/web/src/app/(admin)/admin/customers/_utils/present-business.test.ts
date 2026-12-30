@@ -12,7 +12,7 @@ describe('사업장에서 살펴볼 것', () => {
       businessFlagsOf(listBusiness(customers))[0]?.text;
     expect(textOf({ sameNumberCustomers: [named] })).toBe('김가온도 등록');
     expect(textOf({ sameNumberCustomers: [unnamed] })).toBe('고객 11도 등록');
-    expect(textOf({ sameNumberCustomers: [named, unnamed] })).toBe('김가온 외 1곳도 등록');
+    expect(textOf({ sameNumberCustomers: [named, unnamed] })).toBe('김가온 외 1명도 등록');
   });
 
   test('배포가 겹치는 동안 옛 서버가 이름을 싣지 않으면 고객 번호로 짚는다', () => {

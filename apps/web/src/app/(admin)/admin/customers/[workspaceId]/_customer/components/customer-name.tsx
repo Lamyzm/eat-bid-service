@@ -4,11 +4,11 @@
  */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { maxOperatorCustomerNameLength, renameOperatorCustomer } from '@/api/operator';
 import { useCustomerRefresh } from '@/app/(admin)/admin/customers/_hooks/use-customer-refresh';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { Button } from '@/shared/ui/button';
 import { useAppForm } from '@/shared/ui/form';
 import { notifyFailure } from '@/shared/ui/notify';
@@ -30,7 +30,7 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
     returnFocus.current = true;
     setEditing(false);
   };
-  const rename = useMutation({
+  const rename = useSingleMutation({
     mutationFn: (name: string | null) => renameOperatorCustomer(workspaceId, name),
     onSuccess: async () => {
       close();

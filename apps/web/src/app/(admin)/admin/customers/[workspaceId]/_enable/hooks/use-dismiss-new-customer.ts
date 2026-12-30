@@ -5,14 +5,15 @@
  */
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { dismissOperatorNewCustomer, operatorQueryKeys } from '@/api/operator';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';
 
 export function useDismissNewCustomer(workspaceId: string) {
   const client = useQueryClient();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: () => dismissOperatorNewCustomer(workspaceId),
     onSuccess: () => client.invalidateQueries({ queryKey: operatorQueryKeys.customers() }),
     onError: () =>

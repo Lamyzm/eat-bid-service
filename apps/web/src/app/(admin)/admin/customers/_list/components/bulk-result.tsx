@@ -1,5 +1,5 @@
 /**
- * @module 책임: 일괄 연장이 끝난 뒤 도구 줄 자리에 몇 곳을 연장했는지와 그 고객들의 이름을 남기고, 연장하지 못한 고객은 까닭과 함께 아래에
+ * @module 책임: 일괄 연장이 끝난 뒤 도구 줄 자리에 몇 명을 연장했는지와 그 고객들의 이름을 남기고, 연장하지 못한 고객은 까닭과 함께 아래에
  * 적는다(admin-area §7.2). 새 만료일은 목록의 자기 줄이 말한다.
  */
 'use client';
@@ -50,12 +50,12 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
         )}
         {already.length === 0 ? null : (
           <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
-            {extended.length === 0 ? alreadyText : `이미 연장한 곳 · ${alreadyText}`}
+            {extended.length === 0 ? alreadyText : `이미 연장한 고객 · ${alreadyText}`}
           </p>
         )}
         {failures.length > 0 && extended.length + already.length > 0 ? (
           <span className='shrink-0 text-label font-semibold text-danger'>
-            {failures.length}곳은 연장하지 못했어요
+            {failures.length}명은 연장하지 못했어요
           </span>
         ) : null}
         <Button type='button' variant='outline' className='ms-auto h-11 shrink-0' onClick={onClose}>
@@ -82,6 +82,6 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
 }
 
 function titleOf({ extended, already }: { readonly extended: number; readonly already: number }) {
-  if (extended > 0) return `${extended}곳 연장했어요`;
+  if (extended > 0) return `${extended}명 연장했어요`;
   return already > 0 ? '이미 연장했어요' : '연장하지 못했어요';
 }

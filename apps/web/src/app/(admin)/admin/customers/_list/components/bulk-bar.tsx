@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고른 고객을 같은 기간·사유로 한 번에 연장하는 줄을 그린다(admin-area §7.2). 지난번 기간이 다른 곳을 누르기 전에 이름으로 보인다.
+ * @module 책임: 고른 고객을 같은 기간·사유로 한 번에 연장하는 줄을 그린다(admin-area §7.2). 지난번 기간이 다른 고객을 누르기 전에 이름으로 보인다.
  * 기간과 사유는 폼 틀이 갖는다(#884).
  */
 'use client';
@@ -65,7 +65,7 @@ export function BulkBar({
       <form.AppForm>
         {/* 폼은 자리를 차지하지 않는다(contents) — 도구 줄의 한 줄 배치와 간격이 칸마다 그대로 걸린다. */}
         <form.FormFrame blocked={pending} className='contents'>
-          <span className='text-control font-bold'>{customers.length}곳 선택</span>
+          <span className='text-control font-bold'>고객 {customers.length}명 선택</span>
           <form.Subscribe selector={(state) => state.values.months}>
             {(months) => (
               // 기간을 잘못 일괄 연장하지 않게 하는 유일한 안내다. 두 줄까지 줄 높이 안에서 보이고, 더 길면 아래로 늘어난다.
@@ -110,7 +110,7 @@ export function BulkBar({
             {(reason) => (
               <form.SubmitButton className='h-11' loading={pending} disabled={reason === null}>
                 {failed ? '다시 시도' : '연장'}
-                <span className='sr-only'> 선택한 {customers.length}곳</span>
+                <span className='sr-only'> 선택한 고객 {customers.length}명</span>
               </form.SubmitButton>
             )}
           </form.Subscribe>

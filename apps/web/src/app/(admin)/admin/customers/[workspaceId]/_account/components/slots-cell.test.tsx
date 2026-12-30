@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
@@ -64,6 +64,17 @@ describe('띠의 사업장 칸', () => {
 
     await user.click(screen.getByRole('button', { name: '칸 늘리기, 2곳에서 3곳으로' }));
     await waitFor(() => expect(sent).toEqual([3]));
+  });
+
+  test('칸 늘리기를 더블클릭해도 한 번만 보낸다', async () => {
+    const screen = renderCell(2);
+    const widen = screen.getByRole('button', { name: '칸 늘리기, 2곳에서 3곳으로' });
+    await act(async () => {
+      widen.click();
+      widen.click();
+    });
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent).toEqual([3]);
   });
 
   test('칸이 남았거나 칸 수를 정하지 않았으면 칸 늘리기를 두지 않는다', () => {

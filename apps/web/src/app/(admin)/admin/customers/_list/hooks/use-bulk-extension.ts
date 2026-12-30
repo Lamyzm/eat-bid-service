@@ -4,7 +4,6 @@
  */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
@@ -13,6 +12,7 @@ import {
   type OperatorCustomerSummary
 } from '@/api/operator';
 import { useCustomerRefresh } from '@/app/(admin)/admin/customers/_hooks/use-customer-refresh';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 import { isExtended } from '../utils/bulk-outcome';
 import { useSelectedCustomers } from './use-selected-customers';
@@ -41,8 +41,10 @@ export function useBulkExtension({ viewKey, rows, onExtended }: BulkExtensionInp
   const [sent, setSent] = useState<readonly OperatorCustomerSummary[]>([]);
   // 답을 받을 때까지 같은 id다. 답만 잃고 이미 연장된 고객은 묶음을 바꿔 다시 보내도 서버가 건너뛴다.
   const [requestId, setRequestId] = useState<string | null>(null);
-  const command = useMutation({
+  const command = useSingleMutation({
     mutationFn: bulkExtendAccountPasses,
+    // 정말 보낸 요청의 id만 적는다. 버려진 둘째 누름의 id를 적으면 다시 시도가 새 요청이 되어 한 번 더 연장된다.
+    onMutate: ({ requestId: sentId }) => setRequestId(sentId),
     onSuccess: async (result) => {
       setRequestId(null);
       onExtended(result.items.filter(isExtended).map(({ workspaceId }) => workspaceId));
@@ -91,11 +93,9 @@ export function useBulkExtension({ viewKey, rows, onExtended }: BulkExtensionInp
       if (failed) setSent((previous) => previous.filter((row) => row.workspaceId !== workspaceId));
     },
     send: (term: BulkTerm) => {
-      const id = requestId ?? crypto.randomUUID();
-      setRequestId(id);
       setSent(customers);
       command.mutate({
-        requestId: id,
+        requestId: requestId ?? crypto.randomUUID(),
         workspaceIds: customers.map((customer) => customer.workspaceId),
         ...term
       });

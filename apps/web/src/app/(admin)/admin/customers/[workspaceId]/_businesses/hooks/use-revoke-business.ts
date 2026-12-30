@@ -3,10 +3,9 @@
  */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
-
 import { revokeOperatorCustomerBusiness } from '@/api/operator';
 import { useCustomerRefresh } from '@/app/(admin)/admin/customers/_hooks/use-customer-refresh';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';
 
 export function useRevokeBusiness(input: {
@@ -16,7 +15,7 @@ export function useRevokeBusiness(input: {
   readonly headingId: string;
 }) {
   const { refresh } = useCustomerRefresh();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: () => revokeOperatorCustomerBusiness(input.workspaceId, input.registeredBusinessId),
     // 확인 단계를 그대로 둔 채 자리가 사라지기를 기다린다 — 처음 단추로 돌아가면 그 사이 다시 누를 수 있다.
     onSuccess: async () => {

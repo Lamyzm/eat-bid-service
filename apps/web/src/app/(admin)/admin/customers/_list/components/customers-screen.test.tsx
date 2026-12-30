@@ -160,7 +160,9 @@ describe('고객 목록의 일괄 연장', () => {
     await pick('이나래');
     await send();
     await showEnding();
-    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택');
+    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain(
+      '고객 1명 선택'
+    );
     await finish([{ kind: 'not-found', workspaceId: '7' }]);
     await waitFor(() => expect(screen.getByText(/연장하지 못했/u)).toBeTruthy());
     expect(screen.getByText('이나래', { selector: '[data-slot=bulk-result] *' })).toBeTruthy();
@@ -174,7 +176,9 @@ describe('고객 목록의 일괄 연장', () => {
     await screen.findByRole('button', { name: '닫기' });
     await pick('김가온');
     await user.click(screen.getByRole('button', { name: '닫기' }));
-    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택');
+    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain(
+      '고객 1명 선택'
+    );
     await send();
     await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.workspaceIds).toEqual(['8']);
@@ -188,9 +192,27 @@ describe('고객 목록의 일괄 연장', () => {
     await fail();
     await showEnding();
     expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요 · 이나래');
-    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
+    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 고객 1명/u }));
     await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.workspaceIds).toEqual(['7']);
+    expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
+  });
+
+  test('연장을 더블클릭해도 한 번만 보내고, 보내지 못했으면 그 요청 id로 다시 보낸다', async () => {
+    const { user, screen, pick, fail } = show();
+    await pick('이나래');
+    await user.click(screen.getByRole('combobox', { name: '사유' }));
+    await user.click(await screen.findByRole('option', { name: '입금' }));
+    const submit = screen.getByRole('button', { name: /^연장 선택한/u });
+    await act(async () => {
+      submit.click();
+      submit.click();
+    });
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent.length).toBe(1);
+    await fail();
+    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한/u }));
+    await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
   });
 
@@ -201,7 +223,7 @@ describe('고객 목록의 일괄 연장', () => {
     await fail();
     await pick('김가온');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(bar()).toContain('2곳 선택');
+    expect(bar()).toContain('고객 2명 선택');
     await send();
     await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.workspaceIds.toSorted()).toEqual(['7', '8']);
@@ -215,8 +237,8 @@ describe('고객 목록의 일괄 연장', () => {
     await send();
     await fail();
     await user.click(rowExtend('이나래'));
-    await waitFor(() => expect(bar()).toContain('1곳 선택'));
-    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
+    await waitFor(() => expect(bar()).toContain('고객 1명 선택'));
+    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 고객 1명/u }));
     await waitFor(() => expect(sent.length).toBe(2));
     expect(sent[1]?.workspaceIds).toEqual(['8']);
     await fail();
@@ -307,6 +329,6 @@ describe('고객 목록의 일괄 연장', () => {
     await pick('이나래');
     await pick('김가온');
     await user.click(rowExtend('이나래'));
-    await waitFor(() => expect(bar()).toContain('1곳 선택'));
+    await waitFor(() => expect(bar()).toContain('고객 1명 선택'));
   });
 });

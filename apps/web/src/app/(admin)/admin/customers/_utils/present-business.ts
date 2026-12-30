@@ -50,7 +50,7 @@ export function businessFlagsOf(
     flags.push({
       kind: 'same',
       text:
-        others.length === 0 ? `${first.text}도 등록` : `${first.text} 외 ${others.length}곳도 등록`
+        others.length === 0 ? `${first.text}도 등록` : `${first.text} 외 ${others.length}명도 등록`
     });
   }
   return flags;

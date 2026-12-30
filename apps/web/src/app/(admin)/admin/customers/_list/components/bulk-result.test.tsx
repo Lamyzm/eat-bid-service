@@ -35,7 +35,7 @@ describe('일괄 연장 결과', () => {
       { kind: 'extended', workspaceId: '7' },
       { kind: 'extended', workspaceId: '8' }
     ]);
-    const heading = screen.getByRole('heading', { name: '2곳 연장했어요' });
+    const heading = screen.getByRole('heading', { name: '2명 연장했어요' });
     expect(document.activeElement).toBe(heading);
     expect(screen.getByText('이나래, 홍길동')).toBeTruthy();
   });
@@ -48,8 +48,8 @@ describe('일괄 연장 결과', () => {
     cleanup();
 
     const mixed = show([{ kind: 'extended', workspaceId: '7' }, already]);
-    expect(mixed.getByRole('heading', { name: '1곳 연장했어요' })).toBeTruthy();
-    expect(mixed.getByText('이미 연장한 곳 · 홍길동 만료일 2027-04-04')).toBeTruthy();
+    expect(mixed.getByRole('heading', { name: '1명 연장했어요' })).toBeTruthy();
+    expect(mixed.getByText('이미 연장한 고객 · 홍길동 만료일 2027-04-04')).toBeTruthy();
   });
 
   test('연장하지 못한 고객은 이름과 까닭을 따로 적고 그 고객 화면으로 잇는다', () => {
@@ -58,7 +58,7 @@ describe('일괄 연장 결과', () => {
       { kind: 'not-found', workspaceId: '9' }
     ]);
     expect(screen.getByText('이나래')).toBeTruthy();
-    expect(screen.getByText('1곳은 연장하지 못했어요')).toBeTruthy();
+    expect(screen.getByText('1명은 연장하지 못했어요')).toBeTruthy();
     const failed = screen.getByRole('link', { name: '강찬솔' });
     expect(failed.getAttribute('href')).toBe('/admin/customers/9');
     expect(failed.closest('li')?.textContent).toContain('고객이 없어요');

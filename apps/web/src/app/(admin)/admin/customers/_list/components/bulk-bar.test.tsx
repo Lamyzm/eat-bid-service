@@ -37,7 +37,7 @@ function show(
 describe('일괄 연장 줄', () => {
   test('사유를 고르기 전에는 연장 단추가 꺼져 있고, 연장 단추는 폼을 보내는 단추다', () => {
     const { screen } = show();
-    const submit = screen.getByRole('button', { name: '연장 선택한 1곳' });
+    const submit = screen.getByRole('button', { name: '연장 선택한 고객 1명' });
     expect(submit.getAttribute('type')).toBe('submit');
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: '취소' }).getAttribute('type')).toBe('button');
@@ -48,7 +48,7 @@ describe('일괄 연장 줄', () => {
     const { sent, screen } = show();
     await user.click(screen.getByRole('combobox', { name: '사유' }));
     await user.click(await screen.findByRole('option', { name: '입금' }));
-    await user.click(screen.getByRole('button', { name: '연장 선택한 1곳' }));
+    await user.click(screen.getByRole('button', { name: '연장 선택한 고객 1명' }));
     await waitFor(() => expect(sent).toEqual([{ months: 3, reason: 'payment' }]));
   });
 
@@ -60,7 +60,7 @@ describe('일괄 연장 줄', () => {
   test('보내지 못했으면 줄 안에서 알리고 단추가 다시 시도로 바뀐다', () => {
     const { screen } = show({ failed: true });
     expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요');
-    expect(screen.getByRole('button', { name: '다시 시도 선택한 1곳' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '다시 시도 선택한 고객 1명' })).toBeTruthy();
   });
 
   test('보내지 못한 고객이 지금 목록에서 고른 줄로 보이지 않으면 이름을 함께 적는다', () => {

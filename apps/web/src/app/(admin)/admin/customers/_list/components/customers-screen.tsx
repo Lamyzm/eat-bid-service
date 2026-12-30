@@ -202,7 +202,7 @@ function CustomerBoard({
             page={response.page}
             pageSize={response.pageSize}
             total={response.total}
-            unit='곳'
+            unit='명'
             hrefFor={(next) => customerListHref(current, next)}
             onPage={goPage}
           />

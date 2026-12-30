@@ -4,14 +4,13 @@
  */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
-
 import { setOperatorBusinessSlots } from '@/api/operator';
 import { useCustomerRefresh } from '@/app/(admin)/admin/customers/_hooks/use-customer-refresh';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 export function useSetSlots(workspaceId: string) {
   const { refresh, refreshing } = useCustomerRefresh();
-  const command = useMutation({
+  const command = useSingleMutation({
     mutationFn: (slots: number) => setOperatorBusinessSlots(workspaceId, slots),
     onSuccess: refresh
   });

@@ -25,5 +25,5 @@ export function differingPeriodText(
     if (last === months) return [];
     return [`${nameOf(customer)} ${last === null ? DATED_TEXT : `${last}달`}`];
   });
-  return differing.length === 0 ? '' : `지난번 기간이 다른 곳 · ${differing.join(', ')}`;
+  return differing.length === 0 ? '' : `지난번 기간이 다른 고객 · ${differing.join(', ')}`;
 }

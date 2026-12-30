@@ -4,10 +4,11 @@
  */
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import type { EligibilityArea } from '@/api/eligibility-areas';
 import { operatorQueryKeys, setOperatorBusinessAreas } from '@/api/operator';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { useAppForm } from '@/shared/ui/form';
 
 import { sameAreas } from '../utils/present-area';
@@ -25,7 +26,7 @@ export function useAreaForm(input: {
   readonly onSaved: () => void;
 }) {
   const client = useQueryClient();
-  const save = useMutation({
+  const save = useSingleMutation({
     mutationFn: (codeValueIds: readonly string[]) =>
       setOperatorBusinessAreas(input.workspaceId, input.registeredBusinessId, codeValueIds),
     onSuccess: async (response) => {

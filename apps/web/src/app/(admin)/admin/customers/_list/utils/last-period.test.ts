@@ -14,7 +14,7 @@ test('일괄 연장은 지난번 기간이 고른 기간과 다른 고객만 이
   ];
   const nameOf = ({ workspaceId }: { readonly workspaceId: string }) => `해들푸드 ${workspaceId}`;
   expect(differingPeriodText(customers, 3, nameOf)).toBe(
-    '지난번 기간이 다른 곳 · 해들푸드 2 12달, 해들푸드 3 날짜 지정'
+    '지난번 기간이 다른 고객 · 해들푸드 2 12달, 해들푸드 3 날짜 지정'
   );
   expect(differingPeriodText(customers.slice(0, 1), 3, nameOf)).toBe('');
 });

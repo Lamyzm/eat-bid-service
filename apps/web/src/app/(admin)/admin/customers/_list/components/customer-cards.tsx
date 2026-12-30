@@ -56,7 +56,7 @@ function CustomerCard({
           <RowExpiryText customer={customer} today={view.today} />
         </span>
       </div>
-      <SlotCell customer={customer} />
+      <SlotCell customer={customer} labeled />
       <BusinessCells
         businesses={businesses}
         customerName={name}
