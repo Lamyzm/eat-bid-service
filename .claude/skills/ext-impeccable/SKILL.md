@@ -50,6 +50,7 @@ I=.claude/skills/ext-impeccable/upstream/skills/impeccable/scripts/impeccable   
   첫 실행 질문(`USAGE_QUESTION_FIRST`)이 나오지 않고 `apps/web`에서 불러도 이어받는다. 나머지는 그 명령을 부르거나 로그인할 때만 나간다.
 - **쓰는 자리**: `critique`·`audit` 보고서와 화면 사진이 `.impeccable/`과 `apps/web/.impeccable/`에 남는다. 시험 화면의 이름이 섞일 수 있어
   `.gitignore`가 설정 파일만 남기고 막는다. PR에는 결과를 글로 옮긴다.
+  `~/.impeccable/`에는 엔진 말고도 브라우저 잠금 파일과 훅 기록이 남는다. 지워도 되는 파일이고, 엔진까지 지우면 다음에 다시 받는다.
 
 ## 규칙의 예외 — 엔진 실행만 허락한다
 
