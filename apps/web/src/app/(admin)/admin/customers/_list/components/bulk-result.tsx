@@ -59,7 +59,7 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
           {extended.length > 0 ? `${extended.length}곳 연장했어요` : '연장하지 못했어요'}
         </h2>
         {extended.length === 0 ? null : (
-          <p className='line-clamp-2 min-w-0 text-table leading-snug break-keep text-ink-2'>
+          <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
             {extended.map((item) => nameById(item.workspaceId)).join(', ')}
           </p>
         )}

@@ -82,8 +82,8 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             ...(searchParams.get('include') === 'same-number-customers'
               ? {
                   sameNumberCustomers: [
-                    { workspaceId: '9', name: { kind: 'operator', text: '김가온' } },
-                    { workspaceId: '12', name: { kind: 'unnamed' } }
+                    { workspaceId: '9', operatorName: '김가온' },
+                    { workspaceId: '12', operatorName: null }
                   ]
                 }
               : {}),

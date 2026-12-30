@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
+
+import type {
+  bulkExtendAccountPasses,
+  BulkAccountPassExtensionResult,
+  OperatorCustomerListRead,
+  OperatorCustomerSummary
+} from '@/api/operator';
+import {
+  accountPassAfter,
+  customerRow
+} from '@/app/(admin)/admin/customers/__fixtures__/customers';
+
+type Command = Parameters<typeof bulkExtendAccountPasses>[0];
+
+/** 목록 답과 명령의 답을 시험이 정한 때에 준다. 늦게 온 답이 지금 화면을 건드리지 않는지 보려면 둘의 차례를 쥐고 있어야 한다. */
+const real = await import('@/api/operator');
+let lists: Record<string, (read: OperatorCustomerListRead) => void> = {};
+let sent: Command[] = [];
+let settle: { resolve: (result: BulkAccountPassExtensionResult) => void; reject: () => void };
+mock.module('@/api/operator', () => ({
+  ...real,
+  operatorQueries: {
+    ...real.operatorQueries,
+    customerList: (input: { readonly state: string }) => ({
+      queryKey: ['operator', 'customers', 'list', input],
+      queryFn: () =>
+        new Promise((resolve) => {
+          lists[input.state] = resolve;
+        }),
+      staleTime: Number.POSITIVE_INFINITY
+    })
+  },
+  extendAccountPass: async () => ({ kind: 'saved', accountPass: accountPassAfter() }),
+  bulkExtendAccountPasses: (command: Command) => {
+    sent.push(command);
+    return new Promise((resolve, reject) => {
+      settle = { resolve, reject: () => reject(new Error('보내지 못함')) };
+    });
+  }
+}));
+const navigation = await import('next/navigation');
+mock.module('next/navigation', () => ({
+  ...navigation,
+  useRouter: () => ({ refresh: () => {} })
+}));
+
+const { CustomersScreen } = await import('./customers-screen');
+
+afterEach(cleanup);
+beforeEach(() => {
+  lists = {};
+  sent = [];
+});
+
+const named = (workspaceId: string, text: string) =>
+  customerRow({ workspaceId, name: { kind: 'operator', text } });
+
+const read = (items: OperatorCustomerSummary[]): OperatorCustomerListRead => ({
+  kind: 'customers',
+  response: {
+    items,
+    total: items.length,
+    page: 1,
+    pageSize: 50,
+    counts: {
+      all: 3,
+      new: 0,
+      active: 3,
+      ending: 1,
+      expired: 0,
+      noValue: 0,
+      over: 0,
+      unobserved: 0
+    },
+    asOf: '2026-12-30T01:00:00Z'
+  }
+});
+
+const customers = [named('7', '이나래'), named('8', '김가온')];
+
+function show() {
+  const user = userEvent.setup();
+  const screen = render(
+    <NuqsTestingAdapter hasMemory>
+      <QueryClientProvider client={new QueryClient()}>
+        <CustomersScreen
+          initial={read(customers)}
+          initialSearch={{ state: 'all', changed: 'all', sort: 'ends', page: 1 }}
+        />
+      </QueryClientProvider>
+    </NuqsTestingAdapter>
+  );
+  // 넓은 표와 좁은 카드가 함께 있어 같은 고객의 고르기 칸이 둘이다. 어느 쪽을 눌러도 같다.
+  const pick = (name: string) =>
+    user.click(screen.getAllByRole('checkbox', { name: new RegExp(name, 'u') })[0]!);
+  const send = async () => {
+    await user.click(screen.getByRole('combobox', { name: '사유' }));
+    await user.click(await screen.findByRole('option', { name: '입금' }));
+    await user.click(screen.getByRole('button', { name: /^연장 선택한/u }));
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+  };
+  const showEnding = () => user.click(screen.getByRole('button', { name: /만료 7일 전/u }));
+  // 저장한 뒤에는 목록을 다시 읽고 나서 결과를 보인다. 다시 읽은 목록은 같은 두 고객이다.
+  const finish = async (items: BulkAccountPassExtensionResult['items']) => {
+    await act(async () => settle.resolve({ requestId: sent.at(-1)!.requestId, items }));
+    await waitFor(() => expect(Object.keys(lists).length).toBeGreaterThan(0));
+    await act(async () => {
+      for (const answer of Object.values(lists)) answer(read(customers));
+    });
+  };
+  return { user, screen, pick, send, showEnding, finish };
+}
+
+const extended = (workspaceId: string) => ({
+  kind: 'extended' as const,
+  workspaceId,
+  previousEndsAt: '2027-01-31T15:00:00Z',
+  endsAt: '2027-04-30T15:00:00Z'
+});
+
+describe('고객 목록의 일괄 연장', () => {
+  test('조건을 바꾸고 새 목록을 기다리는 동안 고른 앞 목록의 고객은 새 목록에 없으면 고른 것이 아니다', async () => {
+    const { screen, pick, showEnding } = show();
+    await showEnding();
+    await pick('이나래');
+    await waitFor(() => expect(lists.ending).toBeDefined());
+    await act(async () => lists.ending!(read([named('9', '강찬솔')])));
+    await waitFor(() => expect(screen.getAllByText('강찬솔').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('region', { name: '일괄 연장' })).toBeNull();
+  });
+
+  test('보내는 동안 조건을 바꿔도 연장하지 못한 고객을 이름으로 말한다', async () => {
+    const { screen, pick, send, showEnding, finish } = show();
+    await pick('이나래');
+    await send();
+    await showEnding();
+    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택');
+    await finish([{ kind: 'not-found', workspaceId: '7' }]);
+    await waitFor(() => expect(screen.getByText(/연장하지 못했/u)).toBeTruthy());
+    expect(screen.getByText('이나래', { selector: '[data-slot=bulk-result] *' })).toBeTruthy();
+  });
+
+  test('결과를 닫으면 그사이 고른 고객으로 이어서 연장하고, 성공한 뒤의 연장은 새 요청이다', async () => {
+    const { user, screen, pick, send, finish } = show();
+    await pick('이나래');
+    await send();
+    await finish([extended('7')]);
+    await screen.findByRole('button', { name: '닫기' });
+    await pick('김가온');
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택');
+    await send();
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(sent[1]?.workspaceIds).toEqual(['8']);
+    expect(sent[1]?.requestId).not.toBe(sent[0]?.requestId);
+  });
+
+  test('보내지 못한 묶음은 조건을 바꿔도 남아 있고, 다시 보내면 같은 요청 id를 쓴다', async () => {
+    const { user, screen, pick, send, showEnding } = show();
+    await pick('이나래');
+    await send();
+    await act(async () => settle.reject());
+    await screen.findByRole('button', { name: /^다시 시도 선택한/u });
+    await showEnding();
+    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(sent[1]?.workspaceIds).toEqual(['7']);
+    expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
+  });
+
+  test('보내지 못한 뒤 다른 고객을 더 고르면 고른 고객으로 돌아온다', async () => {
+    const { screen, pick, send } = show();
+    await pick('이나래');
+    await send();
+    await act(async () => settle.reject());
+    await screen.findByRole('button', { name: /^다시 시도 선택한/u });
+    await pick('김가온');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('2곳 선택');
+  });
+
+  test('줄에서 연장한 고객은 고른 것에서 빠져 일괄 연장이 한 번 더 연장하지 않는다', async () => {
+    const { user, screen, pick } = show();
+    await pick('이나래');
+    await pick('김가온');
+    await user.click(screen.getAllByRole('button', { name: /^3달 연장.*이나래/u })[0]!);
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택')
+    );
+  });
+});

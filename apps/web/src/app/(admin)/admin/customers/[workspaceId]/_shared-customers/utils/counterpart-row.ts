@@ -10,6 +10,7 @@ import {
   percentText,
   shareCount
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import { formatCount } from '@/shared/lib/number-format';
 
 export interface CounterpartRow {
   readonly workspaceId: string;
@@ -30,7 +31,7 @@ export function counterpartRowOf(counterpart: OperatorSharedCounterpart): Counte
     name: counterpartName(counterpart),
     ownRatio: ownAttemptCount === 0 ? 0 : sharedCount / ownAttemptCount,
     ownPercent: ownAttemptCount === 0 ? '0%' : percentText(sharedCount, ownAttemptCount),
-    count: `${sharedCount}건`,
+    count: formatCount(sharedCount),
     theirs: `${STANDING_TEXT[counterpart.customer.standing]} · ${shareCount(counterpartBasis, counterpartAttemptCount, sharedCount)}`,
     byArea: anyByArea(counterpart)
   };

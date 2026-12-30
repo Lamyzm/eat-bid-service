@@ -4,7 +4,14 @@ import { Effect } from "effect";
 import { maxSameNumberCustomers } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 
-import { linkedSupplierPartyId, observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
+import {
+  linkedSupplierPartyId,
+  observedBusinessNumber,
+  observedBusinessNumberHyphenated,
+  rivalSupplierPartyId,
+  unobservedBusinessNumber,
+  withAccountDatabase,
+} from "../../fixtures/account.fixture";
 import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -231,7 +238,7 @@ describe("운영자 고객 조회", () => {
   }, 180_000);
 
   test("칸 초과는 정한 칸 수보다 많이 등록한 고객이고, 칸 수는 가장 나중에 정한 값이며, 정하지 않은 고객은 들지 않는다(#1445)", async () => {
-    await withAccountDatabase(async ({ api }) => {
+    await withAccountDatabase(async ({ api, owner }) => {
       const { browse } = setup(api as unknown as Sql, new MovableClock(Temporal.Instant.from("2026-12-25T04:00:00Z")));
       const sql = api as unknown as Sql;
       const operatorId = await operator(sql);
@@ -258,16 +265,24 @@ describe("운영자 고객 조회", () => {
       ]);
       expect(all.counts).toMatchObject({ all: 3, over: 1 });
 
-      // 같은 번호 고객의 이름은 그 고객 자신의 이름과 같다: 운영자 이름이 먼저이고, 없으면 상호, 상호도 없으면 이름 없음이다.
+      // 같은 번호 고객은 운영자가 붙인 이름만 싣는다. 없으면 null이고 화면이 고객 번호로 부른다.
       await run(browse.rename(full, "홍길동"));
-      const named = await run(browse.list(listing));
-      const nameOf = new Map(named.items.map((item) => [item.workspaceId, item.name]));
-      expect(nameOf.get(full)).toEqual({ kind: "operator", text: "홍길동" });
-      for (const shown of [named.items[0]!.businesses, (await run(browse.get(over))).businesses]) {
-        expect(shown[0]!.sameNumberCustomers).toEqual([full, undecided].map((workspaceId) => ({ workspaceId, name: nameOf.get(workspaceId)! })));
+      for (const shown of [(await run(browse.list(listing))).items[0]!.businesses, (await run(browse.get(over))).businesses]) {
+        expect(shown[0]!.sameNumberCustomers).toEqual([{ workspaceId: full, operatorName: "홍길동" }, { workspaceId: undecided, operatorName: null }]);
       }
       const overOnly = await run(browse.list({ ...listing, state: "over" }));
       expect([overOnly.total, overOnly.items.map((item) => item.workspaceId)]).toEqual([1, [over]]);
+
+      // 번호가 업체 둘로 갈리면 `eaT 업체가 둘`이지 투찰 기록을 못 찾은 것이 아니다. 갈린 번호만 등록한 고객은 그 칩에 들지 않는다.
+      await owner.unsafe(`
+        insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
+        values (9007199254740998, 9007199254740993, '${observedBusinessNumberHyphenated}');
+        insert into core.supplier_party (supplier_party_id, type, business_number_code_value_id) overriding system value
+        values (${rivalSupplierPartyId}, 'company', 9007199254740998);
+      `);
+      const unobserved = await run(browse.list({ ...listing, state: "unobserved" }));
+      expect([unobserved.counts.unobserved, unobserved.items.map((item) => item.workspaceId)]).toEqual([2, [over, undecided]]);
+      expect((await run(browse.get(full))).businesses.map((business) => business.status)).toEqual(["conflict"]);
     });
   }, 180_000);
 

@@ -63,6 +63,8 @@ export function AreaDialog({
       variant='long'
       open={open}
       onOpenChange={(next) => {
+        // 보내는 동안은 닫지 않는다. 닫으면 저장하지 못한 것을 말할 자리가 없다.
+        if (save.isPending) return;
         setOpen(next);
         if (!next) return;
         setQuery('');

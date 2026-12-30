@@ -73,7 +73,7 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
       sameNumberCustomers: [],
       monthBidCount: 3,
     };
-    const other = { workspaceId: 1n, operatorName: null, representativeLabel: null, businessCount: 1 };
+    const other = { workspaceId: 1n, operatorName: null };
     expect(businessStatus(linked, "active")).toBe("learned");
     expect(businessStatus({ ...linked, learned: false }, "ending")).toBe("formula");
     expect(businessStatus(linked, "none")).toBe("no-pass");

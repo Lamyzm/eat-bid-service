@@ -88,6 +88,7 @@ export function BusinessDetail({
               </DetailRow>
             )}
           </dl>
+          <FirmLinks business={business} name={name} />
           <hr className='border-line' />
           <BusinessAreaLine
             workspaceId={workspaceId}
@@ -102,8 +103,7 @@ export function BusinessDetail({
           businessName={name}
           today={today}
         />
-        <div className='grid gap-4 @min-[34rem]:col-span-2'>
-          <FirmLinks business={business} name={name} />
+        <div className='@min-[34rem]:col-span-2'>
           <RevokeBusiness
             workspaceId={workspaceId}
             registeredBusinessId={registeredBusinessId}
@@ -126,7 +126,7 @@ function FirmLinks({
 }) {
   if (supplierPartyId === null || status === 'conflict') return null;
   return (
-    <div className='grid grid-cols-2 gap-2'>
+    <div className='grid max-w-96 grid-cols-2 gap-2'>
       <Link
         href={buildFirmBrowseRoute(supplierPartyId)}
         aria-label={`값 보기, ${name}`}

@@ -47,7 +47,7 @@ describe('만료일 칸의 다른 기간', () => {
         />
       </QueryClientProvider>
     );
-    await user.click(screen.getByRole('button', { name: /^(다른 기간|연장)$/u }));
+    await user.click(screen.getByRole('button', { name: '다른 기간' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(screen.getByRole('radio', { name: '3달' }));
     await user.click(screen.getByRole('radio', { name: '입금' }));

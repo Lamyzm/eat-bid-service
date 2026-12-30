@@ -161,7 +161,7 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       businesses: [{
         registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
         supplier: { kind: "linked", supplierPartyId: 77n, label: "가나푸드" }, learned: true,
-        sameNumberCustomers: [{ workspaceId: 9n, operatorName: "홍길동", representativeLabel: null, businessCount: 1 }],
+        sameNumberCustomers: [{ workspaceId: 9n, operatorName: "홍길동" }],
       }],
     };
     await withServer({ grants: granted, reader: countingReader([], { rows: [row, { ...row, workspaceId: 5n, businessSlots: null }] }) }, async (server) => {
@@ -174,7 +174,7 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       expect(asked.body.items.map((item: { businessSlots: number | null }) => item.businessSlots)).toEqual([5, null]);
       expect(asked.body.items[0].businesses).toEqual([{
         registeredBusinessId: "31", businessNumber: "9000000016", registeredAt: "2026-12-08T00:10:00Z", label: "가나푸드",
-        sameNumberCustomers: [{ workspaceId: "9", name: { kind: "operator", text: "홍길동" } }], status: "no-pass",
+        sameNumberCustomers: [{ workspaceId: "9", operatorName: "홍길동" }], status: "no-pass",
       }]);
       expect(asked.body.counts).toMatchObject({ over: 0, unobserved: 0 });
       expect((await request(server).get(`${listPath}?include=phone`)).status).toBe(400);
@@ -185,14 +185,15 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     const businesses: OperatorCustomerDetailRow["businesses"] = [{
       registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
       supplier: { kind: "unobserved" }, learned: false, monthBidCount: 0,
-      sameNumberCustomers: [{ workspaceId: 9n, operatorName: null, representativeLabel: "해들푸드", businessCount: 3 }],
+      sameNumberCustomers: [{ workspaceId: 9n, operatorName: null }, { workspaceId: 12n, operatorName: "홍길동" }],
     }];
     await withServer({ grants: granted, reader: countingReader([], { businesses }) }, async (server) => {
       const plain = await request(server).get(customerPath("4"));
-      expect([plain.status, plain.body.businesses[0].sameNumberWorkspaceIds, "sameNumberCustomers" in plain.body.businesses[0]]).toEqual([200, ["9"], false]);
+      expect([plain.status, plain.body.businesses[0].sameNumberWorkspaceIds, "sameNumberCustomers" in plain.body.businesses[0]]).toEqual([200, ["9", "12"], false]);
       const asked = await request(server).get(`${customerPath("4")}?include=same-number-customers`);
       expect(asked.body.businesses[0].sameNumberCustomers).toEqual([
-        { workspaceId: "9", name: { kind: "business", label: "해들푸드", otherBusinessCount: 2 } },
+        { workspaceId: "9", operatorName: null },
+        { workspaceId: "12", operatorName: "홍길동" },
       ]);
       expect((await request(server).get(`${customerPath("4")}?include=phone`)).status).toBe(400);
     });

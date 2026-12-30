@@ -24,9 +24,6 @@ import type { PassFormCommand } from '@/app/(admin)/admin/customers/[workspaceId
 import { BandCell, BandValue, ON_BAND } from './band-cell';
 import { ExtendPopover } from './extend-popover';
 
-/** 이 날수부터는 연장을 챙길 때라 남은 날을 갈색으로 둔다. 목록의 `만료 7일 전`과 같은 기준이다. */
-const SOON_DAYS = 7;
-
 export function ExpiryCell({
   target,
   endsAt,
@@ -48,7 +45,6 @@ export function ExpiryCell({
     { quiet: true }
   );
   const action = extendActionOf(target, today);
-  const daysLeft = daysLeftOf(endsAt, today);
   const expired = target.pass.state === 'expired';
   const primary = expired && action?.kind === 'extend';
   return (
@@ -83,13 +79,14 @@ export function ExpiryCell({
       }
     >
       <BandValue>{expiryText(endsAt, today)}</BandValue>
+      {/* 연장을 챙길 때인지는 목록의 `만료 7일 전`처럼 서버의 상태가 정한다. */}
       <span
         className={cn(
           'tabular-nums',
-          daysLeft >= 0 && daysLeft <= SOON_DAYS && 'font-semibold text-caution'
+          target.pass.state === 'ending' && 'font-semibold text-caution'
         )}
       >
-        {expiryNoteText(daysLeft)}
+        {expiryNoteText(daysLeftOf(endsAt, today))}
       </span>
     </BandCell>
   );

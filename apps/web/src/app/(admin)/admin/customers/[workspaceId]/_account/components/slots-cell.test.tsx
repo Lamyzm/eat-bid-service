@@ -81,7 +81,7 @@ describe('사업장 칸 수 창', () => {
     const screen = renderCell(null);
     await user.click(screen.getByRole('button', { name: '칸 수 정하기' }));
 
-    expect(screen.getByText('등록 3곳 · 빈 칸 0')).toBeTruthy();
+    expect(screen.getByText('등록 3곳 · 빈 칸 없음')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(sent).toEqual([3]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -107,9 +107,7 @@ describe('사업장 칸 수 창', () => {
     await user.click(screen.getByRole('button', { name: '사업장 칸 늘리기' }));
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe('칸 수를 저장하지 못했어요')
-    );
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('저장하지 못했어요'));
     expect(screen.getByText('등록 3곳 · 빈 칸 1')).toBeTruthy();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
   });

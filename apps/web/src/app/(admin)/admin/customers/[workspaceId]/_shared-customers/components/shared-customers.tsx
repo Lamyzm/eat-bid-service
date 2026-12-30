@@ -20,6 +20,7 @@ import {
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import { buildCustomerRoute } from '@/routing/admin';
+import { formatCount } from '@/shared/lib/number-format';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -35,7 +36,7 @@ const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const FIRST_ROWS = 4;
 const ROW =
-  'grid h-8 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.25rem_3rem] items-center gap-2.5 @min-[60rem]:grid-cols-[10rem_minmax(0,1fr)_3.25rem_3rem]';
+  'grid min-h-8 grid-cols-[minmax(0,1fr)_3.5rem_3.25rem_3rem] items-center gap-2.5 @min-[60rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_3.25rem_3rem]';
 const LINK = 'font-semibold text-ink-1 hover:underline';
 
 interface SharedCustomersProps {
@@ -60,7 +61,7 @@ export function SharedCustomers(props: SharedCustomersProps) {
           {shared.kind === 'ready' ? windowText(shared.window) : null}
           {counted === null || counted.basis === null
             ? null
-            : ` · ${basisNoun(counted.basis)} ${counted.attemptCount}건`}
+            : ` · ${basisNoun(counted.basis)} ${formatCount(counted.attemptCount)}`}
         </span>
       </div>
       {/* 늦게 오는 줄이 아래 단추를 밀지 않고, 다른 사업장을 골라도 단추가 제자리에 있게 네 줄과 그 아래 두 줄의 자리를 늘 둔다. */}
@@ -131,7 +132,11 @@ function Counterparts({
           const row = counterpartRowOf(counterpart);
           return (
             <li key={counterpart.registeredBusinessId} className={ROW}>
-              <Link href={buildCustomerRoute(row.workspaceId)} className={`truncate ${LINK}`}>
+              {/* 상호는 앞말이 같은 곳이 많다. 두 줄까지 보여 뒷말로 구별되게 한다. */}
+              <Link
+                href={buildCustomerRoute(row.workspaceId)}
+                className={`line-clamp-2 leading-snug break-keep ${LINK}`}
+              >
                 {row.name}
               </Link>
               <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>

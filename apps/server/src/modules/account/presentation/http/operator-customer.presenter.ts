@@ -49,7 +49,7 @@ function listBusiness(business: OperatorCustomerListBusinessView): OperatorCusto
     businessNumber: business.businessNumber,
     registeredAt: instantText(business.registeredAt),
     label: business.supplier.kind === "linked" ? business.supplier.label : null,
-    sameNumberCustomers: business.sameNumberCustomers.map((other) => ({ workspaceId: bigintText(other.workspaceId), name: other.name })),
+    sameNumberCustomers: business.sameNumberCustomers.map((other) => ({ workspaceId: bigintText(other.workspaceId), operatorName: other.operatorName })),
     status: business.status,
   };
 }

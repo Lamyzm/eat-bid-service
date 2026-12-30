@@ -4,7 +4,7 @@
  */
 import type { OperatorCustomerBusiness } from '@/api/operator';
 import { UNCOUNTABLE_TARGET_TEXT } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
-import type { BusinessAreasState } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-business-areas';
+import type { BusinessAreasState } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/utils/present-area';
 import {
   areaSummary,
   sourceTag
@@ -19,8 +19,6 @@ export type RowCell =
   | {
       readonly kind: 'ready';
       readonly text: string;
-      /** 글이 잘려도 남겨야 하는 뒷말(`외 3곳`)이다. */
-      readonly more: string | null;
       readonly note: string | null;
       readonly caution: boolean;
     };
@@ -36,13 +34,13 @@ export function areaCellOf(read: BusinessAreasState, registeredBusinessId: strin
   const source = sourceTag(area.source).text;
   const [first] = head;
   if (first === undefined) {
-    return { kind: 'ready', text: source, more: null, note: null, caution: true };
+    return { kind: 'ready', text: source, note: null, caution: true };
   }
   return {
     kind: 'ready',
     text: first,
-    more: rest.length === 0 ? null : `외 ${rest.length}곳`,
-    note: source,
+    // 좁은 칸에서 이름이 먼저 다 보이게 남은 곳 수는 아랫줄에 쓴다.
+    note: rest.length === 0 ? source : `외 ${rest.length}곳 · ${source}`,
     caution: false
   };
 }
@@ -54,13 +52,12 @@ export function sharedCellOf(shared: SharedBusinessState): RowCell {
   if (basis === null) return { kind: 'empty', reason: UNCOUNTABLE_TARGET_TEXT };
   const [first] = counterparts;
   if (first === undefined) {
-    return { kind: 'ready', text: '없음', more: null, note: null, caution: false };
+    return { kind: 'ready', text: '없음', note: null, caution: false };
   }
   const { name, ownPercent } = counterpartRowOf(first);
   return {
     kind: 'ready',
     text: `${counterpartCount}곳`,
-    more: null,
     note: `${name} ${ownPercent}`,
     caution: false
   };

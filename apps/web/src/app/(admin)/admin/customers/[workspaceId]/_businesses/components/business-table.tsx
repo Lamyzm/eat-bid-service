@@ -210,12 +210,11 @@ function CellText({ cell }: { readonly cell: RowCell }) {
         <span className='grid min-w-0 tabular-nums'>
           <b
             className={cn(
-              'flex min-w-0 gap-1 text-control font-bold',
+              'truncate text-control font-bold',
               cell.caution ? 'text-caution' : 'text-ink-1'
             )}
           >
-            <span className='truncate'>{cell.text}</span>
-            {cell.more === null ? null : <span className='shrink-0'>{cell.more}</span>}
+            {cell.text}
           </b>
           {cell.note === null ? null : (
             <span className='truncate text-table text-ink-3'>{cell.note}</span>

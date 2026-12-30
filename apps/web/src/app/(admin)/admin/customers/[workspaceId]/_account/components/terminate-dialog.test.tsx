@@ -141,7 +141,7 @@ describe('계정 끄기 창', () => {
 
     await user.click(screen.getByRole('radio', { name: '날짜 고르기' }));
     await user.click(screen.getByRole('button', { name: /20일/u }));
-    expect(screen.getByText('12-21부터 값을 받는 사업장')).toBeTruthy();
+    expect(screen.getByText('값을 받는 사업장 · 12-21부터')).toBeTruthy();
   });
 
   test('등록한 사업장이 없으면 값을 받는 사업장 줄을 두지 않는다', async () => {

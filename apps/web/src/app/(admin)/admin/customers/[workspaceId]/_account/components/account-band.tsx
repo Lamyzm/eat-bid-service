@@ -49,6 +49,7 @@ export function AccountBand({
     >
       <BandCell
         label='계정'
+        oneAction
         actions={
           account.running ? (
             <TerminateDialog

@@ -21,9 +21,10 @@ describe('사업장 칸 글', () => {
   });
 
   test('고르는 칸 수가 등록 수보다 작으면 초과를, 크거나 같으면 빈 칸을 말한다', () => {
-    expect(slotUseText(2, 3)).toBe('등록 3곳 · 1곳 초과');
-    expect(slotUseText(3, 3)).toBe('등록 3곳 · 빈 칸 0');
-    expect(slotUseText(5, 3)).toBe('등록 3곳 · 빈 칸 2');
+    expect(slotUseText({ slots: 2, used: 3 })).toBe('등록 3곳 · 1곳 초과');
+    expect(slotUseText({ slots: 3, used: 3 })).toBe('등록 3곳 · 빈 칸 없음');
+    expect(slotUseText({ slots: 5, used: 3 })).toBe('등록 3곳 · 빈 칸 2');
+    expect(slotUseText({ slots: null, used: 3 })).toBe('등록 3곳');
   });
 
   test('읽어 주는 글은 빗금 없이 두 수를 따로 말한다', () => {

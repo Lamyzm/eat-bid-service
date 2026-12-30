@@ -83,7 +83,7 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
     case 'pass-ended':
       return '그사이 만료됐어요';
     case 'not-latest':
-      return '마지막 기간부터 취소할 수 있어요';
+      return '나중 기간을 먼저 취소해 주세요';
     case 'cancel-deadline-passed':
       return '취소 기한이 지났어요';
     case 'not-cancelable':

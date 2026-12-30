@@ -44,7 +44,10 @@ export function CustomerCard({
           ))}
         </Row>
         <Row label='입금자'>{payerName ?? '없음'}</Row>
-        <Row label='가입'>{momentText(customer.createdAt, today)}</Row>
+        {/* 켜기 전에는 같은 시각을 이 화면의 머리가 `신청`으로 부른다. */}
+        <Row label={customer.pass.state === 'none' ? '신청' : '가입'}>
+          {momentText(customer.createdAt, today)}
+        </Row>
         <ContactSummary workspaceId={customer.workspaceId} />
       </dl>
     </section>

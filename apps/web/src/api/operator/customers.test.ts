@@ -61,6 +61,53 @@ function recorder(answer: unknown) {
   return { inputs, request };
 }
 
+/** 새 물음이나 새 경로를 모르는 옛 서버다. `rejects`에 든 요청만 그 상태로 거절한다. */
+function oldServer(rejects: (input: { operation: unknown; query?: unknown }) => number | null) {
+  const inputs: { operation: unknown; query?: unknown }[] = [];
+  const request = Object.assign(
+    async (input: { operation: unknown; query?: unknown }) => {
+      inputs.push(input);
+      const status = rejects(input);
+      if (status !== null) throw Object.assign(new Error('거절'), { status });
+      return { businesses: [{}, {}], asOf: '2026-12-30T01:00:00Z' };
+    },
+    { isProblem: (error: unknown) => error instanceof Error && 'status' in error }
+  ) as unknown as ContractRequest;
+  return { inputs, request };
+}
+
+describe('배포가 겹치는 동안의 옛 서버', () => {
+  test('목록이 칸 수 물음을 거절하면 그 물음을 빼고 한 번 더 읽는다', async () => {
+    const { inputs, request } = oldServer(({ query }) =>
+      (query as { include?: string }).include === undefined ? null : 400
+    );
+    const read = await listOperatorCustomersWith(request, { state: 'ending' });
+    expect(read.kind).toBe('customers');
+    expect(inputs.map((input) => input.query)).toEqual([
+      expect.objectContaining({ state: 'ending', include: 'business-slots' }),
+      expect.not.objectContaining({ include: 'business-slots' })
+    ]);
+  });
+
+  test('칸 수 경로만 없으면 칸 수를 정하지 않은 고객으로 그린다', async () => {
+    const slotsOperation = operatorBusinessSlotsV1Operations.getOperatorBusinessSlots;
+    const { request } = oldServer(({ operation }) => (operation === slotsOperation ? 404 : null));
+    const read = await getOperatorCustomerWith(request, { workspaceId: '12' });
+    expect(read.kind === 'customer' ? read.slots : read.kind).toEqual({
+      workspaceId: '12',
+      slots: null,
+      activeBusinessCount: 2,
+      changes: [],
+      asOf: '2026-12-30T01:00:00Z'
+    });
+  });
+
+  test('고객 요약이 404면 칸 수와 상관없이 없는 고객이다', async () => {
+    const { request } = oldServer(() => 404);
+    expect((await getOperatorCustomerWith(request, { workspaceId: '12' })).kind).toBe('not-found');
+  });
+});
+
 describe('운영자 고객의 사업장 칸 수', () => {
   test('목록은 칸 수와 칸에 든 사업장을 늘 함께 물어본다', async () => {
     const { inputs, request } = recorder({});

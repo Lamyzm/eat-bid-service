@@ -35,10 +35,17 @@ export function overText(over: number): string {
   return `${over}곳 초과`;
 }
 
-/** 칸 수를 고르는 동안 등록한 사업장과 견준 글이다(`등록 3곳 · 1곳 초과`·`등록 3곳 · 빈 칸 2`). */
-export function slotUseText(slots: number, used: number): string {
-  const over = overCountOf({ slots, used });
-  return `등록 ${used}곳 · ${over > 0 ? overText(over) : `빈 칸 ${slots - used}`}`;
+/** 칸 수를 정하는 폼의 첫 값이다. 정한 적이 없으면 등록한 사업장 수에서 시작하고, 한 곳도 없으면 1이다. */
+export function initialSlotsOf({ slots, used }: SlotUse): number {
+  return slots ?? Math.max(1, used);
+}
+
+/** 칸 수를 고르는 동안 등록한 사업장과 견준 글이다(`등록 3곳 · 1곳 초과`·`등록 3곳 · 빈 칸 2`). 칸을 비운 동안은 등록한 수만 말한다. */
+export function slotUseText({ slots, used }: SlotUse): string {
+  const registered = `등록 ${used}곳`;
+  if (slots === null) return registered;
+  if (used > slots) return `${registered} · ${overText(used - slots)}`;
+  return `${registered} · ${used === slots ? '빈 칸 없음' : `빈 칸 ${slots - used}`}`;
 }
 
 /** 칸 수를 바꾼 기록 한 줄이다. 처음 정한 줄에는 앞의 수가 없다. */
@@ -48,7 +55,7 @@ export function slotChangeText(change: {
 }): string {
   return change.previousSlots === null
     ? `${change.slots}칸으로 정함`
-    : `${change.previousSlots} → ${change.slots}`;
+    : `${change.previousSlots}칸 → ${change.slots}칸`;
 }
 
 /** 막대를 보지 않는 사람이 듣는 글이다. `6/5`는 `5분의 6`처럼 읽혀 뜻이 사라진다. */

@@ -1,18 +1,18 @@
 /**
- * @module 책임: 고른 고객을 같은 기간·사유로 한 번에 연장하는 줄을 도구 줄 자리에 그린다(admin-area §7.2). 지난번 기간이 다른 곳을 누르기 전에
- * 이름으로 보이고, 보낸 뒤에는 같은 자리에 몇 곳을 연장했는지 남긴다. 기간·사유와 보내기는 폼 틀이 갖는다(#884).
+ * @module 책임: 고른 고객을 같은 기간·사유로 한 번에 연장하는 줄을 그린다(admin-area §7.2). 지난번 기간이 다른 곳을 누르기 전에 이름으로 보인다.
+ * 기간과 사유는 폼 틀이 갖는다(#884).
  */
 'use client';
 
-import type { Temporal } from '@eatbid/domain';
+import { useEffect, useRef } from 'react';
 
 import type { AccountPassGrantReason, OperatorCustomerSummary } from '@/api/operator';
 import { GRANT_REASON_TEXT } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { Button } from '@/shared/ui/button';
 
 import { useBulkExtendForm } from '../hooks/use-bulk-extend-form';
+import type { BulkTerm } from '../hooks/use-bulk-extension';
 import { differingPeriodText } from '../utils/last-period';
-import { BulkResult } from './bulk-result';
 import { OptionSelect } from './option-select';
 
 const MONTH_OPTIONS = [1, 3, 6, 12].map((months) => ({
@@ -24,45 +24,54 @@ const REASON_OPTIONS = (Object.keys(GRANT_REASON_TEXT) as AccountPassGrantReason
 );
 
 interface BulkBarProps {
-  readonly selected: readonly OperatorCustomerSummary[];
+  readonly customers: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
-  readonly today: Temporal.PlainDate;
-  /** 저장된 바로 뒤, 목록을 다시 읽기 전에 부른다. */
-  readonly onExtended: (workspaceIds: readonly string[]) => void;
-  readonly onClose: () => void;
+  readonly pending: boolean;
+  /** 보내지 못했다. 이 줄이 그대로 남아 다시 보낸다. */
+  readonly failed: boolean;
+  readonly takeFocus: boolean;
+  readonly onSend: (term: BulkTerm) => void;
+  readonly onCancel: () => void;
 }
 
-export function BulkBar({ selected, nameOf, today, onExtended, onClose }: BulkBarProps) {
-  const { form, bulk, sent } = useBulkExtendForm({ selected, onExtended });
-
-  if (bulk.data !== undefined) {
-    return (
-      <BulkResult
-        result={bulk.data}
-        customers={sent}
-        nameOf={nameOf}
-        today={today}
-        onClose={onClose}
-      />
-    );
-  }
+export function BulkBar({
+  customers,
+  nameOf,
+  pending,
+  failed,
+  takeFocus,
+  onSend,
+  onCancel
+}: BulkBarProps) {
+  const form = useBulkExtendForm(onSend);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (takeFocus) bar.current?.focus();
+  }, [takeFocus]);
 
   return (
     <div
+      ref={bar}
+      tabIndex={-1}
       role='region'
       aria-label='일괄 연장'
       data-slot='bulk-bar'
-      className='flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-2'
+      className='flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-2 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring'
     >
       <form.AppForm>
         {/* 폼은 자리를 차지하지 않는다(contents) — 도구 줄의 한 줄 배치와 간격이 칸마다 그대로 걸린다. */}
-        <form.FormFrame blocked={bulk.isPending} className='contents'>
-          <span className='text-control font-bold'>{selected.length}곳 선택</span>
+        <form.FormFrame blocked={pending} className='contents'>
+          <span className='text-control font-bold'>{customers.length}곳 선택</span>
           <form.Subscribe selector={(state) => state.values.months}>
             {(months) => (
               // 기간을 잘못 일괄 연장하지 않게 하는 유일한 안내다. 두 줄까지 줄 높이 안에서 보이고, 더 길면 아래로 늘어난다.
               <p className='min-w-48 flex-1 text-table leading-snug break-keep text-ink-2'>
-                {differingPeriodText(selected, Number(months), nameOf)}
+                {failed ? (
+                  <span role='alert' className='me-2 font-semibold text-danger'>
+                    연장하지 못했어요
+                  </span>
+                ) : null}
+                {differingPeriodText(customers, Number(months), nameOf)}
               </p>
             )}
           </form.Subscribe>
@@ -93,16 +102,19 @@ export function BulkBar({ selected, nameOf, today, onExtended, onClose }: BulkBa
           </form.AppField>
           <form.Subscribe selector={(state) => state.values.reason}>
             {(reason) => (
-              <form.SubmitButton
-                className='h-11'
-                loading={bulk.isPending}
-                disabled={reason === null}
-              >
-                연장<span className='sr-only'> 선택한 {selected.length}곳</span>
+              <form.SubmitButton className='h-11' loading={pending} disabled={reason === null}>
+                {failed ? '다시 시도' : '연장'}
+                <span className='sr-only'> 선택한 {customers.length}곳</span>
               </form.SubmitButton>
             )}
           </form.Subscribe>
-          <Button type='button' variant='outline' className='h-11' onClick={onClose}>
+          <Button
+            type='button'
+            variant='outline'
+            className='h-11'
+            disabled={pending}
+            onClick={onCancel}
+          >
             취소
           </Button>
         </form.FormFrame>

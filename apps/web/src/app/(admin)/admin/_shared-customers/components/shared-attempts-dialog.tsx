@@ -10,6 +10,7 @@ import { useState } from 'react';
 
 import type { OperatorSharedAttempt } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import {
   AppDialog,
@@ -172,7 +173,7 @@ export function SharedAttemptsDialog({
         <AppDialogDescription className='text-label text-ink-3 tabular-nums'>
           {[
             ...(read.kind === 'ready'
-              ? [windowText(read.list.window), `${read.list.total}건`]
+              ? [windowText(read.list.window), formatCount(read.list.total)]
               : []),
             ...(byArea ? [BY_AREA_TEXT] : []),
             '최근 개찰일 순'
@@ -186,7 +187,7 @@ export function SharedAttemptsDialog({
         </div>
         {read.kind === 'ready' && read.list.total > read.list.attempts.length ? (
           <p className='text-label text-ink-3 tabular-nums'>
-            {read.list.total}건 중 최근 {read.list.attempts.length}건
+            {formatCount(read.list.total)} 중 최근 {formatCount(read.list.attempts.length)}
           </p>
         ) : null}
       </AppDialogBody>

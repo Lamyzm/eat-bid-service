@@ -8,7 +8,8 @@ import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
 import type { OperatorAccountPass, OperatorCustomerSummary } from '@/api/operator';
-import { ExtendButton, TwoLines } from '@/app/(admin)/admin/customers/_components/extend-button';
+import { ExtendButton } from '@/app/(admin)/admin/customers/_components/extend-button';
+import { TwoLines } from '@/app/(admin)/admin/customers/_components/two-lines';
 import { extendActionOf } from '@/app/(admin)/admin/customers/_utils/extension-plan';
 import { GRANT_REASON_TEXT } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { buildCustomerRoute } from '@/routing/admin';
@@ -35,11 +36,12 @@ export function ExtendCell({ customer, ...shared }: ExtendCellProps) {
   );
 }
 
-/** 켤 계정이거나, 지난번이 `직접`·시범·무료라 기간과 사유를 골라야 하는 고객이다. */
+/** 켤 계정이거나, 지난번이 날짜 지정·시범·무료라 기간과 사유를 골라야 하는 고객이다. */
 function CustomerLink({ customer, name }: Pick<ExtendCellProps, 'customer' | 'name'>) {
   const off = customer.pass.state === 'none';
   const last = customer.pass.lastPass;
-  const lastText = last === null || last.months === null ? '직접' : GRANT_REASON_TEXT[last.reason];
+  const lastText =
+    last === null || last.months === null ? '날짜 지정' : GRANT_REASON_TEXT[last.reason];
   return (
     <Link
       href={buildCustomerRoute(customer.workspaceId)}

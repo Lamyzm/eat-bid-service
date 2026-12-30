@@ -14,7 +14,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
 import { useBusinessAreas } from '../hooks/use-business-areas';
-import { areaSummary, sourceTag, type SidoIndex } from '../utils/present-area';
+import { areaLine, areaSummary, sourceTag, type SidoIndex } from '../utils/present-area';
 import { AreaDialog } from './area-dialog';
 
 const READ_FAILED = customerStateCopy('cell.read-failed', { subject: '넣을 지역' }).title;
@@ -63,7 +63,7 @@ function AreaFrame({
     <section
       id='business-areas'
       aria-label='넣을 지역'
-      className='grid min-h-26 scroll-mt-20 content-start gap-1.5'
+      className='grid min-h-30 scroll-mt-20 content-start gap-1.5'
     >
       <div className='flex min-h-7 items-center justify-between gap-3'>
         <h4 className='text-label font-semibold text-ink-2'>넣을 지역</h4>
@@ -89,12 +89,12 @@ function ReadyLine({
   return (
     <AreaFrame tag={<ToneTag tone={tag.tone}>{tag.text}</ToneTag>}>
       {head.length === 0 ? null : (
-        <p className='text-body font-semibold break-keep'>{head.join(' · ')}</p>
+        <p className='text-body font-semibold break-keep'>{areaLine(head)}</p>
       )}
       {rest.length === 0 ? null : (
         // 지난 투찰 지역은 수십 개일 수 있다. 접어 두되 키보드로도 펼친다(title은 마우스로만 닿는다).
         <Fold label={`외 ${rest.length}곳`}>
-          <p className='text-pretty text-ink-2'>{rest.join(' · ')}</p>
+          <p className='text-pretty text-ink-2'>{areaLine(rest)}</p>
         </Fold>
       )}
       {area.source === 'past-bids' ? null : (

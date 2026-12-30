@@ -7,21 +7,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import { operatorQueries, type OperatorBusinessArea } from '@/api/operator';
+import { operatorQueries } from '@/api/operator';
 
-import type { SidoIndex } from '../utils/present-area';
+import type { BusinessAreasState, SidoIndex } from '../utils/present-area';
 import { useAreaCatalog } from './use-area-catalog';
-
-export type BusinessAreasState =
-  | { readonly kind: 'reading' }
-  | { readonly kind: 'failed'; readonly retry: () => void }
-  | {
-      readonly kind: 'ready';
-      /** 등록한 사업장 번호로 찾는다. 지역을 읽은 뒤 등록한 사업장은 없다. */
-      readonly areas: ReadonlyMap<string, OperatorBusinessArea>;
-      readonly index: SidoIndex;
-      readonly retry: () => void;
-    };
 
 const NO_SIDO: SidoIndex = new Map();
 
@@ -29,8 +18,9 @@ export function useBusinessAreas(workspaceId: string): BusinessAreasState {
   const read = useQuery(operatorQueries.customerBusinessAreas(workspaceId));
   const catalog = useAreaCatalog(true);
   const retry = () => void read.refetch();
-  if (read.isError) return { kind: 'failed', retry };
-  if (read.data === undefined) return { kind: 'reading' };
+  // 다시 읽다 실패해도 읽어 둔 지역은 그대로 보인다. 지우면 방금 저장한 지역까지 실패로 바뀐다.
+  if (read.data === undefined)
+    return read.isError ? { kind: 'failed', retry } : { kind: 'reading' };
   return {
     kind: 'ready',
     areas: new Map(read.data.businesses.map((area) => [area.registeredBusinessId, area])),

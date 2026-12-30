@@ -115,10 +115,10 @@ export const operatorBusinessStatusSchema = z.enum([
 /** 사업장 하나에 싣는 같은 번호 고객의 상한이다. 서버가 이 수에서 자른다 — 자르지 않으면 번호 하나 때문에 목록 한 쪽이 응답 검증에서 통째로 실패한다. */
 export const maxSameNumberCustomers = 50;
 
-/** 같은 번호가 살아 있게 등록된 다른 고객이다. 이름은 그 고객의 화면과 같은 재료다. */
+/** 같은 번호가 살아 있게 등록된 다른 고객이다. 운영자가 붙인 이름이 없으면 null이고, 화면은 상호로 대신하지 않고 고객 번호로 부른다. */
 export const operatorSameNumberCustomerSchema = z.strictObject({
   workspaceId: positiveBigintTextSchema,
-  name: operatorCustomerNameSchema,
+  operatorName: z.string().min(1).max(maxOperatorCustomerNameLength).nullable(),
 }).meta({ id: "OperatorSameNumberCustomer" });
 
 export const operatorCustomerBusinessSchema = z.strictObject({

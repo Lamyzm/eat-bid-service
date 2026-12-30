@@ -1,80 +1,68 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { Temporal } from '@eatbid/domain';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { bulkExtendAccountPasses, OperatorCustomerSummary } from '@/api/operator';
+import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
 
-type BulkExtendAccountPassCommand = Parameters<typeof bulkExtendAccountPasses>[0];
-
-/** 서버 왕복은 여기서 증명하지 않는다. 이 줄이 고른 기간·사유를 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓰는지만 본다. */
-const real = await import('@/api/operator');
-let sent: BulkExtendAccountPassCommand[] = [];
-mock.module('@/api/operator', () => ({
-  ...real,
-  bulkExtendAccountPasses: async (command: BulkExtendAccountPassCommand) => {
-    sent.push(command);
-    throw new Error('보내지 못함');
-  }
-}));
-const navigation = await import('next/navigation');
-mock.module('next/navigation', () => ({
-  ...navigation,
-  useRouter: () => ({ refresh: () => {} })
-}));
-
-const { BulkBar } = await import('./bulk-bar');
+import type { BulkTerm } from '../hooks/use-bulk-extension';
+import { BulkBar } from './bulk-bar';
 
 afterEach(cleanup);
-beforeEach(() => {
-  sent = [];
-});
 
-const customer = {
-  workspaceId: '7',
-  pass: { lastPass: null }
-} as unknown as OperatorCustomerSummary;
-
-function show() {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <BulkBar
-        selected={[customer]}
-        nameOf={() => '해들푸드'}
-        today={Temporal.PlainDate.from('2026-12-12')}
-        onExtended={() => {}}
-        onClose={() => {}}
-      />
-    </QueryClientProvider>
+/** 보내기와 결과는 화면 시험이 본다. 여기서는 이 줄이 무엇을 언제 보내게 하는지만 본다. */
+function show(
+  change: {
+    readonly pending?: boolean;
+    readonly failed?: boolean;
+    readonly takeFocus?: boolean;
+  } = {}
+) {
+  const sent: BulkTerm[] = [];
+  const screen = render(
+    <BulkBar
+      customers={[customerRow()]}
+      nameOf={() => '해들푸드'}
+      pending={change.pending ?? false}
+      failed={change.failed ?? false}
+      takeFocus={change.takeFocus ?? false}
+      onSend={(term) => sent.push(term)}
+      onCancel={() => {}}
+    />
   );
+  return { sent, screen };
 }
 
 describe('일괄 연장 줄', () => {
   test('사유를 고르기 전에는 연장 단추가 꺼져 있고, 연장 단추는 폼을 보내는 단추다', () => {
-    const screen = show();
+    const { screen } = show();
     const submit = screen.getByRole('button', { name: '연장 선택한 1곳' });
     expect(submit.getAttribute('type')).toBe('submit');
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: '취소' }).getAttribute('type')).toBe('button');
   });
 
-  test('고른 기간·사유로 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓴다', async () => {
+  test('고른 기간과 사유를 보낸다', async () => {
     const user = userEvent.setup();
-    const screen = show();
-
+    const { sent, screen } = show();
     await user.click(screen.getByRole('combobox', { name: '사유' }));
     await user.click(await screen.findByRole('option', { name: '입금' }));
-    const submit = screen.getByRole('button', { name: '연장 선택한 1곳' });
-    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole('button', { name: '연장 선택한 1곳' }));
+    await waitFor(() => expect(sent).toEqual([{ months: 3, reason: 'payment' }]));
+  });
 
-    await user.click(submit);
-    await waitFor(() => expect(sent.length).toBe(1));
-    expect(sent[0]).toMatchObject({ workspaceIds: ['7'], months: 3, reason: 'payment' });
+  test('보내는 동안은 취소할 수 없다', () => {
+    const { screen } = show({ pending: true });
+    expect((screen.getByRole('button', { name: '취소' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 
-    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
-    await user.click(submit);
-    await waitFor(() => expect(sent.length).toBe(2));
-    expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
+  test('보내지 못했으면 줄 안에서 알리고 단추가 다시 시도로 바뀐다', () => {
+    const { screen } = show({ failed: true });
+    expect(screen.getByRole('alert').textContent).toBe('연장하지 못했어요');
+    expect(screen.getByRole('button', { name: '다시 시도 선택한 1곳' })).toBeTruthy();
+  });
+
+  test('결과를 닫고 돌아온 줄은 초점을 이어받는다', () => {
+    const { screen } = show({ takeFocus: true });
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '일괄 연장' }));
   });
 });

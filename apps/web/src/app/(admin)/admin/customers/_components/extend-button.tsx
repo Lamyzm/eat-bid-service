@@ -22,27 +22,7 @@ import {
   type ExtensionPlan
 } from '../_utils/extension-plan';
 import { GRANT_REASON_TEXT, rejectedTextOf } from '../_utils/present-customer';
-
-/** 첫 줄은 할 일, 둘째 줄은 누르면 될 결과나 지난번 사유다. */
-export function TwoLines({
-  first,
-  second,
-  onBrand = false
-}: {
-  readonly first: string;
-  readonly second: string;
-  /** 파란 단추 위에서는 둘째 줄도 단추 글 색을 따른다. */
-  readonly onBrand?: boolean;
-}) {
-  return (
-    <span className='grid justify-items-center leading-tight'>
-      <span>{first}</span>
-      <span className={cn('text-table font-medium tabular-nums', !onBrand && 'text-ink-2')}>
-        {second}
-      </span>
-    </span>
-  );
-}
+import { TwoLines } from './two-lines';
 
 interface ExtendButtonProps {
   readonly target: ExtendTarget;
@@ -58,7 +38,7 @@ interface ExtendButtonProps {
   /** 연장이 저장된 바로 뒤, 화면을 다시 읽기 전에 부른다. 목록은 이때 이 줄의 자리를 지킨다. */
   readonly onExtended?: (accountPass: OperatorAccountPass) => void;
   /** 취소한 뒤 이 단추가 사라지면(지난번 기간을 이을 수 없는 계정) 초점을 보낼 제목의 id다. */
-  readonly fallbackFocusId?: string;
+  readonly fallbackFocusId: string;
 }
 
 /** 연장과 취소가 한 단추다. 연장한 뒤에도 같은 단추가 남아 초점이 화면 밖으로 떨어지지 않는다. */

@@ -21,7 +21,11 @@ import {
 import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { overCountOf, slotUseText } from '@/app/(admin)/admin/customers/_utils/present-slots';
+import {
+  initialSlotsOf,
+  overCountOf,
+  slotUseText
+} from '@/app/(admin)/admin/customers/_utils/present-slots';
 import { cn } from '@/shared/lib/cn';
 import { CountStepper } from '@/shared/ui/count-stepper';
 
@@ -47,7 +51,7 @@ export function EnableForm({ workspaceId, used, slots, headingId, asOf }: Enable
   });
   const form = usePassForm({
     lastMonths: null,
-    slots: slots ?? Math.max(1, used),
+    slots: initialSlotsOf({ slots, used }),
     onSubmit: (values) => {
       const next = enableCommandOf(values);
       if (next !== null) command.mutate(next);
@@ -102,7 +106,7 @@ function SlotsField({
   readonly used: number;
   readonly onChange: (value: number | null) => void;
 }) {
-  const over = value === null ? 0 : overCountOf({ slots: value, used });
+  const over = overCountOf({ slots: value, used });
   return (
     <div className='flex items-center justify-between gap-3'>
       <div className='grid gap-0.5'>
@@ -116,7 +120,7 @@ function SlotsField({
             over > 0 ? 'font-bold text-caution' : 'text-ink-1'
           )}
         >
-          {value === null ? `등록 ${used}곳` : slotUseText(value, used)}
+          {slotUseText({ slots: value, used })}
         </span>
       </div>
       <CountStepper

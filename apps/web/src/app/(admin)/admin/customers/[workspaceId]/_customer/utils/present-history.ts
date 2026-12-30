@@ -4,13 +4,14 @@
  */
 import { Temporal } from '@eatbid/domain';
 
-import type {
-  AccountPassEvent,
-  AccountPassGrantReason,
-  AccountPassTerminationReason,
-  OperatorAccountPass,
-  OperatorBusinessSlotChange,
-  OperatorCustomerChange
+import {
+  maxAccountPassMonths,
+  type AccountPassEvent,
+  type AccountPassGrantReason,
+  type AccountPassTerminationReason,
+  type OperatorAccountPass,
+  type OperatorBusinessSlotChange,
+  type OperatorCustomerChange
 } from '@/api/operator';
 import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
@@ -19,6 +20,7 @@ import {
   TERMINATION_REASON_TEXT,
   expiryText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { slotChangeText } from '@/app/(admin)/admin/customers/_utils/present-slots';
 
 import {
   changeActorText,
@@ -96,7 +98,6 @@ function passEntry(
   today: Temporal.PlainDate
 ): HistoryEntry {
   const next = event.nextEndsAt === null ? null : expiryText(event.nextEndsAt, today);
-  const canceled = event.kind === 'canceled';
   return {
     key: `pass-${event.kind}-${event.accountPassId}-${event.occurredAt}`,
     at: momentText(event.occurredAt, today),
@@ -108,11 +109,11 @@ function passEntry(
     ]),
     detail:
       joined([
-        next === null ? null : `만료일 ${next}${canceled ? '로 돌아감' : ''}`,
+        next === null ? null : `만료일 ${next}`,
         event.payerName === null ? null : `입금자 ${event.payerName}`,
         event.memo
       ]) || null,
-    actor: event.actorPrincipalId === null ? '옮기기' : '운영자',
+    actor: event.actorPrincipalId === null ? '자동' : '운영자',
     cancel: cancelOf(event, board)
   };
 }
@@ -147,7 +148,7 @@ function lengthText(event: AccountPassEvent, board: OperatorAccountPass): string
   if (pass === undefined || event.nextEndsAt === null) return null;
   const start = kstDateOfText(pass.startsAt);
   const end = kstDateOfText(event.nextEndsAt);
-  for (let months = 1; months <= 12; months += 1) {
+  for (let months = 1; months <= maxAccountPassMonths; months += 1) {
     if (start.add({ months }).equals(end)) return `${months}달`;
   }
   return null;
@@ -178,7 +179,7 @@ function cancelOf(event: AccountPassEvent, board: OperatorAccountPass): HistoryE
   return {
     accountPassId: pass.accountPassId,
     // 오늘 켠 기간은 그날 자정까지, 뒤에 이은 기간은 시작할 때까지 취소할 수 있다(admin-area §7.1).
-    deadline: pass.cancelableUntil === pass.startsAt ? '시작 전까지' : '오늘 안'
+    deadline: pass.cancelableUntil === pass.startsAt ? '시작 전까지' : '오늘까지'
   };
 }
 
@@ -186,10 +187,7 @@ function slotEntry(change: OperatorBusinessSlotChange, today: Temporal.PlainDate
   return {
     key: `slots-${change.changedAt}`,
     at: momentText(change.changedAt, today),
-    title:
-      change.previousSlots === null
-        ? `사업장 ${change.slots}칸으로 정함`
-        : `사업장 칸 ${change.previousSlots} → ${change.slots}`,
+    title: `사업장 ${slotChangeText(change)}`,
     detail: null,
     actor: '운영자',
     cancel: null

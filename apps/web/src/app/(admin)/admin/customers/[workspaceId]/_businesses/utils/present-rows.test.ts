@@ -28,6 +28,42 @@ describe('처음 펼친 사업장', () => {
   });
 });
 
+describe('넣을 지역 칸', () => {
+  const area = (labels: readonly string[], source: string) =>
+    areaCellOf(
+      {
+        kind: 'ready',
+        index: new Map(),
+        areas: new Map([
+          [
+            '1',
+            {
+              source,
+              eligibilityAreas: labels.map((label, index) => ({
+                codeValueId: String(index),
+                code: label,
+                label
+              }))
+            }
+          ]
+        ])
+      } as unknown as Parameters<typeof areaCellOf>[0],
+      '1'
+    );
+
+  test('첫 지역을 크게 쓰고 남은 곳 수는 출처 앞에 둔다', () => {
+    expect(area(['경남/김해시', '경남/양산시', '부산/전체'], 'past-bids')).toMatchObject({
+      text: '경남/김해시',
+      note: '외 2곳 · 최근 12개월 투찰'
+    });
+    expect(area(['경남/김해시'], 'operator')).toMatchObject({ note: '운영자가 정함' });
+  });
+
+  test('정하지 않았으면 살펴볼 것으로 말한다', () => {
+    expect(area([], 'unset')).toMatchObject({ text: '정하지 않음', note: null, caution: true });
+  });
+});
+
 describe('함께 넣은 고객 칸', () => {
   const shared = (over: object) =>
     sharedCellOf({

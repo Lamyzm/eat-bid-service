@@ -36,7 +36,7 @@ describe('이용권과 칸 이력', () => {
       ]
     });
     expect(entries.map(({ title, actor }) => [title, actor])).toEqual([
-      ['사업장 칸 5 → 6', '운영자'],
+      ['사업장 5칸 → 6칸', '운영자'],
       ['연장 · 3달 · 입금', '운영자'],
       ['사업장 등록', '고객']
     ]);
@@ -80,10 +80,10 @@ describe('이용권과 칸 이력', () => {
       null;
     expect(cancelOf(null)).toBeNull();
     expect(cancelOf(pass!.startsAt)?.deadline).toBe('시작 전까지');
-    expect(cancelOf('2026-12-30T15:00:00Z')).toEqual({ accountPassId: '71', deadline: '오늘 안' });
+    expect(cancelOf('2026-12-30T15:00:00Z')).toEqual({ accountPassId: '71', deadline: '오늘까지' });
   });
 
-  test('같은 정정이라도 끈 기록은 끄는 사유로 읽고 취소를 두지 않는다', () => {
+  test('계정을 끈 기록은 끄는 사유로 읽고 취소를 두지 않는다', () => {
     const [entry] = entriesOf({
       board: accountPassAfter({
         kind: 'terminated',

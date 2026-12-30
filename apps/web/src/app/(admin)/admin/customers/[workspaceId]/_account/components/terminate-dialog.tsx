@@ -225,11 +225,11 @@ function LostValues({
 }) {
   const from =
     point.choice === 'on' && point.on !== null
-      ? `${dateText(point.on.add({ days: 1 }), today)}부터 `
+      ? ` · ${dateText(point.on.add({ days: 1 }), today)}부터`
       : '';
   return (
     <p className='mt-1 flex justify-between gap-3 text-body text-ink-2 tabular-nums'>
-      <span>{from}값을 받는 사업장</span>
+      <span>값을 받는 사업장{from}</span>
       <b className='text-ink-1'>
         <span aria-hidden>{count}곳 → 0곳</span>
         <span className='sr-only'>{count}곳에서 0곳으로</span>

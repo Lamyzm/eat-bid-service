@@ -23,7 +23,11 @@ const SHOWN_FROM = [
   'hidden @4xl/businesses:grid',
   'hidden @5xl/businesses:grid',
   'hidden @6xl/businesses:grid',
-  'hidden @7xl/businesses:grid'
+  'hidden @7xl/businesses:grid',
+  'hidden @min-[88rem]/businesses:grid',
+  'hidden @min-[97rem]/businesses:grid',
+  'hidden @min-[106rem]/businesses:grid',
+  'hidden @min-[115rem]/businesses:grid'
 ] as const;
 
 /** N곳이 보이는 단계에서만 나오는 `외 …곳`이다. */
@@ -35,7 +39,11 @@ const REST_AT = [
   'hidden @4xl/businesses:inline @5xl/businesses:hidden',
   'hidden @5xl/businesses:inline @6xl/businesses:hidden',
   'hidden @6xl/businesses:inline @7xl/businesses:hidden',
-  'hidden @7xl/businesses:inline'
+  'hidden @7xl/businesses:inline @min-[88rem]/businesses:hidden',
+  'hidden @min-[88rem]/businesses:inline @min-[97rem]/businesses:hidden',
+  'hidden @min-[97rem]/businesses:inline @min-[106rem]/businesses:hidden',
+  'hidden @min-[106rem]/businesses:inline @min-[115rem]/businesses:hidden',
+  'hidden @min-[115rem]/businesses:inline'
 ] as const;
 
 /** 단추 자체도 다 보이는 단계부터는 사라진다. */
@@ -47,7 +55,11 @@ const BUTTON_UNTIL = [
   '@4xl/businesses:hidden',
   '@5xl/businesses:hidden',
   '@6xl/businesses:hidden',
-  '@7xl/businesses:hidden'
+  '@7xl/businesses:hidden',
+  '@min-[88rem]/businesses:hidden',
+  '@min-[97rem]/businesses:hidden',
+  '@min-[106rem]/businesses:hidden',
+  '@min-[115rem]/businesses:hidden'
 ] as const;
 
 export function BusinessLine({

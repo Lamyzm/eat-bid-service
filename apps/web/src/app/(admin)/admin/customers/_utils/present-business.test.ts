@@ -3,20 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import { listBusiness } from '@/app/(admin)/admin/customers/__fixtures__/customers';
 import { businessFlagsOf } from './present-business';
 
-const named = { workspaceId: '9', name: { kind: 'operator' as const, text: '김가온' } };
-const byLabel = {
-  workspaceId: '11',
-  name: { kind: 'business' as const, label: '해들푸드', otherBusinessCount: 2 }
-};
-const unnamed = { workspaceId: '12', name: { kind: 'unnamed' as const } };
+const named = { workspaceId: '9', operatorName: '김가온' };
+const unnamed = { workspaceId: '11', operatorName: null };
 
 describe('사업장에서 살펴볼 것', () => {
   test('같은 번호를 등록한 고객은 운영자가 붙인 이름으로, 없으면 상호가 아니라 고객 번호로 짚는다', () => {
     const textOf = (customers: Parameters<typeof listBusiness>[0]) =>
       businessFlagsOf(listBusiness(customers))[0]?.text;
     expect(textOf({ sameNumberCustomers: [named] })).toBe('김가온도 등록');
-    expect(textOf({ sameNumberCustomers: [byLabel] })).toBe('고객 11도 등록');
-    expect(textOf({ sameNumberCustomers: [named, byLabel, unnamed] })).toBe('김가온 외 2명도 등록');
+    expect(textOf({ sameNumberCustomers: [unnamed] })).toBe('고객 11도 등록');
+    expect(textOf({ sameNumberCustomers: [named, unnamed] })).toBe('김가온 외 1곳도 등록');
   });
 
   test('배포가 겹치는 동안 옛 서버가 이름을 싣지 않으면 고객 번호로 짚는다', () => {

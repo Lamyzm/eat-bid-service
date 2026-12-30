@@ -86,12 +86,13 @@ export type OperatorBusinessSupplierRecord =
   | { readonly kind: "unobserved" }
   | { readonly kind: "conflict" };
 
-/** 같은 번호를 살아 있게 등록한 다른 고객과 그 이름의 재료다. 이름은 use case가 다른 고객 줄과 같은 규칙으로 정한다. */
+/**
+ * 같은 번호를 살아 있게 등록한 다른 고객이다. 운영자가 붙인 이름만 싣고 상호로 대신하지 않는다 — 같은 번호라 지금 보는 사업장의 상호와 같은 글이
+ * 되기 쉬워 누구인지 알 수 없다.
+ */
 export interface OperatorSameNumberCustomerRow {
   readonly workspaceId: bigint;
   readonly operatorName: string | null;
-  readonly representativeLabel: string | null;
-  readonly businessCount: number;
 }
 
 export interface OperatorCustomerBusinessRow {

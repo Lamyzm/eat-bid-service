@@ -55,6 +55,21 @@ test('칸을 넘은 계정은 몇 곳이 넘었는지와 넘은 사업장을 말
   }
 });
 
+test('글꼴이 오기 전과 온 뒤의 계정 띠 높이가 같아 아래 화면이 밀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const band = page.getByRole('region', { name: '계정과 사업장 칸' });
+  const heightOf = async () => {
+    await page.goto('/admin/customers/7');
+    await page.evaluate(() => document.fonts.ready);
+    return (await band.boundingBox())?.height;
+  };
+  await page.route('**/*.woff2', (route) => route.abort());
+  const before = await heightOf();
+  await page.unroute('**/*.woff2');
+  expect(before).toBeGreaterThan(0);
+  expect(await heightOf()).toBe(before);
+});
+
 test('운영자는 연락받을 번호 옆에서 전화할 사람의 이름을 본다', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/admin/customers/7');

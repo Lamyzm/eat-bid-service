@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { initialSlotsOf } from '@/app/(admin)/admin/customers/_utils/present-slots';
 import { useAppForm } from '@/shared/ui/form';
 
 import { canSaveSlots } from '../utils/present-account';
@@ -17,7 +18,7 @@ export function useSlotsForm(input: {
   readonly used: number;
   readonly onSubmit: (slots: number) => void;
 }) {
-  const defaultValues: SlotsFormValues = { slots: input.slots ?? Math.max(1, input.used) };
+  const defaultValues: SlotsFormValues = { slots: initialSlotsOf(input) };
   return useAppForm({
     defaultValues,
     onSubmit: ({ value }) => {

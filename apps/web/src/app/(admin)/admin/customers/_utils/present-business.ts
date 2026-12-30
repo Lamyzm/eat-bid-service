@@ -32,9 +32,9 @@ export function sameNumberNamesOf({
       text: `고객 ${workspaceId}`
     }));
   }
-  return sameNumberCustomers.map(({ workspaceId, name }) => ({
+  return sameNumberCustomers.map(({ workspaceId, operatorName }) => ({
     workspaceId,
-    text: name.kind === 'operator' ? name.text : `고객 ${workspaceId}`
+    text: operatorName ?? `고객 ${workspaceId}`
   }));
 }
 
@@ -50,7 +50,7 @@ export function businessFlagsOf(
     flags.push({
       kind: 'same',
       text:
-        others.length === 0 ? `${first.text}도 등록` : `${first.text} 외 ${others.length}명도 등록`
+        others.length === 0 ? `${first.text}도 등록` : `${first.text} 외 ${others.length}곳도 등록`
     });
   }
   return flags;

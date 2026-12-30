@@ -106,36 +106,22 @@ function sameNumberIdsOf(row: ListBusinessRowShape): readonly bigint[] {
   ).map((id) => identifier(id));
 }
 
-/** 읽은 사업장 줄이 가리키는 같은 번호 고객들의 이름 재료다. 같은 번호가 없으면 묻지 않는다. */
+/** 읽은 사업장 줄이 가리키는 같은 번호 고객들이다. 같은 번호가 없으면 묻지 않는다. */
 async function sameNumberCustomersOf(
   database: AccountDatabase,
   found: readonly ListBusinessRowShape[],
 ): Promise<ReadonlyMap<bigint, OperatorSameNumberCustomerRow>> {
   const ids = [...new Set(found.flatMap(sameNumberIdsOf))];
   if (ids.length === 0) return new Map();
-  const asked = sql`any(${bigintArrayLiteral(ids)}::bigint[])`;
-  const named = rows<{ workspace_id: string | bigint; operator_name: string | null; representative_label: string | null; business_count: Count }>(
-    await database.execute(sql`
-      with ${businessCte}
-      select workspace.workspace_id, workspace.operator_name, summary.representative_label,
-             coalesce(summary.business_count, 0) as business_count
-        from app.workspace workspace
-        left join (
-          select workspace_id, count(*) as business_count,
-                 max(supplier_label) filter (where position = 1) as representative_label
-            from labeled
-           where workspace_id = ${asked}
-           group by workspace_id
-        ) summary on summary.workspace_id = workspace.workspace_id
-       where workspace.workspace_id = ${asked}
-    `),
-  );
-  return new Map(named.map((row) => [identifier(row.workspace_id), {
-    workspaceId: identifier(row.workspace_id),
-    operatorName: row.operator_name,
-    representativeLabel: row.representative_label,
-    businessCount: count(row.business_count),
-  }]));
+  const named = rows<{ workspace_id: string | bigint; operator_name: string | null }>(await database.execute(sql`
+    select workspace_id, operator_name
+      from app.workspace
+     where workspace_id = any(${bigintArrayLiteral(ids)}::bigint[])
+  `));
+  return new Map(named.map((row) => {
+    const workspaceId = identifier(row.workspace_id);
+    return [workspaceId, { workspaceId, operatorName: row.operator_name }];
+  }));
 }
 
 function listBusiness(

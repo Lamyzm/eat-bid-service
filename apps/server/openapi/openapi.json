@@ -24456,8 +24456,11 @@
       "OperatorSameNumberCustomer": {
         "additionalProperties": false,
         "properties": {
-          "name": {
-            "$ref": "#/components/schemas/OperatorCustomerName"
+          "operatorName": {
+            "maxLength": 60,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "workspaceId": {
             "$ref": "#/components/schemas/PositiveBigintText"
@@ -24465,7 +24468,7 @@
         },
         "required": [
           "workspaceId",
-          "name"
+          "operatorName"
         ],
         "type": "object"
       },

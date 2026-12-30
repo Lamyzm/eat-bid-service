@@ -7,7 +7,7 @@
 
 import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type {
   OperatorNoteBoardV1Response,
@@ -16,6 +16,7 @@ import type {
 } from '@/api/operator';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
+import { Collapsible, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useNotes } from '../hooks/use-notes';
@@ -30,7 +31,6 @@ const readFailure = customerStateCopy('cell.read-failed', { subject: '연락 기
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const HEADING_ID = 'notes-title';
 const RETRACTED_ID = 'notes-retracted';
-const FORM_ID = 'notes-form';
 
 interface NoteBoardProps {
   readonly target: OperatorNoteTarget;
@@ -46,6 +46,7 @@ interface NoteBoardProps {
 export function NoteBoard({ target, followUpClosed = false, foldForm = false }: NoteBoardProps) {
   const read = useNotes(target);
   const [writing, setWriting] = useState(!foldForm);
+  const fold = useRef<HTMLButtonElement>(null);
   const [all, setAll] = useState(false);
   const [showRetracted, setShowRetracted] = useState(false);
 
@@ -72,32 +73,34 @@ export function NoteBoard({ target, followUpClosed = false, foldForm = false }: 
       );
     case 'ready':
       return (
-        <NoteBoardFrame
-          action={
-            foldForm ? (
-              <Button
-                variant='outline'
-                size='sm'
-                aria-expanded={writing}
-                aria-controls={FORM_ID}
-                onClick={() => setWriting((shown) => !shown)}
-              >
-                {writing ? '접기' : '기록하기'}
-              </Button>
-            ) : null
-          }
-        >
-          <ReadyBoard
-            target={target}
-            followUpClosed={followUpClosed}
-            writing={writing}
-            board={read.board}
-            all={all}
-            onAll={() => setAll(true)}
-            showRetracted={showRetracted}
-            onToggleRetracted={() => setShowRetracted((shown) => !shown)}
-          />
-        </NoteBoardFrame>
+        <Collapsible open={writing} onOpenChange={setWriting}>
+          <NoteBoardFrame
+            action={
+              foldForm ? (
+                <CollapsibleTrigger ref={fold} render={<Button variant='outline' size='sm' />}>
+                  {writing ? '접기' : '기록하기'}
+                </CollapsibleTrigger>
+              ) : null
+            }
+          >
+            <ReadyBoard
+              target={target}
+              followUpClosed={followUpClosed}
+              folded={!writing}
+              onAdded={() => {
+                if (!foldForm) return;
+                // 누른 `저장`이 접히며 사라지므로 초점을 먼저 옮긴다. 남긴 기록은 바로 아래 첫 줄이 말한다.
+                fold.current?.focus();
+                setWriting(false);
+              }}
+              board={read.board}
+              all={all}
+              onAll={() => setAll(true)}
+              showRetracted={showRetracted}
+              onToggleRetracted={() => setShowRetracted((shown) => !shown)}
+            />
+          </NoteBoardFrame>
+        </Collapsible>
       );
   }
 }
@@ -125,7 +128,8 @@ function NoteBoardFrame({
 type ReadyBoardProps = {
   readonly target: OperatorNoteTarget;
   readonly followUpClosed: boolean;
-  readonly writing: boolean;
+  readonly folded: boolean;
+  readonly onAdded: () => void;
   readonly board: OperatorNoteBoardV1Response;
   readonly all: boolean;
   readonly onAll: () => void;
@@ -136,7 +140,8 @@ type ReadyBoardProps = {
 function ReadyBoard({
   target,
   followUpClosed,
-  writing,
+  folded,
+  onAdded,
   board,
   all,
   onAll,
@@ -149,15 +154,14 @@ function ReadyBoard({
 
   return (
     <>
-      {/* 접어도 지우지 않는다. 쓰던 글이 접었다 펼친 뒤에도 남는다. */}
-      <div id={FORM_ID} hidden={!writing}>
-        <NoteForm
-          target={target}
-          followUpClosed={followUpClosed}
-          standing={standing}
-          today={today}
-        />
-      </div>
+      <NoteForm
+        target={target}
+        followUpClosed={followUpClosed}
+        standing={standing}
+        today={today}
+        folded={folded}
+        onAdded={onAdded}
+      />
       {board.items.length === 0 ? (
         <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>
           아직 연락 기록이 없어요

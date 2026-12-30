@@ -5,6 +5,7 @@
 'use client';
 
 import type { Temporal } from '@eatbid/domain';
+import { customerStateCopy } from '@eatbid/state-words';
 import { useState } from 'react';
 
 import { maxBusinessSlots, type OperatorBusinessSlotsV1Response } from '@/api/operator';
@@ -34,6 +35,7 @@ import { canSaveSlots } from '../utils/present-account';
 const SHOWN_CHANGES = 5;
 /** `칸 늘리기`가 저장된 뒤 사라지면 초점이 이 단추로 온다. */
 export const SLOTS_TRIGGER_ID = 'customer-slots-change';
+const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
 interface SlotsPopoverProps {
   readonly read: OperatorBusinessSlotsV1Response;
@@ -92,7 +94,7 @@ function SlotsForm({
         <form.AppField name='slots'>
           {(field) => {
             const slots = field.state.value;
-            const over = slots === null ? 0 : overCountOf({ slots, used });
+            const over = overCountOf({ slots, used });
             return (
               <>
                 <CountStepper
@@ -110,7 +112,7 @@ function SlotsForm({
                     over > 0 ? 'font-bold text-caution' : 'text-ink-2'
                   )}
                 >
-                  {slots === null ? `등록 ${used}곳` : slotUseText(slots, used)}
+                  {slotUseText({ slots, used })}
                 </p>
               </>
             );
@@ -118,7 +120,7 @@ function SlotsForm({
         </form.AppField>
         {/* 실패 글이 들어와도 아래 단추가 밀리지 않게 한 줄을 늘 비워 둔다. */}
         <p role='alert' className='my-1.5 min-h-6 text-label font-semibold text-danger'>
-          {command.isError ? '칸 수를 저장하지 못했어요' : null}
+          {command.isError ? SAVE_FAILED : null}
         </p>
         <div className='grid grid-cols-2 gap-2'>
           <PopoverClose render={<Button variant='outline' size='sm' />}>취소</PopoverClose>

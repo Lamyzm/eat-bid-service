@@ -41,7 +41,7 @@ describe("운영자 고객 공개 계약", () => {
       learned: true, sameNumberWorkspaceIds: ["9"], monthBidCount: 0, status: "learned",
     };
     expect(operatorCustomerBusinessSchema.parse(business)).toEqual(business as never);
-    const named = { ...business, sameNumberCustomers: [{ workspaceId: "9", name: { kind: "operator", text: "홍길동" } }] };
+    const named = { ...business, sameNumberCustomers: [{ workspaceId: "9", operatorName: "홍길동" }] };
     expect(operatorCustomerBusinessSchema.parse(named)).toEqual(named as never);
   });
 
