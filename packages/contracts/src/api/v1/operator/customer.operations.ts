@@ -18,7 +18,7 @@ import {
   operatorCustomerNameSchema,
   operatorCustomerPageSize,
   operatorCustomerPassSummarySchema,
-  operatorCustomerStateCountsSchema,
+  operatorCustomerListCountsSchema,
   operatorCustomerSummarySchema,
   renameOperatorCustomerCommandSchema,
 } from "./customer.resource";
@@ -30,7 +30,7 @@ const operatorCustomerListV1ResponseSchema = z.strictObject({
   total: nonNegativeCountSchema,
   page: z.number().int().min(1),
   pageSize: z.literal(operatorCustomerPageSize),
-  counts: operatorCustomerStateCountsSchema,
+  counts: operatorCustomerListCountsSchema,
   asOf: instantTextSchema,
 }).meta({ id: "OperatorCustomerListV1Response" });
 

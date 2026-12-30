@@ -8,6 +8,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../platform/auth/auth-identity";
+import { decidedBusinessSlots } from "../../../../platform/database/decided-business-slots";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type {
   OperatorCustomerBusinessRow,
@@ -136,6 +137,7 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
            workspace.created_at,
            coalesce(member.emails, '{}'::text[]) as emails,
            coalesce(summary.business_count, 0) as business_count,
+           ${decidedBusinessSlots(sql`workspace.workspace_id`)} as business_slots,
            coalesce(summary.same_number_count, 0) as same_number_count,
            coalesce(summary.blocked_count, 0) as blocked_count,
            summary.representative_label,
@@ -157,7 +159,9 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
   ),
   scoped as (
     select customer.*,
-           customer.pass_state in ('active', 'ending') and customer.blocked_count > 0 as no_value
+           customer.pass_state in ('active', 'ending') and customer.blocked_count > 0 as no_value,
+           -- 칸 수를 정하지 않은 고객은 초과를 묻지 않는다.
+           coalesce(customer.business_count > customer.business_slots, false) as over_slots
       from customer
      where ${queryCondition(filter)}
        and ${changedCondition(filter)}
@@ -234,6 +238,8 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
       return sql`scoped.pass_state = 'expired'`;
     case "no-value":
       return sql`scoped.no_value`;
+    case "over":
+      return sql`scoped.over_slots`;
   }
 }
 
@@ -261,6 +267,7 @@ type CustomerRowShape = Readonly<{
   created_at: string;
   emails: readonly string[] | string;
   business_count: Count;
+  business_slots: number | null;
   same_number_count: Count;
   blocked_count: Count;
   is_new: boolean;
@@ -282,7 +289,7 @@ export async function findCustomerPage(
     ${customerCte(filter)}
     select scoped.workspace_id, scoped.operator_name, scoped.representative_label,
            to_char(scoped.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at,
-           scoped.emails, scoped.business_count, scoped.same_number_count, scoped.blocked_count, scoped.is_new,
+           scoped.emails, scoped.business_count, scoped.business_slots, scoped.same_number_count, scoped.blocked_count, scoped.is_new,
            count(*) over () as total
       from scoped
      where ${stateCondition(filter)}
@@ -296,7 +303,8 @@ export async function findCustomerPage(
            count(*) filter (where pass_state in ('active', 'ending')) as "active",
            count(*) filter (where pass_state = 'ending') as "ending",
            count(*) filter (where pass_state = 'expired') as "expired",
-           count(*) filter (where no_value) as "noValue"
+           count(*) filter (where no_value) as "noValue",
+           count(*) filter (where over_slots) as "over"
       from scoped
   `))[0];
   const counts: OperatorCustomerStateCountsRecord = {
@@ -306,6 +314,7 @@ export async function findCustomerPage(
     ending: count(counted?.ending),
     expired: count(counted?.expired),
     noValue: count(counted?.noValue),
+    over: count(counted?.over),
   };
   const ids = page.map((row) => identifier(row.workspace_id));
   const bids = await monthBidCounts(database, ids, filter.monthStart, filter.monthEnd);
@@ -319,6 +328,7 @@ export async function findCustomerPage(
       createdAt: instantOf(row.created_at),
       loginEmails: textArray(row.emails),
       businessCount: count(row.business_count),
+      businessSlots: row.business_slots,
       sameNumberBusinessCount: count(row.same_number_count),
       blockedBusinessCount: count(row.blocked_count),
       isNew: row.is_new,
@@ -337,6 +347,7 @@ function stateTotal(counts: OperatorCustomerStateCountsRecord, filter: OperatorC
     case "ending": return counts.ending;
     case "expired": return counts.expired;
     case "no-value": return counts.noValue;
+    case "over": return counts.over;
   }
 }
 
