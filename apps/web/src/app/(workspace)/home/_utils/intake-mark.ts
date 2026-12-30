@@ -43,7 +43,7 @@ export function lateLanes(marks: IntakeStatusV1Response | null): readonly LateLa
   }));
 }
 
-/** 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 판정은 `shared/lib/intake-unread`가 한다. */
+/** 건수가 0이어도 0건이라고 말할 수 없는 갈래들이다. 판정은 `entities/intake`가 한다. */
 export function unreadLanes(marks: IntakeStatusV1Response | null): readonly IntakeLane[] {
   if (marks === null) return [];
   const reached = reachedOf(marks);
