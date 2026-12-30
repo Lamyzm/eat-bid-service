@@ -20,7 +20,7 @@ export function ValueTile() {
       onIntent={ValueFull.preload}
       full={<ValueFull />}
     >
-      <ReadFace state={state}>{({ methods }) => <ValueFace methods={methods} />}</ReadFace>
+      <ReadFace state={state}>{(response) => <ValueFace response={response} />}</ReadFace>
     </BoardTile>
   );
 }

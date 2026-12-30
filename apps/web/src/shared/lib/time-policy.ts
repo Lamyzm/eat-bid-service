@@ -36,19 +36,12 @@ export const queryFreshness = Object.freeze({
   operatorFirm: elapsedSeconds(0),
   /** 수집 표지는 읽을 때마다 새 판정이다. 옛 `asOf`가 남으면 `마지막 수집 N분 전`이 거짓이 되므로 화면에 들어올 때마다 다시 읽는다. */
   intake: elapsedSeconds(0),
-  /**
-   * 오늘 수집 줄·회차 쪽은 표지 시점(`mark`)·쪽 키가 key에 들어 있어 같은 key는 같은 사실이다. 스스로 다시 읽으면 보던 줄이 통째로 갈리므로
-   * 다시 묻지 않고, 새 줄은 표지 시점이 바뀐 새 key로만 받는다(web redesign 05 §5.5).
-   */
+  /** 홈 전국 칸의 목록·건수·순위다. 스스로 다시 읽지 않고, 표지보다 뒤처졌을 때 화면이 그 조회만 다시 부른다(ADR 0129 결정 4). */
   intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
-/**
- * 화면이 보지 않는 query를 cache에 남기는 시간. 오늘 수집 목록은 시도 거름을 바꿨다 돌아오면 남은 옛 쪽(그사이 들어온 줄이 빠진 쪽)이
- * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
- */
+/** 화면이 보지 않는 query를 cache에 남기는 시간. */
 export const queryKeep = Object.freeze({
-  intakeTodayList: elapsedSeconds(0),
   /** 홈에서 펼쳐 둔 칸의 자료다. 공고를 보러 간 사이 지워지면 돌아왔을 때 펼친 판과 고른 지역이 처음으로 돌아간다. */
   openTile: elapsedMinutes(60)
 });
@@ -64,7 +57,7 @@ export const collectionPoll = Object.freeze({
 /**
  * 수집 즉시 반영(ADR 0121, web redesign 02 §2.2·§2.4). 표지는 성수기 수집 회차(수 분)보다 촘촘하게 읽어 줄이 늦게 와도 30초 안에 보인다.
  * 강조는 1.2초 옅은 파랑이 0.8초에 걷히고 `animationend`로 거두지만, 숨은 탭은 움직임을 돌리지 않아 타이머가 한 번 더 거둔다.
- * 들어온 줄 표지와 머리 건수는 수집 뒤 30분까지 둔다.
+ * 들어온 줄 표지는 수집 뒤 30분까지 둔다.
  */
 export const intakePoll = Object.freeze({
   interval: elapsedSeconds(30),

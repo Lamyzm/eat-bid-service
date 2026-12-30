@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
+import { recommendedNameOf } from '@/entities/value-method/utils/recommended-name';
+
 import {
   roundOf,
   STANDING,
   valuesOf
 } from '@/app/(workspace)/auctions/[auctionId]/__fixtures__/values';
-import { recommendedNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 
 import { countReplay } from './replay-count';
 import { presentReplay } from './replay-rows';

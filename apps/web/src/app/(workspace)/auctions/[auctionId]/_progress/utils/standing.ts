@@ -1,11 +1,11 @@
 /** @module 책임: 접힌 첫 칸에 고른 사업장의 값을 크게 세울지 정하고, 세울 값의 이름·글·금액을 짓는다. 시간의 크기와 아래 목록도 이 답을 따른다. */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { formatValuePercent } from '@/shared/lib/number-format';
 
 import {
   NATIONAL_MODEL,
-  NATIONAL_NAME,
-  RECOMMENDED_NAME
+  NATIONAL_NAME
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { EatbidCell, OwnValue } from './own-values';
 

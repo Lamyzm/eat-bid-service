@@ -9,10 +9,10 @@ import { useMemo } from 'react';
 import { resultBoardQueries } from '@/api/account';
 import {
   selectedSourceOf,
+  UNKNOWN_SOURCE,
   type SelectedSource
 } from '@/entities/value-method/utils/selected-source';
 
-import { UNKNOWN_SOURCE } from '../_utils/eatbid-value';
 import { sourceScope } from '../_utils/first-reads';
 import { useAuctionScope } from './use-auction-scope';
 

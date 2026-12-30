@@ -3,10 +3,11 @@
  */
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
+import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-name';
+
 import {
   modelNameOf,
   NATIONAL_NAME,
-  RECOMMENDED_SHORT,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';

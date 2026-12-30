@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  presentEatbidValues,
-  recommendedNameOf,
-  shortRecommendedNameOf,
-  soleSourceOf
-} from './eatbid-value';
+import { presentEatbidValues, soleSourceOf } from './eatbid-value';
 import { responseOf, valuesOf } from '../__fixtures__/values';
 
 const SEP = { auctionId: '1', month: '2026-09', replay: '88.300', models: { v6: '88.300' } };
@@ -53,12 +48,5 @@ describe('eatbid 추천의 값과 그 방식', () => {
     });
     expect(soleSourceOf(values, [{ auctionId: '3' }, { auctionId: '4' }])).toBe('k2');
     expect(soleSourceOf(values, [{ auctionId: '4' }])).toBeNull();
-  });
-
-  test('글만 쓰는 자리는 합친 방식을 이름 뒤에 붙인다', () => {
-    expect(recommendedNameOf('k2')).toBe('eatbid 추천 K2');
-    expect(recommendedNameOf(null)).toBe('eatbid 추천');
-    expect(shortRecommendedNameOf('v6')).toBe('추천 V6');
-    expect(shortRecommendedNameOf(null)).toBe('추천');
   });
 });

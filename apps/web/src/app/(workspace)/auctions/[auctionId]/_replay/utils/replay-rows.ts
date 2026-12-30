@@ -5,12 +5,15 @@
 import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import { valueModelWords } from '@eatbid/state-words';
 
+import {
+  RECOMMENDED_NAME,
+  RECOMMENDED_SHORT
+} from '@/entities/value-method/utils/recommended-name';
+
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import {
   modelNameOf,
-  RECOMMENDED_NAME,
-  RECOMMENDED_SHORT,
   soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';

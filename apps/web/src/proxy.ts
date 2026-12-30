@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+import { RETIRED_ANALYSIS_PATH, movedAnalysisPath } from '@/routing/analysis';
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
 import { LANDING_PATH, SIGNED_IN_LANDING_PATH } from '@/routing/landing';
 import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
@@ -102,6 +103,11 @@ export function proxy(request: NextRequest) {
       pathname,
       NextResponse.redirect(new URL(DASHBOARD_HOME_PATH, request.url))
     );
+  }
+  // 영구 이동이라 로그인 전에도 새 자리로 먼저 보낸다 — 로그인 뒤 돌아갈 곳이 새 주소가 된다.
+  if (pathname === RETIRED_ANALYSIS_PATH) {
+    const moved = movedAnalysisPath(new URL(screenPath(request.nextUrl), request.url).searchParams);
+    return screenResponse(pathname, NextResponse.redirect(new URL(moved, request.url), 308));
   }
   const path = screenPath(request.nextUrl);
   if (

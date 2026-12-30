@@ -10,7 +10,7 @@ import { valueModelWords } from '@eatbid/state-words';
 
 import {
   monthSource,
-  SOURCE_NAME,
+  UNKNOWN_SOURCE,
   type SelectedSource
 } from '@/entities/value-method/utils/selected-source';
 
@@ -18,9 +18,6 @@ import { rateOf, type Rate } from './rate';
 
 export const NATIONAL_MODEL = 'national';
 export const NATIONAL_NAME = '전국 값';
-/** 이름 자리가 좁은 표와 단추에서 쓴다. 방식까지 붙여도 잘리지 않아야 한다. */
-export const RECOMMENDED_SHORT = '추천';
-export const RECOMMENDED_NAME = `eatbid ${RECOMMENDED_SHORT}`;
 
 export interface ModelValue {
   readonly modelId: string;
@@ -54,9 +51,6 @@ const NONE: NoticeValues = { picked: null, models: [], national: null };
 
 /** 추천 옆에 견줄 방식이다. 고르기, 범례, 표, 명단이 모두 여기서 거른 방식만 세운다. 전국 값은 자리가 따로 있다. */
 const isCompared = (modelId: string) => modelId !== NATIONAL_MODEL;
-
-/** 어느 방식과 같은지 모른다. 이때는 어느 것도 합치지 않는다. */
-export const UNKNOWN_SOURCE: SelectedSource = { sole: null, months: [] };
 
 export function presentEatbidValues(
   response: MyAuctionModelValuesV1Response | null,
@@ -111,16 +105,6 @@ export function soleSourceOf(
     return picked === null ? [] : [picked.same];
   });
   return rest.every((same) => same === first) ? first : null;
-}
-
-/** 글만 쓰는 자리의 추천 이름이다(`eatbid 추천 K2`). 눈으로 읽는 자리는 `MergedName`이 방식을 작게 그린다. */
-export function recommendedNameOf(same: SelectableValueMethod | null): string {
-  return `eatbid ${shortRecommendedNameOf(same)}`;
-}
-
-/** 그림 안의 값표에 적는 추천 이름이다(`추천 K2`). */
-export function shortRecommendedNameOf(same: SelectableValueMethod | null): string {
-  return same === null ? RECOMMENDED_SHORT : `${RECOMMENDED_SHORT} ${SOURCE_NAME[same]}`;
 }
 
 export function modelNameOf(modelId: string): string {

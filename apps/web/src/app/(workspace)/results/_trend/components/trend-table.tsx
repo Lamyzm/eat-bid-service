@@ -1,16 +1,23 @@
 /** @module 책임: 달이나 해를 열로 세운 표를 그린다. 열 머리가 막대 그림이고, 누르면 여섯 칸의 기간이 그 달이나 해로 바뀐다. */
 'use client';
 
-import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
+import type { SelectableValueMethod, ValueMethod } from '@eatbid/contracts/api/v1/me';
 import type { CSSProperties, ReactNode } from 'react';
 
+import {
+  monthSource,
+  SOURCE_NAME,
+  shownMethods,
+  type SelectedSource
+} from '@/entities/value-method/utils/selected-source';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
-import { METHOD_NAME, METHODS } from '@/app/(workspace)/results/_utils/methods';
+import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
+import { methodText } from '@/app/(workspace)/results/_utils/methods';
 import { OTHERS, othersCount } from '@/app/(workspace)/results/_utils/results';
 import { shareText } from '@/app/(workspace)/results/_utils/share';
 import { isPicked, tallest, type TrendColumn, type TrendSeries } from '../utils/trend-series';
@@ -18,7 +25,7 @@ import './trend.css';
 
 interface TrendRow {
   readonly key: string;
-  readonly name: string;
+  readonly name: ReactNode;
   readonly text: (column: TrendColumn) => string;
   readonly tone?: 'won' | 'eatbid';
 }
@@ -38,48 +45,72 @@ const OTHERS_ROW: TrendRow = {
   text: ({ figures }) => groupDigits(othersCount(figures))
 };
 
-const VALUE_ROWS: readonly TrendRow[] = [
-  ...METHODS.map(
+/** 그달의 `eatbid 추천`과 같은 방식이다. */
+function sourceText(source: SelectedSource, { key }: TrendColumn): string {
+  const method = monthSource(source, key);
+  return method === null ? '–' : SOURCE_NAME[method];
+}
+
+function valueRows({ source, columns }: TrendSeries): readonly TrendRow[] {
+  const { sole } = source;
+  const lines = shownMethods(sole).map(
     (method): TrendRow => ({
       key: method,
-      name: METHOD_NAME[method],
+      name: <MethodLabel method={method} sole={sole} />,
       text: ({ replay }) => (replay === null ? '–' : groupDigits(replay.won[method])),
       tone: 'eatbid'
     })
-  ),
-  {
-    key: 'compared',
-    name: '비교한 공고',
-    text: ({ replay }) => (replay === null ? '–' : groupDigits(replay.compared))
-  }
-];
+  );
+  return [
+    ...lines,
+    // 섞인 구간에서만 어느 달이 어느 방식인지 적는다. 연도별 열에는 달이 없다.
+    ...(sole === null && columns.some((column) => sourceText(source, column) !== '–')
+      ? [
+          {
+            key: 'source',
+            name: '추천 방식',
+            text: (column: TrendColumn) => sourceText(source, column)
+          }
+        ]
+      : []),
+    {
+      key: 'compared',
+      name: '비교한 공고',
+      text: ({ replay }) => (replay === null ? '–' : groupDigits(replay.compared))
+    }
+  ];
+}
 
-export function TrendTable({ series: { columns } }: { readonly series: TrendSeries }) {
-  const { method } = useMethod();
+export function TrendTable({ series }: { readonly series: TrendSeries }) {
+  const { columns, source } = series;
+  const { method, sole } = useMethod(source.sole);
   const { period, pickPeriod } = usePeriod();
   const most = tallest(columns, method);
   const rows = [
     ...RESULT_ROWS,
     ...(columns.some(({ figures }) => othersCount(figures) > 0) ? [OTHERS_ROW] : []),
-    ...VALUE_ROWS
+    ...valueRows(series)
   ];
   return (
     <div ref={showPicked} data-slot='trend-room'>
       <table
         data-slot='trend-table'
+        data-merged={sole === null ? undefined : true}
+        data-wide={most >= 100 || undefined}
         style={{ '--columns': columns.length, '--rows': rows.length } as CSSProperties}
         className='text-table tabular-nums'
       >
         <thead>
           <tr>
             <td className='align-bottom'>
-              <Legend method={method} />
+              <Legend method={method} sole={sole} />
             </td>
             {columns.map((column) => (
               <th key={column.key} scope='col' data-picked={isPicked(column, period) || undefined}>
                 <Bars
                   column={column}
                   method={method}
+                  methodName={methodText(method, sole)}
                   most={most}
                   picked={isPicked(column, period)}
                   onPick={() => pickPeriod(column.period)}
@@ -120,7 +151,13 @@ function showPicked(room: HTMLDivElement | null) {
   if (beyond > 0) room.scrollLeft += beyond;
 }
 
-function Legend({ method }: { readonly method: ValueMethod }) {
+function Legend({
+  method,
+  sole
+}: {
+  readonly method: ValueMethod;
+  readonly sole: SelectableValueMethod | null;
+}) {
   return (
     <p className='grid gap-1 pb-7 text-ink-2'>
       <span className='flex items-center gap-1.5'>
@@ -129,7 +166,7 @@ function Legend({ method }: { readonly method: ValueMethod }) {
       </span>
       <span className='flex items-center gap-1.5'>
         <span aria-hidden className='size-2.5 rounded-badge bg-(--eb-eatbid)' />
-        {METHOD_NAME[method]}
+        <MethodLabel method={method} sole={sole} />
       </span>
     </p>
   );
@@ -138,12 +175,14 @@ function Legend({ method }: { readonly method: ValueMethod }) {
 function Bars({
   column: { label, title, figures, replay },
   method,
+  methodName,
   most,
   picked,
   onPick
 }: {
   readonly column: TrendColumn;
   readonly method: ValueMethod;
+  readonly methodName: string;
   readonly most: number;
   readonly picked: boolean;
   readonly onPick: () => void;
@@ -154,7 +193,7 @@ function Bars({
       interaction='quiet'
       aria-pressed={picked}
       aria-label={`${title} 실제 낙찰 ${formatCount(figures.won)}${
-        replay === null ? '' : `, ${METHOD_NAME[method]} ${formatCount(replay.won[method])}`
+        replay === null ? '' : `, ${methodName} ${formatCount(replay.won[method])}`
       }`}
       className='absolute inset-0 grid h-auto w-auto grid-rows-[minmax(0,1fr)_1.625rem] gap-0 rounded-row p-0 text-table hover:bg-press focus-visible:-outline-offset-2'
       onClick={onPick}
