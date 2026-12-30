@@ -6,7 +6,10 @@
 import { useMutation, type UseMutationOptions } from '@tanstack/react-query';
 import { useRef } from 'react';
 
-/** `useMutation`과 같게 쓴다. `mutateAsync`는 이 잠금을 지나지 않으므로 돌려주지 않는다. */
+/**
+ * `useMutation`처럼 쓴다. 버린 호출의 콜백은 부르지 않는다. `mutate`와 `reset`은 그릴 때마다 새 함수라 effect의 의존으로 쓰지 않는다.
+ * `mutateAsync`는 이 잠금을 지나지 않으므로 돌려주지 않는다.
+ */
 export function useSingleMutation<Data, Variables = void>(
   options: UseMutationOptions<Data, Error, Variables>
 ) {
@@ -14,7 +17,8 @@ export function useSingleMutation<Data, Variables = void>(
   const sending = useRef(false);
   const { mutateAsync: _unguarded, ...mutation } = useMutation({
     ...options,
-    // `onSuccess`가 화면을 다시 읽기까지 마친 뒤에 푼다. 답을 받자마자 풀면 옛 값을 든 단추가 한 번 더 보낸다.
+    // 답을 받은 때가 아니라 `onSuccess`가 돌려준 일까지 끝난 뒤에 푼다. 그 뒤에도 옛 값을 든 단추가 남는 화면은 부르는 쪽이 이어서 막는다
+    // (고객 화면은 `useCustomerRefresh`의 `refreshing`).
     onSettled: (...settled) => {
       sending.current = false;
       return options.onSettled?.(...settled);
@@ -25,5 +29,9 @@ export function useSingleMutation<Data, Variables = void>(
     sending.current = true;
     mutation.mutate(...input);
   };
-  return { ...mutation, mutate };
+  // 보내는 중에 지우면 단추는 풀리는데 잠금은 남아, 다음 저장이 아무 표시 없이 버려진다.
+  const reset = () => {
+    if (!sending.current) mutation.reset();
+  };
+  return { ...mutation, mutate, reset };
 }

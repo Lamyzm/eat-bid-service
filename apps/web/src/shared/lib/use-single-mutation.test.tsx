@@ -1,11 +1,9 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 
 import { useSingleMutation } from './use-single-mutation';
-
-afterEach(cleanup);
 
 /** 답을 시험이 정한 때에 준다. 보낸 값은 부른 차례대로 쌓인다. */
 function show(onSuccess: () => Promise<void> = async () => {}) {
@@ -66,6 +64,32 @@ describe('한 번에 하나만 보내는 저장', () => {
     act(() => result.current.mutate('첫째'));
     await waitFor(() => expect(sent).toEqual(['첫째']));
     await answer('reject');
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    act(() => result.current.mutate('다시'));
+    await waitFor(() => expect(sent).toEqual(['첫째', '다시']));
+  });
+
+  test('보내는 중에 지우라고 해도 진행 중인 채로 남아, 눌리는 단추의 저장이 말없이 버려지지 않는다', async () => {
+    const { result, sent, answer } = show();
+    act(() => result.current.mutate('첫째'));
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    act(() => result.current.reset());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    expect(result.current.isPending).toBe(true);
+
+    await answer('reject');
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    act(() => result.current.reset());
+    await waitFor(() => expect(result.current.isError).toBe(false));
+    act(() => result.current.mutate('다시'));
+    await waitFor(() => expect(sent).toEqual(['첫째', '다시']));
+  });
+
+  test('저장한 뒤 할 일이 실패해도 다시 보낼 수 있다', async () => {
+    const { result, sent, answer } = show(() => Promise.reject(new Error('다시 읽지 못함')));
+    act(() => result.current.mutate('첫째'));
+    await waitFor(() => expect(sent).toEqual(['첫째']));
+    await answer('resolve');
     await waitFor(() => expect(result.current.isError).toBe(true));
     act(() => result.current.mutate('다시'));
     await waitFor(() => expect(sent).toEqual(['첫째', '다시']));

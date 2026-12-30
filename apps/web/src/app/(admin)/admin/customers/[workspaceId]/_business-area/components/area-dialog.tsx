@@ -109,6 +109,8 @@ export function AreaDialog({
               {(field) => {
                 const chosen = field.state.value;
                 const toggle = (area: EligibilityArea, checked: boolean) => {
+                  // 저장되면 창이 닫힌다. 보내는 중에 고른 지역은 저장되지 않은 채 창과 함께 사라지므로 받지 않는다.
+                  if (save.isPending) return;
                   save.reset();
                   field.handleChange(toggleArea(chosen, area, checked));
                 };

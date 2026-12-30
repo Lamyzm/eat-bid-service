@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
@@ -26,7 +26,6 @@ mock.module('next/navigation', () => ({
 
 const { ExpiryCell } = await import('./expiry-cell');
 
-afterEach(cleanup);
 beforeEach(() => {
   sent = 0;
   failing = true;

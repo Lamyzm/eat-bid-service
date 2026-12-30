@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 
@@ -142,6 +142,14 @@ const extended = (workspaceId: string) => ({
   workspaceId,
   previousEndsAt: '2027-01-31T15:00:00Z',
   endsAt: '2027-04-30T15:00:00Z'
+});
+
+describe('좁은 화면의 고객 카드', () => {
+  test('머리글이 없으므로 카드마다 수 앞에 사업장이라고 적는다', () => {
+    const { screen } = show();
+    const cards = within(screen.getByRole('list', { name: '고객' }));
+    expect(cards.getAllByText('사업장').length).toBe(customers.length);
+  });
 });
 
 describe('고객 목록의 일괄 연장', () => {
