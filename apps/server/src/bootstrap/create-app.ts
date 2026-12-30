@@ -215,7 +215,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
     );
 
     // 원문 바이트 서명 검증은 보안 헤더/CORS 뒤이면서 파서 앞이어야 하므로 이 슬롯을 고정한다.
-    (options.mountPreParserRawTransport ?? createAuthTransportMount(auth))(expressApplication);
+    (options.mountPreParserRawTransport ?? createAuthTransportMount(auth, logger))(expressApplication);
 
     expressApplication.use(express.json({ limit: environment.payloadLimit, strict: true }));
     expressApplication.use(express.urlencoded({

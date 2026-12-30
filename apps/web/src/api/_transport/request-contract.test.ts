@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
+import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 import { ContractResponseError, HttpProblemError, HttpStatusError } from './http-problem';
 import { readServerApiOrigin } from './api-origin';
 import { createContractRequest } from './request-contract';
@@ -87,6 +88,31 @@ describe('계약 검증 HTTP transport', () => {
     });
     expect(request.isProblem(error)).toBe(true);
     expect(request.isProblem(new Error('일반 오류'))).toBe(false);
+  });
+
+  test('틀린 칸을 알려 주는 400은 칸 이름까지 읽고, 계약에 없는 칸이 섞이면 Problem으로 읽지 않는다', async () => {
+    const problem = {
+      type: 'https://eatbid.dev/problems/validation-error',
+      title: '요청 형식 오류',
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      requestId: 'request-400'
+    };
+    const send = async (body: unknown): Promise<unknown> =>
+      await createContractRequest({ fetch: async () => Response.json(body, { status: 400 }) })({
+        operation: meV1Operations.initializeCurrentAccount,
+        path: undefined
+      }).catch((reason: unknown) => reason);
+
+    const pointed = await send({ ...problem, invalidFields: ['phoneNumber'] });
+    expect(pointed).toBeInstanceOf(HttpProblemError);
+    expect(pointed).toMatchObject({ code: 'VALIDATION_ERROR', invalidFields: ['phoneNumber'] });
+    expect((pointed as HttpProblemError).problem).toEqual(problem as never);
+
+    expect(await send(problem)).toMatchObject({ code: 'VALIDATION_ERROR', invalidFields: [] });
+    for (const unknown of [{ invalidFields: ['injected'] }, { detail: 'raw' }]) {
+      expect(await send({ ...problem, ...unknown })).toBeInstanceOf(HttpStatusError);
+    }
   });
 
   test('잘못되거나 JSON이 아닌 non-2xx는 원문을 노출하지 않는 status 오류가 된다', async () => {

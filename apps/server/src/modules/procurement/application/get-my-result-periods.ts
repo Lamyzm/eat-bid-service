@@ -18,6 +18,7 @@ import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result
 import type { KstDate } from "../domain/kst-day";
 import { nearMissPeriodsOf, resultPointsOf, type NearMissPeriods, type NearMissRecord, type ResultPointRecord } from "./result-period-extras";
 import { resultPeriodsOf, type ResultFigures, type ResultPeriods, type ResultSpan } from "./result-period-tally";
+import { splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 
 /**
  * 결과 기록이 시작하는 달이다. 우리가 가진 eaT 개찰 결과가 2017년 12월부터다(PDR-0035 결정 6). 공개 계약 `resultPeriodsFirstMonth`와 같다.
@@ -153,7 +154,7 @@ export class GetMyResultPeriods {
     const nearMiss = include.nearMiss ? nearMissPeriodsOf(read.tallies, span) : null;
     return {
       asOf,
-      calculationVersion: RESULT_PERIODS_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(RESULT_PERIODS_CALCULATION_VERSION, read.splitRule),
       span,
       ...resultPeriodsOf(read.tallies, span, undefined, include.wonAmount),
       // 센 구간의 칸에서 낸다 — 같은 달 숫자(`months`)와 같은 줄이라 날짜를 더하면 그 달 숫자다.

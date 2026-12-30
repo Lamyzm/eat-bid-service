@@ -29,6 +29,10 @@
       font-variant-numeric: tabular-nums;
     }
   }
+  /* `eatbid 추천 K2`가 잘리지 않는 폭이다. 막대의 시작을 맞추려고 세 줄이 함께 넓어진다. */
+  [data-slot='tile-list']:has([data-slot='merged-name']) [data-slot='method-line'] {
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  }
   [data-slot='value-basis'] {
     margin-bottom: auto;
     color: var(--tile-sub);
@@ -64,7 +68,7 @@
   [data-slot='value-methods'] {
     margin-top: 1rem;
     strong,
-    small {
+    th > small {
       display: block;
     }
     strong {
@@ -72,17 +76,17 @@
       line-height: 1.25rem;
       font-weight: 700;
     }
-    small {
+    th > small {
       color: var(--tile-sub);
       font-size: 0.8125rem;
       line-height: 1.125rem;
       font-weight: 500;
       word-break: keep-all;
     }
-    [data-shown] small {
+    [data-shown] th > small {
       color: inherit;
     }
-    [data-slot='method-compared'] {
+    th > [data-slot='method-compared'] {
       display: none;
     }
   }
@@ -93,7 +97,7 @@
         font-size: 1.25rem;
         line-height: 1.75rem;
       }
-      small {
+      th > small {
         font-size: 1rem;
         line-height: 1.5rem;
       }
@@ -103,10 +107,10 @@
   @media (width <= 1240px) {
     [data-slot='value-methods'] {
       [data-column='compared'],
-      small {
+      th > small {
         display: none;
       }
-      [data-slot='method-compared'] {
+      th > [data-slot='method-compared'] {
         display: block;
       }
     }
@@ -116,12 +120,24 @@
     font-size: 0.875rem;
     line-height: 1.45;
   }
+  /* 막대는 어느 열에서나 같은 길이가 같은 건수다. 열의 폭을 똑같이 나누고, 방식 이름이 붙는 열에만 그 자리를 더 준다. */
+  [data-slot='value-months'] {
+    --name: 0rem;
+    --column: calc((100cqw - 3rem - var(--name)) / var(--columns));
+    container-type: inline-size;
+    &:has([data-slot='month-bar'] > small) {
+      --name: 1.625rem;
+    }
+    th[data-method='selected'] {
+      width: calc(var(--column) + var(--name));
+    }
+  }
   [data-slot='month-bar'] {
     display: flex;
     align-items: center;
     gap: 0.375rem;
     > i {
-      width: calc((100% - 1.75rem) * var(--ratio));
+      width: calc((var(--column) - 2.75rem) * var(--ratio));
       min-width: 0.1875rem;
       height: 1rem;
       flex: none;
@@ -130,6 +146,10 @@
     }
     > b {
       font-weight: 700;
+    }
+    > small {
+      color: var(--eb-ink-3);
+      font-size: 0.8125rem;
     }
   }
   [data-method='selected'] [data-slot='month-bar'] > i {

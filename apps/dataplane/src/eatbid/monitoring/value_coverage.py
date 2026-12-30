@@ -113,7 +113,7 @@ VALUE_TARGET_DRIFT_SQL = f"""
 # - build의 업체 기록(`mart.learned_pick_value_firm`)에 업체가 없으면 `not-in-build` — 12-10~11 사건의 꼴이다.
 # - `below-memory-minimum`은 명시된 결과다(서버가 계산식 값을 낸다).
 # - `computed`인데 값 줄이 build가 다룬 공고 수보다 적으면 `missing-values`. 값 계산은 `computed` 업체마다 대상 공고 전부에 한 줄씩
-#   내므로(`LearnedPickEngine.pick`) build가 다룬 공고 수는 업체별 줄 수의 최댓값과 같다. 그래서 build 행을 한 번만 업체별로 묶어
+#   내므로(`values_job.compute_values`, 앞 build에서 옮긴 줄도 센다) build가 다룬 공고 수는 업체별 줄 수의 최댓값과 같다. 그래서 build 행을 한 번만 업체별로 묶어
 #   (PK 앞머리 `(build_id, supplier_party_id)`) 두 수를 함께 얻는다 — 공고 수를 `count(distinct)`로 다시 세면 build 행을 두 번 훑는다.
 # - 공고의 마감 여부는 보지 않는다. build가 다룬 공고 집합에 이미 "그때 마감 전 하한 90%"가 담겨 있고, 지금 마감이 지났어도 그 build가
 #   그 사업장을 빠뜨렸다는 사실은 그대로다. 다음 build가 나면 집합이 새로 정해진다.

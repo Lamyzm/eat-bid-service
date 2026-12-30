@@ -13,14 +13,14 @@ import {
   listMyAreaAwardsFromServer,
   listMyBusinessesFromServer,
   myBusinessesCacheKey,
-  myResultsQueryKeys
+  myResultsQueryKeys,
+  scopeOfSession
 } from '@/api/account/server';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { OthersScreen } from './_awards/components/others-screen';
 import { OthersScreenSkeleton } from './_awards/components/others-skeleton';
-import { scopeOfSession } from '../_utils/results-scope';
 import { businessIdsOf, resultsSearchParsers } from '../_utils/results-search';
 import { loadAreaAwards, type AreaAwardsPageView } from './load-area-awards';
 

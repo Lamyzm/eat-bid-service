@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:python3.12-alpine@sha256:e2156509b8592cb4a74d73ba068fd45c95ec571333effc819f3ac25101147fb1 AS build
+FROM ghcr.io/astral-sh/uv:0.13.17-python3.12-alpine3.23@sha256:40f3e3fbe13b7f3846575d40129a59b00239b632b2230d19f3aec0adf5bfe3d2 AS build
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
@@ -25,7 +25,7 @@ RUN uv sync --frozen --no-dev --no-editable
 # venv의 python은 만든 쪽 인터프리터를 가리키는 symlink다. 실행 바탕에도 같은 경로(/opt/python)로 옮겨야 깨지지 않는다.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS learn_build
 
-COPY --from=ghcr.io/astral-sh/uv:0.12.7@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_PYTHON=3.12.14 \
     UV_PYTHON_PREFERENCE=only-managed \
@@ -62,7 +62,7 @@ COPY --from=learn_build --chown=1001:1001 /app/.venv ./.venv
 USER 1001:1001
 ENTRYPOINT ["eatbid"]
 
-FROM python:3.12-alpine3.23@sha256:31a768b01976652c222e318fe5bd6e7c252f056cbf489c88fa256f1bf0af58e3 AS runtime
+FROM python:3.12-alpine3.23@sha256:9a7b46da82fe49a9118e0aa7e35ac3b831aa53ad4f4ebf3e16654732bc958a62 AS runtime
 
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.revision=$GIT_SHA

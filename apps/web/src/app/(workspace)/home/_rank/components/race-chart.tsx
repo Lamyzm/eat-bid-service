@@ -4,6 +4,7 @@
  */
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import type { RaceLine } from '../utils/present-race';
 
@@ -82,12 +83,13 @@ function EndPoint({ line, x }: { readonly line: RaceLine; readonly x: number }) 
       <span className='absolute size-3.5 -translate-1/2 rounded-full bg-tile-ink' style={place} />
       <span
         className={cn(
-          'absolute max-w-44 -translate-y-[calc(100%+0.5rem)] truncate text-control font-bold tabular-nums',
+          // 다른 업체의 선이 이름 위로 지나가도 읽히게 칸 바탕을 깐다.
+          'absolute max-w-44 -translate-y-[calc(100%+0.5rem)] truncate rounded-chip bg-tile-ground/85 text-control font-bold tabular-nums',
           x > 50 ? '-ml-2.5 -translate-x-full' : 'ml-2.5'
         )}
         style={place}
       >
-        {line.name} {formatCount(line.count)}
+        {line.name} <FlowText roll='digits'>{formatCount(line.count)}</FlowText>
       </span>
     </>
   );

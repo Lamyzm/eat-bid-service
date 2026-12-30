@@ -5,7 +5,12 @@ from __future__ import annotations
 from uuid import uuid4
 
 from eatbid.learned_pick.store import ActiveValueBuild
-from eatbid.learned_pick.values_job import is_same_value_build, value_calc_version
+from eatbid.learned_pick.values_job import (
+    can_carry_from,
+    has_waiting_firm,
+    is_same_value_build,
+    value_calc_version,
+)
 
 RELEASE = uuid4()
 PUBLICATION = uuid4()
@@ -64,5 +69,37 @@ def test_키는_직전_활성_build가_다르면_같은_대상이어도_갈리�
 
     assert first != returned
     assert value_calc_version(7, (2, 1), 41) == returned
-    assert first.startswith("k2v1-m7-f")
+    assert first.startswith("k2v1t1-m7-f")
     assert len(value_calc_version(9_999_999, (1,), 9_999_999)) <= 32
+
+
+def test_활성_build가_다루지_않은_대상_업체가_있을_때만_기다리는_업체가_있다() -> None:
+    assert has_waiting_firm(_active((1,)), (1, 2))
+    assert not has_waiting_firm(_active((1, 2)), (2, 1))
+    # 이용권이 끝나 대상에서 빠진 업체는 정규 회차가 정리한다.
+    assert not has_waiting_firm(_active((1, 2)), (1,))
+    # 활성 값 build가 없으면 모두 기다린다.
+    assert has_waiting_firm(None, (1,))
+
+
+def test_앞_build의_줄은_규칙과_모형이_같을_때만_옮긴다() -> None:
+    # 모형이 바뀌면(첫 자동 월 학습 뒤) 지금처럼 새 모형으로 모두 다시 계산한다.
+    assert can_carry_from(_active((1,)), 7)
+    assert not can_carry_from(_active((1,)), 8)
+    # 번호의 앞자리만 같은 모형을 같은 모형으로 보지 않는다.
+    assert not can_carry_from(_active((1,), model=77), 7)
+    assert not can_carry_from(None, 7)
+
+
+def test_목록이_없던_때의_build는_같은_build로도_옮길_build로도_보지_않는다() -> None:
+    before_tickets = ActiveValueBuild(
+        build_id=40,
+        calc_version="k2v1-m7-f0123abcd",
+        source_release_id=RELEASE,
+        publication_id=PUBLICATION,
+        target_firms=(1,),
+    )
+
+    # 배포 뒤 첫 회차가 같은 발행이어도 모두 다시 계산해 목록을 채운다.
+    assert not _same(before_tickets, (1,))
+    assert not can_carry_from(before_tickets, 7)

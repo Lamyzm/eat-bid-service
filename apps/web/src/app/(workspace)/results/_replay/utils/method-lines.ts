@@ -1,13 +1,16 @@
 /** @module 책임: 값 방식 표의 줄 — 내가 넣은 값의 실제 결과, 방식마다의 낙찰 건수와 금액 — 을 정한다. */
 import type { ValueMethod, ValueMethodFiguresWire } from '@eatbid/contracts/api/v1/me';
 
+import {
+  sourceRuns,
+  shownMethods,
+  type SelectedSource
+} from '@/entities/value-method/utils/selected-source';
 import { formatEokWon, groupDigits } from '@/shared/lib/number-format';
 
-import { METHOD_NAME } from '@/app/(workspace)/results/_utils/methods';
-
 export interface MethodLine {
+  /** 내가 넣은 값의 줄이면 null이다. */
   readonly method: ValueMethod | null;
-  readonly name: string;
   readonly note: string;
   readonly won: string;
   readonly amount: string;
@@ -20,24 +23,30 @@ const METHOD_NOTE: Readonly<Record<ValueMethod, string>> = {
   v6: '금액대와 참여 업체 수별로 정한 값'
 };
 
+function selectedNote(source: SelectedSource): string {
+  return sourceRuns(source) ?? METHOD_NOTE[source.sole ?? 'selected'];
+}
+
 export function methodLines(
   methods: readonly { readonly method: ValueMethod; readonly figures: ValueMethodFiguresWire }[],
-  own: ValueMethodFiguresWire
+  own: ValueMethodFiguresWire,
+  source: SelectedSource
 ): readonly MethodLine[] {
+  const shown = shownMethods(source.sole);
   return [
     {
       method: null,
-      name: '내가 넣은 값',
       note: '실제 결과',
       won: groupDigits(own.won),
       amount: formatEokWon(own.wonAmount.amount)
     },
-    ...methods.map(({ method, figures }) => ({
-      method,
-      name: METHOD_NAME[method],
-      note: METHOD_NOTE[method],
-      won: figures.compared === 0 ? '–' : groupDigits(figures.replayWon),
-      amount: figures.compared === 0 ? '–' : formatEokWon(figures.replayAmount.amount)
-    }))
+    ...methods
+      .filter(({ method }) => shown.includes(method))
+      .map(({ method, figures }) => ({
+        method,
+        note: method === 'selected' ? selectedNote(source) : METHOD_NOTE[method],
+        won: figures.compared === 0 ? '–' : groupDigits(figures.replayWon),
+        amount: figures.compared === 0 ? '–' : formatEokWon(figures.replayAmount.amount)
+      }))
   ];
 }

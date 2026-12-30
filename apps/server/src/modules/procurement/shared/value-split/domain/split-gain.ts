@@ -5,6 +5,8 @@
  * 칸 단위는 0.0001이다(10000 = 하한 기준액의 1배).
  */
 import { cumulativeAt, type MarketRound, type PlannedRatioDistribution } from "../../../domain/market-position-pick";
+import { MARKET_POSITION_PICK } from "../../../domain/market-position-pick-table";
+import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
 
 /** 다음 값을 찾는 칸 범위 `[from, to]`다. 연구가 채점한 격자와 같다. */
 export const SPLIT_CELLS = { from: 9800, to: 10200 } as const;
@@ -151,4 +153,21 @@ export function widestGapCell(taken: readonly number[], blocked: (cell: number) 
   for (let cell = top + OUTWARD_STEP; cell <= SPLIT_CELLS.to; cell += OUTWARD_STEP) outward.push(cell);
   for (let cell = bottom - OUTWARD_STEP; cell >= SPLIT_CELLS.from; cell -= OUTWARD_STEP) outward.push(cell);
   return [...middles.map((gap) => gap.cell), ...outward].find((cell) => !blocked(cell)) ?? null;
+}
+
+/** 개찰 달과 공고 번호를 아는 회차다. 더하는 순서를 이 둘로 정한다. */
+export interface DatedMarketRound extends MarketRound {
+  readonly auctionAttemptId: bigint;
+  readonly openedMonthKst: string;
+}
+
+/**
+ * 업체 하나의 회차로 만든 다음 값 계산이다. 이번 달 맞춤과 같은 최소 공고 수에 못 미치면 null이다. 회차는 (개찰 달, 공고 번호) 순으로 더한다 — 연구와 덧셈
+ * 순서가 같아야 같은 칸이 이긴다. 앞으로 넣을 공고와 이미 넣은 공고가 이 함수 하나를 부른다.
+ */
+export function splitGainOf(rounds: readonly DatedMarketRound[]): SplitGain | null {
+  if (rounds.length < MARKET_POSITION_PICK.minimumRounds) return null;
+  const ordered = [...rounds].sort((left, right) =>
+    left.openedMonthKst.localeCompare(right.openedMonthKst) || (left.auctionAttemptId < right.auctionAttemptId ? -1 : 1));
+  return new SplitGain(ordered, PLANNED_RATIO_DISTRIBUTION);
 }

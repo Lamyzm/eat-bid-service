@@ -22,7 +22,8 @@ import {
   openingDayDatabase,
 } from "../../fixtures/opening-day.fixture";
 import type { DisposableDatabase } from "../../fixtures/disposable-database.fixture";
-import { anonymousSessionAuthenticator, signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
+import { createBareAccount } from "../../fixtures/auth-session.fixture";
+import { anonymousSessionAuthenticator, signedInSessionAuthenticator, testSubject } from "../../fixtures/session-authenticator.fixture";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
 import type { SessionAuthenticator } from "../platform/auth/session-authenticator";
@@ -167,7 +168,7 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
         expect([earlier.status, earlier.body.code]).toEqual([400, "VALIDATION_ERROR"]);
 
         // 내 사업장이 넣은 값이다. 넣지 않은 공고(102), 공개 전 공고(107·108), 격리된 공고(109)는 다시 계산한 값이 있어도 줄이 없다.
-        await request(server).post(meV1Operations.initializeCurrentAccount.buildPath({ path: undefined })).set("origin", origin);
+        await createBareAccount(database.api, testSubject.subject);
         const registered = await request(server).post(meV1Operations.registerMyBusiness.buildPath({ path: undefined }))
           .set("origin", origin).send({ businessNumber: OPENING_DAY_BUSINESS_NUMBER });
         expect(registered.status).toBe(201);

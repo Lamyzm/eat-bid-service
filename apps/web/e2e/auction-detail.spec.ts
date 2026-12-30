@@ -93,21 +93,51 @@ test.describe('칸 여닫기', () => {
     expect(await shifts()).toBe(0);
     await expect(tile(page, 'roster').getByRole('table')).toContainText('한들식품');
   });
+
+  test('마우스를 올려 둔 채 명단 칸을 닫으면 점이 다 내려앉은 뒤에 칸이 떠오른다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.opened);
+    await toggle(page, 'roster').click();
+    await opened(page, 'roster');
+    await tile(page, 'roster').evaluate((element) => {
+      const lifts: { readonly flying: boolean; readonly lift: string }[] = [];
+      Object.assign(window, { tileLifts: lifts });
+      const look = () => {
+        const flying = element.closest('[data-flying]') !== null;
+        lifts.push({ flying, lift: getComputedStyle(element).translate });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.keyboard.press('Escape');
+    // 칸은 떠올라 있고, 그 전에 점이 나는 동안에는 제자리였다.
+    await expect(tile(page, 'roster')).toHaveCSS('translate', '0px -3px');
+    const flights = await page.evaluate(() =>
+      (
+        window as unknown as { tileLifts: { readonly flying: boolean; readonly lift: string }[] }
+      ).tileLifts
+        .filter(({ flying }) => flying)
+        .map(({ lift }) => lift)
+    );
+    expect(flights.length).toBeGreaterThan(5);
+    expect(flights.filter((lift) => lift !== 'none' && lift !== '0px')).toEqual([]);
+  });
 });
 
 test.describe('명단 칸', () => {
   test('기준 사업장을 바꾸면 등수와 펼친 명단의 내 줄이 그 사업장으로 바뀐다', async ({ page }) => {
     await openNotice(page, NOTICE.opened);
-    // 굴러가는 숫자는 자리마다 0~9를 모두 갖고 있어 글자로 읽으면 섞인다. 화면 낭독이 읽는 값을 본다.
+    // 숫자가 구르는 도중에도 화면 낭독이 읽는 값을 본다.
     const place = tile(page, 'roster').locator('[data-slot="tile-number"]');
-    await expect(place).toMatchAriaSnapshot('- paragraph: 2 등');
+    await expect(place).toMatchAriaSnapshot('- paragraph: 2등');
     await page
       .getByRole('banner')
       .getByRole('button', { name: /해오름푸드/ })
       .click();
     await page.getByRole('radio', { name: /들꽃축산/ }).click();
     await expect(page).toHaveURL(/biz=302/);
-    await expect(place).toMatchAriaSnapshot('- paragraph: 4 등');
+    await expect(place).toMatchAriaSnapshot('- paragraph: 4등');
     await expect(tile(page, 'roster')).toContainText('들꽃축산');
   });
 
@@ -125,6 +155,32 @@ test.describe('명단 칸', () => {
       .click();
     await expect(lens).toHaveAttribute('aria-valuetext', '88.619%');
   });
+});
+
+test.describe('그림의 열 고르기', () => {
+  for (const [id, name, chart] of [
+    ['past', '공고 고르기', null],
+    ['region', '달 고르기', '월 평균선']
+  ] as const)
+    test(`${name}는 마우스가 그림 위에 멈춰 있어도 방향키를 누를 때마다 한 열씩 간다`, async ({
+      page
+    }) => {
+      await openNotice(page, NOTICE.opened, { open: id });
+      if (chart !== null) await tile(page, id).getByRole('radio', { name: chart }).click();
+      const columns = tile(page, id).getByRole('slider', { name });
+      await expect(columns).toBeVisible();
+      const spot = await tile(page, id).locator('[data-slot="column-scroller"]').boundingBox();
+      if (spot === null) throw new Error('그림이 화면에 없다');
+      await columns.focus();
+      await page.mouse.move(spot.x + spot.width * 0.7, spot.y + 40);
+      const last = await columns.getAttribute('max');
+      await expect(columns).not.toHaveAttribute('aria-valuenow', last ?? '');
+      const pointed = Number(await columns.getAttribute('aria-valuenow'));
+      for (const back of [1, 2, 3]) {
+        await page.keyboard.press('ArrowLeft');
+        await expect(columns).toHaveAttribute('aria-valuenow', String(pointed - back));
+      }
+    });
 });
 
 test.describe('개찰 단계', () => {
@@ -162,9 +218,10 @@ test.describe('개찰 단계', () => {
       const before = await tileBoxes(page);
       await arriveRoster(page);
       // 명단을 기다리는 동안 30초마다 다시 묻는다.
-      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]')).toContainText('등', {
-        timeout: 45_000
-      });
+      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]').first()).toContainText(
+        '등',
+        { timeout: 45_000 }
+      );
       await expect(header(page)).toContainText('명단 공개');
       await settled(page);
       expect(await tileBoxes(page)).toEqual(before);
@@ -214,7 +271,7 @@ test.describe('계정', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
-    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid K2');
+    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('추천 K2');
     await expect(page.locator('#main-content')).not.toContainText('이용권');
   });
 

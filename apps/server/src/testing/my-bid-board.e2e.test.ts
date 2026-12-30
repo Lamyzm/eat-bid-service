@@ -395,8 +395,6 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     workspaceExists: async () => true,
     findCurrent: async () => { reads.push(1); return null; },
     designate: async () => { throw new Error("이 시험은 지정을 쓰지 않는다"); },
-    endByLink: async () => undefined,
-    listEndedByLink: async () => [],
   });
 
   test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 학습 지정도 값 표도 읽지 않는다", async () => {

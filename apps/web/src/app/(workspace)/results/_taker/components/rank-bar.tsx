@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
+import { TilePick } from '@/shared/ui/expand-board/tile-pick';
 
 import type { RankRow } from '../utils/present-ranking';
 import './rank.css';
@@ -13,9 +14,11 @@ export function RankLines({ children }: { readonly children: ReactNode }) {
 }
 
 export function RankBar({
-  row: { rank, name, count, share, mine, pinned }
+  row: { firmId, rank, name, count, share, mine, pinned },
+  onPick
 }: {
   readonly row: RankRow;
+  readonly onPick: (firmId: string) => void;
 }) {
   return (
     <li
@@ -45,6 +48,7 @@ export function RankBar({
           {groupDigits(count)}
           <span className='sr-only'>건</span>
         </span>
+        {firmId === null ? null : <TilePick onPick={() => onPick(firmId)} />}
       </span>
     </li>
   );

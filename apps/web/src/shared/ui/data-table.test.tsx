@@ -134,3 +134,24 @@ describe('부품판 표 밀도(#913)', () => {
     expect(screen.getAllByRole('cell')[0]?.className).toContain('h-row');
   });
 });
+
+describe('줄 아래 펼침', () => {
+  function OpenedTable() {
+    const table = useDataTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() });
+    return (
+      <DataTable
+        table={table}
+        renderBelow={(row) => (row.index === 1 ? <p>펼친 내용</p> : null)}
+        aria-label='학교'
+      />
+    );
+  }
+
+  test('펼친 줄 바로 아래에만 표 전체 폭의 줄을 하나 더 그린다', () => {
+    const screen = render(<OpenedTable />);
+    const below = screen.getByText('펼친 내용').closest('tr');
+    expect(below?.previousElementSibling).toBe(screen.getAllByRole('row')[2] ?? null);
+    expect(below?.querySelector('td')?.colSpan).toBe(columns.length);
+    expect(screen.getAllByRole('row')).toHaveLength(1 + rows.length + 1);
+  });
+});

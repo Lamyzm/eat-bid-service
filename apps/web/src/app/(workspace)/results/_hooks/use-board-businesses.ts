@@ -7,9 +7,11 @@ import { useMemo } from 'react';
 import { accountQueries } from '@/api/account';
 
 import {
+  businessFirmsOf,
   businessNamesOf,
   presentBoardBusinesses,
   type BoardBusiness,
+  type BusinessFirms,
   type BusinessNames
 } from '../_utils/board-businesses';
 import { useBoardScope } from './use-board-scope';
@@ -17,6 +19,7 @@ import { useBoardScope } from './use-board-scope';
 export interface BoardBusinesses {
   readonly businesses: readonly BoardBusiness[];
   readonly nameOf: BusinessNames;
+  readonly firmOf: BusinessFirms;
 }
 
 export function useBoardBusinesses(): BoardBusinesses {
@@ -24,6 +27,10 @@ export function useBoardBusinesses(): BoardBusinesses {
   const { data } = useQuery(accountQueries.businesses(owner));
   return useMemo(() => {
     const businesses = presentBoardBusinesses(data ?? null);
-    return { businesses, nameOf: businessNamesOf(businesses) };
+    return {
+      businesses,
+      nameOf: businessNamesOf(businesses),
+      firmOf: businessFirmsOf(businesses)
+    };
   }, [data]);
 }

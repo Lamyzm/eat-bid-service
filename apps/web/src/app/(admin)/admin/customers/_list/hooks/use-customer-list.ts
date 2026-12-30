@@ -57,6 +57,8 @@ export function useCustomerList(input: {
     noteMatches,
     read: query.data ?? input.initial,
     fetching: query.isFetching,
+    /** 조건을 바꾼 뒤 새 답이 오기 전이다. 앞 조건의 줄이 그대로 보인다. */
+    stale: query.isPlaceholderData,
     failed: query.isError,
     searching: q !== ''
   };

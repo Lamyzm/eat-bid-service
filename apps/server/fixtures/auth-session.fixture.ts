@@ -1,6 +1,6 @@
 /**
  * @module 책임: production 인증 조립 그대로의 provider 인스턴스와, 실제 서명된 세션 쿠키를 만드는
- * 테스트 보조를 빌려준다.
+ * 테스트 보조, 그 세션의 빈 계정을 만드는 보조를 빌려준다.
  *
  * Google 왕복은 네트워크 없이 재현할 수 없으므로 사용자·계정·세션 행만 실제 adapter로 만든다. 쿠키
  * 서명·세션 정책·저장 표·조회 경로는 전부 배포와 같은 코드를 지난다. provider 기본 test harness는
@@ -9,7 +9,9 @@
 import { serializeSignedCookie } from "better-call";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { systemClock } from "@eatbid/domain";
+import { DrizzleAccountRepository } from "../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { createAuthInstance, type AuthInstance } from "../src/platform/auth/auth-instance";
+import type { ResolvedPrincipal } from "../src/platform/auth/principal-reader";
 import { parseEnvironment } from "../src/platform/config/environment";
 import { createAuthDatabaseBinding } from "../src/platform/database/auth-database-adapter";
 import type { ManagedDatabase } from "../src/platform/database/managed-database";
@@ -106,6 +108,14 @@ export async function signInThroughAdapter(
   const headers = new Headers();
   headers.set("cookie", serialized.split(";")[0]!);
   return { userId: user.id, email: input.email, token, headers };
+}
+
+/**
+ * 가입 자체를 보지 않는 시험이 빈 계정(사업장·연락처 없음)에서 시작하게 한다. 가입 화면은 네 가지를 함께 받으므로(ADR 0144) 가입 명령으로는
+ * 이 상태를 만들지 않는다.
+ */
+export async function createBareAccount(client: DisposableDatabase["api"], subject: string): Promise<ResolvedPrincipal> {
+  return await new DrizzleAccountRepository(drizzle({ client })).initializeAccount({ subject, workspaceName: "시험 워크스페이스" });
 }
 
 export function sqlLiteral(value: string): string {

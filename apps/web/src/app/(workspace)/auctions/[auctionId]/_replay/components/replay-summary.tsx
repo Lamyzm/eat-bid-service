@@ -1,4 +1,5 @@
 /** @module 책임: 실제로 넣은 값과 방식마다 낙찰, 하한 이상, 하한미달이 몇 건인지와 낙찰값과의 차이를 칸 색 위의 표로 견준다. */
+import { MergedName } from '@/entities/value-method/components/merged-name';
 import { formatPercentPointDelta, groupDigits } from '@/shared/lib/number-format';
 
 import type { ReplayLine } from '../utils/replay-rows';
@@ -21,7 +22,7 @@ export function ReplaySummary({ lines }: { readonly lines: readonly ReplayLine[]
           ))}
         </tr>
       </thead>
-      {lines.map(({ key, name, note, mine, won, above, below, gap }) => (
+      {lines.map(({ key, name, method, note, mine, won, above, below, gap }) => (
         <tbody key={key} className='border-t border-tile-line'>
           <tr>
             <th
@@ -32,7 +33,7 @@ export function ReplaySummary({ lines }: { readonly lines: readonly ReplayLine[]
                 data-tile-tone={mine ? 'sky' : undefined}
                 className='block truncate text-control leading-snug font-bold text-tile-ink'
               >
-                {name}
+                <MergedName name={name} sole={method} />
               </b>
             </th>
             <td className='text-section leading-none font-bold'>{groupDigits(won)}</td>

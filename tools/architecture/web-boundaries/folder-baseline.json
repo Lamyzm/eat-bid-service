@@ -10,18 +10,11 @@
   "control-primitive-import": [],
   "entity-cross-import": [],
   "feature-cycle": [],
-  "frame-bypass": [
-    "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/login/_ui/login-screen.tsx"
-  ],
+  "frame-bypass": [],
   "hand-made-button": [
     "apps/web/src/app/(admin)/admin/_notes/components/follow-up-field.tsx",
-    "apps/web/src/app/(admin)/admin/customers/[workspaceId]/_customer/components/pass-form.tsx",
-    "apps/web/src/app/(admin)/admin/customers/_list/components/customer-filters.tsx",
     "apps/web/src/app/(landing)/_components/landing-motion.tsx",
     "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
-    "apps/web/src/app/(workspace)/analysis/(tabs)/_national/components/sido-table.tsx",
-    "apps/web/src/app/(workspace)/analysis/(tabs)/_today/components/sido-filter-panel.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_bids/components/firm-bids-table.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_rail/components/frequent-schools.tsx",
     "apps/web/src/app/(workspace)/review/_monthly/components/business-lines.tsx",
@@ -33,12 +26,6 @@
     "apps/web/src/app/(workspace)/review/_check/components/check-custom-range.tsx"
   ],
   "kind-folder": [
-    "apps/web/src/app/(auth)/login/_model/dev-login.test.ts",
-    "apps/web/src/app/(auth)/login/_model/dev-login.ts",
-    "apps/web/src/app/(auth)/login/_ui/email-login-form.tsx",
-    "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/login/_ui/login-screen.test.tsx",
-    "apps/web/src/app/(auth)/login/_ui/login-screen.tsx",
     "apps/web/src/app/(workspace)/_model/session-gate.test.ts",
     "apps/web/src/app/(workspace)/_model/session-gate.ts",
     "apps/web/src/app/internal/cache/revalidate/_dispatch.test.ts",

@@ -102,9 +102,9 @@ describe("연락처 설정 PostgreSQL 경계", () => {
       const repository = new DrizzleContactRepository(drizzle({ client: api }));
 
       await repository.replaceWorkspaceContactPhone({ workspaceId: 1n, phoneNumber: "010-5555-6666", actorPrincipalId: 1n });
-      expect(await repository.readCustomerContactPhone(1n)).toEqual({ phoneNumber: "010-5555-6666" });
-      expect(await repository.readCustomerContactPhone(2n)).toEqual({ phoneNumber: null });
-      expect(await repository.readCustomerContactPhone(99n)).toBeNull();
+      expect(await repository.readCustomerContact(1n)).toEqual({ phoneNumber: "010-5555-6666", contactName: null });
+      expect(await repository.readCustomerContact(2n)).toEqual({ phoneNumber: null, contactName: null });
+      expect(await repository.readCustomerContact(99n)).toBeNull();
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

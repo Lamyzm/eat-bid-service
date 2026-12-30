@@ -16,6 +16,7 @@ import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope }
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
 import type { ReplayValueReader } from "./auction-ledger-replay";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
@@ -118,7 +119,7 @@ function harness(options: {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW), options.replay ?? null);
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW), new AccountReplayValues(options.replay ?? null));
   const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),

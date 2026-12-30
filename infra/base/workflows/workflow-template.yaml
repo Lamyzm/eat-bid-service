@@ -1633,6 +1633,40 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
+    # 예약 entrypoint다(#1535, ADR 0148 결정 2). learned-pick-values와 같은 명령에 `--only-if-firm-waiting`만 더한다. 활성 값
+    # build가 다루지 않은 대상 업체가 있을 때만 이어서 계산하고, 없으면 대상 view와 활성 build만 읽고 끝난다. 계산하는 회차의
+    # 읽기와 메모리는 정규 회차와 같으므로 mutex와 자원도 같다.
+    - name: learned-pick-waiting-firms
+      synchronization:
+        mutexes:
+          - name: eatbid-mart-build
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: 1Gi
+          limits:
+            memory: 3Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid learned-pick-values
+            --only-if-firm-waiting
+            --as-of "$EATBID_WORKFLOW_CREATED_AT"
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --build-sha "$BUILD_SHA"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
     # 운영자 entrypoint다(ADR 0076 2026-12 한시 보완). 이미지에 실린 연구 동결 모형(`frozen/k2-<달>.npz`)을 모형 build로
     # 올려 물린다. 운영 DB에 쓰므로 그 달 모형을 확인한 사람만 부른다 — 어떤 DAG·예약도 이 template을 갖지 않는다.
     #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-model-import \

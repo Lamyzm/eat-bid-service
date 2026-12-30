@@ -1,21 +1,26 @@
 /** @module 책임: 점 그림에 찍을 값(내 값과 방식 넷)을 켜고 끄는 칩과 범례를 그린다. 칩의 도형이 그림의 도형이다. */
 'use client';
 
-import { METHOD_NAME, METHODS } from '@/app/(workspace)/results/_utils/methods';
+import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
+
+import { MethodLabel } from '@/app/(workspace)/results/_components/method-label';
 import { MethodShape } from '@/app/(workspace)/results/_components/method-shape';
+import { shownMethods } from '@/entities/value-method/utils/selected-source';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import type { Series } from '../utils/paint-scatter';
 
-const SERIES: readonly Series[] = ['mine', ...METHODS];
-
 export function SeriesChips({
   shown,
+  sole,
   onShow
 }: {
   readonly shown: ReadonlySet<Series>;
+  /** `eatbid 추천`과 합쳐 칩을 따로 두지 않는 방식이다. */
+  readonly sole: SelectableValueMethod | null;
   readonly onShow: (shown: ReadonlySet<Series>) => void;
 }) {
+  const all: readonly Series[] = ['mine', ...shownMethods(sole)];
   return (
     <>
       <ToggleGroup
@@ -23,10 +28,10 @@ export function SeriesChips({
         aria-label='차트에 찍을 값'
         spacing={1.5}
         value={[...shown]}
-        onValueChange={(next) => onShow(new Set(SERIES.filter((series) => next.includes(series))))}
+        onValueChange={(next) => onShow(new Set(all.filter((series) => next.includes(series))))}
         className='flex-wrap'
       >
-        {SERIES.map((series) => (
+        {all.map((series) => (
           <ToggleGroupItem
             key={series}
             value={series}
@@ -43,7 +48,7 @@ export function SeriesChips({
                 <MethodShape method={series} />
               )}
             </svg>
-            {series === 'mine' ? '내 값' : METHOD_NAME[series]}
+            {series === 'mine' ? '내 값' : <MethodLabel method={series} sole={sole} />}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

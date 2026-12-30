@@ -4,6 +4,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import { ACCOUNT_SESSION_COOKIE_PREFIX } from './account/account';
 import { FIXTURE_FIRM_ID } from './firm-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
@@ -19,13 +20,13 @@ export const GUARD_SCREENS: readonly GuardScreen[] = [
   { name: '넣을 공고', path: '/work' },
   { name: '결과', path: '/results' },
   { name: '결과 다른 공고', path: '/results/others' },
+  { name: '전국 개찰', path: '/openings' },
   { name: '공고 상세', path: `/auctions/${SUCCESS_AUCTION_ID}` },
   { name: '학교', path: `/organizations/${FIXTURE_SCHOOL_ID}` },
   { name: '업체', path: `/firms/${FIXTURE_FIRM_ID}` },
-  { name: '심화 분석', path: '/analysis' },
-  { name: '심화 분석 전국', path: '/analysis/national' },
   { name: '성적', path: '/review' },
-  { name: '홈', path: '/home' }
+  { name: '홈', path: '/home' },
+  { name: '내 계정', path: '/account' }
 ];
 
 /** 위 메뉴의 이름과 주소다. 화면을 옮겨 갈 때의 흔들림은 이 메뉴를 눌러 잰다. */
@@ -40,17 +41,22 @@ const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
   // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
   '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
-  '/work': `${WORK_SESSION_COOKIE_PREFIX}10`
+  '/openings': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  '/work': `${WORK_SESSION_COOKIE_PREFIX}10`,
+  '/account': `${ACCOUNT_SESSION_COOKIE_PREFIX}10`
 };
 
-/** 화면을 연다. 펼침판 화면을 열 때만 계정을 바꾼다. */
+/** 펼침판 화면을 열 때만 계정을 바꾼다. */
+async function signInFor(page: Page, path: string): Promise<void> {
+  const account = BOARD_ACCOUNTS[path.split('?')[0]!];
+  if (account === undefined) return;
+  const host = new URL(String(test.info().project.use.baseURL)).hostname;
+  await page.context().addCookies(signedInStorageState(host, account).cookies);
+}
+
+/** 화면을 연다. */
 export async function openGuardScreen(page: Page, path: string): Promise<void> {
-  const account = BOARD_ACCOUNTS[path];
-  if (account !== undefined) {
-    const host = new URL(String(test.info().project.use.baseURL)).hostname;
-    const { cookies } = signedInStorageState(host, account);
-    await page.context().addCookies(cookies);
-  }
+  await signInFor(page, path);
   await page.goto(path);
   await waitForScreenSettled(page);
 }
@@ -62,6 +68,60 @@ export async function waitForScreenSettled(page: Page): Promise<void> {
     timeout: 15_000
   });
   await page.waitForLoadState('networkidle');
+}
+
+/** 화면을 이미 그린 뒤에 도착할 만큼이다. */
+const LATE_MILLISECONDS = 500;
+
+/**
+ * 서버가 보낸 HTML에 없는 CSS를 늦게 보낸다. 이런 CSS는 화면을 그린 뒤에 도착하면 자리를 밀지만, 먼저 도착하는 날에는 밀지 않아 시험이 놓친다. 늘 늦게
+ * 보내면 실행마다 같은 결과가 나온다.
+ */
+export async function delayLateStyles(page: Page, path: string): Promise<void> {
+  await signInFor(page, path);
+  const response = await page.request.get(path);
+  // 오류 화면의 HTML과 견주면 홈의 CSS까지 모두 늦게 보낸다.
+  expect(response.ok(), `${path}의 HTML을 받지 못했습니다`).toBe(true);
+  const html = await response.text();
+  await page.route(/\.css(\?|$)/, async (route) => {
+    if (!html.includes(new URL(route.request().url()).pathname))
+      await new Promise((resolve) => setTimeout(resolve, LATE_MILLISECONDS));
+    await route.continue();
+  });
+}
+
+type TileDelayWindow = {
+  $RC?: (place: string, content: string) => void;
+  eatbidDelayedTiles?: number;
+};
+
+/**
+ * 칸의 내용을 뼈대보다 늦게 보인다. React는 HTML이 크면 뒤쪽 칸을 뼈대로 먼저 보내고 내용을 이어 보내, `$RC`를 불러 갈아 끼운다. 빠른 PC는 그 사이를
+ * 그리지 않고 지나가므로, 갈아 끼우기를 늘 늦춰야 뼈대와 내용의 높이 차이가 실행마다 똑같이 드러난다. 화면을 열기 전에 부른다.
+ */
+export async function delayTileContents(page: Page): Promise<void> {
+  await page.addInitScript((late) => {
+    const target = window as unknown as TileDelayWindow;
+    let reveal: TileDelayWindow['$RC'];
+    const revealLate: TileDelayWindow['$RC'] = (place, content) => {
+      if (document.getElementById(place)?.closest('[data-slot="tile-face"]') == null)
+        return reveal?.(place, content);
+      target.eatbidDelayedTiles = (target.eatbidDelayedTiles ?? 0) + 1;
+      // 첫 그림이 늦는 기계에서도 뼈대를 먼저 그리도록, 그림을 한 번 그린 때부터 센다.
+      requestAnimationFrame(() => setTimeout(() => reveal?.(place, content), late));
+    };
+    Object.defineProperty(target, '$RC', {
+      get: () => (reveal === undefined ? undefined : revealLate),
+      set: (next: TileDelayWindow['$RC']) => {
+        reveal = next;
+      }
+    });
+  }, LATE_MILLISECONDS);
+}
+
+/** 늦게 보인 칸의 수다. 0이면 React가 칸을 나눠 보내지 않았거나 `$RC`의 이름이 바뀌어, 시험이 아무것도 늦추지 못했다. */
+export async function countDelayedTiles(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as TileDelayWindow).eatbidDelayedTiles ?? 0);
 }
 
 /**

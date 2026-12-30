@@ -4,14 +4,12 @@
  */
 import { DockSlotHost } from '@/shared/ui/workspace-dock-slots';
 
-import { BrandLink, type BrandDestination } from './brand-link';
+import { BrandLink } from './brand-link';
 import { GlassHeader } from './glass-header';
 import { LinkNav } from './main-menu';
 import { mainMenu, menuGroups, operatorMenu, operatorMenuGroup, type NavGroup } from './nav-config';
 
 interface TopBarProps {
-  /** 로고가 여는 곳이다. 업무 화면은 대시보드이고, 같은 머리를 쓰는 로그인 화면만 랜딩으로 바꾼다(#1269). */
-  readonly brandTo?: BrandDestination;
   /** 세션을 읽는 계정 자리다. shell은 endpoint를 읽지 않으므로 상위 layout이 넣는다. */
   readonly account?: React.ReactNode;
   /**
@@ -31,13 +29,13 @@ interface TopBarProps {
  * (workspace-layout.css). 맨 위에서는 투명해 바탕 위에 서고, 화면을 내리면 유리로 붙는다(`GlassHeader`, PDR-0035). 안쪽 폭은
  * 모든 화면에서 한 폭이라 메뉴를 눌러 옮기는 동안 로고·메뉴·계정 자리가 움직이지 않는다(#1171).
  */
-export function TopBar({ brandTo = 'dashboard', account, operatorGate, search }: TopBarProps) {
+export function TopBar({ account, operatorGate, search }: TopBarProps) {
   return (
     <GlassHeader>
       {/* 로고와 메뉴 사이 16은 부품판 값(로고 오른쪽 12 + 줄 간격 4)이다. 좌우 여백은 화면 틀(PageFrame)과 같은 셸 여백이라 판 꼴
           화면에서 로고 x와 제목 x가 맞는다(#305). */}
       <div data-slot='workspace-header-inner' className='flex h-full items-center gap-4'>
-        <BrandLink to={brandTo} />
+        <BrandLink to='dashboard' />
         <div
           data-slot='workspace-menu-row'
           className='flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]'

@@ -2,6 +2,7 @@
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { MergedName } from '@/entities/value-method/components/merged-name';
 import { EmptyFace } from '@/app/(workspace)/results/_components/read-face';
 import type { ModelView } from '../utils/present-model';
 import './model.css';
@@ -15,13 +16,15 @@ export function ModelFace({ view }: { readonly view: ModelView }) {
       <TileCaption>비교한 공고 {formatCount(view.compared)}</TileCaption>
       <TileFigure>
         <ul data-slot='method-bars'>
-          {view.bars.map(({ key, name, count, share, tone }) => (
+          {view.bars.map(({ key, name, sole, count, share, tone }) => (
             <li
               key={key}
               data-kept={tone === 'other' ? undefined : tone}
               className='leading-tight font-semibold'
             >
-              <span>{name}</span>
+              <span>
+                <MergedName name={name} sole={sole} />
+              </span>
               <span className='flex items-center gap-1.5'>
                 <span
                   aria-hidden

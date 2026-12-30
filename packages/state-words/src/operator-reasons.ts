@@ -77,8 +77,8 @@ function entry<Code extends OperatorReasonCode>(code: Code, rest: Omit<OperatorR
 }
 
 export const OPERATOR_REASONS: Dictionary = Object.freeze({
-  "pass.waiting": entry("pass.waiting", { label: "이용권 없음", customer: state("value.pass-waiting"), operatorActions: ["이용권 발급"] }),
-  "pass.ended": entry("pass.ended", { label: "이용권 만료", detail: expiry, customer: state("value.pass-ended"), operatorActions: ["연장", "이용권 발급"] }),
+  "pass.waiting": entry("pass.waiting", { label: "이용권 없음", customer: state("value.pass-waiting"), operatorActions: ["계정 켜기"] }),
+  "pass.ended": entry("pass.ended", { label: "이용권 만료", detail: expiry, customer: state("value.pass-ended"), operatorActions: ["연장"] }),
   "pass.ending": entry("pass.ending", { label: "만료 7일 전", detail: expiry, customer: Object.freeze({ kind: "value", chip: "value.pass-ending" }), operatorActions: ["연장"] }),
   // 명단에 한 번도 없는 번호다.
   "firm.unobserved": entry("firm.unobserved", { label: "투찰 기록에서 아직 못 찾음", customer: state("firm.unobserved"), operatorActions: ["번호 확인"] }),

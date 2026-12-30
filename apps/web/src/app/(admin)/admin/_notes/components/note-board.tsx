@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 화면과 업체 한 곳 화면의 연락 기록 판 — 저장 한 줄, 최근 10줄과 `더 보기`, 접어 둔 숨긴 기록 — 을 조립한다(admin-ia spec
+ * @module 책임: 고객 화면과 업체 한 곳 화면의 연락 기록 판 — 저장 한 줄(고객 화면은 접어 둠), 최근 10줄과 `더 보기`, 접어 둔 숨긴 기록 — 을 조립한다(admin-ia spec
  * §1.3, README §5.3, #712). 대상은 고객이나 업체 하나이고 두 기록은 합치지 않는다. 판을 못 읽어도 화면은 선다. 그 자리에서 실패 한 줄과 다시
  * 읽기만 낸다.
  */
@@ -7,7 +7,7 @@
 
 import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type {
   OperatorNoteBoardV1Response,
@@ -16,6 +16,7 @@ import type {
 } from '@/api/operator';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
+import { Collapsible, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useNotes } from '../hooks/use-notes';
@@ -35,13 +36,17 @@ interface NoteBoardProps {
   readonly target: OperatorNoteTarget;
   /** 다시 연락할 날 칸을 두지 않는다(`영업 안 함`이 켜진 업체). */
   readonly followUpClosed?: boolean;
+  /** 저장 줄을 `기록하기`로 접어 두고 남긴 기록부터 보인다. 연락보다 다른 일로 더 자주 여는 고객 화면이 쓴다. */
+  readonly foldForm?: boolean;
 }
 
 /**
  * `더 보기`와 숨긴 기록의 펼침은 판 머리가 갖는다. 다시 읽기가 한 번 실패했다 돌아와도 펼쳐 둔 것이 접히지 않게 판 본문 밖에 둔다.
  */
-export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
+export function NoteBoard({ target, followUpClosed = false, foldForm = false }: NoteBoardProps) {
   const read = useNotes(target);
+  const [writing, setWriting] = useState(!foldForm);
+  const fold = useRef<HTMLButtonElement>(null);
   const [all, setAll] = useState(false);
   const [showRetracted, setShowRetracted] = useState(false);
 
@@ -68,31 +73,53 @@ export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
       );
     case 'ready':
       return (
-        <NoteBoardFrame>
-          <ReadyBoard
-            target={target}
-            followUpClosed={followUpClosed}
-            board={read.board}
-            all={all}
-            onAll={() => setAll(true)}
-            showRetracted={showRetracted}
-            onToggleRetracted={() => setShowRetracted((shown) => !shown)}
-          />
-        </NoteBoardFrame>
+        <Collapsible open={writing} onOpenChange={setWriting}>
+          <NoteBoardFrame
+            action={
+              foldForm ? (
+                <CollapsibleTrigger ref={fold} render={<Button variant='outline' size='sm' />}>
+                  {writing ? '접기' : '기록하기'}
+                </CollapsibleTrigger>
+              ) : null
+            }
+          >
+            <ReadyBoard
+              target={target}
+              followUpClosed={followUpClosed}
+              folded={!writing}
+              onAdded={() => {
+                if (!foldForm) return;
+                // 누른 `저장`이 접히며 사라지므로 초점을 먼저 옮긴다. 남긴 기록은 바로 아래 첫 줄이 말한다.
+                fold.current?.focus();
+                setWriting(false);
+              }}
+              board={read.board}
+              all={all}
+              onAll={() => setAll(true)}
+              showRetracted={showRetracted}
+              onToggleRetracted={() => setShowRetracted((shown) => !shown)}
+            />
+          </NoteBoardFrame>
+        </Collapsible>
       );
   }
 }
 
-function NoteBoardFrame({ children }: { readonly children: React.ReactNode }) {
+function NoteBoardFrame({
+  action = null,
+  children
+}: {
+  readonly action?: React.ReactNode;
+  readonly children: React.ReactNode;
+}) {
   return (
     <section aria-labelledby={HEADING_ID} className='rounded-panel bg-panel'>
-      <h2
-        id={HEADING_ID}
-        tabIndex={-1}
-        className='px-3.5 pt-4 pb-3 text-body font-bold outline-none'
-      >
-        연락 기록
-      </h2>
+      <div className='flex min-h-13 items-center justify-between gap-3 px-3.5 pt-2'>
+        <h2 id={HEADING_ID} tabIndex={-1} className='text-body font-bold outline-none'>
+          연락 기록
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -101,6 +128,8 @@ function NoteBoardFrame({ children }: { readonly children: React.ReactNode }) {
 type ReadyBoardProps = {
   readonly target: OperatorNoteTarget;
   readonly followUpClosed: boolean;
+  readonly folded: boolean;
+  readonly onAdded: () => void;
   readonly board: OperatorNoteBoardV1Response;
   readonly all: boolean;
   readonly onAll: () => void;
@@ -111,6 +140,8 @@ type ReadyBoardProps = {
 function ReadyBoard({
   target,
   followUpClosed,
+  folded,
+  onAdded,
   board,
   all,
   onAll,
@@ -123,7 +154,14 @@ function ReadyBoard({
 
   return (
     <>
-      <NoteForm target={target} followUpClosed={followUpClosed} standing={standing} today={today} />
+      <NoteForm
+        target={target}
+        followUpClosed={followUpClosed}
+        standing={standing}
+        today={today}
+        folded={folded}
+        onAdded={onAdded}
+      />
       {board.items.length === 0 ? (
         <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>
           아직 연락 기록이 없어요

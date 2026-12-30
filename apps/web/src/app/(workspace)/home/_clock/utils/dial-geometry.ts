@@ -24,6 +24,11 @@ export function dialAngle(hour: number, { from, to }: DialRange): number {
   return place * SWEEP - SWEEP / 2;
 }
 
+/** 고리에서 그 시각까지가 차지하는 몫(0~1)이다. */
+export function dialShare(hour: number, range: DialRange): number {
+  return (dialAngle(hour, range) + SWEEP / 2) / SWEEP;
+}
+
 /** 서버와 브라우저의 마지막 자리가 어긋나면 hydration 경고가 난다. 그림에 넉넉한 두 자리로 끊는다. */
 function round(value: number): number {
   return Math.round(value * 100) / 100;

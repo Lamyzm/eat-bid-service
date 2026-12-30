@@ -71,12 +71,20 @@ export function runnerUpOf(roster: OpenedRoster, winnerPartyId: bigint): { reado
 /**
  * 내 투찰 대신 이 값을 넣었다면 어땠을지다. 다른 업체의 투찰과 하한은 그대로 둔다. 다시 계산한 성적(PDR-0034)처럼 다른 업체의 가장 낮은 값과 같아도
  * 낙찰로 센다. 하한 이상인 다른 업체가 없으면 단독입찰이라 낙찰인지 유찰인지 가리지 않는다.
+ *
+ * `siblings`는 같은 계정의 다른 업체가 받은 값이다. 그 업체의 실제 투찰을 빼고 받은 값으로 견준다 — 실제 투찰을 두면 한 계정의 두 곳이 같은 공고에서 모두
+ * 낙찰이 된다. 받은 값이 서로 같으면 아직 나누기 전의 값이라 누가 낙찰인지 가리지 않는다.
  */
-export function verdictOf(roster: OpenedRoster, value: Money, ownPartyId: bigint | null): EatbidVerdict | null {
+export function verdictOf(
+  roster: OpenedRoster, value: Money, ownPartyId: bigint | null, siblings: ReadonlyMap<bigint, Money> = new Map(),
+): EatbidVerdict | null {
   const below = belowFloorAmount(value, roster.floorFacts);
   if (below === null) return null;
   if (below) return "below-floor";
-  const rival = standingBids(roster)?.find(({ row }) => row.supplierPartyId !== ownPartyId);
-  if (rival === undefined) return null;
-  return compareAmounts(value, rival.amount) <= 0 ? "won" : "lost";
+  const rival = standingBids(roster)?.find(({ row }) => row.supplierPartyId !== ownPartyId && !siblings.has(row.supplierPartyId));
+  const [sibling] = [...siblings.values()].filter((amount) => belowFloorAmount(amount, roster.floorFacts) === false).sort(compareAmounts);
+  if (rival === undefined && sibling === undefined) return null;
+  if (rival !== undefined && compareAmounts(value, rival.amount) > 0) return "lost";
+  const order = sibling === undefined ? -1 : compareAmounts(value, sibling);
+  return order === 0 ? null : order < 0 ? "won" : "lost";
 }

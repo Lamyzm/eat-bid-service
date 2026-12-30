@@ -33,8 +33,20 @@ export const myHomeQueryKeys = {
     [...myHomeQueryKeys.root(scope), 'summary', sorted(businessIds)] as const,
   ranking: (scope: PrivateWorkspaceScope, businessIds: readonly string[], cumulative: boolean) =>
     [...myHomeQueryKeys.root(scope), 'ranking', sorted(businessIds), cumulative] as const,
-  methods: (scope: PrivateWorkspaceScope, businessIds: readonly string[], method: ValueMethod) =>
-    [...myHomeQueryKeys.root(scope), 'methods', sorted(businessIds), method] as const,
+  /** @param month null이면 최근 1년이다. */
+  methods: (
+    scope: PrivateWorkspaceScope,
+    businessIds: readonly string[],
+    method: ValueMethod,
+    month: string | null = null
+  ) =>
+    [
+      ...myHomeQueryKeys.root(scope),
+      'methods',
+      sorted(businessIds),
+      method,
+      ...(month === null ? [] : [month])
+    ] as const,
   month: (scope: PrivateWorkspaceScope, businessIds: readonly string[], month: string) =>
     [...myHomeQueryKeys.root(scope), 'month', sorted(businessIds), month] as const,
   day: (scope: PrivateWorkspaceScope, businessIds: readonly string[], day: string) =>
@@ -67,13 +79,20 @@ export function createMyHomeQueries(request: ContractRequest) {
         placeholderData: keepPreviousData
       });
     },
-    methods(scope: PrivateWorkspaceScope, businessIds: readonly string[], method: ValueMethod) {
+    /** 넣을 공고와 홈의 기본은 최근 1년이다. 홈에서 달을 고르면 그달의 목록을 따로 읽는다(#1508). */
+    methods(
+      scope: PrivateWorkspaceScope,
+      businessIds: readonly string[],
+      method: ValueMethod,
+      month: string | null = null
+    ) {
       return infiniteQueryOptions({
-        queryKey: myHomeQueryKeys.methods(scope, businessIds, method),
+        queryKey: myHomeQueryKeys.methods(scope, businessIds, method, month),
         queryFn: ({ pageParam, signal }) =>
           getMyValueMethodWinsWith(request, {
             businessIds,
             missedMethod: method,
+            month,
             ...(pageParam === null ? {} : { cursor: pageParam }),
             signal
           }),

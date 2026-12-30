@@ -5,11 +5,11 @@ import { operatorNumberLinkV1Operations } from "./number-link.operations";
 import {
   designateLearnedFirmCommandSchema,
   learnedFirmDesignationResultSchema,
+  linkBusinessNumberCommandSchema,
   numberLinkCommandResultSchema,
 } from "./number-link.resource";
 
 const haedeul = { supplierPartyId: "8001", supplierLabel: "해들푸드", businessNumber: "1234567890" };
-const yeoubi = { supplierPartyId: "8002", supplierLabel: "여우비축산", businessNumber: "2234567890" };
 const decision = {
   businessNumberLinkId: "3",
   businessNumber: "9000000016",
@@ -36,7 +36,14 @@ describe("운영자 학습 업체·연결 계정 공개 계약", () => {
       .toBe(false);
   });
 
-  test("연결 결과는 계정마다 값과 학습 업체의 앞뒤를 싣고 왕복한다", () => {
+  test("번호 연결은 옮길 계정의 숫자 id만 받는다 — 사업자번호도 행위자도 입력이 아니다", () => {
+    expect(linkBusinessNumberCommandSchema.parse({ workspaceId: "5" })).toEqual({ workspaceId: "5" });
+    expect(linkBusinessNumberCommandSchema.safeParse({}).success).toBe(false);
+    expect(linkBusinessNumberCommandSchema.safeParse({ workspaceId: "5", businessNumber: "9000000016" }).success).toBe(false);
+    expect(linkBusinessNumberCommandSchema.safeParse({ workspaceId: "5", actorPrincipalId: "1" }).success).toBe(false);
+  });
+
+  test("연결 결과는 계정마다 묶음의 앞뒤를 싣고, 번호를 등록하지 않은 계정도 싣는다", () => {
     const result = {
       kind: "linked",
       decision,
@@ -49,8 +56,12 @@ describe("운영자 학습 업체·연결 계정 공개 계약", () => {
           firm: haedeul,
           holdsBefore: true,
           holdsAfter: false,
-          learnedFirmBefore: haedeul,
-          learnedFirmAfter: yeoubi,
+        }, {
+          workspace: { workspaceId: "5", name: "고객 5" },
+          registeredBusinessId: null,
+          firm: haedeul,
+          holdsBefore: false,
+          holdsAfter: true,
         }],
       },
     };
@@ -60,8 +71,8 @@ describe("운영자 학습 업체·연결 계정 공개 계약", () => {
 
   test("다섯 operation은 사업자번호가 아니라 숫자 id 경로에서 파생하고 server가 소유한다", () => {
     expect(operatorNumberLinkV1Operations.designateLearnedFirm.buildPath({})).toBe("/api/v1/operator/learned-firm-designations");
-    expect(operatorNumberLinkV1Operations.previewNumberLink.buildPath({ path: { registeredBusinessId: "10" } }))
-      .toBe("/api/v1/operator/registered-businesses/10/number-link-preview");
+    expect(operatorNumberLinkV1Operations.previewNumberLink.buildPath({ path: { registeredBusinessId: "10" }, query: { workspaceId: "5" } }))
+      .toBe("/api/v1/operator/registered-businesses/10/number-link-preview?workspaceId=5");
     expect(operatorNumberLinkV1Operations.linkBusinessNumber.buildPath({ path: { registeredBusinessId: "10" } }))
       .toBe("/api/v1/operator/registered-businesses/10/number-linking");
     expect(operatorNumberLinkV1Operations.relinkBusinessNumber.buildPath({ path: { registeredBusinessId: "10" } }))

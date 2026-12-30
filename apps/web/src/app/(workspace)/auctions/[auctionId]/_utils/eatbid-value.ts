@@ -1,9 +1,18 @@
 /**
- * @module 책임: 방식별 값 응답에서 공고마다 기준 사업장의 eatbid 값(그 달에 고른 방식의 값)과 방식마다의 값, 넣지 않은 공고의 전국 값을 찾는다. 재생으로 낙찰했을지는
- * 서버가 센 것을 그대로 쓴다.
+ * @module 책임: 방식별 값 응답에서 공고마다 기준 사업장의 `eatbid 추천` 값과 방식마다의 값, 넣지 않은 공고의 전국 값을 찾고, 추천이 어느 방식과 같은지를 붙인다. 재생으로
+ * 낙찰했을지는 서버가 센 것을 그대로 쓴다.
  */
-import type { MyAuctionModelValuesV1Response } from '@eatbid/contracts/api/v1/me';
+import type {
+  MyAuctionModelValuesV1Response,
+  SelectableValueMethod
+} from '@eatbid/contracts/api/v1/me';
 import { valueModelWords } from '@eatbid/state-words';
+
+import {
+  monthSource,
+  UNKNOWN_SOURCE,
+  type SelectedSource
+} from '@/entities/value-method/utils/selected-source';
 
 import { rateOf, type Rate } from './rate';
 
@@ -16,13 +25,17 @@ export interface ModelValue {
   readonly won: boolean | null;
 }
 
-/** 고른 방식의 값은 서버가 원 금액까지 준다. 방식별 값에는 금액이 없다. */
-export interface PickedValue extends ModelValue {
+/** `eatbid 추천`의 값이다. 서버가 원 금액까지 준다. */
+export interface PickedValue {
+  readonly rate: Rate;
+  readonly won: boolean | null;
   readonly amount: string;
+  /** 서버가 개찰한 달의 추천과 같은 값이라고 말한 방식이다. 나눈 값처럼 같은 방식이 없으면 null이다. 숫자가 같다는 것으로 채우지 않는다(#1510). */
+  readonly same: SelectableValueMethod | null;
 }
 
 export interface NoticeValues {
-  /** 그 달에 고른 방식의 값이다. 사업장이 넣지 않았거나 값을 내지 않는 공고는 null이다. */
+  /** 사업장이 넣지 않았거나 값을 내지 않는 공고는 null이다. */
   readonly picked: PickedValue | null;
   readonly models: readonly ModelValue[];
   readonly national: Rate | null;
@@ -36,9 +49,13 @@ export interface EatbidValues {
 
 const NONE: NoticeValues = { picked: null, models: [], national: null };
 
+/** 추천 옆에 견줄 방식이다. 고르기, 범례, 표, 명단이 모두 여기서 거른 방식만 세운다. 전국 값은 자리가 따로 있다. */
+const isCompared = (modelId: string) => modelId !== NATIONAL_MODEL;
+
 export function presentEatbidValues(
   response: MyAuctionModelValuesV1Response | null,
-  businessId: string | null
+  businessId: string | null,
+  source: SelectedSource = UNKNOWN_SOURCE
 ): EatbidValues {
   const business = response?.businesses.find((entry) => entry.businessId === businessId);
   const rows = new Map(
@@ -60,13 +77,13 @@ export function presentEatbidValues(
           picked:
             row.replay.state === 'value'
               ? {
-                  modelId: row.replay.modelId,
                   rate: rateOf(row.replay.value.rate.value),
                   won: row.replay.won,
-                  amount: row.replay.value.amount.amount
+                  amount: row.replay.value.amount.amount,
+                  same: row.openedMonth === null ? null : monthSource(source, row.openedMonth)
                 }
               : null,
-          models: models.filter((model) => model.modelId !== NATIONAL_MODEL),
+          models: models.filter(({ modelId }) => isCompared(modelId)),
           national: models.find((model) => model.modelId === NATIONAL_MODEL)?.rate ?? null
         }
       ];
@@ -74,8 +91,20 @@ export function presentEatbidValues(
   );
   return {
     of: (auctionId) => rows.get(auctionId) ?? NONE,
-    modelIds: (response?.modelIds ?? []).filter((id) => id !== NATIONAL_MODEL)
+    modelIds: (response?.modelIds ?? []).filter(isCompared)
   };
+}
+
+/** 보이는 공고 모두의 추천과 같은 방식이다. 한 건이라도 다르거나 모르면 null이고, 그때는 합치지 않는다. */
+export function soleSourceOf(
+  values: EatbidValues,
+  rounds: readonly { readonly auctionId: string }[]
+): SelectableValueMethod | null {
+  const [first = null, ...rest] = rounds.flatMap(({ auctionId }) => {
+    const { picked } = values.of(auctionId);
+    return picked === null ? [] : [picked.same];
+  });
+  return rest.every((same) => same === first) ? first : null;
 }
 
 export function modelNameOf(modelId: string): string {

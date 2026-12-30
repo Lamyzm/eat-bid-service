@@ -1,4 +1,5 @@
-/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태와 지원 하한 밖 브라우저 안내는 첫 paint 전 inline script로만 적용한다. */
+/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태, 지원 하한 밖 브라우저 안내, 뒤로 가기로 돌아온 표지는 첫 paint 전 inline script로만 적용한다. */
+import { RETURN_MARK_SCRIPT } from '@/shared/ui/entry-roll';
 import { Toaster } from '@/shared/ui/notify';
 import { AppProviders } from '@/shell/providers/app-providers';
 import { constructRootMetadata } from '@/shell/site/metadata';
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: OLD_BROWSER_GUARD_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: META_THEME_COLOR_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: RETURN_MARK_SCRIPT }} />
       </head>
       <body className='bg-background text-foreground overflow-x-clip font-sans antialiased'>
         <NextTopLoader color='var(--primary)' showSpinner={false} />

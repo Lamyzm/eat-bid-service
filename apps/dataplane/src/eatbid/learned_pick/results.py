@@ -17,13 +17,16 @@ class LearnedPickValuesResult:
     build_id: int | None
     model_build_id: int | None
     award_month: str | None
+    # 값 줄 수다. 그 가운데 `carried_count`줄은 앞 build에서 옮겨 적었고 나머지만 이번에 계산했다.
     row_count: int
+    carried_count: int
     enabled_firms: int
     firms_below_memory_minimum: tuple[int, ...]
     target_count: int
     # 읽은 지난 공고·투찰 수다. 기록만 하고 멈춤 조건으로 쓰지 않는다(ADR 0076 결정 4).
     past_round_count: int
     past_bid_count: int
+    # 이번에 계산한 줄만 본다.
     narrow_margin_count: int
     smallest_margin: float | None
     read_seconds: float
@@ -39,6 +42,7 @@ class LearnedPickValuesResult:
             else "",
             "award_month": self.award_month or "",
             "row_count": self.row_count,
+            "carried_count": self.carried_count,
             "enabled_firms": self.enabled_firms,
             "firms_below_memory_minimum": list(self.firms_below_memory_minimum),
             "target_count": self.target_count,

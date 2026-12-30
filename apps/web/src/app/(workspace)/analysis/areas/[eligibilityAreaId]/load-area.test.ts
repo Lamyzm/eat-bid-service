@@ -7,7 +7,7 @@ import {
   myAreaRecordFixture,
   nationalAreasFixture,
   YANGSAN_ID
-} from '@/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
+} from './__fixtures__/areas';
 import {
   areaAwardPointsFixture,
   areaDistributionWithMonths,
@@ -102,16 +102,18 @@ describe('지역 상세 조립(loadArea)', () => {
     expect((await loadArea('999999', SEARCH, readers(1))).kind).toBe('not-found');
   });
 
-  test('머리는 빵부스러기 심화 분석 › 전국 › 경남 › 김해시 제한과 시도 펼침 링크를 갖는다', async () => {
+  test('머리는 빵부스러기 전국 › 경남 › 김해시 제한이고 전국만 홈의 전국 현황판을 여는 링크다', async () => {
     const view = await ready(GIMHAE_ID);
     expect(view.heading.crumbs.map((crumb) => crumb.label)).toEqual([
-      '심화 분석',
       '전국',
       '경남',
       '김해시 제한'
     ]);
-    expect(view.heading.crumbs[2]?.href).toBe('/analysis/national?sido=4900');
-    expect(view.heading.crumbs[3]?.href).toBeNull();
+    expect(view.heading.crumbs.map((crumb) => crumb.href)).toEqual([
+      '/home?open=national',
+      null,
+      null
+    ]);
     expect(view.heading.title).toBe('경남 김해시 제한 공고');
     expect(view.heading.subtitle).toBe('참가제한지역 · 지난 12달 · 개찰 2025-11-25 ~ 2026-11-24');
   });

@@ -168,6 +168,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
       "/api/v1/operator/customers/{workspaceId}/business-areas",
+      // 계정의 사업장 칸 수다(#1445).
+      "/api/v1/operator/customers/{workspaceId}/business-slots",
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
@@ -305,6 +307,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOpeningDay",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
+        "getOperatorBusinessSlots",
         "getOperatorContactSetting",
         "getOperatorCustomer",
         "getOperatorCustomerContactPhone",
@@ -381,6 +384,7 @@ describe("canonical OpenAPI 산출물", () => {
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",
+        "setOperatorBusinessSlots",
         "setOperatorFirmDecline",
         "setOperatorFirmPhone",
         "summarizeMyBidHistory",

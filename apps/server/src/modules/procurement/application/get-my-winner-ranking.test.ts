@@ -14,6 +14,7 @@ import { GetMyWinnerRanking, type GetMyWinnerRankingInput, type MyWinnerRankingR
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
 /** 2026-12-03(목) 12:00 KST다. 구간을 고르지 않으면 2026-01~2026-12다. */
@@ -116,7 +117,7 @@ function harness(options: { readonly businesses?: readonly RegisteredBusinessRec
     listMonthKeys: async () => [],
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, { read: async () => ({ build: null, byParty: new Map() }) });
+  const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues({ read: async () => ({ build: null, byParty: new Map() }) }));
   const ranking = new GetMyWinnerRanking(snapshot, tallies, registered, ledgerRows, { findLabels: async (_snapshot, ids) => new Map(ids.map((id) => [id, LABELS.get(id) ?? null])) }, fixedClock(NOW));
   return { ranking, reads, periods: new GetMyResultPeriods(snapshot, tallies, ledgerRows, fixedClock(NOW)) };
 }

@@ -5,9 +5,14 @@
 않고, 같은 state를 같은 `AttnKernel`에 실어 부른다. 합성 시장은 씨앗 고정 난수로 만들고 실제 업체 번호·사업자번호·기관 번호를 쓰지
 않는다(ADR 0067 결정 7).
 
+값 목록(#1531)의 정답은 `research-tickets-expected.npz`에 따로 쓴다. 연구 13단계 `core.py`의 `below_matrix`·`greedy`를 그대로 부르고, 회차의
+무게는 같은 파일 `Weights.of`의 식(λ × 주의 무게 + (1 − λ) ÷ 회차 수)이다. 13단계는 열 개까지 골랐으므로 개수만 스무 개로 넘긴다.
+
 사용(연구 torch 환경, GPU 끔):
-  CUDA_VISIBLE_DEVICES="" EATBID_RESEARCH_FORWARD=2026-12 uv run --project <249 worktree>/apps/dataplane --with numpy --with scipy \
-    --with torch==2.11.0 --index https://download.pytorch.org/whl/cpu python tools/learned-pick/fixture.py --out-dir <출력 폴더>
+  CUDA_VISIBLE_DEVICES="" EATBID_RESEARCH_FORWARD=2026-12 PYTHONDONTWRITEBYTECODE=1 NUMBA_CACHE_DIR=<임시 폴더> \
+    uv run --project apps/dataplane --with scipy --with numba --with torch==2.11.0 --index https://download.pytorch.org/whl/cpu \
+    python tools/learned-pick/fixture.py --out-dir <출력 폴더>
+`NUMBA_CACHE_DIR`를 정하지 않으면 13단계 함수의 번역 결과가 연구 폴더에 쓰인다.
 """
 
 from __future__ import annotations
@@ -25,11 +30,15 @@ import numpy as np
 FORWARD = Path("F:/Project/eat-bid/data/mechanism/firm-backtest/research-2026-12/lab/forward")
 HARNESS = FORWARD / "harness-v2"
 K2_DIR = FORWARD / "2026-12" / "methods" / "K2"
+STAGE13 = FORWARD.parents[1] / "stage13-k2-split"
 MONTH = "2026-12"
 PAST_MONTHS = ("2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
 SEED = 20261206
 # 기억 70건을 넘는 업체 둘, 넘지 못하는 업체 하나. 번호는 합성이다.
 FIRMS = (7, 8, 9)
+TICKET_COUNT = 20
+# 2026-12 모형의 λ는 1이라 단순 평균과 섞는 식이 드러나지 않는다. 같은 모형에 λ만 바꾼 정답을 하나 더 둔다.
+MIXED_LAMBDA = 0.5
 CODE_COLUMNS = (
     "eligibility_area",
     "location_sido",
@@ -202,6 +211,18 @@ def research_targets(market: dict[str, object], observable: tuple[str, ...]) -> 
     return types.MappingProxyType({k: cols[k] for k in observable})
 
 
+def research_tickets(ds, firm: int, rounds: np.ndarray, weights: np.ndarray, first: np.ndarray) -> np.ndarray:
+    """13단계 `seqs.py`가 α = 1로 고르는 흐름이다: 회차마다 아래 경쟁 → 대상마다 첫 칸을 두고 무게를 준 탐욕 선택."""
+    import core as c
+
+    below = c.below_matrix(
+        rounds, ds.rounds["bid_start"], ds.rounds["bid_end"], ds.bids["party"], ds.bids["value_i"], ds.bids["Fv"], np.array([firm]), c.X_I8
+    )
+    again = np.argmax(c.X_CDF[None, : c.NG] - weights @ below[:, : c.NG], axis=1)
+    assert np.array_equal(again, first), "13단계 무게로 다시 고른 첫 칸이 K2와 다르다"
+    return np.stack([c.greedy(below, w, int(x), TICKET_COUNT, c.X_CDF) for w, x in zip(weights, first, strict=True)]) + 9800
+
+
 def _market_json(document: dict[str, object]) -> str:
     """사람이 diff로 읽을 수 있게 공고·투찰 한 줄에 하나씩 쓴다."""
     lines = ["{"]
@@ -227,6 +248,8 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get("CUDA_VISIBLE_DEVICES") != "":
         raise SystemExit('CUDA_VISIBLE_DEVICES=""로만 부른다(GPU를 쓰지 않는다)')
+    if not os.environ.get("NUMBA_CACHE_DIR"):
+        raise SystemExit("NUMBA_CACHE_DIR를 연구 폴더 밖으로 정한다(연구 폴더에 쓰지 않는다)")
     os.environ.setdefault("EATBID_RESEARCH_FORWARD", MONTH)
     sys.path.insert(0, str(HARNESS))
     import harness  # noqa: F401  v2를 먼저 sys.modules에 둔다
@@ -234,6 +257,8 @@ def main() -> None:
     from harness import data as D
     from harness.data import OBSERVABLE
 
+    # 13단계 폴더를 K2 폴더보다 뒤에 둔다. v2 채점대는 이미 sys.modules에 있어 13단계가 부르는 `harness`도 v2다.
+    sys.path.append(str(STAGE13))
     sys.path.insert(0, str(K2_DIR))
     import torch
     from shelf import scorectx as sc
@@ -250,6 +275,7 @@ def main() -> None:
     model.eval()
     lam = float(obj["lambda"])
     arrays: dict[str, np.ndarray] = {}
+    tickets: dict[str, np.ndarray] = {}
     digests: dict[str, str] = {}
     summary: dict[str, object] = {"firms": {}}
     month_offset = D.MONTH_INDEX["2025-03"]
@@ -266,6 +292,7 @@ def main() -> None:
             extra = sc.overlap_index(ctx).features(firm, tgt_all["org"], tgt_all["area"], mem["rows"])
             pairs = pair_tensor(tgt, memt, torch.tensor([[float(len(mem["curves"]))]]), torch.from_numpy(extra))
             pred = model(pairs, torch.as_tensor(mem["curves"], dtype=torch.float32)).numpy().astype(np.float64)
+            attention = model.weights(pairs).numpy().astype(np.float64)
         base = mem["curves"].mean(0)
         final = base[None, :] + lam * (pred - base[None, :])
         best = np.argmax(final, axis=1)
@@ -281,6 +308,13 @@ def main() -> None:
         arrays[f"{prefix}.predicted"] = pred
         arrays[f"{prefix}.multiples"] = (D.GRID[best]).astype(np.int64)
         arrays[f"{prefix}.seat_values"] = final[np.arange(len(best)), best]
+        attention /= attention.sum(1, keepdims=True)
+        for mix in (lam, MIXED_LAMBDA):
+            first = np.argmax(base[None, :] + mix * (pred - base[None, :]), axis=1)
+            round_weights = mix * attention + (1 - mix) / len(mem["rows"])
+            tickets[f"{prefix}.lambda{round(mix * 100)}"] = research_tickets(
+                ds, firm, np.asarray(mem["rows"], dtype=np.int64), round_weights, first
+            ).astype(np.int16)
         summary["firms"][str(firm)] = {  # type: ignore[index]
             "memory": int(len(mem["rows"])),
             "smallest_margin": float((ordered[:, -1] - ordered[:, -2]).min()),
@@ -305,6 +339,7 @@ def main() -> None:
         _market_json({**market, "expected": summary}), encoding="utf-8", newline="\n"
     )
     np.savez_compressed(args.out_dir / "research-k2-expected.npz", **arrays)
+    np.savez_compressed(args.out_dir / "research-tickets-expected.npz", **tickets)
     print(json.dumps(summary, ensure_ascii=False))
 
 

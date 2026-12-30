@@ -10,6 +10,8 @@ import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 
 export interface RankRow {
   readonly key: string;
+  /** 펼친 칸에서 고를 업체다. eaT 명단에서 아직 찾지 못한 내 사업장은 null이고, 눌러도 칸만 열린다. */
+  readonly firmId: string | null;
   readonly rank: number;
   readonly name: string;
   readonly count: number;
@@ -42,6 +44,7 @@ const FACE_RANKS = 7;
 function rowOf(entry: WinnerRankWire, most: number, pinned: string | undefined): RankRow {
   return {
     key: entry.supplierPartyId,
+    firmId: entry.supplierPartyId,
     rank: entry.rank,
     name: firmNameOf(entry.name),
     count: entry.auctionCount,
@@ -53,7 +56,8 @@ function rowOf(entry: WinnerRankWire, most: number, pinned: string | undefined):
 
 export function rankView(
   ranking: MyWinnerRankingV1Response,
-  businessName: (businessId: string) => string
+  businessName: (businessId: string) => string,
+  businessFirm: (businessId: string) => string | null
 ): RankView {
   const [first, ...others] = ranking.top;
   if (first === undefined) return { kind: 'unranked' };
@@ -70,6 +74,7 @@ export function rankView(
       : [
           {
             key: best.businessId,
+            firmId: businessFirm(best.businessId),
             rank: best.rank,
             name: businessName(best.businessId),
             count: best.auctionCount,

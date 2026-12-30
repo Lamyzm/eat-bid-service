@@ -29,6 +29,8 @@ export interface Progress {
   readonly steps: readonly ProgressStep[];
   /** 유찰이면 더 기다릴 명단이 없다. */
   readonly failed: boolean;
+  /** 아직 값을 넣을 수 있는 때다. */
+  readonly biddable: boolean;
 }
 
 /** 큰 단위 둘까지만 쓴다. `3일 5시간`, `2시간 36분`, `18분`이다. */
@@ -106,7 +108,9 @@ export function presentProgress(input: {
             )
           },
     steps,
-    failed: false
+    failed: false,
+    // 마감을 모르는 공고는 서버도 마감 전으로 보고 값을 준다.
+    biddable: !waiting && (deadline === null || now < deadline)
   };
 }
 
@@ -125,6 +129,7 @@ export function presentFailed(input: {
       step(STAGE_TEXT.failed, 'now', null),
       ...(rebidId === null ? [] : [step('재공고', 'next', null, rebidId)])
     ],
-    failed: true
+    failed: true,
+    biddable: false
   };
 }

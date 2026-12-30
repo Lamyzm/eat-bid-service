@@ -179,6 +179,37 @@ describe("값 나누기 배정 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
+  test("번호를 적는 버전의 줄은 번호마다 한 장이고, 번호를 적지 않는 앞 버전의 줄은 같은 표에 그대로 들어간다", async () => {
+    await withDatabase(async ({ api }) => {
+      // 기대 낙찰 열은 적지 않는다. 앞 버전만 쓰는 열이라 새 버전은 비워 둔다.
+      const insert = (line: { workspace?: number; business?: number; number?: string | null; sequence?: number; amount?: string; base?: string; rule?: string; bids?: number | null }) => api`
+        insert into app.value_split_assignment (workspace_id, registered_business_id, business_number, auction_attempt_id, base_amount, assignment_sequence,
+          ordering_bid_count, floor_rate, multiple_ten_thousandths, amount, reason, method, method_version, rule_version, assigned_at)
+        values (${line.workspace ?? 1}, ${line.business ?? 21}, ${line.number === undefined ? "9000000001" : line.number}, 1, ${line.base ?? "1234567.00"},
+          ${line.sequence ?? 1}, ${line.bids === undefined ? 12 : line.bids}, 90, 9956, ${line.amount ?? "1106222.00"}, 'own', 'learned', 'k2-1',
+          ${line.rule ?? "split-2"}, now())`;
+      const second = { business: 22, number: "9000000002", sequence: 2, amount: "1106333.00" };
+      await insert({});
+      await insert(second);
+      // 같은 번호는 다른 계정의 묶음에서 순번과 금액이 모두 달라도 둘째 장을 받지 못한다. 기초금액이 정정되면 새 장이다.
+      await expectDenied("번호의 둘째 장", () => insert({ workspace: 2, business: 91, sequence: 3, amount: "1106444.00" }));
+      await insert({ base: "1300000.00" });
+      // 다른 묶음은 같은 공고에서 같은 순번과 금액을 쓸 수 있고, 같은 묶음은 어느 쪽도 겹치지 못한다.
+      await insert({ workspace: 2, business: 91, number: "9000000003" });
+      await expectDenied("같은 묶음의 같은 금액", () => insert({ ...second, business: 24, number: "9000000004", sequence: 3 }));
+      await expectDenied("같은 묶음의 같은 순번", () => insert({ ...second, business: 24, number: "9000000004", amount: "1106555.00" }));
+
+      await expectDenied("번호 없는 새 버전", () => insert({ business: 25, number: null, sequence: 5, amount: "1106666.00" }));
+      await expectDenied("열 자리가 아닌 번호", () => insert({ business: 25, number: "900000000", sequence: 5, amount: "1106666.00" }));
+      await expectDenied("음수 투찰 수", () => insert({ business: 25, number: "9000000005", sequence: 5, amount: "1106666.00", bids: -1 }));
+      // 앞 버전은 번호를 적지 않는다. 같은 번호를 등록한 두 계정이 한 줄씩 받는 규칙이 새 표에서도 그대로 선다.
+      for (const [workspace, business] of [[1, 26], [2, 91]] as const) {
+        await insert({ workspace, business, number: null, bids: null, base: "1400000.00", rule: "split-1" });
+      }
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
   test("다른 계정의 배정은 같은 사업자번호가 받은 것만 읽고, 켜기 전에 업체 값을 본 공고만 이미 본 공고로 읽는다", async () => {
     await withDatabase(async ({ api, owner }) => {
       await amountsOf(api, secondAccountInput([1n], 9931));

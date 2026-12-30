@@ -1,7 +1,7 @@
 /**
- * @module 책임: 심화 분석 내 지역·전국 탭이 읽는 다섯 operation(전국·지역 요약·분포·내 지역·내 성적)을 재현하는 브라우저 검증 전용 fixture
+ * @module 책임: 지역 상세가 읽는 네 operation(전국·지역 요약·분포·내 성적)을 재현하는 브라우저 검증 전용 fixture
  * 응답기다. 제품 코드는 import하지 않는다. 계정 사업장 id는 등록 사업장 fixture(`my-businesses-fixture.ts`)와 같은 규칙으로 쿠키에서 정한다 —
- * 사업장 1곳·3곳·10곳 계정이 서로 다른 지역 수·사업장 수를 받는다.
+ * 사업장 1곳·3곳·10곳 계정이 서로 다른 사업장 수를 받는다.
  */
 import {
   areaDistributionV1ResponseSchema,
@@ -9,19 +9,14 @@ import {
   areaSummaryV1ResponseSchema,
   nationalAreasV1ResponseSchema
 } from '@eatbid/contracts/api/v1/analysis';
-import {
-  myAreaRecordV1ResponseSchema,
-  myAreasOverviewV1ResponseSchema,
-  myAreasV1Operations
-} from '@eatbid/contracts/api/v1/me';
+import { myAreaRecordV1ResponseSchema, myAreasV1Operations } from '@eatbid/contracts/api/v1/me';
 
 import {
   areaDistributionFixture,
   areaSummaryFixture,
   myAreaRecordFixture,
-  myAreasOverviewFixture,
   nationalAreasFixture
-} from '../../src/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
+} from '../../src/app/(workspace)/analysis/areas/[eligibilityAreaId]/__fixtures__/areas';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 const areaPath = (path: string) =>
@@ -59,10 +54,6 @@ export function analysisAreasFixtureResponse(request: Request): Response | undef
   const { pathname } = url;
   if (pathname === areaMarketV1Operations.getNationalAreas.openApiPath)
     return Response.json(nationalAreasV1ResponseSchema.parse(nationalAreasFixture(period)));
-  if (pathname === myAreasV1Operations.getMyAreasOverview.openApiPath)
-    return Response.json(
-      myAreasOverviewV1ResponseSchema.parse(myAreasOverviewFixture(businessIdsOf(request), period))
-    );
   const summary = SUMMARY.exec(pathname);
   if (summary !== null) {
     const body = areaSummaryFixture(decodeURIComponent(summary[1] ?? ''), period);

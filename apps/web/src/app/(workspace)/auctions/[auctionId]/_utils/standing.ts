@@ -1,6 +1,6 @@
 /**
- * @module 책임: 화면의 기준이 될 사업장 한 곳을 고른다. 주소가 고른 곳이 먼저이고, 없으면 이 공고에서 등수가 가장 앞선 사업장, 하한미달로라도 넣은 사업장, 명단에서
- * 찾은 첫 사업장 차례다. 서버의 첫 읽기와 브라우저가 같은 규칙을 써야 두 번 읽지 않는다.
+ * @module 책임: 화면의 기준이 될 사업장 한 곳을 고른다. 주소가 고른 곳이 있으면 그 안에서, 없으면 내 사업장 모두에서 이 공고의 등수가 가장 앞선 사업장, 하한미달로라도
+ * 넣은 사업장, 명단에서 찾은 첫 사업장 차례다. 서버의 첫 읽기와 브라우저가 같은 규칙을 써야 두 번 읽지 않는다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
@@ -36,23 +36,26 @@ function enteredBefore(outcome: MyAuctionOutcomeV1Response): readonly string[] {
 
 export function standingOf(
   businesses: readonly OwnBusiness[],
+  /** 결과에서 여러 곳을 골라 왔으면 그 공고에 넣은 곳이 서야 한다. 내 사업장이 아닌 번호는 고르지 않은 것과 같다. */
   picked: readonly string[],
   outcome: MyAuctionOutcomeV1Response | null
 ): OwnBusiness | null {
-  const chosen = businesses.find((business) => business.businessId === picked[0]);
-  if (chosen !== undefined) return chosen;
+  const chosen = businesses.filter(({ businessId }) => picked.includes(businessId));
+  const among = chosen.length === 0 ? businesses : chosen;
   const [best] = (outcome?.state === 'opened' ? outcome.rows : [])
     .flatMap((row) => {
       const order = orderOf(row);
-      return order === null ? [] : [{ businessId: row.businessId, order }];
+      return order === null || !among.some(({ businessId }) => businessId === row.businessId)
+        ? []
+        : [{ businessId: row.businessId, order }];
     })
     .toSorted((left, right) => left.order - right.order);
   const entered = new Set(outcome === null ? [] : enteredBefore(outcome));
   return (
-    businesses.find((business) => business.businessId === best?.businessId) ??
-    businesses.find((business) => entered.has(business.businessId)) ??
-    businesses.find((business) => business.supplierPartyId !== null) ??
-    businesses[0] ??
+    among.find((business) => business.businessId === best?.businessId) ??
+    among.find((business) => entered.has(business.businessId)) ??
+    among.find((business) => business.supplierPartyId !== null) ??
+    among[0] ??
     null
   );
 }

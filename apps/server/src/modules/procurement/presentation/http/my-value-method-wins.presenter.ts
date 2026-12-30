@@ -54,6 +54,9 @@ export function toMyValueMethodWinsResponse(
         methods: business.methods.map(({ method, compared, replayWon }) => ({ method, compared, replayWon })),
       })),
     }),
+    ...(record.selectedSource === null ? {} : {
+      selectedSource: { method: record.selectedSource.method, months: record.selectedSource.months.map(({ month, method }) => ({ month, method })) },
+    }),
     // 방식을 고르지 않은 요청에는 key를 싣지 않는다.
     ...(missed === null ? {} : {
       missed: {

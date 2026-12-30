@@ -10,11 +10,9 @@ import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "../../application/auction-ledger-reader";
 import {
-  readReplayValues,
   REPLAY_NOT_COMPUTED,
   replayKey,
   type LedgerReplay,
-  type ReplayValueReader,
   type ReplayValuesRecord,
 } from "../../application/auction-ledger-replay";
 import { AUCTION_LEDGER_CALCULATION_VERSION, belowFloorAmount, ledgerRowFacts, type LedgerOwnBid } from "../../application/auction-ledger-row";
@@ -25,6 +23,7 @@ import type { MyAuctionLedgerReader } from "../../application/my-auction-ledger-
 import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
 import type { KstDate } from "../../domain/kst-day";
 import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
+import { type AccountReplayValues, splitCalculationVersion } from "../../shared/value-split/application/account-replay-values";
 import { OpeningDayNotOnCalendar, openingDayWindow, type OpeningDayWindow } from "./opening-day-window";
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "./own-submission-reader";
 
@@ -64,7 +63,7 @@ export class GetMyOpeningDay {
     private readonly summary: Pick<AuctionLedgerReader, "roundSummaryBasis">,
     private readonly ledger: Pick<MyAuctionLedgerReader, "findRosterFacts">,
     private readonly submissions: OwnSubmissionReader,
-    private readonly replay: ReplayValueReader,
+    private readonly replay: AccountReplayValues,
     private readonly clock: Clock,
   ) {}
 
@@ -84,7 +83,7 @@ export class GetMyOpeningDay {
     const read = await this.readSnapshot(input.workspaceId, window);
     // 공개 판정이 값 읽기보다 먼저다. 공개 전 공고는 다시 계산한 값도 묻지 않는다.
     const published = read.facts.filter((fact) => rosterPublished(fact.openedAt, asOf));
-    const replay = await readReplayValues(this.replay, published);
+    const replay = await this.replay.read({ workspaceId: input.workspaceId, facts: published });
     const submissions = new Map(read.submissions.map((entry) => [replayKey(entry.supplierPartyId, entry.auctionAttemptId), entry]));
     const rows = published.flatMap((fact) => {
       const key = replayKey(fact.supplierPartyId, fact.auctionAttemptId);
@@ -98,7 +97,7 @@ export class GetMyOpeningDay {
     const representatives = representativeRowsOf(rows);
     return {
       asOf,
-      calculationVersion: MY_OPENING_DAY_CALCULATION_VERSION,
+      calculationVersion: splitCalculationVersion(MY_OPENING_DAY_CALCULATION_VERSION, replay.splitRule),
       day: window.day,
       roundSummaryBuildId: read.roundSummaryBuildId,
       replayBuild: replay.build,

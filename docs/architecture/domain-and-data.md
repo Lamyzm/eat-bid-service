@@ -401,20 +401,37 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 값 나누기 배정 (`app.value_split_assignment`)
 
-한 계정의 등록 사업장이 공고마다 배정받은 추천 값이다([ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md)). 스위치 `EATBID_VALUE_SPLIT=on`일 때만 읽고 쓴다.
+한 묶음의 사업자번호가 공고마다 배정받은 추천 값이다([ADR 0142](../adr/0142-opened-businesses-in-one-account-get-different-values.md),
+[ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)). 스위치 `EATBID_VALUE_SPLIT=on`일 때만 읽고 쓴다.
+서버가 지금 쓰는 규칙은 ADR 0142의 `split-1`이고, 묶음은 한 계정의 등록 사업장이다. 표에는 ADR 0148의 `split-2`가 쓸 열과 제약이 먼저 들어 있다(#1545).
 
 - **값을 보이기 전에 쓰고, 고치거나 지우지 않는다.** 화면 장부는 응답 뒤에 남는 기록이라 이 표를 대신하지 못한다.
-- grain은 (워크스페이스, 공고, 기초금액, 등록 사업장)이다. 기초금액이 정정되면 같은 배수로 만든 금액을 새 줄로 남긴다. 같은 워크스페이스·공고·기초금액에서 같은 금액 둘은 unique
-  제약이 막는다. `assignment_sequence`는 그 안에서 몇 번째로 배정한 값인가다(1부터).
+- **grain은 (공고, 기초금액, 사업자번호)다.** `business_number`는 등록과 같은 10자리이고 대조 키이지 식별자가 아니다. 기초금액이 정정되면 같은 배수로 만든 금액을 새 줄로 남긴다.
+- **`workspace_id`는 묶음의 기준 계정이다.** 운영자가 번호를 다른 계정의 묶음으로 옮길 수 있어, `registered_business_id`가 가리키는 등록의 계정과 다를 수 있다.
+- unique 제약이 셋이다. (공고, 기초금액, 사업자번호)는 번호 하나에 둘째 장이 생기지 않게 하고, (묶음, 공고, 기초금액, 금액)과 (묶음, 공고, 기초금액, 순번)은 한 묶음에서 금액과
+  순번이 겹치지 않게 한다. `assignment_sequence`는 그 묶음에서 몇 번째로 배정한 값인가다(1부터).
+- `ordering_bid_count`는 순서를 정할 때 센, 공고의 참가제한지역·품목에 넣은 투찰 수다(ADR 0148 결정 5).
+- **`split-1` 줄은 등록 사업장마다 한 줄이고 두 열이 비어 있다.** 같은 번호를 등록한 두 계정이 같은 배수를 한 줄씩 받는 규칙이라 번호를 적으면 위 제약과 어긋난다. 번호를 비울 수
+  있는 버전은 `split-1`뿐이며 check가 막는다. (묶음, 공고, 기초금액, 등록 사업장) unique와 기대 낙찰 열 넷은 `split-1`만 쓰고, 그 코드를 지우는 변경이 함께 지운다.
 - 권위 있는 값은 배수(`multiple_ten_thousandths`, 하한 기준액에 곱하는 0.0001 단위 정수)와 하한율이다. 금액은 여기서 같은 식으로 다시 나온다.
 - `reason`은 `own`(모델이 고른 값 그대로), `next`(이미 배정한 값 위에서 고른 다음 값), `carried`(같은 사업자번호가 이 공고에서 전에 받은 배수, 다른 계정에서 받은 것 포함)다. 다음 값을 고를 때 지난 회차를 쓴 업체는
-  `basis_supplier_party_id`, 규칙의 판은 `rule_version`에 남는다.
+  `basis_supplier_party_id`, 규칙의 버전은 `rule_version`에 남는다.
 - 공고 상세나 확장에서 공고를 열 때 연 사업장에만 쓴다. 목록은 읽기만 한다. 다른 계정의 줄은 같은 사업자번호가 받은 것만 읽어 이어받는다.
 - `expected_win_ratio`는 받은 값, `first_expected_win_ratio`는 첫 번째로 받았다면 받을 값(`first_multiple_ten_thousandths`)의 기대 낙찰(0~1)이다. 그 업체의 지난 회차
   `expected_round_count`건으로 세고, 회차가 모자라면 비어 있다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.
+- 지난 공고의 `eatbid 추천`은 이 기록이 있으면 기록한 배수로 낸다. 기록이 없으면 `mart.value_model_score_round`의 모델 값과 `core.bid_submission`의 투찰 시각으로 물을 때 나눈다.
+  그 답은 저장하지 않고 서버 process 안에만 24시간 둔다(ADR 0142 결정 11·12).
 - 운영자의 `값 배정` 화면(`/admin/value-orders`)이 저장된 순서와 기대를 그대로 읽는다. 결과는 배정한 값이 아니라 개찰 명단에 적힌 그 사업장의 투찰로
   정한다. 순서와 차이는 고객 응답에 싣지 않는다.
+
+**번호가 드는 묶음**은 서버 `procurement/shared/value-split/domain/number-group.ts`의 `groupWorkspaceOf` 하나가 정한다(ADR 0148 결정 4). 값 배정 표와 달리 저장하지 않고 물을 때 정한다.
+
+- 운영자의 연결 계정 결정(`app.business_number_link`)이 있으면 그 계정이다. 그 계정의 등록이나 이용권이 없어져도 결정은 남는다.
+- 결정이 없으면 지금 그 번호를 등록해 둔 이용권 계정 가운데 가장 먼저 등록한 계정이다. 뺐다가 다시 등록하면 `app.registered_business`에 새 줄이 생기고 앞 줄이 남으므로, 뺀 줄까지
+  읽어 처음 등록한 시각으로 견준다. 그런 계정이 없으면 묶음이 없다.
+- 같은 번호를 등록한 계정들을 합치지 않는다. 뒤에 다른 계정이 같은 번호를 등록해도 묶음은 그대로다.
+- 필요한 사실은 `NumberGroupReader`가 번호 수와 무관하게 조회 한 번으로 읽는다. 지금 부르는 곳은 운영자의 번호 묶기 API이고, 값 배정은 `split-2`가 들어올 때 부른다.
 
 #### 확장이 읽은 eaT 관측 (`app.business_eat_observation`)
 
@@ -453,7 +470,19 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   사업장)의 eaT 상호를 읽을 때 만든다(admin-area §3.1). `workspace.name`의 기본값 `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 뒀고,
   표시용이라 식별자·조인 키가 되지 않는다. 운영 고객 목록의 "이용 중"은 위 이용권 줄의 취소되지 않고 비지 않은 줄의 가장 늦은 끝으로 센다.
 
+#### 계정의 사업장 칸 수 (`app.account_business_slot_change`)
+
+계정이 사업장을 몇 곳까지 쓰기로 했는지의 권위다([ADR 0146](../adr/0146-account-business-slots.md) 결정 1~4). 운영자 경로만 쓴다.
+
+- **한 줄은 (계정, 칸 수 1~50, 바꾼 운영자, 때)이고 더하기만 한다.** 지금 값은 그 계정의 가장 나중 줄이다. 줄이 없으면 정한 적이 없는 계정이고 0칸이나
+  무제한으로 읽지 않는다. 바꾸기 전 값은 앞 줄에서 읽고 따로 저장하지 않는다.
+- **칸 수는 등록도 값도 막지 않는다.** 등록된 사업장이 칸 수보다 많으면 운영 사건이 남을 뿐이다.
+- 이용권을 새로 주는 줄과 같은 transaction에서 정한다. 이용 중인 계정의 연장, 취소, 해지는 칸 수를 바꾸지 않는다. 쓰는 쪽은 모두 계정 행을 `FOR UPDATE`로
+  잠그므로 등록이 읽은 칸 수와 저장된 칸 수가 어긋나지 않는다.
+
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
+
+> 지금은 값 판정에 쓰지 않는다. 값을 받는 조건은 이용권 하나다(ADR 0089 결정 3). 아래 표에 쓰는 API는 부르는 화면이 없다(#759).
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),
 [PDR-0010](../product/decisions/0010-market-seat-pilot-operation.md)).
@@ -494,21 +523,22 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 #### 학습 지정과 연결 계정 결정 (`app.learned_pick_designation`, `app.business_number_link`)
 
 [ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 3·4가 스위치를 값 판정에서 빼면서 둔 두 표다. 운영자 경로만 쓴다. 값 판정은
-#377부터 학습 지정 표를 읽고, 연결 계정 결정 표는 #473부터 읽지 않는다. dataplane 계산 대상도 #379부터 학습 지정을 읽는 view다(아래).
+#377부터 학습 지정 표를 읽고, 연결 계정 결정 표는 #473부터 읽지 않는다. 연결 계정 결정은 #1545부터 번호가 드는 묶음(위 값 나누기 배정)을 정한다. dataplane 계산 대상도 #379부터 학습 지정을 읽는 view다(아래).
 
 - **학습 지정은 (계정, 업체, 정한 시각·운영자, 까닭, 닫은 시각·운영자, 닫게 한 연결 결정)이다.** 계정마다 지금 줄 하나(부분 unique)이고,
   바꾸면 앞 줄을 닫고 새 줄을 쓴다. 기록이 없는 계정은 그 계정이 값을 받는 첫 등록 사업장의 업체가 학습 업체이므로, 표에는 그 기본과
   다른 지정만 남는다. 까닭은 운영자 지정·옛 스위치 옮김(마이그레이션이 켜진 스위치 줄을 켠 시각·운영자 그대로 옮긴다)·연결 결정을
-  무르며 되살림 셋이다.
+  무르며 되살림 셋이다. 되살림과 닫게 한 연결 결정은 #1545 전에 생긴 줄에만 있다.
 - **연결 계정 결정은 (사업자번호, 계정, 정한 시각·운영자, 처음/바꾸기, 취소 시각·운영자)이다.** 번호마다 줄이 쌓이고 지금 결정은
   취소되지 않은 가장 나중 줄이다. 다른 계정의 등록은 지우지 않는다 — 등록 유일성이 계정 안에서만 걸려 지우면 다시 등록할 수 있다.
-  결정이 없는 번호는 가장 먼저 등록한 계정이 받는다(결정 전부터 값을 받던 고객). 같은 번호의 쓰기는 advisory lock으로 줄 세운다.
-- **연결 결정으로 지정 업체를 잃은 계정은 지정이 닫히고** 남은 첫 사업장이 학습 업체가 된다. 닫힌 줄은 그 결정을 가리키므로, 결정을
-  정한 날(KST) 안에 무르면 그 계정에 다른 지정이 없을 때 같은 업체로 되살린다.
-- 번호를 가진 계정과 학습 업체를 가르는 규칙은 서버 `procurement/domain/number-holding.ts` 한 곳이다. 미리 보기와 쓰기가 같은 계산을 쓴다.
+  결정이 없는 번호의 묶음은 위 값 나누기 배정의 규칙이 정한다. 같은 번호의 쓰기는 advisory lock으로 줄 세운다.
+- **연결 결정은 묶음만 옮긴다(#1545).** 번호를 등록한 계정이 하나뿐이어도 정할 수 있고, 그 번호를 등록하지 않은 계정으로도 옮길 수 있다. 정하거나
+  무를 때 등록과 학습 지정을 바꾸지 않는다. `split-1`은 묶음을 읽지 않으므로 지금은 결정해도 값이 달라지지 않는다. `split-2`부터 옮긴 뒤 처음
+  배정하는 공고에 새 묶음을 쓰고, 이미 배정한 값은 그대로 둔다.
+- 미리 보기와 쓰기는 `groupWorkspaceOf` 하나로 같은 묶음을 낸다. 계정의 학습 업체를 정하는 규칙은 서버 `procurement/domain/number-holding.ts`가 소유한다.
 - **값 판정(#377, #473에서 고침):** 같은 번호가 다른 계정에 있어도 값을 막지 않는다. 이용권 계정은 등록한 업체 값을 모두 받고
   이용권 발급·연장도 막지 않는다. 운영자는 고객 화면 사업장 줄에서 같은 번호 고객을 보고 사업장을 빼거나 이용권을 해지한다.
-  연결 계정 결정 표와 운영 API는 남아 있지만 값에 영향이 없다(다시 막을 기준은 ADR 0089 결정 3).
+  연결 계정 결정은 값을 받을 자격에 영향이 없다(다시 막을 기준은 ADR 0089 결정 3).
 - **계산 대상 view(`app.learned_pick_value_target`, #379, #827):** 이용권이 지금 살아 있는 계정(`[시작, 끝)`, 취소 안 됨)의 업체로 이어진
   등록 사업장마다 한 줄(계정, 등록 사업장, 업체, 늘 `registered`인 `source`, `target_since`)이다(ADR 0118). 사업자번호는 서버와 같은 두 표기 정확 대조로 업체에 잇고, 업체가 둘
   이상이거나 아직 관측되지 않은 번호는 건너뛴다. 같은 번호가 다른 계정에 있어도 빼지 않는다(#473). 표가 아니라 view인 이유는 등록 뒤
@@ -545,8 +575,11 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **한 줄은 (계정 `workspace_id`, 사건 종류, 시각)과 그때 굳힌 사실이다.** 사실은 사업자번호 앞 3자리, 그때 eaT가 붙인 상호(미관측이면
   비움), 같은 번호를 살아 있는 등록으로 가진 다른 계정 번호, 이용권을 쓴 뒤 그 계정의 살아 있는 기간 가운데 가장 늦은 끝이다. 감시가
   나중에 계정 상태를 다시 읽으면 그 사이 바뀐 값이 섞이므로 쓰는 순간 굳힌다. 행은 고치지도 지우지도 않는다.
-- **종류는 셋이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
-  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름).
+- **종류는 넷이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
+  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름), `business_slots_exceeded`(등록을 마친 사업장 수가 칸 수보다 많음, 넘은 채로 한 곳을
+  더 등록할 때마다 한 줄).
+- **`business_slots_exceeded`만 두 수를 담는다.** 그 순간의 등록된 사업장 수(`active_business_count`)와 칸 수(`business_slots`)이고, 다른 종류는 두 열이
+  비어 있다. 이 종류에는 상호, 사업자번호 앞자리, 같은 번호의 다른 계정을 담지 않는다(배열 열은 빈 배열). DB check가 지킨다.
 - **사용자가 넣은 글(주소·전화번호·고객 이름)·Google 이름·메일 열을 두지 않는다.** 텔레그램으로 나가는 표라 실을 길을 처음부터 없앤다.
 - 같은 사건을 두 번 보내지 않는 근거는 `monitoring.notification.operator_event_id`다(FK 없음 — 감시 원장이 사용자 작성 상태 표의 수명에
   묶이지 않게 한다).
@@ -587,18 +620,30 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   요청이 주입된 Clock의 지금보다 늦으면 지금으로 자르고 마이크로초 아래는 버린다. `updated_at`은 커서가 마지막으로 움직인 서버 시각이다.
 - 결과(회차)마다 줄을 두지 않는다. 판정에 쓰는 것은 마지막 확인 시각 하나다. 홈 집계는 읽기 port(`RESULT_SEEN_CURSOR_READER`)만 받는다.
 
-#### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
+#### 운영자 연락처·고객 이름과 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
 
-고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다
-([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 7, #401).
+고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 이름과 전화번호다
+([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 7, [ADR 0144](../adr/0144-signup-requires-contact-and-business.md)).
 
 - **운영자 연락처는 서비스 전체에 한 줄이다.** 키 열 `singleton`이 언제나 참이라 두 번째 줄이 생기지 않는다. 줄이 없으면 운영자가
   아직 넣지 않은 것이고 고객 쪽은 연락처·계좌 줄을 그리지 않는다. 운영자 경로(`OperatorGuard`)만 쓰고, 바꾼 운영자와 시각을 남긴다.
 - **계좌는 은행·계좌번호·예금주 세 칸이 함께 있거나 함께 비어 있다**(check). 금액 칸은 두지 않는다 — 요금이 정해지지 않았다.
 - **번호와 계좌는 코드·환경 변수·시드에 넣지 않는다.** 운영자가 `/admin/settings`에서 넣는다.
-- **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 때 받되 넣지 않아도 된다(사용자 결정 Q1). 지우면 줄을 지운다 — 지운
+- **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 화면(#698)이 나간 뒤의 새 계정은 가입할 때 반드시 받는다(ADR 0144). 지우면 줄을 지운다 — 지운
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
+- **이름(`contact_name`)은 그 번호로 전화해 찾을 사람이다.** 번호와 같은 행이라 번호를 지우면 함께 지워지고, 번호만 바꾸면 그대로다. 이름을 받기 전에
+  만든 계정은 비어 있다. Google 이름(`app.auth_user.name`)이나 운영자가 붙인 `app.workspace.operator_name`과 서로 채우지 않는다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+- 이름과 전화번호는 로그와 `app.operator_event`(텔레그램 알림의 원천)에 남기지 않는다.
+
+#### 약관 동의 (`app.terms_consent`)
+
+사람(`principal_id`)이 어느 약관에 언제 동의했는지의 기록이다(ADR 0144 결정 7).
+
+- **한 행은 (`principal_id`, `terms_effective_date`, `consented_at`)이고 키는 앞의 둘이다.** 약관은 시행일로 구분하고, 약관이 바뀌면 새 행이 생긴다. 행을
+  고치거나 지우지 않는다.
+- 지금 시행일은 `packages/contracts`의 `currentTermsEffectiveDate` 하나다. `/terms` 화면과 가입 명령이 함께 읽고, 다른 시행일의 동의는 저장하지 않는다.
+- 가입 정보를 필수로 받기 전에 만든 계정에는 이 기록이 없다. 동의한 것으로 채우지 않는다.
 
 #### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
 
@@ -644,13 +689,14 @@ DDL이 아니었고, 두 번째 Drizzle 권위를 없애기 위해 package째 �
 `identity_subject`만 `(provider, issuer, subject)`를 보존해 bigint `principal_id`에 연결한다.
 API role은 이 application-owned 테이블만 읽고 쓸 수 있으며 schema 생성 권한은 갖지 않는다.
 
-**워크스페이스는 첫 저장이 만든다.** 혼자 쓰는 사용자에게 조직 생성 화면을 먼저 보이지 않되 관계는
-그대로 둔다. `principal`과 `identity_subject`는 로그인 경로에서 만들고, `workspace`와 `owner` membership은
-사용자가 첫 사업자를 저장하는 command 안에서 같은 트랜잭션으로 만든다. 안전해야 할 세션 조회(GET)가
-행을 만들지 않게 하기 위한 것이다. 동시 첫 저장 두 건이 워크스페이스를 둘 만들지 않도록
-`workspace_membership`에 `(principal_id) where role = 'owner'` 부분 unique를 두고, `role`은 `owner|member`
-check로 좁힌다. 애플리케이션 선검사만으로는 서로의 미커밋 행을 보지 못해 막을 수 없다. 상세는
-[ADR 0032](../adr/0032-authentication-and-authorization-boundary.md) §3·§8을 따른다.
+**계정은 가입 command 하나가 만든다.** 혼자 쓰는 사용자에게 조직 생성 화면을 먼저 보이지 않되 관계는
+그대로 둔다. `initializeCurrentAccount`가 `principal`·`identity_subject`·`workspace`·`owner` membership·기본
+워크스페이스 관계와, 가입할 때 받은 약관 동의·연락처·첫 사업장을 같은 트랜잭션으로 만든다. 안전해야 할 세션
+조회(GET)가 행을 만들지 않게 하기 위한 것이다. 동시 요청 두 건이 워크스페이스를 둘 만들지 않는 것은
+`principal_default_workspace`의 키가 막는다. 애플리케이션 선검사만으로는 서로의 미커밋 행을 보지 못해 막을 수
+없다. `role`은 `owner|member` check로 좁힌다. 상세는
+[ADR 0032](../adr/0032-authentication-and-authorization-boundary.md) §3·§8과
+[ADR 0144](../adr/0144-signup-requires-contact-and-business.md)를 따른다.
 
 **운영자 권한은 `app.operator_grant`의 부여·회수 이력이다.** principal의 boolean 열이 아니라 행마다 대상
 `principal_id`, 부여자 `granted_by_principal_id`, `granted_at`, `reason`, 회수 시각 `revoked_at`을 남기고, 회수는 행을
@@ -994,13 +1040,18 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
 | `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
-| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄 |
+| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 아직 읽는 곳이 없다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
 | `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
 값 표는 계산 대상 업체(이용권 계정의 학습 업체)와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
 값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
+
+`ticket_multiples`는 0.0001 단위 정수 20개다. 첫 칸은 `multiple_ten_thousandths`와 같고 뒤 칸은 앞 값들이 이미 있을 때 기대 낙찰을 가장 많이 늘리는
+순서이므로, 순서가 뜻이다. 이 열이 생기기 전의 build는 null이다. 값 build는 대상 줄을 모두 쓰지만 모두 계산하지는 않는다. 활성 build가 같은 규칙과 같은 모형으로
+만든 것이면 관측 입력이 같은 공고의 줄을 최신 개정본 번호로 바꿔 옮겨 적고, 새 공고·입력이 바뀐 공고·새 업체만 계산한다(ADR 0148 결정 2). 그래서 같은 모형
+안에서는 지난 회차의 결과가 늦게 고쳐져도 이미 만든 값이 바뀌지 않는다. `computed_in_build_id`는 줄을 실제로 계산한 값 build다. 계산한 때와 입력 발행, 코드 버전은 그 build의 원장 행에서 찾는다.
 
 **업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.

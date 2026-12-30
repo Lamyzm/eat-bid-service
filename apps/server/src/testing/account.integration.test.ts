@@ -113,6 +113,34 @@ describe("계정 초기화와 등록 사업자 저장", () => {
       expect(await counts(owner)).toMatchObject({ principal: 1, workspace: 1, default_workspace: 1 });
     });
   }, 180_000);
+
+  test("워크스페이스가 아직 없는 계정은 새 계정이라 가입할 때 받은 정보도 함께 남는다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const repository = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      await owner.unsafe(`
+        with created as (insert into app.principal default values returning principal_id)
+        insert into app.identity_subject (principal_id, provider, issuer, subject)
+        select principal_id, 'better-auth', 'urn:eatbid:auth', 'partial-signup' from created
+      `);
+
+      await repository.initializeAccount({
+        subject: "partial-signup",
+        workspaceName,
+        signup: {
+          termsEffectiveDate: "2026-12-10",
+          contactName: "홍길동",
+          phoneNumber: "010-1234-5678",
+          businessNumber: observedBusinessNumber,
+        },
+      });
+
+      expect(await counts(owner)).toMatchObject({ principal: 1, workspace: 1, registered_business: 1 });
+      expect(await owner`select contact_name, phone_number from app.workspace_contact_phone`)
+        .toMatchObject([{ contact_name: "홍길동", phone_number: "010-1234-5678" }]);
+      expect(await owner`select terms_effective_date::text as effective from app.terms_consent`)
+        .toMatchObject([{ effective: "2026-12-10" }]);
+    });
+  }, 180_000);
 });
 
 describe("사업자 등록의 소유와 대조", () => {

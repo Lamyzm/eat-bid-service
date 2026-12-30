@@ -1,13 +1,14 @@
 /**
- * @module 책임: 운영자 고객 목록의 거르기·정렬·쪽 나누기·칩 수와 고객 한 명의 사업장 줄을 PostgreSQL에서 한 번에 세어 읽는다(#384).
+ * @module 책임: 운영자 고객 목록의 거르기·정렬·쪽 나누기·칩 수와 고객 한 명을 PostgreSQL에서 한 번에 세어 읽는다(#384).
  *
  * 목록은 서버에서 거르고 자르고 센다(admin-area §12). "값 못 받는 사업장"처럼 읽을 때 만드는 값도 쪽 나누기 전에 계산해야 하므로 계정·
- * 사업장·이용권 끝·로그인 메일을 한 CTE로 묶는다. 사업장의 업체 대조는 등록 조회(`registered-business-queries.ts`)와 같은 정확 대조이고,
+ * 사업장·이용권 끝·로그인 메일을 한 CTE로 묶는다. 사업장 줄은 `customer-business-queries.ts`가 읽고,
  * 이용권의 "가장 늦은 끝"은 이용권 규칙(`counted`)과 같은 정의 — 취소하지 않았고 비지 않은 줄 — 다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../platform/auth/auth-identity";
+import { decidedBusinessSlots } from "../../../../platform/database/decided-business-slots";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type {
   OperatorCustomerBusinessRow,
@@ -16,79 +17,9 @@ import type {
   OperatorCustomerRow,
   OperatorCustomerStateCountsRecord,
 } from "../../application/operator-customer-reader";
-import { BUSINESS_NUMBER_SCHEME } from "../../../../platform/database/supplier-party-of-number";
-import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
+import { UTC_INSTANT_FORMAT, at, count, identifier, instantOf, rows, textArray, type AccountDatabase, type Count } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
-
-type Count = string | bigint | number;
-
-function count(value: Count | null | undefined): number {
-  const parsed = Number(value ?? 0);
-  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new TypeError("Database count is invalid");
-  return parsed;
-}
-
-function at(instant: { toString(): string }): SQL {
-  return sql`${instant.toString()}::timestamptz`;
-}
-
-/** 등록 조회와 같은 두 표기 정확 대조다. 유사도나 부분 일치로 넓히지 않는다. */
-/** 등록 번호(`registration` 별칭)가 eaT 업체 사업자번호 코드와 맞는 두 표기(숫자만, 하이픈)다. 업체 화면의 우리 고객도 같은 대조를 쓴다. */
-export const businessNumberCandidates = sql`(
-  registration.business_number::text,
-  substr(registration.business_number::text, 1, 3) || '-'
-    || substr(registration.business_number::text, 4, 2) || '-'
-    || substr(registration.business_number::text, 6, 5)
-)`;
-
-/**
- * 살아 있는 등록마다 업체 대조·상호·같은 번호 여부·대표 사업장 차례를 붙인다. 상호는 업체가 하나로 대조됐을 때만 가장 최근 명단 줄에서
- * (업체, 개찰 시각) 색인으로 하나 읽는다.
- */
-export const businessCte = sql`
-  business as (
-    select registration.workspace_id, registration.registered_business_id, registration.business_number,
-           registration.registered_at, party.supplier_party_count, party.supplier_party_id
-      from app.registered_business registration
-      left join lateral (
-        select count(distinct supplier.supplier_party_id) as supplier_party_count,
-               min(supplier.supplier_party_id) as supplier_party_id
-          from core.code_scheme scheme
-          join core.code_value value
-            on value.code_scheme_id = scheme.code_scheme_id
-           and value.code in ${businessNumberCandidates}
-          join core.supplier_party supplier on supplier.business_number_code_value_id = value.code_value_id
-         where scheme.namespace = ${BUSINESS_NUMBER_SCHEME}
-      ) party on true
-     where registration.revoked_at is null
-  ),
-  shared_number as (
-    select business_number
-      from app.registered_business
-     where revoked_at is null
-     group by business_number
-    having count(distinct workspace_id) > 1
-  ),
-  labeled as (
-    select business.*,
-           label.supplier_label,
-           shared.business_number is not null as shared,
-           row_number() over (
-             partition by business.workspace_id order by business.registered_at, business.registered_business_id
-           ) as position
-      from business
-      left join lateral (
-        select bid.supplier_label
-          from core.bid_submission bid
-         where business.supplier_party_count = 1
-           and bid.supplier_party_id = business.supplier_party_id
-           and bid.supplier_label is not null
-           and bid.supplier_label <> ''
-         order by bid.opened_at desc
-         limit 1
-      ) label on true
-      left join shared_number shared on shared.business_number = business.business_number
-  )`;
+import { businessCte, businessesOf, businessesOfPage } from "../../shared/registered-businesses/infrastructure/drizzle/customer-business-queries";
 
 const memberCte = sql`
   member as (
@@ -117,6 +48,7 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
            count(*) filter (where shared) as same_number_count,
            -- 같은 번호는 값을 막지 않는다(#473). 값이 안 나가는 사업장은 업체를 못 찾았거나 업체가 둘인 곳뿐이다.
            count(*) filter (where supplier_party_id is null or supplier_party_count > 1) as blocked_count,
+           count(*) filter (where supplier_party_id is null) as unobserved_count,
            max(supplier_label) filter (where position = 1) as representative_label
       from labeled
      group by workspace_id
@@ -136,8 +68,10 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
            workspace.created_at,
            coalesce(member.emails, '{}'::text[]) as emails,
            coalesce(summary.business_count, 0) as business_count,
+           ${decidedBusinessSlots(sql`workspace.workspace_id`)} as business_slots,
            coalesce(summary.same_number_count, 0) as same_number_count,
            coalesce(summary.blocked_count, 0) as blocked_count,
+           coalesce(summary.unobserved_count, 0) as unobserved_count,
            summary.representative_label,
            pass_end.ends_at,
            case
@@ -157,7 +91,9 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
   ),
   scoped as (
     select customer.*,
-           customer.pass_state in ('active', 'ending') and customer.blocked_count > 0 as no_value
+           customer.pass_state in ('active', 'ending') and customer.blocked_count > 0 as no_value,
+           -- 칸 수를 정하지 않은 고객은 초과를 묻지 않는다.
+           coalesce(customer.business_count > customer.business_slots, false) as over_slots
       from customer
      where ${queryCondition(filter)}
        and ${changedCondition(filter)}
@@ -234,6 +170,10 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
       return sql`scoped.pass_state = 'expired'`;
     case "no-value":
       return sql`scoped.no_value`;
+    case "over":
+      return sql`scoped.over_slots`;
+    case "unobserved":
+      return sql`scoped.unobserved_count > 0`;
   }
 }
 
@@ -241,8 +181,9 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
 function ordering(filter: OperatorCustomerFilter): SQL {
   switch (filter.sort) {
     case "ends":
-      // 아직 안 끝난 고객을 끝이 가까운 순으로, 그다음 최근에 끝난 고객, 마지막에 이용권 없는 고객이다.
-      return sql`(scoped.ends_at is null), (scoped.ends_at <= ${at(filter.now)}),
+      // 손볼 고객이 위에 온다: 새 고객을 신청이 늦은 순으로, 최근에 끝난 고객, 아직 안 끝난 고객을 끝이 가까운 순으로 두고 나머지는 마지막이다.
+      return sql`(not scoped.is_new), case when scoped.is_new then scoped.created_at end desc,
+        (scoped.ends_at is null), (scoped.ends_at > ${at(filter.now)}),
         case when scoped.ends_at > ${at(filter.now)} then scoped.ends_at end asc,
         scoped.ends_at desc, scoped.workspace_id`;
     case "joined":
@@ -261,18 +202,12 @@ type CustomerRowShape = Readonly<{
   created_at: string;
   emails: readonly string[] | string;
   business_count: Count;
+  business_slots: number | null;
   same_number_count: Count;
   blocked_count: Count;
   is_new: boolean;
   total: Count;
 }>;
-
-/** driver가 text[]를 배열로 주지 않고 리터럴 문자열로 줄 때가 있어 둘 다 받는다. 메일에는 `,`·`"`가 없다(공급자가 검증한 주소). */
-function textArray(value: readonly string[] | string): readonly string[] {
-  if (Array.isArray(value)) return value;
-  const inner = String(value).replace(/^\{|\}$/g, "");
-  return inner === "" ? [] : inner.split(",").map((item) => item.replace(/^"|"$/g, ""));
-}
 
 export async function findCustomerPage(
   database: AccountDatabase,
@@ -282,7 +217,7 @@ export async function findCustomerPage(
     ${customerCte(filter)}
     select scoped.workspace_id, scoped.operator_name, scoped.representative_label,
            to_char(scoped.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at,
-           scoped.emails, scoped.business_count, scoped.same_number_count, scoped.blocked_count, scoped.is_new,
+           scoped.emails, scoped.business_count, scoped.business_slots, scoped.same_number_count, scoped.blocked_count, scoped.is_new,
            count(*) over () as total
       from scoped
      where ${stateCondition(filter)}
@@ -296,7 +231,9 @@ export async function findCustomerPage(
            count(*) filter (where pass_state in ('active', 'ending')) as "active",
            count(*) filter (where pass_state = 'ending') as "ending",
            count(*) filter (where pass_state = 'expired') as "expired",
-           count(*) filter (where no_value) as "noValue"
+           count(*) filter (where no_value) as "noValue",
+           count(*) filter (where over_slots) as "over",
+           count(*) filter (where unobserved_count > 0) as "unobserved"
       from scoped
   `))[0];
   const counts: OperatorCustomerStateCountsRecord = {
@@ -306,9 +243,12 @@ export async function findCustomerPage(
     ending: count(counted?.ending),
     expired: count(counted?.expired),
     noValue: count(counted?.noValue),
+    over: count(counted?.over),
+    unobserved: count(counted?.unobserved),
   };
   const ids = page.map((row) => identifier(row.workspace_id));
   const bids = await monthBidCounts(database, ids, filter.monthStart, filter.monthEnd);
+  const businesses = await businessesOfPage(database, ids);
   // 쪽을 넘긴 요청(끝보다 뒤 쪽)은 줄이 없어 창 함수의 전체 수를 못 읽는다. 그때는 칩 수에서 같은 거르기의 수를 쓴다.
   const total = page[0] === undefined ? stateTotal(counts, filter) : count(page[0].total);
   return {
@@ -319,6 +259,8 @@ export async function findCustomerPage(
       createdAt: instantOf(row.created_at),
       loginEmails: textArray(row.emails),
       businessCount: count(row.business_count),
+      businessSlots: row.business_slots,
+      businesses: businesses.get(identifier(row.workspace_id)) ?? [],
       sameNumberBusinessCount: count(row.same_number_count),
       blockedBusinessCount: count(row.blocked_count),
       isNew: row.is_new,
@@ -337,6 +279,8 @@ function stateTotal(counts: OperatorCustomerStateCountsRecord, filter: OperatorC
     case "ending": return counts.ending;
     case "expired": return counts.expired;
     case "no-value": return counts.noValue;
+    case "over": return counts.over;
+    case "unobserved": return counts.unobserved;
   }
 }
 
@@ -365,17 +309,6 @@ async function monthBidCounts(
   `));
   return new Map(result.map((row) => [identifier(row.workspace_id), count(row.bid_count)]));
 }
-
-type BusinessRowShape = Readonly<{
-  registered_business_id: string | bigint;
-  business_number: string;
-  registered_at: string;
-  supplier_party_id: string | bigint | null;
-  supplier_party_count: Count;
-  supplier_label: string | null;
-  same_number_workspace_ids: readonly (string | bigint)[] | string;
-  bid_count: Count;
-}>;
 
 /** 고객이 없으면 null이다. 사업장은 등록 차례(대표 사업장이 맨 앞)다. */
 export async function findCustomer(
@@ -407,56 +340,11 @@ export async function findCustomer(
      where membership.workspace_id = ${workspaceId}
      order by membership.created_at, membership.principal_id
   `));
-  const businesses = rows<BusinessRowShape>(await database.execute(sql`
-    with ${businessCte}
-    select labeled.registered_business_id, labeled.business_number,
-           to_char(labeled.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as registered_at,
-           labeled.supplier_party_id, labeled.supplier_party_count, labeled.supplier_label,
-           array(
-             select distinct other.workspace_id
-               from app.registered_business other
-              where other.business_number = labeled.business_number
-                and other.revoked_at is null
-                and other.workspace_id <> labeled.workspace_id
-              order by other.workspace_id
-           ) as same_number_workspace_ids,
-           (
-             select count(distinct bid.auction_attempt_id)
-               from core.bid_submission bid
-              where labeled.supplier_party_count = 1
-                and bid.supplier_party_id = labeled.supplier_party_id
-                and bid.opened_at >= ${at(month.start)}
-                and bid.opened_at < ${at(month.end)}
-           ) as bid_count
-      from labeled
-     where labeled.workspace_id = ${workspaceId}
-     order by labeled.position
-  `));
-  // `learned`는 "이 사업장이 학습 값을 받는 업체로 이어졌나"다. 계정이 등록한 사업장은 모두 자기 업체의 학습 값을 받으므로(#827) 업체로
-  // 하나만 이어지면 참이다 — 값 판정(`decide-learned-pick.ts`의 `firmsOf`)과 같은 규칙이다. 옛 스위치 표와 값 받는 업체 지정은 보지 않는다.
-  const linkedSupplierOf = (row: BusinessRowShape) =>
-    count(row.supplier_party_count) === 1 && row.supplier_party_id !== null ? identifier(row.supplier_party_id) : null;
   return {
     operatorName: workspace.operator_name,
     createdAt: workspace.created_at,
     members: members.map((member) => ({ email: member.email, joinedAt: member.joined_at })),
-    businesses: businesses.map((row) => ({
-      registeredBusinessId: identifier(row.registered_business_id),
-      businessNumber: row.business_number,
-      registeredAt: instantOf(row.registered_at),
-      supplier: count(row.supplier_party_count) > 1
-        ? { kind: "conflict" as const }
-        : row.supplier_party_id === null
-          ? { kind: "unobserved" as const }
-          : { kind: "linked" as const, supplierPartyId: identifier(row.supplier_party_id), label: row.supplier_label },
-      learned: linkedSupplierOf(row) !== null,
-      sameNumberWorkspaceIds: textArray(
-        Array.isArray(row.same_number_workspace_ids)
-          ? row.same_number_workspace_ids.map(String)
-          : String(row.same_number_workspace_ids),
-      ).map((id) => identifier(id)),
-      monthBidCount: count(row.bid_count),
-    })),
+    businesses: await businessesOf(database, workspaceId, month),
   };
 }
 

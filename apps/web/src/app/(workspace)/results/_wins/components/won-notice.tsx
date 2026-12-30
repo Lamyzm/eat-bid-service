@@ -3,6 +3,7 @@
 
 import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { noticeSubject } from '@/entities/notice/utils/notice-subject';
 import { formatEokWon, formatValuePercent } from '@/shared/lib/number-format';
 
 import { NoticeLink } from '@/app/(workspace)/results/_components/notice-link';
@@ -10,7 +11,6 @@ import { useBoardBusinesses } from '@/app/(workspace)/results/_hooks/use-board-b
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
 import { gapBetween, TINY_GAP } from '@/app/(workspace)/results/_utils/gap';
 import { dayInYear, openingDay } from '@/app/(workspace)/results/_utils/kst-text';
-import { noticeSubject } from '@/app/(workspace)/results/_utils/notice-subject';
 
 export function WonNotice({ row }: { readonly row: ResultAuctionRowWire }) {
   const { thisMonth } = useBoardScope();

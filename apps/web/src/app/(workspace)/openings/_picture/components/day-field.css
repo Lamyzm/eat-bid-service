@@ -1,0 +1,36 @@
+/* 하루 그림의 canvas와, 자판으로 공고를 고르는 숨은 Slider의 자리다(#1453). 그림은 `picture.ts`가 그린다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='day-field'] {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  [data-slot='day-field'] > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* 옆으로 끌면 공고를 훑고, 위아래로는 화면이 흐른다. */
+    touch-action: pan-y;
+  }
+  /* 손잡이와 막대는 숨기고 초점은 그림 전체의 테두리로 보인다. 누르는 자리는 canvas가 받는다. */
+  [data-slot='day-field'] > [data-slot='slider'] {
+    position: absolute;
+    inset: auto 0 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  [data-slot='day-field']:has(:focus-visible) {
+    outline: 3px solid var(--eb-brand);
+    outline-offset: -5px;
+  }
+  /* 휴대폰의 단추 줄은 두 줄이라 상자(`layout.ts`의 BOX_TOP)를 한 줄만큼 내린다. */
+  @variant max-md {
+    [data-slot='day-field'] {
+      inset-block-start: 2.4375rem;
+    }
+  }
+}

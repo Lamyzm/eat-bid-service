@@ -5,12 +5,14 @@ import type { MyResultPeriodsV1Response } from '@eatbid/contracts/api/v1/me';
 import { useMemo, useState } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
+import { mergedMethod } from '@/entities/value-method/utils/selected-source';
+import { Segments } from '@/shared/ui/segments';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { NoticeCard } from '@/app/(workspace)/results/_components/notice-card';
 import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read-sheet';
-import { Segments } from '@/app/(workspace)/results/_components/segments';
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
+import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
 import { TINY_GAP } from '@/app/(workspace)/results/_utils/gap';
 import { periodName } from '@/app/(workspace)/results/_utils/period';
@@ -59,7 +61,16 @@ export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['to
   const { period } = usePeriod();
   const [order, setOrder] = useState<PlotOrder>('day');
   const [zoom, setZoom] = useState<Zoom>('2');
-  const [shown, setShown] = useState<ReadonlySet<Series>>(() => new Set(['mine']));
+  const [picks, setPicks] = useState<ReadonlySet<Series>>(() => new Set(['mine']));
+  const { sole } = useMethod();
+  // 기간을 바꿔 합친 방식이 켜져 있으면 `eatbid 추천`을 켠 것으로 본다. 칩이 없는 점이 그림에 남지 않는다.
+  const shown = useMemo(
+    () =>
+      new Set(
+        [...picks].map((series) => (series === 'mine' ? series : mergedMethod(series, sole)))
+      ),
+    [picks, sole]
+  );
   const state = usePointPeriods();
   const points = state.kind === 'ready' ? state.value.points : undefined;
   const rows = useMemo(() => {
@@ -97,7 +108,7 @@ export default function NearFull({ nearMiss }: { readonly nearMiss: NearMiss['to
             <Segments label='배율' options={ZOOMS} value={zoom} onPick={setZoom} />
           </>
         }
-        bar={<SeriesChips shown={shown} onShow={setShown} />}
+        bar={<SeriesChips shown={shown} sole={sole} onShow={setPicks} />}
       >
         <ReadSheet state={state} subject='공고'>
           {() =>

@@ -13,6 +13,12 @@ import type { AuthDatabaseBinding } from "./auth-database";
 export const AUTH_BASE_PATH = "/api/auth";
 
 /**
+ * 돌아갈 주소를 모르는 로그인 실패가 가는 화면이다. 로그인을 시작할 때 준 주소는 state에 들어 있어, state를 잃거나 오래 지나면
+ * provider가 그 주소를 모른다. 정하지 않으면 랜딩(`/`)으로 보내 실패한 사실이 보이지 않는다(#1450).
+ */
+export const SIGN_IN_FAILURE_PATH = "/login";
+
+/**
  * 서명된 세션 사본을 쿠키에 두고 그 수명 동안 세션 조회가 저장소를 읽지 않게 하는 창이다. 로그인
  * 게이트가 요청마다 세션을 보게 되므로 이 값이 없으면 게이트 자체가 요청당 DB 조회 하나가 된다.
  *
@@ -21,6 +27,22 @@ export const AUTH_BASE_PATH = "/api/auth";
  * 회수했을 때"에만 남고, 그 지연을 1분으로 묶는 대신 요청당 조회를 없앤다(ADR 0032 §12).
  */
 const SESSION_COOKIE_CACHE_SECONDS = 60;
+
+/** 앞단이 접속한 사람의 주소 하나를 넣어 주는 헤더다. 서버로 오는 바깥 요청은 모두 앞단을 지난다. */
+const CLIENT_ADDRESS_HEADER = "cf-connecting-ip";
+
+/**
+ * 접속 주소마다 세는 한도다. 한 사무실은 여러 사람이 한 주소를 함께 쓴다. provider는 마지막으로 받아 준 요청부터 `window`초가
+ * 비어야 횟수를 0으로 돌리므로, `max`는 "그만큼 쉬지 않고 이어진 요청"의 수다.
+ *
+ * - 로그인 시작: 한 사람이 한두 번 누른다. 사무실 하나가 한꺼번에 로그인해도 걸리지 않게 10번으로 둔다.
+ * - 세션 확인: 화면은 열릴 때와 창으로 돌아올 때 부르고, 창으로 돌아올 때는 5초에 한 번을 넘지 않는다. 창을 10초로 두면 여러 사람의
+ *   요청이 종일 끊기지 않고 이어져 언젠가 한도에 닿으므로 1초로 짧게 센다. 같은 1초에 60명이 화면을 열어도 받는다.
+ */
+const REQUEST_LIMITS = {
+  "/sign-in/social": { window: 10, max: 10 },
+  "/get-session": { window: 1, max: 60 },
+};
 
 export interface AuthInstanceInput {
   readonly environment: AuthEnvironment;
@@ -40,7 +62,16 @@ export function createAuthInstance(input: AuthInstanceInput) {
     database: database.adapter,
     // 기본 logger는 driver 예외를 원문 그대로 console에 쏟는다. 그 예외에는 세션 토큰이 들어 있다.
     logger: createAuthProviderLogger(input.logger),
+    onAPIError: { errorURL: SIGN_IN_FAILURE_PATH },
     ...database.schemaOptions,
+    rateLimit: {
+      ...database.schemaOptions.rateLimit,
+      // 기본값은 production에서만 켜고 프로세스 메모리에 센다. 어디서나 켜서 배포와 시험이 같은 길을 지나게 하고, 재시작하거나 서버가
+      // 늘어도 횟수가 이어지게 PostgreSQL에 둔다(ADR 0018).
+      enabled: true,
+      storage: "database",
+      customRules: REQUEST_LIMITS,
+    },
     account: {
       ...database.schemaOptions.account,
       accountLinking: {
@@ -93,6 +124,8 @@ export function createAuthInstance(input: AuthInstanceInput) {
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.
       useSecureCookies: environment.useSecureCookies,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
+      // 접속 주소는 앞단이 넣은 헤더에서만 읽는다. 요청을 넘기는 서버의 주소는 접속한 사람의 주소가 아니다.
+      ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] },
     },
   });
 }

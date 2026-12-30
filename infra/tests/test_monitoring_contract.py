@@ -128,6 +128,28 @@ def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같�
     assert cron["spec"]["workflowSpec"]["activeDeadlineSeconds"] == 2 * 60 * 60
 
 
+def test_마감_임박_값_없음_기대의_회차_시각은_값_예약_전체와_같다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 이 기대는 직전 정규 회차가 다뤘어야 하는 공고만 센다. 예약에서 시각을 빼고 기대에 남기면 돌지 않은 회차를 기다려
+    값이 없는 것이 정상인 공고를 알린다. 밤에 올라온 공고가 그 경우다(#1535)."""
+    cron = manifests.named("CronWorkflow", "eatbid-learned-pick-values")
+    assert cron["spec"]["timezone"] == "Asia/Seoul"
+    scheduled = set()
+    for schedule in cron["spec"]["schedules"]:
+        minute, hours, day, month, weekday = schedule.split()
+        assert (day, month, weekday) == ("*", "*", "*")
+        for part in hours.split(","):
+            first, _, last = part.partition("-")
+            scheduled |= {
+                f"{hour} hours {int(minute)} minutes"
+                for hour in range(int(first), int(last or first) + 1)
+            }
+    pending = next(item for item in EXPECTATIONS if item.key == "value-pending-near-deadline")
+    assert set(pending.parameters["slot_times"]) == scheduled
+    assert pending.severity == "normal"
+
+
 def test_학습_맞춤_값_지연_기대가_믿는_replay_실행_상한은_replay_예약의_상한과_같다(
     manifests: ManifestSet,
 ) -> None:

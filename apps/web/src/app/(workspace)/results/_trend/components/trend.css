@@ -21,18 +21,26 @@
     --row: clamp(1.5rem, 5.4cqh, 2.125rem);
     height: 100%;
     overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: 6.75rem;
     container-type: size;
   }
   [data-slot='trend-table'] {
     --bar: clamp(0.75rem, 34cqw / var(--columns), 2.75rem);
+    --names: 7rem;
+    --column: 2.875rem;
     width: 100%;
-    min-width: calc(7rem + var(--columns) * 2.875rem);
+    min-width: calc(var(--names) + var(--columns) * var(--column));
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
   }
+  /* 합친 이름 `eatbid 추천 K2`가 옆 열로 넘어가지 않게 이름 열을 넓힌다. */
+  [data-slot='trend-table'][data-merged] {
+    --names: 7.75rem;
+  }
   [data-slot='trend-table'] thead > tr {
-    height: max(7.25rem, 100cqh - var(--rows) * var(--row) - 0.25rem);
+    height: max(7.25rem, 100cqh - var(--rows) * var(--row) - var(--spare, 0.25rem));
   }
   [data-slot='trend-table'] thead :is(th, td) {
     position: relative;
@@ -42,7 +50,7 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 7rem;
+    width: var(--names);
     padding-left: 0.75rem;
     background-color: var(--eb-panel);
     text-align: left;
@@ -59,13 +67,60 @@
   [data-slot='trend-table'] :is(th, td)[data-picked] {
     background-color: var(--eb-brand-weak);
   }
+  /* 표가 창보다 넓으면 이름 열 옆에 열이 반쯤 가려지지 않게, 남는 폭을 보이는 열 수(`--shown`)로 나누고 열의 경계에서 멈춘다. 세 자리 수 둘이 나란히 서는
+     표(`data-wide`)는 열을 덜 보이고 넓게 쓴다. */
   @container (width < 40rem) {
+    [data-slot='trend-table'][data-merged] {
+      --names: 6.75rem;
+    }
     [data-slot='trend-table'] {
-      min-width: calc(5.25rem + var(--columns) * 2.875rem);
+      --names: 6.75rem;
+      /* 옆으로 넘기는 스크롤 막대의 자리다. 비워 두지 않으면 그 높이만큼 넘쳐 세로 스크롤 막대까지 생긴다. */
+      --spare: 1rem;
+      --shown: 8;
+      --column: calc((100cqw - var(--names)) / var(--shown));
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 6;
+    }
+    [data-slot='trend-table'] thead th {
+      scroll-snap-align: start;
+    }
+    /* 세로 스크롤 막대가 자리를 차지하는 창에서도 마지막 열의 숫자가 막대에 가리지 않는다. */
+    [data-slot='trend-table'] thead th:last-child {
+      scroll-snap-align: end;
     }
     [data-slot='trend-table'] tr > :first-child {
-      width: 5.25rem;
       padding-left: 0.25rem;
+    }
+  }
+  @container (width < 30rem) {
+    [data-slot='trend-table'] {
+      --shown: 6;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 5;
+    }
+  }
+  @container (width < 24rem) {
+    [data-slot='trend-table'] {
+      --shown: 5;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 4;
+    }
+  }
+  @container (width < 21rem) {
+    [data-slot='trend-table'] {
+      --shown: 4;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 3;
+    }
+  }
+  @container (width < 18rem) {
+    [data-slot='trend-table'] {
+      --shown: 3;
     }
   }
 }

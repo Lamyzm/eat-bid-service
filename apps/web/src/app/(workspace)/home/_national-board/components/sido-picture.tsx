@@ -2,12 +2,20 @@
 import { SidoCanvas, SidoShape } from '@/entities/sido-map/components/sido-shape';
 import { drawableShapeKeys, unusedShapeKeys } from '@/entities/sido-map/utils/sido-shape-keys';
 
+import type { NewsKind } from '../utils/news';
 import type { SidoView } from '../utils/present-regions';
 import { SidoFrame, shapeFill } from './sido-frame';
 
-export function SidoPicture({ sidos }: { readonly sidos: readonly SidoView[] }) {
+export function SidoPicture({
+  sidos,
+  counted
+}: {
+  readonly sidos: readonly SidoView[];
+  /** 무엇을 센 건수인가다. */
+  readonly counted: NewsKind;
+}) {
   return (
-    <SidoFrame sidos={sidos}>
+    <SidoFrame sidos={sidos} counted={counted}>
       <SidoCanvas aria-hidden>
         {unusedShapeKeys(sidos.flatMap(({ shapeKeys }) => shapeKeys)).map((key) => (
           <SidoShape key={key} shapeKey={key} {...shapeFill({ heat: 0 })} />

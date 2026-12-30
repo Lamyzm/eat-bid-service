@@ -198,7 +198,7 @@ describe('할 일 줄의 말', () => {
     const base = { customer, registeredAt: '2026-12-09T23:00:00Z' };
     expect(
       taskRow({ kind: 'new-customer', ...base, sameNumberCustomerCount: 0 }, today).action
-    ).toBe('이용권 발급');
+    ).toBe('계정 켜기');
     expect(
       taskRow({ kind: 'expiring', customer, endsAt: '2026-12-16T15:00:00Z' } as OperatorTask, today)
         .action
@@ -206,7 +206,7 @@ describe('할 일 줄의 말', () => {
     expect(
       taskRow({ kind: 'expired', customer, endsAt: '2026-12-01T15:00:00Z' } as OperatorTask, today)
         .action
-    ).toBe('다시 발급');
+    ).toBe('연장');
     const unset = {
       kind: 'unset-area',
       ...base,

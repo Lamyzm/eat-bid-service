@@ -1,7 +1,9 @@
 /**
  * @module 책임: 그림에서 대상마다의 색과 모양을 하나로 정한다. 낙찰은 호박 동그라미, 내 사업장은 파랑 동그라미, K2는 청록 동그라미, B0는 보라 네모, V6는 자주
- * 세모, 전국 값은 남회색 마름모다. 색을 못 가리는 사람은 모양과 이름표로 읽는다.
+ * 세모, 전국 값은 남회색 마름모다. `eatbid 추천`은 청록이고, K2와 합쳤으면 동그라미, 아니면 마름모다. 색을 못 가리는 사람은 모양과 이름표로 읽는다.
  */
+import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
+
 export type MarkShape = 'circle' | 'square' | 'triangle' | 'diamond';
 
 export interface PlotLook {
@@ -65,6 +67,16 @@ export const LOOKS = {
     ink: 'fill-plot-k2-ink',
     swatch: 'bg-plot-k2'
   },
+  /** K2와 따로 서는 `eatbid 추천`이다. */
+  eatbid: {
+    shape: 'diamond',
+    fill: 'fill-plot-k2',
+    stroke: 'stroke-plot-k2',
+    tag: 'fill-plot-k2-ink',
+    tagText: 'fill-plot-on-ink',
+    ink: 'fill-plot-k2-ink',
+    swatch: 'bg-plot-k2'
+  },
   b0: {
     shape: 'square',
     fill: 'fill-plot-b0',
@@ -119,6 +131,16 @@ export function modelLook(modelId: string): PlotLook {
   if (modelId === 'v6') return LOOKS.v6;
   if (modelId === 'national') return LOOKS.national;
   return LOOKS.k2;
+}
+
+export function recommendedLook(same: SelectableValueMethod | null): PlotLook {
+  return same === 'k2' ? LOOKS.k2 : LOOKS.eatbid;
+}
+
+/** 글 곁에 서는 작은 표지의 모양이다. 네모는 그대로 둔다. */
+export function swatchShape({ shape }: PlotLook): string | undefined {
+  if (shape === 'circle') return 'rounded-full';
+  return shape === 'diamond' ? 'rotate-45' : undefined;
 }
 
 /** 그림에 더한 업체의 색이다. 더한 차례로 하나씩 쓴다. */

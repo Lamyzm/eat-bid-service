@@ -12,7 +12,10 @@ export const STATE_WORD: Readonly<Record<ResultState, string>> = {
   unknown: '결과 모름'
 };
 
-export const NO_VALUE_WORD: Readonly<Record<'outside-pass' | 'not-computed', string>> = {
+export const NO_VALUE_WORD: Readonly<
+  Record<'outside-pass' | 'not-computed' | 'not-offered', string>
+> = {
   'outside-pass': '이용권 없음',
-  'not-computed': '계산 전'
+  'not-computed': '계산 전',
+  'not-offered': '값 없음'
 };

@@ -6,9 +6,11 @@
 import type { ValueMethodMissedAuctionWire } from '@eatbid/contracts/api/v1/me';
 import { useState } from 'react';
 
+import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { formatCount, formatWon } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { FlowText } from '@/shared/ui/flow-number';
 
 import { NoticeName } from '@/app/(workspace)/home/_components/notice-name';
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
@@ -16,7 +18,7 @@ import { firmNameOf } from '@/app/(workspace)/home/_utils/firm-name';
 import { dateText } from '@/app/(workspace)/home/_utils/kst-text';
 import { organizationNameOf } from '@/app/(workspace)/home/_utils/notices';
 import type { MissedAuctions } from '../hooks/use-missed-auctions';
-import { EATBID_NAME, WOULD_WIN_TITLE } from '../utils/present-missed';
+import { WOULD_WIN_TITLE } from '../utils/present-missed';
 import { valueGauge, wholeWon, type NameOfTone } from '../utils/value-gauge';
 import { AuctionsTable } from './auctions-table';
 import { ValueGauge } from './value-gauge';
@@ -33,6 +35,7 @@ export function AuctionsSheet({ listed }: { readonly listed: MissedAuctions }) {
     );
   return (
     <TileSheet
+      resetKey={listed.month ?? 'year'}
       title={
         <NoticeName
           auctionId={picked.auctionId}
@@ -62,7 +65,7 @@ function PickedAuction({ auction }: { readonly auction: ValueMethodMissedAuction
       case 'floor':
         return '하한';
       case 'eatbid':
-        return EATBID_NAME;
+        return RECOMMENDED_NAME;
       case 'mine':
         return businesses.length === 1 || businessId === null ? '내 값' : nameOf(businessId);
     }
@@ -70,11 +73,17 @@ function PickedAuction({ auction }: { readonly auction: ValueMethodMissedAuction
   return (
     <div className='grid gap-3 tabular-nums'>
       <p data-slot='picked-facts' className='flex-wrap gap-x-3.5'>
-        <span>{dateText(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</span>
+        <span>
+          <FlowText>{dateText(kstDateTextOf(instantMilliseconds(auction.openedAt)))}</FlowText>
+        </span>
         {auction.bidderCount === null ? null : (
-          <span>{formatCount(auction.bidderCount, '곳')} 참여</span>
+          <span>
+            <FlowText>{`${formatCount(auction.bidderCount, '곳')} 참여`}</FlowText>
+          </span>
         )}
-        <span>기초금액 {formatWon(wholeWon(auction.baseAmount.amount))}</span>
+        <span>
+          <FlowText>{`기초금액 ${formatWon(wholeWon(auction.baseAmount.amount))}`}</FlowText>
+        </span>
       </p>
       {/* 판 머리는 `✕` 자리만큼 오른쪽을 비운다. 자는 그 아래에 서므로 판 폭을 다 쓴다. */}
       <div className='lg:-mr-10.5'>

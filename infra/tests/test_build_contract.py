@@ -97,10 +97,10 @@ def test_CI가_frozen_TypeScript와_Python_및_empty_database_gate를_실행한�
     assert "oven-sh/setup-bun@" in workflow
     assert 'bun-version: "1.2.22"' in workflow
     assert (
-        "astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0"
+        "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
         in workflow
     )
-    assert 'version: "0.12.6"' in workflow
+    assert 'version: "0.13.17"' in workflow
     assert "pnpm install --frozen-lockfile" in workflow
     assert "pnpm test" in workflow
     assert "pnpm build" in workflow
@@ -329,9 +329,9 @@ def test_build가_digest_출력_전에_scan_attest_sign_verify를_완료한다()
 
     cosign = by_id["setup-cosign"]
     assert cosign["uses"] == (
-        "sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6"
+        "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
     )
-    assert cosign["with"]["cosign-release"] == "v3.0.6"
+    assert cosign["with"]["cosign-release"] == "v3.1.7"
     provenance = str(by_id["generate-provenance"]["run"])
     assert "infra/generate_slsa_provenance.py" in provenance
     assert "provenance-${{ matrix.app }}.json" in provenance

@@ -68,9 +68,18 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
 업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
-물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
+물린 build의 키와 겹치지 않게 한다. 새 build를 만들 때 활성 build가 같은 규칙과 같은 모형의 것이면 관측 입력이 같은 공고의 줄은 옮겨 적고 새 공고·입력이 바뀐 공고·새
+업체만 계산하며, 모형이 바뀌면 모두 다시 계산한다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 2). 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
 읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
 돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
+
+막 등록한 업체는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다 먼저
+값을 만든다(#1535, ADR 0148 결정 2). 같은 명령에 `--only-if-firm-waiting`을 더해 부르며, 계산 대상 view에는 있는데 활성 값 build의
+`mart.learned_pick_value_firm`에 없는 업체가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build를 묻는 짧은 조회 셋만 하고 끝난다.
+mutex·priority·실행 시간 상한이 정규 회차와 같아 두 회차가 함께 계산하지 않는다. 뒤에 mutex를 잡은 회차는 앞 회차가 만든 build를 보고 할 일이 없음을
+확인한다. 과거 기록 mart나 월 학습이 mutex를 쓰는 동안에는 이 회차 하나만 기다리고 다음 회차들은 만들어지지 않는다(`Forbid`). 이어서 실패해도 감시 알림은
+발생과 해소 한 번씩이다. 그러려고 끝난 실패 회차를 둘 남긴다(`failedJobsHistoryLimit: 2`). 마감이 12시간 안인데 값이 없는 공고는 기대
+`value-pending-near-deadline`이 알린다([runbook §4.18](../operations/collection-runbook.md)).
 
 `learned-pick-train`(#284)은 학습을 build를 열기 전에 하고, 그달 운영 모형이 이미 활성이면 다시 배우지 않는다. 손으로 다시 돌릴
 때는 `argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-train -p award-month=YYYY-MM`이고,
@@ -124,6 +133,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
 | `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
+| `learned-pick-waiting-firms` | 활성 값 build가 다루지 않은 대상 업체가 있을 때만 값 계산을 잇는다. 이미 있는 값은 옮겨 적는다(#1535, ADR 0148 결정 2) | 5분마다. 새 업체를 사건으로 채우면(ADR 0115 결정 16) 없앤다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 | `backfill-reserve-price-draws` | 지난 공고의 예비가격 후보를 정규화 기록에서 `core.reserve_price_draw`로 옮김(한 번, [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md)) | 승인받아 운영자가 부름 |
 
@@ -814,6 +824,9 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 - 공고 read는 전부 로그인 뒤에만 열린다(ADR 0032 §12). 그래서 인증을 켜지 않은 배포는 화면이 비어
   보이는 것이 아니라 공유 read까지 503이다. 이것은 미로그인(401)과 구분돼야 하는 별개의 사실이며,
   인증 비밀값이 빠진 배포를 "동작하지만 로그인만 안 되는 상태"로 오해하지 않게 한다.
+- 서버가 바깥(Google 토큰 서버)에 연결할 때 주소 하나를 기다리는 시간은 시작할 때 프로세스 전체에 한 번 정한다
+  (`platform/network/outbound-connect.ts`). Node 기본값 250ms는 IPv6 길이 없는 운영에서 로그인을 실패시켰다(#1450).
+  로그인하지 못하고 돌아온 요청은 로그 이벤트 `sign_in_failed`와 갈래(`cancelled`·`token_exchange`·`state`·`other`)로 센다.
 - 세션 확인은 서명된 쿠키 사본으로 60초 동안 저장소를 읽지 않는다. 회수 반영이 그만큼 늦으므로
   세션을 즉시 끊어야 하는 운영 조치는 provider 무효화 호출까지 포함해야 하고, 사본 수명을 바꾸는 것은
   ADR 0032 §12를 고치는 일이다.
@@ -898,6 +911,7 @@ Grafana와 psql이 같은 것을 읽는다(ADR 0054 결정 2).
 (서버가 사업장 등록·이용권 쓰기와 같은 transaction에서 쓴 줄)를 읽어 새 고객은 사건마다 한 통씩 곧바로 보내고, 08:10 KST 자리(상태 보고와
 같은 두 시간 유예)에서는 만료 7일 안 계정과 한 시간 넘게 처리하지 않은 새 고객을 한 통으로 묶는다. 원장 kind는 `new_customer`(사건 번호를
 `operator_event_id`에 남겨 두 번 보내지 않는다)와 `operator_morning`(하루 한 번)이다. 링크는 `EATBID_PUBLIC_WEB_ORIGIN`의 운영 고객 화면이다.
+새 고객 알림은 가입했다는 한 줄과 링크만, 아침 한 통의 새 고객은 곳 수와 링크만 싣는다. 누구인지 알려 주는 값은 싣지 않는다(#1448).
 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다. 학습 값 준비 알림은 build 기록(#379)이 생긴 뒤 같은 자리에 더한다.
 
 ADR 0054가 시작값으로 둔 09:03 아침 요약은 2026-09-29(EAT-299)에 **하루 두 번 상태 보고**로 바뀌었다. 위반

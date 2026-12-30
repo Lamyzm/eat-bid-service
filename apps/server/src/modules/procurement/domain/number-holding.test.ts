@@ -1,47 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
 
-import { learnedFirmOf, numberHolder, numberLinkCancelDeadline } from "./number-holding";
-
-const first = { workspaceId: 1n, registeredBusinessId: 10n };
-const later = { workspaceId: 5n, registeredBusinessId: 50n };
-
-describe("번호의 연결 계정", () => {
-  test("결정이 없으면 먼저 등록한 계정이 받는다", () => {
-    expect(numberHolder([first, later], null)).toBe(1n);
-  });
-
-  test("결정이 있으면 결정한 계정이 받는다", () => {
-    expect(numberHolder([first, later], 5n)).toBe(5n);
-  });
-
-  test("등록이 없고 결정도 없으면 아무도 받지 않는다", () => {
-    expect(numberHolder([], null)).toBeNull();
-  });
-});
+import { learnedFirmOf, numberLinkCancelDeadline } from "./number-holding";
 
 describe("계정의 학습 업체", () => {
-  const yeoubi = { registeredBusinessId: 1n, supplierPartyId: 100n, holds: true };
-  const haedeul = { registeredBusinessId: 2n, supplierPartyId: 8001n, holds: true };
+  const yeoubi = { registeredBusinessId: 1n, supplierPartyId: 100n };
+  const haedeul = { registeredBusinessId: 2n, supplierPartyId: 8001n };
 
-  test("지정 업체가 값을 받는 사업장이면 그 업체다", () => {
+  test("지정 업체가 등록한 사업장이면 그 업체다", () => {
     expect(learnedFirmOf([yeoubi, haedeul], 8001n)).toEqual({ supplierPartyId: 8001n, source: "designated" });
   });
 
-  test("지정이 없으면 값을 받는 첫 등록 사업장이다", () => {
+  test("지정이 없으면 첫 등록 사업장의 업체다", () => {
     expect(learnedFirmOf([yeoubi, haedeul], null)).toEqual({ supplierPartyId: 100n, source: "first-business" });
   });
 
-  test("지정 업체를 다른 계정에 넘겼으면 남은 첫 사업장으로 옮긴다", () => {
-    const moved = { ...haedeul, holds: false };
-    expect(learnedFirmOf([yeoubi, moved], 8001n)).toEqual({ supplierPartyId: 100n, source: "first-business" });
+  test("지정한 업체의 사업장을 뺐으면 남은 첫 사업장으로 옮긴다", () => {
+    expect(learnedFirmOf([yeoubi], 8001n)).toEqual({ supplierPartyId: 100n, source: "first-business" });
   });
 
-  test("업체가 이어지지 않은 사업장과 넘긴 사업장은 건너뛴다", () => {
-    const unlinked = { registeredBusinessId: 0n, supplierPartyId: null, holds: true };
-    const gone = { ...yeoubi, holds: false };
-    expect(learnedFirmOf([unlinked, gone, haedeul], null)).toEqual({ supplierPartyId: 8001n, source: "first-business" });
-    expect(learnedFirmOf([unlinked, gone], null)).toBeNull();
+  test("업체가 이어지지 않은 사업장은 건너뛴다", () => {
+    const unlinked = { registeredBusinessId: 0n, supplierPartyId: null };
+    expect(learnedFirmOf([unlinked, haedeul], null)).toEqual({ supplierPartyId: 8001n, source: "first-business" });
+    expect(learnedFirmOf([unlinked], null)).toBeNull();
   });
 });
 

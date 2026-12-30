@@ -53,4 +53,13 @@ describe('고른 공고의 값표', () => {
     ).toEqual(['line-0', 'line-1']);
     expect(Math.min(...gapsOf(tags))).toBeGreaterThanOrEqual(23);
   });
+
+  test('위에 날짜를 적을 높이를 비우면 값표가 그 아래에서 시작하고 포개지지 않는다', () => {
+    const top = 20;
+    const room = PAST_PLOT_HEIGHT;
+    const tags = pastTags({ scale, round, series, floor: true, room, top });
+    expect(tags[0]!.at).toBeGreaterThanOrEqual(top + 12);
+    expect(tags.at(-1)!.at).toBeLessThanOrEqual(room - 12);
+    expect(Math.min(...gapsOf(tags))).toBeGreaterThanOrEqual(23);
+  });
 });

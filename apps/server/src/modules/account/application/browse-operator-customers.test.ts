@@ -70,9 +70,10 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
       registeredAt: at("2026-12-01T00:00:00Z"),
       supplier: { kind: "linked", supplierPartyId: 8001n, label: "해들푸드" },
       learned: true,
-      sameNumberWorkspaceIds: [],
+      sameNumberCustomers: [],
       monthBidCount: 3,
     };
+    const other = { workspaceId: 1n, operatorName: null };
     expect(businessStatus(linked, "active")).toBe("learned");
     expect(businessStatus({ ...linked, learned: false }, "ending")).toBe("formula");
     expect(businessStatus(linked, "none")).toBe("no-pass");
@@ -80,7 +81,7 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
     expect(businessStatus({ ...linked, supplier: { kind: "unobserved" } }, "active")).toBe("unobserved");
     expect(businessStatus({ ...linked, supplier: { kind: "conflict" } }, "active")).toBe("conflict");
     // 같은 번호는 값을 막지 않아 상태가 아니다(#473). 같은 번호여도 값 상태가 그대로 보인다.
-    expect(businessStatus({ ...linked, sameNumberWorkspaceIds: [1n] }, "active")).toBe("learned");
-    expect(businessStatus({ ...linked, supplier: { kind: "unobserved" }, sameNumberWorkspaceIds: [1n] }, "none")).toBe("unobserved");
+    expect(businessStatus({ ...linked, sameNumberCustomers: [other] }, "active")).toBe("learned");
+    expect(businessStatus({ ...linked, supplier: { kind: "unobserved" }, sameNumberCustomers: [other] }, "none")).toBe("unobserved");
   });
 });

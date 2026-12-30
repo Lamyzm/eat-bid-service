@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
+import { monthPairs } from '@/entities/value-method/utils/month-pairs';
+
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { missedMonthBars, missedView, pairBars, pairDigits } from './present-missed';
+import { missedMonthBars, missedView, pairDigits } from './present-missed';
 
 const wins = {
   kind: 'counted' as const,
@@ -20,6 +22,22 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
       ['10', 4, 1],
       ['11', 2, 0.5]
     ]);
+  });
+
+  test('자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
+    const digits = [
+      [3, 9],
+      [3, 10],
+      [100, 9]
+    ].map(([won = 0, replayWon = 0]) =>
+      pairDigits(
+        monthPairs([
+          { month: '2026-11', figures: replayFigures({ compared: 200, won, replayWon }) }
+        ])
+      )
+    );
+    expect(digits).toEqual([1, 2, 3]);
+    expect(pairDigits([])).toBe(1);
   });
 
   test('한 달 걸러 적을 때는 이번 달부터 거꾸로 세고, 둘만 적을 때는 가장 높은 달과 이번 달이 남는다', () => {
@@ -50,16 +68,15 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     expect(missedMonthBars(zero)[0]?.share).toBe(0);
   });
 
-  test('짝 막대의 자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
-    const digits = [
-      [3, 9],
-      [3, 10],
-      [100, 9]
-    ].map(([won, replayWon]) =>
-      pairDigits(pairBars([{ month: '2026-11', figures: replayFigures({ won, replayWon }) }]))
-    );
-    expect(digits).toEqual([1, 2, 3]);
-    expect(pairDigits([])).toBe(1);
+  test('비교한 공고가 없는 달은 0건인 달과 나눈다', () => {
+    const months = [
+      { month: '2026-10', figures: replayFigures({}) },
+      { month: '2026-11', figures: replayFigures({ compared: 3 }) }
+    ];
+    expect(missedMonthBars({ ...wins, months }).map(({ isCounted }) => isCounted)).toEqual([
+      false,
+      true
+    ]);
   });
 
   test('넣은 공고가 없는 계정과, 넣었지만 견줄 eatbid 값이 없는 계정을 나눈다', () => {
@@ -68,14 +85,5 @@ describe('놓쳤지만 eatbid면 낙찰 칸', () => {
     expect(missedView(homeResponse()).kind).toBe('no-values');
     expect(missedView(homeResponse({ businesses: [] })).kind).toBe('no-business');
     expect(missedView(homeResponse({ replayWins: wins })).kind).toBe('counted');
-  });
-
-  test('짝 막대 둘은 같은 눈금을 쓴다', () => {
-    const [bar] = pairBars([
-      { month: '2026-11', figures: replayFigures({ compared: 9, won: 2, replayWon: 8 }) }
-    ]);
-    expect(bar?.label).toBe('11월');
-    expect(bar?.mine).toEqual({ count: 2, share: 0.25 });
-    expect(bar?.eatbid).toEqual({ count: 8, share: 1 });
   });
 });

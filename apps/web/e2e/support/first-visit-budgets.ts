@@ -21,13 +21,12 @@ export type FirstVisitScreen = {
 
 export const FIRST_VISIT_SCREENS: readonly FirstVisitScreen[] = [
   { name: '홈', path: '/home', budgetMilliseconds: 3_000 },
+  { name: '내 계정', path: '/account', budgetMilliseconds: 3_000 },
   { name: '결과', path: '/results', budgetMilliseconds: 3_000 },
   { name: '결과 다른 공고', path: '/results/others', budgetMilliseconds: 3_000 },
   { name: '넣을 공고', path: '/work', budgetMilliseconds: 3_000 },
   { name: '공고 상세', path: '/auctions/{auctionId}', budgetMilliseconds: 3_000 },
-  { name: '학교', path: '/organizations/{organizationId}', budgetMilliseconds: 3_000 },
-  { name: '심화 분석', path: '/analysis', budgetMilliseconds: 3_000 },
-  { name: '심화 분석 전국', path: '/analysis/national', budgetMilliseconds: 3_000 }
+  { name: '학교', path: '/organizations/{organizationId}', budgetMilliseconds: 3_000 }
 ];
 
 export function firstVisitPath(

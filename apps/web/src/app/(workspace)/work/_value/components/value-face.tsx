@@ -2,6 +2,8 @@
 import type { CSSProperties } from 'react';
 import type { MyValueMethodWinsV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { MergedName } from '@/entities/value-method/components/merged-name';
+import { selectedSourceOf } from '@/entities/value-method/utils/selected-source';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
@@ -16,7 +18,8 @@ const BASIS = (
   </>
 );
 
-export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'methods'>) {
+export function ValueFace({ response }: { readonly response: MyValueMethodWinsV1Response }) {
+  const { methods } = response;
   const won = selectedWins(methods);
   if (won === null)
     return (
@@ -35,13 +38,17 @@ export function ValueFace({ methods }: Pick<MyValueMethodWinsV1Response, 'method
       <TileFigure>
         <p data-slot='value-basis'>{BASIS}</p>
         <TileList>
-          {methodBars(methods).map(({ method, name, won: count, ratio }) => (
-            <li key={method} data-slot='method-line'>
-              <span>{name}</span>
-              <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
-              <b>{count === null ? '–' : groupDigits(count)}</b>
-            </li>
-          ))}
+          {methodBars(methods, selectedSourceOf(response).sole).map(
+            ({ method, name, sole, won: count, ratio }) => (
+              <li key={method} data-slot='method-line'>
+                <span>
+                  <MergedName name={name} sole={sole} />
+                </span>
+                <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
+                <b>{count === null ? '–' : groupDigits(count)}</b>
+              </li>
+            )
+          )}
         </TileList>
       </TileFigure>
     </>

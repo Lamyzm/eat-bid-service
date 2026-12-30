@@ -8,6 +8,7 @@
 - 관련 결정: [ADR 0027](0027-predicted-win-probability-in-scope.md)·[ADR 0062](0062-recommended-bid-in-scope.md)(입찰 시점 관측 값에만 조건화),
   [ADR 0076](0076-learned-pick-as-recommended-amount-engine.md)(K2), [ADR 0090](0090-value-models-behind-one-port.md) 결정 6·8(재생 정의·옮기기),
   [ADR 0124](0124-value-model-month-selection-rule.md)(이번 달 선정), [ADR 0097](0097-monthly-report-issued-from-replay-and-ledger.md)
+- 뒤에 바뀐 것: 값 나누기를 켠 server에서는 장부 `replay` 칸의 선정 값과 낙찰 여부를 한 계정의 사업장끼리 나눈다. K2·V6·B0 줄과 이 build는 그대로다([ADR 0142](0142-opened-businesses-in-one-account-get-different-values.md) 결정 11, #1416).
 - 승인: 사장님 결정(2026-12-20, "eatbid 값이었다면"은 지금 방식으로 지난 공고를 다시 계산한 값)
 
 ## Context

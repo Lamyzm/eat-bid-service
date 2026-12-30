@@ -4,7 +4,7 @@ import request from "supertest";
 import { meV1Operations, myBidObservationV1Operations } from "@eatbid/contracts";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
-import { createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
 import {
   ACTIVE_BUILD_ID,
   MY_SUPPLIER_PARTY_ID,
@@ -19,7 +19,6 @@ import {
 } from "../../fixtures/own-bid.fixture";
 
 const origin = "http://localhost:3000";
-const initializePath = meV1Operations.initializeCurrentAccount.buildPath({ path: undefined });
 const businessesPath = meV1Operations.listMyBusinesses.buildPath({ path: undefined });
 const observationsPath = (businessId: string) =>
   myBidObservationV1Operations.findMyBidObservations.buildPath({ path: { businessId } });
@@ -58,6 +57,8 @@ describe("내 투찰 관측 HTTP 경계", () => {
       const stranger = await signInThroughAdapter(auth, { email: "own-bid-stranger@example.com" });
       const myCookie = mine.headers.get("cookie")!;
       const strangerCookie = stranger.headers.get("cookie")!;
+      await createBareAccount(api, mine.userId);
+      await createBareAccount(api, stranger.userId);
 
       const runtime = await createApp({
         environment: environmentFor(apiUrl),
@@ -66,8 +67,6 @@ describe("내 투찰 관측 HTTP 경계", () => {
       });
       const server = await runtime.listen(0, "127.0.0.1");
       try {
-        await request(server).post(initializePath).set("cookie", myCookie).set("origin", origin);
-        await request(server).post(initializePath).set("cookie", strangerCookie).set("origin", origin);
         const registered = await request(server).post(businessesPath)
           .set("cookie", myCookie).set("origin", origin)
           .send({ businessNumber: myBusinessNumber });
@@ -128,6 +127,7 @@ describe("내 투찰 관측 HTTP 경계", () => {
       const { auth } = createTestAuth(api);
       const session = await signInThroughAdapter(auth, { email: "own-bid-states@example.com" });
       const cookie = session.headers.get("cookie")!;
+      await createBareAccount(api, session.userId);
 
       const runtime = await createApp({
         environment: environmentFor(apiUrl),
@@ -136,7 +136,6 @@ describe("내 투찰 관측 HTTP 경계", () => {
       });
       const server = await runtime.listen(0, "127.0.0.1");
       try {
-        await request(server).post(initializePath).set("cookie", cookie).set("origin", origin);
         const register = (businessNumber: string) => request(server).post(businessesPath)
           .set("cookie", cookie).set("origin", origin).send({ businessNumber });
         const linked = await register(myBusinessNumber);

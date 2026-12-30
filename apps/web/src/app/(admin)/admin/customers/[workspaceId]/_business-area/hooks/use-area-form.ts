@@ -4,10 +4,11 @@
  */
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import type { EligibilityArea } from '@/api/eligibility-areas';
 import { operatorQueryKeys, setOperatorBusinessAreas } from '@/api/operator';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { useAppForm } from '@/shared/ui/form';
 
 import { sameAreas } from '../utils/present-area';
@@ -25,7 +26,7 @@ export function useAreaForm(input: {
   readonly onSaved: () => void;
 }) {
   const client = useQueryClient();
-  const save = useMutation({
+  const save = useSingleMutation({
     mutationFn: (codeValueIds: readonly string[]) =>
       setOperatorBusinessAreas(input.workspaceId, input.registeredBusinessId, codeValueIds),
     onSuccess: async (response) => {
@@ -33,6 +34,10 @@ export function useAreaForm(input: {
       // 바꾼 지역은 고객 변경 이력 판에 한 줄로 남는다(#689). 창을 닫는 일은 그 다시 읽기를 기다리지 않는다.
       void client.invalidateQueries({
         queryKey: operatorQueryKeys.customerChanges(input.workspaceId)
+      });
+      // 함께 넣은 고객은 두 사업장의 넣을 지역이 겹친 공고로 센다. 지역이 바뀌면 옛 수가 된다.
+      void client.invalidateQueries({
+        queryKey: operatorQueryKeys.customerShared(input.workspaceId)
       });
       await client.invalidateQueries({ queryKey: operatorQueryKeys.businessAreas() });
       input.onSaved();

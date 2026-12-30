@@ -6,6 +6,7 @@ import {
   DEFAULT_RETURN_PATH,
   isAuctionReturn,
   isSameAppReturnPath,
+  loginRoute,
   loginRouteWithReturn,
   returnRoute,
   safeReturnPath,
@@ -73,6 +74,9 @@ describe('로그인 복귀 경로 검증', () => {
     expect(returnRoute('/account')).toBe('/account');
     expect(returnRoute('/home?biz=1')).toBe('/home?biz=1');
     expect(returnRoute('/results?business=1')).toBe('/results?business=1');
+    expect(returnRoute('/openings?day=2026-12-21&area=15')).toBe(
+      '/openings?day=2026-12-21&area=15'
+    );
     expect(returnRoute('/today?region=1')).toBe('/today?region=1');
     // 오늘 투찰은 주소의 품목 조건이 곧 즐겨찾기라 로그인 뒤 그 조건 그대로 돌아온다.
     expect(returnRoute('/work?items=육류,가금류')).toBe('/work?items=육류,가금류');
@@ -102,6 +106,12 @@ describe('로그인 복귀 경로 검증', () => {
     expect(loginRouteWithReturn('//evil.example')).toBe(
       `/login?${new URLSearchParams({ next: DASHBOARD_HOME_PATH })}`
     );
+  });
+
+  test('로그인 화면으로 되돌아오는 주소는 보던 화면이 있을 때만 그 화면을 지닌다', () => {
+    expect(loginRoute('/auctions/5796468')).toBe('/login?next=%2Fauctions%2F5796468');
+    expect(loginRoute(undefined)).toBe('/login');
+    expect(loginRoute('https://evil.example')).toBe('/login');
   });
 
   test('설정 링크는 보던 화면을 그대로 이어 나르고 없으면 만들지 않는다', () => {
