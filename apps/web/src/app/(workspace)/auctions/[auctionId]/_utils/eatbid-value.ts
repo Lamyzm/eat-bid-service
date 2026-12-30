@@ -51,6 +51,10 @@ export interface EatbidValues {
 }
 
 const NONE: NoticeValues = { picked: null, models: [], national: null };
+
+/** 추천 옆에 견줄 방식이다. 고르기, 범례, 표, 명단이 모두 여기서 거른 방식만 세운다. 전국 값은 자리가 따로 있다. */
+const isCompared = (modelId: string) => modelId !== NATIONAL_MODEL;
+
 /** 어느 방식과 같은지 모른다. 이때는 어느 것도 합치지 않는다. */
 export const UNKNOWN_SOURCE: SelectedSource = { sole: null, months: [] };
 
@@ -85,7 +89,7 @@ export function presentEatbidValues(
                   same: row.openedMonth === null ? null : monthSource(source, row.openedMonth)
                 }
               : null,
-          models: models.filter((model) => model.modelId !== NATIONAL_MODEL),
+          models: models.filter(({ modelId }) => isCompared(modelId)),
           national: models.find((model) => model.modelId === NATIONAL_MODEL)?.rate ?? null
         }
       ];
@@ -93,7 +97,7 @@ export function presentEatbidValues(
   );
   return {
     of: (auctionId) => rows.get(auctionId) ?? NONE,
-    modelIds: (response?.modelIds ?? []).filter((id) => id !== NATIONAL_MODEL)
+    modelIds: (response?.modelIds ?? []).filter(isCompared)
   };
 }
 
