@@ -102,17 +102,26 @@ for (const viewport of WINDOWS)
       await expect(picked).toHaveAccessibleName(/^2026년 12월 /);
     });
 
-    // 둘째 계정은 비교할 공고가 없어, 답이 와도 견준 건수의 글이 서지 않는다.
-    for (const account of ['10', '10-tomorrow'])
-      test(`월별 낙찰의 건수가 늦게 와도 그 아래의 단추와 표는 처음 자리에 그대로 있다 (${account})`, async ({
+    for (const [name, compared] of [
+      ['비교한 공고가 있을 때', true],
+      ['비교한 공고가 없을 때', false]
+    ] as const)
+      test(`월별 낙찰의 건수가 늦게 와도 그 아래의 단추와 표는 처음 자리에 그대로 있다 (${name})`, async ({
         page
       }) => {
         const trend = tile(page, 'trend');
-        await openResults(page, { account });
+        await openResults(page);
         const { promise: held, resolve: release } = Promise.withResolvers<void>();
         await page.route('**/api/v1/me/value-method-wins*', async (route) => {
+          const response = await route.fetch();
+          const body = await response.text();
           await held;
-          await route.fallback().catch(() => undefined);
+          await route
+            .fulfill({
+              response,
+              body: compared ? body : body.replaceAll(/"compared":\d+/g, '"compared":0')
+            })
+            .catch(() => undefined);
         });
         const shifted = await pressAt(page, trend, 1);
         const below = trend.locator('[data-slot="wide-tools"], [data-slot="tile-sheet-scroll"]');
@@ -127,6 +136,9 @@ for (const viewport of WINDOWS)
         release();
         await resultsReady(page);
         await expect(trend.locator('thead button[aria-pressed="true"]')).toHaveCount(1);
+        await expect(trend.getByText(/^비교한 공고 [\d,]+건에서/).first()).toBeVisible({
+          visible: compared
+        });
         expect(await topsOf()).toEqual(before);
         expect(await shifted()).toBeLessThan(0.001);
       });
