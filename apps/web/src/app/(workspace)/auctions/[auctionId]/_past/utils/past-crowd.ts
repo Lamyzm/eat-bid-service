@@ -8,6 +8,8 @@ import { swarm } from '@/app/(workspace)/auctions/[auctionId]/_utils/swarm';
 import type { PastScale } from './past-scale';
 
 export interface CrowdDot {
+  /** 한 업체가 같은 공고에 두 번 넣을 수 있어 업체 번호로는 점을 가리지 못한다. */
+  readonly key: string;
   readonly index: number;
   readonly party: string;
   readonly x: number;
@@ -64,7 +66,14 @@ export function crowdSwarm(rounds: readonly Round[], column: number, scale: Past
     // 점이 많아 칸을 넘으면 옆으로만 눌러 담는다. 높이는 값이라 건드리지 않는다.
     const reach = Math.max(1, ...spots.map(({ across }) => Math.abs(across))) / (column * 0.43);
     inside.forEach(({ party, y, low }, order) =>
-      dots.push({ index, party, x: x + (spots[order]?.across ?? 0) / Math.max(1, reach), y, low })
+      dots.push({
+        key: `${round.auctionId}-${order}`,
+        index,
+        party,
+        x: x + (spots[order]?.across ?? 0) / Math.max(1, reach),
+        y,
+        low
+      })
     );
     const above = placed.filter((spot) => spot.beyond === 'up').length;
     const below = placed.filter((spot) => spot.beyond === 'down').length;
