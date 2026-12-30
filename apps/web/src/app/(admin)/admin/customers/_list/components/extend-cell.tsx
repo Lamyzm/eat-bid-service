@@ -11,10 +11,11 @@ import type { OperatorAccountPass, OperatorCustomerSummary } from '@/api/operato
 import { ExtendButton } from '@/app/(admin)/admin/customers/_components/extend-button';
 import { TwoLines } from '@/app/(admin)/admin/customers/_components/two-lines';
 import { extendActionOf } from '@/app/(admin)/admin/customers/_utils/extension-plan';
-import { GRANT_REASON_TEXT } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { buildCustomerRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
+
+import { lastUnrepeatableText } from '../utils/last-period';
 
 /** 목록 화면의 제목이다. 연장을 취소한 뒤 단추가 링크로 바뀌면 초점이 여기로 온다. */
 export const LIST_HEADING_ID = 'customers-title';
@@ -24,6 +25,8 @@ interface ExtendCellProps {
   readonly name: string;
   readonly today: Temporal.PlainDate;
   readonly now: Temporal.Instant;
+  /** 일괄 연장을 보내는 중이라 이 줄에서 또 연장하지 못하게 막는다. */
+  readonly blocked: boolean;
   /** 연장이 저장된 바로 뒤, 목록을 다시 읽기 전에 부른다. 부르는 쪽이 이 줄의 자리를 지킨다. */
   readonly onExtended: (accountPass: OperatorAccountPass) => void;
 }
@@ -39,9 +42,7 @@ export function ExtendCell({ customer, ...shared }: ExtendCellProps) {
 /** 켤 계정이거나, 지난번이 날짜 지정·시범·무료라 기간과 사유를 골라야 하는 고객이다. */
 function CustomerLink({ customer, name }: Pick<ExtendCellProps, 'customer' | 'name'>) {
   const off = customer.pass.state === 'none';
-  const last = customer.pass.lastPass;
-  const lastText =
-    last === null || last.months === null ? '날짜 지정' : GRANT_REASON_TEXT[last.reason];
+  const lastText = lastUnrepeatableText(customer);
   return (
     <Link
       href={buildCustomerRoute(customer.workspaceId)}

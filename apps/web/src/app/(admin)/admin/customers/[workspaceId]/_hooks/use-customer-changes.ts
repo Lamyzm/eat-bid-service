@@ -15,10 +15,11 @@ export type CustomerChangesState =
 
 export function useCustomerChanges(workspaceId: string): CustomerChangesState {
   const read = useQuery(operatorQueries.customerChanges(workspaceId));
+  const retry = () => void read.refetch();
+  // 다시 읽다 실패해도 읽어 둔 기록은 그대로 보인다.
+  if (read.data === undefined)
+    return read.isError ? { kind: 'failed', retry } : { kind: 'reading' };
   // 고객 화면이 이미 그 고객을 읽었으므로 404는 그 사이 사라진 경우다. 실패와 같이 다시 읽기를 준다.
-  if (read.isError || read.data?.kind === 'not-found') {
-    return { kind: 'failed', retry: () => void read.refetch() };
-  }
-  if (read.data === undefined) return { kind: 'reading' };
+  if (read.data.kind === 'not-found') return { kind: 'failed', retry };
   return { kind: 'ready', changes: read.data.response };
 }

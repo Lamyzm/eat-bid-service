@@ -9,24 +9,10 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import type { BulkAccountPassExtensionResult, OperatorCustomerSummary } from '@/api/operator';
-import { rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { buildCustomerRoute } from '@/routing/admin';
 import { Button } from '@/shared/ui/button';
 
-type Item = BulkAccountPassExtensionResult['items'][number];
-
-/** 연장하지 못한 까닭이다. 연장했으면(같은 요청으로 이미 연장한 고객도) null이다. */
-function failureText(item: Item, today: Temporal.PlainDate): string | null {
-  switch (item.kind) {
-    case 'extended':
-    case 'already-extended':
-      return null;
-    case 'rejected':
-      return rejectionText(item.rejection, today);
-    case 'not-found':
-      return '고객이 없어요';
-  }
-}
+import { bulkOutcomeOf } from '../utils/bulk-outcome';
 
 interface BulkResultProps {
   readonly result: BulkAccountPassExtensionResult;
@@ -42,11 +28,7 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
   useEffect(() => told.current?.focus(), []);
   const names = new Map(customers.map((customer) => [customer.workspaceId, nameOf(customer)]));
   const nameById = (workspaceId: string) => names.get(workspaceId) ?? `고객 ${workspaceId}`;
-  const failures = result.items.flatMap((item) => {
-    const reason = failureText(item, today);
-    return reason === null ? [] : [{ workspaceId: item.workspaceId, reason }];
-  });
-  const extended = result.items.filter((item) => failureText(item, today) === null);
+  const { extended, failures } = bulkOutcomeOf(result, today);
   return (
     <section aria-labelledby='bulk-result-title' data-slot='bulk-result' className='grid gap-2'>
       <div className='flex min-h-11 items-center gap-3'>
@@ -60,7 +42,7 @@ export function BulkResult({ result, customers, nameOf, today, onClose }: BulkRe
         </h2>
         {extended.length === 0 ? null : (
           <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
-            {extended.map((item) => nameById(item.workspaceId)).join(', ')}
+            {extended.map(nameById).join(', ')}
           </p>
         )}
         {failures.length > 0 && extended.length > 0 ? (

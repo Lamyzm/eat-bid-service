@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄·펼친 줄을 들고, 상태 띠·도구 줄·표(좁은
+ * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·펼친 줄을 들고, 상태 띠·도구 줄·표(좁은
  * 화면은 카드)·쪽 이동 줄을 한 화면에 놓는다(admin-area §7). 도구 줄은 고객을 고르는 동안 일괄 연장 줄로 바뀐다.
  */
 'use client';
@@ -26,7 +26,6 @@ import { TablePagination } from '@/shared/ui/table-pagination';
 import { useBulkExtension } from '../hooks/use-bulk-extension';
 import { useCustomerList } from '../hooks/use-customer-list';
 import { usePinnedRows } from '../hooks/use-pinned-rows';
-import { useSelectedCustomers } from '../hooks/use-selected-customers';
 import { noteMatchHead, noteSnippet } from '../utils/note-match';
 import { extendedSummary } from '../utils/pinned-rows';
 import { isSelectable } from '../utils/present-row';
@@ -97,20 +96,13 @@ function CustomerBoard({
   readonly setQ: (q: string) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const [leftBulk, setLeftBulk] = useState(false);
   const viewKey = JSON.stringify([current, list.q]);
-  const { rows, pin } = usePinnedRows(viewKey, response.items);
-  const { selected, select } = useSelectedCustomers(viewKey, rows);
-  const selectedIds = selected.map((customer) => customer.workspaceId);
-  const bulk = useBulkExtension(({ items }) => {
-    const extended = items.filter(
-      (item) => item.kind === 'extended' || item.kind === 'already-extended'
-    );
-    pin(extended.map(({ workspaceId }) => ({ workspaceId, held: null })));
-    select(
-      items.map(({ workspaceId }) => workspaceId),
-      false
-    );
+  const { rows, pin } = usePinnedRows(viewKey, response.items, list.stale);
+  const bulk = useBulkExtension({
+    viewKey,
+    rows,
+    onExtended: (workspaceIds) =>
+      pin(workspaceIds.map((workspaceId) => ({ workspaceId, held: null })))
   });
 
   // 화면의 오늘과 미리보기의 지금은 서버가 답한 시각이다. 컴포넌트 안에서 시계를 읽지 않는다.
@@ -123,13 +115,6 @@ function CustomerBoard({
   // 정렬 고르기와 표 머리글이 같은 주소 값을 바꾼다. 정렬이 바뀌면 첫 쪽부터 본다.
   const sortBy = (sort: CustomerSearch['sort']) =>
     void setSearch({ sort: sort === 'ends' ? null : sort, page: null });
-  const pick = (workspaceIds: readonly string[], checked: boolean) => {
-    // 일괄 연장 줄의 단추로 닫았을 때만 그 자리에 온 줄이 초점을 받는다. 고르기 칸을 풀어 줄이 닫히면 초점은 누른 칸에 남는다.
-    setLeftBulk(false);
-    // 보내지 못한 묶음을 두고 다시 고르면 고른 고객이 앞선다.
-    if (bulk.failed) bulk.close();
-    select(workspaceIds, checked);
-  };
 
   const view: CustomerRowView = {
     items: rows,
@@ -140,10 +125,10 @@ function CustomerBoard({
         ? null
         : { head: noteMatchHead(note, today), snippet: noteSnippet(note.body, list.q) };
     },
-    selected: new Set(selectedIds),
-    onSelect: (workspaceId, checked) => pick([workspaceId], checked),
+    selected: bulk.picked,
+    onSelect: (workspaceId, checked) => bulk.pick([workspaceId], checked),
     onSelectPage: (checked) =>
-      pick(
+      bulk.pick(
         rows.filter(isSelectable).map((customer) => customer.workspaceId),
         checked
       ),
@@ -151,9 +136,9 @@ function CustomerBoard({
     onToggle: (workspaceId) => setOpenId(openId === workspaceId ? null : workspaceId),
     onExtended: (customer, accountPass) => {
       pin([{ workspaceId: customer.workspaceId, held: extendedSummary(customer, accountPass) }]);
-      // 줄에서 연장한 고객이 고른 채 남으면 일괄 연장이 한 번 더 연장한다.
-      select([customer.workspaceId], false);
+      bulk.drop(customer.workspaceId);
     },
+    isSending: bulk.isSending,
     today,
     now
   };
@@ -167,22 +152,7 @@ function CustomerBoard({
       />
       {/* 격자가 아니라 세로 줄이다. 격자 칸 안에서는 일괄 연장 줄이 자기 칸을 벗어나 위에 붙지 못한다. */}
       <div className='flex flex-col gap-3'>
-        <BulkRow
-          bulk={bulk}
-          selected={selected}
-          nameOf={nameOf}
-          today={today}
-          takeFocus={leftBulk}
-          onCancel={() => {
-            setLeftBulk(true);
-            bulk.close();
-            select(selectedIds, false);
-          }}
-          onCloseResult={() => {
-            setLeftBulk(true);
-            bulk.close();
-          }}
-        >
+        <BulkRow bulk={bulk} nameOf={nameOf} today={today}>
           <ListTools
             totalCustomers={response.counts.all}
             q={q}
@@ -196,7 +166,7 @@ function CustomerBoard({
             }
             sort={current.sort}
             onSort={sortBy}
-            takeFocus={leftBulk}
+            takeFocus={bulk.returned}
           />
         </BulkRow>
         {list.failed ? (

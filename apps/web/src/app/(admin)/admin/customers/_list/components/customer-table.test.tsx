@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
@@ -6,7 +6,15 @@ import userEvent from '@testing-library/user-event';
 
 import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
 import type { CustomerSort } from '@/app/(admin)/admin/customers/_utils/customer-search';
-import { CustomerTable } from './customer-table';
+
+// 줄의 연장 단추가 저장 뒤 화면을 다시 읽으려고 라우터를 부른다. 이 파일만 돌려도 서게 여기서 준다.
+const navigation = await import('next/navigation');
+mock.module('next/navigation', () => ({
+  ...navigation,
+  useRouter: () => ({ refresh: () => {} })
+}));
+
+const { CustomerTable } = await import('./customer-table');
 
 afterEach(cleanup);
 
@@ -29,6 +37,7 @@ function renderTable(
           openId: null,
           onToggle: () => {},
           onExtended: () => {},
+          isSending: () => false,
           today: Temporal.PlainDate.from('2026-12-12'),
           now: Temporal.Instant.from('2026-12-12T00:00:00Z')
         }}

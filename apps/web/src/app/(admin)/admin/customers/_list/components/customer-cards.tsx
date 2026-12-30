@@ -75,6 +75,7 @@ function CustomerCard({
         name={name}
         today={view.today}
         now={view.now}
+        blocked={view.isSending(customer.workspaceId)}
         onExtended={(accountPass) => view.onExtended(customer, accountPass)}
       />
     </>

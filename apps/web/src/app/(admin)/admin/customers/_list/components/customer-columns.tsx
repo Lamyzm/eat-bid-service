@@ -36,6 +36,8 @@ export interface CustomerRowView {
     customer: OperatorCustomerSummary,
     accountPass: OperatorAccountPass
   ) => void;
+  /** 일괄 연장을 보내는 중인 고객이다. 답이 올 때까지 그 줄의 연장 단추를 막는다. */
+  readonly isSending: (workspaceId: string) => boolean;
   readonly today: Temporal.PlainDate;
   readonly now: Temporal.Instant;
 }
@@ -138,13 +140,14 @@ export function RowExpiryText({
 }
 
 function ActionCell({ customer }: CustomerCell) {
-  const { nameOf, today, now, onExtended } = useRowView();
+  const { nameOf, today, now, onExtended, isSending } = useRowView();
   return (
     <ExtendCell
       customer={customer}
       name={nameOf(customer)}
       today={today}
       now={now}
+      blocked={isSending(customer.workspaceId)}
       onExtended={(accountPass) => onExtended(customer, accountPass)}
     />
   );

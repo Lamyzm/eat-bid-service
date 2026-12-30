@@ -103,7 +103,7 @@ export function BusinessDetail({
           businessName={name}
           today={today}
         />
-        <div className='@min-[34rem]:col-span-2'>
+        <div className='grid @min-[34rem]:col-span-2'>
           <RevokeBusiness
             workspaceId={workspaceId}
             registeredBusinessId={registeredBusinessId}

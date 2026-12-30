@@ -105,15 +105,25 @@ function show() {
     await waitFor(() => expect(sent.length).toBeGreaterThan(0));
   };
   const showEnding = () => user.click(screen.getByRole('button', { name: /만료 7일 전/u }));
+  const reread = async (items = customers) => {
+    await waitFor(() => expect(Object.keys(lists).length).toBeGreaterThan(0));
+    await act(async () => {
+      for (const answer of Object.values(lists)) answer(read(items));
+    });
+  };
   // 저장한 뒤에는 목록을 다시 읽고 나서 결과를 보인다. 다시 읽은 목록은 같은 두 고객이다.
   const finish = async (items: BulkAccountPassExtensionResult['items']) => {
     await act(async () => settle.resolve({ requestId: sent.at(-1)!.requestId, items }));
-    await waitFor(() => expect(Object.keys(lists).length).toBeGreaterThan(0));
-    await act(async () => {
-      for (const answer of Object.values(lists)) answer(read(customers));
-    });
+    await reread();
   };
-  return { user, screen, pick, send, showEnding, finish };
+  const fail = async () => {
+    await act(async () => settle.reject());
+    await screen.findByRole('button', { name: /^다시 시도 선택한/u });
+  };
+  const rowExtend = (name: string) =>
+    screen.getAllByRole('button', { name: new RegExp(`^3달 연장.*${name}`, 'u') })[0]!;
+  const bar = () => screen.getByRole('region', { name: '일괄 연장' }).textContent;
+  return { user, screen, pick, send, showEnding, reread, finish, fail, rowExtend, bar };
 }
 
 const extended = (workspaceId: string) => ({
@@ -161,11 +171,10 @@ describe('고객 목록의 일괄 연장', () => {
   });
 
   test('보내지 못한 묶음은 조건을 바꿔도 남아 있고, 다시 보내면 같은 요청 id를 쓴다', async () => {
-    const { user, screen, pick, send, showEnding } = show();
+    const { user, screen, pick, send, showEnding, fail } = show();
     await pick('이나래');
     await send();
-    await act(async () => settle.reject());
-    await screen.findByRole('button', { name: /^다시 시도 선택한/u });
+    await fail();
     await showEnding();
     await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
     await waitFor(() => expect(sent.length).toBe(2));
@@ -173,24 +182,84 @@ describe('고객 목록의 일괄 연장', () => {
     expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
   });
 
-  test('보내지 못한 뒤 다른 고객을 더 고르면 고른 고객으로 돌아온다', async () => {
-    const { screen, pick, send } = show();
+  test('보내지 못한 뒤 고객을 더 골라도 답을 받을 때까지는 같은 요청 id라 이미 연장된 고객이 두 번 연장되지 않는다', async () => {
+    const { screen, pick, send, fail, bar } = show();
     await pick('이나래');
     await send();
-    await act(async () => settle.reject());
-    await screen.findByRole('button', { name: /^다시 시도 선택한/u });
+    await fail();
     await pick('김가온');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('2곳 선택');
+    expect(bar()).toContain('2곳 선택');
+    await send();
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(sent[1]?.workspaceIds.toSorted()).toEqual(['7', '8']);
+    expect(sent[1]?.requestId).toBe(sent[0]?.requestId);
+  });
+
+  test('보내지 못한 뒤 줄에서 연장한 고객은 다시 시도에서 빠지고, 모두 빠지면 도구 줄로 돌아온다', async () => {
+    const { user, screen, pick, send, fail, rowExtend, bar } = show();
+    await pick('이나래');
+    await pick('김가온');
+    await send();
+    await fail();
+    await user.click(rowExtend('이나래'));
+    await waitFor(() => expect(bar()).toContain('1곳 선택'));
+    await user.click(screen.getByRole('button', { name: /^다시 시도 선택한 1곳/u }));
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(sent[1]?.workspaceIds).toEqual(['8']);
+    await fail();
+    await user.click(rowExtend('김가온'));
+    await screen.findAllByRole('searchbox', { name: '고객 찾기' });
+  });
+
+  test('보내는 동안 그 고객의 줄에서는 연장할 수 없고 다른 고객은 연장할 수 있다', async () => {
+    const { pick, send, rowExtend } = show();
+    await pick('이나래');
+    await send();
+    expect(rowExtend('이나래').getAttribute('aria-disabled')).toBe('true');
+    expect(rowExtend('김가온').getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  test('보내지 못하면 목록을 다시 읽어, 답만 잃고 연장된 고객이 새 만료일로 보이게 한다', async () => {
+    const { pick, send, fail } = show();
+    await pick('이나래');
+    await send();
+    await fail();
+    await waitFor(() => expect(lists.all).toBeDefined());
+  });
+
+  test('결과를 닫은 뒤 다른 조건을 눌러도 초점이 찾기 칸으로 옮겨 가지 않는다', async () => {
+    const { user, screen, pick, send, finish, showEnding } = show();
+    await pick('이나래');
+    await send();
+    await finish([extended('7')]);
+    await screen.findByRole('button', { name: '닫기' });
+    await pick('김가온');
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await showEnding();
+    expect(document.activeElement?.textContent).toContain('만료 7일 전');
+  });
+
+  test('조건을 바꾸고 새 목록보다 연장 답이 먼저 와도 새 목록은 서버 차례 그대로다', async () => {
+    const { screen, pick, send, showEnding, reread } = show();
+    await pick('이나래');
+    await send();
+    await showEnding();
+    await act(async () =>
+      settle.resolve({ requestId: sent[0]!.requestId, items: [extended('7')] })
+    );
+    await reread([named('9', '강찬솔'), named('10', '도하준'), named('7', '이나래')]);
+    await waitFor(() => expect(screen.getAllByText('강찬솔').length).toBeGreaterThan(0));
+    const cards = screen.getByRole('list', { name: '고객' });
+    const order = [...cards.children].map((card) => card.querySelector('a')?.textContent);
+    expect(order).toEqual(['강찬솔', '도하준', '이나래']);
   });
 
   test('줄에서 연장한 고객은 고른 것에서 빠져 일괄 연장이 한 번 더 연장하지 않는다', async () => {
-    const { user, screen, pick } = show();
+    const { user, pick, rowExtend, bar } = show();
     await pick('이나래');
     await pick('김가온');
-    await user.click(screen.getAllByRole('button', { name: /^3달 연장.*이나래/u })[0]!);
-    await waitFor(() =>
-      expect(screen.getByRole('region', { name: '일괄 연장' }).textContent).toContain('1곳 선택')
-    );
+    await user.click(rowExtend('이나래'));
+    await waitFor(() => expect(bar()).toContain('1곳 선택'));
   });
 });
