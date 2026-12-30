@@ -9,6 +9,7 @@ import type {
   OperatorNoteBoardV1Response,
   OperatorNoteTarget
 } from '@/api/operator';
+import { Collapsible } from '@/shared/ui/collapsible';
 
 import type { AddNoteInput } from '../hooks/use-notes';
 import { followUpStanding } from '../utils/follow-up';
@@ -40,11 +41,15 @@ beforeEach(() => {
 function show(nextContactOn: string | null = null) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NoteForm
-        target={{ kind: 'customer', workspaceId: '1' }}
-        standing={followUpStanding(nextContactOn, today)}
-        today={today}
-      />
+      <Collapsible open>
+        <NoteForm
+          target={{ kind: 'customer', workspaceId: '1' }}
+          standing={followUpStanding(nextContactOn, today)}
+          today={today}
+          folded={false}
+          onAdded={() => {}}
+        />
+      </Collapsible>
     </QueryClientProvider>
   );
 }

@@ -17,7 +17,7 @@ interface TablePaginationProps {
   readonly page: number;
   readonly pageSize: number;
   readonly total: number;
-  /** 셀 것의 단위(곳·건). 전체 수 뒤에 붙는다. */
+  /** 셀 것의 단위(곳·명·건). 전체 수 뒤에 붙는다. */
   readonly unit: string;
   /** 그 페이지의 화면 주소다. 페이지는 주소가 소유하므로 칸은 진짜 링크다 — 새 탭 열기·주소 복사가 된다. `shared`는 화면 주소를 모르니 부르는 쪽이 만든다. */
   readonly hrefFor: (page: number) => Route;

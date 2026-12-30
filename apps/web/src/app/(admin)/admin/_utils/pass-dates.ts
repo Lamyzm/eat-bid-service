@@ -18,9 +18,12 @@ export function kstDateOfText(instant: string): Temporal.PlainDate {
   return kstDateOf(Temporal.Instant.from(instant));
 }
 
-/** 끝이 `2027-01-09 0시`면 만료일은 `2027-01-08`이다. */
+/**
+ * 끝이 `2027-01-09 0시`면 만료일은 `2027-01-08`이다. 끝은 그 시각을 포함하지 않으므로 바로 앞 순간의 날을 읽는다. 하루를 빼면 낮에 끈
+ * 계정(끝이 `12-30 14:02`)의 만료일이 어제로 보인다.
+ */
 export function expiresOnOf(endsAt: string): Temporal.PlainDate {
-  return kstDateOf(Temporal.Instant.from(endsAt)).subtract({ days: 1 });
+  return kstDateOf(Temporal.Instant.from(endsAt).subtract({ nanoseconds: 1 }));
 }
 
 /** 살아 있는 끝이 지금보다 뒤면 그 끝의 날이 시작이고, 아니면 오늘이 시작이다. */

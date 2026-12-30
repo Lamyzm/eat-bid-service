@@ -1,34 +1,18 @@
-/** @module 책임: 일괄 연장의 고객마다 결과(연장·이미 연장·연장 못 함과 그 이유)를 표로 그린다(admin-area §7.2). */
+/**
+ * @module 책임: 일괄 연장이 끝난 뒤 도구 줄 자리에 몇 명을 연장했는지와 그 고객들의 이름을 남기고, 연장하지 못한 고객은 까닭과 함께 아래에
+ * 적는다(admin-area §7.2). 새 만료일은 목록의 자기 줄이 말한다.
+ */
 'use client';
 
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 
 import type { BulkAccountPassExtensionResult, OperatorCustomerSummary } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
 import { Button } from '@/shared/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { ToneTag } from '@/shared/ui/tone-tag';
-import { expiryText, rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
-
-type Item = BulkAccountPassExtensionResult['items'][number];
-
-function outcome(
-  item: Item,
-  today: Temporal.PlainDate
-): { readonly ok: boolean; readonly text: string } {
-  switch (item.kind) {
-    case 'extended':
-      return { ok: true, text: '연장함' };
-    case 'already-extended':
-      return { ok: true, text: '이미 연장함' };
-    case 'rejected':
-      return { ok: false, text: `연장 못 함 · ${rejectionText(item.rejection, today)}` };
-    case 'not-found':
-      return { ok: false, text: '연장 못 함 · 고객이 없어요' };
-  }
-}
+import { bulkOutcomeOf } from '../utils/bulk-outcome';
 
 interface BulkResultProps {
   readonly result: BulkAccountPassExtensionResult;
@@ -39,69 +23,65 @@ interface BulkResultProps {
 }
 
 export function BulkResult({ result, customers, nameOf, today, onClose }: BulkResultProps) {
-  const byId = new Map(customers.map((customer) => [customer.workspaceId, customer]));
-  const done = result.items.filter((item) => outcome(item, today).ok).length;
-  const failed = result.items.length - done;
+  // 누른 `연장` 단추가 사라지므로 초점을 결과 글이 이어받는다.
+  const told = useRef<HTMLHeadingElement>(null);
+  useEffect(() => told.current?.focus(), []);
+  const names = new Map(customers.map((customer) => [customer.workspaceId, nameOf(customer)]));
+  const nameById = (workspaceId: string) => names.get(workspaceId) ?? `고객 ${workspaceId}`;
+  const { extended, already, failures } = bulkOutcomeOf(result, today);
+  const alreadyText = already
+    .map(({ workspaceId, expiry }) => `${nameById(workspaceId)} 만료일 ${expiry}`)
+    .join(', ');
   return (
-    <section
-      aria-labelledby='bulk-result-title'
-      data-slot='bulk-result'
-      className='max-w-read rounded-panel bg-panel'
-    >
-      <h2 id='bulk-result-title' className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
-        연장 결과
-      </h2>
-      <Table className='text-body'>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope='col'>고객</TableHead>
-            <TableHead scope='col'>만료일</TableHead>
-            <TableHead scope='col'>새 만료일</TableHead>
-            <TableHead scope='col'>결과</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {result.items.map((item) => {
-            const customer = byId.get(item.workspaceId);
-            const shown = outcome(item, today);
-            return (
-              <TableRow key={item.workspaceId}>
-                <TableCell className='font-bold'>
-                  {customer === undefined ? `고객 ${item.workspaceId}` : nameOf(customer)}{' '}
-                  <span className='text-label font-medium text-ink-3'>고객 {item.workspaceId}</span>
-                </TableCell>
-                <TableCell className='text-ink-3 tabular-nums'>
-                  {item.kind === 'extended' ? expiryText(item.previousEndsAt, today) : '–'}
-                </TableCell>
-                <TableCell className='tabular-nums'>
-                  {item.kind === 'extended' || item.kind === 'already-extended'
-                    ? expiryText(item.endsAt, today)
-                    : '–'}
-                </TableCell>
-                <TableCell>
-                  <ToneTag tone={shown.ok ? 'brand' : 'danger'}>{shown.text}</ToneTag>
-                  {shown.ok ? null : (
-                    <Link
-                      href={buildCustomerRoute(item.workspaceId)}
-                      className='ms-2 text-label font-semibold text-brand-strong'
-                    >
-                      변경 이력 보기
-                    </Link>
-                  )}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-      <div className='flex items-center justify-between gap-3 px-3.5 py-3 text-label text-ink-3'>
-        <span>
-          {done}곳 연장{failed === 0 ? '' : ` · ${failed}곳 연장 못 함`}
-        </span>
-        <Button variant='outline' size='sm' onClick={onClose}>
+    <section aria-labelledby='bulk-result-title' data-slot='bulk-result' className='grid gap-2'>
+      <div className='flex min-h-11 items-center gap-3'>
+        <h2
+          id='bulk-result-title'
+          ref={told}
+          tabIndex={-1}
+          className='shrink-0 rounded-chip text-control font-bold'
+        >
+          {titleOf({ extended: extended.length, already: already.length })}
+        </h2>
+        {extended.length === 0 ? null : (
+          <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
+            {extended.map(nameById).join(', ')}
+          </p>
+        )}
+        {already.length === 0 ? null : (
+          <p className='min-w-0 text-table leading-snug break-keep text-ink-2'>
+            {extended.length === 0 ? alreadyText : `이미 연장한 고객 · ${alreadyText}`}
+          </p>
+        )}
+        {failures.length > 0 && extended.length + already.length > 0 ? (
+          <span className='shrink-0 text-label font-semibold text-danger'>
+            {failures.length}명은 연장하지 못했어요
+          </span>
+        ) : null}
+        <Button type='button' variant='outline' className='ms-auto h-11 shrink-0' onClick={onClose}>
           닫기
         </Button>
       </div>
+      {failures.length === 0 ? null : (
+        <ul className='grid gap-1 rounded-panel bg-danger-weak px-4 py-3 text-label'>
+          {failures.map((failure) => (
+            <li key={failure.workspaceId} className='flex flex-wrap gap-x-3'>
+              <Link
+                href={buildCustomerRoute(failure.workspaceId)}
+                className='font-bold text-ink-1 underline-offset-4 hover:underline'
+              >
+                {nameById(failure.workspaceId)}
+              </Link>
+              <span className='text-ink-2'>{failure.reason}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
+}
+
+function titleOf({ extended, already }: { readonly extended: number; readonly already: number }) {
+  if (extended > 0) return `${extended}명 연장했어요`;
+  return already > 0 ? '이미 연장했어요' : '연장하지 못했어요';
 }

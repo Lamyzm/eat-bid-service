@@ -6,8 +6,8 @@ import type { SortingState } from '@tanstack/react-table';
 
 import type { CustomerSort } from '@/app/(admin)/admin/customers/_utils/customer-search';
 
-/** 머리글로 고를 수 있는 정렬이다. 열 id가 곧 주소의 `sort` 값이다. `가입 최근 순`은 맞는 열이 없어 정렬 고르기에만 있다. */
-export const SORTABLE_COLUMNS = ['number', 'name', 'ends'] as const;
+/** 머리글로 고를 수 있는 정렬이다. 열 id가 곧 주소의 `sort` 값이다. `가입 최근 순`과 `고객 번호 순`은 맞는 열이 없어 정렬 고르기에만 있다. */
+export const SORTABLE_COLUMNS = ['name', 'ends'] as const;
 
 type SortableColumn = (typeof SORTABLE_COLUMNS)[number];
 
@@ -15,7 +15,7 @@ function isSortableColumn(id: string): id is SortableColumn {
   return (SORTABLE_COLUMNS as readonly string[]).includes(id);
 }
 
-/** 서버가 세 정렬을 모두 오름차순(번호 작은 순·이름 가나다순·만료일 가까운 순)으로 낸다. */
+/** 서버가 두 정렬을 모두 오름차순(이름 가나다순·만료일 가까운 순)으로 낸다. */
 export function sortingOf(sort: CustomerSort): SortingState {
   return isSortableColumn(sort) ? [{ id: sort, desc: false }] : [];
 }

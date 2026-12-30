@@ -18,6 +18,7 @@ import type {
   OperatorCustomerChangedFilterRecord,
   OperatorCustomerDetailRow,
   OperatorCustomerFilter,
+  OperatorCustomerListBusinessRow,
   OperatorCustomerNoteMatchRow,
   OperatorCustomerNameRecord,
   OperatorCustomerQueryRecord,
@@ -64,12 +65,16 @@ export interface OperatorPassSummary {
   readonly payerName: string | null;
 }
 
+export type OperatorCustomerListBusinessView = OperatorCustomerListBusinessRow & { readonly status: OperatorBusinessStatusRecord };
+
 export interface OperatorCustomerSummaryView {
   readonly workspaceId: bigint;
   readonly name: OperatorCustomerNameRecord;
   readonly createdAt: Temporal.Instant;
   readonly loginEmails: readonly string[];
   readonly businessCount: number;
+  readonly businessSlots: number | null;
+  readonly businesses: readonly OperatorCustomerListBusinessView[];
   readonly sameNumberBusinessCount: number;
   readonly noValueBusinessCount: number;
   readonly isNew: boolean;
@@ -94,9 +99,7 @@ export type OperatorBusinessStatusRecord =
   | "learned"
   | "formula";
 
-export interface OperatorCustomerBusinessView extends OperatorCustomerBusinessRow {
-  readonly status: OperatorBusinessStatusRecord;
-}
+export type OperatorCustomerBusinessView = OperatorCustomerBusinessRow & { readonly status: OperatorBusinessStatusRecord };
 
 export interface OperatorCustomerView {
   readonly workspaceId: bigint;
@@ -191,10 +194,10 @@ export function passSummary(history: AccountPassHistory, now: Temporal.Instant):
 
 /**
  * 한 줄에 상태 하나다. 사업장 사실(대조)이 이용권보다 먼저다 — 이용권을 줘도 값이 안 나가는 까닭을 가리지 않는다. 같은 번호는 상태가 아니다
- * — 같은 번호여도 값을 막지 않으므로(#473) 값 상태를 그대로 보이고, 같은 번호인 다른 고객은 `sameNumberWorkspaceIds`가 따로 싣는다.
+ * — 같은 번호여도 값을 막지 않으므로(#473) 값 상태를 그대로 보이고, 같은 번호인 다른 고객은 `sameNumberCustomers`가 따로 싣는다.
  * `same-number`는 계약에 남아 있지만(배포 중 옛 web 호환) 이 판정은 내지 않는다.
  */
-export function businessStatus(business: OperatorCustomerBusinessRow, pass: OperatorPassStateRecord): OperatorBusinessStatusRecord {
+export function businessStatus(business: OperatorCustomerListBusinessRow, pass: OperatorPassStateRecord): OperatorBusinessStatusRecord {
   if (business.supplier.kind === "conflict") return "conflict";
   if (business.supplier.kind === "unobserved") return "unobserved";
   if (pass === "none") return "no-pass";
@@ -317,6 +320,8 @@ function summary(row: OperatorCustomerRow, history: AccountPassHistory | undefin
     createdAt: row.createdAt,
     loginEmails: row.loginEmails,
     businessCount: row.businessCount,
+    businessSlots: row.businessSlots,
+    businesses: row.businesses.map((business) => ({ ...business, status: businessStatus(business, pass.state) })),
     sameNumberBusinessCount: row.sameNumberBusinessCount,
     noValueBusinessCount: live ? row.blockedBusinessCount : 0,
     isNew: row.isNew,
