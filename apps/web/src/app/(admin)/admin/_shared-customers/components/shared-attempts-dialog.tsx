@@ -9,6 +9,8 @@ import type { Temporal } from '@eatbid/domain';
 import { useState } from 'react';
 
 import type { OperatorSharedAttempt } from '@/api/operator';
+import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import {
   AppDialog,
@@ -41,7 +43,11 @@ interface SharedAttemptsDialogProps {
   readonly byArea: boolean;
   /** 단추 글 `함께 넣은 공고 41건`(넣을 지역이면 `겹치는 공고 41건`)이다. */
   readonly trigger: string;
+  /** 상대 쪽 비율(`이용 중 · 투찰 60건 중 41건(68%)`)이다. 부르는 줄이 이미 말하면 비운다. */
+  readonly theirs?: string;
   readonly today: Temporal.PlainDate;
+  /** 단추의 높이만 부르는 줄에 맞춘다. */
+  readonly className?: string;
 }
 
 function AttemptRows({
@@ -130,7 +136,9 @@ export function SharedAttemptsDialog({
   counterpartName,
   byArea,
   trigger,
-  today
+  theirs,
+  today,
+  className
 }: SharedAttemptsDialogProps) {
   const [open, setOpen] = useState(false);
   const read = useSharedAttempts({ source, counterpartWorkspaceId, open });
@@ -143,7 +151,7 @@ export function SharedAttemptsDialog({
         <Button
           variant='link'
           size='sm'
-          className='h-10 justify-self-start px-0 font-semibold tabular-nums'
+          className={cn('h-10 justify-self-start px-0 font-semibold tabular-nums', className)}
           aria-label={`${businessName} · ${counterpartName} · ${trigger} 보기`}
         >
           {trigger}
@@ -157,10 +165,15 @@ export function SharedAttemptsDialog({
             ? `${businessName} · ${counterpartName} 겹치는 공고`
             : `${businessName}, ${counterpartName} 두 곳이 함께 넣은 공고`}
         </AppDialogTitle>
+        {theirs === undefined ? null : (
+          <p className='text-body text-ink-2 tabular-nums'>
+            <b className='text-ink-1'>{counterpartName}</b> {theirs}
+          </p>
+        )}
         <AppDialogDescription className='text-label text-ink-3 tabular-nums'>
           {[
             ...(read.kind === 'ready'
-              ? [windowText(read.list.window), `${read.list.total}건`]
+              ? [windowText(read.list.window), formatCount(read.list.total)]
               : []),
             ...(byArea ? [BY_AREA_TEXT] : []),
             '최근 개찰일 순'
@@ -174,7 +187,7 @@ export function SharedAttemptsDialog({
         </div>
         {read.kind === 'ready' && read.list.total > read.list.attempts.length ? (
           <p className='text-label text-ink-3 tabular-nums'>
-            {read.list.total}건 중 최근 {read.list.attempts.length}건
+            {formatCount(read.list.total)} 중 최근 {formatCount(read.list.attempts.length)}
           </p>
         ) : null}
       </AppDialogBody>

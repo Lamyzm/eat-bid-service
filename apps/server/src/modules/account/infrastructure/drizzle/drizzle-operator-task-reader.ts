@@ -20,18 +20,11 @@ import type {
   OperatorTaskReader,
   OperatorTaskSlice,
 } from "../../application/operator-task-reader";
-import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
+import { UTC_INSTANT_FORMAT, count, identifier, instantOf, rows, type AccountDatabase, type Count } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
-import { businessCte, businessNumberCandidates } from "./operator-customer-queries";
+import { businessCte, businessNumberCandidates } from "../../shared/registered-businesses/infrastructure/drizzle/customer-business-queries";
 
-type Count = string | bigint | number;
 type Id = string | bigint;
-
-function count(value: Count | null | undefined): number {
-  const parsed = Number(value ?? 0);
-  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new TypeError("Database count is invalid");
-  return parsed;
-}
 
 function lastContactOf(writtenAt: string | null, channel: string | null): OperatorLastContactRecord | null {
   if (writtenAt === null || channel === null) return null;

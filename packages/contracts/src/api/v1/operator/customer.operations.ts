@@ -18,7 +18,7 @@ import {
   operatorCustomerNameSchema,
   operatorCustomerPageSize,
   operatorCustomerPassSummarySchema,
-  operatorCustomerStateCountsSchema,
+  operatorCustomerListCountsSchema,
   operatorCustomerSummarySchema,
   renameOperatorCustomerCommandSchema,
 } from "./customer.resource";
@@ -30,7 +30,7 @@ const operatorCustomerListV1ResponseSchema = z.strictObject({
   total: nonNegativeCountSchema,
   page: z.number().int().min(1),
   pageSize: z.literal(operatorCustomerPageSize),
-  counts: operatorCustomerStateCountsSchema,
+  counts: operatorCustomerListCountsSchema,
   asOf: instantTextSchema,
 }).meta({ id: "OperatorCustomerListV1Response" });
 
@@ -46,6 +46,11 @@ const operatorCustomerV1ResponseSchema = z.strictObject({
   pass: operatorCustomerPassSummarySchema,
   asOf: instantTextSchema,
 }).meta({ id: "OperatorCustomerV1Response" });
+
+/** 같은 번호를 등록한 고객의 이름을 함께 묻는다. 옛 서버는 이 query를 읽지 않고 무시한다. */
+const operatorCustomerQuerySchema = z.strictObject({
+  include: z.literal("same-number-customers").optional(),
+}).meta({ id: "OperatorCustomerQuery" });
 
 /** 고객 한 명의 계정 쪽 변경 기록(최근 순)과 새 고객 판정의 지금 값이다. 이용권 기록은 `getOperatorAccountPass`가 싣는다. */
 const operatorCustomerChangesV1ResponseSchema = z.strictObject({
@@ -109,12 +114,16 @@ export const operatorCustomerV1Operations = {
     summary: "고객 한 명의 이름·로그인 메일·사업장 줄(지금 값을 받는지)·이용권 요약을 조회한다.",
     tags,
     pathSchema: workspacePathSchema,
-    querySchema: z.undefined(),
+    querySchema: operatorCustomerQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "고객 조회 성공", schema: operatorCustomerV1ResponseSchema },
     },
-    problemResponses: { ...operatorProblems, 404: { description: "고객이 없음", schema: problemDetailsSchema } },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로 또는 query 형식 오류", schema: problemDetailsSchema },
+      404: { description: "고객이 없음", schema: problemDetailsSchema },
+    },
   }),
   getOperatorCustomerContactPhone: defineOperation({
     method: "get",
@@ -228,6 +237,7 @@ export const operatorCustomerV1OperationRegistry = createOperationRegistry([
 ] as const);
 
 export type OperatorCustomerListV1Response = z.infer<typeof operatorCustomerListV1ResponseSchema>;
+export type OperatorCustomerQuery = z.output<typeof operatorCustomerQuerySchema>;
 export type OperatorCustomerV1Response = z.infer<typeof operatorCustomerV1ResponseSchema>;
 export type OperatorCustomerChangesV1Response = z.infer<typeof operatorCustomerChangesV1ResponseSchema>;
 export type OperatorCustomerContactPhoneV1Response = z.infer<typeof operatorCustomerContactPhoneV1ResponseSchema>;

@@ -14,6 +14,18 @@ export function areaName(area: EligibilityArea): string {
 /** 시군구 code value id → 시도 이름(`경상남도`)이다. 시도 줄(`경상남도 전체`)은 제 이름에 시도가 있어 넣지 않는다. */
 export type SidoIndex = ReadonlyMap<string, string>;
 
+/** 고객 한 명의 사업장 지역을 읽는 상태다. */
+export type BusinessAreasState =
+  | { readonly kind: 'reading' }
+  | { readonly kind: 'failed'; readonly retry: () => void }
+  | {
+      readonly kind: 'ready';
+      /** 등록한 사업장 번호로 찾는다. 지역을 읽은 뒤 등록한 사업장은 없다. */
+      readonly areas: ReadonlyMap<string, OperatorBusinessArea>;
+      readonly index: SidoIndex;
+      readonly retry: () => void;
+    };
+
 /**
  * 시도 묶음 머리의 이름(`경남/전체`, `경상남도 전체`)에서 시도를 뗀다. 묶음 머리에 라벨이 없으면 시도를 붙이지 않는다(코드 글자를 시도로
  * 쓰지 않는다).
@@ -39,6 +51,19 @@ export function qualifiedAreaName(area: EligibilityArea, index: SidoIndex): stri
   return sido === undefined || name.startsWith(sido) ? name : `${sido} ${name}`;
 }
 
+/** code value id로 지역 이름을 찾는 함수다. 목록에 없으면 null이다. */
+export function areaNameLookup(
+  groups: readonly EligibilityAreaGroup[]
+): (codeValueId: string) => string | null {
+  const index = sidoIndex(groups);
+  const names = new Map(
+    groups
+      .flatMap((group) => [group.all, ...group.parts])
+      .map((area) => [area.codeValueId, qualifiedAreaName(area, index)])
+  );
+  return (codeValueId) => names.get(codeValueId) ?? null;
+}
+
 /** 출처 칩이다. 지역 모름만 할 일이라 호박색, 운영자가 정한 지역은 사람이 바꿀 수 있는 값이라 파랑, 지난 투찰은 사실이라 회색이다. */
 export function sourceTag(source: OperatorBusinessArea['source']): { text: string; tone: Tone } {
   switch (source) {
@@ -59,6 +84,11 @@ export function areaSummary(
 ): { readonly head: readonly string[]; readonly rest: readonly string[] } {
   const names = areas.map((area) => qualifiedAreaName(area, index));
   return { head: names.slice(0, shown), rest: names.slice(shown) };
+}
+
+/** 지역 이름을 가운뎃점으로 잇는다. 줄이 바뀌어도 시도와 시군구가 떨어지지 않게 이름 안의 빈칸은 끊기지 않는 빈칸으로 둔다. */
+export function areaLine(names: readonly string[]): string {
+  return names.map((name) => name.replaceAll(' ', '\u00a0')).join(' · ');
 }
 
 /**

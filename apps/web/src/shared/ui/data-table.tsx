@@ -13,7 +13,7 @@ import {
   type TableOptions,
   useReactTable
 } from '@tanstack/react-table';
-import type { ComponentProps } from 'react';
+import { Fragment, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
@@ -101,11 +101,18 @@ interface DataTableProps<TData> extends Omit<ComponentProps<'table'>, 'children'
   readonly table: TanstackTable<TData>;
   /** 줄마다 덧붙일 속성(고른 줄의 `data-state`, 줄 색)이다. */
   readonly rowProps?: (row: Row<TData>) => RowProps;
+  /** 줄 바로 아래에 표 전체 폭으로 펼칠 내용이다. null이면 펼치지 않는다. 펼치고 접는 단추는 줄 안의 칸이 갖는다. */
+  readonly renderBelow?: (row: Row<TData>) => ReactNode;
   /** 표 밀도다. 새 화면은 부품판 `kit`(줄 40·머리 36)을 주고, 옛 화면은 주지 않아 옛 꼴을 지킨다. */
   readonly density?: TableDensity;
 }
 
-export function DataTable<TData>({ table, rowProps, ...tableProps }: DataTableProps<TData>) {
+export function DataTable<TData>({
+  table,
+  rowProps,
+  renderBelow,
+  ...tableProps
+}: DataTableProps<TData>) {
   return (
     <Table {...tableProps}>
       <TableHeader>
@@ -118,15 +125,27 @@ export function DataTable<TData>({ table, rowProps, ...tableProps }: DataTablePr
         ))}
       </TableHeader>
       <TableBody>
-        {table.getRowModel().rows.map((row) => (
-          <TableRow key={row.id} {...rowProps?.(row)}>
-            {row.getVisibleCells().map((cell) => (
-              <TableCell key={cell.id} className={cell.column.columnDef.meta?.cellClassName}>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
+        {table.getRowModel().rows.map((row) => {
+          const below = renderBelow?.(row) ?? null;
+          return (
+            <Fragment key={row.id}>
+              <TableRow {...rowProps?.(row)}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id} className={cell.column.columnDef.meta?.cellClassName}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+              {below === null ? null : (
+                <TableRow data-below='' className='hover:bg-transparent'>
+                  <TableCell colSpan={row.getVisibleCells().length} className='whitespace-normal'>
+                    {below}
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          );
+        })}
       </TableBody>
     </Table>
   );

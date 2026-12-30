@@ -16,6 +16,8 @@ export * from "./firm-sales.operations";
 export * from "./firm-sales.resource";
 export * from "./business-area.operations";
 export * from "./business-area.resource";
+export * from "./business-slots.operations";
+export * from "./business-slots.resource";
 export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./firm-ledger.operations";
