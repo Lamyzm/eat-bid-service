@@ -10,6 +10,7 @@ import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal'
 import {
   modelNameOf,
   RECOMMENDED_NAME,
+  RECOMMENDED_SHORT,
   soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -40,6 +41,8 @@ export interface ReplayRow {
 export interface ReplayLine {
   readonly key: string;
   readonly name: string;
+  /** 공고마다의 표에서 열 머리다. 방식이 넷이면 이름을 줄여야 한 창에 선다. */
+  readonly head: string;
   /** `eatbid 추천`과 합친 방식이다. */
   readonly method: SelectableValueMethod | null;
   readonly note: string;
@@ -118,10 +121,18 @@ export function presentReplay(
     };
   });
   const names = [
-    { key: 'mine', name: standing.name, method: null, note: '실제로 넣은 값', mine: true },
+    {
+      key: 'mine',
+      name: standing.name,
+      head: standing.name,
+      method: null,
+      note: '실제로 넣은 값',
+      mine: true
+    },
     {
       key: 'eatbid',
       name: RECOMMENDED_NAME,
+      head: RECOMMENDED_SHORT,
       method: sole,
       note: sole === null ? '달마다 선정한 방식의 값' : valueModelWords(sole).description,
       mine: false
@@ -129,6 +140,7 @@ export function presentReplay(
     ...modelIds.map((modelId) => ({
       key: modelId,
       name: `eatbid ${modelNameOf(modelId)}`,
+      head: modelNameOf(modelId),
       method: null,
       note: valueModelWords(modelId).description,
       mine: false

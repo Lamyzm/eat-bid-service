@@ -270,7 +270,7 @@ test.describe('계정', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
-    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid 추천 K2');
+    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('추천 K2');
     await expect(page.locator('#main-content')).not.toContainText('이용권');
   });
 

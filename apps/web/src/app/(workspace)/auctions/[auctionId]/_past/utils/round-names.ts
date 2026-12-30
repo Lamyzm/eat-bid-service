@@ -6,7 +6,7 @@ import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import {
   modelNameOf,
   NATIONAL_NAME,
-  RECOMMENDED_NAME,
+  RECOMMENDED_SHORT,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -58,7 +58,7 @@ export function nameRows(input: {
             key: 'eatbid',
             kind: 'eatbid',
             place: '',
-            name: RECOMMENDED_NAME,
+            name: RECOMMENDED_SHORT,
             method: picked.same,
             rate: picked.rate,
             party: null,

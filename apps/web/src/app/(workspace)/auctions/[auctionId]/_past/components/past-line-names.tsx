@@ -3,11 +3,11 @@
 
 import { memo, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { MergedName } from '@/entities/value-method/components/merged-name';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
+import { RecommendedName } from '@/app/(workspace)/auctions/[auctionId]/_components/recommended-name';
 import type { PastLine } from '../utils/past-lines';
 import { seriesTitle } from '../utils/past-series';
 import { LineIcon } from './line-icon';
@@ -60,7 +60,11 @@ export const PastLineNames = memo(function PastLineNames({
             >
               <LineIcon line={line} />
               <span className='truncate'>
-                <MergedName name={name} sole={method} />
+                {key === 'eatbid' ? (
+                  <RecommendedName sole={method} brandClassName='sm:max-lg:hidden' />
+                ) : (
+                  name
+                )}
               </span>
             </Button>
             {remove === null ? null : (

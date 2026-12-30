@@ -15,9 +15,9 @@ export function ReplayTable({ sheet: { lines, rows } }: { readonly sheet: Replay
       <TableHeader>
         <TableRow>
           <NoticeHeads />
-          {lines.map(({ key, name, method }) => (
+          {lines.map(({ key, head, method }) => (
             <TableHead key={key} scope='col' className='max-w-28 truncate'>
-              <MergedName name={name} sole={method} />
+              <MergedName name={head} sole={method} />
             </TableHead>
           ))}
         </TableRow>

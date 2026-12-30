@@ -3,13 +3,13 @@
 
 import { memo, useLayoutEffect, useRef } from 'react';
 
-import { MergedName } from '@/entities/value-method/components/merged-name';
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
+import { RecommendedName } from '@/app/(workspace)/auctions/[auctionId]/_components/recommended-name';
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
 import {
   LOOKS,
@@ -143,7 +143,11 @@ const Line = memo(function Line({
             />
           </span>
           <span className='truncate'>
-            <MergedName name={name} sole={method} />
+            {kind === 'eatbid' ? (
+              <RecommendedName sole={method} brandClassName='max-sm:hidden' />
+            ) : (
+              name
+            )}
           </span>
         </Button>
       </TableHead>

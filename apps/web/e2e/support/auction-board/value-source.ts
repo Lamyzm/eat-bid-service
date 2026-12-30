@@ -62,15 +62,16 @@ function monthsBetween(from: string, through: string): readonly string[] {
   });
 }
 
+const NO_MONEY = { amount: '0.00', currency: 'KRW' } as const;
 const FIGURES = {
   compared: 3,
   won: 0,
-  wonAmount: '0.00',
+  wonAmount: NO_MONEY,
   replayWon: 0,
-  replayAmount: '0.00',
+  replayAmount: NO_MONEY,
   missed: 0,
   replayWonMissed: 0,
-  replayAmountMissed: '0.00'
+  replayAmountMissed: NO_MONEY
 };
 
 /** 두 해 앞 같은 달부터 묻는 것은 상세뿐이다. 결과와 홈의 요청은 저마다의 응답기가 답한다. */

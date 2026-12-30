@@ -6,7 +6,7 @@ import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import {
   modelNameOf,
-  RECOMMENDED_NAME,
+  RECOMMENDED_SHORT,
   soleSourceOf,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -66,7 +66,7 @@ export function countReplay(
     pickedRounds,
     mine: found.filter(({ round }) => ownWin(round)).length,
     methods: [
-      { key: 'eatbid', name: RECOMMENDED_NAME, sole, won: pickedRounds.length },
+      { key: 'eatbid', name: RECOMMENDED_SHORT, sole, won: pickedRounds.length },
       ...values.modelIds
         .filter((modelId) => modelId !== sole)
         .map((modelId) => ({

@@ -55,6 +55,9 @@ const texts = async (list: Locator) =>
 
 const chips = (page: Page) =>
   tile(page, 'rec').locator('[data-slot="tile-face"] ul').last().getByRole('listitem');
+/** 앞의 건수를 뺀 단추 이름이다. */
+const chipNames = async (page: Page) =>
+  (await texts(chips(page))).map((text) => text.replace(/^\d+ ?건 ?/, ''));
 const eatbidLines = (page: Page) =>
   tile(page, 'past')
     .getByRole('list', { name: '차트에 표시할 값' })
@@ -65,7 +68,10 @@ const summaryNames = (page: Page) =>
     .first()
     .getByRole('rowheader', { name: /^eatbid / });
 const rosterValues = (page: Page) =>
-  tile(page, 'roster').getByRole('table').getByRole('row').filter({ hasText: 'eatbid' });
+  tile(page, 'roster')
+    .getByRole('table')
+    .getByRole('row')
+    .filter({ hasText: /추천|eatbid/ });
 
 test('늘 K2를 고른 계정은 추천과 K2가 한 단추, 한 줄이고 값은 서버가 추천으로 준 값이다', async ({
   page
@@ -73,12 +79,7 @@ test('늘 K2를 고른 계정은 추천과 K2가 한 단추, 한 줄이고 값�
   await openNotice(page, NOTICE.opened, { account: '3' });
   const server = await serverValues(page);
   expect(server.recommended).toBe(server.models.k2);
-  expect((await texts(chips(page))).map((text) => text.replace(/^\d+건? ?/, ''))).toEqual([
-    '해오름푸드',
-    'eatbid 추천 K2',
-    'V6',
-    'B0'
-  ]);
+  expect(await chipNames(page)).toEqual(['해오름푸드', '추천 K2', 'V6', 'B0']);
   await expect(tile(page, 'past')).toContainText('eatbid 추천 K2');
 
   await open(page, 'past');
@@ -103,13 +104,7 @@ test('달마다 고른 방식이 다른 계정은 추천이 따로 서고 어느
   page
 }) => {
   await openNotice(page, NOTICE.opened, { account: '3-mixed' });
-  expect((await texts(chips(page))).map((text) => text.replace(/^\d+건? ?/, ''))).toEqual([
-    '해오름푸드',
-    'eatbid 추천',
-    'K2',
-    'V6',
-    'B0'
-  ]);
+  expect(await chipNames(page)).toEqual(['해오름푸드', '추천', 'K2', 'V6', 'B0']);
 
   await open(page, 'past');
   expect(await texts(eatbidLines(page))).toEqual([
@@ -145,7 +140,7 @@ test('기준 사업장을 바꾸면 합친 방식도 그 사업장의 것으로 
     .click();
   await page.getByRole('radio', { name: /들꽃축산/ }).click();
   await expect(chips(page)).toHaveCount(4);
-  await expect(chips(page).nth(1)).toContainText('eatbid 추천 V6');
+  await expect(chips(page).nth(1)).toContainText('추천 V6');
 });
 
 test('추천의 방식을 못 읽었으면 합치지 않고, 다시 읽는 동안에도 값을 치우지 않는다', async ({

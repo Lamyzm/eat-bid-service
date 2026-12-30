@@ -21,7 +21,7 @@ describe('고른 공고 명단의 eatbid 줄', () => {
     expect(rowsOf('88.400', 'k2')).toEqual([
       ['eatbid B0', null, 'model-b0', '88.200'],
       ['eatbid V6', null, 'model-v6', '88.300'],
-      ['eatbid 추천', 'k2', 'eatbid', '88.400']
+      ['추천', 'k2', 'eatbid', '88.400']
     ]);
   });
 
@@ -29,7 +29,7 @@ describe('고른 공고 명단의 eatbid 줄', () => {
     expect(rowsOf('88.351', null)).toEqual([
       ['eatbid B0', null, 'model-b0', '88.200'],
       ['eatbid V6', null, 'model-v6', '88.300'],
-      ['eatbid 추천', null, 'eatbid', '88.351'],
+      ['추천', null, 'eatbid', '88.351'],
       ['eatbid K2', null, 'model-k2', '88.400']
     ]);
   });

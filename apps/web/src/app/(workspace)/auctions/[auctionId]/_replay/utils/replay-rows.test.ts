@@ -30,7 +30,7 @@ const chipsOf = (values: typeof SOLE) =>
 describe('접힌 칸의 단추', () => {
   test('추천이 모두 K2와 같으면 추천과 K2가 한 칸이고 건수는 서버가 추천으로 센 것이다', () => {
     expect(chipsOf(SOLE)).toEqual([
-      ['eatbid 추천', 'k2', 1],
+      ['추천', 'k2', 1],
       ['V6', null, 0],
       ['B0', null, 0]
     ]);
@@ -39,7 +39,7 @@ describe('접힌 칸의 단추', () => {
   test('달마다 다르거나 나눈 값이면 추천과 방식 셋이 따로 선다', () => {
     for (const values of [MIXED, SPLIT])
       expect(chipsOf(values)).toEqual([
-        ['eatbid 추천', null, 1],
+        ['추천', null, 1],
         ['K2', null, 0],
         ['V6', null, 0],
         ['B0', null, 0]
@@ -72,6 +72,8 @@ describe('펼친 표', () => {
   test('달마다 다르면 공고의 칸마다 그 달의 방식을 적는다', () => {
     const { lines, rows } = presentReplay(ROUNDS, MIXED, STANDING);
     expect(lines.map(({ key }) => key)).toEqual(['mine', 'eatbid', 'k2', 'v6', 'b0']);
+    // 열이 다섯이라 머리는 줄인 이름이다.
+    expect(lines.map(({ head }) => head)).toEqual(['가나푸드', '추천', 'K2', 'V6', 'B0']);
     expect(lines[1]?.note).toBe('달마다 선정한 방식의 값');
     // 최근 공고부터 선다.
     expect(rows.map(({ cells }) => [cells[1]?.rate.text, cells[1]?.method])).toEqual([

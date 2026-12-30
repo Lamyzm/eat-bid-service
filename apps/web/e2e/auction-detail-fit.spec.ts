@@ -129,6 +129,27 @@ test('개찰 뒤 공고는 창 열한 가지에서 접힌 판과 펼친 칸 다�
   }
 });
 
+test('추천과 방식 셋이 모두 따로 서는 계정도 창 열한 가지에서 접힌 판과 값이 서는 칸 셋이 창에 맞는다', async ({
+  page
+}) => {
+  test.setTimeout(240_000);
+  await openNotice(page, NOTICE.opened, { account: '10-mixed' });
+  for (const size of WINDOW_SIZES) {
+    const where = `${size.width}×${size.height}`;
+    await page.setViewportSize(size);
+    await settled(page);
+    await expectWindowFit(page, `${where} · 접힘`);
+    for (const id of ['roster', 'past', 'rec'] as const) {
+      await toggle(page, id).click();
+      await opened(page, id);
+      await toTop(page);
+      await expectWindowFit(page, `${where} · ${id}`);
+      await page.keyboard.press('Escape');
+      await settled(page);
+    }
+  }
+});
+
 for (const [name, notice] of [
   ['개찰 전', NOTICE.upcoming],
   ['명단 나오기 전', NOTICE.waiting],
