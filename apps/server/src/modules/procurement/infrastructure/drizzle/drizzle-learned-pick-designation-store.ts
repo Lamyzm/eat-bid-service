@@ -73,7 +73,7 @@ export class DrizzleLearnedPickDesignationStore implements LearnedPickDesignatio
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<LearnedPickDesignationRecord> {
-    await this.end(transaction, input, sql`null`);
+    await this.end(transaction, input);
     const [row] = rows<DesignationRow>(await execute(transaction, sql`
       insert into app.learned_pick_designation as designation
              (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause)
@@ -84,34 +84,15 @@ export class DrizzleLearnedPickDesignationStore implements LearnedPickDesignatio
     return designationOf(row);
   }
 
-  async endByLink(transaction: TransactionHandle, input: {
-    readonly workspaceId: bigint;
-    readonly businessNumberLinkId: bigint;
-    readonly actorPrincipalId: bigint;
-    readonly at: Temporal.Instant;
-  }): Promise<void> {
-    await this.end(transaction, input, sql`${input.businessNumberLinkId}::bigint`);
-  }
-
-  async listEndedByLink(transaction: TransactionHandle, businessNumberLinkId: bigint): Promise<readonly LearnedPickDesignationRecord[]> {
-    return rows<DesignationRow>(await execute(transaction, sql`
-      select ${COLUMNS}
-        from app.learned_pick_designation designation
-       where designation.ended_by_business_number_link_id = ${businessNumberLinkId}::bigint
-       order by designation.learned_pick_designation_id`)).map(designationOf);
-  }
-
   /** 지금 줄을 닫는다. 지정 시각보다 이른 시각으로 닫지 않는다(시계가 어긋나도 표의 순서 check를 지킨다). */
   private async end(
     transaction: TransactionHandle,
     input: { readonly workspaceId: bigint; readonly actorPrincipalId: bigint; readonly at: Temporal.Instant },
-    linkId: SQL,
   ): Promise<void> {
     await execute(transaction, sql`
       update app.learned_pick_designation
          set ended_at = greatest(${input.at.toString()}::timestamptz, designated_at),
-             ended_by_principal_id = ${input.actorPrincipalId}::bigint,
-             ended_by_business_number_link_id = ${linkId}
+             ended_by_principal_id = ${input.actorPrincipalId}::bigint
        where workspace_id = ${input.workspaceId}::bigint and ended_at is null`);
   }
 }

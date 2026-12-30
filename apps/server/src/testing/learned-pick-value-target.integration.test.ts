@@ -10,7 +10,6 @@ import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructu
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
-import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { connectTestSql, disposableDatabase, expectDenied, type TestSql } from "../../fixtures/disposable-database.fixture";
 import {
@@ -60,7 +59,6 @@ describe("값 계산 대상 view", () => {
       const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
       const accounts = new AccountLearnedFirmReader(
         new DrizzleRegisteredBusinessReader(),
-        new DrizzleNumberLinkStore(),
         new DrizzleLearnedPickDesignationStore(),
       );
       const passes = new DrizzleAccountPassStore(database as never);

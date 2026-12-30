@@ -77,7 +77,7 @@ import type { SharedCustomerReader } from "../../modules/procurement/application
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
-import type { NumberLinkStore, FirmDescriber } from "../../modules/procurement/application/number-link-store";
+import type { NumberLinkStore } from "../../modules/procurement/application/number-link-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleLearnedPickDesignationStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleNumberLinkStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
@@ -244,7 +244,7 @@ export interface DatabaseModuleOverrides {
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
-  readonly numberLinkStore?: NumberLinkStore & FirmDescriber;
+  readonly numberLinkStore?: NumberLinkStore;
 }
 
 @Global()
@@ -617,7 +617,7 @@ export class DatabaseModule {
       },
       {
         provide: NUMBER_LINK_STORE,
-        useFactory: (): NumberLinkStore & FirmDescriber => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
+        useFactory: (): NumberLinkStore => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
       },
       {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
