@@ -4,7 +4,7 @@
 'use client';
 
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
-import { Fragment } from 'react';
+import { Fragment, type RefCallback } from 'react';
 
 import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
@@ -41,16 +41,19 @@ export function NoticeTable({
   listed: { rows, days, more },
   method,
   pickedId,
+  bodyRef,
   onPick
 }: {
   readonly listed: Pick<ListedAuctions, 'rows' | 'days' | 'more'>;
   readonly method: ValueMethod;
   readonly pickedId: string | null;
+  readonly bodyRef: RefCallback<HTMLElement>;
   readonly onPick: (auctionId: string) => void;
 }) {
   const { thisMonth } = useBoardScope();
   const onKeyDown = useRowKeys(onPick);
-  const { drawn, end } = useGrowingRows(rows, more);
+  const pickedAt = rows.findIndex(({ auctionId }) => auctionId === pickedId);
+  const { drawn, end } = useGrowingRows(rows, more, pickedAt + 1);
   return (
     <>
       <BoardTable>
@@ -79,7 +82,7 @@ export function NoticeTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody onKeyDown={onKeyDown}>
+        <TableBody ref={bodyRef} onKeyDown={onKeyDown}>
           {drawn.map((row, index) => {
             const day = openingDay(row.openedAt);
             const before = drawn[index - 1];

@@ -3,6 +3,7 @@ import type { BrandDestination } from './brand-link';
 import { HydrateTogether } from './hydrate-together';
 import type { NavGroup } from './nav-config';
 import { SiteFooter } from './site-footer';
+import { SkipLink } from './skip-link';
 import { TopBar } from './top-bar';
 import { WorkspacePage } from './workspace-page';
 import { DockSlotHost, DockSlotsProvider } from '@/shared/ui/workspace-dock-slots';
@@ -34,12 +35,7 @@ export function ApplicationShell({
   return (
     <DockSlotsProvider>
       <HydrateTogether>
-        <a
-          href='#main-content'
-          className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
-        >
-          본문으로 건너뛰기
-        </a>
+        <SkipLink />
         <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
           <TopBar brandTo={brandTo} account={account} operatorGate={operatorGate} search={search} />
           <main

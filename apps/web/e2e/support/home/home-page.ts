@@ -18,6 +18,9 @@ export type HomeTileId = (typeof HOME_TILES)[number]['id'];
 export const frame = (page: Page, id: HomeTileId) => page.locator(`[data-tile="${id}"]`);
 export const toggle = (page: Page, id: HomeTileId) =>
   frame(page, id).locator('[data-slot="tile-toggle"]');
+/** 칸의 그림에는 달이나 업체를 따로 고르는 자리가 있다(#1519). 제목 자리를 눌러 칸만 여닫는다. */
+export const TILE_CORNER = { position: { x: 20, y: 20 } } as const;
+export const pressTile = (page: Page, id: HomeTileId) => toggle(page, id).click(TILE_CORNER);
 export const sheet = (page: Page) => page.locator('[data-expanded] [data-slot="tile-sheet"]');
 
 /** 칸이 자리를 다 잡을 때까지 기다린다. 칸 움직임은 Motion이 그리므로 네모가 몇 장 동안 그대로인지로 안다. */

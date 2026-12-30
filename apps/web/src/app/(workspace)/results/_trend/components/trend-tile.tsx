@@ -1,8 +1,10 @@
-/** @module 책임: `월별 낙찰` 칸을 판에 놓는다. 고른 기간과 상관없이 이번 달까지 열두 달이고, 고른 달만 표지로 짚는다. */
+/** @module 책임: `월별 낙찰` 칸을 판에 놓는다. 고른 기간과 상관없이 이번 달까지 열두 달이고, 고른 달만 표지로 짚는다. 접은 막대를 누르면 그달을 고르고
+ * 펼친다. */
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
+import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/results/_components/read-face';
 import { WideWait } from '@/app/(workspace)/results/_components/wide-full';
@@ -16,7 +18,8 @@ const TrendFull = lazyFull(() => import('./trend-full'));
 
 export function TrendTile() {
   const state = useRecentPeriods();
-  const { period } = usePeriod();
+  const { period, pickPeriod } = usePeriod();
+  const { pick } = useTilePick(TREND_TILE.id);
   return (
     <BoardTile
       {...TREND_TILE}
@@ -32,6 +35,10 @@ export function TrendTile() {
           <TrendFace
             view={trendView(response)}
             pickedMonth={period.kind === 'month' ? period.month : null}
+            onPick={(month) => {
+              pickPeriod({ kind: 'month', month });
+              pick(month);
+            }}
           />
         )}
       </ReadFace>

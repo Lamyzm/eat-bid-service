@@ -1,7 +1,7 @@
 /** @module 책임: 달이나 해를 열로 세운 표를 그린다. 열 머리가 막대 그림이고, 누르면 여섯 칸의 기간이 그 달이나 해로 바뀐다. */
 'use client';
 
-import type { SelectableValueMethod, ValueMethod } from '@eatbid/contracts/api/v1/me';
+import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 import type { CSSProperties, ReactNode } from 'react';
 
 import {
@@ -11,8 +11,7 @@ import {
   type SelectedSource
 } from '@/entities/value-method/utils/selected-source';
 import { cn } from '@/shared/lib/cn';
-import { formatCount, groupDigits } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
+import { groupDigits } from '@/shared/lib/number-format';
 
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
@@ -20,7 +19,15 @@ import { MethodLabel } from '@/app/(workspace)/results/_components/method-label'
 import { methodText } from '@/app/(workspace)/results/_utils/methods';
 import { OTHERS, othersCount } from '@/app/(workspace)/results/_utils/results';
 import { shareText } from '@/app/(workspace)/results/_utils/share';
-import { isPicked, tallest, type TrendColumn, type TrendSeries } from '../utils/trend-series';
+import {
+  isPicked,
+  tallest,
+  trendBars,
+  type ComparedWins,
+  type TrendColumn,
+  type TrendSeries
+} from '../utils/trend-series';
+import { TrendBarsButton, TrendLegend } from './trend-head';
 import './trend.css';
 
 interface TrendRow {
@@ -30,6 +37,7 @@ interface TrendRow {
   readonly tone?: 'won' | 'eatbid';
 }
 
+/** 넣은 공고 전체의 결과다. */
 const RESULT_ROWS: readonly TrendRow[] = [
   { key: 'entered', name: '넣은 공고', text: ({ figures }) => groupDigits(figures.entered) },
   { key: 'won', name: '실제 낙찰', text: ({ figures }) => groupDigits(figures.won), tone: 'won' },
@@ -51,17 +59,32 @@ function sourceText(source: SelectedSource, { key }: TrendColumn): string {
   return method === null ? '–' : SOURCE_NAME[method];
 }
 
-function valueRows({ source, columns }: TrendSeries): readonly TrendRow[] {
+const countText =
+  (method: ValueMethod, countOf: (wins: ComparedWins) => number) =>
+  ({ methods }: TrendColumn): string => {
+    const wins = methods[method];
+    return wins === null ? '–' : groupDigits(countOf(wins));
+  };
+
+/** 방식마다 값이 있는 공고 안에서 센 수다. 앞의 두 줄은 막대와 같이 고른 방식의 것이다. */
+function valueRows({ source, columns }: TrendSeries, picked: ValueMethod): readonly TrendRow[] {
   const { sole } = source;
   const lines = shownMethods(sole).map(
     (method): TrendRow => ({
       key: method,
       name: <MethodLabel method={method} sole={sole} />,
-      text: ({ replay }) => (replay === null ? '–' : groupDigits(replay.won[method])),
+      text: countText(method, ({ replay }) => replay),
       tone: 'eatbid'
     })
   );
   return [
+    { key: 'compared', name: '비교한 공고', text: countText(picked, ({ compared }) => compared) },
+    {
+      key: 'compared-won',
+      name: '그중 실제 낙찰',
+      text: countText(picked, ({ actual }) => actual),
+      tone: 'won'
+    },
     ...lines,
     // 섞인 구간에서만 어느 달이 어느 방식인지 적는다. 연도별 열에는 달이 없다.
     ...(sole === null && columns.some((column) => sourceText(source, column) !== '–')
@@ -72,12 +95,7 @@ function valueRows({ source, columns }: TrendSeries): readonly TrendRow[] {
             text: (column: TrendColumn) => sourceText(source, column)
           }
         ]
-      : []),
-    {
-      key: 'compared',
-      name: '비교한 공고',
-      text: ({ replay }) => (replay === null ? '–' : groupDigits(replay.compared))
-    }
+      : [])
   ];
 }
 
@@ -85,11 +103,12 @@ export function TrendTable({ series }: { readonly series: TrendSeries }) {
   const { columns, source } = series;
   const { method, sole } = useMethod(source.sole);
   const { period, pickPeriod } = usePeriod();
-  const most = tallest(columns, method);
+  const bars = trendBars(series, method);
+  const most = tallest(bars);
   const rows = [
     ...RESULT_ROWS,
     ...(columns.some(({ figures }) => othersCount(figures) > 0) ? [OTHERS_ROW] : []),
-    ...valueRows(series)
+    ...valueRows(series, method)
   ];
   return (
     <div ref={showPicked} data-slot='trend-room'>
@@ -103,13 +122,13 @@ export function TrendTable({ series }: { readonly series: TrendSeries }) {
         <thead>
           <tr>
             <td className='align-bottom'>
-              <Legend method={method} sole={sole} />
+              <TrendLegend method={method} sole={sole} isPair={series.methods[method] !== null} />
             </td>
-            {columns.map((column) => (
+            {columns.map((column, index) => (
               <th key={column.key} scope='col' data-picked={isPicked(column, period) || undefined}>
-                <Bars
+                <TrendBarsButton
                   column={column}
-                  method={method}
+                  bars={bars[index] ?? { kind: 'none' }}
                   methodName={methodText(method, sole)}
                   most={most}
                   picked={isPicked(column, period)}
@@ -149,88 +168,4 @@ function showPicked(room: HTMLDivElement | null) {
   if (!room || !picked) return;
   const beyond = picked.getBoundingClientRect().right - room.getBoundingClientRect().right;
   if (beyond > 0) room.scrollLeft += beyond;
-}
-
-function Legend({
-  method,
-  sole
-}: {
-  readonly method: ValueMethod;
-  readonly sole: SelectableValueMethod | null;
-}) {
-  return (
-    <p className='grid gap-1 pb-7 text-ink-2'>
-      <span className='flex items-center gap-1.5'>
-        <span aria-hidden className='size-2.5 rounded-badge bg-tile-won' />
-        실제 낙찰
-      </span>
-      <span className='flex items-center gap-1.5'>
-        <span aria-hidden className='size-2.5 rounded-badge bg-(--eb-eatbid)' />
-        <MethodLabel method={method} sole={sole} />
-      </span>
-    </p>
-  );
-}
-
-function Bars({
-  column: { label, title, figures, replay },
-  method,
-  methodName,
-  most,
-  picked,
-  onPick
-}: {
-  readonly column: TrendColumn;
-  readonly method: ValueMethod;
-  readonly methodName: string;
-  readonly most: number;
-  readonly picked: boolean;
-  readonly onPick: () => void;
-}) {
-  return (
-    <Button
-      variant='ghost'
-      interaction='quiet'
-      aria-pressed={picked}
-      aria-label={`${title} 실제 낙찰 ${formatCount(figures.won)}${
-        replay === null ? '' : `, ${methodName} ${formatCount(replay.won[method])}`
-      }`}
-      className='absolute inset-0 grid h-auto w-auto grid-rows-[minmax(0,1fr)_1.625rem] gap-0 rounded-row p-0 text-table hover:bg-press focus-visible:-outline-offset-2'
-      onClick={onPick}
-    >
-      <span className='flex h-full items-end justify-center gap-0.5'>
-        <Bar count={figures.won} most={most} className='bg-tile-won'>
-          {groupDigits(figures.won)}
-        </Bar>
-        {replay === null ? null : (
-          <Bar count={replay.won[method]} most={most} className='bg-(--eb-eatbid)'>
-            {groupDigits(replay.won[method])}
-          </Bar>
-        )}
-      </span>
-      <span className='self-center font-bold text-ink-1'>{label}</span>
-    </Button>
-  );
-}
-
-function Bar({
-  count,
-  most,
-  className,
-  children
-}: {
-  readonly count: number;
-  readonly most: number;
-  readonly className: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <span className='flex h-full flex-col items-center justify-end font-bold text-ink-1'>
-      {children}
-      <span
-        className={cn('mt-0.5 min-h-0.5 rounded-t-badge', className)}
-        style={{ width: 'var(--bar)', height: `calc((100% - 1.5rem) * ${count / most})` }}
-      />
-    </span>
-  );
 }

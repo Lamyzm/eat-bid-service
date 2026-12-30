@@ -1,7 +1,7 @@
 /** 결과 펼침판(`/results`, #1180) 시험이 함께 쓰는 화면 손잡이다. 계정과 장면은 새 홈 시험과 같은 쿠키 값이 고른다(`home/account.ts`). */
 import { expect, type Page } from '@playwright/test';
 
-import { homeReady, signInHome } from '../home/home-page';
+import { homeReady, signInHome, TILE_CORNER } from '../home/home-page';
 
 export const RESULT_TILES = [
   { id: 'wins', name: '12월 낙찰' },
@@ -18,6 +18,8 @@ export const tile = (page: Page, id: ResultTileId) =>
   page.locator('#main-content').locator(`[data-tile="${id}"]`);
 export const toggleOf = (page: Page, id: ResultTileId) =>
   tile(page, id).locator('[data-slot="tile-toggle"]');
+export const pressResultTile = (page: Page, id: ResultTileId) =>
+  toggleOf(page, id).click(TILE_CORNER);
 
 /** 펼친 칸이 자기 자료까지 다 받을 때까지 기다린다. */
 export async function resultsReady(page: Page): Promise<void> {

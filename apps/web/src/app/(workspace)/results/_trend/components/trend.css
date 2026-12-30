@@ -65,19 +65,56 @@
   [data-slot='trend-table'] :is(th, td)[data-picked] {
     background-color: var(--eb-brand-weak);
   }
+  /* 표가 창보다 넓으면 이름 열 옆에 열이 반쯤 가려지지 않게, 남는 폭을 보이는 열 수(`--shown`)로 나누고 열의 경계에서 멈춘다. 세 자리 수 둘이 나란히 서는
+     표(`data-wide`)는 열을 덜 보이고 넓게 쓴다. */
   @container (width < 40rem) {
-    [data-slot='trend-table'] {
-      --names: 5.25rem;
+    [data-slot='trend-room'] {
+      scroll-snap-type: x proximity;
+      scroll-padding-left: 6.75rem;
     }
+    [data-slot='trend-table'],
     [data-slot='trend-table'][data-merged] {
       --names: 6.75rem;
+      --shown: 8;
+      --column: calc((100cqw - var(--names)) / var(--shown));
     }
-    /* 세 자리 수 둘이 나란히 서는 열은 숫자가 창 밖으로 잘리지 않게 넓힌다. */
     [data-slot='trend-table'][data-wide] {
-      --column: 3.5rem;
+      --shown: 6;
+    }
+    [data-slot='trend-table'] thead th {
+      scroll-snap-align: start;
     }
     [data-slot='trend-table'] tr > :first-child {
       padding-left: 0.25rem;
+    }
+  }
+  @container (width < 30rem) {
+    [data-slot='trend-table'] {
+      --shown: 6;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 5;
+    }
+  }
+  @container (width < 24rem) {
+    [data-slot='trend-table'] {
+      --shown: 5;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 4;
+    }
+  }
+  @container (width < 21rem) {
+    [data-slot='trend-table'] {
+      --shown: 4;
+    }
+    [data-slot='trend-table'][data-wide] {
+      --shown: 3;
+    }
+  }
+  @container (width < 18rem) {
+    [data-slot='trend-table'] {
+      --shown: 3;
     }
   }
 }

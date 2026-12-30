@@ -4,7 +4,14 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { homeReady, openHome, pickBusiness, settled, watchShifts } from './support/home/home-page';
+import {
+  homeReady,
+  openHome,
+  pickBusiness,
+  pressTile,
+  settled,
+  watchShifts
+} from './support/home/home-page';
 import { openResults, resultsReady, tile } from './support/result-board/page';
 import { openWork, tile as workTile } from './support/work/work-page';
 
@@ -232,7 +239,7 @@ test.describe('홈', () => {
         await route.continue();
       });
       await openHome(page, { account });
-      await page.locator('[data-tile="missed"] [data-slot="tile-toggle"]').click();
+      await pressTile(page, 'missed');
       const names = page.locator('[data-slot="missed-methods"] tbody th');
       await expect(names).toHaveCount(5);
       const bars = page.locator('[data-slot="pair-bars"]');

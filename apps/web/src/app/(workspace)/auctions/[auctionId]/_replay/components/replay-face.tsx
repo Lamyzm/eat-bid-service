@@ -84,7 +84,11 @@ function WonRounds({
             <span>
               <span className='sr-only'>실제 낙찰 </span>
               {round.win === null ? '–' : rateDigits(round.win.rate)}
-              {own ? <b className='ml-1 text-table text-plot-mine-ink'>내 낙찰</b> : null}
+              {own ? (
+                <b data-tile-tone='sky' className='ml-1 text-table text-tile-ink'>
+                  내 낙찰
+                </b>
+              ) : null}
             </span>
           </li>
         ))}

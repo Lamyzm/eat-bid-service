@@ -12,6 +12,7 @@ import { documentHeight, pickBusiness, settled } from './support/home/home-page'
 import { exactly, grouped, items, sourceOf } from './support/home/recount';
 import {
   openResults,
+  pressResultTile,
   RESULT_TILES,
   resultsReady,
   tile,
@@ -450,7 +451,7 @@ test.describe('빈 상황과 실패', () => {
     await openResults(page);
     const path = `**${myResultAuctionsV1Operations.listMyResultAuctions.openApiPath}?*`;
     await page.route(path, (route) => route.fulfill({ status: 503, json: {} }));
-    await toggleOf(page, 'mylist').click();
+    await pressResultTile(page, 'mylist');
     await tile(page, 'mylist')
       .getByRole('button', { name: /^낙찰/ })
       .click();

@@ -75,17 +75,18 @@ function Facts({ unit }: { readonly unit: TrendUnit }) {
   const { method, sole } = useMethod(state.kind === 'ready' ? state.value.source.sole : null);
   // 받는 동안에도 한 줄 높이를 지켜 아래 그림이 밀리지 않는다.
   if (state.kind !== 'ready') return <span className='min-h-lh' />;
-  const { won, replay, columns } = state.value;
+  const { won, methods, columns } = state.value;
+  const wins = methods[method];
   const others = othersNote(columns.map(({ figures }) => figures));
   return (
     <p className='flex flex-wrap gap-x-3'>
       <span>
         넣은 공고 전체에서 실제 낙찰 <b>{formatCount(won)}</b>
       </span>
-      {replay === null ? null : (
+      {wins === null ? null : (
         <span>
-          eatbid 값이 있는 {formatCount(replay.compared)}에서{' '}
-          <MethodLabel method={method} sole={sole} /> <b>{formatCount(replay.won[method])}</b>
+          비교한 공고 {formatCount(wins.compared)}에서 실제 낙찰 <b>{formatCount(wins.actual)}</b>,{' '}
+          <MethodLabel method={method} sole={sole} /> <b>{formatCount(wins.replay)}</b>
         </span>
       )}
       {others === null ? null : <span>{others}</span>}
