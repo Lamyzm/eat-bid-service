@@ -277,6 +277,16 @@ test('사업장을 골라 오른쪽의 줄이 짧아져도 접힌 시계의 시�
   }
 });
 
+test('홈을 처음 읽는 동안 다섯 칸에 모두 뼈대가 보인다', async ({ page }) => {
+  await signInHome(page, '10-slow');
+  await page.goto('/home', { waitUntil: 'commit' });
+  for (const { id } of HOME_TILES)
+    await expect(
+      page.locator(`[aria-busy="true"] [data-tile="${id}"] [data-slot="skeleton"]`).first(),
+      id
+    ).toBeVisible();
+});
+
 test.describe('여닫기', () => {
   test('모든 칸이 Esc와 뒤로 가기로 닫히고, 문서 높이와 칸 자리와 흔들림은 그대로다', async ({
     page

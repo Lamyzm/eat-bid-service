@@ -38,7 +38,10 @@ export function HomeTileSkeleton({
     <div data-slot='board-tile' data-tile={id} data-tile-tone={tone} className='rounded-[24px]'>
       <div data-slot='tile-body'>
         <p data-slot='tile-title'>{title}</p>
-        <div data-slot='tile-face'>{face}</div>
+        <div data-slot='tile-face'>
+          {/* 받은 뒤의 칸과 같은 층이다. 이 층이 높이를 주지 않으면 그림 자리의 뼈대가 0px로 접혀 보이지 않는다. */}
+          <div data-slot='section-boundary'>{face}</div>
+        </div>
       </div>
     </div>
   );
