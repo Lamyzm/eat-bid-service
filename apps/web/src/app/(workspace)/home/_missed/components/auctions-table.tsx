@@ -1,99 +1,20 @@
-/**
- * @module 책임: 고른 묶음의 공고를 표로 그리고, 누르거나 방향키로 옮긴 줄을 위의 값 자리로 올린다. 하한과 낙찰값은 위의 자가 말하므로 표에는 내 값과 eatbid
- * 값만 둔다.
- */
+/** @module 책임: 고른 묶음의 공고를 표로 잇는다 — 누르거나 방향키로 옮긴 줄을 위의 값 자리로 올리고, 끝에 가까워지면 줄을 이어 그리고, 다음 쪽을 부른다. 줄은 `auction-row.tsx`가 그린다. */
 'use client';
 
 import { resultAuctionsPageSize } from '@eatbid/contracts/api/v1/me';
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import {
-  formatBidValuePercent,
-  formatCount,
-  formatValuePercent,
-  formatWon,
-  withoutPercent
-} from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
+import { formatCount } from '@/shared/lib/number-format';
 import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
 import { LoadingButton } from '@/shared/ui/loading-button';
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { TableBody } from '@/shared/ui/table';
 
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { ComparedAuctions } from '../hooks/use-compared-auctions';
 import { useDrawnRows } from '../hooks/use-drawn-rows';
-import { shortDay, wholeWon, type ComparedAuction } from '../utils/compared-auction';
-
-/** 여섯 글자 이름이 잘릴 만큼 좁은 표에서는 열 셋만 남긴다. 사업장이나 품목은 이름 아래 줄로 내려간다. */
-const WIDE_ONLY = '@max-[29.5rem]/table:hidden';
-const CELL = 'h-(--compared-row) text-control';
-
-function AuctionRow({
-  auction,
-  second,
-  picked,
-  onPick
-}: {
-  readonly auction: ComparedAuction;
-  /** 학교 다음 열의 글이다. 사업장이 하나면 품목이다. */
-  readonly second: string;
-  readonly picked: boolean;
-  readonly onPick: () => void;
-}) {
-  const { mine, eatbid, isMineWinning } = auction;
-  return (
-    <TableRow
-      data-picked={picked}
-      className='relative data-[picked=true]:[&>*]:bg-brand-weak data-[picked=true]:[&>*:first-child]:rounded-l-row data-[picked=true]:[&>*:last-child]:rounded-r-row @max-[29.5rem]/table:data-[picked=true]:[&>*:nth-last-child(2)]:rounded-r-row'
-    >
-      <TableHead scope='row' className={cn(CELL, 'text-left')}>
-        {/* 날짜는 이름 옆에 서고, 한 줄에 다 못 들 만큼 긴 이름만 아래로 내려보낸다. 표가 좁으면 그런 이름이 절반이라 모든 줄이 아래에 둔다. */}
-        <span className='flex flex-wrap items-baseline gap-x-2 leading-tight @max-lg/table:flex-col @max-lg/table:flex-nowrap'>
-          <Button
-            variant='ghost'
-            interaction='quiet'
-            aria-pressed={picked}
-            title={auction.organization}
-            className='static block h-auto max-w-full min-w-0 shrink truncate rounded-focus p-0 text-left text-control font-bold text-ink-1 after:absolute after:inset-0 hover:bg-transparent focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand'
-            onClick={onPick}
-          >
-            {auction.organization}
-          </Button>
-          <span className='max-w-full truncate text-table font-medium text-ink-2'>
-            {shortDay(auction.openedOn)}
-            <span className='@min-[29.5rem]/table:hidden'> {second}</span>
-          </span>
-        </span>
-      </TableHead>
-      <TableCell
-        className={cn(CELL, WIDE_ONLY, 'max-w-0 truncate font-medium text-ink-2')}
-        title={second}
-      >
-        {second}
-      </TableCell>
-      <ValueCell className={isMineWinning ? 'text-caution' : 'text-brand-strong'}>
-        {mine === null ? '–' : withoutPercent(formatValuePercent(mine))}
-      </ValueCell>
-      <ValueCell className='text-eatbid'>
-        {eatbid === null ? '–' : withoutPercent(formatBidValuePercent(eatbid.rate))}
-      </ValueCell>
-      <TableCell className={cn(CELL, WIDE_ONLY, 'font-medium text-ink-2')}>
-        {eatbid === null ? '–' : formatWon(wholeWon(eatbid.amount))}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function ValueCell({
-  className,
-  children
-}: {
-  readonly className: string;
-  readonly children: ReactNode;
-}) {
-  return <TableCell className={cn(CELL, 'font-bold', className)}>{children}</TableCell>;
-}
+import type { ComparedAuction } from '../utils/compared-auction';
+import { AuctionRow, AuctionsHead } from './auction-row';
 
 /** 실패 글이 단추 위에 서면서 단추를 밀어낸다. 단추까지 다 보이게 판을 내린다. */
 function keepInView(note: HTMLElement | null): void {
@@ -158,27 +79,13 @@ export function AuctionsTable({
         // 아직 그리거나 읽지 않은 줄까지 센다. 읽기 도구는 붙어 있는 줄만 세어 표가 작다고 말한다. 하나는 머리 줄이다.
         aria-rowcount={1 + auctions.length + rest}
       >
-        <TableHeader>
-          <TableRow>
-            <TableHead scope='col' className='text-left'>
-              학교
-            </TableHead>
-            <TableHead scope='col' className={WIDE_ONLY}>
-              {isMany ? '사업장' : '품목'}
-            </TableHead>
-            <TableHead scope='col'>내 값</TableHead>
-            <TableHead scope='col'>eatbid</TableHead>
-            <TableHead scope='col' className={WIDE_ONLY}>
-              eatbid 금액
-            </TableHead>
-          </TableRow>
-        </TableHeader>
+        <AuctionsHead />
         <TableBody ref={rows} onKeyDown={move}>
           {drawn.map((auction) => (
             <AuctionRow
               key={auction.auctionId}
               auction={auction}
-              second={isMany ? nameOf(auction.businessId) : auction.subject.text}
+              business={isMany ? nameOf(auction.businessId) : null}
               picked={auction.auctionId === picked}
               onPick={() => onPick(auction.auctionId)}
             />

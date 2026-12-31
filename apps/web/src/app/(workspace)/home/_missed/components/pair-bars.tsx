@@ -26,7 +26,6 @@ export function PairBars({
       <ToggleGroup
         aria-label='달마다 낙찰 건수'
         data-slot='year-pairs'
-        data-place='full'
         data-digits={pairDigits(pairs)}
         className='w-full items-stretch gap-0'
         value={picked === null ? [] : [picked]}
@@ -41,8 +40,8 @@ export function PairBars({
             data-slot='year-month'
             data-pointed={pair.month === pointed || undefined}
             aria-label={pairText(pair)}
-            onPointerMove={pointByMouse(pair, onPoint)}
-            // 공용 단추의 가로 배치와 여백을 지운다. 달 하나의 배치는 접은 칸과 함께 `year-pairs.css`가 정한다.
+            onPointerMove={pointByMouse(pair.counted === null ? null : pair.month, onPoint)}
+            // 공용 단추의 가로 배치와 여백을 지운다. 달 하나의 배치는 `year-pairs.css`가 정한다.
             className='h-auto min-w-0 shrink cursor-pointer items-stretch gap-0 px-0 text-table text-tile-ink hover:bg-transparent aria-pressed:bg-(--eb-tile-teal-month) data-pointed:bg-(--eb-tile-teal-month) hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100'
           >
             {pair.counted === null ? (

@@ -9,9 +9,9 @@ import { MovingRows } from '@/shared/ui/moving-rows';
 import type { RankRow } from '../utils/present-ranking';
 import './rank.css';
 
-const GHOST = [0.9, 0.75, 0.6] as const;
+const GHOST = [0.9, 0.75, 0.65, 0.55] as const;
 
-/** 자리가 낮으면 아래 줄부터 가려진다(`rank.css`). 보는 동안 순위가 바뀌면 줄이 자리를 바꾼다. */
+/** 자리가 낮으면 아래 줄부터 가려지고 `pinned` 줄은 남는다(`rank.css`). 보는 동안 순위가 바뀌면 줄이 자리를 바꾼다. */
 export function RankLines({
   rows,
   onPick
@@ -30,17 +30,21 @@ export function RankLines({
 }
 
 function RankBar({
-  row: { firmId, rank, name, count, share, mine },
+  row: { firmId, rank, name, count, share, mine, pinned },
   onPick
 }: {
   readonly row: RankRow;
   readonly onPick: ((firmId: string) => void) | undefined;
 }) {
   return (
-    <li data-tile-tone={mine ? 'sky' : undefined} className='text-tile-ink'>
+    <li
+      data-pinned={pinned || undefined}
+      data-tile-tone={mine ? 'sky' : undefined}
+      className='relative text-tile-ink'
+    >
       <span
         className={cn(
-          'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 text-table max-xl:gap-1 max-xl:px-2 font-bold tabular-nums',
+          'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 font-bold max-xl:gap-1 max-xl:px-2 tabular-nums',
           mine ? 'bg-tile-ground' : 'bg-tile-track'
         )}
       >
@@ -56,8 +60,8 @@ function RankBar({
           <FlowText>{groupDigits(count)}</FlowText>
           <span className='sr-only'>건</span>
         </span>
-        {onPick === undefined ? null : <TilePick onPick={() => onPick(firmId)} />}
       </span>
+      {onPick === undefined || firmId === null ? null : <TilePick onPick={() => onPick(firmId)} />}
     </li>
   );
 }

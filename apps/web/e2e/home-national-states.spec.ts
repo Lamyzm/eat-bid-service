@@ -172,7 +172,7 @@ test.describe('수집 늦음', () => {
     );
   });
 
-  test('마지막 수집 글이 생겨도 지도와 시각 줄이 움직이지 않는다', async ({ page }) => {
+  test('마지막 수집 글이 생겨도 지도와 시계가 움직이지 않는다', async ({ page }) => {
     // 소식이 없는 날이라 두 갈래를 다 읽고도 0건이다.
     let change = (marks: Marks): Marks => marks;
     await rewriteMarks(page, (marks) => change(marks));
@@ -186,7 +186,7 @@ test.describe('수집 늦음', () => {
       Promise.all(
         [
           board(page).locator('[data-slot="sido-frame"]'),
-          clockFigure(page).locator('[data-slot="hour-line"]')
+          clockFigure(page).locator('[data-slot="dial-ring"]')
         ].map((picture) => picture.boundingBox())
       );
     const before = await places();

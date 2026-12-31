@@ -9,6 +9,7 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
+import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { usePrepareRace, useRanking } from '../hooks/use-ranking';
 import { firstCaption, rankView, type RankedView } from '../utils/present-ranking';
@@ -20,8 +21,12 @@ const RankFull = lazyFull(() => import('./rank-full'));
 
 export function RankTile() {
   const state = useRanking();
+  const { businesses, nameOf } = useHomeBusinesses();
   if (state.kind !== 'ready') return <MyRankTile state={state} />;
-  const view = rankView(state.value);
+  const view = rankView(state.value, (businessId) => ({
+    name: nameOf(businessId),
+    firmId: businesses.find((entry) => entry.businessId === businessId)?.supplierPartyId ?? null
+  }));
   switch (view.kind) {
     case 'unranked':
       return <TodayWinnersTile />;

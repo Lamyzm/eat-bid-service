@@ -1,6 +1,6 @@
 /**
- * @module 책임: 하루의 마감 시각을 둥근 다이얼에 놓는다. 고리는 칸을 따라 커지는 SVG이고, 구슬·글자·바늘은 그 위에 rem으로 겹친 HTML이라 큰 창에서도 접힌
- * 칸의 글과 크기가 맞는다. 바늘이 가리킬 시각과 가운데 글은 부르는 쪽이 준다.
+ * @module 책임: 하루의 마감 시각을 둥근 다이얼에 놓는다. 접힌 칸과 펼친 칸이 같은 것을 쓴다. 고리는 칸을 따라 커지는 SVG이고, 구슬·글자·바늘은 그 위에 겹친
+ * HTML이라 칸이 좁아도 글자가 13px 아래로 내려가지 않는다. 바늘이 가리킬 시각과 가운데 글은 부르는 쪽이 준다.
  */
 import type { CSSProperties, ReactNode, Ref } from 'react';
 
@@ -16,10 +16,11 @@ import {
   dialPlace,
   dialRange,
   labelPlace,
-  RING_RADIUS
+  RING_RADIUS,
+  type DialSize
 } from '../utils/dial-geometry';
 import type { HourSlot, HourState } from '../utils/day-board';
-import { hourShare, hoursIn } from '../utils/hour-line';
+import { hourShare, hoursIn } from '../utils/hour-range';
 
 /** 마감한 시각은 바탕 쪽으로 물러나고 마감 전은 희다. 고른 시각만 호박색이다. */
 const AHEAD = 'bg-tile-mark text-tile-ground';
@@ -39,8 +40,9 @@ export const LEGEND_BEADS = [
 
 export interface DialFaceProps {
   readonly hours: readonly HourSlot[];
-  /** 바늘과 호박색 구슬이 설 시각이다. */
-  readonly hour: number;
+  readonly size?: DialSize;
+  /** 바늘과 호박색 구슬이 설 시각이다. 가리킬 시각이 없으면 null이고 바늘도 없다. */
+  readonly hour: number | null;
   /** 고리를 채울 지금 시각(시, 분은 소수)이다. 오늘이 아닌 날의 다이얼은 채우지 않아 null이다. */
   readonly nowHour: number | null;
   /** 가운데 글이다. */
@@ -50,12 +52,20 @@ export interface DialFaceProps {
   readonly ref?: Ref<HTMLDivElement>;
 }
 
-export function DialFace({ hours, hour, nowHour, center, children, ref }: DialFaceProps) {
+export function DialFace({
+  hours,
+  size = 'full',
+  hour,
+  nowHour,
+  center,
+  children,
+  ref
+}: DialFaceProps) {
   const range = dialRange(hours);
   const start = dialAngle(range.from, range);
   const countAt = new Map(hours.map((entry) => [entry.hour, entry.count]));
   return (
-    <div data-slot='dial'>
+    <div data-slot='dial' data-size={size}>
       <div ref={ref} data-slot='dial-ring'>
         <svg viewBox={`0 0 ${2 * RING_RADIUS} ${2 * RING_RADIUS}`} aria-hidden>
           <path d={dialArc(start, -start)} className='stroke-tile-track' />
@@ -71,26 +81,29 @@ export function DialFace({ hours, hour, nowHour, center, children, ref }: DialFa
             />
           )}
         </svg>
-        <span
-          aria-hidden
-          data-slot='dial-hand'
-          style={
-            {
-              rotate: `${dialAngle(hour, range).toFixed(2)}deg`,
-              '--dial-start': `${start}deg`,
-              '--dial-bead': beadRadius(countAt.get(hour) ?? 0, range)
-            } as CSSProperties
-          }
-          {...growsOnce}
-        />
+        {hour === null ? null : (
+          <span
+            aria-hidden
+            data-slot='dial-hand'
+            style={
+              {
+                rotate: `${dialAngle(hour, range).toFixed(2)}deg`,
+                '--dial-start': `${start}deg`,
+                '--dial-bead': beadRadius(countAt.get(hour) ?? 0, range, size)
+              } as CSSProperties
+            }
+            {...growsOnce}
+          />
+        )}
         {hoursIn(range).map((labelled) => {
           const count = countAt.get(labelled) ?? 0;
           return (
             <span
               key={labelled}
               data-slot='dial-label'
+              data-picked={labelled === hour || undefined}
               className={count === 0 ? 'text-tile-sub' : undefined}
-              style={labelPlace(dialAngle(labelled, range), count, range)}
+              style={labelPlace(dialAngle(labelled, range), count, range, size)}
             >
               {labelled}시
             </span>
@@ -105,7 +118,7 @@ export function DialFace({ hours, hour, nowHour, center, children, ref }: DialFa
             style={
               {
                 ...dialPlace(dialAngle(entry.hour, range)),
-                '--dial-bead': beadRadius(entry.count, range)
+                '--dial-bead': beadRadius(entry.count, range, size)
               } as CSSProperties
             }
           >

@@ -1,4 +1,4 @@
-/** @module 책임: 내 값과 eatbid 값을 견준 세 묶음을 건수와 함께 고르는 단추 줄을 그린다. 접은 칸의 흰 판과 펼친 칸의 자료 판이 같은 것을 쓴다. */
+/** @module 책임: 내 값과 eatbid 값을 견준 세 묶음을 건수와 함께 고르는 단추 줄을 그린다. */
 'use client';
 
 import { cn } from '@/shared/lib/cn';
@@ -13,13 +13,13 @@ import type { ReplayFigures, ReplayWins } from '../utils/present-missed';
 
 export function CompareTabs({
   wins,
-  month = null,
-  figures = wins.figures
+  month,
+  figures
 }: {
   readonly wins: ReplayWins;
-  /** 펼친 칸에서 고른 달과 그달의 숫자다. */
-  readonly month?: string | null;
-  readonly figures?: ReplayFigures;
+  /** 고른 달과 그달의 숫자다. 고르지 않았으면 null과 1년의 숫자다. */
+  readonly month: string | null;
+  readonly figures: ReplayFigures;
 }) {
   const { group, pickGroup } = useCompareGroup();
   const prepare = usePrepareGroup(wins, month);

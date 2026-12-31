@@ -8,7 +8,7 @@ import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-
 import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { mapStepOf, tileHeatOf, type MapStep, type TileHeat } from './heat';
+import { sidoHeatOf, tileHeatOf, type TileHeat } from './heat';
 import { newsCount, newsCountText, type NewsKind } from './news';
 import type { RegionPick } from './region-pick';
 import { seatSigungus, type Seat } from './sigungu-seats';
@@ -37,8 +37,8 @@ export interface SidoView {
   /** 읽어 줄 건수다. */
   readonly countText: string;
   readonly shapeKeys: readonly string[];
-  /** 지도 도형의 색 단계다. */
-  readonly step: MapStep;
+  /** 지도 도형의 짙기다(0~1). */
+  readonly heat: number;
 }
 
 export function sidoViews(
@@ -54,7 +54,7 @@ export function sidoViews(
       count,
       countText: newsCountText(count, kind, unreadLanes),
       shapeKeys,
-      step: mapStepOf(count, most)
+      heat: sidoHeatOf(count, most)
     };
   });
 }
