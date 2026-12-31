@@ -19,6 +19,15 @@ import { seconds, toMilliseconds } from "@eatbid/domain";
  */
 export const apiStatementTimeout = seconds(16);
 
+/**
+ * 풀을 닫을 때 남은 질의를 기다리는 상한이다(#1556).
+ *
+ * postgres.js 3.4는 연결을 시도하는 동안 `end()`를 부르고 그 연결이 거부되면 `end()`를 끝내지 않는다. 동시에 보낸 질의 가운데 하나가 먼저 실패해 503으로
+ * 답한 요청 뒤에 서버를 내리면 프로세스가 강제 종료될 때까지 남는다. 이 단계에서는 요청 drain이 이미 끝나 있어, 남은 것은 응답이 나간 뒤의 질의뿐이다.
+ * 남은 질의가 없으면 상한을 기다리지 않고 바로 닫는다.
+ */
+const databaseCloseLimit = seconds(5);
+
 /** 서버 연결이 보낸 문장 하나다. 관측 hook에만 넘기며 로그에 쓰지 않는다. */
 export interface ObservedStatement {
   readonly text: string;
@@ -57,7 +66,7 @@ export class ManagedDatabase implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     // Nest 자원 종료 단계가 풀의 유일한 소유자여야 drain 전에 연결이 먼저 끊기지 않는다.
-    await this.client.end();
+    await this.client.end({ timeout: toMilliseconds(databaseCloseLimit) / 1_000 });
   }
 }
 
