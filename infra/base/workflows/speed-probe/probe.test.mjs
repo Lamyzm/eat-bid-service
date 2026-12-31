@@ -56,6 +56,14 @@ test("칸을 찾지 못한 바퀴가 하나라도 있거나 바퀴마다 다른 
   assert.equal(collect([opened(200, "clock"), opened(210, "clock")]).measures[0].tile, "clock");
 });
 
+test("본문 자리를 찾지 못한 화면은 느린 화면이 아니라 재지 못한 화면이다", () => {
+  const visit = (kind) => ({ screen: "work", label: "넣을 공고", kind, bodyMilliseconds: null, rows: 0, reads: [] });
+  assert.deepEqual(collect([visit("first"), visit("again")]).unmeasured, [
+    { screen: "work", label: "넣을 공고", reason: "no-page" },
+    { screen: "work", label: "넣을 공고", reason: "no-page" },
+  ]);
+});
+
 test("첫 바퀴는 따로 적고, 가장 느린 API 셋을 번호 없이 남긴다", () => {
   const visit = (bodyMilliseconds, id) => ({
     screen: "auction",
@@ -86,7 +94,7 @@ test("세션 쿠키는 부호화된 값 그대로 공개 주소에 넣는다", (
   assert.equal(cookie.url, "https://eatbid.net");
 });
 
-test("재는 화면이 web에 있고, 칸을 찾는 속성을 펼침판이 붙인다", () => {
+test("재는 화면이 web에 있고, 본문 자리와 칸을 찾는 속성을 셸과 펼침판이 붙인다", () => {
   for (const screen of SCREENS)
     assert.ok(existsSync(new URL(`.${screen.path.replaceAll("{", "[").replaceAll("}", "]")}/page.tsx`, WORKSPACE)), screen.label);
   const script = readFileSync(new URL("./body-done.js", import.meta.url), "utf8");
@@ -101,6 +109,8 @@ test("재는 화면이 web에 있고, 칸을 찾는 속성을 펼침판이 붙�
     assert.ok(tile.includes(given), given);
   }
   assert.ok(tile.includes("aria-expanded={isOpen}"));
+  const shell = readFileSync(new URL("../../shell/layout/workspace-page.tsx", WORKSPACE), "utf8");
+  assert.ok(script.includes('[data-slot="workspace-page"]') && shell.includes("data-slot='workspace-page'"));
 });
 
 test("결과 파일이 없으면 처음이고, 깨졌거나 꼴이 다르면 빈 기록으로 새로 시작했다고 알린다", () => {

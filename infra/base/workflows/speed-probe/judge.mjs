@@ -130,6 +130,7 @@ const VERDICT_LABELS = {
 };
 const UNMEASURED_LABELS = {
   "no-sample": "열린 공고가 없음",
+  "no-page": "본문 자리를 찾지 못함",
   "no-tile": "펼칠 칸을 찾지 못함",
   "no-recheck": "느려짐 의심을 다시 재지 못함",
 };

@@ -48,6 +48,11 @@ type BodyTimes = Omit<Visit, 'requests' | 'stuck'> & {
   }[];
 };
 
+/** `body-done.js`가 문서에 두는 것 가운데 이 시험이 쓰는 것이다. */
+type BodyWindow = {
+  readonly eatbidSpeed: { readonly isDrawn: () => boolean; readonly readBody: () => BodyTimes };
+};
+
 /** 뼈대가 이만큼 지나도 남으면 본문이 서지 않은 것으로 본다. */
 const BODY_TIMEOUT_MILLISECONDS = 45_000;
 
@@ -84,13 +89,17 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
     await page.waitForLoadState('networkidle', { timeout: 60_000 });
     let stuck: string | undefined;
     try {
-      await expect(page.locator('[data-page-frame] [data-slot="skeleton"]')).toHaveCount(0, {
-        timeout: BODY_TIMEOUT_MILLISECONDS
-      });
+      await page.waitForFunction(
+        () => (window as unknown as BodyWindow).eatbidSpeed.isDrawn(),
+        undefined,
+        {
+          timeout: BODY_TIMEOUT_MILLISECONDS
+        }
+      );
     } catch {
       // 한 화면이 서지 않아도 다른 화면은 잰다. 어느 칸이 왜 남았는지 적어 두어야 고칠 사람이 추측하지 않는다.
       const where = await page.evaluate(() =>
-        [...document.querySelectorAll('[data-page-frame] [data-slot="skeleton"]')]
+        [...document.querySelectorAll('[data-slot="workspace-page"] [data-slot="skeleton"]')]
           .map((node) =>
             node.closest('section,[aria-label],[data-slot]:not([data-slot="skeleton"])')
           )
@@ -114,10 +123,10 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
           .join(', ')
       );
       failedApi.push(`가장 느린 API: ${slowest || '없음'}`);
-      stuck = `뼈대가 ${BODY_TIMEOUT_MILLISECONDS / 1000}초 넘게 남음(칸: ${where}; 실패한 API: ${failedApi.join(', ') || '없음'})`;
+      stuck = `본문이 ${BODY_TIMEOUT_MILLISECONDS / 1000}초 안에 서지 않음(뼈대가 남은 칸: ${where || '없음'}; 실패한 API: ${failedApi.join(', ') || '없음'})`;
     }
     const { reads, ...times } = await page.evaluate(() =>
-      (window as unknown as { eatbidSpeed: { readBody: () => BodyTimes } }).eatbidSpeed.readBody()
+      (window as unknown as BodyWindow).eatbidSpeed.readBody()
     );
     const measured = {
       ...times,

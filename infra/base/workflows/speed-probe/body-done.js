@@ -4,7 +4,12 @@
  * 차이에서 찾게 된다.
  */
 window.eatbidSpeed = (() => {
-  /** 화면 틀 안의 뼈대가 마지막으로 사라진 때와 가장 늦은 LCP다. */
+  /** 셸이 모든 업무 화면에 주는 본문 자리다. 화면이 스스로 그리는 틀은 꼴마다 달라, 그것으로 고르면 새 꼴의 화면을 놓친다. */
+  const PAGE = '[data-slot="workspace-page"]';
+  const hasPage = () => (document.querySelector(PAGE)?.childElementCount ?? 0) > 0;
+  const isDrawn = () => hasPage() && document.querySelector(`${PAGE} [data-slot="skeleton"]`) === null;
+
+  /** 본문 자리의 뼈대가 마지막으로 사라진 때와 가장 늦은 LCP다. */
   let bodyDone = null;
   let lcp = 0;
   new PerformanceObserver((list) => {
@@ -12,9 +17,7 @@ window.eatbidSpeed = (() => {
   }).observe({ type: "largest-contentful-paint", buffered: true });
   let waiting = true;
   const tick = () => {
-    const frame = document.querySelector("[data-page-frame]");
-    const skeleton = document.querySelector('[data-page-frame] [data-slot="skeleton"]');
-    const ready = frame !== null && skeleton === null;
+    const ready = isDrawn();
     if (ready && waiting) bodyDone = performance.now();
     waiting = !ready;
     requestAnimationFrame(tick);
@@ -39,7 +42,7 @@ window.eatbidSpeed = (() => {
       apiMilliseconds: Math.round(lastRead),
       lcpMilliseconds: Math.round(lcp),
       bodyMilliseconds: Math.round(Math.max(navigation.responseEnd, skeletonGone, lastRead, lcp)),
-      rows: document.querySelectorAll("[data-page-frame] :is(li, tr, [role=row])").length,
+      rows: document.querySelectorAll(`${PAGE} :is(li, tr, [role=row])`).length,
       reads: reads
         .map(({ path, entry }) => ({
           path,
@@ -89,5 +92,5 @@ window.eatbidSpeed = (() => {
     });
   }
 
-  return { readBody, openFirstTile };
+  return { hasPage, isDrawn, readBody, openFirstTile };
 })();

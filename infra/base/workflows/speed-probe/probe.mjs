@@ -95,7 +95,8 @@ export function collect(visits) {
         .slice(0, 3),
     };
   });
-  return { measures, unmeasured: groups.filter((group) => !isMeasured(group)).map(([visit]) => unmeasuredOf(visit, "no-tile")) };
+  const missed = groups.filter((group) => !isMeasured(group)).map(([visit]) => visit);
+  return { measures, unmeasured: missed.map((visit) => unmeasuredOf(visit, visit.kind === "tile" ? "no-tile" : "no-page")) };
 }
 
 /** `Set-Cookie` 한 줄에서 브라우저에 넣을 이름과 값만 꺼낸다. 값은 이미 부호화된 글자라 그대로 옮긴다. */
@@ -158,18 +159,18 @@ async function readSamples({ server }, cookies) {
   return pickSamples((await response.json()).auctions, Date.now());
 }
 
+const NOT_MEASURED = Object.freeze({ bodyMilliseconds: null, rows: 0, reads: [] });
+
 /** 화면 하나를 연다. 점검 세션이 거절되면 로그인 화면이 빠르게 열리므로, 재려던 화면인지 먼저 확인한다. */
 async function visit(context, web, { label, path }) {
   const page = await context.newPage();
   await page.goto(`${web}${path}`, { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MILLISECONDS });
   await page.waitForLoadState("networkidle", { timeout: BODY_TIMEOUT_MILLISECONDS }).catch(() => undefined);
   if (new URL(page.url()).pathname !== path) throw new Error(`${label}: 다른 화면으로 옮겨졌다`);
+  // 본문 자리가 없으면 기다려도 나타나지 않는다. 느린 화면으로 적지 않고 재지 못했다고 적는다.
+  if (!(await page.evaluate(() => window.eatbidSpeed.hasPage()))) return { page, body: NOT_MEASURED };
   const isDrawn = await page
-    .waitForFunction(
-      () => document.querySelector("[data-page-frame]") && !document.querySelector('[data-page-frame] [data-slot="skeleton"]'),
-      undefined,
-      { timeout: BODY_TIMEOUT_MILLISECONDS },
-    )
+    .waitForFunction(() => window.eatbidSpeed.isDrawn(), undefined, { timeout: BODY_TIMEOUT_MILLISECONDS })
     .then(() => true, () => false);
   const body = await page.evaluate(() => window.eatbidSpeed.readBody());
   return { page, body: isDrawn ? body : { ...body, bodyMilliseconds: BODY_TIMEOUT_MILLISECONDS } };
@@ -197,7 +198,7 @@ async function measureScreen(browser, { web }, cookies, screen) {
         settleMilliseconds: SETTLE_MILLISECONDS,
         timeoutMilliseconds: BODY_TIMEOUT_MILLISECONDS,
       });
-      visits.push(row("tile", opened ?? { bodyMilliseconds: null, rows: 0, reads: [] }));
+      visits.push(row("tile", opened ?? NOT_MEASURED));
     }
     await first.page.close();
     visits.push(row("again", (await visit(context, web, screen)).body));
