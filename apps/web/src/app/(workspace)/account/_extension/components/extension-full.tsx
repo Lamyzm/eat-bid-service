@@ -1,6 +1,11 @@
 /** @module 책임: 펼친 크롬 확장 칸 — 왼쪽 상태와 추가 단추·그림, 오른쪽 사업장별 연결과 확장이 지키는 일 — 을 그린다. */
 'use client';
 
+import Link from 'next/link';
+
+import { EXTENSION_PROMISES } from '@/entities/extension-support/utils/install-steps';
+import { cn } from '@/shared/lib/cn';
+import { buttonVariants } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
@@ -11,12 +16,6 @@ import { extensionView } from '../utils/present-extension';
 import { AddExtension } from './add-extension';
 import { ConnectionTable } from './connection-table';
 import { PanelPicture } from './panel-picture';
-
-const PROMISES = [
-  'eaT 비밀번호는 받지 않아요',
-  '입찰금액 칸은 사장님이 단추를 누를 때만 채워요',
-  '제출은 사장님이 eaT에서 직접 해요'
-] as const;
 
 export default function ExtensionFull() {
   const state = useReadiness();
@@ -54,6 +53,15 @@ export default function ExtensionFull() {
                 <AddExtension />
               </div>
             )}
+            <Link
+              href='/extension'
+              className={cn(
+                buttonVariants({ variant: 'neutral' }),
+                'justify-self-start self-start'
+              )}
+            >
+              사진으로 보기
+            </Link>
             <PanelPicture
               connected={view.isConnected}
               className='mt-auto min-h-0 w-full max-w-lg max-lg:hidden'
@@ -62,7 +70,7 @@ export default function ExtensionFull() {
           <TileSheet title='사업장별 연결'>
             <ConnectionTable connections={businesses} />
             <ul aria-label='확장이 지키는 일' className='mx-2.5 mt-6 border-t border-line'>
-              {PROMISES.map((promise) => (
+              {EXTENSION_PROMISES.map((promise) => (
                 <li key={promise} className='border-b border-line py-3 text-control font-semibold'>
                   {promise}
                 </li>

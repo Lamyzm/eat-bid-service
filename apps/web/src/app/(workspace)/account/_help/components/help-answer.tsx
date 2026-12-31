@@ -33,8 +33,9 @@ export function HelpAnswer({
             <b className='whitespace-nowrap'>확장 프로그램 추가</b>를 눌러요.
           </li>
           <li>
-            주소창 오른쪽 <b className='whitespace-nowrap'>확장 프로그램</b> 아이콘(퍼즐 모양)을
-            누르고 eatbid 옆 고정 핀을 눌러요.
+            주소창 옆에 파란 e 단추가 없으면 <b className='whitespace-nowrap'>확장 프로그램</b>{' '}
+            아이콘(퍼즐 모양)을 누르고 eatbid 옆 압정을 눌러요. 압정이 없으면 점 세 개를 누른 다음{' '}
+            <b className='whitespace-nowrap'>툴바에 고정</b>을 눌러요.
           </li>
         </Steps>
       );
@@ -43,7 +44,8 @@ export function HelpAnswer({
         <Steps>
           <li>
             eatbid 아이콘이 주소창 옆에 없으면 <b className='whitespace-nowrap'>확장 프로그램</b>{' '}
-            아이콘(퍼즐 모양)에서 eatbid 옆 고정 핀을 눌러요.
+            아이콘(퍼즐 모양)에서 eatbid 옆 압정을 눌러요. 압정이 없으면 점 세 개를 누른 다음{' '}
+            <b className='whitespace-nowrap'>툴바에 고정</b>을 눌러요.
           </li>
           <li>eaT에 로그인하고 투찰할 공고의 상세 화면을 열어요.</li>
           <li>주소창 옆 eatbid 단추를 누르면 패널이 열려요.</li>
