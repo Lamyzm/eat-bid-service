@@ -48,6 +48,7 @@
   --eat-ink: #056b64;
   --blue-press: #1654bb;
   --blue-edge: #7ba6ee;
+  --empty-edge: #4c80da;
   --tick: #aab3bf;
   --axis: #c3cad3;
   --ease: cubic-bezier(.2, 0, .38, .9);
@@ -115,11 +116,11 @@ main { height: 100%; display: flex; flex-direction: column; gap: 8px; }
 .who h2 { display: flex; align-items: baseline; gap: 7px; font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
 .who h2 b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .who h2 span { flex: none; font-size: 14px; font-weight: 600; color: var(--s); }
-.tag { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 7px; background: rgb(255 255 255 / .16); font-size: 13px; line-height: 22px; font-weight: 700; white-space: nowrap; }
+.tag { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 7px; background: rgb(0 0 0 / .16); font-size: 13px; line-height: 22px; font-weight: 700; white-space: nowrap; }
 .tag.won { background: var(--eb-tile-won); color: var(--eb-tile-on-won); }
 [data-tone='grey'] .tag { background: var(--eb-panel); }
 button.tag { position: relative; }
-button.tag:hover { background: rgb(255 255 255 / .28); }
+button.tag:hover { background: rgb(0 0 0 / .28); }
 button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .v { height: 1.1em; font-size: min(19cqw, 70px); line-height: 1.1; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
 .v small { margin-left: .06em; font-size: .5em; font-weight: 800; }
@@ -129,6 +130,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .am { height: 26px; font-size: 17px; line-height: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .am span:not(.won, .sk) { font-size: 14px; font-weight: 600; color: var(--s); }
 .sb { min-height: 20px; font-size: 13.5px; line-height: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--s); white-space: nowrap; }
+.sb.long { font-size: min(13.5px, 3.5cqw); letter-spacing: -.045em; }
 .sb b { font-weight: 700; color: var(--i); }
 .sb .rc, .sb .rc b { color: var(--advice-on-blue); }
 .ac { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 8px; height: 48px; margin-top: 10px; }
@@ -195,7 +197,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .fl p { font-size: 14px; color: var(--s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl .plus { top: 9px; }
 .sg { display: flex; gap: 4px; margin-left: auto; }
-.sg i { width: 13px; height: 18px; border: 1.5px solid var(--blue-edge); border-radius: 4px; }
+.sg i { width: 13px; height: 18px; border: 1.5px solid var(--empty-edge); border-radius: 4px; }
 .sg i.in { border-color: var(--eb-brand-strong); background: var(--eb-brand-strong); }
 .sg i.me:not(.in) { border-color: var(--eb-tile-teal-mark); background: var(--eb-panel); box-shadow: inset 0 0 0 1px var(--eb-tile-teal-mark); }
 .sg:has(:nth-child(12)) i { width: 9px; }
@@ -275,12 +277,17 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
   .ym.tall .tw .br { display: block; height: 6px; }
 }
 
-/* 창이 높으면 지난 낙찰 다섯 건과 달마다의 막대가 누르지 않아도 보인다. 펼치기 단추는 사업장 칸에만 남는다. */
-@container pn (min-height: 760px) {
+/* 다섯 건이 들어갈 자리가 나면 지난 낙찰을 누르지 않아도 펼쳐 둔다. */
+@container pn (min-height: 720px) {
   .pm { flex: 1.5 1 0; padding: 16px; }
   .pm .fig { flex: 0 0 58px; margin-top: 10px; }
   .pm:not(.big) .dl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  .pm:not(.big) .plus, .ym .plus { display: none; }
+  .pm:not(.big) .plus { display: none; }
+}
+
+/* 창이 더 높으면 달마다의 막대도 누르지 않아도 보인다. 펼치기 단추는 사업장 칸에만 남는다. */
+@container pn (min-height: 760px) {
+  .ym .plus { display: none; }
   .ym { height: auto; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 0; padding: 16px; border-radius: 20px; }
   .ym .tw { gap: 28px; margin: 6px 0 0; }
   .ym .tw > div { display: block; }

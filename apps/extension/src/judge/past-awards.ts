@@ -56,7 +56,7 @@ const two = (value: number): string => String(value).padStart(2, '0');
  */
 function whenLabels(days: readonly Temporal.PlainDate[], today: Temporal.PlainDate): readonly string[] {
   const oldest = today.subtract({ months: 11 }).with({ day: 1 });
-  const months = days.map((day) => (Temporal.PlainDate.compare(day, oldest) < 0 ? `${two(day.year % 100)}.${day.month}` : `${day.month}월`));
+  const months = days.map((day) => (Temporal.PlainDate.compare(day, oldest) < 0 ? `’${two(day.year % 100)}.${day.month}` : `${day.month}월`));
   if (new Set(months).size === months.length) return months;
   return days.map((day) => `${two(day.month)}-${two(day.day)}`);
 }

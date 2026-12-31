@@ -41,7 +41,7 @@ describe('이 학교 지난 낙찰', () => {
   test('같은 달에 두 건이면 날짜로 쓰고 열두 달이 넘은 것은 연도를 붙인다', () => {
     const when = (list: object[]) => rows(pastAwards(answered(list), TODAY, null)).rows.map((line) => line.when);
     expect(when([row('2026-11-24T02:00:00Z', null, '90.1'), row('2026-11-03T02:00:00Z', null, '90.2')])).toEqual(['11-24', '11-03']);
-    expect(when([row('2026-01-20T02:00:00Z', null, '90.1'), row('2025-12-20T02:00:00Z', null, '90.2')])).toEqual(['1월', '25.12']);
+    expect(when([row('2026-01-20T02:00:00Z', null, '90.1'), row('2025-12-20T02:00:00Z', null, '90.2')])).toEqual(['1월', '’25.12']);
   });
 
   test('묻는 중, 낙찰 없음, 모름을 가른다', () => {

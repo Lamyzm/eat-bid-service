@@ -37,6 +37,9 @@ function comparison(document: Document, result: FillResult): Children {
   return ['eaT 금액 칸 ', amount, `, 추천보다 ${result.gap.won} ${result.gap.side === 'above' ? '높아요' : '낮아요'}`];
 }
 
+/** 견준 글이 이보다 길면 좁은 폭에서 글자를 줄인다. 판의 높이가 정해져 있어 두 줄로 넘기면 단추가 밀린다. */
+const ONE_LINE_NOTE = 38;
+
 const COPY_LABEL = { done: '복사됨', failed: '복사 실패' } as const;
 
 /** 복사 단추다. 결과는 누른 단추의 글로 알린다. 폭이 정해져 있어 글이 바뀌어도 옆 단추가 밀리지 않는다. */
@@ -93,6 +96,7 @@ export function valueCard(document: Document, view: PanelView, state: ValueBody,
   const fill = fillButton(document, view.firmName, state, act.fill);
   const compared = note(document, state.result === null ? [] : comparison(document, state.result), 'panel-compare');
   compared.id = FILL_NOTE_ID;
+  compared.classList.toggle('long', (compared.textContent ?? '').length > ONE_LINE_NOTE);
   if (state.result !== null) compared.dataset.result = state.result.state;
   return hero(document, {
     tone: 'blue',

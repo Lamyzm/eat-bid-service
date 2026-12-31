@@ -140,6 +140,12 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   await eat.getByTestId('fake-amount').press('0');
   await expect(panel.getByTestId('panel-field')).toHaveText('35,410,000원');
   await expect(panel.getByTestId('panel-compare')).toContainText('31,906,865원 높아요');
+
+  // 0을 두 번 더 친 금액도 좁은 폭에서 잘리지 않는다.
+  await panel.setViewportSize({ width: 360, height: 593 });
+  await eat.getByTestId('fake-amount').press('0');
+  await expect(panel.getByTestId('panel-compare')).toContainText('350,596,865원 높아요');
+  expect(await panel.getByTestId('panel-compare').evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   // 다르면 추천으로 되돌릴 수 있게 넣기 단추가 다시 선다.
   await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
   await expect(panel.getByTestId('panel-fill')).not.toHaveAttribute('aria-disabled');
