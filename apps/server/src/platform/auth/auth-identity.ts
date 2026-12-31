@@ -24,6 +24,8 @@ export interface AuthenticatedSubject {
   readonly subject: string;
   readonly displayName: string | null;
   readonly email: string | null;
+  /** 읽기만 할 수 있는 세션이다. 화면 속도를 재는 점검 세션만 참이다(ADR 0151). */
+  readonly readOnly: boolean;
 }
 
 /**

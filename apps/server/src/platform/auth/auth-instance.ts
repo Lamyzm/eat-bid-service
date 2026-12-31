@@ -9,6 +9,7 @@ import type { AuthEnvironment } from "../config/environment";
 import type { RedactingJsonLogger } from "../logging/logging.module";
 import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
+import { readOnlySessionPlugin } from "./read-only-session";
 
 export const AUTH_BASE_PATH = "/api/auth";
 
@@ -119,6 +120,7 @@ export function createAuthInstance(input: AuthInstanceInput) {
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
     trustedOrigins: [...input.trustedOrigins],
+    plugins: [readOnlySessionPlugin()],
     advanced: {
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.

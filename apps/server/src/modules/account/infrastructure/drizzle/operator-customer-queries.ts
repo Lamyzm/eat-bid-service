@@ -88,6 +88,7 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
       left join business_summary summary on summary.workspace_id = workspace.workspace_id
       left join pass_end on pass_end.workspace_id = workspace.workspace_id
       left join last_change on last_change.workspace_id = workspace.workspace_id
+     where workspace.kind = 'customer'
   ),
   scoped as (
     select customer.*,
@@ -325,7 +326,7 @@ export async function findCustomer(
     await database.execute(sql`
       select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at
         from app.workspace workspace
-       where workspace.workspace_id = ${workspaceId}
+       where workspace.workspace_id = ${workspaceId} and workspace.kind = 'customer'
     `),
   )[0];
   if (!workspace) return null;

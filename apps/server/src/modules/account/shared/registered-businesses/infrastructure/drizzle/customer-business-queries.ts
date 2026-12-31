@@ -8,6 +8,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { maxSameNumberCustomers } from "@eatbid/contracts";
 
+import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { BUSINESS_NUMBER_SCHEME } from "../../../../../../platform/database/supplier-party-of-number";
 import type { OperatorCustomerBusinessRow, OperatorCustomerListBusinessRow, OperatorSameNumberCustomerRow } from "../../../../application/operator-customer-reader";
@@ -44,11 +45,13 @@ export const businessCte = sql`
          where scheme.namespace = ${BUSINESS_NUMBER_SCHEME}
       ) party on true
      where registration.revoked_at is null
+       and ${notProbeWorkspace(sql`registration.workspace_id`)}
   ),
   shared_number as (
     select business_number
       from app.registered_business
      where revoked_at is null
+       and ${notProbeWorkspace(sql`workspace_id`)}
      group by business_number
     having count(distinct workspace_id) > 1
   ),
@@ -94,6 +97,7 @@ const listBusinessColumns: SQL = sql`
      where other.business_number = labeled.business_number
        and other.revoked_at is null
        and other.workspace_id <> labeled.workspace_id
+       and ${notProbeWorkspace(sql`other.workspace_id`)}
      order by other.workspace_id
      limit ${maxSameNumberCustomers}
   ) as same_number_workspace_ids`;

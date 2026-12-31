@@ -20,7 +20,7 @@ import { planGroupTickets, type GroupPlan, type TicketFacts } from "./plan-group
 import type { TicketTarget } from "./standing-tickets";
 import { ticketGroupsOf, withUngrouped, type TicketGroup, type TicketGroups } from "./ticket-group";
 import { ticketValueOf } from "./ticket-record";
-import type { TicketState, TicketStateQuery, TicketStore } from "./ticket-store";
+import type { NumberProfile, TicketState, TicketStateQuery, TicketStore } from "./ticket-store";
 
 type Transaction = Parameters<Parameters<UnitOfWork["run"]>[0]>[0];
 
@@ -34,6 +34,8 @@ interface PlannedPair {
 }
 
 interface Resolved {
+  /** 값을 물을 수 있는 번호다. 저장하기 전에 다시 계획할 때도 같은 번호로 묻는다. */
+  readonly asked: ReadonlySet<string>;
   readonly groups: TicketGroups;
   readonly pairs: readonly PlannedPair[];
   readonly facts: TicketFacts | null;
@@ -85,9 +87,10 @@ export class DecideTicketValues implements AccountValueGate {
 
   /** 저장한 번호를 읽고, 물은 사업장에 번호가 없는 공고만 재료를 읽어 다시 계획한다. 모두 번호가 있으면 재료를 읽지 않는다. */
   private resolve(input: DecideAccountValuesInput, targets: readonly TicketTarget[]): Promise<Resolved> {
-    const asked = askedNumbersOf(input);
+    const numbers = askedNumbersOf(input);
     return this.transactions.run(async (transaction) => {
-      const profiles = await this.store.readNumbers(transaction, { businessNumbers: asked, at: input.asOf });
+      const profiles = await this.store.readNumbers(transaction, { businessNumbers: numbers, at: input.asOf });
+      const asked = input.purpose.kind === "closed" ? numbers : countedNumbersOf(profiles, input.workspaceId, numbers);
       const found = ticketGroupsOf(profiles, asked);
       const groups = input.purpose.kind === "closed" ? withUngrouped(found, input.workspaceId, input.valued.businesses) : found;
       const state = await this.store.readState(transaction, stateQueryOf(groups, groups.all, targets));
@@ -97,10 +100,10 @@ export class DecideTicketValues implements AccountValueGate {
       }));
       const first = planAll(targets.flatMap((target) => groups.all.map((group) => ({ target, group }))), null);
       const undecided = first.filter((pair) => pair.plan.unnumbered.size > 0);
-      if (undecided.length === 0) return { groups, pairs: first, facts: null };
+      if (undecided.length === 0) return { asked: wanted, groups, pairs: first, facts: null };
       const facts = await this.readFacts(transaction, input.asOf, undecided, state);
       const again = new Map(planAll(undecided, facts).map((pair) => [pairKey(pair.target, pair.group), pair]));
-      return { groups, pairs: first.map((pair) => again.get(pairKey(pair.target, pair.group)) ?? pair), facts };
+      return { asked: wanted, groups, pairs: first.map((pair) => again.get(pairKey(pair.target, pair.group)) ?? pair), facts };
     });
   }
 
@@ -130,10 +133,9 @@ export class DecideTicketValues implements AccountValueGate {
   private async saved(input: DecideAccountValuesInput, resolved: Resolved): Promise<Resolved> {
     const adding = resolved.pairs.filter((pair) => pair.plan.added.length > 0);
     if (input.purpose.kind === "closed" || adding.length === 0) return resolved;
-    const { groups, facts } = resolved;
+    const { asked, groups, facts } = resolved;
     const changed = distinct(adding.map((pair) => pair.group));
     const query = stateQueryOf(groups, changed, adding.map((pair) => pair.target));
-    const asked = new Set(askedNumbersOf(input));
     const written = await this.reads.read("split", () => this.transactions.run(async (transaction) => {
       await this.store.lock(transaction, query);
       // 잠그기 전에 다른 요청이 저장했을 수 있어 다시 읽고 다시 정한다. 재료는 이 요청이 읽은 것을 그대로 쓴다.
@@ -161,6 +163,17 @@ function askedNumbersOf({ purpose, valued }: DecideAccountValuesInput): readonly
   return valued.businesses
     .filter((business) => purpose.kind !== "open" || purpose.businessIds.includes(business.registeredBusinessId))
     .map((business) => business.businessNumber);
+}
+
+/**
+ * 묻는 계정이 등록했고 이용권도 있는 번호다. 고객은 묻는 번호가 모두 여기에 든다. 점검 계정의 등록은 읽은 사실에 없어(ADR 0151) 하나도 들지 않는다.
+ * 점검 계정이 고객과 같은 번호를 등록해도 그 화면을 연 것으로 고객의 번호가 정해지지 않는다.
+ */
+function countedNumbersOf(profiles: readonly NumberProfile[], workspaceId: bigint, numbers: readonly string[]): readonly string[] {
+  const counted = new Set(profiles
+    .filter(({ facts }) => facts.registrations.some((entry) => entry.workspaceId === workspaceId && entry.active && entry.accountHasPass))
+    .map((profile) => profile.businessNumber));
+  return numbers.filter((number) => counted.has(number));
 }
 
 function targetOf(row: AccountValueAuction): TicketTarget | null {
