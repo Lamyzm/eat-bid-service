@@ -42,7 +42,7 @@ const history = {
 
 describe('하루의 공고를 묻는 말', () => {
   test('홈이 묻는 오늘 공고는 넣을 공고 화면에서 오늘을 골랐을 때와 같은 조건이다', async () => {
-    const work = buildWorkRoute({ day: TODAY });
+    const work = buildWorkRoute({ closing: { day: TODAY } });
     const search = await createLoader(noticeSearchParsers)(new URLSearchParams(work.split('?')[1]));
     const { filter } = presentFilter(search, TODAY, catalog, history);
     const home = dayListInput(dayFilter(TODAY, TODAY, catalog, history));

@@ -10,17 +10,14 @@ export type WorkRoute = '/work' | `/work?${string}`;
 export function buildWorkRoute({
   areaIds = [],
   items = [],
-  day,
-  hour,
+  closing,
   businessIds = []
 }: {
   readonly areaIds?: readonly string[];
   /** 품목 이름이다. */
   readonly items?: readonly string[];
-  /** 마감 날짜(YYYY-MM-DD)다. */
-  readonly day?: string;
-  /** 마감 시각(0~23시)이다. 날짜 없이 적으면 넣을 공고 화면이 버린다. */
-  readonly hour?: number;
+  /** 마감하는 날(YYYY-MM-DD)과 그날의 시각(0~23시)이다. 넣을 공고 화면은 날짜 없는 시각을 버린다. */
+  readonly closing?: { readonly day: string; readonly hour?: number };
   /** 보고 있던 사업장이다. 비면 모든 사업장이다. */
   readonly businessIds?: readonly string[];
 }): WorkRoute {
@@ -28,8 +25,8 @@ export function buildWorkRoute({
   if (businessIds.length > 0) params.set('biz', businessIds.join(','));
   if (areaIds.length > 0) params.set('area', areaIds.join(','));
   if (items.length > 0) params.set('item', items.join(','));
-  if (day !== undefined) params.set('day', day);
-  if (hour !== undefined) params.set('hour', String(hour));
+  if (closing !== undefined) params.set('day', closing.day);
+  if (closing?.hour !== undefined) params.set('hour', String(closing.hour));
   // `URLSearchParams.size`는 지원 하한 Chrome 109에 없다(ADR 0126).
   const query = params.toString();
   return query === '' ? '/work' : `/work?${query}`;

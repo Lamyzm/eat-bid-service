@@ -46,8 +46,8 @@ describe('펼친 목록의 사업장마다 값', () => {
     const values = noticeValues(
       notice({
         bids: [
-          { businessId: '1', rate: '90.0311', amount: '6144770.00' },
-          { businessId: '2', rate: '90.4000', amount: '6169945.00' }
+          { businessId: '1', rate: '90.0311', amount: '6144770.00', result: null },
+          { businessId: '2', rate: '90.4000', amount: '6169945.00', result: null }
         ]
       }),
       row({ '1': '90.0311', '2': '90.0525', '3': '90.0311' }),
@@ -57,18 +57,26 @@ describe('펼친 목록의 사업장마다 값', () => {
       kind: 'grid',
       unopened: 0,
       values: [
-        { businessId: '1', isEntered: true, percent: '90.031%', suggested: null },
-        { businessId: '2', isEntered: true, percent: '90.400%', suggested: '90.052%' },
-        { businessId: '3', isEntered: false, percent: '90.031%', suggested: null }
+        { businessId: '1', isEntered: true, percent: '90.031%', suggested: null, result: null },
+        {
+          businessId: '2',
+          isEntered: true,
+          percent: '90.400%',
+          suggested: '90.052%',
+          result: null
+        },
+        { businessId: '3', isEntered: false, percent: '90.031%', suggested: null, result: null }
       ]
     });
   });
 
   test('추천대로 넣은 값은 %의 끝자리가 달라도 다르게 넣었다고 하지 않는다', () => {
     const suggestedOf = (rate: string, amount: string | null) =>
-      noticeValues(notice({ bids: [{ businessId: '1', rate, amount }] }), row({ '1': '90.0309' }), [
-        '1'
-      ]);
+      noticeValues(
+        notice({ bids: [{ businessId: '1', rate, amount, result: null }] }),
+        row({ '1': '90.0309' }),
+        ['1']
+      );
     // 추천 금액을 원 단위로 올려 넣으면 비율이 90.0310%가 된다.
     expect(suggestedOf('90.0310', '5000000.00')).toMatchObject({
       value: { percent: '90.031%', suggested: null }
@@ -79,13 +87,13 @@ describe('펼친 목록의 사업장마다 값', () => {
 
   test('사업장이 하나면 값 하나이고, 넣었는데 값을 모르면 비워 둔다', () => {
     const own = noticeValues(
-      notice({ bids: [{ businessId: '1', rate: null, amount: null }] }),
+      notice({ bids: [{ businessId: '1', rate: null, amount: null, result: null }] }),
       row({ '1': '90.0311' }),
       ['1']
     );
     expect(own).toEqual({
       kind: 'one',
-      value: { businessId: '1', isEntered: true, percent: null, suggested: '90.031%' }
+      value: { businessId: '1', isEntered: true, percent: null, suggested: '90.031%', result: null }
     });
   });
 
@@ -93,10 +101,11 @@ describe('펼친 목록의 사업장마다 값', () => {
     const closed = row({ '1': null, '2': null });
     expect(noticeValues(notice(), closed, ['1', '2'])).toEqual({ kind: 'unopened' });
     expect(
-      noticeValues(notice({ bids: [{ businessId: '1', rate: '90.0311', amount: null }] }), closed, [
-        '1',
-        '2'
-      ])
+      noticeValues(
+        notice({ bids: [{ businessId: '1', rate: '90.0311', amount: null, result: null }] }),
+        closed,
+        ['1', '2']
+      )
     ).toMatchObject({ kind: 'grid', unopened: 1 });
   });
 
@@ -104,32 +113,63 @@ describe('펼친 목록의 사업장마다 값', () => {
     expect(noticeValues(notice(), null, ['1', '2'])).toEqual({ kind: 'none' });
   });
 
-  test('결과가 나온 공고에는 추천을 빼고 넣은 값만 두며, 넣은 값을 모르면 결과만 남긴다', () => {
-    const over = (rate: string | null, businessIds: readonly string[]) =>
+  test('결과가 나온 공고에는 추천을 빼고 넣은 사업장마다 값과 등수를 두며, 값을 모르는 곳도 넣은 곳으로 남긴다', () => {
+    const over = (businessIds: readonly string[]) =>
       noticeValues(
         notice({
           result: { result: 'above-floor', rank: 2 },
-          bids: [{ businessId: '1', rate, amount: null }]
+          bids: [
+            {
+              businessId: '1',
+              rate: '90.0311',
+              amount: null,
+              result: { result: 'above-floor', rank: 2 }
+            },
+            {
+              businessId: '2',
+              rate: null,
+              amount: null,
+              result: { result: 'below-floor', rank: null }
+            }
+          ]
         }),
-        row({ '1': '90.0525', '2': '90.0525' }),
+        row({ '1': '90.0525', '2': '90.0525', '3': '90.0525' }),
         businessIds
       );
     const mine = { businessId: '1', isEntered: true, percent: '90.031%', suggested: null };
-    expect(over('90.0311', ['1'])).toEqual({ kind: 'one', value: mine });
-    expect(over('90.0311', ['1', '2'])).toEqual({ kind: 'grid', values: [mine], unopened: 0 });
-    expect(over(null, ['1', '2'])).toEqual({ kind: 'none' });
+    expect(over(['1'])).toEqual({ kind: 'one', value: { ...mine, result: '2등' } });
+    expect(over(['1', '2', '3'])).toEqual({
+      kind: 'grid',
+      unopened: 0,
+      values: [
+        { ...mine, result: '2등' },
+        { ...mine, businessId: '2', percent: null, result: '하한미달' }
+      ]
+    });
+  });
+
+  test('명단을 기다리는 사업장에는 결과를 붙이지 않는다', () => {
+    const pending = { result: 'roster-pending', rank: null } as const;
+    const bids = [{ businessId: '1', rate: '90.0311', amount: null, result: pending }];
+    expect(noticeValues(notice({ result: pending, bids }), null, ['1'])).toMatchObject({
+      value: { result: null }
+    });
   });
 
   test('이름 줄의 말은 격자가 무엇인지, 넣은 곳 수, 값이 없는 까닭을 말한다', () => {
     const grid = { kind: 'grid', values: [], unopened: 0 } as const;
     expect(texts(notice(), grid, true)).toEqual(['eatbid 추천']);
     expect(
-      texts(notice({ bids: [{ businessId: '1', rate: null, amount: null }] }), grid, true)
+      texts(
+        notice({ bids: [{ businessId: '1', rate: null, amount: null, result: null }] }),
+        grid,
+        true
+      )
     ).toEqual(['넣음 1곳']);
     expect(
       texts(
         notice({
-          bids: [{ businessId: '1', rate: null, amount: null }],
+          bids: [{ businessId: '1', rate: null, amount: null, result: null }],
           valueState: 'floor-rate-excluded'
         }),
         grid,

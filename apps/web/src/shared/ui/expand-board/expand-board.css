@@ -797,13 +797,6 @@
     [data-phone-flow][data-expanded] [data-slot='tile-sheet-scroll'] {
       overflow: visible;
     }
-    [data-phone-flow][data-expanded] [data-slot='tile-toggle'] {
-      position: sticky;
-      top: 0.75rem;
-      right: auto;
-      display: grid;
-      margin: 0.75rem 0.75rem -3.5rem auto;
-    }
   }
 
   /* ── 설명과 자료 판이 좌우로 서는 창: 큰 창과, 크롬을 크게 확대한 노트북처럼 폭은 있고 높이가 모자란 창(#1179). 낮은 창을 위아래로 나누면 설명이 한두 줄만
@@ -1172,5 +1165,18 @@
 @keyframes tile-ring-wait {
   from {
     outline-color: transparent;
+  }
+}
+
+/* 한 번에 스크롤하는 칸의 `✕`다. 칸을 끝까지 내려도 다른 칸과 같은 자리에 남는다. 단추의 자리 클래스(`absolute top-4.5 right-4.5`)를 이겨야 해서 같은 층에 둔다. 자리를
+   차지하지 않게 단추의 높이와 위 여백만큼 아래를 당긴다. */
+@layer utilities {
+  @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+    [data-phone-flow][data-expanded] [data-slot='tile-toggle'][aria-expanded='true'] {
+      position: sticky;
+      right: auto;
+      display: grid;
+      margin: 1.125rem 1.125rem -3.875rem auto;
+    }
   }
 }

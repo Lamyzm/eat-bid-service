@@ -73,15 +73,17 @@ describe('시각 줄의 구슬', () => {
       expect(noteOf(won, opened, pending)).toBe('낙찰 1건');
     });
 
-    test('결과가 나온 공고와 기다리는 공고가 섞였으면 나온 수를 말한다', () => {
+    test('섞인 시각은 더 나아간 공고의 수를 말하고, 결과 표시가 없는 공고도 나온 결과로 센다', () => {
       expect(noteOf(opened, pending)).toBe('결과 나옴 1건');
       expect(noteOf(opened, pending, later)).toBe('결과 나옴 1건');
+      expect(noteOf(unknown, pending)).toBe('결과 나옴 1건');
+      expect(noteOf(unknown, later)).toBe('결과 나옴 1건');
+      expect(noteOf(pending, later)).toBe('명단 나오기 전 1건');
     });
 
-    test('낙찰 표시가 없는 공고가 있으면 낙찰 없음이라고 하지 않는다', () => {
+    test('모두 나왔어도 낙찰 표시가 없는 공고가 있으면 낙찰 없음이라고 하지 않는다', () => {
       expect(noteOf(unknown)).toBe('결과 모름');
       expect(noteOf(unknown, opened)).toBe('결과 모름 1건');
-      expect(noteOf(unknown, pending)).toBe('명단 나오기 전');
     });
   });
 

@@ -10,7 +10,7 @@ import { RowFill } from '@/shared/ui/grow-bar';
 
 import type { ClockBoard } from '../utils/clock-board';
 import { slotNote } from '../utils/slot-note';
-import { hourGap, hourOfNow, hourRange, hourShare, hoursIn } from '../utils/hour-line';
+import { hourGap, hourOfNow, hourRange, hourShare, hoursIn, noteRoom } from '../utils/hour-line';
 import { HourBead } from './hour-bead';
 import { MoreNotices } from './more-notices';
 import './hour-line.css';
@@ -69,7 +69,9 @@ export function HourLine({
                 aria-hidden
                 data-slot='hour-note'
                 data-won={slot.note.kind === 'won' || undefined}
-                style={place}
+                style={
+                  { ...place, '--note-room': noteRoom(slot, slots).toFixed(2) } as CSSProperties
+                }
               >
                 {slot.note.text}
               </span>

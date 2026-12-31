@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { openedRow, value, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
 import {
-  carriedNotices,
   dayNotices,
+  otherOpenings,
   type DayNoticesInput,
   type EnteredAuction
 } from './day-notices';
@@ -117,8 +117,8 @@ describe('시계 칸의 하루 공고', () => {
       ])
     });
     expect(notice?.bids).toEqual([
-      { businessId: '1', rate: '90.0311', amount: '5000000.00' },
-      { businessId: '2', rate: '90.0525', amount: '5000000.00' }
+      { businessId: '1', rate: '90.0311', amount: '5000000.00', result: null },
+      { businessId: '2', rate: '90.0525', amount: '5000000.00', result: null }
     ]);
   });
 
@@ -144,6 +144,26 @@ describe('시계 칸의 하루 공고', () => {
     ]);
   });
 
+  test('등수는 하한 위인 사업장의 것만 쓰고, 결과는 넣은 값을 다시 읽어도 사업장마다 남는다', () => {
+    const at = { auctionId: '1', openedAt: kst(10) };
+    const [notice] = read({
+      rows: [
+        openedRow({
+          ...at,
+          businessId: '1',
+          state: { result: 'below-floor', rank: { rank: 1, of: 40 } }
+        }),
+        openedRow({ ...at, businessId: '2', state: { rank: { rank: 7, of: 40 } } })
+      ].map((row) => closingRow(row)),
+      entered: entered('1', [{ businessId: '2', ...value('90.0525') }])
+    });
+    expect(notice?.result).toEqual({ result: 'above-floor', rank: 7 });
+    expect(notice?.bids.map(({ businessId, result }) => [businessId, result])).toEqual([
+      ['1', { result: 'below-floor', rank: null }],
+      ['2', { result: 'above-floor', rank: 7 }]
+    ]);
+  });
+
   test('넣은 공고는 몇 곳이 넣었는지, 값이 없는 공고는 그 까닭을 말하고, 값이 있으면 말이 없다', () => {
     const listed = ['1', '2', '3', '4'].map((id) => openAuction(id, kst(14)));
     const notices = read({
@@ -165,7 +185,7 @@ describe('시계 칸의 하루 공고', () => {
   });
 });
 
-describe('어제까지 마감해 오늘 개찰하는 공고', () => {
+describe('오늘 마감하지 않았는데 오늘 개찰하는 공고', () => {
   test('오늘 마감한 공고를 빼고 개찰이 이른 차례로 준다', () => {
     const rows = [
       waitingRow({ auctionId: '3', businessId: '1', openedAt: kst(15) }),
@@ -175,7 +195,7 @@ describe('어제까지 마감해 오늘 개찰하는 공고', () => {
     ];
     const closing = [closingRow(waitingRow({ auctionId: '9', businessId: '1', openedAt: kst(9) }))];
     expect(
-      carriedNotices(rows, closing, NOW).map(({ auctionId, result }) => [
+      otherOpenings(rows, closing, NOW).map(({ auctionId, result }) => [
         auctionId,
         result?.result ?? null
       ])

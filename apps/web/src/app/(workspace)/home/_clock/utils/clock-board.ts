@@ -31,12 +31,12 @@ export interface ClockBoard {
   /** 이 판의 수를 센 사업장이다. */
   readonly businessIds: readonly string[];
   readonly today: string;
-  /** 시각 줄과 목록이 보이는 날이다. 오늘 남은 마감이 없으면 다음 마감일이다. */
+  /** 시각 줄과 목록이 보이는 날이다. 오늘 마감이 없으면 다음 마감일이다. */
   readonly day: string;
   readonly slots: readonly HourSlot[];
   readonly notices: readonly DayNotice[];
-  /** 어제까지 마감해 오늘 개찰하는 내 공고다. 다음 마감일을 보일 때는 비어 있다. */
-  readonly carried: readonly LineNotice[];
+  /** 시각 줄에 없는, 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. */
+  readonly others: readonly LineNotice[];
   readonly next: NextStop | null;
   readonly total: DayTotal;
   /** 오늘 개찰한 내 공고 수다. */
@@ -71,11 +71,13 @@ export function clockBoard({
   picked,
   now,
   unread,
-  today: { count, openings, carried, phase },
+  today: { count, openings, others, isIdle, ...counted },
   nextDay
 }: ClockBoardInput): ClockBoard {
   const { today } = home;
-  const shown = (phase === 'off' ? nextDay?.count : null) ?? count;
+  const instead = isIdle ? (nextDay?.count ?? null) : null;
+  const shown = instead ?? count;
+  const phase = instead === null ? counted.phase : 'off';
   const slots = hourSlots(shown);
   const following =
     nextDay === null ? null : firstClosingOf(nextDay.summary.day, nextDay.summary.closingHours);
@@ -88,11 +90,11 @@ export function clockBoard({
     day: shown.day,
     slots,
     notices: shown.notices,
-    carried: shown === count ? carried : [],
+    others,
     next: nextStopOf(count, openings) ?? following,
     total: dayTotal({ ...shown, phase, today, unread, openings }),
     opened: openings.results.length,
-    // 어제 마감한 공고의 결과만 있는 날은 오늘의 시각이 하나도 없다.
+    // 다음 마감일도 없고 어제 마감한 공고의 결과만 있는 날은 시각이 하나도 없다.
     message:
       phase === 'off' || slots.length === 0
         ? OFF_MESSAGE

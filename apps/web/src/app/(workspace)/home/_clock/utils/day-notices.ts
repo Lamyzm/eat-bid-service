@@ -27,13 +27,15 @@ export type ValueState = Extract<
 
 export interface DayResult {
   readonly result: NoticeResult;
-  /** 넣은 사업장 가운데 가장 앞선 개찰 순위다. 모르면 null이다. */
+  /** 하한 위인 사업장의 등수다. 사업장이 여럿이면 가장 앞선 것이다. 모르거나 하한 위가 아니면 null이다. */
   readonly rank: number | null;
 }
 
 export interface DayBid extends NoticeBid {
   /** 넣은 금액이다. 모르면 null이다. */
   readonly amount: string | null;
+  /** 이 사업장의 결과다. 개찰하지 않았으면 null이다. */
+  readonly result: DayResult | null;
 }
 
 /** 목록 한 줄에 드는 공고다. */
@@ -89,17 +91,32 @@ function listedNotice(
   ];
 }
 
-function bestRank(rows: readonly MyHomeRowWire[], auctionId: string): number | null {
-  const ranks = rows.flatMap((row) =>
-    row.auctionId === auctionId && row.state.kind === 'opened' && row.state.rank !== null
-      ? [row.state.rank.rank]
-      : []
+/** 원천은 하한미달 줄에도 순위를 적는다. 하한 위인 사업장의 순위만 등수로 쓴다. 공고 상세(`rankedPlace`)와 같은 규칙이다. */
+function resultsOf(
+  rows: readonly MyHomeRowWire[],
+  auctionId: string
+): ReadonlyMap<string, DayResult> {
+  return new Map(
+    rows.flatMap(({ state, ...row }) =>
+      row.auctionId === auctionId && state.kind === 'opened'
+        ? [
+            [
+              row.businessId,
+              {
+                result: state.result,
+                rank: state.result === 'above-floor' ? (state.rank?.rank ?? null) : null
+              }
+            ] as const
+          ]
+        : []
+    )
   );
-  return ranks.length === 0 ? null : Math.min(...ranks);
 }
 
-const withoutAmount = (bids: readonly NoticeBid[]): readonly DayBid[] =>
-  bids.map(({ businessId, rate }) => ({ businessId, rate, amount: null }));
+function bestRank(results: ReadonlyMap<string, DayResult>): number | null {
+  const ranks = [...results.values()].flatMap(({ rank }) => (rank === null ? [] : [rank]));
+  return ranks.length === 0 ? null : Math.min(...ranks);
+}
 
 /** 내가 넣고 마감한 공고다. 개찰 시각이 지났는데 명단이 없으면 명단을 기다리는 공고다. */
 function myNotices(
@@ -117,7 +134,8 @@ function myNotices(
       ReturnType<typeof waitingNoticesOfHome>[number],
       'auctionId' | 'openedAt' | 'organization' | 'subject' | 'bids'
     >,
-    result: DayResult | null
+    result: DayResult | null,
+    results: ReadonlyMap<string, DayResult> = new Map()
   ) => ({
     auctionId,
     organization,
@@ -126,13 +144,19 @@ function myNotices(
     baseAmount: null,
     isOpen: false,
     result,
-    bids: withoutAmount(bids),
+    bids: bids.map(({ businessId, rate }) => ({
+      businessId,
+      rate,
+      amount: null,
+      result: results.get(businessId) ?? null
+    })),
     valueState: null
   });
   return [
-    ...openedNoticesOfHome(rows).map((notice) =>
-      mine(notice, { result: notice.result, rank: bestRank(rows, notice.auctionId) })
-    ),
+    ...openedNoticesOfHome(rows).map((notice) => {
+      const results = resultsOf(rows, notice.auctionId);
+      return mine(notice, { result: notice.result, rank: bestRank(results) }, results);
+    }),
     ...waitingNoticesOfHome(rows).map((notice) =>
       mine(
         notice,
@@ -149,16 +173,20 @@ function bidsOfEntered({ businessIds, amounts }: EnteredAuction): readonly DayBi
     amounts?.map(({ businessId, rate, amount }) => ({
       businessId,
       rate: rate?.value ?? null,
-      amount: amount.amount
-    })) ?? businessIds.map((businessId) => ({ businessId, rate: null, amount: null }))
+      amount: amount.amount,
+      result: null
+    })) ?? businessIds.map((businessId) => ({ businessId, rate: null, amount: null, result: null }))
   );
 }
 
 /** 같은 사업장의 값은 하나다. 금액까지 아는 넣은 공고 조회의 값을 앞세우고, 그 조회가 값을 모르면 홈 줄의 값을 남긴다. */
 function mergeBids(known: readonly DayBid[], entered: readonly DayBid[]): readonly DayBid[] {
   const bids = new Map(known.map((bid) => [bid.businessId, bid]));
-  for (const bid of entered)
-    if (bid.rate !== null || !bids.has(bid.businessId)) bids.set(bid.businessId, bid);
+  for (const bid of entered) {
+    const before = bids.get(bid.businessId);
+    if (before === undefined) bids.set(bid.businessId, bid);
+    else if (bid.rate !== null) bids.set(bid.businessId, { ...bid, result: before.result });
+  }
   return [...bids.values()];
 }
 
@@ -218,8 +246,10 @@ export function dayNotices({
   );
 }
 
-/** 어제까지 마감해 오늘 개찰하는 내 공고다. 개찰이 이른 것부터다. 마감 시각으로 묶는 시각 줄에는 설 자리가 없다. */
-export function carriedNotices(
+/**
+ * 오늘 마감하지 않았는데 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. 개찰이 이른 것부터다. 마감 시각으로 묶는 시각 줄에는 설 자리가 없다.
+ */
+export function otherOpenings(
   opening: readonly MyHomeRowWire[],
   closingToday: readonly MyHomeClosingRowWire[],
   now: number

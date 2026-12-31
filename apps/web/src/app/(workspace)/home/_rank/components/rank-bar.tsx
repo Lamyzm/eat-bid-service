@@ -40,7 +40,7 @@ function RankBar({
     <li data-tile-tone={mine ? 'sky' : undefined} className='text-tile-ink'>
       <span
         className={cn(
-          'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 text-table font-bold tabular-nums',
+          'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 text-table max-xl:gap-1 max-xl:px-2 font-bold tabular-nums',
           mine ? 'bg-tile-ground' : 'bg-tile-track'
         )}
       >
@@ -48,7 +48,7 @@ function RankBar({
           share={share}
           className={cn('-z-1 rounded-row', mine ? 'bg-tile-track' : 'bg-tile-mark')}
         />
-        <span className='truncate'>
+        <span className='truncate' title={name}>
           {rank}위 {name}
           {mine ? <span className='sr-only'> 내 사업장</span> : null}
         </span>

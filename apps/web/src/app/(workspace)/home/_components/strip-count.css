@@ -32,9 +32,8 @@
       font-size: clamp(2rem, 24cqh, 3.5rem);
     }
   }
-  /* 오른쪽 위의 `+`를 비킨다. 폭은 `명단 나오기 전 25건`이 드는 만큼이라 건수가 바뀌거나 결과 줄로 바뀌어도 옆의 시각 줄이 밀리지 않는다. */
+  /* 오른쪽 위의 `+`를 비킨다. */
   [data-slot='strip-count'] {
-    min-width: 12.25rem;
     padding-right: 2.5rem;
     [data-slot='strip-number'] {
       font-size: clamp(2.125rem, 25cqh, 3.75rem);

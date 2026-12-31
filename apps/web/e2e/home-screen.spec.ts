@@ -113,19 +113,17 @@ test.describe('화면 숫자', () => {
     expect(await tileBoxes(page)).toEqual(boxes);
   });
 
-  test('시계를 펼치면 어제까지 마감해 오늘 개찰하는 공고도 목록 끝에 있어, 오늘 개찰한 공고를 모두 찾을 수 있다', async ({
+  test('시계를 펼치면 오늘 마감하지 않은 오늘 개찰 공고도 목록 끝에 있어, 오늘 개찰한 공고를 모두 찾을 수 있다', async ({
     page
   }) => {
-    const { carried } = recountDay(10);
-    expect(carried).toBeGreaterThan(0);
+    const { others } = recountDay(10);
+    expect(others).toBeGreaterThan(0);
     await openHome(page);
     await pressTile(page, 'clock');
     const last = frame(page, 'clock').getByRole('region').last();
-    await expect(last).toHaveAccessibleName('어제까지 마감한 공고');
-    await expect(last.getByRole('heading')).toContainText(
-      `어제까지 마감한 공고 ${items(carried)}오늘 개찰`
-    );
-    await expect(last.getByRole('link')).toHaveCount(carried);
+    await expect(last).toHaveAccessibleName('오늘 개찰하는 다른 공고');
+    await expect(last.getByRole('heading')).toHaveText(`오늘 개찰하는 다른 공고 ${items(others)}`);
+    await expect(last.getByRole('link')).toHaveCount(others);
   });
 
   for (const account of ['10', '3', '1'])
@@ -199,6 +197,33 @@ test.describe('화면 숫자', () => {
     await expect(wins).toHaveText([items(year.mine), items(year.won)]);
   });
 
+  test('접힌 막대에서 달을 누르면 마우스가 머문 채로도 펼친 두 숫자가 누른 달의 것이다', async ({
+    page
+  }) => {
+    const auctions = sourceOf(10);
+    const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+    // 칸이 펼쳐지면 멈춘 마우스 밑에 다른 달의 막대가 온다.
+    for (const month of ['04', '07', '10']) {
+      await openHome(page);
+      const { mine, won } = recountMethod(
+        auctions.filter(({ day }) => day.startsWith(`2026-${month}`)),
+        'selected'
+      );
+      const bar = frame(page, 'missed')
+        .getByRole('listitem')
+        .filter({ hasText: `${Number(month)}월 내 낙찰 ${items(mine)}` });
+      await bar.hover({ force: true });
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect(page).toHaveURL(new RegExp(`m=2026-${month}`));
+      await settled(page);
+      await expect(side.locator('[data-slot="tile-facts"] dd')).toHaveText([
+        items(mine),
+        items(won)
+      ]);
+    }
+  });
+
   test('eatbid 값이었다면 낙찰 표를 자판으로 끝까지 불러오면 초점이 새로 나온 첫 줄로 간다', async ({
     page
   }) => {
@@ -234,6 +259,22 @@ test.describe('화면 숫자', () => {
       exactly(items(recountWinners(auctions)[0]!.count))
     );
   });
+});
+
+test('사업장을 골라 오른쪽의 줄이 짧아져도 접힌 시계의 시각 줄은 자리와 폭이 그대로다', async ({
+  page
+}) => {
+  const placed = async () => {
+    const { x, width } = (await hourLine(page).boundingBox())!;
+    return [x, width];
+  };
+  for (const viewport of [LAPTOP, { width: 2560, height: 1305 }]) {
+    await page.setViewportSize(viewport);
+    await openHome(page);
+    const before = await placed();
+    await openHome(page, { search: '?biz=304' });
+    expect(await placed()).toEqual(before);
+  }
 });
 
 test.describe('여닫기', () => {

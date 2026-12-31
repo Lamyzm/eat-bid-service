@@ -1,6 +1,6 @@
 /**
  * @module 책임: 펼친 시계의 자료 판에 하루의 공고를 시각마다 묶어 그린다. 고른 시각이 맨 위에 서고 그 뒤 시각, 앞 시각이 이어진다. 고른 시각의 제목은 자료 판의
- * 머리가 말하므로 여기서는 쓰지 않는다. 어제까지 마감해 오늘 개찰하는 공고는 시각이 없어 맨 끝에 선다.
+ * 머리가 말하므로 여기서는 쓰지 않는다. 오늘 마감하지 않았는데 오늘 개찰하는 공고는 설 시각이 없어 맨 끝에 모은다.
  */
 import type { ReactNode } from 'react';
 
@@ -18,7 +18,7 @@ import { slotNote } from '../utils/slot-note';
 import { MoreNotices } from './more-notices';
 import { NoticeLine } from './notice-line';
 
-const CARRIED = '어제까지 마감한 공고';
+const OTHERS = '오늘 개찰하는 다른 공고';
 
 export function HourSections({
   board,
@@ -59,13 +59,9 @@ export function HourSections({
           <MoreNotices slot={slot} day={board.day} picked={board.picked} />
         </Section>
       ))}
-      {board.carried.length === 0 ? null : (
-        <Section
-          name={CARRIED}
-          title={`${CARRIED} ${formatCount(board.carried.length)}`}
-          note='오늘 개찰'
-        >
-          {board.carried.map(lineOf)}
+      {board.others.length === 0 ? null : (
+        <Section name={OTHERS} title={`${OTHERS} ${formatCount(board.others.length)}`} note={null}>
+          {board.others.map(lineOf)}
         </Section>
       )}
     </div>

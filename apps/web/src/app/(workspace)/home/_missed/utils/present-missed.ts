@@ -44,7 +44,10 @@ export function pairText({ label, counted }: MonthPair): string {
     : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, eatbid 값 ${formatCount(counted.replay.count)}`;
 }
 
-/** 달을 짚는 것은 마우스뿐이다. 손가락은 누른 일만 남기고, 손을 뗀 뒤에 짚은 달이 남지 않게 한다. 견준 공고가 없는 달은 짚은 것이 아니다. */
+/**
+ * 달을 짚는 것은 움직이는 마우스뿐이다. 손가락은 누른 일만 남기고, 손을 뗀 뒤에 짚은 달이 남지 않게 한다. `onPointerMove`에 건다. 칸이 펼쳐지며 멈춘 마우스 밑으로 들어온
+ * 달에도 `pointerenter`는 일어나, 방금 누른 달 대신 그 달의 숫자가 보인다. 견준 공고가 없는 달은 짚어도 고르지 않은 것과 같다.
+ */
 export function pointByMouse(
   { month, counted }: MonthPair,
   onPoint: (month: string | null) => void

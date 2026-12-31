@@ -1,5 +1,6 @@
 /**
- * @module 책임: 펼친 시계에서 시각을 고르는 큰 다이얼이다. 구슬마다 단추라 누르거나 Tab으로 고르고, 그림 어디서든 끌면 바늘이 가까운 시각을 따라온다.
+ * @module 책임: 펼친 시계에서 시각을 고르는 큰 다이얼이다. 구슬마다 단추라 누르거나 Tab으로 고르고, 그림 어디서든 끌면 바늘이 가까운 시각을 따라온다. 휴대폰에서 위아래로
+ * 밀면 칸이 스크롤된다.
  */
 'use client';
 
@@ -30,7 +31,7 @@ export function HourDial({
     <div
       role='group'
       aria-label='마감 시각'
-      className='flex min-h-0 w-full flex-1 cursor-grab touch-none select-none active:cursor-grabbing'
+      className='flex min-h-0 w-full flex-1 cursor-grab touch-none select-none active:cursor-grabbing max-lg:touch-pan-y'
       {...handlers}
     >
       <DialFace

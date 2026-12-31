@@ -20,11 +20,7 @@
   /* 자릿수가 늘면 건수를 줄여 지도를 덮지 않게 하고, 못 읽은 건수(`–`)에도 세 자리만큼 자리를 둔다. */
   [data-tile='national'] [data-slot='tile-beside'] [data-slot='tile-facts'] dd {
     min-width: 2.05em;
-    font-size: clamp(
-      1.75rem,
-      min(20cqh, calc(50cqw / max(var(--count-digits), 6) / 0.62)),
-      3.25rem
-    );
+    font-size: clamp(1.5rem, min(20cqh, calc(50cqw / max(var(--count-digits), 6) / 0.62)), 3.25rem);
   }
   /* 구르는 숫자는 위아래 여백만큼 글자보다 높다. 줄 높이가 그 여백을 품어야 건수가 `–`로 바뀌거나 돌아올 때 아래 글이 움직이지 않는다. */
   [data-slot='national-counts'] dd {

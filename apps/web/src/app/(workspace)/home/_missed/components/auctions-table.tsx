@@ -46,11 +46,11 @@ function AuctionRow({
   return (
     <TableRow
       data-picked={picked}
-      className='relative data-[picked=true]:[&>*]:bg-brand-weak data-[picked=true]:[&>*:first-child]:rounded-l-row data-[picked=true]:[&>*:last-child]:rounded-r-row'
+      className='relative data-[picked=true]:[&>*]:bg-brand-weak data-[picked=true]:[&>*:first-child]:rounded-l-row data-[picked=true]:[&>*:last-child]:rounded-r-row @max-md/table:data-[picked=true]:[&>*:nth-last-child(2)]:rounded-r-row'
     >
       <TableHead scope='row' className={cn(CELL, 'text-left')}>
-        {/* 날짜는 이름 옆에 서고, 이름이 길면 아래로 내려간다. */}
-        <span className='flex flex-wrap items-baseline gap-x-2 leading-tight @max-md/table:flex-col @max-md/table:flex-nowrap'>
+        {/* 날짜는 이름 옆에 서고, 한 줄에 다 못 들 만큼 긴 이름만 아래로 내려보낸다. 표가 좁으면 그런 이름이 절반이라 모든 줄이 아래에 둔다. */}
+        <span className='flex flex-wrap items-baseline gap-x-2 leading-tight @max-lg/table:flex-col @max-lg/table:flex-nowrap'>
           <Button
             variant='ghost'
             interaction='quiet'
@@ -118,8 +118,7 @@ export function AuctionsTable({
   readonly rest: number;
   readonly more: ComparedAuctions['more'];
 }) {
-  const { businesses, nameOf } = useHomeBusinesses();
-  const isMany = businesses.length > 1;
+  const { nameOf, isMany } = useHomeBusinesses();
   const rows = useRef<HTMLTableSectionElement>(null);
   const drawn = useDeferredValue(auctions, auctions.slice(0, FIRST_ROWS));
   const asked = useRef<number | null>(null);

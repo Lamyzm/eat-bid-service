@@ -119,13 +119,29 @@ describe('시계 칸의 판', () => {
     });
   });
 
-  test('어제 마감한 공고의 결과만 있는 날은 오늘 결과로 세고, 시각 줄에는 남은 마감이 없다고 한다', () => {
+  test('오늘 마감은 없고 오늘 개찰만 있는 날은 다음 마감일을 보이고, 개찰하는 공고는 목록에 따로 둔다', () => {
+    const day = summary(TOMORROW, { 10: 1 });
+    const listed = [openAuction('5', kst(11, 0, TOMORROW))];
+    const next = { summary: day, count: countDay(homeResponse(), day, whole(listed), NOW) };
+    for (const row of [
+      openedRow({ auctionId: '7', openedAt: kst(10) }),
+      waitingRow({ auctionId: '7', openedAt: kst(15) })
+    ]) {
+      const shown = board({ rows: [row], closing: [], next });
+      expect(shown).toMatchObject({ day: TOMORROW, message: '오늘 남은 마감이 없어요' });
+      expect(shown.slots.map(({ hour, count }) => [hour, count])).toEqual([[10, 1]]);
+      expect(shown.total).toMatchObject({ title: '내일 넣을 공고', count: 1 });
+      expect(shown.others.map(({ auctionId }) => auctionId)).toEqual(['7']);
+    }
+  });
+
+  test('다음 마감일도 없으면 어제 마감한 공고의 결과를 오늘 결과로 센다', () => {
     const shown = board({ rows: [openedRow({ openedAt: kst(10) })], closing: [] });
     expect(shown).toMatchObject({ phase: 'late', slots: [], message: '오늘 남은 마감이 없어요' });
     expect(shown.total).toMatchObject({ title: '오늘 결과', count: 1 });
   });
 
-  test('오늘 개찰한 공고 수는 지난 시각의 공고와 어제까지 마감한 공고를 더한 것이다', () => {
+  test('오늘 개찰한 공고 수는 지난 시각의 공고와 오늘 개찰하는 다른 공고를 더한 것이다', () => {
     const today = openedRow({ auctionId: '8', openedAt: kst(10) });
     const shown = board({
       listed: [openAuction('1', kst(14))],
@@ -139,15 +155,8 @@ describe('시계 칸의 판', () => {
     const past = shown.slots
       .filter(({ state }) => state === 'past')
       .flatMap((slot) => slot.notices);
-    expect(shown.carried.map(({ auctionId }) => auctionId)).toEqual(['7', '6']);
-    expect(past.length + shown.carried.length).toBe(shown.opened);
-  });
-
-  test('다음 마감일을 보일 때는 어제까지 마감한 공고를 섞지 않는다', () => {
-    const day = summary(TOMORROW, { 10: 1 });
-    const listed = [openAuction('5', kst(11, 0, TOMORROW))];
-    const next = { summary: day, count: countDay(homeResponse(), day, whole(listed), NOW) };
-    expect(board({ next }).carried).toEqual([]);
+    expect(shown.others.map(({ auctionId }) => auctionId)).toEqual(['7', '6']);
+    expect(past.length + shown.others.length).toBe(shown.opened);
   });
 
   test('앞으로 마감하는 공고가 하나도 없으면 다음 마감을 지어내지 않는다', () => {

@@ -12,10 +12,11 @@
     container: hour-line / size;
     letter-spacing: -0.02em;
     > * {
+      --hour-step: calc((100cqw - 2 * var(--hour-inset)) / var(--hour-steps));
       --hour-unit: clamp(1rem, calc(100cqh / 9.375), 1.45rem);
       --hour-radius: min(
         calc((13 + 1.9 * var(--hour-count, 0)) / 16 * var(--hour-unit)),
-        calc((100cqw - 2 * var(--hour-inset)) / var(--hour-steps) * 0.42),
+        calc(var(--hour-step) * 0.42),
         calc(var(--hour-inset) + 1rem),
         30cqh
       );
@@ -25,10 +26,7 @@
       @variant lg {
         --hour-hit: max(calc(2 * var(--hour-radius)), 2.375rem);
       }
-      --hour-hit-wide: min(
-        var(--hour-hit),
-        calc((100cqw - 2 * var(--hour-inset)) / var(--hour-steps) * var(--hour-gap, 1))
-      );
+      --hour-hit-wide: min(var(--hour-hit), calc(var(--hour-step) * var(--hour-gap, 1)));
     }
   }
   [data-slot='hour-track'] {
@@ -62,11 +60,17 @@
       font-weight: 500;
     }
   }
+  /* 한 시간의 폭이 `--note-room`(em, `hour-line.ts`)보다 좁으면 글자 크기가 0이 되어 옆 한마디에 자리를 내준다. CSS는 두 길이를 견줘 감출 수 없어, 차이를 크게 곱해 0과
+     제 크기 가운데 하나로 만든다. */
   [data-slot='hour-note'] {
     top: calc(var(--hour-middle) + var(--hour-radius) + 0.5rem);
     translate: -50% 0;
     color: var(--tile-sub);
-    font-size: 0.8125rem;
+    font-size: clamp(
+      0rem,
+      calc((var(--hour-step) - var(--note-room, 0) * 0.8125rem) * 999),
+      0.8125rem
+    );
     line-height: 1.2;
     font-weight: 600;
     &[data-won] {

@@ -47,6 +47,10 @@
       line-height: calc(var(--strip-left) * 1.1);
     }
   }
+  /* `명단 나오기 전 25건`이 드는 폭이다. 건수가 바뀌거나 결과 줄로 바뀌어도 옆의 시각 줄이 밀리지 않는다. */
+  [data-slot='day-strip'] > [data-slot='strip-count'] {
+    min-width: 12.25rem;
+  }
   [data-slot='strip-sub'] {
     margin-top: 0.25rem;
     color: var(--tile-sub);

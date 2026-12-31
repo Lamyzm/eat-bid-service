@@ -10,9 +10,9 @@ import { homeBeat } from '@/shared/lib/time-policy';
 import type { BuiltRead } from '@/app/(workspace)/home/_utils/intake-mark';
 import { dayPhase, type DayCount, type DayPhase } from './day-board';
 import {
-  carriedNotices,
   dayNotices,
   hourOf,
+  otherOpenings,
   type DayNoticesInput,
   type LineNotice
 } from './day-notices';
@@ -97,6 +97,12 @@ export function countDay(
     rows: day === today ? closingToday : [],
     countedHours: hourCounts?.flatMap((count, hour) => (count > 0 ? [hour] : [])) ?? []
   });
+  const closed88 = listed.filter(
+    ({ auctionAttemptId, closesAt }) =>
+      closesAt !== null &&
+      instantMilliseconds(closesAt) <= now &&
+      states?.get(auctionAttemptId) === 'floor-rate-excluded'
+  ).length;
   return {
     day,
     notices,
@@ -104,7 +110,8 @@ export function countDay(
       hourCounts?.reduce((sum, count) => sum + count, 0) ??
       notices.filter(({ isOpen }) => isOpen).length,
     hourCounts,
-    floor88Count: isComplete ? null : floor88Count
+    // 요약을 읽은 뒤 마감한 공고는 넣을 공고의 수에서 빠졌다. 아래 줄에서도 뺀다.
+    floor88Count: isComplete ? null : Math.max(0, floor88Count - closed88)
   };
 }
 
@@ -112,9 +119,11 @@ export function countDay(
 export interface TodayCount {
   readonly count: DayCount;
   readonly openings: DayOpenings;
-  /** 어제까지 마감해 오늘 개찰하는 내 공고다. */
-  readonly carried: readonly LineNotice[];
+  /** 오늘 마감하지 않았는데 오늘 개찰하는 내 공고다. */
+  readonly others: readonly LineNotice[];
   readonly phase: DayPhase;
+  /** 시각 줄에 세울 오늘의 마감이 없는가다. 없으면 다음 마감일의 시각과 공고를 보인다(PDR-0046 결정 1). */
+  readonly isIdle: boolean;
 }
 
 export function countToday(
@@ -126,10 +135,17 @@ export function countToday(
   const count = countDay(home, summary, listed, now);
   const rows = openingRowsOf(home);
   const openings = dayOpenings(rows, now);
-  // 오늘 마감한 내 공고를 모르면(#1546 전의 서버) 어느 공고가 어제 것인지 가를 수 없다.
-  const carried =
-    home.closingToday === undefined ? [] : carriedNotices(rows, home.closingToday, now);
-  return { count, openings, carried, phase: dayPhase(count, openings) };
+  const phase = dayPhase(count, openings);
+  // 오늘 마감한 내 공고를 모르면(#1546 전의 서버) 오늘 개찰하는 공고가 언제 마감했는지 가를 수 없다.
+  if (home.closingToday === undefined)
+    return { count, openings, others: [], phase, isIdle: phase === 'off' };
+  return {
+    count,
+    openings,
+    others: otherOpenings(rows, home.closingToday, now),
+    phase,
+    isIdle: phase === 'off' || (count.openCount === 0 && count.notices.length === 0)
+  };
 }
 
 /** 하루가 곧 끝나는가다. 남은 마감과 내 공고의 개찰이 모두 곧 지난다. */
@@ -152,12 +168,10 @@ export interface NextDayNeed {
   readonly isShown: boolean;
 }
 
-/** 오늘이 끝났거나 곧 끝나면 다음 마감일을 읽는다. 화면을 켜 둔 채 하루가 끝날 때 그제야 읽지 않게 한다. 아직 아니면 null이다. */
+/** 오늘 마감이 없거나 오늘이 곧 끝나면 다음 마감일을 읽는다. 화면을 켜 둔 채 하루가 끝날 때 그제야 읽지 않게 한다. 아직 아니면 null이다. */
 export function nextDayNeed(today: TodayCount, now: number): NextDayNeed | null {
+  if (today.isIdle) return { reads: 'notices', isShown: true };
   if (!isEnding(today, now)) return null;
   const { phase } = today;
-  return {
-    reads: phase === 'before' || phase === 'off' ? 'notices' : 'summary',
-    isShown: phase === 'late' || phase === 'off'
-  };
+  return { reads: phase === 'before' ? 'notices' : 'summary', isShown: phase === 'late' };
 }

@@ -1,5 +1,10 @@
-/** @module 책임: 가로 시각 줄의 자리를 정한다. 9시부터 17시까지이고, 그 밖의 시각에 마감하는 공고가 있으면 그만큼 넓힌다. */
+/**
+ * @module 책임: 가로 시각 줄의 자리를 정한다. 9시부터 17시까지이고, 그 밖의 시각에 마감하는 공고가 있으면 그만큼 넓힌다. 구슬 아래 한마디가 옆 한마디와 겹치지 않으려면
+ * 한 시간의 폭이 얼마여야 하는지도 센다.
+ */
 import { kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
+
+import type { HourSlot } from './day-board';
 
 export interface HourRange {
   readonly from: number;
@@ -19,6 +24,42 @@ export function hourShare(hour: number, { from, to }: HourRange): number {
 export function hourGap(hour: number, taken: readonly number[]): number {
   return Math.min(2, ...taken.flatMap((other) => (other === hour ? [] : [Math.abs(other - hour)])));
 }
+
+/** 웹 글꼴(Pretendard)로 쓴 한 줄의 폭을 em으로 어림한다. */
+function textWidth(text: string): number {
+  return [...text].reduce(
+    (width, letter) => width + (letter === ' ' ? 0.24 : /\d/.test(letter) ? 0.62 : 0.87),
+    0
+  );
+}
+
+/** 이웃한 두 한마디 사이에 둘 틈(em)이다. */
+const NOTE_GAP = 0.5;
+
+/**
+ * 이 시각의 한마디가 서려면 한 시간의 폭이 몇 em이어야 하는가다. 이웃한 한마디와 부딪칠 만큼 좁으면 `hour-line.css`가 이 한마디를 비운다. 둘 가운데 낙찰이, 같으면 늦은
+ * 시각이 남는다. 비켜 줄 이웃이 없으면 0이다. 비운 말도 구슬을 짚거나 칸을 펼치면 나온다.
+ */
+export function noteRoom({ hour, note }: NotedHour, slots: readonly NotedHour[]): number {
+  if (note === null) return 0;
+  const noted = slots.filter((slot) => slot.note !== null);
+  const before = noted.findLast((slot) => slot.hour < hour);
+  const after = noted.find((slot) => slot.hour > hour);
+  return Math.max(
+    0,
+    ...[before, after].flatMap((other) => {
+      if (other === undefined || other.note === null) return [];
+      const isWon = note.kind === 'won';
+      const isOtherWon = other.note.kind === 'won';
+      const yields = isWon === isOtherWon ? other.hour > hour : isOtherWon;
+      if (!yields) return [];
+      const width = (textWidth(note.text) + textWidth(other.note.text)) / 2 + NOTE_GAP;
+      return [width / Math.abs(other.hour - hour)];
+    })
+  );
+}
+
+type NotedHour = Pick<HourSlot, 'hour' | 'note'>;
 
 /** 줄에 이름이 서는 시각이다. */
 export function hoursIn({ from, to }: HourRange): readonly number[] {

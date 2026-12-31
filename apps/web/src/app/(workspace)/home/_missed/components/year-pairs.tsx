@@ -34,7 +34,7 @@ export function YearPairs({
             key={pair.month}
             data-slot='year-month'
             data-pointed={pair.month === pointed || undefined}
-            onPointerEnter={pointByMouse(pair, onPoint)}
+            onPointerMove={pointByMouse(pair, onPoint)}
           >
             <span className='sr-only'>{pairText(pair)}</span>
             {pair.counted === null ? (

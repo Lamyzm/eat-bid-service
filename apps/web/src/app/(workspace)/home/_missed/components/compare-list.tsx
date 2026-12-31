@@ -26,7 +26,7 @@ export function CompareList() {
 
 function CountedList({ wins }: { readonly wins: ReplayWins }) {
   const { group } = useCompareGroup();
-  const { businesses, nameOf } = useHomeBusinesses();
+  const { nameOf, isMany } = useHomeBusinesses();
   const listed = useComparedAuctions(wins, group);
   switch (listed.kind) {
     case 'pending':
@@ -47,7 +47,7 @@ function CountedList({ wins }: { readonly wins: ReplayWins }) {
         );
       return (
         <Refreshing active={listed.refreshing}>
-          <CompareLines auctions={rows} nameOf={businesses.length > 1 ? nameOf : null} />
+          <CompareLines auctions={rows} nameOf={isMany ? nameOf : null} />
         </Refreshing>
       );
     }

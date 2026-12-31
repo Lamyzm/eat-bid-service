@@ -40,8 +40,8 @@ export interface DayCount {
 }
 
 /**
- * 낙찰이 있으면 그 수부터 말한다. 시각 전체를 한마디로 말하는 것은 모든 공고가 그럴 때뿐이다. 개찰이나 명단을 기다리는 공고와 결과가 나온 공고가 섞였으면 나온 수를 말하고,
- * 낙찰 표시가 없는 공고가 있으면 `낙찰 없음`이라고 하지 않는다.
+ * 낙찰이 있으면 그 수부터 말한다. 시각 전체를 한마디로 말하는 것은 모든 공고가 그럴 때뿐이다. 섞였으면 더 나아간 쪽의 수를 말한다: 결과가 나온 공고, 명단을 기다리는
+ * 공고 차례다. `결과 나옴`은 칸 오른쪽의 줄과 같은 셈이라 낙찰 표시가 없는 공고도 센다. 모두 나왔는데 그런 공고가 있으면 `낙찰 없음`이라고 하지 않는다.
  */
 function noteOf(notices: readonly DayNotice[]): HourNote {
   const results = notices.map(({ result }) => result?.result ?? null);
@@ -49,16 +49,24 @@ function noteOf(notices: readonly DayNotice[]): HourNote {
     results.filter((result) => result === wanted).length;
   const won = countOf('won');
   if (won > 0) return { kind: 'won', text: `낙찰 ${formatCount(won)}` };
+  const waiting = countOf(null);
+  const pending = countOf('roster-pending');
+  const resulted = results.length - waiting - pending;
+  if (waiting + pending > 0) {
+    const kind = waiting > 0 ? 'waiting' : 'roster-pending';
+    if (resulted > 0) return { kind, text: `결과 나옴 ${formatCount(resulted)}` };
+    if (pending === 0) return { kind, text: '개찰 전' };
+    return { kind, text: partOf(RESULT_LABEL['roster-pending'], pending, results.length) };
+  }
   const unknown = countOf('unknown');
-  const left = countOf(null) + countOf('roster-pending');
-  const settled = results.length - left - unknown;
-  const some = settled > 0 ? `결과 나옴 ${formatCount(settled)}` : null;
-  if (results.includes(null)) return { kind: 'waiting', text: some ?? '개찰 전' };
-  if (left > 0) return { kind: 'roster-pending', text: some ?? RESULT_LABEL['roster-pending'] };
-  if (unknown === 0) return { kind: 'no-win', text: '낙찰 없음' };
-  const name = RESULT_LABEL.unknown;
-  return { kind: 'unknown', text: settled > 0 ? `${name} ${formatCount(unknown)}` : name };
+  return unknown === 0
+    ? { kind: 'no-win', text: '낙찰 없음' }
+    : { kind: 'unknown', text: partOf(RESULT_LABEL.unknown, unknown, results.length) };
 }
+
+/** 모두 그러면 이름만, 일부만 그러면 몇 건인지까지 말한다. */
+const partOf = (name: string, count: number, all: number) =>
+  count === all ? name : `${name} ${formatCount(count)}`;
 
 /** 공고가 있는 시각만 이른 차례로 준다. */
 export function hourSlots({

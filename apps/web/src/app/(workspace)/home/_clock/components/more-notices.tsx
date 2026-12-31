@@ -21,10 +21,12 @@ export function MoreNotices({
   return left <= 0 ? null : (
     <li>
       <Link
-        href={buildWorkRoute({ day, hour, businessIds: picked })}
+        href={buildWorkRoute({ closing: { day, hour }, businessIds: picked })}
         className='flex min-h-11 items-center gap-2 rounded-cta px-3 py-1 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid'
       >
-        <span className='flex-1 text-label font-semibold text-ink-2'>{formatCount(left)} 더</span>
+        <span className='flex-1 text-label font-semibold text-ink-2'>
+          {formatCount(left)} {notices.length === 0 ? '보기' : '더'}
+        </span>
         <Icons.chevronRight aria-hidden className='size-4 shrink-0 text-ink-3' />
       </Link>
     </li>

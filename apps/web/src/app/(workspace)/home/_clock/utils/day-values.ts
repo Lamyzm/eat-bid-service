@@ -4,10 +4,10 @@
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
-import { formatBidValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
 
 import type { LineNotice } from './day-notices';
-import { absentWord, noticeWord, type NoticeWord } from './notice-word';
+import { absentWord, noticeWord, resultWord, type NoticeWord } from './notice-word';
 
 export interface BusinessValue {
   readonly businessId: string;
@@ -16,6 +16,8 @@ export interface BusinessValue {
   readonly percent: string | null;
   /** 넣은 값과 다른 추천이다. 같거나 모르면 null이다. */
   readonly suggested: string | null;
+  /** 이 사업장의 결과(`15등`, `하한미달`)다. 결과가 나오지 않았으면 null이다. */
+  readonly result: string | null;
 }
 
 export type NoticeValues =
@@ -43,7 +45,7 @@ function suggestedValue(row: NoticeValueRowWire | null, businessId: string) {
 
 function businessValue(
   businessId: string,
-  { bids }: LineNotice,
+  { bids, result: opened }: LineNotice,
   row: NoticeValueRowWire | null
 ): BusinessValue | null {
   const bid = bids.find((candidate) => candidate.businessId === businessId);
@@ -51,9 +53,11 @@ function businessValue(
   if (bid === undefined)
     return suggested === null
       ? null
-      : { businessId, isEntered: false, percent: suggested.percent, suggested: null };
-  // 추천과 같은 칸에 나란히 서므로 끝자리를 같은 규칙으로 버린다. 반올림하면 추천대로 넣은 값이 0.001 다르게 보인다.
-  const percent = bid.rate === null ? null : formatBidValuePercent(bid.rate);
+      : { businessId, isEntered: false, percent: suggested.percent, suggested: null, result: null };
+  // 개찰 전에는 추천과 나란히 서므로 끝자리를 추천과 같이 버린다. 반올림하면 추천대로 넣은 값이 0.001 다르게 보인다. 개찰한 뒤에는 추천이 없고 다른 칸과 결과 화면의
+  // 같은 값과 견주므로 그곳처럼 반올림한다.
+  const format = opened === null ? formatBidValuePercent : formatValuePercent;
+  const percent = bid.rate === null ? null : format(bid.rate);
   // 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 금액을 알면 금액으로 견준다.
   const isSame =
     suggested === null || suggested.percent === percent || suggested.amount === bid.amount;
@@ -61,7 +65,11 @@ function businessValue(
     businessId,
     isEntered: true,
     percent,
-    suggested: isSame ? null : suggested.percent
+    suggested: isSame ? null : suggested.percent,
+    result:
+      bid.result === null || bid.result.result === 'roster-pending'
+        ? null
+        : resultWord(bid.result).text
   };
 }
 
@@ -83,12 +91,11 @@ export function noticeValues(
   suggestions: NoticeValueRowWire | null,
   businessIds: readonly string[]
 ): NoticeValues {
-  // 결과가 나온 공고의 추천은 공고를 열어 명단과 함께 본다. 여기서는 넣은 값과 결과만 말하고, 값을 모르면 결과만 남긴다.
-  const isOver = notice.result !== null;
-  const row = isOver ? null : suggestions;
+  // 결과가 나온 공고의 추천은 공고를 열어 명단과 함께 본다. 여기서는 넣은 값과 결과만 말한다.
+  const row = notice.result === null ? suggestions : null;
   const values = businessIds.flatMap((businessId) => {
     const value = businessValue(businessId, notice, row);
-    return value === null || (isOver && value.percent === null) ? [] : [value];
+    return value === null ? [] : [value];
   });
   const shown = new Set(values.map(({ businessId }) => businessId));
   const unopened =
