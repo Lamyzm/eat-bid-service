@@ -6,12 +6,13 @@ import os from 'node:os';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { blockedReason, inTime, sessionBrief } from './session-brief.mjs';
+import { blockedReason, inTime, readDisks, sessionBrief } from './session-brief.mjs';
 
 const pull = (number, overrides = {}) => ({
   number, isDraft: false, headRefName: `feat/${number}-a`, authorAssociation: 'OWNER', mergeStateStatus: 'CLEAN', reviewDecision: null, autoMergeRequest: null,
   commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] }, ...overrides
 });
+const GB = 1024 ** 3;
 const checks = (state) => ({ commits: { nodes: [{ commit: { statusCheckRollup: { state } } }] } });
 const card = (number, title = '제목', authorAssociation = 'OWNER') => ({ number, title, authorAssociation });
 const cards = (...issues) => ({ total: issues.length, issues });
@@ -59,12 +60,31 @@ describe('세션 시작 현황', () => {
     const long = cards(...many.map((number) => card(number, '아주 긴 제목 '.repeat(20))));
     const states = ['DIRTY', 'BEHIND', 'CLEAN', 'UNKNOWN', 'BLOCKED'];
     const text = sessionBrief({
+      disks: [{ name: 'C:', freeBytes: GB }], priorityLowered: false,
       branch: 'feat/1-a', board: { doing: long, review: long }, closedCards: { moved: many, reopened: many }, lock: 'x',
       pullRequests: { total: 200, pulls: many.map((number) => pull(number, { mergeStateStatus: states[number % 5], ...(number % 7 ? {} : checks('FAILURE')) })) },
       processes: many.map((number) => server(number, { checkout: `f:/repo/.claude/worktrees/${number}-tree`, action: number % 9 ? 'keep' : 'stop' }))
     });
     assert.ok(text.split('\n').length <= 15, text);
     assert.ok(text.length <= 1_500, String(text.length));
+    assert.match(text, /디스크 여유가 30GB 아래/u);
+  });
+
+  test('드라이브 여유가 30GB 아래일 때만 그 드라이브를 한 줄로 알린다', () => {
+    assert.equal(sessionBrief({ disks: [{ name: 'C:', freeBytes: 30 * GB }, { name: 'F:', freeBytes: 400 * GB }] }), '');
+    const lines = sessionBrief({ disks: [{ name: 'C:', freeBytes: 12.9 * GB }, { name: 'F:', freeBytes: 400 * GB }] }).split('\n');
+    assert.deepEqual(lines.slice(1), ['- 디스크 여유가 30GB 아래입니다: C: 12GB (빌드 결과물 목록: pnpm dev:reap)']);
+  });
+
+  test('같은 드라이브는 한 번만 읽고, 읽지 못한 드라이브는 뺀다', () => {
+    const statfs = (folder) => {
+      if (folder.endsWith('없음')) throw new Error('ENOENT');
+      return { bavail: 10, bsize: 1024 };
+    };
+    const here = process.cwd();
+    assert.equal(readDisks([here, here], { statfs }).length, 1);
+    assert.deepEqual(readDisks([`${here}/없음`], { statfs }), []);
+    assert.equal(readDisks([here])[0].freeBytes > 0, true);
   });
 
   test('저장소 밖 사람이 쓴 제목은 옮기지 않고, 우리 제목의 줄바꿈과 표시 문자는 걷는다', () => {

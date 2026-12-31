@@ -1,6 +1,7 @@
 /**
- * @module 책임: 끝난 세션이 이 컴퓨터에 남긴 프로세스와 컨테이너를 한 번에 찾아 보여 주거나 치우는 명령(`pnpm dev:reap`)이다(#1283).
- * 무엇을 끌지는 session-processes.mjs와 reap.mjs가 정하고, 여기서는 읽기·적용·기록의 순서만 맡는다.
+ * @module 책임: 끝난 세션이 이 컴퓨터에 남긴 프로세스·컨테이너와 오래된 빌드 결과물을 한 번에 찾아 보여 주거나 치우는 명령
+ * (`pnpm dev:reap`)이다(#1283, #1563). 무엇을 치울지는 session-processes.mjs·reap.mjs·build-outputs.mjs가 정하고, 여기서는
+ * 읽기·적용·기록의 순서만 맡는다.
  *
  * 기본은 목록만 보여 준다. 세션 시작·종료 hook만 `--apply`로 부른다. 무엇을 껐는지는 나중에 물을 수 있게 기록으로 남긴다.
  */
@@ -12,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { locateRepository } from "../agent-workflow/runtime.mjs";
+import { reclaimBuildOutputs } from "./build-outputs.mjs";
 import { runDetached } from "./detached.mjs";
 import { processExists, readProcessTable } from "./process-table.mjs";
 import { normalizePath, reapAbandonedDevContainers, reapAbandonedTestContainers, registeredWorktrees } from "./reap.mjs";
@@ -24,6 +26,8 @@ const run = promisify(execFile);
 const OWNER_EXIT_WAIT_MS = 60_000;
 /** 앱을 켜면 세션 여럿이 함께 시작한다. 이 안에 누가 이미 훑었으면 다시 훑지 않는다. */
 const SWEEP_INTERVAL_MS = 60_000;
+/** 빌드 결과물은 폴더를 모두 훑어야 해 hook에서는 하루에 한 번만 본다. */
+const BUILD_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const LOG_LINES = 200;
 
 /**
@@ -68,10 +72,11 @@ function record(lines) {
   writeFileSync(file, kept.join("\n"));
 }
 
-function sweptRecently() {
-  const file = stateFile("reap.last");
+/** `name`에 적은 지난번이 `interval` 안이면 true다. 아니면 지금을 적고 false를 낸다. */
+function ranWithin(name, interval) {
+  const file = stateFile(name);
   try {
-    if (Date.now() - statSync(file).mtimeMs < SWEEP_INTERVAL_MS) return true;
+    if (Date.now() - statSync(file).mtimeMs < interval) return true;
   } catch {
     // 처음 훑는다.
   }
@@ -123,21 +128,39 @@ export async function sweep({ apply, say }) {
   }
 }
 
+/** 오래된 빌드 결과물을 찾아 `apply`면 지운다. 실패해도 앞서 한 정리는 남는다. */
+async function sweepBuildOutputs({ apply, say }) {
+  try {
+    const main = path.dirname(locateRepository(repoRoot).commonDirectory);
+    await reclaimBuildOutputs({ main, worktrees: registeredWorktrees(repoRoot), apply, say });
+  } catch (error) {
+    say(`[reap] 빌드 결과물은 보지 못했습니다: ${error.message}`);
+  }
+}
+
 async function main(args) {
   const apply = args.includes("--apply");
   const unknown = args.filter((argument, index) => !["--", "--apply", "--from-hook", "--after-exit"].includes(argument) && args[index - 1] !== "--after-exit");
   if (unknown.length > 0) throw new Error("쓰는 법: pnpm dev:reap [--apply]  (기본은 목록만 보여 줍니다)");
-  if (!args.includes("--from-hook")) return sweep({ apply, say: (message) => process.stdout.write(`${message}\n`) });
+  if (!args.includes("--from-hook")) {
+    const say = (message) => process.stdout.write(`${message}\n`);
+    await sweep({ apply, say });
+    return sweepBuildOutputs({ apply, say });
+  }
 
   // hook이 띄운 작업자다. 화면이 없으므로 한 일만 기록한다.
   os.setPriority(os.constants.priority.PRIORITY_LOW);
   const endingPid = Number(args[args.indexOf("--after-exit") + 1]);
   if (args.includes("--after-exit")) {
     if (!Number.isInteger(endingPid) || !(await waitForExit(endingPid))) return undefined;
-  } else if (sweptRecently()) return undefined;
+  } else if (ranWithin("reap.last", SWEEP_INTERVAL_MS)) return undefined;
   const lines = [];
   await sweep({ apply, say: (message) => { if (!message.includes("남김:")) lines.push(message); } });
   if (lines.length > 0) record(lines);
+  // 끝까지 돌기 전에 작업자가 끊겨도 지운 것이 남게 한 줄씩 적는다.
+  if (!ranWithin("reap.builds.last", BUILD_SWEEP_INTERVAL_MS)) {
+    await sweepBuildOutputs({ apply, say: (message) => { if (!message.includes("남김:")) record([message]); } });
+  }
   return undefined;
 }
 
