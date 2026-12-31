@@ -103,11 +103,9 @@ test('마감 10분 전부터 초까지 보여 초마다 바뀌고, 초는 굴리
 test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리지 않고, 분은 한 칸만 밀려 바뀐다', async ({
   page
 }) => {
-  const clock = await openClock(page, nextClosingIn(10 * MINUTE + 3 * SECOND));
-  // `10분 00초`는 1초만 보인다. 프레임마다 봐야 놓치지 않는다.
-  await page.waitForFunction(() =>
-    document.querySelector('[data-tile="clock"]')?.textContent?.includes('분 00초')
-  );
+  const clock = await openClock(page, nextClosingIn(10 * MINUTE + 7 * SECOND));
+  // 분이 바뀌기 몇 초 전부터 본다. 1초만 보이는 `10분 00초`를 기다리면 느린 기계에서 놓친다.
+  await expect(clock).toContainText(/10분 0[0-5]초/);
   const seen = await looksDuring(
     page,
     {
@@ -116,7 +114,7 @@ test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리�
       '시각 줄': { selector: '[data-tile="clock"] [data-slot="hour-line"] > *', read: 'box' },
       분: { selector: `${MINUTE_STEP}::before`, read: 'transform' }
     },
-    async () => await expect(clock).toContainText('9분 57초')
+    async () => await expect(clock).toContainText('9분 57초', { timeout: 10 * SECOND })
   );
   expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '둘레 글': 1, '시각 줄': 1, 분: 0 });
   expect(seen.분).toBeGreaterThanOrEqual(MOVING);
