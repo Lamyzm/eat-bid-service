@@ -1,7 +1,7 @@
 /** @module 책임: 운영자 계정 자리 use case 결과를 공개 V1 응답으로 옮긴다(ADR 0152). */
 import type { OperatorAccountSeatsV1Response, OperatorSeatAccount, OperatorSeatsV1Response } from "@eatbid/contracts";
 
-import { bigintText, codeReferenceWire, instantText } from "../../../../../platform/http/wire";
+import { bigintText, codeReferenceWire, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
 import type { AccountSeatsView, SeatAccount, SeatsView } from "../../application/administer-account-seats";
 
 function toAccount(account: SeatAccount): OperatorSeatAccount {
@@ -48,6 +48,11 @@ export function toOperatorSeatsResponse(view: SeatsView): OperatorSeatsV1Respons
       item: seat.item,
       accounts: seat.accounts.map(toAccount),
     })),
+    auctionCounts: view.auctionCounts === null ? null : {
+      period: { fromKst: view.auctionCounts.fromKst, throughKst: view.auctionCounts.throughKst },
+      lineage: martBuildLineageWire(view.auctionCounts.lineage),
+      areas: view.auctionCounts.areas.map((area) => ({ areaCodeValueId: bigintText(area.areaCodeValueId), auctionCount: area.auctionCount })),
+    },
     asOf: instantText(view.asOf),
   };
 }

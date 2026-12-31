@@ -41,7 +41,7 @@ describe("운영자 계정 자리 공개 계약", () => {
 
   test("고를 자리 목록은 지역이 없는 시도 묶음과 계정이 없는 자리를 싣지 않는다", () => {
     const schema = operatorAccountSeatV1Operations.listOperatorSeats.successResponses[200].schema;
-    const empty = { areaGroups: [], occupied: [], asOf: at };
+    const empty = { areaGroups: [], occupied: [], auctionCounts: null, asOf: at };
     expect(schema.parse(empty)).toEqual(empty);
     expect(schema.safeParse({ ...empty, areaGroups: [{ sido: gimhae, areas: [] }] }).success).toBe(false);
     expect(schema.safeParse({ ...empty, occupied: [{ areaCodeValueId: "15653", item: "육류", accounts: [] }] }).success).toBe(false);

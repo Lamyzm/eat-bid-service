@@ -4,10 +4,13 @@
  */
 import { z } from "zod";
 
+import { kstDateTextSchema } from "../../../atoms/calendar";
+import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
+import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { operatorCustomerNameSchema } from "./customer.resource";
 
 /** 계정 하나가 들 수 있는 자리의 끝이다. 고를 수 있는 지역과 품목의 모든 짝이라 고르기를 막는 상한이 아니다. */
@@ -82,9 +85,24 @@ export const operatorOccupiedSeatSchema = z.strictObject({
   accounts: z.array(operatorSeatAccountSchema).min(1).max(maxSeatAccounts),
 }).meta({ id: "OperatorOccupiedSeat" });
 
+/**
+ * 자리 지역마다 최근 12달에 개찰한 공고 수다. 요청 때 세지 않고 참가제한지역 mart가 기간마다 미리 센 값에서 고른다. `areas`는 고를 수 있는 지역을 모두
+ * 싣고, 기간에 공고가 없던 지역은 0이다.
+ *
+ * 시군구 자리는 그 시군구가 적힌 공고의 수다. 도 `전체`로만 열린 공고는 어느 시군구에도 더하지 않는다. 시도 하나가 자리인 곳은 그 자리에 드는 코드
+ * 가운데 공고가 가장 많은 코드의 수다. 한 공고가 시도 `전체`와 구에 함께 열려 더하면 같은 공고를 여러 번 세기 때문이다. 그래서 실제보다 조금 적을 수
+ * 있고 많지는 않다.
+ */
+export const operatorSeatAuctionCountsSchema = z.strictObject({
+  period: z.strictObject({ fromKst: kstDateTextSchema, throughKst: kstDateTextSchema }),
+  lineage: martBuildLineageSchema,
+  areas: z.array(z.strictObject({ areaCodeValueId: positiveBigintTextSchema, auctionCount: nonNegativeCountSchema })).max(maxEligibilityAreaSelection),
+}).meta({ id: "OperatorSeatAuctionCounts" });
+
 export type OperatorSeatAccount = z.infer<typeof operatorSeatAccountSchema>;
 export type OperatorAccountSeat = z.infer<typeof operatorAccountSeatSchema>;
 export type OperatorAccountSeatChange = z.infer<typeof operatorAccountSeatChangeSchema>;
 export type AddOperatorAccountSeatsCommand = z.infer<typeof addOperatorAccountSeatsCommandSchema>;
 export type OperatorSeatAreaGroup = z.infer<typeof operatorSeatAreaGroupSchema>;
 export type OperatorOccupiedSeat = z.infer<typeof operatorOccupiedSeatSchema>;
+export type OperatorSeatAuctionCounts = z.infer<typeof operatorSeatAuctionCountsSchema>;

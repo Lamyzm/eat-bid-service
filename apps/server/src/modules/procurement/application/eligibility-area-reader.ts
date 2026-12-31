@@ -60,7 +60,17 @@ export interface RegionCoverageRecord {
   readonly snapshotLineage: MartBuildLineage | null;
 }
 
+/** 참가제한지역 코드마다 최근 12달에 개찰한 공고 수다. 기간에 공고가 하나도 없던 코드는 들어 있지 않다. */
+export interface EligibilityAreaYearCountsRecord {
+  readonly lineage: MartBuildLineage;
+  readonly fromKst: KstDate;
+  readonly throughKst: KstDate;
+  readonly areas: readonly { readonly code: string; readonly auctionCount: number }[];
+}
+
 export interface EligibilityAreaReader {
   listAreas(): Promise<EligibilityAreaCatalog>;
+  /** mart가 미리 센 값이라 회차를 다시 세지 않는다. 활성 build가 없으면 null이다. */
+  yearCounts(): Promise<EligibilityAreaYearCountsRecord | null>;
   previewCoverage(query: RegionCoverageQuery): Promise<RegionCoverageRecord>;
 }

@@ -12,7 +12,7 @@ import type { TransactionHandle, UnitOfWork } from "../../../../platform/databas
 import type { OperatorCustomerNameRecord } from "../../../account/application/operator-customer-reader";
 import type { OperatorTaskReader } from "../../../account/application/operator-task-reader";
 import type { CodeReferenceRecord } from "../../../procurement/application/auction-reader";
-import type { EligibilityAreaReader } from "../../../procurement/application/eligibility-area-reader";
+import type { EligibilityAreaReader, EligibilityAreaYearCountsRecord } from "../../../procurement/application/eligibility-area-reader";
 import type { PassTaskReader } from "../../application/pass-task-reader";
 import { kstDateOf } from "../../domain/account-pass-period";
 import type { AccountSeatChangeRecord, AccountSeatRecord, AccountSeatStore } from "./account-seat-store";
@@ -42,9 +42,16 @@ export interface OccupiedSeat {
   readonly accounts: readonly SeatAccount[];
 }
 
+/** 자리 지역마다 최근 12달 공고 수다. 고를 수 있는 지역을 모두 담고, 공고가 없던 지역은 0이다. */
+export interface SeatAuctionCounts extends Omit<EligibilityAreaYearCountsRecord, "areas"> {
+  readonly areas: readonly { readonly areaCodeValueId: bigint; readonly auctionCount: number }[];
+}
+
 export interface SeatsView {
   readonly areaGroups: readonly { readonly sido: CodeReferenceRecord; readonly areas: readonly CodeReferenceRecord[] }[];
   readonly occupied: readonly OccupiedSeat[];
+  /** mart의 활성 build가 없으면 null이다. */
+  readonly auctionCounts: SeatAuctionCounts | null;
   readonly asOf: Temporal.Instant;
 }
 
@@ -82,6 +89,19 @@ interface StoredSeats {
   readonly changes: readonly AccountSeatChangeRecord[];
 }
 
+/**
+ * 코드마다 센 수를 자리마다 하나로 줄인다. 자리 하나에 드는 코드들은 같은 공고에 함께 나오는 일이 많아 더하면 부풀고(광주 다섯 구는 다섯 배), 그래서 가장 많은
+ * 코드의 수를 쓴다.
+ */
+function seatAuctionCounts(areas: readonly CodeReferenceRecord[], counts: EligibilityAreaYearCountsRecord): SeatAuctionCounts {
+  const largest = new Map<string, number>();
+  for (const { code, auctionCount } of counts.areas) {
+    const seat = seatAreaCodeOf(code);
+    if (seat !== null) largest.set(seat, Math.max(largest.get(seat) ?? 0, auctionCount));
+  }
+  return { ...counts, areas: areas.map((area) => ({ areaCodeValueId: area.codeValueId, auctionCount: largest.get(area.code) ?? 0 })) };
+}
+
 const seatKey = (seat: Pick<AccountSeatRecord, "area" | "item">) => `${seat.area.codeValueId}:${seat.item}`;
 
 export class AdministerAccountSeats {
@@ -89,7 +109,7 @@ export class AdministerAccountSeats {
     private readonly snapshot: UnitOfWork,
     private readonly unitOfWork: UnitOfWork,
     private readonly store: AccountSeatStore,
-    private readonly areas: Pick<EligibilityAreaReader, "listAreas">,
+    private readonly areas: Pick<EligibilityAreaReader, "listAreas" | "yearCounts">,
     private readonly customers: Pick<OperatorTaskReader, "describeCustomers">,
     private readonly passes: Pick<PassTaskReader, "standing">,
     private readonly clock: Clock,
@@ -131,8 +151,9 @@ export class AdministerAccountSeats {
 
   list(): Effect.Effect<SeatsView, AccountSeatsUnavailable> {
     return this.attempt(async () => {
-      const [areaGroups, current] = await Promise.all([
+      const [areaGroups, yearCounts, current] = await Promise.all([
         this.areaGroups(),
+        this.areas.yearCounts(),
         this.snapshot.run((transaction) => this.store.current(transaction)),
       ]);
       const asOf = this.clock.now();
@@ -142,7 +163,12 @@ export class AdministerAccountSeats {
         const accounts = [...occupied.get(seatKey(seat))?.accounts ?? [], accountOf(seat)];
         occupied.set(seatKey(seat), { areaCodeValueId: seat.area.codeValueId, item: seat.item, accounts });
       }
-      return { areaGroups, occupied: [...occupied.values()], asOf };
+      return {
+        areaGroups,
+        occupied: [...occupied.values()],
+        auctionCounts: yearCounts === null ? null : seatAuctionCounts(areaGroups.flatMap((group) => group.areas), yearCounts),
+        asOf,
+      };
     });
   }
 

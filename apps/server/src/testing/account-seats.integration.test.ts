@@ -40,6 +40,21 @@ const seed = `
          (${GWANGJU}, 91, '05000'), (${JEONNAM_GWANGJU}, 91, '18000'), (${GWANGSAN}, 91, '18060'), (${MOKPO}, 91, '18577'),
          (${NOTICE_REGION}, 93, '15653'), (9201, 92, '가금류'), (9202, 92, '육류');`;
 
+/** 활성 build 하나가 코드마다 미리 센 줄이다. 끝난 build의 줄은 어느 응답에도 나오면 안 된다. */
+const yearCounts = `
+  insert into mart.build (build_id, mart_name, calc_version, code_commit, source_release_id, as_of, region_scheme, status, claim_token)
+  overriding system value
+  values (900, 'eligibility_round', 'v1', 'seed', '0f8fad5b-d9cb-469f-a165-70867728950e', '2026-12-30T15:00:00Z', 'eat:eligibility-area', 'building', '01900000-0000-7000-8000-000000000900'),
+         (901, 'eligibility_round', 'v1', 'seed', '7c9e6679-7425-40de-944b-e07fc1f90ae7', '2026-12-31T15:00:00Z', 'eat:eligibility-area', 'building', '01900000-0000-7000-8000-000000000901');
+  insert into mart.eligibility_area_period_summary
+    (build_id, eligibility_area_code_value_id, period, period_from_kst, period_through_kst, round_count, organization_count, awarded_round_count, bid_count, below_floor_bid_count)
+  values (900, ${GIMHAE}, '12m', '2025-12-31', '2026-12-30', 999, 1, 0, 0, 0),
+         (901, ${GIMHAE}, '12m', '2026-01-01', '2026-12-31', 12, 1, 0, 0, 0), (901, ${GIMHAE}, '6m', '2026-07-01', '2026-12-31', 5, 1, 0, 0, 0),
+         (901, ${GYEONGNAM}, '12m', '2026-01-01', '2026-12-31', 70, 1, 0, 0, 0), (901, ${BUSAN}, '12m', '2026-01-01', '2026-12-31', 40, 1, 0, 0, 0),
+         (901, ${GWANGJU}, '12m', '2026-01-01', '2026-12-31', 2, 1, 0, 0, 0), (901, ${GWANGSAN}, '12m', '2026-01-01', '2026-12-31', 30, 1, 0, 0, 0);
+  update mart.build set status = 'verified', computed_at = '2026-12-31T16:00:00Z', row_count = 5 where build_id = 901;
+  update mart.build set status = 'active', activated_at = '2026-12-31T16:01:00Z' where build_id = 901;`;
+
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
 
@@ -104,7 +119,15 @@ describe("계정 자리 PostgreSQL 저장", () => {
       expect(second.seats[0]?.otherAccounts).toMatchObject([{ workspaceId: one.workspaceId, active: true }]);
       expect((await run(seats.get(one.workspaceId))).seats[0]?.otherAccounts).toMatchObject([{ workspaceId: two.workspaceId, active: false }]);
 
+      // 미리 센 mart가 아직 없으면 0건이 아니라 없는 것이다. 활성 build가 생기면 그 build의 12달 줄만 읽는다.
+      expect((await run(seats.list())).auctionCounts).toBeNull();
+      await owner.unsafe(yearCounts);
       const all = await run(seats.list());
+      expect(all.auctionCounts).toMatchObject({ lineage: { buildId: 901n }, fromKst: "2026-01-01", throughKst: "2026-12-31" });
+      expect(all.auctionCounts?.areas).toEqual([
+        { areaCodeValueId: BUSAN, auctionCount: 40 }, { areaCodeValueId: GWANGJU, auctionCount: 30 },
+        { areaCodeValueId: GIMHAE, auctionCount: 12 }, { areaCodeValueId: CHANGWON, auctionCount: 0 }, { areaCodeValueId: MOKPO, auctionCount: 0 },
+      ]);
       expect(all.areaGroups.map((group) => [group.sido.code, group.areas.map((area) => area.code)])).toEqual([
         ["02000", ["02000"]], ["05000", ["05000"]], ["15000", ["15653", "15714"]], ["18000", ["18577"]],
       ]);

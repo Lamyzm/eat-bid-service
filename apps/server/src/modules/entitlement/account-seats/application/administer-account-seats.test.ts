@@ -7,8 +7,9 @@ import { Effect } from "effect";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
 import type { OperatorTaskCustomerRecord } from "../../../account/application/operator-task-reader";
-import type { EligibilityAreaCatalog } from "../../../procurement/application/eligibility-area-reader";
+import type { EligibilityAreaCatalog, EligibilityAreaYearCountsRecord } from "../../../procurement/application/eligibility-area-reader";
 import { OperatorAccountSeatController } from "../presentation/http/operator-account-seat.controller";
+import { kstDate } from "../../../procurement/domain/kst-day";
 import type { AccountSeatChangeRecord, AccountSeatRecord, AccountSeatStore } from "./account-seat-store";
 import { AdministerAccountSeats, SeatAreaNotSelectable } from "./administer-account-seats";
 
@@ -37,12 +38,23 @@ const catalog: EligibilityAreaCatalog = {
   unlabeledAreaCount: 0,
 };
 
+const yearCounts: EligibilityAreaYearCountsRecord = {
+  lineage: { buildId: 9n, sourceReleaseId: "0f8fad5b-d9cb-469f-a165-70867728950e", calcVersion: "v1", computedAt: now, coverage: "complete", regionScheme: scheme },
+  fromKst: kstDate("2026-01-01"),
+  throughKst: kstDate("2026-12-31"),
+  areas: [
+    { code: "02000", auctionCount: 40 }, { code: "02101", auctionCount: 3 },
+    { code: "05000", auctionCount: 2 }, { code: "15000", auctionCount: 70 }, { code: "15653", auctionCount: 12 },
+    { code: "18060", auctionCount: 30 }, { code: "18061", auctionCount: 29 },
+  ],
+};
+
 const seat = (accountSeatId: bigint, workspaceId: bigint, item: AuctionItemAtom, where = gimhae): AccountSeatRecord => ({
   accountSeatId, workspaceId, area: where, item, addedAt: now, addedByPrincipalId: 11n,
 });
 
 /** 저장소와 이웃 port를 흉내 낸다. SQL이 하는 일은 PostgreSQL 통합 시험이 본다. */
-function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean; readonly changes?: readonly AccountSeatChangeRecord[] } = {}) {
+function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean; readonly changes?: readonly AccountSeatChangeRecord[]; readonly noBuild?: boolean } = {}) {
   const added: Parameters<AccountSeatStore["add"]>[1][] = [];
   const described: (readonly bigint[])[] = [];
   const store: AccountSeatStore = {
@@ -68,7 +80,7 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
     unitOfWork("읽기"),
     unitOfWork("쓰기"),
     store,
-    { listAreas: async () => catalog },
+    { listAreas: async () => catalog, yearCounts: async () => options.noBuild === true ? null : yearCounts },
     {
       describeCustomers: async (ids) => {
         described.push(ids);
@@ -115,6 +127,20 @@ describe("운영자 계정 자리 use case", () => {
       [gimhae.codeValueId, "육류", [4n, 6n]],
       [busan.codeValueId, "육류", [4n]],
     ]);
+  });
+
+  test("지역마다 최근 12달 공고 수는 한 자리에 드는 코드를 더하지 않고 가장 많은 코드의 수를 쓴다", async () => {
+    const { auctionCounts } = await run(setup([]).administer.list());
+    // 부산은 전체와 구를, 광주는 구 다섯을 더하면 같은 공고를 여러 번 센다. 경남 전체로만 열린 70건은 김해에 더하지 않는다. 목포는 공고가 없어 0이다.
+    expect(auctionCounts?.areas).toEqual([
+      { areaCodeValueId: busan.codeValueId, auctionCount: 40 },
+      { areaCodeValueId: gwangju.codeValueId, auctionCount: 30 },
+      { areaCodeValueId: gimhae.codeValueId, auctionCount: 12 },
+      { areaCodeValueId: mokpo.codeValueId, auctionCount: 0 },
+    ]);
+    expect([auctionCounts?.fromKst, auctionCounts?.throughKst].map(String)).toEqual(["2026-01-01", "2026-12-31"]);
+    // 미리 센 값이 아직 없으면 모두 0건이라고 하지 않는다.
+    expect((await run(setup([], { noBuild: true }).administer.list())).auctionCounts).toBeNull();
   });
 
   test("이미 다른 계정이 든 자리도 넣고, 고를 수 없는 지역이 하나라도 섞이면 아무것도 넣지 않는다", async () => {
@@ -164,6 +190,7 @@ describe("운영자 계정 자리 HTTP 오류 번역", () => {
     expect(response.asOf.startsWith("2027-01-01T04:00:00")).toBe(true);
     const all = await setup(rows).controller.listSeats();
     expect<unknown>(operatorAccountSeatV1Operations.listOperatorSeats.successResponses[200].schema.parse(all)).toEqual(all);
+    expect(all.auctionCounts).toMatchObject({ period: { fromKst: "2026-01-01", throughKst: "2026-12-31" }, lineage: { buildId: "9" } });
     expect(all.occupied).toMatchObject([{ areaCodeValueId: "153", item: "육류", accounts: [{ accountSeatId: "1" }, { accountSeatId: "2" }] }]);
   });
 });

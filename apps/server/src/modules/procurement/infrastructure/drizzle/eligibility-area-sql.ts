@@ -200,3 +200,13 @@ export function eligibilityAreaCatalogQuery(): SQL {
      order by whole.code
   `;
 }
+
+/** 참가제한지역 mart build 하나가 최근 12달을 코드마다 미리 센 줄이다. 줄이 없는 코드는 그 기간에 개찰한 공고가 없다. */
+export function eligibilityAreaYearCountsQuery(buildId: bigint): SQL {
+  return sql`
+    select code.code, summary.round_count, summary.period_from_kst::text as from_kst, summary.period_through_kst::text as through_kst
+      from mart.eligibility_area_period_summary summary
+      join core.code_value code on code.code_value_id = summary.eligibility_area_code_value_id
+     where summary.build_id = ${buildId} and summary.period = '12m'
+     order by code.code`;
+}

@@ -25164,6 +25164,111 @@
         ],
         "type": "object"
       },
+      "OperatorSeatAuctionCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "areaCodeValueId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "auctionCount": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                }
+              },
+              "required": [
+                "areaCodeValueId",
+                "auctionCount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "lineage": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          },
+          "period": {
+            "additionalProperties": false,
+            "properties": {
+              "fromKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "throughKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "fromKst",
+              "throughKst"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "period",
+          "lineage",
+          "areas"
+        ],
+        "type": "object"
+      },
       "OperatorSeatsV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -25177,6 +25282,14 @@
           "asOf": {
             "$ref": "#/components/schemas/InstantText"
           },
+          "auctionCounts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorSeatAuctionCounts"
+              }
+            ],
+            "nullable": true
+          },
           "occupied": {
             "items": {
               "$ref": "#/components/schemas/OperatorOccupiedSeat"
@@ -25188,6 +25301,7 @@
         "required": [
           "areaGroups",
           "occupied",
+          "auctionCounts",
           "asOf"
         ],
         "type": "object"
@@ -45936,7 +46050,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께 조회한다.",
+        "summary": "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께, 지역마다 최근 12달 공고 수를 조회한다.",
         "tags": [
           "운영자 계정 자리"
         ]

@@ -11,6 +11,7 @@ import {
   operatorAccountSeatsSchema,
   operatorOccupiedSeatSchema,
   operatorSeatAreaGroupSchema,
+  operatorSeatAuctionCountsSchema,
 } from "./account-seat.resource";
 
 const operatorAccountSeatsV1ResponseSchema = operatorAccountSeatsSchema.meta({ id: "OperatorAccountSeatsV1Response" });
@@ -18,6 +19,8 @@ const operatorAccountSeatsV1ResponseSchema = operatorAccountSeatsSchema.meta({ i
 const operatorSeatsV1ResponseSchema = z.strictObject({
   areaGroups: z.array(operatorSeatAreaGroupSchema).max(64),
   occupied: z.array(operatorOccupiedSeatSchema).max(maxAccountSeats),
+  // 참가제한지역 mart의 활성 build가 아직 없으면 null이다. 모두 0건이라는 뜻이 아니다.
+  auctionCounts: operatorSeatAuctionCountsSchema.nullable(),
   asOf: instantTextSchema,
 }).meta({ id: "OperatorSeatsV1Response" });
 
@@ -99,7 +102,7 @@ export const operatorAccountSeatV1Operations = {
     route: { resource: "operator", segments: ["seats"] },
     operationId: "listOperatorSeats",
     implementationOwner: "server",
-    summary: "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께 조회한다.",
+    summary: "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께, 지역마다 최근 12달 공고 수를 조회한다.",
     tags,
     pathSchema: z.undefined(),
     querySchema: z.undefined(),
