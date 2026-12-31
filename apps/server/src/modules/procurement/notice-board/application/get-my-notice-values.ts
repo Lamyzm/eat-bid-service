@@ -21,7 +21,7 @@ import type { MyLedgerBusiness } from "../../application/my-auction-ledger";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
-import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../../shared/value-split/application/account-value-gate";
 import {
   ComputeNoticeValueRows,
   noticeValueAuctionOfOpen,
@@ -67,7 +67,7 @@ export class GetMyNoticeValues {
     itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) {
     this.rows = new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues);
   }

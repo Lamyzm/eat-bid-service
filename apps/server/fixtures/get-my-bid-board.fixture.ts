@@ -29,7 +29,7 @@ import { amountAccessGate, type AmountAccessGate } from "./amount-access.fixture
 import { accountLearnedFirm } from "./learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "./per-firm-readers";
 import { valueReads } from "./value-reads.fixture";
-import type { DecideAccountValues } from "../src/modules/procurement/shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../src/modules/procurement/shared/value-split/application/account-value-gate";
 import { unsplitAccountValues } from "./account-values.fixture";
 
 export const principal = {
@@ -107,7 +107,7 @@ export function board(options: {
   /** 첫 품목 재료를 물은 횟수를 모은다. */
   readonly itemHistoryAsked?: BidBoardItemHistoryQuery[];
   /** 사업장 값 정하기다. 주지 않으면 나누기가 꺼진 서버다. */
-  readonly accountValues?: DecideAccountValues;
+  readonly accountValues?: AccountValueGate;
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
   const pages = options.pages ?? [options.auctions ?? []];

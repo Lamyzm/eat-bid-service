@@ -208,6 +208,18 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(rows.map((row) => row.eatbid.kind === "value" ? row.eatbid.modelId : row.eatbid.kind)).toEqual(["not-computed", "national", "national"]);
   });
 
+  test("값을 나누는 서버에서는 계산 중이던 사업장과 이용권이 끝난 사업장을 계정의 전국 줄로 메우지 않는다(#1551)", async () => {
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+    ];
+    const cells: Record<string, NoticeValueCellRecord> = {
+      "1": { kind: "not-computed" }, "2": { kind: "no-pass" }, "3": valueCell("national-rule", "88.1000"),
+    };
+    const rows = await harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues: true }).read();
+    expect(rows.map((row) => row.eatbid.kind === "value" ? [row.eatbid.modelId, String(row.eatbid.position.baseRelativeRate)] : row.eatbid.kind))
+      .toEqual(["not-computed", "no-pass", ["national", "88.0500"]]);
+  });
+
   test("장부에 아무 줄도 없으면 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고르고 장부에는 남기지 않는다", async () => {
     const { read, computeCalls, recorded, participationAsks } = harness({ now: "2026-12-01T01:00:00Z" });
     const rows = await read();

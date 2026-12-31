@@ -15,9 +15,12 @@ import { WarmSegmentParticipation } from "./application/warm-segment-participati
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import { ValueReads } from "./shared/value-reads/application/value-reads";
+import { ACCOUNT_VALUE_GATE, type AccountValueGate } from "./shared/value-split/application/account-value-gate";
 import { DecideAccountValues } from "./shared/value-split/application/decide-account-values";
+import { DecideTicketValues } from "./shared/value-split/application/decide-ticket-values";
 import { WarmPastSplits } from "./past-split-warmup/application/warm-past-splits";
 import { DrizzleSplitWorkspaceReader } from "./past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
+import { DrizzleTicketStore } from "./shared/value-split/infrastructure/drizzle/drizzle-ticket-store";
 import { DrizzleValueSplitStore } from "./shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
@@ -286,12 +289,14 @@ const valueReadsProvider = {
   useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
 };
 
-// 한 계정의 사업장끼리 서로 다른 값을 배정한다(ADR 0142). 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 이 모듈에 하나만 둔다.
-const decideAccountValuesProvider = {
-  provide: DecideAccountValues,
+// 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 관문을 이 모듈에 하나만 둔다. 스위치를 켜면 번호표 규칙(`split-2`, ADR 0148)만 돈다. 끄면 옛 관문이
+// 배정 표를 읽지 않고 업체마다의 값을 그대로 낸다. 옛 관문의 나누기(`split-1`)는 어디서도 켜지지 않는다.
+const accountValueGateProvider = {
+  provide: ACCOUNT_VALUE_GATE,
   inject: [UNIT_OF_WORK, ValueReads, ENVIRONMENT],
-  useFactory: (transactions: UnitOfWork, reads: ValueReads, environment: Environment) =>
-    new DecideAccountValues(transactions, new DrizzleValueSplitStore(), reads, environment.valueSplitEnabled),
+  useFactory: (transactions: UnitOfWork, reads: ValueReads, environment: Environment): AccountValueGate => environment.valueSplitEnabled
+    ? new DecideTicketValues(transactions, new DrizzleTicketStore(), reads)
+    : new DecideAccountValues(transactions, new DrizzleValueSplitStore(), reads, false),
 };
 
 // 내 시장 맞춤 배수는 등록 판정과 시장 조회를 한 읽기 스냅샷에서 하고, 창의 양끝을 주입된 clock으로 정한다(AGENTS 17).
@@ -464,7 +469,7 @@ const getMyBidBoardProvider = {
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
     OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
-    DecideAccountValues,
+    ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -478,7 +483,7 @@ const getMyBidBoardProvider = {
     amountAccess: CheckAuctionAmountAccess,
     businessAreas: BusinessAreaReader,
     itemHistory: BidBoardItemHistoryReader,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) => new GetMyBidBoard(
     reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas, itemHistory,
     accountValues,
@@ -505,7 +510,7 @@ const getBusinessBidValueProvider = {
   provide: GetBusinessBidValue,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, OPEN_AUCTION_READER, DecideLearnedPick, CLOCK, QuietBidDisplayLedger,
-    CheckAuctionAmountAccess, DecideAccountValues,
+    CheckAuctionAmountAccess, ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -515,7 +520,7 @@ const getBusinessBidValueProvider = {
     clock: Clock,
     ledger: QuietBidDisplayLedger,
     amountAccess: CheckAuctionAmountAccess,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger, amountAccess, accountValues),
 };
 
@@ -746,7 +751,7 @@ const getMyAuctionBidValuesProvider = {
   provide: GetMyAuctionBidValues,
   inject: [
     OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
-    QuietBidDisplayLedger, CLOCK, DecideAccountValues,
+    QuietBidDisplayLedger, CLOCK, ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -756,7 +761,7 @@ const getMyAuctionBidValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     clock: Clock,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock, accountValues),
 };
 
@@ -766,7 +771,7 @@ const getMyNoticeValuesProvider = {
   provide: GetMyNoticeValues,
   inject: [
     OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger, CLOCK,
-    DecideAccountValues,
+    ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -775,7 +780,7 @@ const getMyNoticeValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     clock: Clock,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) => new GetMyNoticeValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock, accountValues),
 };
 
@@ -880,7 +885,7 @@ const decideBeforeOpeningValuesProvider = {
   provide: DecideBeforeOpeningValues,
   inject: [
     DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger,
-    DecideAccountValues,
+    ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     database: Database,
@@ -889,7 +894,7 @@ const decideBeforeOpeningValuesProvider = {
     amountAccess: CheckAuctionAmountAccess,
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
-    accountValues: DecideAccountValues,
+    accountValues: AccountValueGate,
   ) => new DecideBeforeOpeningValues(
     reader,
     new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues),
@@ -1043,7 +1048,7 @@ const findMyBidObservationsProvider = {
     warmSegmentParticipationProvider,
     warmPastSplitsProvider,
     decideLearnedPickProvider,
-    decideAccountValuesProvider,
+    accountValueGateProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,
