@@ -6,13 +6,13 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { buildAuctionRoute } from '@/routing/auction';
 import { formatCount } from '@/shared/lib/number-format';
 import { beadHover } from '@/shared/lib/time-policy';
 import { Button } from '@/shared/ui/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/shared/ui/hover-card';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
 
+import { useAuctionRoute } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import type { HourSlot } from '../utils/day-board';
 import { noticeWord } from '../utils/notice-word';
 import { slotName } from '../utils/slot-note';
@@ -45,6 +45,7 @@ export function HourBead({
   readonly onShownChange: (isOpening: boolean, details: BeadChange) => void;
   readonly style: CSSProperties;
 }) {
+  const auctionRoute = useAuctionRoute();
   const [only, another] = slot.notices;
   const bead = {
     'data-slot': 'hour-bead',
@@ -61,7 +62,7 @@ export function HourBead({
           render={
             <Link
               {...bead}
-              href={buildAuctionRoute({ auctionId: only.auctionId })}
+              href={auctionRoute(only.auctionId)}
               aria-label={[name, only.organization, noticeWord(only, isMany)?.text]
                 .filter(Boolean)
                 .join(', ')}

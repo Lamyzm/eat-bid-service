@@ -12,6 +12,10 @@ import { formatCount } from '@/shared/lib/number-format';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
+import {
+  useAuctionRoute,
+  type AuctionRouteOf
+} from '@/app/(workspace)/home/_hooks/use-auction-route';
 import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import { useGroupRest, type GroupRest } from '../hooks/use-group-rest';
 import { NEWS_NAME } from '../utils/news';
@@ -34,8 +38,12 @@ export const FeedGroup = memo(function FeedGroup({
 }) {
   const [open, setOpen] = useState(false);
   const { kind, arrivedAt, count } = group;
+  // 줄이 수백이라 주소를 줄마다 읽지 않고 묶음이 한 번 읽는다.
+  const auctionRoute = useAuctionRoute();
   const rest = useGroupRest(group, asked, open && count > group.rows.length);
-  const rows = uniqueRows([group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days)));
+  const rows = uniqueRows(
+    [group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days, auctionRoute))
+  );
   const first = firstRowsOf(count);
   const list = useRef<HTMLUListElement>(null);
   const keepPlace = useFocusOnNext(list);
@@ -141,18 +149,33 @@ function uniqueRows(rows: readonly DrawnRow[]): readonly DrawnRow[] {
 function rowsOf(
   part: IntakeFeedGroup,
   asked: IntakeFeedInput,
-  days: FeedDays
+  days: FeedDays,
+  auctionRoute: AuctionRouteOf
 ): readonly DrawnRow[] {
   switch (part.kind) {
     case 'notices':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <NoticeRow row={row} asked={asked} today={days.today} />
+        row: (
+          <NoticeRow
+            row={row}
+            href={auctionRoute(row.auctionAttemptId)}
+            asked={asked}
+            today={days.today}
+          />
+        )
       }));
     case 'results':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <ResultRow row={row} asked={asked} listedDay={days.listedDay} />
+        row: (
+          <ResultRow
+            row={row}
+            href={auctionRoute(row.auctionAttemptId)}
+            asked={asked}
+            listedDay={days.listedDay}
+          />
+        )
       }));
   }
 }
