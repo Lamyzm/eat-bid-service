@@ -1,35 +1,46 @@
 /**
- * @module 책임: 넣었거나 마감된 공고의 맨 위 판(내 값, 마감된 공고의 eatbid 값, 개찰 결과와 점 셋을 찍은 가로 선)의 DOM을 그린다. 숫자와 글, 점의 자리는
+ * @module 책임: 넣었거나 마감된 공고의 맨 위 판(넣은 값, 마감된 공고의 추천, 개찰 결과와 점을 찍은 가로 선)의 DOM을 그린다. 숫자와 글, 점의 자리는
  * judge(`notice-outcome`·`result-track`)가 정한다.
  */
-import type { ClosedBody, MineBody, ResultBody } from '../judge/notice-outcome';
+import type { ClosedBody, MineAdvice, MineBody, ResultBody } from '../judge/notice-outcome';
 import type { PanelView } from '../judge/panel-view';
 import type { ResultTrack, TrackPoint } from '../judge/result-track';
 import { element, type Children } from './dom';
-import { big, caption, firmTitle, hero, slot, slotLines, tag } from './hero';
+import { figureText, hero, note, tag, word } from './hero';
+import { ADVICE_LABEL, copyButton, type ValueActions } from './value-card';
 
-/** 두 판 모두 넣기 단추가 없고, 사이트에서 이 공고를 보는 단추가 그 자리를 쓴다. */
-export function mineCard(document: Document, view: PanelView, state: MineBody, site: HTMLElement | null, roll: boolean): HTMLElement {
-  const { versus } = state;
+/** 넣은 값 아래의 추천 한 줄이다. */
+function adviceLine(document: Document, advice: MineAdvice | null): Children {
+  switch (advice?.state) {
+    case 'same': return ['추천과 같은 값'];
+    case 'value': return [element(document, 'span', { className: 'rc' }, ['추천 ', element(document, 'b', {}, [`${advice.percent}%`]), ` ${advice.won}원`])];
+    case 'missing': return [advice.reason];
+    default: return [];
+  }
+}
+
+/** 이미 넣은 공고에는 넣기 단추가 없고, 사이트에서 이 공고를 보는 단추가 그 자리를 쓴다. */
+export function mineCard(document: Document, view: PanelView, state: MineBody, site: HTMLElement | null, copy: ValueActions['copy'], roll: boolean): HTMLElement {
+  const { entered, advice } = state;
   return hero(document, {
     tone: 'blue',
-    title: firmTitle(document, view.firmName, '내 값'),
-    tag: tag(document, state.tag),
-    body: [
-      big(document, state.percent, '%', { roll }),
-      caption(document, [`기초금액 대비, ${state.won}원`], 'panel-caption'),
-      versus === null ? null : slot(document, slotLines(document, [versus.title], versus.gap), 'panel-versus'),
-    ],
-    actions: [site],
+    firmName: view.firmName,
+    label: entered === null ? null : '넣은 값',
+    big: entered === null ? word(document, '넣음') : figureText(document, entered.percent, '%', { roll }),
+    amount: entered === null ? [element(document, 'span', {}, ['넣은 금액 모름'])] : [`${entered.won}원`],
+    note: note(document, adviceLine(document, advice), 'panel-advice'),
+    actions: [site, state.copy === null ? null : copyButton(document, state.copy, state.copied, advice?.state === 'same' ? '금액 복사' : '추천 복사', site === null, copy)],
   });
 }
 
 export function closedCard(document: Document, view: PanelView, state: ClosedBody, site: HTMLElement | null, roll: boolean): HTMLElement {
   return hero(document, {
-    tone: 'teal',
-    title: firmTitle(document, view.firmName, state.label),
-    tag: tag(document, '명단 나오기 전'),
-    body: [big(document, state.percent, '%', { roll }), caption(document, [`기초금액 대비, ${state.won}원`], 'panel-caption')],
+    tone: 'blue',
+    firmName: view.firmName,
+    label: ADVICE_LABEL,
+    big: figureText(document, state.percent, '%', { roll, className: 'rc' }),
+    amount: [`${state.won}원`],
+    note: note(document, []),
     actions: [site],
   });
 }
@@ -55,7 +66,7 @@ function track(document: Document, state: ResultTrack): Children {
   if (state.points.length === 0) return [title];
   const line = element(document, 'div', { className: 'trk', testId: 'panel-track' }, [element(document, 'span', { className: 'ax' })]);
   if (state.floor !== null) {
-    const floor = element(document, 'span', { className: 'fl' });
+    const floor = element(document, 'span', { className: 'low' });
     floor.style.left = `${state.floor.at}%`;
     line.append(floor);
   }
@@ -69,22 +80,16 @@ function track(document: Document, state: ResultTrack): Children {
 export function resultCard(document: Document, view: PanelView, state: ResultBody, site: HTMLElement | null, roll: boolean): HTMLElement {
   return hero(document, {
     tone: state.tone,
-    title: firmTitle(document, view.firmName, null),
+    firmName: view.firmName,
+    label: null,
     tag: state.tag === null ? null : tag(document, state.tag.text, state.tag.won ? 'won' : ''),
-    body: [
-      big(document, state.big.text, state.big.unit, { roll: roll && state.big.unit !== null }),
-      state.caption === null ? null : caption(document, [state.caption], 'panel-caption'),
-      state.track === null ? null : slot(document, track(document, state.track), 'panel-result'),
-    ],
+    big: state.big.unit === null ? word(document, state.big.text) : figureText(document, state.big.text, state.big.unit, { roll }),
+    amount: state.caption === null ? [] : [element(document, 'span', {}, [state.caption])],
+    note: state.track === null ? note(document, []) : element(document, 'div', { className: 'slot', testId: 'panel-result' }, track(document, state.track)),
     actions: [site],
   });
 }
 
 export function cancelledCard(document: Document, view: PanelView, site: HTMLElement | null): HTMLElement {
-  return hero(document, {
-    tone: 'grey',
-    title: firmTitle(document, view.firmName, null),
-    body: [big(document, '공고취소', null)],
-    actions: [site],
-  });
+  return hero(document, { tone: 'grey', firmName: view.firmName, label: null, big: word(document, '공고취소'), amount: [], note: note(document, []), actions: [site] });
 }

@@ -4,7 +4,8 @@
  */
 import type { MyPanelNoticeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { CLOSED_NO_VALUE_TITLE } from './no-value';
+import { serverWonDigits } from './amount-fill';
+import type { CopyAttempt } from './panel-facts';
 import { resultTrack, type ResultTrack } from './result-track';
 import { formatWon } from './value-format';
 import { fixedRate, valueGap, type RatedAmount } from './value-gap';
@@ -14,20 +15,31 @@ type Waiting = Extract<MyPanelNoticeV1Response, { state: 'waiting' }>;
 type ValueWire = NonNullable<Opened['floor']>;
 type FirmWire = NonNullable<Opened['winner']>;
 
+/**
+ * 넣은 값 옆에 붙이는 추천이다. `value`는 넣은 값과 다른 추천이고, `same`은 원까지 같은 것이다. `missing`은 이용권 없음까지 넣은 까닭 한 줄이다.
+ */
+export type MineAdvice =
+  | { readonly state: 'value'; readonly percent: string; readonly won: string }
+  | { readonly state: 'same' }
+  | { readonly state: 'missing'; readonly reason: string };
+
 /** 이 사업장이 넣은 값이다. eaT가 투찰을 받았다고 한 뒤부터 쓴다 — 금액 칸에 넣은 것은 아직 투찰이 아니다. */
 export interface MineBody {
   readonly kind: 'mine';
   readonly tag: '넣음' | '명단 나오기 전';
-  readonly percent: string;
-  readonly won: string;
-  /** eatbid 값과 맞댄 두 줄이다. eatbid 값이 없으면 까닭 한 줄이고, 모르면 null이다. */
-  readonly versus: { readonly title: string; readonly gap: string | null } | null;
+  /** eaT가 투찰은 받았다는데 금액을 읽지 못했으면 null이다. 넣지 않은 공고로 보이지 않게 `넣음`만 크게 쓴다. */
+  readonly entered: { readonly percent: string; readonly won: string } | null;
+  /** 추천을 아직 모르면 null이다. */
+  readonly advice: MineAdvice | null;
+  /** 복사할 추천의 원 단위 숫자다. 마감했거나 추천이 없으면 null이다. */
+  readonly copy: string | null;
+  /** 이 추천을 복사한 결과다. 누르지 않았으면 null이다. */
+  readonly copied: CopyAttempt['outcome'] | null;
 }
 
-/** 마감됐고 넣은 기록이 없는 공고의 eatbid 값이다. 넣기 단추가 없다. */
+/** 마감됐고 넣은 기록이 없는 공고의 추천이다. 넣기 단추가 없다. */
 export interface ClosedBody {
   readonly kind: 'closed';
-  readonly label: EatbidLabel;
   readonly percent: string;
   readonly won: string;
 }
@@ -43,51 +55,43 @@ export interface ResultBody {
   readonly track: ResultTrack | null;
 }
 
-/** 이 계정에 보인 값은 `eatbid 값`, 마감 뒤에 고른 값은 `eatbid 추천`이다. 보인 적 없는 값을 준 값이라고 말하지 않는다. */
-type EatbidLabel = 'eatbid 값' | 'eatbid 추천';
-
 const ratedOf = (value: ValueWire): RatedAmount => ({ rate: value.rate.value, amount: value.amount.amount });
 
-const joined = (parts: readonly (string | null)[]): string => parts.filter((part) => part !== null).join(', ');
-
-/** `내 값이 0.956%p, 37,865원 높아요`다. */
-function versusMine(mine: RatedAmount, ours: RatedAmount): string {
-  const gap = valueGap(mine, ours);
-  if (gap.side === 'same') return '내 값과 같아요';
-  return `내 값이 ${joined([gap.points, gap.won])} ${gap.side === 'above' ? '높아요' : '낮아요'}`;
+function adviceOf(mine: RatedAmount | null, ours: RatedAmount): MineAdvice {
+  if (mine !== null && valueGap(mine, ours).side === 'same') return { state: 'same' };
+  return { state: 'value', percent: fixedRate(ours.rate), won: formatWon(ours.amount) };
 }
 
-/**
- * eatbid 값과 넣은 값을 맞댄다. 두 값의 %는 같은 기초금액에서 나온 것이어야 한다. `percent`는 부르는 쪽이 정한다 — 마감 전에는 옆에 보이는 eaT 투찰률
- * 표시와 같은 글자, 마감 뒤에는 결과 화면과 같은 소수 셋째 자리다.
- */
-export function mineBody(
-  tag: MineBody['tag'],
-  mine: RatedAmount,
-  percent: string,
-  ours: { readonly label: EatbidLabel; readonly value: RatedAmount; readonly percent: string } | { readonly reason: string } | null,
-): MineBody {
+/** 넣은 값(모르면 null)과 추천(값, 없는 까닭, 모르면 null)을 맞댄다. 두 값의 %는 같은 기초금액에서 나온 것이어야 한다. */
+export function mineBody(tag: MineBody['tag'], mine: RatedAmount | null, ours: RatedAmount | { readonly reason: string } | null): MineBody {
+  const value = ours !== null && 'amount' in ours ? ours : null;
   return {
     kind: 'mine',
     tag,
-    percent,
-    won: formatWon(mine.amount),
-    versus: ours === null ? null
-      : 'reason' in ours ? { title: ours.reason, gap: null }
-        : { title: `${ours.label} ${ours.percent}%`, gap: versusMine(mine, ours.value) },
+    entered: mine === null ? null : { percent: fixedRate(mine.rate), won: formatWon(mine.amount) },
+    advice: ours === null ? null : 'reason' in ours ? { state: 'missing', reason: ours.reason } : adviceOf(mine, ours),
+    // 마감한 공고의 금액은 eaT에 붙여 넣을 곳이 없다.
+    copy: value === null || tag !== '넣음' ? null : serverWonDigits(value.amount),
+    copied: null,
   };
 }
 
-/** 마감했고 명단이 아직 없는 공고다. 넣은 금액은 서버가 가진 관측을 먼저 쓰고, 없으면 지금 eaT 화면에서 읽은 것을 쓴다. */
-export function waitingBody(notice: Waiting, seen: RatedAmount | null): MineBody | ClosedBody | null {
+/** 지금 eaT 화면이 말한 이 공고의 투찰이다. 받았다고 했는데 금액을 못 읽었으면 `bid`만 null이다. */
+export interface SeenBid {
+  readonly accepted: boolean;
+  readonly bid: RatedAmount | null;
+}
+
+/**
+ * 마감했고 명단이 아직 없는 공고다. 넣은 금액은 서버가 가진 관측을 먼저 쓰고, 없으면 지금 eaT 화면에서 읽은 것을 쓴다. `missing`은 추천이 없을 때 쓸
+ * 까닭이다. 넣은 기록도 추천도 없으면 null이다.
+ */
+export function waitingBody(notice: Waiting, seen: SeenBid, missing: string): MineBody | ClosedBody | null {
   const { eatbid } = notice;
-  const label: EatbidLabel = eatbid.state === 'value' && eatbid.basis === 'served-before-close' ? 'eatbid 값' : 'eatbid 추천';
-  const ours = eatbid.state === 'value'
-    ? { label, value: ratedOf(eatbid.value), percent: fixedRate(eatbid.value.rate.value) }
-    : { reason: CLOSED_NO_VALUE_TITLE };
-  const mine = notice.bid === null ? seen : ratedOf(notice.bid);
-  if (mine !== null) return mineBody('명단 나오기 전', mine, fixedRate(mine.rate), ours);
-  return 'reason' in ours ? null : { kind: 'closed', label, percent: ours.percent, won: formatWon(ours.value.amount) };
+  const ours = eatbid.state === 'value' ? ratedOf(eatbid.value) : null;
+  const mine = notice.bid === null ? seen.bid : ratedOf(notice.bid);
+  if (mine !== null || seen.accepted) return mineBody('명단 나오기 전', mine, ours ?? { reason: missing });
+  return ours === null ? null : { kind: 'closed', percent: fixedRate(ours.rate), won: formatWon(ours.amount) };
 }
 
 /** `라마식품보다 0.800%p 높았어요`다. 둘 가운데 하나라도 값을 모르면 null이다. */
@@ -142,7 +146,3 @@ export function resultBody(notice: Opened, seen: RatedAmount | null = null): Res
   return { kind: 'result', tone: notice.own === null && seen === null ? 'grey' : 'blue', ...headline, track: resultTrack(notice) };
 }
 
-/** `27곳, 하한미달 4곳`이다. 하한미달 수를 모르면 참여 업체 수만 쓴다. */
-export function biddersText(notice: Opened): string {
-  return joined([`${notice.bidderCount}곳`, notice.belowFloorCount === null ? null : `하한미달 ${notice.belowFloorCount}곳`]);
-}

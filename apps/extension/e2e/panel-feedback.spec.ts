@@ -10,8 +10,8 @@ let fakeEatOrigin: string;
 let siteOrigin: string;
 
 const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
-const FAILED = '넣지 못했어요eaT 금액 칸을 확인해 주세요';
-const SAME = 'eatbid 값과 같아요';
+const FAILED = '넣지 못했어요. eaT 금액 칸을 확인해 주세요';
+const SAME = '추천과 같아요';
 
 test.beforeAll(async ({}, testInfo) => {
   fakeEatOrigin = String(testInfo.config.metadata.fakeEatOrigin);
@@ -41,7 +41,7 @@ async function openPair(query: Record<string, string> = {}): Promise<{ eat: Page
   await panel.setViewportSize({ width: 360, height: 768 });
   await expect(panel.getByTestId('panel-fill')).toBeEnabled();
   // 지난 낙찰은 값 뒤에 따로 온다. 요청 수를 세는 시험이 흔들리지 않게 다 온 뒤에 시작한다.
-  await expect(panel.getByTestId('panel-past')).toContainText('%');
+  await expect(panel.getByTestId('panel-past-summary')).toBeVisible();
   return { eat, panel };
 }
 
@@ -73,9 +73,9 @@ async function fakeClipboard(panel: Page, works: boolean): Promise<void> {
   }, works);
 }
 
-/** 넣기 단추와 바로 아래 확인표의 세로 자리다. 알림이 떠도 같아야 한다. */
+/** 두 단추와 바로 아래 지난 낙찰 칸의 자리다. 알림이 떠도 같아야 한다. */
 async function places(panel: Page): Promise<unknown> {
-  return panel.evaluate(() => ['[data-testid="panel-fill"]', '[data-testid="panel-copy"]', '[data-testid="panel-notice"]'].map((selector) => {
+  return panel.evaluate(() => ['[data-testid="panel-fill"]', '[data-testid="panel-copy"]', '[data-testid="panel-past"]'].map((selector) => {
     const box = document.querySelector(selector)?.getBoundingClientRect();
     return box === undefined ? null : [selector, Math.round(box.top), Math.round(box.height), Math.round(box.left), Math.round(box.width)];
   }));
@@ -113,7 +113,7 @@ for (const fault of ['refuse', 'lose'] as const) {
 
     await panel.reload();
     await panel.getByTestId('panel-fill').click();
-    await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+    await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
     await panel.close();
     await eat.close();
   });
@@ -125,7 +125,7 @@ for (const fault of ['enter-then-lose', 'enter-late'] as const) {
     await breakFill(panel, fault);
     await panel.getByTestId('panel-fill').click();
     if (fault === 'enter-late') await expect(panel.getByTestId('panel-compare')).toHaveText(FAILED);
-    await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+    await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
     await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
 
     // 들어간 것을 본 뒤 사장님이 칸을 고치면 넣지 못한 것이 아니라 다르게 넣은 것이다.
@@ -157,14 +157,14 @@ test('복사하면 단추가 복사됨으로 바뀌었다 돌아오고 실패하
   await eat.close();
 });
 
-test('키보드로 넣거나 복사한 뒤 초점이 누른 단추에 남고 넣은 결과가 단추 설명으로 이어진다', async () => {
+test('키보드로 넣거나 복사한 뒤 초점이 누른 단추에 남고 넣은 결과가 단추 이름으로 읽힌다', async () => {
   const { eat, panel } = await openPair();
   const fill = panel.getByTestId('panel-fill');
   await fill.focus();
   await panel.keyboard.press('Enter');
-  await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+  await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
   await expect(fill).toBeFocused();
-  await expect(fill).toHaveAccessibleDescription(/eatbid 값과 같아요/u);
+  await expect(fill).toHaveAccessibleName('eaT 금액 칸 3,503,135원, 추천과 같아요');
 
   const copy = panel.getByTestId('panel-copy');
   await fakeClipboard(panel, true);
@@ -177,11 +177,11 @@ test('키보드로 넣거나 복사한 뒤 초점이 누른 단추에 남고 넣
   await eat.close();
 });
 
-test('넣은 결과가 같거나 달라도 단추와 확인표가 제자리에 있다', async () => {
+test('넣은 결과가 같거나 달라도 단추와 아래 칸이 제자리에 있다', async () => {
   const { eat, panel } = await openPair();
   const before = await places(panel);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+  await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
   expect(await places(panel)).toEqual(before);
   await eat.getByTestId('fake-amount').fill('3541000');
   await eat.getByTestId('fake-amount').press('0');
@@ -212,7 +212,7 @@ test('모으는 사이에 넣기가 들어가도 다 모은 뒤 칸을 다시 �
   await panel.getByTestId('panel-fill').click();
   await panel.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(panel.getByTestId('panel-body')).toHaveAttribute('data-state', 'checking');
-  await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+  await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   await panel.close();
   await eat.close();
@@ -222,7 +222,7 @@ test('다른 공고로 옮기면 앞 공고의 넣기에 있던 초점을 새 �
   const { eat, panel } = await openPair();
   await panel.getByTestId('panel-fill').focus();
   await eat.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams({ ...HAEDEUL, bidNo: 'E261204-702472-0' }).toString()}`);
-  await expect(panel.getByTestId('panel-notice')).toContainText('702472');
+  await expect(panel.getByTestId('panel-notice')).toHaveAttribute('title', /702472/u);
   await expect(panel.getByTestId('panel-fill')).toBeEnabled();
   await panel.waitForTimeout(500);
   await expect(panel.locator('[data-testid="panel-fill"]:focus, [data-testid="panel-copy"]:focus')).toHaveCount(0);
@@ -234,10 +234,10 @@ test('같은 공고라도 사업장이 바뀌면 앞 사업장의 넣은 결과�
   const { eat, panel } = await openPair();
   await panel.getByTestId('panel-fill').focus();
   await panel.keyboard.press('Enter');
-  await expect(panel.getByTestId('panel-compare')).toContainText(SAME);
+  await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
   await eat.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams({ ...HAEDEUL, firm: '(주)여우비축산', brno: '900-00-00035' }).toString()}`);
   await expect(panel.getByTestId('panel-fill')).toHaveText('(주)여우비축산 금액 칸에 넣기');
-  await expect(panel.getByTestId('panel-compare')).toHaveCount(0);
+  await expect(panel.getByTestId('panel-compare')).toHaveText('');
   await expect(panel.getByTestId('panel-fill')).not.toBeFocused();
   await panel.close();
   await eat.close();

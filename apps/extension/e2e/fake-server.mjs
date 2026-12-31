@@ -1,7 +1,8 @@
 /**
  * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값·공고 기록
  * operation에 계약 schema로 확인한 고정 응답을 주며, eaT 관측 남기기는 진짜 Server처럼 Origin·본문을 확인하고, 받은 요청을 시험이 셀 수
- * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을, 이용권 기간(#383)은 `/__pass`로 이용권 칸을 바꾼다.
+ * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을, 이용권 기간(#383)은 `/__pass`로 이용권 칸을, `/__firms`로 사업장 수가 다른
+ * 계정을 바꾼다. 계정마다의 자료는 `fake-accounts.mjs`가 갖는다.
  *
  * 경로는 `@eatbid/contracts` operation에서 읽는다(AGENTS 19). 응답 본문도 같은 schema로 parse해 두어 가짜가 진짜 계약과 어긋나면
  * 서버가 뜨지 않는다.
@@ -17,12 +18,15 @@ import {
   myBusinessEatObservationV1Operations,
   myBusinessesV1ResponseSchema,
   myPanelNoticeV1Operations,
+  myPanelNoticeV1ResponseSchema,
+  myPanelTodayV1Operations,
   myReadinessV1Operations,
   recordBusinessEatObservationV1ResponseSchema,
   sessionV1Operations,
 } from "@eatbid/contracts";
 
 import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
+import { accountOf, recentYear, todayList } from "./fake-accounts.mjs";
 import { OPEN_CLOSES_AT, PANEL_NOTICES } from "./fake-notices.mjs";
 import { FAKE_SITE_OPEN_PAGE } from "./fake-site-page.mjs";
 import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
@@ -38,6 +42,7 @@ const PANEL_NOTICE_PATH = new RegExp(`^${panelNoticeOperation.openApiPath.replac
 const observationOperation = myBusinessEatObservationV1Operations.recordMyBusinessEatObservation;
 const OBSERVATION_PATH = new RegExp(`^${observationOperation.openApiPath.replace("{businessId}", "([1-9][0-9]*)")}$`, "u");
 const RECORDED = recordBusinessEatObservationV1ResponseSchema.parse({ state: "recorded" });
+const panelTodayOperation = myPanelTodayV1Operations.listMyPanelTodayNotices;
 const readinessOperation = myReadinessV1Operations.getMyReadiness;
 // 기본은 만료가 먼 쓰는 이용권이다. 값 아래 만료 칩이 없는 평소 패널이다.
 const ACTIVE_PASS = { state: "active", expiresOn: "2027-06-30", endingSoon: false };
@@ -86,7 +91,7 @@ const BID_VALUES = new Map(
     "41 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "not-computed" } },
     // 소수 넷째 자리 %다. eaT는 88.463로 보인다.
     "41 E261204-702472-0": { state: "valued", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
-    "42 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "no-pass" } },
+    "42 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "not-computed" } },
     // 하한율·참여 업체 수가 계산 범위 밖이라 값을 내지 않는 공고다(#383).
     "41 E261204-702473-0": { state: "valued", auction: { ...auction("E261204-702473-0"), floorRate: { value: "88.000", unit: "percentage-points" } }, value: { state: "not-offered" } },
     "41 E261204-702474-0": { state: "valued", auction: { ...auction("E261204-702474-0"), floorRate: { value: "88.000", unit: "percentage-points" } }, value: { state: "not-offered" } },
@@ -94,33 +99,39 @@ const BID_VALUES = new Map(
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
 
-const rated = (amount, rate) => ({ amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } });
-/**
- * (등록 id, 공고번호)마다의 이번 달 선정과 모델 목록이다(ADR 0124). 진짜 Server처럼 `include=value-models`를 요청할 때만 싣는다. 해들푸드는
- * 지난달 선정 유지(K2 값이 위 값과 같다), 여우비축산은 기록이 적어 전국 1등이다.
- */
-const VALUE_MODELS = new Map(Object.entries({
-  "41 E261204-702470-0": {
-    registeredBusinessId: "41",
-    selection: { modelId: "k2", reason: "kept", windowFrom: "2026-06", windowTo: "2026-11", ruleVersion: "sel-2026-12-16", scoreComputedAt: "2026-12-01T00:10:00Z" },
-    windowAuctions: 44,
-    models: [
-      { modelId: "k2", value: rated("3503135.00", "88.4630"), windowWins: 12 },
-      { modelId: "v6", value: rated("3508000.00", "88.5859"), windowWins: 16 },
-      { modelId: "b0", value: null, windowWins: 12 },
-    ],
+/** 사업장이 둘인 기본 계정이다. 해들푸드만 투찰 기록이 이어져 있다. */
+const DEFAULT_ACCOUNT = {
+  businesses: BUSINESSES,
+  today: todayList([[1, "가온중학교", "육류", 90, ["41"]], [2, "달맞이초등학교", "육류", 88, []], [3, "모아들초등학교", "가공식품", 90, []]]),
+  value: (businessId, bidNo) => BID_VALUES.get(`${businessId} ${bidNo}`) ?? null,
+  notice(businessId, bidNo) {
+    const found = PANEL_NOTICES.get(bidNo);
+    if (found === undefined) return null;
+    const year = [[1, 1, 2, 4, 3, 3, 1, 1, 4, 3, 3, 2], [1, 1, 2, 3, 3, 2, 1, 1, 4, 4, 3, 3]];
+    return myPanelNoticeV1ResponseSchema.parse({ ...found, pass: "active", itemLabel: "육류", enteredBusinessIds: ["42"], recentYear: recentYear(year, businessId === "41") });
   },
-  "42 E261204-702470-0": {
-    registeredBusinessId: "42",
-    selection: { modelId: "k2", reason: "few-records", windowFrom: "2026-06", windowTo: "2026-11", ruleVersion: "sel-2026-12-16", scoreComputedAt: null },
-    windowAuctions: 3,
-    models: [
-      { modelId: "k2", value: rated("3489830.00", "88.1270"), windowWins: null },
-      { modelId: "v6", value: null, windowWins: null },
-      { modelId: "b0", value: null, windowWins: null },
-    ],
-  },
-}));
+};
+let account = DEFAULT_ACCOUNT;
+
+/** 값이나 기록에서 이용권이 있어야 보이는 것을 뺀다. */
+const withoutPass = (record) => ({ ...record, pass: "none", ...("eatbid" in record ? { eatbid: { state: "none", reason: "not-offered" } } : {}) });
+
+/** 진짜 Server처럼 물은 칸만 싣는다. 이용권이 없으면 `without-pass`로 물었을 때만 공고의 사실을 낸다. */
+function noticeAnswer(record, include) {
+  if (record === null) return { state: "auction-not-found" };
+  const asked = new Set(include);
+  if (pass.state !== "active" && !asked.has("without-pass")) return { state: "no-pass" };
+  const { pass: _pass, itemLabel, enteredBusinessIds, recentYear: year, pastAwards, ...rest } = pass.state === "active" ? record : withoutPass(record);
+  const mine = asked.has("my-businesses");
+  return myPanelNoticeV1ResponseSchema.parse({
+    ...rest,
+    pastAwards: { ...pastAwards, rows: pastAwards.rows.map(({ wonBusinessId = null, ...row }) => (mine ? { ...row, wonBusinessId } : row)) },
+    ...(asked.has("without-pass") ? { pass: _pass } : {}),
+    ...(asked.has("item-label") ? { itemLabel } : {}),
+    ...(mine ? { enteredBusinessIds } : {}),
+    ...(asked.has("recent-year") ? { recentYear: year } : {}),
+  });
+}
 
 /** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. 관측은 본문과 Origin을 함께 적는다. */
 const received = [];
@@ -131,8 +142,8 @@ const received = [];
 let minimumVersion = null;
 /** 값 답을 붙잡아 두는 약속이다. 불러오는 중 화면을 볼 때만 `/__hold`로 켠다. */
 let held = null;
-/** 공고 기록 주소가 아직 없는 옛 서버 흉내다. `/__old?on=1`로 켠다. */
-let oldServer = false;
+/** 옛 서버 흉내다. `/__old?on=1`은 공고 기록과 오늘 목록 주소가 없는 서버(404), `/__old?on=include`는 덧붙인 칸을 모르는 서버(400)다. */
+let oldServer = null;
 /** 값을 못 주는 서버를 흉내 낼 때 쓰는 공고번호와, 고쳐진 뒤 대신 답할 공고다(값이 있는 공고, 값이 없는 공고). 못 줄 때의 답에 요청 번호가 실린다. */
 const FAILING_BID_NOS = new Map([["E261204-702499-0", "E261204-702470-0"], ["E261204-702498-0", "E261204-702473-0"]]);
 /** 이 공고의 기록은 값보다 늦게 온다. 값이 먼저 그려진 뒤 판이 갈리는 순서를 볼 때 쓴다. */
@@ -185,8 +196,14 @@ const server = createServer(async (request, response) => {
     return json(response, 200, { pass });
   }
   if (url.pathname === "/__old") {
-    oldServer = url.searchParams.get("on") === "1";
+    const on = url.searchParams.get("on");
+    oldServer = on === "1" ? "missing" : on === "include" ? "include" : null;
     return json(response, 200, { oldServer });
+  }
+  if (url.pathname === "/__firms") {
+    // 사업장이 1·3·10·14곳인 계정으로 바꾼다. 수를 주지 않으면 기본 계정이다.
+    account = accountOf(Number(url.searchParams.get("count"))) ?? DEFAULT_ACCOUNT;
+    return json(response, 200, { businesses: account.businesses.businesses.length });
   }
   if (url.pathname === "/__heal") {
     healed = url.searchParams.get("on") === "1";
@@ -202,7 +219,8 @@ const server = createServer(async (request, response) => {
     return json(response, 200, { held: held !== null });
   }
   if (url.pathname === "/__reset") {
-    oldServer = false;
+    oldServer = null;
+    account = DEFAULT_ACCOUNT;
     healed = false;
     held?.release();
     held = null;
@@ -244,32 +262,28 @@ const server = createServer(async (request, response) => {
   received.push({ path: url.pathname, search: url.search, signedIn });
   if (url.pathname === sessionOperation.openApiPath) return json(response, 200, signedIn ? ACTIVE_SESSION : SIGNED_OUT_SESSION);
   if (!signedIn) return json(response, 401, { type: "about:blank", title: "Unauthorized", status: 401, code: "UNAUTHENTICATED" });
-  if (url.pathname === businessesOperation.openApiPath) return json(response, 200, BUSINESSES);
+  if (url.pathname === businessesOperation.openApiPath) return json(response, 200, account.businesses);
   if (url.pathname === readinessOperation.openApiPath) return json(response, 200, { businesses: [], pass });
+  if (url.pathname === panelTodayOperation.openApiPath && oldServer !== "missing") return json(response, 200, account.today);
+  const include = url.searchParams.getAll("include");
+  const asked = { ...Object.fromEntries(url.searchParams), ...(include.length === 0 ? {} : { include }) };
   const panelNotice = PANEL_NOTICE_PATH.exec(url.pathname);
-  if (panelNotice !== null && !oldServer) {
-    const query = panelNoticeOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));
-    if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
+  if (panelNotice !== null && oldServer !== "missing") {
+    const query = panelNoticeOperation.querySchema.safeParse(asked);
+    if (!query.success || (oldServer === "include" && include.length > 0)) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
     if (query.data.bidNo === LATE_NOTICE_BID_NO) await new Promise((resolve) => setTimeout(resolve, LATE_NOTICE_MS));
-    return json(response, 200, PANEL_NOTICES.get(FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo) ?? { state: "auction-not-found" });
+    return json(response, 200, noticeAnswer(account.notice(panelNotice[1], FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo), include));
   }
   const bidValue = BID_VALUE_PATH.exec(url.pathname);
   if (bidValue !== null) {
-    const include = url.searchParams.getAll("include");
-    const query = bidValueOperation.querySchema.safeParse({
-      ...Object.fromEntries(url.searchParams),
-      ...(include.length === 0 ? {} : { include }),
-    });
+    const query = bidValueOperation.querySchema.safeParse(asked);
     if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
     if (held !== null) await held.until;
     if (FAILING_BID_NOS.has(query.data.bidNo) && !healed) {
       return json(response, 503, { type: "https://eatbid.net/problems/dependency", title: "서버 오류", status: 503, code: "DEPENDENCY_UNAVAILABLE", requestId: "3f9a-21c7" });
     }
-    const key = `${bidValue[1]} ${FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo}`;
-    const found = BID_VALUES.get(key) ?? NOT_FOUND;
-    const answer = found.state === "valued" && query.data.include?.includes("value-models")
-      ? businessBidValueV1ResponseSchema.parse({ ...found, valueModels: VALUE_MODELS.get(key) ?? null })
-      : found;
+    const found = account.value(bidValue[1], FAILING_BID_NOS.get(query.data.bidNo) ?? query.data.bidNo) ?? NOT_FOUND;
+    const answer = found.state !== "valued" || pass.state === "active" ? found : { ...found, value: { state: "no-pass" } };
     // 진짜 Server처럼 공고명은 `include=auction-context`를 요청할 때만 싣는다(#982).
     if (answer.auction === undefined || query.data.include?.includes("auction-context")) return json(response, 200, answer);
     const { title: _title, ...auction } = answer.auction;
