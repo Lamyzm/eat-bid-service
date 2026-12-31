@@ -286,10 +286,15 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(dialHour(page, 9)).toHaveAttribute('aria-pressed', 'true');
     await expect(title).toHaveText(`9시 ${items(at(9))}`);
     await expect(hourSections(page).first()).toHaveAccessibleName('9시');
+    // 마감한 공고는 넣을 때 보는 기초금액 대신 언제 개찰하는지를 말한다.
+    const line = hourSections(page).first().getByRole('link').first();
+    await expect(line).toContainText(/\d{2}:\d{2} 개찰/);
+    await expect(line).not.toContainText('기초금액');
     await dialHour(page, 15).focus();
     await page.keyboard.press('Enter');
     await expect(title).toHaveText(`15시 ${items(at(15))}`);
     await expect(hourSections(page).first()).toHaveAccessibleName('15시');
+    await expect(line).toContainText('기초금액');
     await expect(dialHour(page, 15)).toBeFocused();
   });
 

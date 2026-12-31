@@ -40,6 +40,7 @@ export function HourSections({
     <NoticeLine
       key={notice.auctionId}
       notice={notice}
+      today={board.today}
       values={noticeValues(notice, rows.get(notice.auctionId) ?? null, columns)}
       isMany={columns.length > 1}
       nameOf={nameOf}

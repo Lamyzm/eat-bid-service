@@ -1,31 +1,32 @@
-/** @module 책임: 펼친 목록의 공고 한 줄 — 학교와 품목, 기초금액, 지금 할 말, 사업장마다의 값 — 을 그린다. 학교 줄을 누르면 그 공고로 간다. */
+/** @module 책임: 펼친 목록의 공고 한 줄 — 학교와 품목, 기초금액이나 개찰 시각, 지금 할 말, 사업장마다의 값 — 을 그린다. 학교 줄을 누르면 그 공고로 간다. */
 import Link from 'next/link';
 
 import { OpenValueMark } from '@/entities/bid-value-cell/components/open-value-mark';
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
-import { formatWonAmount } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
 
 import type { LineNotice } from '../utils/day-notices';
 import { lineWords, type NoticeValues } from '../utils/day-values';
-import { resultWord } from '../utils/notice-word';
+import { noticeFact, resultWord } from '../utils/notice-word';
 import { NoticeStatus } from './notice-status';
 import { OwnValue, ValueGrid } from './value-grid';
 
 export function NoticeLine({
   notice,
+  today,
   values,
   isMany,
   nameOf
 }: {
   readonly notice: LineNotice;
+  readonly today: string;
   readonly values: NoticeValues;
   readonly isMany: boolean;
   readonly nameOf: (businessId: string) => string;
 }) {
-  const { auctionId, organization, subject, baseAmount } = notice;
-  const base = baseAmount === null ? null : formatWonAmount(baseAmount);
+  const { auctionId, organization, subject } = notice;
+  const fact = noticeFact(notice, today);
   return (
     <li className='border-t border-line pt-1.5 pb-2 first:border-t-0'>
       <Link
@@ -34,22 +35,28 @@ export function NoticeLine({
         prefetch={false}
         className='flex min-h-11 items-center gap-2 rounded-row px-2 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid lg:min-h-10'
       >
-        {/* 자리가 모자라면 품목부터 줄이고 그다음이 이름이다. 금액은 끝자리까지 보인다. 자료 판이 좁은 창에서는 이름 아래로 내려간다. */}
+        {/* 자리가 모자라면 품목부터 줄이고 그다음이 이름이다. 금액과 시각은 끝까지 보인다. 자료 판이 좁은 창에서는 이름 아래로 내려간다. */}
         <span
           className='flex min-w-0 flex-1 items-baseline gap-x-2.5 text-label text-ink-2 max-lg:flex-wrap'
-          title={[organization, subject.full, base === null ? null : `기초금액 ${base}`]
+          title={[organization, subject.full, [fact?.label, fact?.text].filter(Boolean).join(' ')]
             .filter(Boolean)
             .join(', ')}
         >
           <b className='max-w-full min-w-0 truncate text-subhead font-bold tracking-tight text-ink-1'>
             {organization}
           </b>{' '}
-          <span className={cn('flex min-w-0 shrink-99', base !== null && 'lg:min-w-44')}>
+          <span
+            className={cn(
+              'flex min-w-0 shrink-99',
+              fact !== null && (fact.label === null ? 'lg:min-w-32' : 'lg:min-w-44')
+            )}
+          >
             <span className='truncate'>{subject.text}</span>
-            {base === null ? null : (
+            {fact === null ? null : (
               <span className='shrink-0 whitespace-pre'>
-                , <span className='max-lg:hidden'>기초금액 </span>
-                {base}
+                {', '}
+                {fact.label === null ? null : <span className='max-lg:hidden'>{fact.label} </span>}
+                {fact.text}
               </span>
             )}
           </span>
