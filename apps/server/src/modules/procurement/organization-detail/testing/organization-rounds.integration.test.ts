@@ -94,6 +94,7 @@ const input = (overrides: Partial<ListOrganizationRoundsInput> = {}): ListOrgani
   itemFilter: { kind: "all" },
   floorRate: null,
   before: null,
+  around: null,
   pointsLimit: 0,
   ...overrides,
 });
@@ -141,6 +142,41 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
       expect(vegetables.facets.items.find((entry) => entry.item === "육류")?.count).toBe(2);
       expect((await read({ itemFilter: { kind: "unknown" } })).rounds.map((round) => round.auctionId)).toEqual(["8104"]);
       expect((await read({ floorRate: "88.000" })).rounds.map((round) => round.auctionId)).toEqual(["8101"]);
+    });
+  }, 180_000);
+
+  test("한 시각의 앞뒤로 읽으면 두 해 전 회차가 오고, 점과 상한은 그 시각에 가까운 회차부터 고른다(#1610)", async () => {
+    await schoolDatabase.withDatabase(async ({ api }) => {
+      const reader = new DrizzleOrganizationRoundReader(drizzle({ client: api }));
+      const rounds = new ListOrganizationRounds(reader, fixedClock(NOW));
+      const read = async (overrides: Partial<ListOrganizationRoundsInput>) =>
+        organizationRoundsV1ResponseSchema.parse(toOrganizationRoundsResponse(await Effect.runPromise(rounds.execute(input(overrides))), { collected: false }));
+
+      // 2025-03은 지난 12달 밖이라 그냥 읽으면 없다. 그 시각의 앞뒤 12달에는 있다.
+      const old = await read({ months: 12, around: Temporal.Instant.from("2025-03-03T02:00:00Z") });
+      expect(old.rounds.map((round) => round.auctionId)).toEqual(["8103"]);
+      expect(old.meta.window).toEqual({ openedFrom: "2024-08-31T15:00:00Z", openedBefore: "2025-08-31T15:00:00Z" });
+
+      // 최근 시각이면 회차와 기간은 그대로고 점만 그 시각에 가까운 둘(8104, 8102)에 실린다. 줄은 여전히 개찰 늦은 순이다.
+      const recent = await read({ around: Temporal.Instant.from("2026-09-08T05:00:00Z"), pointsLimit: 2 });
+      expect(recent.rounds.map((round) => [round.auctionId, round.points === undefined])).toEqual([
+        ["8101", true], ["8102", false], ["8104", false], ["8103", true],
+      ]);
+      expect(recent.meta.window).toEqual((await read({})).meta.window);
+
+      // 상한이 회차보다 적으면 그 시각에 가까운 회차가 남고 전체 수는 그대로다.
+      const cut = await reader.readRounds({
+        organizationId: TARGET_ORGANIZATION_ID,
+        openedFrom: Temporal.Instant.from("2025-01-01T00:00:00Z"),
+        openedBefore: Temporal.Instant.from("2026-12-15T02:40:00Z"),
+        itemFilter: { kind: "all" },
+        floorRate: null,
+        around: Temporal.Instant.from("2025-03-03T02:00:00Z"),
+        limit: 2,
+        pointsLimit: 0,
+      });
+      expect(cut?.rounds.map((round) => round.fact.auctionAttemptId)).toEqual([8104n, 8103n]);
+      expect(cut?.sampleCount).toBe(4);
     });
   }, 180_000);
 
