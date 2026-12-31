@@ -19,9 +19,9 @@ describe('자리 지역의 이름', () => {
 
 describe('자리에 든 고객의 이름', () => {
   test('상호로 부르는 고객에게 다른 사업장 수를 붙이지 않는다', () => {
-    const name = { kind: 'business', label: '가나푸드', otherBusinessCount: 2 } as const;
-    expect(seatCustomerName(name)).toBe('가나푸드');
-    expect(seatCustomerNoun(name)).toBe('가나푸드 고객');
+    const name = { kind: 'business', label: '예시푸드', otherBusinessCount: 2 } as const;
+    expect(seatCustomerName(name)).toBe('예시푸드');
+    expect(seatCustomerNoun(name)).toBe('예시푸드 고객');
   });
 
   test('이름이 없는 고객은 문장에서 이름 없는 고객이라고 부른다', () => {

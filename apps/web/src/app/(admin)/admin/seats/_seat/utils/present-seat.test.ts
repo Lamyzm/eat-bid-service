@@ -14,17 +14,17 @@ const customer = (...labels: readonly string[]) =>
 
 describe('찾은 고객 옆의 글', () => {
   test('업체명으로 찾았으면 맞은 업체를 앞에 적는다', () => {
-    expect(customerHint(customer('가나푸드', '해들푸드'), '해들')).toBe('해들푸드 외 1곳');
-    expect(customerHint(customer('가나푸드', '해들푸드'), '홍길동')).toBe('가나푸드 외 1곳');
-    expect(customerHint(customer('가나푸드'), '')).toBe('가나푸드');
+    expect(customerHint(customer('예시푸드', '보기유통'), '보기')).toBe('보기유통 외 1곳');
+    expect(customerHint(customer('예시푸드', '보기유통'), '홍길동')).toBe('예시푸드 외 1곳');
+    expect(customerHint(customer('예시푸드'), '')).toBe('예시푸드');
     expect(customerHint(customer(), '')).toBe('사업장 없음');
   });
 
   test('이름이 이미 상호면 사업장 수만 적는다', () => {
     const row = customerRow({
-      name: { kind: 'business', label: '가나푸드', otherBusinessCount: 1 },
+      name: { kind: 'business', label: '예시푸드', otherBusinessCount: 1 },
       businessCount: 2,
-      businesses: [listBusiness({ label: '가나푸드' }), listBusiness({ label: '해들푸드' })]
+      businesses: [listBusiness({ label: '예시푸드' }), listBusiness({ label: '보기유통' })]
     });
     expect(customerHint(row, '')).toBe('사업장 2곳');
   });
@@ -32,7 +32,7 @@ describe('찾은 고객 옆의 글', () => {
 
 describe('들어 있는 고객 옆의 글', () => {
   test('고객마다 번호를 적고, 상호로 부르는 고객은 사업장이 더 있으면 수를 적는다', () => {
-    const firm = { kind: 'business', label: '가나푸드' } as const;
+    const firm = { kind: 'business', label: '예시푸드' } as const;
     expect(customerNo('12')).toBe('고객 12');
     expect(accountHint(HONG)).toBeNull();
     expect(accountHint({ kind: 'unnamed' })).toBeNull();

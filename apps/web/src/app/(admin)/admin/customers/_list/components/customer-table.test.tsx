@@ -52,8 +52,8 @@ function renderTable(
 
 describe('고객 표의 맡은 지역', () => {
   test('이용 중인데 맡은 지역이 없으면 그 고객을 고른 자리 화면으로 보낸다', () => {
-    const screen = renderTable('ends', undefined, [customerRow({ seatAreas: [] })], '해들푸드');
-    const link = screen.getByRole('link', { name: '지역 없음 해들푸드 맡은 지역 정하기' });
+    const screen = renderTable('ends', undefined, [customerRow({ seatAreas: [] })], '보기유통');
+    const link = screen.getByRole('link', { name: '지역 없음 보기유통 맡은 지역 정하기' });
     expect(link.getAttribute('href')).toBe('/admin/seats?customer=7');
   });
 });

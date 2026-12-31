@@ -84,7 +84,7 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
     {
       describeCustomers: async (ids) => {
         described.push(ids);
-        return new Map(ids.map((id) => [id, { name: { kind: "business", label: `가나푸드 ${id}`, otherBusinessCount: 0 } } as unknown as OperatorTaskCustomerRecord]));
+        return new Map(ids.map((id) => [id, { name: { kind: "business", label: `예시푸드 ${id}`, otherBusinessCount: 0 } } as unknown as OperatorTaskCustomerRecord]));
       },
     },
     { standing: async () => ({ active: [4n, 5n], recentlyEnded: [], endsAt: new Map() }) },
@@ -184,7 +184,7 @@ describe("운영자 계정 자리 HTTP 오류 번역", () => {
     expect<unknown>(operatorAccountSeatV1Operations.getOperatorAccountSeats.successResponses[200].schema.parse(response)).toEqual(response);
     expect(response).toMatchObject({
       workspaceId: "4",
-      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ accountSeatId: "2", workspaceId: "5", name: { kind: "business", label: "가나푸드 5" }, active: true }] }],
+      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ accountSeatId: "2", workspaceId: "5", name: { kind: "business", label: "예시푸드 5" }, active: true }] }],
       changes: [],
     });
     expect(response.asOf.startsWith("2027-01-01T04:00:00")).toBe(true);
