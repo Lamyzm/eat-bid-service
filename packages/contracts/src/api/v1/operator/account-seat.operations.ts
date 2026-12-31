@@ -19,7 +19,7 @@ const operatorAccountSeatsV1ResponseSchema = operatorAccountSeatsSchema.meta({ i
 const operatorSeatsV1ResponseSchema = z.strictObject({
   areaGroups: z.array(operatorSeatAreaGroupSchema).max(64),
   occupied: z.array(operatorOccupiedSeatSchema).max(maxAccountSeats),
-  // 참가제한지역 mart의 활성 build가 아직 없으면 null이다. 모두 0건이라는 뜻이 아니다.
+  // 참가제한지역 mart의 활성 build나 그 build의 12달 줄이 아직 없으면 null이다. 모두 0건이라는 뜻이 아니다.
   auctionCounts: operatorSeatAuctionCountsSchema.nullable(),
   asOf: instantTextSchema,
 }).meta({ id: "OperatorSeatsV1Response" });

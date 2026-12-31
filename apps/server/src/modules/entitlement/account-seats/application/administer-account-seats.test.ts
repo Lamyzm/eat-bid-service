@@ -58,7 +58,7 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
   const added: Parameters<AccountSeatStore["add"]>[1][] = [];
   const described: (readonly bigint[])[] = [];
   const store: AccountSeatStore = {
-    workspaceExists: async () => options.missing !== true,
+    customerExists: async () => options.missing !== true,
     current: async () => {
       if (options.broken === true) throw new Error("연결이 끊김");
       return current;

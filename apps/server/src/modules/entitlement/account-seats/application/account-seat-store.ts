@@ -23,7 +23,8 @@ export interface AccountSeatChangeRecord {
 }
 
 export interface AccountSeatStore {
-  workspaceExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
+  /** 고객 계정이 있는지 답한다. 속도 점검 계정(ADR 0151)은 고객이 아니라 거짓이다. */
+  customerExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
   /** 모든 계정이 지금 든 자리다. 지역 코드, 품목, 넣은 차례 순이다. 겹침을 찾으려면 어차피 모두 봐야 해 계정마다 나눠 읽지 않는다. */
   current(transaction: TransactionHandle): Promise<readonly AccountSeatRecord[]>;
   /** 계정 하나의 자리를 넣고 뺀 일이다. 새것부터 `limit`줄이다. */
