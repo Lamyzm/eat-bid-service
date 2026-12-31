@@ -37,6 +37,11 @@ test.afterEach(stopRewriting);
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 누른 뒤에 컴파일하면 주소가 5초 안에 바뀌지 않아(#1560) 도착 화면을 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/auctions/9302')).toBeOK();
+});
+
 /** 달력의 하루다. 날짜는 `2026-12-23` 꼴로 준다. */
 const calendarDay = (page: Page, day: string) =>
   page.getByRole('button', {

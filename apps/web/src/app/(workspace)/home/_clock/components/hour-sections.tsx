@@ -14,7 +14,7 @@ import type { ClockBoard } from '../utils/clock-board';
 import type { HourSlot } from '../utils/day-board';
 import type { LineNotice } from '../utils/day-notices';
 import { noticeValues } from '../utils/day-values';
-import { openingNote, slotNote } from '../utils/slot-note';
+import { othersNote, slotNote } from '../utils/slot-note';
 import { MoreNotices } from './more-notices';
 import { NoticeLine } from './notice-line';
 
@@ -63,7 +63,7 @@ export function HourSections({
         <Section
           name={others}
           title={`${others} ${formatCount(board.others.length)}`}
-          note={openingNote(board.others, board.now)}
+          note={othersNote(board.others, board.now)}
         >
           {board.others.map(lineOf)}
         </Section>

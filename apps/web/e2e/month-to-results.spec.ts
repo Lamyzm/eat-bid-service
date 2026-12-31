@@ -21,6 +21,11 @@ test.use({
   launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] }
 });
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 누른 뒤에 컴파일하면 주소가 5초 안에 바뀌지 않아(#1560) 도착 화면을 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/results')).toBeOK();
+});
+
 const WINS = '**/api/v1/me/value-method-wins*';
 /** 홈의 공고 목록이다. */
 const COMPARED = '**/api/v1/me/result-auctions*';

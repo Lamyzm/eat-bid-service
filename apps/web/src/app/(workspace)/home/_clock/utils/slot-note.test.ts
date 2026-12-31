@@ -4,7 +4,7 @@ import { waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
 import type { HourNote, HourSlot } from './day-board';
 import { dayNotices, type DayNoticesInput } from './day-notices';
-import { openingNote, slotNote } from './slot-note';
+import { othersNote, slotNote } from './slot-note';
 
 const NOW = Date.parse(kst(10, 42));
 const TODAY = '2026-11-23';
@@ -38,12 +38,14 @@ describe('시각 제목 옆의 한마디', () => {
     expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }), at)).toBe('개찰 전');
   });
 
-  test('묶음의 공고가 모두 개찰했으면 개찰까지 남은 시간을 말하지 않는다', () => {
+  test('시각 줄 밖의 묶음은 개찰 시각이 섞였으면 다음 개찰의 시각만 말한다', () => {
     const at15 = { opensAt: kst(15) };
     const at11 = { opensAt: kst(11) };
     const opened = { opensAt: kst(10) };
-    expect(openingNote([opened, at15, at11], NOW)).toBe('18분 뒤 개찰');
-    expect(openingNote([opened, { opensAt: null }], NOW)).toBeNull();
+    expect(othersNote([at11, at11], NOW)).toBe('18분 뒤 개찰');
+    expect(othersNote([at15, at11, at11], NOW)).toBe('다음 개찰 11:00');
+    expect(othersNote([opened, at11], NOW)).toBe('다음 개찰 11:00');
+    expect(othersNote([opened, { opensAt: null }], NOW)).toBeNull();
   });
 
   test('개찰했으면 결과를 말한다', () => {
