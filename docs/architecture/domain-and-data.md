@@ -483,9 +483,21 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - 이용권을 새로 주는 줄과 같은 transaction에서 정한다. 이용 중인 계정의 연장, 취소, 해지는 칸 수를 바꾸지 않는다. 쓰는 쪽은 모두 계정 행을 `FOR UPDATE`로
   잠그므로 등록이 읽은 칸 수와 저장된 칸 수가 어긋나지 않는다.
 
+#### 계정의 자리 (`app.account_seat`)
+
+운영자가 어느 계정을 어느 지역과 품목에 넣었는지의 권위다([ADR 0152](../adr/0152-operator-places-accounts-in-region-item-seats.md)). 운영자 경로만 쓴다.
+
+- **한 줄은 (계정, eaT 참가제한지역 code value, 품목 원자 code value, 넣은 때와 운영자, 뺀 때와 운영자)다.** 뺀 때가 비어 있으면 지금 든 자리다. 줄을 지우지 않으므로 이 표가
+  바꾼 기록을 겸한다. 뺐다가 다시 넣으면 새 줄이다.
+- **막는 것은 같은 계정이 같은 자리에 두 번 드는 일뿐이다(부분 unique).** 다른 계정과 겹치는 것은 막지 않고 운영자 응답에 싣는다. 고객 응답에는 자리도 겹침도 없다.
+- **지역은 여덟 시도(서울, 부산, 대구, 인천, 대전, 울산, 제주, 세종)는 시도 `전체`, 나머지는 시군구 코드다.** FK는 `code_value`까지만 막으므로 체계와 단위 검사는 서버가 진다.
+  품목은 `eatbid:auction-item` 원자만이고 `품목 제한 없음`은 받지 않는다.
+- 기간, 상태, 결제 조건이 없다. 이용권이 끝나도 자리는 남는다. 아직 값 판정에는 쓰지 않는다(#1594).
+
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
-> 지금은 값 판정에 쓰지 않는다. 값을 받는 조건은 이용권 하나다(ADR 0089 결정 3). 아래 표에 쓰는 API는 부르는 화면이 없다(#759).
+> 지금은 값 판정에 쓰지 않는다. 값을 받는 조건은 이용권 하나다(ADR 0089 결정 3). 아래 표에 쓰는 API는 부르는 화면이 없고(#759), 자리는 위 `app.account_seat`이
+> 대신한다(ADR 0152 결정 2).
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),
 [PDR-0010](../product/decisions/0010-market-seat-pilot-operation.md)).
