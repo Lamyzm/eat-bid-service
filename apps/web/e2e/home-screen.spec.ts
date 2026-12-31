@@ -253,11 +253,64 @@ test.describe('화면 숫자', () => {
     await settled(page);
     // 120줄을 한 번에 그리면 칸을 펼치는 순간 화면이 멈춘다.
     expect(await rows.count()).toBeLessThan(40);
+    // 읽기 도구에는 붙은 줄이 아니라 그 묶음의 공고 수(와 머리 한 줄)를 말한다.
+    const whole = await sheet(page)
+      .getByRole('button', { name: /^eatbid 값만 낙찰/ })
+      .innerText();
+    await expect(sheet(page).getByRole('table')).toHaveAttribute(
+      'aria-rowcount',
+      String(1 + Number(whole.replace(/\D/g, '')))
+    );
     await rows.nth(1).getByRole('button').focus();
     for (let order = 2; order <= 60; order += 1) {
       await page.keyboard.press('ArrowDown');
       await expect(rows.nth(order).getByRole('button')).toBeFocused();
     }
+  });
+
+  test('화면이 바빠 끝에 닿았다는 알림이 앞 알림과 한꺼번에 와도 eatbid 값이었다면 낙찰 표는 이어 그린다', async ({
+    page
+  }) => {
+    // 표 끝을 지켜보는 알림만 붙잡아 뒀다가 쌓인 채로 한 번에 넘긴다.
+    await page.addInitScript(() => {
+      const held: { entries: IntersectionObserverEntry[]; send: () => void }[] = [];
+      const Native = window.IntersectionObserver;
+      window.IntersectionObserver = class extends Native {
+        constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          if (options?.rootMargin !== '0px 0px 100% 0px') {
+            super(callback, options);
+            return;
+          }
+          const mine = { entries: [] as IntersectionObserverEntry[], send: () => {} };
+          super((entries, observer) => {
+            mine.entries.push(...entries);
+            mine.send = () => callback(mine.entries.splice(0), observer);
+          }, options);
+          held.push(mine);
+        }
+      };
+      Object.assign(window, {
+        heldNow: () => held.at(-1)?.entries.map(({ isIntersecting }) => isIntersecting) ?? [],
+        sendHeld: () => held.at(-1)?.send()
+      });
+    });
+    const heldNow = () =>
+      page.evaluate(() => (window as unknown as { heldNow: () => boolean[] }).heldNow());
+    const sendHeld = () =>
+      page.evaluate(() => (window as unknown as { sendHeld: () => void }).sendHeld());
+    await openHome(page, { search: '?open=missed' });
+    const rows = sheet(page).getByRole('row');
+    await expect(rows.nth(1)).toBeVisible();
+    // 표 끝이 한 화면 밖으로 나갈 때까지는 알림을 바로 넘긴다.
+    await expect(async () => {
+      if ((await heldNow()).at(-1)) await sendHeld();
+      expect(await heldNow()).toEqual([false]);
+    }).toPass();
+    const before = await rows.count();
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect.poll(heldNow).toEqual([false, true]);
+    await sendHeld();
+    await expect.poll(() => rows.count()).toBeGreaterThan(before);
   });
 
   test('eatbid 값이었다면 낙찰 칸이 가만히 있는 마우스 아래에서 펼쳐져도 달이 짚이지 않고, 마우스를 움직이거나 키보드로 누르면 그달이 된다', async ({

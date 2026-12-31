@@ -27,8 +27,9 @@ export function useDrawnRows<Row>(rows: readonly Row[]) {
     (place: HTMLElement | null) => {
       if (place === null) return;
       const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry?.isIntersecting)
+        (entries) => {
+          // 화면이 바쁘면 알림이 밀려 여럿이 함께 온다. 마지막이 지금이다. 처음 것만 보면 끝에 닿은 것을 놓쳐 더 그리지 않는다.
+          if (entries.at(-1)?.isIntersecting)
             startTransition(() => {
               setLimit(limit + ROWS_AT_ONCE);
             });

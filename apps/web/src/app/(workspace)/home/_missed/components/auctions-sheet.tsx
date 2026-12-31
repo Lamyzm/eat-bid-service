@@ -31,7 +31,7 @@ export function AuctionsSheet({
   /** 고른 묶음의 이름이다. */
   readonly groupName: string;
   readonly listed: ComparedAuctions;
-  /** 고른 묶음과 달이다. 바뀌면 표가 맨 위부터 다시 보인다. */
+  /** 고른 묶음, 달, 사업장이다. 바뀌면 표가 맨 위부터 다시 보인다. */
   readonly listKey: string;
   /** 아직 읽지 않은 공고 수다. */
   readonly rest: number;

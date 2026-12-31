@@ -151,7 +151,13 @@ export function AuctionsTable({
   return (
     <>
       {/* 열 폭은 `missed.css`가 머리에서 정한다. 줄이 이어 그려지거나 `더 보기`로 늘어도 열이 움직이지 않는다. */}
-      <SheetTable data-slot='compared-table' className='table-fixed' aria-label={label}>
+      <SheetTable
+        data-slot='compared-table'
+        className='table-fixed'
+        aria-label={label}
+        // 아직 그리거나 읽지 않은 줄까지 센다. 읽기 도구는 붙어 있는 줄만 세어 표가 작다고 말한다. 하나는 머리 줄이다.
+        aria-rowcount={1 + auctions.length + rest}
+      >
         <TableHeader>
           <TableRow>
             <TableHead scope='col' className='text-left'>

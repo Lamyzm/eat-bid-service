@@ -95,6 +95,7 @@ function ComparedSheet({
   readonly figures: ReplayFigures;
 }) {
   const { group } = useCompareGroup();
+  const { picked: businessIds } = usePickedBusinesses();
   const listed = useComparedAuctions(wins, group, month);
   const tabs = <CompareTabs wins={wins} month={month} figures={figures} />;
   switch (listed.kind) {
@@ -118,7 +119,7 @@ function ComparedSheet({
             tabs={tabs}
             groupName={picked?.name ?? ''}
             listed={listed.value}
-            listKey={`${group} ${month ?? 'year'}`}
+            listKey={[group, month ?? 'year', ...businessIds].join('|')}
             rest={Math.max(0, (picked?.count ?? 0) - listed.value.auctions.length)}
           />
         </Refreshing>
