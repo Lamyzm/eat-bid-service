@@ -3,6 +3,7 @@
  * 되지 않은 공고를 지났다고 말하지 않는다.
  */
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+import { formatCount } from '@/shared/lib/number-format';
 
 import { clockText, monthDayText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { MINUTE } from '@/app/(workspace)/auctions/[auctionId]/_utils/server-clock';
@@ -17,8 +18,6 @@ export interface ProgressStep {
   readonly name: string;
   readonly note: string | null;
   readonly state: 'done' | 'now' | 'next';
-  /** 재공고 단계만 갖는다. */
-  readonly auctionId: string | null;
 }
 
 export interface Progress {
@@ -27,6 +26,8 @@ export interface Progress {
     | { readonly kind: 'duration'; readonly parts: readonly DurationPart[] }
     | { readonly kind: 'word'; readonly text: string };
   readonly steps: readonly ProgressStep[];
+  /** 명단을 볼 수 있는 때다(`보통 10:21 이후`). 모르거나 더 기다릴 명단이 없으면 null이다. */
+  readonly rosterText: string | null;
   /** 유찰이면 더 기다릴 명단이 없다. */
   readonly failed: boolean;
   /** 아직 값을 넣을 수 있는 때다. */
@@ -45,19 +46,21 @@ export function durationParts(minutes: number): readonly DurationPart[] {
   return all.slice(first, first + 2).filter(({ amount }) => amount > 0);
 }
 
+/** 한 덩이로 쓴 시간(`2시간 36분`)이다. */
+export function durationText(main: Progress['main']): string {
+  return main.kind === 'word'
+    ? main.text
+    : main.parts.map(({ amount, unit }) => `${amount}${unit}`).join(' ');
+}
+
 /** 오늘이 아닌 시각에는 날짜를 붙인다. */
 function whenText(instant: string, now: number): string {
   const today = kstDateTextOf(now) === kstDateTextOf(instantMilliseconds(instant));
   return today ? clockText(instant) : `${monthDayText(instant)} ${clockText(instant)}`;
 }
 
-function step(
-  name: string,
-  state: ProgressStep['state'],
-  note: string | null,
-  auctionId: string | null = null
-): ProgressStep {
-  return { name, state, note, auctionId };
+function step(name: string, state: ProgressStep['state'], note: string | null): ProgressStep {
+  return { name, state, note };
 }
 
 export function presentProgress(input: {
@@ -72,6 +75,8 @@ export function presentProgress(input: {
   const waiting = opening !== null && now >= opening;
   const beforeDeadline = !waiting && deadline !== null && now < deadline;
   const target = beforeDeadline ? deadline : opening;
+  const rosterText =
+    rosterExpectedAt === null ? null : `보통 ${whenText(rosterExpectedAt, now)} 이후`;
   const steps = [
     step(
       STAGE_TEXT.before,
@@ -83,11 +88,7 @@ export function presentProgress(input: {
       waiting ? 'now' : 'next',
       openedAt === null ? null : `${whenText(openedAt, now)} 개찰`
     ),
-    step(
-      STAGE_TEXT.opened,
-      'next',
-      rosterExpectedAt === null ? null : `보통 ${whenText(rosterExpectedAt, now)} 이후`
-    )
+    step(STAGE_TEXT.opened, 'next', rosterText)
   ];
   return {
     title:
@@ -108,6 +109,7 @@ export function presentProgress(input: {
             )
           },
     steps,
+    rosterText,
     failed: false,
     // 마감을 모르는 공고는 서버도 마감 전으로 보고 값을 준다.
     biddable: !waiting && (deadline === null || now < deadline)
@@ -118,18 +120,43 @@ export function presentProgress(input: {
 export function presentFailed(input: {
   readonly now: number;
   readonly openedAt: string;
-  readonly rebidId: string | null;
+  readonly hasRebid: boolean;
 }): Progress {
-  const { now, openedAt, rebidId } = input;
+  const { now, openedAt, hasRebid } = input;
   return {
     title: '이 공고',
     main: { kind: 'word', text: STAGE_TEXT.failed },
     steps: [
       step('개찰', 'done', whenText(openedAt, now)),
       step(STAGE_TEXT.failed, 'now', null),
-      ...(rebidId === null ? [] : [step('재공고', 'next', null, rebidId)])
+      ...(hasRebid ? [step('재공고', 'next', null)] : [])
     ],
+    rosterText: null,
     failed: true,
     biddable: false
   };
+}
+
+/** 큰 글 아래의 두 줄이다. 사업장이 한 곳이면 명단을 볼 수 있는 때는 옆의 단계가 말한다. */
+export function leadLines(input: {
+  readonly progress: Progress;
+  /** 예상 참여 업체 수다. */
+  readonly crowd: number | null;
+  readonly bidderCount: number | null;
+  readonly isMany: boolean;
+}): readonly string[] {
+  const { progress, crowd, bidderCount, isMany } = input;
+  const { failed, rosterText, steps } = progress;
+  const lines = failed
+    ? [
+        ...steps.slice(0, 1).map(({ name, note }) => (note === null ? null : `${note} ${name}`)),
+        bidderCount === null || bidderCount === 0
+          ? null
+          : `참여 업체 수 ${formatCount(bidderCount, '곳')}`
+      ]
+    : [
+        crowd === null ? null : `예상 참여 업체 수 ${formatCount(crowd, '곳')}`,
+        rosterText === null || !isMany ? null : `${STAGE_TEXT.opened} ${rosterText}`
+      ];
+  return lines.filter((line) => line !== null);
 }

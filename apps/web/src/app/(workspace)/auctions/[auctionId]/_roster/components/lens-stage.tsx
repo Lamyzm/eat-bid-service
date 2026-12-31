@@ -184,10 +184,7 @@ function Drawing({
         className='fill-transparent stroke-plot-won'
         strokeWidth={3}
       />
-      <Lens
-        {...glass}
-        view={lensView({ place: glass.place, window: look, spots, floor, roomy: true })}
-      />
+      <Lens {...glass} view={lensView({ place: glass.place, window: look, spots, floor })} />
     </>
   );
 }

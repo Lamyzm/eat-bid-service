@@ -89,7 +89,7 @@ export function BoardTile({
   const toggle = useRef<HTMLButtonElement>(null);
   useCoverFocus(isOpen && !isBase, tile);
   // 바탕 칸은 사용자가 닫는 것이 아니라 다른 칸이 열려 비켜난다. 초점은 새로 연 칸의 것이다.
-  useFocusReturn(isOpen && !isBase, toggle);
+  useToggleFocus(isOpen && !isBase, toggle);
   return (
     <m.section
       ref={tile}
@@ -163,14 +163,15 @@ export function BoardTile({
 }
 
 /**
- * 칸을 닫으면 초점이 그 칸으로 돌아온다. 단추는 여닫아도 같은 요소라 단추를 눌러 닫으면 초점이 그대로다. 펼친 내용 안에 초점이 있었거나 빈 바탕을 눌러
- * 닫으면 초점이 이 칸을 감싼 요소(body나 본문)로 떨어지므로 그때만 옮긴다 — 다른 칸이나 메뉴로 간 초점은 빼앗지 않는다.
+ * 칸을 여닫으면 초점이 그 칸의 단추에 남는다. 단추는 여닫아도 같은 요소라 단추를 눌렀으면 초점이 그대로다. 펼친 내용 안에 초점이 있었거나 빈 바탕을 눌러
+ * 닫을 때, 접힌 내용 안의 단추(`나머지 4곳`)로 열 때는 누른 것이 사라져 초점이 이 칸을 감싼 요소(body나 본문)로 떨어지므로 그때만 옮긴다 — 다른 칸이나
+ * 메뉴로 간 초점은 빼앗지 않는다.
  */
-function useFocusReturn(isOpen: boolean, toggle: RefObject<HTMLButtonElement | null>) {
+function useToggleFocus(isOpen: boolean, toggle: RefObject<HTMLButtonElement | null>) {
   const wasOpen = useRef(isOpen);
   useEffect(() => {
     const button = toggle.current;
-    if (wasOpen.current && !isOpen && document.activeElement?.contains(button))
+    if (wasOpen.current !== isOpen && document.activeElement?.contains(button))
       button?.focus({ preventScroll: true });
     wasOpen.current = isOpen;
   }, [isOpen, toggle]);

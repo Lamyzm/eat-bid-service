@@ -12,6 +12,8 @@ import { mainMenu, menuGroups, operatorMenu, operatorMenuGroup, type NavGroup } 
 interface TopBarProps {
   /** 세션을 읽는 계정 자리다. shell은 endpoint를 읽지 않으므로 상위 layout이 넣는다. */
   readonly account?: React.ReactNode;
+  /** 확장을 연결하기 전에만 서는 `확장 설치` 자리다. 연결 여부는 세션을 읽는 쪽이 답한다. */
+  readonly extensionEntry?: React.ReactNode;
   /**
    * 운영자 메뉴를 감싸는 문이다. 메뉴의 모양과 자리는 머리가 소유하고, 운영자인지는 세션을 읽는 쪽이 답한다 — 머리는 세션을 모른다.
    * 문이 없으면 운영자 메뉴를 그리지 않는다.
@@ -29,7 +31,7 @@ interface TopBarProps {
  * (workspace-layout.css). 맨 위에서는 투명해 바탕 위에 서고, 화면을 내리면 유리로 붙는다(`GlassHeader`, PDR-0035). 안쪽 폭은
  * 모든 화면에서 한 폭이라 메뉴를 눌러 옮기는 동안 로고·메뉴·계정 자리가 움직이지 않는다(#1171).
  */
-export function TopBar({ account, operatorGate, search }: TopBarProps) {
+export function TopBar({ account, extensionEntry, operatorGate, search }: TopBarProps) {
   return (
     <GlassHeader>
       {/* 로고와 메뉴 사이 16은 부품판 값(로고 오른쪽 12 + 줄 간격 4)이다. 좌우 여백은 화면 틀(PageFrame)과 같은 셸 여백이라 판 꼴
@@ -50,6 +52,8 @@ export function TopBar({ account, operatorGate, search }: TopBarProps) {
           )}
         </div>
         <div className='ms-auto flex shrink-0 items-center gap-1'>
+          {/* 오른쪽 묶음의 맨 앞이라 서버의 답이 늦게 와도 찾기와 계정 자리가 밀리지 않는다. */}
+          {extensionEntry}
           {/* 늘 있지 않은 표지(수집 늦음)의 자리다. 메뉴와 찾기 사이의 빈 곳으로 자라 찾기를 밀지 않는다. */}
           <DockSlotHost slot='header-notice' className='hidden empty:hidden lg:block' />
           {search?.(menuGroups, operatorMenuGroup)}

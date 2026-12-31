@@ -1,4 +1,4 @@
-/** @module 책임: 넣은 기록이 있는 사업장의 펼친 칸이다. 왼쪽은 낙찰했을 건수와 방식마다의 요약, 오른쪽은 공고마다의 값과 등수다. */
+/** @module 책임: 넣은 기록이 있는 사업장의 펼친 칸이다. 왼쪽은 낙찰했을 건수와 실제 값과의 요약, 오른쪽은 공고마다의 값과 등수다. */
 import { groupDigits } from '@/shared/lib/number-format';
 import { withJosa } from '@/shared/lib/josa';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
