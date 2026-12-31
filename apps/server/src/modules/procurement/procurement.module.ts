@@ -124,10 +124,13 @@ import { ValueOrderModule } from "./value-order/value-order.module";
 import { GetMyPanelNotice } from "./panel-notice/application/get-my-panel-notice";
 import { DrizzleClosedNoticeReader } from "./panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { PanelNoticeController } from "./panel-notice/presentation/http/panel-notice.controller";
+import { ListMyPanelToday } from "./panel-today/application/list-my-panel-today";
+import { PanelTodayController } from "./panel-today/presentation/http/panel-today.controller";
 import { OpeningDayModule } from "./opening-day/opening-day.module";
 import { AccountReplayValues } from "./shared/value-split/application/account-replay-values";
 import { ReceivedValues } from "./shared/value-split/application/received-values";
 import { PastValuesModule } from "./shared/value-split/past-values.module";
+import { SummarizeMyBidHistory } from "./bid-history-summary/application/summarize-my-bid-history";
 import { BidHistorySummaryModule } from "./bid-history-summary/bid-history-summary.module";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
@@ -911,6 +914,7 @@ const getMyPanelNoticeProvider = {
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CheckAuctionAmountAccess, OPEN_AUCTION_READER, AUCTION_READER, AUCTION_LEDGER_READER,
     GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK, ENVIRONMENT,
+    DATABASE, GetMyResultPeriods,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -925,11 +929,28 @@ const getMyPanelNoticeProvider = {
     given: DecideBeforeOpeningValues,
     clock: Clock,
     environment: Environment,
+    database: Database,
+    periods: GetMyResultPeriods,
   ) => new GetMyPanelNotice({
     snapshot, businesses, access, openAuctions, auctions, ledger, outcome, roster, replay, given, clock,
     splitsValues: environment.valueSplitEnabled,
     closedNotices: new DrizzleClosedNoticeReader(),
+    entered: new DrizzleBeforeOpeningFactReader(database),
+    periods,
   }),
+};
+
+// 확장 패널의 오늘 넣을 공고다(#1556). 넣은 공고와 열린 공고 목록이 이 모듈에만 있어 위 패널 공고 기록과 같은 까닭으로 여기서 잇는다.
+const listMyPanelTodayProvider = {
+  provide: ListMyPanelToday,
+  inject: [SummarizeMyBidHistory, ListMyEnteredAuctions, ELIGIBILITY_AREA_READER, ListOpenAuctions, CLOCK],
+  useFactory: (
+    history: SummarizeMyBidHistory,
+    entered: ListMyEnteredAuctions,
+    areas: EligibilityAreaReader,
+    notices: ListOpenAuctions,
+    clock: Clock,
+  ) => new ListMyPanelToday({ history, entered, areas, notices, clock }),
 };
 
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
@@ -1035,6 +1056,7 @@ const findMyBidObservationsProvider = {
     AnalysisMonthlyController,
     AnalysisOptionsController,
     PanelNoticeController,
+    PanelTodayController,
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
@@ -1106,6 +1128,7 @@ const findMyBidObservationsProvider = {
     listMyRecentBidAreasProvider,
     listMyEnteredAuctionsProvider,
     getMyPanelNoticeProvider,
+    listMyPanelTodayProvider,
   ],
 })
 export class ProcurementModule {}
