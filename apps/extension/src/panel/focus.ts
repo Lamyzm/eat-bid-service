@@ -23,7 +23,7 @@ export function rememberFocus(root: Element): void {
 }
 
 /** 누르면 화면이 바뀌어 사라지는 단추다. 다시 생기지 않으므로 이어 줄 자리를 따로 정한다. */
-const LEAVING_BUTTONS: ReadonlySet<string> = new Set(['panel-retry', 'panel-sign-in', 'panel-setup', 'panel-register', 'panel-switch-account']);
+const LEAVING_BUTTONS: ReadonlySet<string> = new Set(['panel-retry', 'panel-today-retry', 'panel-sign-in', 'panel-setup', 'panel-register', 'panel-switch-account']);
 
 /** 제목에 초점을 둔 뒤 공고 기록이 늦게 와 판이 갈리면 새 제목으로 다시 잇는다. */
 const TO_TITLE: ReadonlySet<string> = new Set([TITLE, ...LEAVING_BUTTONS]);

@@ -14,10 +14,13 @@
 - `panel-view.ts`: 그 상태와 공고 사실, 지난 낙찰을 패널 한 장의 재료로 모으는 규칙.
 - `notice-outcome.ts`: 이미 넣었거나 마감된 공고의 글과 숫자(내 값, 명단 나오기 전, 개찰 결과).
 - `result-track.ts`: 개찰 결과 그림의 점 자리와 그 위 한 줄.
-- `past-awards.ts`: 이 학교 지난 낙찰의 줄.
-- `value-models-view.ts`: 모델 칸과 이번 달 선정.
+- `past-awards.ts`: 이 학교 지난 낙찰 다섯 건과, 추천이나 넣은 값에서 떨어진 만큼.
+- `award-ruler.ts`: 그 다섯 건과 기준을 눈금자에 놓을 자리와 이름표가 겹치지 않게 벌리는 셈.
+- `entered-firms.ts`: 이 공고에 넣은 내 사업장의 수와 이름.
+- `recent-year.ts`: 지금 로그인한 사업장의 최근 1년 두 건수와 달마다의 건수.
+- `today-notices.ts`: 공고를 열지 않은 화면의 오늘 넣을 공고 줄.
 - `no-value.ts`: 값이 없는 까닭을 상태 사전의 표지로 옮기는 규칙.
 - `value-gap.ts`·`value-format.ts`: 두 값의 차이와 %·원 표기.
-- `notice-facts.ts`: 값 아래 공고 확인표(학교·공고명, 기초금액·마감·공고번호·하한율)에 끼울 사실과 그 표기(#982).
+- `notice-facts.ts`: 공고 머리(학교, 마감까지 남은 시간, 품목·하한율·기초금액)에 끼울 사실과 그 표기.
 - `open-notice.ts`: 사이트에서 누른 공고를 어느 eaT 탭에서 열지, 그 탭에서 무엇을 할지와 주문의 모양(ADR 0143).
 - `eat-page-messages.ts`: content script와 패널이 주고받는 메시지 이름(두 칸이 모두 judge만 부를 수 있어 여기 둔다).

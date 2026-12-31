@@ -17,7 +17,7 @@ const READING: EatPageReading = {
 const FACTS: PanelFacts = {
   reading: READING,
   session: { kind: 'signed-in', account: null },
-  match: { kind: 'matched', businessId: '41', label: '해들푸드' },
+  match: { kind: 'matched', businessId: '41', label: '해들푸드', businesses: [{ businessId: '41', label: '해들푸드' }] },
   now: Temporal.ZonedDateTime.from('2026-12-11T10:00:00+09:00[Asia/Seoul]'),
 };
 

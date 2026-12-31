@@ -7,13 +7,14 @@ import {
   sidoId,
   sigunguId
 } from '../../../src/app/(workspace)/home/__fixtures__/national-regions';
+import { REPLAY_SCENES, staged, type ReplayScene } from './replay-scenes';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const NOTICES_PER_DAY = 100_000;
 
-/** 개찰이 끝난 날, 이른 아침이라 결과가 몇 건뿐인 오늘, 유찰과 결과 모름만 있는 날이다. */
-type Mix = 'settled' | 'early' | 'nothing-drawn';
+/** 개찰이 끝난 날, 이른 아침이라 결과가 몇 건뿐인 오늘, 유찰과 결과 모름만 있는 날, 다시 보기의 상태를 하나씩 담은 날(#1294)이다. */
+type Mix = 'settled' | 'early' | 'nothing-drawn' | 'replays';
 
 /** 오늘에서 며칠 앞의 날인지로 고른다. 시험은 `openingDayAt`으로 같은 날을 찾는다. */
 export const OPENING_DAYS = {
@@ -26,7 +27,9 @@ export const OPENING_DAYS = {
   /** 줄마다 학교 이름과 낙찰값이 선다. */
   few: { ago: 5, count: 9, mix: 'settled' },
   single: { ago: 6, count: 1, mix: 'settled' },
-  nothingDrawn: { ago: 7, count: 6, mix: 'nothing-drawn' }
+  nothingDrawn: { ago: 7, count: 6, mix: 'nothing-drawn' },
+  /** 공고의 차례는 `REPLAY_SCENES`와 같다. */
+  replays: { ago: 9, count: REPLAY_SCENES.length, mix: 'replays' }
 } as const satisfies Readonly<
   Record<string, { readonly ago: number; readonly count: number; readonly mix: Mix }>
 >;
@@ -34,10 +37,12 @@ const OLDER_DAYS = 90;
 
 export interface OpeningBid {
   readonly supplierPartyId: string;
-  readonly name: string;
+  /** 이름을 내린 업체는 null이다. */
+  readonly name: string | null;
   readonly won: number;
   /** 개찰 며칠 앞에 넣은 시각이다. */
   readonly submittedAt: string;
+  readonly withdrawn?: true;
 }
 
 export interface OpeningNoticeSource {
@@ -57,6 +62,8 @@ export interface OpeningNoticeSource {
   /** 낮은 값부터다. 결과가 없는 공고는 비어 있다. */
   readonly bids: readonly OpeningBid[];
   readonly winner: OpeningBid | null;
+  /** 다시 보기의 상태를 담은 날에만 있다. */
+  readonly scene?: ReplayScene;
 }
 
 export interface MySupplier {
@@ -112,7 +119,7 @@ export interface PlannedDay {
 /** 이른 날부터다. 엿새마다 하루는 개찰이 없다. */
 export function plannedDays(today = kstToday()): readonly PlannedDay[] {
   const named = Object.values(OPENING_DAYS);
-  const older = Array.from({ length: OLDER_DAYS }, (_, index) => index + 9)
+  const older = Array.from({ length: OLDER_DAYS }, (_, index) => index + 10)
     .filter((ago) => ago % 6 !== 0)
     .map((ago) => ({ ago, count: 40 + ((ago * 37) % 190), mix: 'settled' as const }));
   return [...named, ...older]
@@ -132,12 +139,25 @@ export function noticesOn(
   { day, ago, count, mix }: PlannedDay,
   mine: readonly MySupplier[]
 ): readonly OpeningNoticeSource[] {
-  const key = `${day} ${mine.length}`;
+  // 서버가 켜진 채 자정을 넘기면 같은 날짜가 며칠 앞인지 달라져 다른 공고가 된다.
+  const key = `${day} ${ago} ${mine.length}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
   const random = randomFrom(1_453 + ago);
   const notices = Array.from({ length: count }, (_, index) =>
-    noticeOf({ day, ago, index, mix, mine, random, ownEvery: Math.max(7, Math.floor(count / 12)) })
+    mix === 'replays'
+      ? staged(REPLAY_SCENES[index]!, (fixed) =>
+          noticeOf({ day, ago, index, mix, mine, random, ownEvery: 1, fixed })
+        )
+      : noticeOf({
+          day,
+          ago,
+          index,
+          mix,
+          mine,
+          random,
+          ownEvery: Math.max(7, Math.floor(count / 12))
+        })
   ).toSorted(
     (left, right) =>
       left.openedAt.localeCompare(right.openedAt) ||
@@ -145,6 +165,18 @@ export function noticesOn(
   );
   cache.set(key, notices);
   return notices;
+}
+
+/** 오늘 개찰 전인 공고만 있는 시도다. 어느 시도인지는 씨앗이 정하므로 코드로 적어 두지 않는다. */
+export function waitingSidoToday(): string {
+  const today = plannedDays().find(({ ago }) => ago === OPENING_DAYS.today.ago);
+  const notices = today === undefined ? [] : noticesOn(today, []);
+  const drawn = new Set(
+    notices.filter(({ state }) => state !== 'scheduled').map((notice) => notice.sidoId)
+  );
+  const waiting = notices.find((notice) => notice.sidoId !== null && !drawn.has(notice.sidoId));
+  if (waiting?.sidoId) return waiting.sidoId;
+  throw new Error('오늘 개찰 전인 공고만 있는 시도가 시험 자료에 없습니다.');
 }
 
 /** 공고 id에서 날을 되찾는다. 명단만 묻는 요청에는 날이 없다. */
@@ -157,8 +189,15 @@ function stateOf(mix: Mix, index: number, random: () => number): OpeningNoticeSo
   const roll = random();
   if (mix === 'early') return index < 8 ? 'awarded' : index < 13 ? 'roster-pending' : 'scheduled';
   if (mix === 'nothing-drawn') return index % 3 === 0 ? 'unknown' : 'failed';
+  if (mix === 'replays') return 'awarded';
   if (index < 2) return 'awarded';
   return roll < 0.05 ? 'failed' : roll < 0.065 ? 'unknown' : 'awarded';
+}
+
+/** 다시 보기의 상태마다 정해 두는 값이다. 없으면 씨앗이 고른다. */
+export interface Fixed {
+  readonly own?: boolean;
+  readonly floorRate?: string | null;
 }
 
 function noticeOf({
@@ -168,7 +207,8 @@ function noticeOf({
   mix,
   mine,
   random,
-  ownEvery
+  ownEvery,
+  fixed = {}
 }: {
   readonly day: string;
   readonly ago: number;
@@ -178,9 +218,10 @@ function noticeOf({
   readonly random: () => number;
   /** 이만큼에 하나를 내 사업장이 넣었다. 하루에 열두 건쯤이다. */
   readonly ownEvery: number;
+  readonly fixed?: Fixed;
 }): OpeningNoticeSource {
   const state = stateOf(mix, index, random);
-  const own = index % ownEvery === 1 || (index === 0 && mix === 'settled');
+  const own = fixed.own ?? (index % ownEvery === 1 || (index === 0 && mix === 'settled'));
   const sido = own ? HOME : pick(SIDO_WEIGHTS, random);
   const [sigungu] = pick(sido.sigungus, random);
   const hour = mix === 'early' ? (index < 13 ? 9 : 16) : pick(HOURS, random);
@@ -190,8 +231,9 @@ function noticeOf({
   const base = 600_000 + Math.round(random() ** 2 * 5_000) * 10_000;
   const planned = Math.round(base * (0.985 + random() * 0.03));
   const kind = random();
-  const floorRate =
+  const usual =
     index === 0 || kind < 0.72 ? '90.000' : kind < 0.97 ? '88.000' : kind < 0.99 ? '80.495' : null;
+  const floorRate = fixed.floorRate === undefined ? usual : fixed.floorRate;
   const floorWon = floorRate === null ? null : Math.ceil((planned * Number(floorRate)) / 100);
   const hasRoster = state === 'awarded' || state === 'unknown';
   const bids = hasRoster
@@ -235,6 +277,8 @@ function bidsOf({
   readonly random: () => number;
 }): readonly OpeningBid[] {
   const count = 4 + Math.floor(random() ** 1.5 * 70);
+  const submittedAt = (from: () => number) =>
+    instant(openedAt - Math.round((1 + from() * 72) * 60 * MINUTE));
   const others = Array.from({ length: count }, (_, index) => {
     const firm = Math.floor(random() * 900);
     const below = index > 0 && random() < 0.22;
@@ -247,21 +291,18 @@ function bidsOf({
           : `${pick(HEADS, random)}${firm % 2 ? '유통' : '푸드'} ${firm}`,
       gap
     };
-  });
+  }).map((bid) => ({ ...bid, submittedAt: submittedAt(random) }));
   // 계정의 업체 수가 달라도 다음 공고의 학교와 값이 그대로이게, 내 값은 따로 뽑는다.
   const ownRandom = randomFrom(base + count);
   const ours = own
     ? mine.slice(0, 1 + Math.floor(ownRandom() * 3)).map(({ supplierPartyId, name }) => ({
         supplierPartyId,
         name,
-        gap: ownRandom() < 0.2 ? -ownRandom() * 0.006 : ownRandom() ** 2 * 0.02
+        gap: ownRandom() < 0.2 ? -ownRandom() * 0.006 : ownRandom() ** 2 * 0.02,
+        submittedAt: submittedAt(ownRandom)
       }))
     : [];
   return [...others, ...ours]
-    .map(({ gap, ...firm }) => ({
-      ...firm,
-      won: Math.round(floorWon + gap * base),
-      submittedAt: instant(openedAt - Math.round((1 + random() * 72) * 60 * MINUTE))
-    }))
+    .map(({ gap, ...bid }) => ({ ...bid, won: Math.round(floorWon + gap * base) }))
     .toSorted((left, right) => left.won - right.won);
 }
