@@ -26,7 +26,7 @@ describe("운영자 계정 자리 공개 계약", () => {
 
   test("계정 자리 응답은 같은 자리의 다른 계정과 바꾼 기록을 싣고, 자리가 없으면 빈 목록이다", () => {
     const schema = operatorAccountSeatV1Operations.getOperatorAccountSeats.successResponses[200].schema;
-    const none = { workspaceId: "4", seats: [], changes: [], asOf: at };
+    const none = { workspaceId: "4", seats: [], changes: [], changesTruncated: false, asOf: at };
     expect(schema.parse(none)).toEqual(none);
     const shared = {
       ...none,

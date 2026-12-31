@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
-import { operatorAccountSeatV1Operations, type AuctionItemAtom } from "@eatbid/contracts";
+import { maxAccountSeatChanges, operatorAccountSeatV1Operations, type AuctionItemAtom } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -9,7 +9,7 @@ import type { TransactionHandle, UnitOfWork } from "../../../../platform/databas
 import type { OperatorTaskCustomerRecord } from "../../../account/application/operator-task-reader";
 import type { EligibilityAreaCatalog } from "../../../procurement/application/eligibility-area-reader";
 import { OperatorAccountSeatController } from "../presentation/http/operator-account-seat.controller";
-import type { AccountSeatRecord, AccountSeatStore } from "./account-seat-store";
+import type { AccountSeatChangeRecord, AccountSeatRecord, AccountSeatStore } from "./account-seat-store";
 import { AdministerAccountSeats, SeatAreaNotSelectable } from "./administer-account-seats";
 
 const now = Temporal.Instant.from("2027-01-01T04:00:00Z");
@@ -22,7 +22,7 @@ const gimhae = area(153n, "15653", "경남/김해시");
 const gwangju = area(50n, "05000", "광주/전체");
 const jeonnamGwangju = area(180n, "18000", "전남광주/전체");
 const gwangjuGu = area(181n, "18060", "전남광주/광산구");
-const mokpo = area(182n, "18001", "전남광주/목포시");
+const mokpo = area(182n, "18577", "전남광주/목포시");
 const oldJeonnam = area(130n, "13000", "전남/전체");
 const catalog: EligibilityAreaCatalog = {
   scheme,
@@ -42,7 +42,7 @@ const seat = (accountSeatId: bigint, workspaceId: bigint, item: AuctionItemAtom,
 });
 
 /** 저장소와 이웃 port를 흉내 낸다. SQL이 하는 일은 PostgreSQL 통합 시험이 본다. */
-function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean } = {}) {
+function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean; readonly changes?: readonly AccountSeatChangeRecord[] } = {}) {
   const added: Parameters<AccountSeatStore["add"]>[1][] = [];
   const described: (readonly bigint[])[] = [];
   const store: AccountSeatStore = {
@@ -51,7 +51,7 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
       if (options.broken === true) throw new Error("연결이 끊김");
       return current;
     },
-    changes: async () => [],
+    changes: async (_transaction, _workspaceId, limit) => (options.changes ?? []).slice(0, limit),
     add: async (_transaction, input) => void added.push(input),
     remove: async (_transaction, input) => current.some((row) => row.accountSeatId === input.accountSeatId && row.workspaceId === input.workspaceId),
   };
@@ -97,6 +97,13 @@ describe("운영자 계정 자리 use case", () => {
     ]);
     // 이름은 겹친 계정 것만 읽는다.
     expect(described).toEqual([[5n, 6n]]);
+  });
+
+  test("바꾼 기록이 상한을 넘으면 새것부터 상한까지만 싣고 더 있다고 알린다", async () => {
+    const change: AccountSeatChangeRecord = { kind: "added", area: gimhae, item: "육류", changedAt: now, actorPrincipalId: 11n };
+    const view = (count: number) => run(setup([], { changes: Array.from({ length: count }, () => change) }).administer.get(4n));
+    expect([(await view(maxAccountSeatChanges)).changes.length, (await view(maxAccountSeatChanges)).changesTruncated]).toEqual([maxAccountSeatChanges, false]);
+    expect([(await view(maxAccountSeatChanges + 1)).changes.length, (await view(maxAccountSeatChanges + 1)).changesTruncated]).toEqual([maxAccountSeatChanges, true]);
   });
 
   test("고를 지역은 시도마다 묶고, 광주는 구가 아니라 하나로 나오며, 고를 자리가 없는 시도는 묶음째 뺀다", async () => {

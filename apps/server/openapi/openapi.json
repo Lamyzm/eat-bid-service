@@ -23151,6 +23151,9 @@
             "maxItems": 200,
             "type": "array"
           },
+          "changesTruncated": {
+            "type": "boolean"
+          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/OperatorAccountSeat"
@@ -23166,6 +23169,7 @@
           "workspaceId",
           "seats",
           "changes",
+          "changesTruncated",
           "asOf"
         ],
         "type": "object"

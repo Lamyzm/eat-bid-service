@@ -125,7 +125,8 @@ export function eligibilityAreaCodeCte(): SQL {
 
 /**
  * 시도 `전체` 코드(같은 체계의 `앞 두 자리 + '000'`)마다 한 줄이다. 넣을 공고 facet의 시도 수가 공고를 시도 접두사로 묶고 이 코드로 돌려준다
- * (#1246). `eligibility_area_code` CTE가 `with` 목록에 있어야 한다. 자릿수를 읽는 규칙은 이 파일에 둔다(ADR 0048 결정 2).
+ * (#1246). `eligibility_area_code` CTE가 `with` 목록에 있어야 한다. SQL에서 자릿수를 읽는 규칙은 이 파일에 둔다(ADR 0048 결정 2). 자리 지역을
+ * 정하는 규칙은 `packages/domain`의 `geo/seat-area.ts`가 갖는다(ADR 0152 결정 4).
  */
 export function eligibilitySidoCte(): SQL {
   return sql`
@@ -163,7 +164,7 @@ export function eligibilityAreasLateral(revisionColumn: SQL, alias: string): SQL
 }
 
 /**
- * 선택 화면이 그리는 시도 묶음이다. 계층을 만드는 자리는 여기 하나뿐이다.
+ * 선택 화면이 그리는 시도 묶음이다. 계층을 만드는 자리는 여기 하나뿐이다. 자리 지역(ADR 0152)은 이 묶음을 받아 `packages/domain`의 규칙으로 거른다.
  *
  * `앞 두 자리 + '000'`이 그 시도의 `전체` 코드라는 것은 **이 체계 하나의 소스 형식 사실**이다
  * (`15000 경남/전체`, `15653 경남/김해시`). 다른 체계로 옮겨 쓰지 않는다 — 특히 eaT `SGG_CD`의 뒤 세

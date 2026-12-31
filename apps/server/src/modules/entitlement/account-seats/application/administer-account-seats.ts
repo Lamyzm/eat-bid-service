@@ -30,7 +30,9 @@ export interface SeatAccount {
 export interface AccountSeatsView {
   readonly workspaceId: bigint;
   readonly seats: readonly (AccountSeatRecord & { readonly otherAccounts: readonly SeatAccount[] })[];
+  /** 최근 것부터 상한까지다. 더 있으면 `changesTruncated`가 참이다. */
   readonly changes: readonly AccountSeatChangeRecord[];
+  readonly changesTruncated: boolean;
   readonly asOf: Temporal.Instant;
 }
 
@@ -94,15 +96,11 @@ export class AdministerAccountSeats {
   ) {}
 
   get(workspaceId: bigint): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound> {
-    return this.attempt(async () => {
-      const stored = await this.snapshot.run(async (transaction) => await this.store.workspaceExists(transaction, workspaceId)
-        ? {
-          current: await this.store.current(transaction),
-          changes: await this.store.changes(transaction, workspaceId, maxAccountSeatChanges),
-        }
-        : null);
+    return this.found(async () => {
+      const stored = await this.snapshot.run(async (transaction) =>
+        await this.store.workspaceExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null);
       return stored === null ? null : await this.view(workspaceId, stored);
-    }).pipe(Effect.flatMap((view) => view === null ? Effect.fail(new AccountSeatNotFound()) : Effect.succeed(view)));
+    });
   }
 
   add(input: {
@@ -156,10 +154,24 @@ export class AdministerAccountSeats {
 
   /** 쓰기를 커밋한 뒤에 새로 읽어 답한다. 같은 transaction에서 읽으면 두 운영자가 동시에 넣은 겹침이 두 응답 모두에서 빠진다. */
   private changed(workspaceId: bigint, change: (transaction: TransactionHandle) => Promise<boolean>) {
-    return this.attempt(() => this.unitOfWork.run(async (transaction) =>
-      await this.store.workspaceExists(transaction, workspaceId) && await change(transaction))).pipe(
-      Effect.flatMap((changed) => changed ? this.get(workspaceId) : Effect.fail(new AccountSeatNotFound())),
-    );
+    return this.found(async () => {
+      const changed = await this.unitOfWork.run(async (transaction) =>
+        await this.store.workspaceExists(transaction, workspaceId) && await change(transaction));
+      if (!changed) return null;
+      return await this.view(workspaceId, await this.snapshot.run((transaction) => this.stored(transaction, workspaceId)));
+    });
+  }
+
+  private async stored(transaction: TransactionHandle, workspaceId: bigint): Promise<StoredSeats> {
+    return {
+      current: await this.store.current(transaction),
+      // 하나 더 읽어 잘렸는지를 안다.
+      changes: await this.store.changes(transaction, workspaceId, maxAccountSeatChanges + 1),
+    };
+  }
+
+  private found(work: () => Promise<AccountSeatsView | null>): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound> {
+    return this.attempt(work).pipe(Effect.flatMap((view) => view === null ? Effect.fail(new AccountSeatNotFound()) : Effect.succeed(view)));
   }
 
   private async view(workspaceId: bigint, { current, changes }: StoredSeats): Promise<AccountSeatsView> {
@@ -169,7 +181,13 @@ export class AdministerAccountSeats {
       others: current.filter((other) => other.workspaceId !== workspaceId && seatKey(other) === seatKey(seat)),
     }));
     const accountOf = await this.describe(seats.flatMap(({ others }) => others), asOf);
-    return { workspaceId, seats: seats.map(({ seat, others }) => ({ ...seat, otherAccounts: others.map(accountOf) })), changes, asOf };
+    return {
+      workspaceId,
+      seats: seats.map(({ seat, others }) => ({ ...seat, otherAccounts: others.map(accountOf) })),
+      changes: changes.slice(0, maxAccountSeatChanges),
+      changesTruncated: changes.length > maxAccountSeatChanges,
+      asOf,
+    };
   }
 
   /** 계정의 이름과 이용 중 여부를 한 번에 읽어, 자리마다 든 계정으로 바꾸는 함수를 돌려준다. */

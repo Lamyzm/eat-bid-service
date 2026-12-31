@@ -12,7 +12,7 @@ import { operatorCustomerNameSchema } from "./customer.resource";
 
 /** 계정 하나가 들 수 있는 자리의 끝이다. 고를 수 있는 지역과 품목의 모든 짝이라 고르기를 막는 상한이 아니다. */
 export const maxAccountSeats = maxEligibilityAreaSelection * AUCTION_ITEM_ATOMS.length;
-/** 한 응답이 싣는 바꾼 기록의 상한이다. 새것부터 싣고 넘친 옛 기록은 뺀다. */
+/** 한 응답이 싣는 바꾼 기록의 상한이다. 새것부터 싣고, 넘친 옛 기록이 있으면 `changesTruncated`로 알린다. */
 export const maxAccountSeatChanges = 200;
 /** 자리 하나에 싣는 계정의 상한이다. 기본은 계정 하나라 닿을 수가 아니다. 넘으면 응답이 통째로 거절되므로 넉넉히 둔다. */
 export const maxSeatAccounts = 1_000;
@@ -52,6 +52,7 @@ export const operatorAccountSeatsSchema = z.strictObject({
   seats: z.array(operatorAccountSeatSchema).max(maxAccountSeats),
   // 새것부터다.
   changes: z.array(operatorAccountSeatChangeSchema).max(maxAccountSeatChanges),
+  changesTruncated: z.boolean(),
   asOf: instantTextSchema,
 }).meta({ id: "OperatorAccountSeats" });
 

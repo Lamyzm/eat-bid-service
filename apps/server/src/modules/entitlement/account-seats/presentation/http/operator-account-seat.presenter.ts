@@ -32,6 +32,7 @@ export function toOperatorAccountSeatsResponse(view: AccountSeatsView): Operator
       changedAt: instantText(change.changedAt),
       actorPrincipalId: bigintText(change.actorPrincipalId),
     })),
+    changesTruncated: view.changesTruncated,
     asOf: instantText(view.asOf),
   };
 }
