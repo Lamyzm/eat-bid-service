@@ -53,7 +53,8 @@ function identifier(raw: string): bigint {
 function translate(error: unknown): never {
   if (error instanceof AccountSeatNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
   if (error instanceof SeatAreaNotSelectable) throw new BadRequestException({ code: "VALIDATION_ERROR" });
-  if (error instanceof AccountSeatsUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
+  // 원인을 함께 넘겨야 오류 필터가 로그에 남긴다. 없으면 품목 코드가 빠진 것과 DB 장애가 똑같이 보인다.
+  if (error instanceof AccountSeatsUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" }, { cause: error });
   throw error;
 }
 

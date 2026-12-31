@@ -1,4 +1,4 @@
-/** @module 책임: 운영자 계정 자리 port를 계정 행 잠금과 `app.account_seat` 읽기와 쓰기로 구현한다(ADR 0152 결정 2). */
+/** @module 책임: 운영자 계정 자리 port를 `app.account_seat` 읽기와 쓰기로 구현한다(ADR 0152 결정 2). */
 import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
@@ -61,12 +61,6 @@ export class DrizzleAccountSeatStore implements AccountSeatStore {
     `)).length > 0;
   }
 
-  async lockWorkspace(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
-    return rows(await database(transaction).execute(sql`
-      select 1 from app.workspace where workspace_id = ${workspaceId}::bigint for update
-    `)).length > 0;
-  }
-
   async current(transaction: TransactionHandle): Promise<readonly AccountSeatRecord[]> {
     return rows<SeatRow>(await database(transaction).execute(sql`
       select ${seatColumns}, ${utc(sql`seat.added_at`)} as at, seat.added_by_principal_id::text as principal_id
@@ -114,12 +108,14 @@ export class DrizzleAccountSeatStore implements AccountSeatStore {
     `)).map((row) => BigInt(row.code_value_id));
     // 품목 코드는 마이그레이션 실행이 시드로 심는다. 하나라도 없으면 고른 자리 일부만 넣고도 성공으로 보이므로 멈춘다.
     if (items.length !== new Set(input.items).size) throw new TypeError("Auction item code values are missing");
+    // 두 운영자가 같은 계정을 같은 자리에 함께 넣으면 부분 unique 색인이 뒤의 것을 건너뛰게 한다. 계정 행을 잠그지 않는 까닭이다. 늘 id 순으로 넣어야
+    // 여러 자리를 함께 넣는 두 요청이 서로를 기다리며 멈추지 않는다.
     await db.execute(sql`
       insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
       select ${input.workspaceId}::bigint, area.id, item.id, ${input.at.toString()}::timestamptz, ${input.actorPrincipalId}::bigint
-        from unnest(${bigintArrayLiteral([...new Set(input.areaCodeValueIds)])}::bigint[]) with ordinality as area(id, position)
-        cross join unnest(${bigintArrayLiteral(items)}::bigint[]) with ordinality as item(id, position)
-       order by area.position, item.position
+        from unnest(${bigintArrayLiteral([...new Set(input.areaCodeValueIds)])}::bigint[]) as area(id)
+        cross join unnest(${bigintArrayLiteral(items)}::bigint[]) as item(id)
+       order by area.id, item.id
       on conflict (region_code_value_id, item_code_value_id, workspace_id) where removed_at is null do nothing
     `);
   }

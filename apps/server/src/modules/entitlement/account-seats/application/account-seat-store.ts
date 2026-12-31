@@ -24,9 +24,7 @@ export interface AccountSeatChangeRecord {
 
 export interface AccountSeatStore {
   workspaceExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
-  /** 계정 행을 `FOR UPDATE`로 잠근다. 같은 계정의 자리를 두 운영자가 함께 바꾸면 한 명씩 차례로 쓴다. 계정이 없으면 false다. */
-  lockWorkspace(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
-  /** 모든 계정이 지금 든 자리다. 지역 코드, 품목, 넣은 차례 순이다. 고를 수 있는 지역과 품목의 짝이 끝이라 계정마다 나눠 읽지 않는다. */
+  /** 모든 계정이 지금 든 자리다. 지역 코드, 품목, 넣은 차례 순이다. 겹침을 찾으려면 어차피 모두 봐야 해 계정마다 나눠 읽지 않는다. */
   current(transaction: TransactionHandle): Promise<readonly AccountSeatRecord[]>;
   /** 계정 하나의 자리를 넣고 뺀 일이다. 새것부터 `limit`줄이다. */
   changes(transaction: TransactionHandle, workspaceId: bigint, limit: number): Promise<readonly AccountSeatChangeRecord[]>;

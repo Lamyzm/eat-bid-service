@@ -5,7 +5,13 @@ import { bigintText, codeReferenceWire, instantText } from "../../../../../platf
 import type { AccountSeatsView, SeatAccount, SeatsView } from "../../application/administer-account-seats";
 
 function toAccount(account: SeatAccount): OperatorSeatAccount {
-  return { workspaceId: bigintText(account.workspaceId), name: account.name, active: account.active };
+  return {
+    accountSeatId: bigintText(account.accountSeatId),
+    workspaceId: bigintText(account.workspaceId),
+    name: account.name,
+    active: account.active,
+    addedAt: instantText(account.addedAt),
+  };
 }
 
 export function toOperatorAccountSeatsResponse(view: AccountSeatsView): OperatorAccountSeatsV1Response {

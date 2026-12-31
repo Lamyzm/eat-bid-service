@@ -23092,7 +23092,7 @@
             "items": {
               "$ref": "#/components/schemas/OperatorSeatAccount"
             },
-            "maxItems": 100,
+            "maxItems": 1000,
             "type": "array"
           }
         },
@@ -24994,7 +24994,7 @@
             "items": {
               "$ref": "#/components/schemas/OperatorSeatAccount"
             },
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "type": "array"
           },
@@ -25114,8 +25114,14 @@
       "OperatorSeatAccount": {
         "additionalProperties": false,
         "properties": {
+          "accountSeatId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
           "active": {
             "type": "boolean"
+          },
+          "addedAt": {
+            "$ref": "#/components/schemas/InstantText"
           },
           "name": {
             "$ref": "#/components/schemas/OperatorCustomerName"
@@ -25125,9 +25131,11 @@
           }
         },
         "required": [
+          "accountSeatId",
           "workspaceId",
           "name",
-          "active"
+          "active",
+          "addedAt"
         ],
         "type": "object"
       },

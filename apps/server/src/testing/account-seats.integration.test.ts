@@ -22,6 +22,10 @@ const BUSAN = 9101n;
 const GYEONGNAM = 9102n;
 const GIMHAE = 9103n;
 const CHANGWON = 9104n;
+const GWANGJU = 9106n;
+const JEONNAM_GWANGJU = 9107n;
+const GWANGSAN = 9108n;
+const MOKPO = 9109n;
 /** 참가제한지역이 아닌 체계의 값이다. 코드 글자가 같아도 자리로 고를 수 없다. */
 const NOTICE_REGION = 9105n;
 
@@ -33,6 +37,7 @@ const seed = `
   insert into core.code_value (code_value_id, code_scheme_id, code)
   overriding system value
   values (${BUSAN}, 91, '02000'), (${GYEONGNAM}, 91, '15000'), (${GIMHAE}, 91, '15653'), (${CHANGWON}, 91, '15714'),
+         (${GWANGJU}, 91, '05000'), (${JEONNAM_GWANGJU}, 91, '18000'), (${GWANGSAN}, 91, '18060'), (${MOKPO}, 91, '18001'),
          (${NOTICE_REGION}, 93, '15653'), (9201, 92, '가금류'), (9202, 92, '육류');`;
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
@@ -101,7 +106,7 @@ describe("계정 자리 PostgreSQL 저장", () => {
 
       const all = await run(seats.list());
       expect(all.areaGroups.map((group) => [group.sido.code, group.areas.map((area) => area.code)])).toEqual([
-        ["02000", ["02000"]], ["15000", ["15653", "15714"]],
+        ["02000", ["02000"]], ["05000", ["05000"]], ["15000", ["15653", "15714"]], ["18000", ["18001"]],
       ]);
       expect(all.occupied.map((seat) => [seat.areaCodeValueId, seat.item, seat.accounts.map((account) => account.workspaceId)])).toEqual([
         [GIMHAE, "육류", [one.workspaceId, two.workspaceId]],
@@ -140,7 +145,7 @@ describe("계정 자리 PostgreSQL 저장", () => {
       const operator = await customer(api, "seats-operator");
       const seats = seatsAt(api, FIRST);
       const input = { workspaceId: operator.workspaceId, areaCodeValueIds: [GIMHAE], items: ["육류"] as const, actorPrincipalId: operator.principalId };
-      for (const unselectable of [GYEONGNAM, NOTICE_REGION]) {
+      for (const unselectable of [GYEONGNAM, NOTICE_REGION, JEONNAM_GWANGJU, GWANGSAN]) {
         expect(await failure(seats.add({ ...input, areaCodeValueIds: [GIMHAE, unselectable] }))).toBeInstanceOf(SeatAreaNotSelectable);
       }
       expect(await failure(seats.add({ ...input, workspaceId: 999_999n }))).toBeInstanceOf(AccountSeatNotFound);

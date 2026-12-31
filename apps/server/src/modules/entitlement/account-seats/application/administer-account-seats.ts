@@ -5,7 +5,7 @@
  * 같은 자리에 다른 계정이 있어도 거절하지 않는다. 겹침을 막는 대신 누가 있는지를 응답에 싣는다(결정 3).
  */
 import { maxAccountSeatChanges, type AuctionItemAtom } from "@eatbid/contracts";
-import type { Clock, Temporal } from "@eatbid/domain";
+import { seatAreaCodeOf, type Clock, type Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
@@ -15,14 +15,16 @@ import type { CodeReferenceRecord } from "../../../procurement/application/aucti
 import type { EligibilityAreaReader } from "../../../procurement/application/eligibility-area-reader";
 import type { PassTaskReader } from "../../application/pass-task-reader";
 import { kstDateOf } from "../../domain/account-pass-period";
-import { seatAreasOf } from "../domain/seat-area";
 import type { AccountSeatChangeRecord, AccountSeatRecord, AccountSeatStore } from "./account-seat-store";
 
+/** 자리 하나에 든 계정 하나다. `accountSeatId`로 이 계정을 이 자리에서 뺀다. */
 export interface SeatAccount {
+  readonly accountSeatId: bigint;
   readonly workspaceId: bigint;
   readonly name: OperatorCustomerNameRecord;
   /** 지금 이용권이 살아 있는가다. */
   readonly active: boolean;
+  readonly addedAt: Temporal.Instant;
 }
 
 export interface AccountSeatsView {
@@ -63,7 +65,7 @@ export class AccountSeatNotFound extends Error {
   }
 }
 
-/** 자리로 고를 수 없는 지역이다. 시군구로 나누는 시도의 `전체`, 다른 코드 체계의 값, 없는 값이 여기에 든다. */
+/** 자리로 고를 수 없는 지역이다. 시군구로 나누는 도의 `전체`, 시도 하나로 묶이는 구와 군, 다른 코드 체계의 값, 없는 값이 여기에 든다. */
 export class SeatAreaNotSelectable extends Error {
   readonly code = "VALIDATION_ERROR" as const;
 
@@ -92,8 +94,15 @@ export class AdministerAccountSeats {
   ) {}
 
   get(workspaceId: bigint): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound> {
-    return this.found(workspaceId, () => this.snapshot.run(async (transaction) =>
-      await this.store.workspaceExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null));
+    return this.attempt(async () => {
+      const stored = await this.snapshot.run(async (transaction) => await this.store.workspaceExists(transaction, workspaceId)
+        ? {
+          current: await this.store.current(transaction),
+          changes: await this.store.changes(transaction, workspaceId, maxAccountSeatChanges),
+        }
+        : null);
+      return stored === null ? null : await this.view(workspaceId, stored);
+    }).pipe(Effect.flatMap((view) => view === null ? Effect.fail(new AccountSeatNotFound()) : Effect.succeed(view)));
   }
 
   add(input: {
@@ -108,7 +117,6 @@ export class AdministerAccountSeats {
         return input.areaCodeValueIds.every((id) => selectable.has(id)) ? Effect.void : Effect.fail(new SeatAreaNotSelectable());
       }),
       Effect.flatMap(() => this.changed(input.workspaceId, async (transaction) => {
-        // 시각은 잠근 뒤에 읽는다. 먼저 읽으면 기다리는 동안 앞선 변경보다 이른 때로 남는다.
         await this.store.add(transaction, { ...input, at: this.clock.now() });
         return true;
       })),
@@ -130,10 +138,10 @@ export class AdministerAccountSeats {
         this.snapshot.run((transaction) => this.store.current(transaction)),
       ]);
       const asOf = this.clock.now();
-      const accountOf = await this.describe(current.map((seat) => seat.workspaceId), asOf);
+      const accountOf = await this.describe(current, asOf);
       const occupied = new Map<string, OccupiedSeat>();
       for (const seat of current) {
-        const accounts = [...occupied.get(seatKey(seat))?.accounts ?? [], accountOf(seat.workspaceId)];
+        const accounts = [...occupied.get(seatKey(seat))?.accounts ?? [], accountOf(seat)];
         occupied.set(seatKey(seat), { areaCodeValueId: seat.area.codeValueId, item: seat.item, accounts });
       }
       return { areaGroups, occupied: [...occupied.values()], asOf };
@@ -142,52 +150,43 @@ export class AdministerAccountSeats {
 
   private async areaGroups(): Promise<SeatsView["areaGroups"]> {
     return (await this.areas.listAreas()).groups
-      .map((group) => ({ sido: group.all, areas: seatAreasOf(group) }))
+      .map((group) => ({ sido: group.all, areas: [group.all, ...group.parts].filter((area) => seatAreaCodeOf(area.code) === area.code) }))
       .filter((group) => group.areas.length > 0);
   }
 
+  /** 쓰기를 커밋한 뒤에 새로 읽어 답한다. 같은 transaction에서 읽으면 두 운영자가 동시에 넣은 겹침이 두 응답 모두에서 빠진다. */
   private changed(workspaceId: bigint, change: (transaction: TransactionHandle) => Promise<boolean>) {
-    return this.found(workspaceId, () => this.unitOfWork.run(async (transaction) => {
-      if (!await this.store.lockWorkspace(transaction, workspaceId)) return null;
-      return await change(transaction) ? await this.stored(transaction, workspaceId) : null;
-    }));
-  }
-
-  private async stored(transaction: TransactionHandle, workspaceId: bigint): Promise<StoredSeats> {
-    return {
-      current: await this.store.current(transaction),
-      changes: await this.store.changes(transaction, workspaceId, maxAccountSeatChanges),
-    };
-  }
-
-  private found(workspaceId: bigint, read: () => Promise<StoredSeats | null>) {
-    return this.attempt(async () => {
-      const stored = await read();
-      return stored === null ? null : await this.view(workspaceId, stored);
-    }).pipe(Effect.flatMap((view) => view === null ? Effect.fail(new AccountSeatNotFound()) : Effect.succeed(view)));
+    return this.attempt(() => this.unitOfWork.run(async (transaction) =>
+      await this.store.workspaceExists(transaction, workspaceId) && await change(transaction))).pipe(
+      Effect.flatMap((changed) => changed ? this.get(workspaceId) : Effect.fail(new AccountSeatNotFound())),
+    );
   }
 
   private async view(workspaceId: bigint, { current, changes }: StoredSeats): Promise<AccountSeatsView> {
     const asOf = this.clock.now();
     const seats = current.filter((seat) => seat.workspaceId === workspaceId).map((seat) => ({
       seat,
-      others: current
-        .filter((other) => other.workspaceId !== workspaceId && seatKey(other) === seatKey(seat))
-        .map((other) => other.workspaceId),
+      others: current.filter((other) => other.workspaceId !== workspaceId && seatKey(other) === seatKey(seat)),
     }));
     const accountOf = await this.describe(seats.flatMap(({ others }) => others), asOf);
     return { workspaceId, seats: seats.map(({ seat, others }) => ({ ...seat, otherAccounts: others.map(accountOf) })), changes, asOf };
   }
 
-  private async describe(workspaceIds: readonly bigint[], asOf: Temporal.Instant): Promise<(workspaceId: bigint) => SeatAccount> {
-    const ids = [...new Set(workspaceIds)];
-    if (ids.length === 0) return (workspaceId) => ({ workspaceId, name: { kind: "unnamed" }, active: false });
+  /** 계정의 이름과 이용 중 여부를 한 번에 읽어, 자리마다 든 계정으로 바꾸는 함수를 돌려준다. */
+  private async describe(seats: readonly AccountSeatRecord[], asOf: Temporal.Instant): Promise<(seat: AccountSeatRecord) => SeatAccount> {
+    const ids = [...new Set(seats.map((seat) => seat.workspaceId))];
     const [names, standing] = await Promise.all([
       this.customers.describeCustomers(ids),
       this.passes.standing({ now: asOf, today: kstDateOf(asOf) }),
     ]);
     const active = new Set(standing.active);
-    return (workspaceId) => ({ workspaceId, name: names.get(workspaceId)?.name ?? { kind: "unnamed" }, active: active.has(workspaceId) });
+    return ({ accountSeatId, workspaceId, addedAt }) => ({
+      accountSeatId,
+      workspaceId,
+      name: names.get(workspaceId)?.name ?? { kind: "unnamed" },
+      active: active.has(workspaceId),
+      addedAt,
+    });
   }
 
   private attempt<A>(work: () => Promise<A>): Effect.Effect<A, AccountSeatsUnavailable> {

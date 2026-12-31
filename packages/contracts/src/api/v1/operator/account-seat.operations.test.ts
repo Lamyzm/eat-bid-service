@@ -32,7 +32,7 @@ describe("운영자 계정 자리 공개 계약", () => {
       ...none,
       seats: [{
         accountSeatId: "9", area: gimhae, item: "육류", addedAt: at, addedByPrincipalId: "1",
-        otherAccounts: [{ workspaceId: "5", name: { kind: "operator", text: "홍길동" }, active: false }],
+        otherAccounts: [{ accountSeatId: "10", workspaceId: "5", name: { kind: "operator", text: "홍길동" }, active: false, addedAt: at }],
       }],
       changes: [{ kind: "added", area: gimhae, item: "육류", changedAt: at, actorPrincipalId: "1" }],
     } as const;

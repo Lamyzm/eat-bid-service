@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
-import type { AuctionItemAtom } from "@eatbid/contracts";
+import { operatorAccountSeatV1Operations, type AuctionItemAtom } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -19,11 +19,21 @@ const busan = area(20n, "02000", "부산/전체");
 const busanGu = area(21n, "02101", "부산/중구");
 const gyeongnam = area(150n, "15000", "경남/전체");
 const gimhae = area(153n, "15653", "경남/김해시");
-const oldGwangju = area(50n, "05000", "광주/전체");
+const gwangju = area(50n, "05000", "광주/전체");
+const jeonnamGwangju = area(180n, "18000", "전남광주/전체");
+const gwangjuGu = area(181n, "18060", "전남광주/광산구");
+const mokpo = area(182n, "18001", "전남광주/목포시");
+const oldJeonnam = area(130n, "13000", "전남/전체");
 const catalog: EligibilityAreaCatalog = {
   scheme,
-  groups: [{ all: busan, parts: [busanGu] }, { all: oldGwangju, parts: [] }, { all: gyeongnam, parts: [gimhae] }],
-  areaCount: 5,
+  groups: [
+    { all: busan, parts: [busanGu] },
+    { all: gwangju, parts: [] },
+    { all: oldJeonnam, parts: [] },
+    { all: gyeongnam, parts: [gimhae] },
+    { all: jeonnamGwangju, parts: [mokpo, gwangjuGu] },
+  ],
+  areaCount: 9,
   unlabeledAreaCount: 0,
 };
 
@@ -37,7 +47,6 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
   const described: (readonly bigint[])[] = [];
   const store: AccountSeatStore = {
     workspaceExists: async () => options.missing !== true,
-    lockWorkspace: async () => options.missing !== true,
     current: async () => {
       if (options.broken === true) throw new Error("연결이 끊김");
       return current;
@@ -46,22 +55,30 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
     add: async (_transaction, input) => void added.push(input),
     remove: async (_transaction, input) => current.some((row) => row.accountSeatId === input.accountSeatId && row.workspaceId === input.workspaceId),
   };
-  const unitOfWork: UnitOfWork = { run: (work) => work({} as TransactionHandle) };
+  /** 어느 transaction이 언제 끝났는지다. 응답은 쓰기를 커밋한 뒤의 읽기에서 나와야 한다. */
+  const transactions: string[] = [];
+  const unitOfWork = (kind: string): UnitOfWork => ({
+    run: async (work) => {
+      const result = await work({} as TransactionHandle);
+      transactions.push(kind);
+      return result;
+    },
+  });
   const administer = new AdministerAccountSeats(
-    unitOfWork,
-    unitOfWork,
+    unitOfWork("읽기"),
+    unitOfWork("쓰기"),
     store,
     { listAreas: async () => catalog },
     {
       describeCustomers: async (ids) => {
         described.push(ids);
-        return new Map(ids.map((id) => [id, { name: { kind: "business", name: `가나푸드 ${id}` } } as unknown as OperatorTaskCustomerRecord]));
+        return new Map(ids.map((id) => [id, { name: { kind: "business", label: `가나푸드 ${id}`, otherBusinessCount: 0 } } as unknown as OperatorTaskCustomerRecord]));
       },
     },
     { standing: async () => ({ active: [4n, 5n], recentlyEnded: [], endsAt: new Map() }) },
     fixedClock(now),
   );
-  return { administer, added, described, controller: new OperatorAccountSeatController(administer, new EffectRunner()) };
+  return { administer, added, described, transactions, controller: new OperatorAccountSeatController(administer, new EffectRunner()) };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
@@ -82,9 +99,11 @@ describe("운영자 계정 자리 use case", () => {
     expect(described).toEqual([[5n, 6n]]);
   });
 
-  test("고를 지역은 시도마다 묶고, 고를 자리가 없는 시도는 묶음째 뺀다", async () => {
+  test("고를 지역은 시도마다 묶고, 광주는 구가 아니라 하나로 나오며, 고를 자리가 없는 시도는 묶음째 뺀다", async () => {
     const view = await run(setup([seat(1n, 4n, "육류"), seat(2n, 6n, "육류"), seat(3n, 4n, "육류", busan)]).administer.list());
-    expect(view.areaGroups).toEqual([{ sido: busan, areas: [busan] }, { sido: gyeongnam, areas: [gimhae] }]);
+    expect(view.areaGroups).toEqual([
+      { sido: busan, areas: [busan] }, { sido: gwangju, areas: [gwangju] }, { sido: gyeongnam, areas: [gimhae] }, { sido: jeonnamGwangju, areas: [mokpo] },
+    ]);
     expect(view.occupied.map((row) => [row.areaCodeValueId, row.item, row.accounts.map((account) => account.workspaceId)])).toEqual([
       [gimhae.codeValueId, "육류", [4n, 6n]],
       [busan.codeValueId, "육류", [4n]],
@@ -92,15 +111,17 @@ describe("운영자 계정 자리 use case", () => {
   });
 
   test("이미 다른 계정이 든 자리도 넣고, 고를 수 없는 지역이 하나라도 섞이면 아무것도 넣지 않는다", async () => {
-    const { administer, added } = setup([seat(1n, 5n, "육류")]);
+    const { administer, added, transactions } = setup([seat(1n, 5n, "육류")]);
     const base = { workspaceId: 4n, items: ["육류"] as const, actorPrincipalId: 11n };
-    // 시군구로 나누는 시도의 전체, 한 자리로 세는 시도의 시군구, 목록에 없는 값이다.
-    for (const unselectable of [gyeongnam.codeValueId, busanGu.codeValueId, 999n]) {
+    // 시군구로 나누는 도의 전체, 한 자리로 세는 시도의 구, 광주 한 자리에 드는 구, 목록에 없는 값이다.
+    for (const unselectable of [gyeongnam.codeValueId, busanGu.codeValueId, gwangjuGu.codeValueId, 999n]) {
       expect(await failure(administer.add({ ...base, areaCodeValueIds: [gimhae.codeValueId, unselectable] }))).toBeInstanceOf(SeatAreaNotSelectable);
     }
     expect(added).toEqual([]);
     await run(administer.add({ ...base, areaCodeValueIds: [gimhae.codeValueId, busan.codeValueId] }));
     expect(added).toEqual([{ ...base, areaCodeValueIds: [gimhae.codeValueId, busan.codeValueId], at: now }]);
+    // 쓰기 transaction 안에서 읽어 답하면 두 운영자가 동시에 넣은 겹침이 두 응답 모두에서 빠진다.
+    expect(transactions).toEqual(["쓰기", "읽기"]);
   });
 });
 
@@ -117,16 +138,25 @@ describe("운영자 계정 자리 HTTP 오류 번역", () => {
     expect(await caught(setup(seats, { missing: true }).controller.readSeats("4"))).toBeInstanceOf(NotFoundException);
     // 1번 자리는 5번 계정 것이다.
     expect(await caught(setup(seats).controller.removeSeat(principal, "4", "1"))).toBeInstanceOf(NotFoundException);
-    expect(await caught(setup(seats, { broken: true }).controller.listSeats())).toBeInstanceOf(ServiceUnavailableException);
+    const broken = await caught(setup(seats, { broken: true }).controller.listSeats());
+    expect(broken).toBeInstanceOf(ServiceUnavailableException);
+    // 오류 필터가 로그에 남기는 원인이다. 없으면 품목 코드가 빠진 것과 DB 장애가 똑같이 보인다.
+    expect((broken as ServiceUnavailableException).cause).toMatchObject({ code: "DEPENDENCY_UNAVAILABLE", cause: { message: "연결이 끊김" } });
   });
 
   test("id는 모두 글로, 시각은 UTC 글로 나간다", async () => {
-    const response = await setup([seat(1n, 4n, "육류"), seat(2n, 5n, "육류")]).controller.readSeats("4");
+    const rows = [seat(1n, 4n, "육류"), seat(2n, 5n, "육류")];
+    const response = await setup(rows).controller.readSeats("4");
+    // 화면은 이 schema로 응답을 읽는다. 칸 하나가 빠지면 화면 전체가 오류가 된다.
+    expect<unknown>(operatorAccountSeatV1Operations.getOperatorAccountSeats.successResponses[200].schema.parse(response)).toEqual(response);
     expect(response).toMatchObject({
       workspaceId: "4",
-      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ workspaceId: "5", active: true }] }],
+      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ accountSeatId: "2", workspaceId: "5", name: { kind: "business", label: "가나푸드 5" }, active: true }] }],
       changes: [],
     });
     expect(response.asOf.startsWith("2027-01-01T04:00:00")).toBe(true);
+    const all = await setup(rows).controller.listSeats();
+    expect<unknown>(operatorAccountSeatV1Operations.listOperatorSeats.successResponses[200].schema.parse(all)).toEqual(all);
+    expect(all.occupied).toMatchObject([{ areaCodeValueId: "153", item: "육류", accounts: [{ accountSeatId: "1" }, { accountSeatId: "2" }] }]);
   });
 });

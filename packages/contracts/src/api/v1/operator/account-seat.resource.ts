@@ -14,14 +14,16 @@ import { operatorCustomerNameSchema } from "./customer.resource";
 export const maxAccountSeats = maxEligibilityAreaSelection * AUCTION_ITEM_ATOMS.length;
 /** 한 응답이 싣는 바꾼 기록의 상한이다. 새것부터 싣고 넘친 옛 기록은 뺀다. */
 export const maxAccountSeatChanges = 200;
-/** 자리 하나에 싣는 계정의 상한이다. 기본은 계정 하나이고 겹쳐 넣는 예외도 몇 곳이다. */
-export const maxSeatAccounts = 100;
+/** 자리 하나에 싣는 계정의 상한이다. 기본은 계정 하나라 닿을 수가 아니다. 넘으면 응답이 통째로 거절되므로 넉넉히 둔다. */
+export const maxSeatAccounts = 1_000;
 
-/** 자리에 든 계정 하나다. `active`는 지금 이용권이 살아 있는지다 — 이용권이 끝난 계정도 운영자가 빼기 전까지 자리에 남는다(결정 6). */
+/** 자리에 든 계정 하나다. `accountSeatId`로 이 계정을 이 자리에서 뺀다. `active`는 지금 이용권이 살아 있는지다 — 이용권이 끝난 계정도 운영자가 빼기 전까지 자리에 남는다(결정 6). */
 export const operatorSeatAccountSchema = z.strictObject({
+  accountSeatId: positiveBigintTextSchema,
   workspaceId: positiveBigintTextSchema,
   name: operatorCustomerNameSchema,
   active: z.boolean(),
+  addedAt: instantTextSchema,
 }).meta({ id: "OperatorSeatAccount" });
 
 /** 계정이 지금 든 자리 하나다. `otherAccounts`는 같은 지역과 품목에 든 다른 계정이고, 비어 있으면 이 계정뿐이다. */
@@ -63,7 +65,8 @@ export const addOperatorAccountSeatsCommandSchema = z.strictObject({
 }).meta({ id: "AddOperatorAccountSeatsCommand" });
 
 /**
- * 시도 하나에서 자리로 고를 수 있는 지역이다. 시도 하나가 한 자리면 `areas`는 그 시도 `전체` 하나이고, 시군구로 나누는 시도면 시군구들이다(결정 4).
+ * 시도 하나에서 자리로 고를 수 있는 지역이다. 시도 하나가 한 자리면 `areas`는 그 시도 `전체` 하나이고, 시군구로 나누는 도면 시군구들이다(결정 4).
+ * 광주는 전남광주 묶음에 들지 않고 `광주/전체` 하나로 따로 나온다.
  * `sido`는 묶음의 이름이 될 그 시도 `전체` 코드다.
  */
 export const operatorSeatAreaGroupSchema = z.strictObject({
