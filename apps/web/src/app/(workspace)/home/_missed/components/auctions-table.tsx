@@ -24,8 +24,8 @@ import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-busine
 import type { ComparedAuctions } from '../hooks/use-compared-auctions';
 import { shortDay, wholeWon, type ComparedAuction } from '../utils/compared-auction';
 
-/** 좁은 표에서는 열 셋만 남긴다. 사업장이나 품목은 이름 아래 줄로 내려간다. */
-const WIDE_ONLY = '@max-md/table:hidden';
+/** 여섯 글자 이름이 잘릴 만큼 좁은 표에서는 열 셋만 남긴다. 사업장이나 품목은 이름 아래 줄로 내려간다. */
+const WIDE_ONLY = '@max-[29.5rem]/table:hidden';
 const CELL = 'h-(--compared-row) text-control';
 /** 칸을 펼치는 순간에 그릴 줄 수다. 2560×1305 창에서 처음 보이는 줄보다 많다. 나머지는 바로 이어 그려, 누른 뒤 120줄을 기다리지 않는다. */
 const FIRST_ROWS = 20;
@@ -46,7 +46,7 @@ function AuctionRow({
   return (
     <TableRow
       data-picked={picked}
-      className='relative data-[picked=true]:[&>*]:bg-brand-weak data-[picked=true]:[&>*:first-child]:rounded-l-row data-[picked=true]:[&>*:last-child]:rounded-r-row @max-md/table:data-[picked=true]:[&>*:nth-last-child(2)]:rounded-r-row'
+      className='relative data-[picked=true]:[&>*]:bg-brand-weak data-[picked=true]:[&>*:first-child]:rounded-l-row data-[picked=true]:[&>*:last-child]:rounded-r-row @max-[29.5rem]/table:data-[picked=true]:[&>*:nth-last-child(2)]:rounded-r-row'
     >
       <TableHead scope='row' className={cn(CELL, 'text-left')}>
         {/* 날짜는 이름 옆에 서고, 한 줄에 다 못 들 만큼 긴 이름만 아래로 내려보낸다. 표가 좁으면 그런 이름이 절반이라 모든 줄이 아래에 둔다. */}
@@ -63,7 +63,7 @@ function AuctionRow({
           </Button>
           <span className='max-w-full truncate text-table font-medium text-ink-2'>
             {shortDay(auction.openedOn)}
-            <span className='@md/table:hidden'> {second}</span>
+            <span className='@min-[29.5rem]/table:hidden'> {second}</span>
           </span>
         </span>
       </TableHead>

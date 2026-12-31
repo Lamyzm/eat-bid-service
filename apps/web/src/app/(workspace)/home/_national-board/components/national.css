@@ -22,6 +22,14 @@
     min-width: 2.05em;
     font-size: clamp(1.5rem, min(20cqh, calc(50cqw / max(var(--count-digits), 6) / 0.62)), 3.25rem);
   }
+  /* 작은 노트북 창에서는 두 건수의 자리가 줄어들어 한 수로 읽힐 만큼 붙는다. */
+  @variant lg {
+    @variant max-xl {
+      [data-tile='national'] [data-slot='tile-beside'] [data-slot='tile-facts'] {
+        gap: 2rem;
+      }
+    }
+  }
   /* 구르는 숫자는 위아래 여백만큼 글자보다 높다. 줄 높이가 그 여백을 품어야 건수가 `–`로 바뀌거나 돌아올 때 아래 글이 움직이지 않는다. */
   [data-slot='national-counts'] dd {
     --number-flow-mask-height: 0.2em;

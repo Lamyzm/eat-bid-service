@@ -42,6 +42,11 @@ export default function MissedFull({
   const [pointed, setPointed] = useState<string | null>(null);
   const shown = wins.months.find(({ month }) => month === pointed) ?? picked;
   const figures = shown?.figures ?? wins.figures;
+  // 마우스를 한 달에 둔 채 자판으로 다른 달을 고르면 고른 달을 보인다.
+  const pick = (month: string | null) => {
+    setPointed(null);
+    pickMonth(month);
+  };
   return (
     <TileFull>
       <Refreshing active={winsRefreshing}>
@@ -53,7 +58,7 @@ export default function MissedFull({
             picked={picked?.month ?? null}
             pointed={pointed}
             onPoint={setPointed}
-            onPick={pickMonth}
+            onPick={pick}
           />
           <DetailLink month={picked?.month ?? null} />
         </TileSide>

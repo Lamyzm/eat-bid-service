@@ -43,6 +43,32 @@ test('시계의 다이얼 위를 위로 밀면 칸이 스크롤되고, 옆으로
   await expect(hour).toHaveText(`${recountDay(10).hours[0]}시`);
 });
 
+test('칸이 스크롤되지 않는 창에서는 다이얼을 위로 밀어도 바늘이 따라온다', async ({ page }) => {
+  for (const size of [
+    { width: 1180, height: 820 },
+    { width: 844, height: 390 }
+  ]) {
+    await page.setViewportSize(size);
+    await openHome(page, { search: '?open=clock' });
+    const hour = page.locator('[data-slot="dial-hour"]');
+    const first = await hour.textContent();
+    const { x, y, width, height } = (await page.locator('[data-slot="dial-ring"]').boundingBox())!;
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', share: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd' ? [] : [{ x: x + width * 0.02, y: y + height * (0.7 - 0.4 * share) }]
+      });
+    await touch('touchStart', 0);
+    for (let step = 1; step <= 10; step += 1) await touch('touchMove', step / 10);
+    // 아직 떼지 않았다.
+    await expect(hour).not.toHaveText(first!);
+    await touch('touchEnd', 1);
+    await client.detach();
+  }
+});
+
 for (const { id, name } of HOME_TILES)
   test(`${name} 칸을 끝까지 내려도 닫기 단추는 제자리에 남는다`, async ({ page }) => {
     await openHome(page, { search: `?open=${id}` });

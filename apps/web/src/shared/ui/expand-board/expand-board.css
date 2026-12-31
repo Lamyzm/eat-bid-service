@@ -1169,7 +1169,7 @@
 }
 
 /* 한 번에 스크롤하는 칸의 `✕`다. 칸을 끝까지 내려도 다른 칸과 같은 자리에 남는다. 단추의 자리 클래스(`absolute top-4.5 right-4.5`)를 이겨야 해서 같은 층에 둔다. 자리를
-   차지하지 않게 단추의 높이와 위 여백만큼 아래를 당긴다. */
+   차지하지 않게 단추의 높이와 위 여백만큼 아래를 당긴다. 흰 자료 판 위를 지날 때도 단추로 보이게 그림자를 둔다. */
 @layer utilities {
   @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
     [data-phone-flow][data-expanded] [data-slot='tile-toggle'][aria-expanded='true'] {
@@ -1177,6 +1177,9 @@
       right: auto;
       display: grid;
       margin: 1.125rem 1.125rem -3.875rem auto;
+      > [data-slot='tile-mark'] {
+        box-shadow: var(--eb-shadow-float);
+      }
     }
   }
 }

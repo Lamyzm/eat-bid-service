@@ -38,7 +38,8 @@ const NOTE_GAP = 0.5;
 
 /**
  * 이 시각의 한마디가 서려면 한 시간의 폭이 몇 em이어야 하는가다. 이웃한 한마디와 부딪칠 만큼 좁으면 `hour-line.css`가 이 한마디를 비운다. 둘 가운데 낙찰이, 같으면 늦은
- * 시각이 남는다. 비켜 줄 이웃이 없으면 0이다. 비운 말도 구슬을 짚거나 칸을 펼치면 나온다.
+ * 시각이 남는다. 비켜 줄 이웃이 없으면 0이다. 그 이웃도 비어 있는지는 보지 않으므로, 세 시각이 잇달아 있으면 좁은 창에서 첫 말이 설 수 있어도 비운다. 비운 말도 구슬을 짚거나 칸을
+ * 펼치면 나온다.
  */
 export function noteRoom({ hour, note }: NotedHour, slots: readonly NotedHour[]): number {
   if (note === null) return 0;

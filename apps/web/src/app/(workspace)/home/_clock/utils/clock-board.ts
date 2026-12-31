@@ -23,6 +23,7 @@ import { dayTotal, type DayTotal, type UnreadLanes } from './day-lines';
 import type { DayNotice, LineNotice } from './day-notices';
 
 export interface ClockBoard {
+  /** `day`가 어느 때인가다. 다음 마감일을 보이면 `off`이고, 그때도 오늘 개찰은 남아 있을 수 있어 `next`와 `others`가 말한다. */
   readonly phase: DayPhase;
   /** 이 판이 말하는 지금이다. 분마다 바뀐다. */
   readonly now: number;
@@ -120,16 +121,17 @@ export interface NextText {
 }
 
 /** 다음 마감이나 개찰의 글이다. 오늘이 아니면 `내일 10시`처럼 날과 시각을 크게 쓰고, 날짜와 건수를 아래에 쓴다. */
-export function nextText({ next, today, phase }: ClockBoard): NextText {
+export function nextText({ next, day, today, phase }: ClockBoard): NextText {
   if (next === null) return { title: '다음 마감', main: '–', sub: null };
   if (next.day === today)
     return {
       title: next.kind === 'closing' ? '다음 마감까지' : '다음 개찰까지',
       main: null,
+      // 옆의 시각 줄이 다음 마감일을 보이면 이 시각은 오늘 것이라고 밝힌다.
       sub:
-        phase === 'mid' && next.at !== null
-          ? `${timeText(next.at)}에 ${formatCount(next.count)}`
-          : null
+        phase === 'before' || next.at === null
+          ? null
+          : `${day === today ? '' : '오늘 '}${timeText(next.at)}에 ${formatCount(next.count)}`
     };
   const name = comingDayName(next.day, today);
   const date = dateText(next.day);

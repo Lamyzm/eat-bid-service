@@ -105,7 +105,12 @@ function AuctionLine({
             {business === '' ? null : <span className='truncate'>{business}</span>}
             <span className='shrink-0'>{day}</span>
           </span>
-          <span className='min-w-0 grow basis-10 truncate max-sm:hidden'> {subject.text}</span>
+          <span
+            className={cn('min-w-0 grow basis-10 truncate', business !== '' && 'max-sm:hidden')}
+          >
+            {' '}
+            {subject.text}
+          </span>
         </span>
       </span>
       <span aria-hidden data-slot='compare-track'>

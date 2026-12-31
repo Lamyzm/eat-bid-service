@@ -4,7 +4,7 @@ import { waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
 import type { HourNote, HourSlot } from './day-board';
 import { dayNotices, type DayNoticesInput } from './day-notices';
-import { slotNote } from './slot-note';
+import { openingNote, slotNote } from './slot-note';
 
 const NOW = Date.parse(kst(10, 42));
 const TODAY = '2026-11-23';
@@ -36,6 +36,14 @@ describe('시각 제목 옆의 한마디', () => {
     const rows = [closingRow(waitingRow({ openedAt: kst(11) }))];
     expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }, { rows }), at)).toBe('18분 뒤 개찰');
     expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }), at)).toBe('개찰 전');
+  });
+
+  test('묶음의 공고가 모두 개찰했으면 개찰까지 남은 시간을 말하지 않는다', () => {
+    const at15 = { opensAt: kst(15) };
+    const at11 = { opensAt: kst(11) };
+    const opened = { opensAt: kst(10) };
+    expect(openingNote([opened, at15, at11], NOW)).toBe('18분 뒤 개찰');
+    expect(openingNote([opened, { opensAt: null }], NOW)).toBeNull();
   });
 
   test('개찰했으면 결과를 말한다', () => {

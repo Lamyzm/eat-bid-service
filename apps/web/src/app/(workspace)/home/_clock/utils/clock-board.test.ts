@@ -132,6 +132,12 @@ describe('시계 칸의 판', () => {
       expect(shown.slots.map(({ hour, count }) => [hour, count])).toEqual([[10, 1]]);
       expect(shown.total).toMatchObject({ title: '내일 넣을 공고', count: 1 });
       expect(shown.others.map(({ auctionId }) => auctionId)).toEqual(['7']);
+      // 시각 줄이 내일이라 남은 개찰은 오늘 것이라고 밝힌다.
+      expect(nextText(shown)).toEqual(
+        row.state.kind === 'opened'
+          ? { title: '다음 마감', main: '내일 10시', sub: '11월 24일 화요일, 1건' }
+          : { title: '다음 개찰까지', main: null, sub: '오늘 15:00에 1건' }
+      );
     }
   });
 

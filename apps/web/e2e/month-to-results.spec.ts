@@ -155,6 +155,18 @@ test.describe('홈에서 고른 달', () => {
     await expect(monthButton(page, 10)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('마우스를 한 달에 둔 채 자판으로 다른 달을 고르면 왼쪽 글도 고른 달을 따른다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=missed' });
+    await monthButton(page, 4).hover();
+    await expect(side(page)).toContainText('4월, 비교한 공고');
+    await monthButton(page, 10).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/m=2026-10/);
+    await expect(side(page)).toContainText('10월, 비교한 공고');
+  });
+
   test('비교한 공고가 없는 달은 누를 수 없고 0건이라고 말하지 않는다', async ({ page }) => {
     await openHome(page, { account: '10-away', search: '?open=missed&m=2026-12' });
     const december = side(page).getByRole('button', { name: '12월 비교한 공고 없음' });

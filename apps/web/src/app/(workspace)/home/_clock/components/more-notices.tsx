@@ -25,7 +25,7 @@ export function MoreNotices({
         className='flex min-h-11 items-center gap-2 rounded-cta px-3 py-1 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid'
       >
         <span className='flex-1 text-label font-semibold text-ink-2'>
-          {formatCount(left)} {notices.length === 0 ? '보기' : '더'}
+          {formatCount(left)} {notices.length === 0 ? '보기' : '더 보기'}
         </span>
         <Icons.chevronRight aria-hidden className='size-4 shrink-0 text-ink-3' />
       </Link>

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 다이얼의 바늘을 끌거나 방향키로 돌려 시간대를 고르게 한다. 공고가 있는 시간대에만 서고, 방향키로 옮기면 초점도 그 구슬로 간다. 손가락은 칸을
- * 스크롤하려고 댄 것일 수 있어 옆으로 끌거나 뗐을 때 고른다. 고른 값은 부르는 쪽이 갖는다.
+ * @module 책임: 다이얼의 바늘을 끌거나 방향키로 돌려 시간대를 고르게 한다. 공고가 있는 시간대에만 서고, 방향키로 옮기면 초점도 그 구슬로 간다. 다이얼을 밀어
+ * 칸을 스크롤하는 창에서는 손가락이 옆으로 끌거나 뗐을 때 고른다. 고른 값은 부르는 쪽이 갖는다.
  */
 'use client';
 
@@ -28,7 +28,7 @@ interface DialHourControl {
 
 export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourControl {
   const dial = useRef<HTMLDivElement>(null);
-  /** 손가락이 닿은 자리다. 고르기 시작했거나 손가락이 아니면 null이다. */
+  /** 스크롤하려고 댔을 수 있는 손가락이 닿은 자리다. 고르기 시작했거나 그런 손가락이 아니면 null이다. */
   const touched = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const listed = hours.map((entry) => entry.hour);
 
@@ -54,8 +54,11 @@ export function useDialHour({ hours, hour, onPick }: DialHourInput): DialHourCon
       onPointerDown: (event) => {
         // 손이 그림 밖으로 나가도 놓을 때까지 바늘이 따라온다.
         event.currentTarget.setPointerCapture(event.pointerId);
-        touched.current =
-          event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+        // 위아래로 밀면 칸이 스크롤되는 창인지는 `dial-face.css`의 `touch-action`이 정한다.
+        const mayScroll =
+          event.pointerType === 'touch' &&
+          getComputedStyle(event.currentTarget).touchAction !== 'none';
+        touched.current = mayScroll ? { x: event.clientX, y: event.clientY } : null;
         if (touched.current === null) press(event);
       },
       onPointerMove: (event) => {

@@ -3,6 +3,13 @@
 @layer theme, base, components, utilities;
 
 @layer components {
+  /* 칸이 한 번에 스크롤하는 창(`expand-board.css`의 `data-phone-flow`)에서만 위아래로 미는 손가락을 스크롤에 준다. */
+  [data-slot='hour-dial'] {
+    touch-action: none;
+    @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+      touch-action: pan-y;
+    }
+  }
   [data-slot='dial'] {
     display: grid;
     width: 100%;

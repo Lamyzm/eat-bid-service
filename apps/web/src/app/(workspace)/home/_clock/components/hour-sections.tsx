@@ -14,11 +14,9 @@ import type { ClockBoard } from '../utils/clock-board';
 import type { HourSlot } from '../utils/day-board';
 import type { LineNotice } from '../utils/day-notices';
 import { noticeValues } from '../utils/day-values';
-import { slotNote } from '../utils/slot-note';
+import { openingNote, slotNote } from '../utils/slot-note';
 import { MoreNotices } from './more-notices';
 import { NoticeLine } from './notice-line';
-
-const OTHERS = '오늘 개찰하는 다른 공고';
 
 export function HourSections({
   board,
@@ -36,6 +34,8 @@ export function HourSections({
 }) {
   if (isPending) return <SectionsSkeleton />;
   const place = board.slots.indexOf(picked);
+  // 위의 시각들이 다음 마감일 것이면 견줄 오늘 공고가 없어 `다른`이라고 하지 않는다.
+  const others = board.day === board.today ? '오늘 개찰하는 다른 공고' : '오늘 개찰하는 공고';
   const lineOf = (notice: LineNotice) => (
     <NoticeLine
       key={notice.auctionId}
@@ -60,7 +60,11 @@ export function HourSections({
         </Section>
       ))}
       {board.others.length === 0 ? null : (
-        <Section name={OTHERS} title={`${OTHERS} ${formatCount(board.others.length)}`} note={null}>
+        <Section
+          name={others}
+          title={`${others} ${formatCount(board.others.length)}`}
+          note={openingNote(board.others, board.now)}
+        >
           {board.others.map(lineOf)}
         </Section>
       )}

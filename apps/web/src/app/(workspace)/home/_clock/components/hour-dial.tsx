@@ -31,7 +31,8 @@ export function HourDial({
     <div
       role='group'
       aria-label='마감 시각'
-      className='flex min-h-0 w-full flex-1 cursor-grab touch-none select-none active:cursor-grabbing max-lg:touch-pan-y'
+      data-slot='hour-dial'
+      className='flex min-h-0 w-full flex-1 cursor-grab select-none active:cursor-grabbing'
       {...handlers}
     >
       <DialFace

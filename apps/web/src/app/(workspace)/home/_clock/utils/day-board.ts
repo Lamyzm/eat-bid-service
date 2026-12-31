@@ -156,7 +156,7 @@ export function firstClosingOf(day: string, hourCounts: readonly number[]): Next
  * - `before`: 넣을 공고가 있고 오늘 개찰한 내 공고는 없다.
  * - `mid`: 넣을 공고나 오늘 개찰을 기다리는 내 공고가 있고, 넣을 공고가 있으면 개찰한 내 공고도 있다.
  * - `late`: 넣을 공고가 없고 오늘 개찰하는 내 공고가 모두 개찰했다.
- * - `off`: 넣을 공고도 오늘 개찰하는 내 공고도 없다. 다음 마감일을 보인다.
+ * - `off`: 넣을 공고도 오늘 개찰하는 내 공고도 없다. 오늘 마감한 공고가 없어 다음 마감일을 보이는 판도 이 때로 친다.
  */
 export type DayPhase = 'before' | 'mid' | 'late' | 'off';
 
