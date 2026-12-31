@@ -82,13 +82,15 @@ def test_활성_build가_다루지_않은_대상_업체가_있을_때만_기다�
     assert has_waiting_firm(None, (1,))
 
 
-def test_앞_build의_줄은_규칙과_모형이_같을_때만_옮긴다() -> None:
-    # 모형이 바뀌면(첫 자동 월 학습 뒤) 지금처럼 새 모형으로 모두 다시 계산한다.
-    assert can_carry_from(_active((1,)), 7)
-    assert not can_carry_from(_active((1,)), 8)
-    # 번호의 앞자리만 같은 모형을 같은 모형으로 보지 않는다.
-    assert not can_carry_from(_active((1,), model=77), 7)
-    assert not can_carry_from(None, 7)
+def test_모형이_바뀌면_새_build를_만들되_앞_build의_줄은_옮긴다() -> None:
+    active = _active((1,), model=7)
+
+    assert not _same(active, (1,), model=8)
+    assert can_carry_from(active)
+
+
+def test_번호의_앞자리만_같은_모형을_같은_모형으로_보지_않는다() -> None:
+    assert not _same(_active((1,), model=77), (1,), model=7)
 
 
 def test_목록이_없던_때의_build는_같은_build로도_옮길_build로도_보지_않는다() -> None:
@@ -102,4 +104,4 @@ def test_목록이_없던_때의_build는_같은_build로도_옮길_build로도_
 
     # 배포 뒤 첫 회차가 같은 발행이어도 모두 다시 계산해 목록을 채운다.
     assert not _same(before_tickets, (1,))
-    assert not can_carry_from(before_tickets, 7)
+    assert not can_carry_from(before_tickets)

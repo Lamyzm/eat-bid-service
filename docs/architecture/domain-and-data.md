@@ -1047,7 +1047,7 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
-| `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
+| `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나의 앞 달까지로 학습한 모형 한 벌. 활성인 동안 올라온 공고는 개찰 달과 상관없이 이 모형으로 계산한다 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
 | `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 번호표 스위치를 켠 서버가 번호를 줄 때 읽는다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
 | `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
@@ -1057,9 +1057,10 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
 
 `ticket_multiples`는 0.0001 단위 정수 20개다. 첫 칸은 `multiple_ten_thousandths`와 같고 뒤 칸은 앞 값들이 이미 있을 때 기대 낙찰을 가장 많이 늘리는
-순서이므로, 순서가 뜻이다. 이 열이 생기기 전의 build는 null이다. 값 build는 대상 줄을 모두 쓰지만 모두 계산하지는 않는다. 활성 build가 같은 규칙과 같은 모형으로
-만든 것이면 관측 입력이 같은 공고의 줄을 최신 개정본 번호로 바꿔 옮겨 적고, 새 공고·입력이 바뀐 공고·새 업체만 계산한다(ADR 0148 결정 2). 그래서 같은 모형
-안에서는 지난 회차의 결과가 늦게 고쳐져도 이미 만든 값이 바뀌지 않는다. `computed_in_build_id`는 줄을 실제로 계산한 값 build다. 계산한 때와 입력 발행, 코드 버전은 그 build의 원장 행에서 찾는다.
+순서이므로, 순서가 뜻이다. 이 열이 생기기 전의 build는 null이다. 값 build는 대상 줄을 모두 쓰지만 모두 계산하지는 않는다. 활성 build가 같은 규칙으로
+만든 것이면 관측 입력이 같은 공고의 줄을 최신 개정본 번호로 바꿔 옮겨 적고, 새 공고·입력이 바뀐 공고·새 업체만 활성 모형으로 계산한다(ADR 0148 결정 2). 그래서 지난
+회차의 결과가 늦게 고쳐지거나 모형이 바뀌어도 이미 만든 값은 바뀌지 않는다. 활성 build 하나에 두 모형의 줄이 함께 있을 수 있고, 줄마다 `model_build_id`가 값을 고른 모형을 가리킨다.
+업체 결과가 `below-memory-minimum`이어도 기록이 넉넉하던 때 만든 줄은 남아 있을 수 있다. `computed_in_build_id`는 줄을 실제로 계산한 값 build다. 계산한 때와 입력 발행, 코드 버전은 그 build의 원장 행에서 찾는다.
 
 **업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.

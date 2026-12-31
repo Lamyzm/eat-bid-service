@@ -3,8 +3,12 @@
 계산 대상은 `app.learned_pick_value_target` view가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). build는 대상
 업체마다 값을 만들었는지, 학습 기억이 모자라 건너뛰었는지를 `mart.learned_pick_value_firm`에 남긴다.
 
-build마다 (업체, 공고) 줄을 모두 새로 쓰지만 모두 계산하지는 않는다. 지금 활성 build가 같은 규칙·같은 모형으로 만든 것이면 입력이 그대로인
-공고의 줄을 옮겨 적고(`carry`), 새 공고·입력이 바뀐 공고·새 업체만 계산한다(ADR 0148 결정 2). 모형이 바뀌면 옮기지 않고 모두 다시 계산한다.
+대상 공고의 개찰 달은 묻지 않는다. 다음 달에 개찰하는 공고도 지금 활성 모형으로 계산한다(ADR 0148 결정 2). 월말에 올라오는 다음 달 공고가 새 모형을
+기다리지 않게 하려는 것이다.
+
+build마다 (업체, 공고) 줄을 모두 새로 쓰지만 모두 계산하지는 않는다. 지금 활성 build가 같은 규칙으로 만든 것이면 입력이 그대로인 공고의 줄을
+옮겨 적고(`carry`), 새 공고·입력이 바뀐 공고·새 업체만 활성 모형으로 계산한다. 모형이 바뀌어도 이미 있는 줄은 그대로다. 새 달의 기억이 모자라
+새 값을 만들지 못하는 업체도 이미 있는 줄은 남긴다. 같은 공고의 값이 읽는 날에 따라 달라지지 않게 하려는 것이다.
 
 멱등 키는 (입력 발행, 모형 build, 대상 업체 집합)이다(ADR 0076 결정 4). 지금 활성 build가 같은 발행·같은 모형·같은 대상이면 아무것도
 쓰지 않고 성공한다. 다르면 `calc_version`이 모형 build와 함께 대상 집합·직전 활성 build의 지문을 싣는다. 직전 활성 build를 싣는 까닭은
@@ -57,7 +61,7 @@ from eatbid.learned_pick.tickets import TICKET_RULE_VERSION
 from eatbid.mart.history_schedule import read_history_schedule
 
 # 배수를 고르는 규칙의 판이다. 특징·곡선·고르기 코드, 지난 시장과 대상 공고를 읽는 질의(`reader`), 예정가 분포 표처럼 같은 원본에서 다른 배수를
-# 낼 수 있는 것을 바꾸면 올린다. 잊으면 앞 build에서 옮긴 옛 규칙의 줄과 새 규칙의 줄이 다음 모형까지 한 build에 섞인다.
+# 낼 수 있는 것을 바꾸면 올린다. 잊으면 앞 build에서 옮긴 옛 규칙의 줄과 새 규칙의 줄이 그 공고들이 마감될 때까지 한 build에 섞인다.
 # 재생 성적(`value_check`)의 K2 버전에도 들어가므로, 고른 배수가 그대로인 변경(값 목록 등)에서는 올리지 않는다.
 VALUE_RULE_VERSION = "k2v1"
 WEIGHTS_FORMAT = "npz-v1"
@@ -109,9 +113,12 @@ def _already_active(
     )
 
 
+# 값 build 키의 앞머리다. 이것이 같은 build의 줄만 옮긴다.
+_RULE = f"{VALUE_RULE_VERSION}{TICKET_RULE_VERSION}-"
+
+
 def _rule_and_model(model_build_id: int) -> str:
-    """값 build 키의 앞머리다. 이것이 같은 두 build는 같은 입력에서 같은 줄을 낸다."""
-    return f"{VALUE_RULE_VERSION}{TICKET_RULE_VERSION}-m{model_build_id}-"
+    return f"{_RULE}m{model_build_id}-"
 
 
 def value_calc_version(
@@ -125,11 +132,9 @@ def value_calc_version(
     return f"{_rule_and_model(model_build_id)}f{digest}"
 
 
-def can_carry_from(active: ActiveValueBuild | None, model_build_id: int) -> bool:
-    """활성 값 build의 줄을 옮겨 적어도 되는가. 규칙과 모형이 모두 같을 때만이다."""
-    return active is not None and active.calc_version.startswith(
-        _rule_and_model(model_build_id)
-    )
+def can_carry_from(active: ActiveValueBuild) -> bool:
+    """활성 값 build의 줄을 옮겨 적어도 되는가. 규칙이 같을 때만이고 모형은 달라도 된다(ADR 0148 결정 2)."""
+    return active.calc_version.startswith(_RULE)
 
 
 def is_same_value_build(
@@ -146,7 +151,7 @@ def is_same_value_build(
     return (
         active.source_release_id == source_release_id
         and active.publication_id == publication_id
-        and can_carry_from(active, model_build_id)
+        and active.calc_version.startswith(_rule_and_model(model_build_id))
         and active.target_firms == tuple(sorted(set(firms)))
     )
 
@@ -222,7 +227,10 @@ def compute_values(
     build_id: int,
     carried: CarriedValues,
 ) -> ComputedValues:
-    """업체마다 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산해 `build_id`가 계산했다고 적는다."""
+    """업체마다 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산해 `build_id`가 계산했다고 적는다.
+
+    지금 기억이 모자란 업체는 새로 계산하지 못하므로 `carried`에 있는 줄만 낸다.
+    """
     engine = LearnedPickEngine(market, award_month_index, weights)
     rows: list[LearnedPickValueRow] = []
     below: list[int] = []
@@ -234,6 +242,11 @@ def compute_values(
         )
         if results is None:
             below.append(firm)
+            rows.extend(
+                carried[firm, target.attempt_id]
+                for target in targets
+                if (firm, target.attempt_id) in carried
+            )
             continue
         fresh = {
             result.pick.attempt_id: _value_row(
@@ -331,7 +344,7 @@ def build_learned_pick_values(
             )
             carried = (
                 read_carried_values(connection, active.build_id, inputs.targets)
-                if active is not None and can_carry_from(active, model.build_id)
+                if active is not None and can_carry_from(active)
                 else {}
             )
             read_seconds = time.monotonic() - started

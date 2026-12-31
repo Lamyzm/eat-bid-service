@@ -195,8 +195,6 @@ def test_값이_없는_것이_정상인_공고는_세지_않는다(
     _build(services, store, as_of=SLOT - timedelta(hours=1))
     _show(
         services,
-        # 다음 달에 개찰한다.
-        _listed_notice(services, 1_000_021, opened_at=datetime(2028, 1, 5, tzinfo=UTC)),
         _listed_notice(services, 1_000_022, source_status="공고취소"),
         _listed_notice(services, 1_000_023, base_amount=None),
         _listed_notice(services, 1_000_024, floor_rate=88),
@@ -210,6 +208,66 @@ def test_값이_없는_것이_정상인_공고는_세지_않는다(
     )
 
     assert _pending(services) == []
+
+
+def test_다음_달에_개찰하는_공고도_값이_없으면_세고_앞_달_모형으로_계산하면_닫는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    engine: FakeEngine,
+    december_model: None,
+) -> None:
+    services = pipeline_services
+    _party(services)
+    _build(services, store, as_of=SLOT - timedelta(hours=1))
+    notice = _listed_notice(
+        services, 1_000_021, opened_at=datetime(2028, 1, 5, tzinfo=UTC)
+    )
+    _show(services, notice)
+    ((notices, _, notice_ids, *_),) = _pending(services)
+    assert (notices, notice_ids) == (1, str(notice))
+
+    _publish(services)
+    _build(services, store, as_of=SLOT)
+
+    assert _pending(services) == []
+
+
+def test_회차_뒤에_모형이_바뀌었어도_앞_모형으로_계산했어야_하는_공고를_세고_회차_전에_모형이_없었으면_세지_않는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    engine: FakeEngine,
+    december_model: None,
+) -> None:
+    services = pipeline_services
+    _party(services)
+    _build(services, store, as_of=SLOT - timedelta(hours=1))
+    _show(services, _listed_notice(services, 1_000_061))
+    connection = services.connection
+
+    # 지금 활성 모형이 회차보다 1분 늦게 물렸다. 그 앞에 물린 동결 모형은 회차 때 있었다. 시각을 되돌릴 수 없어 거래 안에서만 바꾼다.
+    with connection.transaction(force_rollback=True):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                update mart.build set activated_at = %s
+                 where mart_name = 'learned_pick_model' and status = 'active'
+                """,
+                (SLOT + timedelta(minutes=1),),
+            )
+        assert len(_pending(services)) == 1
+
+        # 물린 모형까지 모두 회차 뒤의 것이면 그 회차는 계산할 수 없었다.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                update mart.build
+                   set activated_at = %(at)s,
+                       superseded_at = case when status = 'superseded' then greatest(superseded_at, %(at)s) end
+                 where mart_name = 'learned_pick_model' and status in ('active', 'superseded')
+                """,
+                {"at": SLOT + timedelta(minutes=1)},
+            )
+        assert _pending(services) == []
 
 
 def test_밤에_올라온_공고는_아침_첫_정규_회차가_지난_뒤에_센다(
