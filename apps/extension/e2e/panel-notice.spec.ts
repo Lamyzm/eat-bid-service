@@ -99,7 +99,7 @@ test('빌드한 확장이 Pretendard와 고정폭 숫자로 그린다', async ()
   await close();
 });
 
-test('넣음 9곳을 펼치면 사업장마다 넣음과 지금 로그인을 보이고 다른 사업장의 금액은 없다', async () => {
+test('넣음 9곳을 펼치면 사업장마다 넣음과 로그인 중을 보이고 다른 사업장의 금액은 없다', async () => {
   const { panel, close } = await openAccount(10);
   await expect(panel.getByTestId('panel-firms')).toContainText('넣음 9곳');
   await panel.getByTestId('panel-open-firms').click();
@@ -107,7 +107,7 @@ test('넣음 9곳을 펼치면 사업장마다 넣음과 지금 로그인을 보
   const lines = panel.getByTestId('panel-firm-list').locator('li');
   await expect(lines).toHaveCount(10);
   await expect(lines.first()).toHaveText('가나푸드넣음');
-  await expect(lines.last()).toHaveText('바로유통지금 로그인');
+  await expect(lines.last()).toHaveText('바로유통로그인 중');
   await expect(panel.getByTestId('panel-firms')).not.toContainText(/원|%/u);
   await close();
 });
@@ -268,6 +268,28 @@ test('덧붙인 칸을 모르는 옛 서버에는 덧붙이지 않고 다시 물
   await expect(panel.getByTestId('panel-year')).toHaveCount(0);
   await close();
 });
+
+for (const { firm, order, digits } of [{ firm: '바로유통', order: 10, digits: '한 자리' }, { firm: '한결유통', order: 8, digits: '두 자리' }]) {
+  test(`최근 1년의 막대마다 건수가 있고 숫자끼리 닿지 않는다: ${digits}`, async () => {
+    const { panel, close } = await openAccount(10, { ...BARO, firm, brno: businessNumber(order) });
+    await panel.getByTestId('panel-open-year').click();
+    for (const size of [{ width: 360, height: 593 }, { width: 480, height: 593 }, { width: 360, height: 905 }]) {
+      await panel.setViewportSize(size);
+      const figure = panel.locator('.fig.yr');
+      await expect(figure.locator('text.wo, text.ea')).toHaveCount(24);
+      await panel.evaluate(() => document.fonts.ready);
+      const drawn = await figure.evaluate((node) => {
+        const boxes = [...node.querySelectorAll('text')].map((text) => text.getBoundingClientRect());
+        const touching = boxes.flatMap((one, index) => boxes.slice(index + 1).filter((other) =>
+          // 글자 상자의 위아래 여백은 겹쳐도 된다. 같은 줄에 선 것끼리만 옆 간격을 잰다.
+          Math.abs(one.top - other.top) < 10 && one.left < other.right + 1 && other.left < one.right + 1));
+        return { touching: touching.length, smallest: Math.min(...[...node.querySelectorAll('text')].map((text) => Number.parseFloat(getComputedStyle(text).fontSize))) };
+      });
+      expect(drawn).toEqual({ touching: 0, smallest: 13 });
+    }
+    await close();
+  });
+}
 
 test('이용권이 없으면 추천 값만 빠지고 공고와 지난 낙찰, 넣은 사업장, 최근 1년은 보인다', async () => {
   await control('/__pass?state=none');

@@ -24,9 +24,9 @@ function squares(document: Document, firms: readonly EnteredFirm[]): HTMLElement
 }
 
 function mark(document: Document, firm: EnteredFirm, tight: boolean): Children {
-  if (tight) return [firm.entered ? icon(document, 'check', 16) : null, hidden(document, [firm.entered ? '넣음' : '', firm.me ? '지금 로그인' : ''].filter((word) => word !== '').join(', '))];
-  if (firm.entered) return ['넣음', firm.me ? hidden(document, ', 지금 로그인') : null];
-  return firm.me ? ['지금 로그인'] : [];
+  if (tight) return [firm.entered ? icon(document, 'check', 16) : null, hidden(document, [firm.entered ? '넣음' : '', firm.me ? '로그인 중' : ''].filter((word) => word !== '').join(', '))];
+  if (firm.entered) return ['넣음', firm.me ? hidden(document, ', 로그인 중') : null];
+  return firm.me ? ['로그인 중'] : [];
 }
 
 function grid(document: Document, firms: readonly EnteredFirm[]): HTMLElement {

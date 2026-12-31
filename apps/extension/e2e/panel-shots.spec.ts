@@ -93,6 +93,7 @@ const ACTS: Readonly<Record<string, Act>> = {
   '03-ten-past': async (panel) => panel.getByTestId('panel-open-past').click(),
   '04-ten-year': async (panel) => panel.getByTestId('panel-open-year').click(),
   '06-fourteen-firms': async (panel) => panel.getByTestId('panel-open-firms').click(),
+  '53-year-two-digits': async (panel) => panel.getByTestId('panel-open-year').click(),
   '09-put': fill,
   '10-off': async (panel, eat) => {
     await fill(panel);

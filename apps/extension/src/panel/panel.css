@@ -239,7 +239,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 /* 접힌 칸에서는 눈금자가 같은 사실을 그림으로 말한다. 목록은 읽는 도구에만 남긴다. */
 .pm:not(.big) .dl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dl { flex: 1; min-height: 0; margin-top: 4px; display: flex; flex-direction: column; }
-.dl li { flex: 1 1 0; min-height: 0; max-height: 48px; display: grid; grid-template-columns: minmax(32px, auto) minmax(0, 1fr) 52px 78px; align-items: center; gap: 8px; border-top: 1px solid var(--l); font-size: 13.5px; white-space: nowrap; }
+.dl li { flex: 1 1 0; min-height: 0; max-height: 56px; display: grid; grid-template-columns: minmax(32px, auto) minmax(0, 1fr) 52px 78px; align-items: center; gap: 8px; border-top: 1px solid var(--l); font-size: 13.5px; white-space: nowrap; }
 .dl li > span:first-child { color: var(--s); }
 .dl .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .dl .nm.me { color: var(--eb-brand-strong); }
@@ -268,7 +268,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .yt .tw small { margin-left: .06em; font-size: .55em; }
 
 /* 창이 낮으면 최근 1년은 한 줄이다. 넣은 사업장 칸이 없는 화면에서는 그만큼 크게 쓴다. */
-@container pn (max-height: 759.9px) {
+@container pn (max-height: 879.9px) {
   .ym.tall { height: 108px; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 16px; border-radius: 20px; }
   .ym.tall .tw { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 4px 0 0; }
   .ym.tall .tw > div { display: block; }
@@ -285,8 +285,11 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
   .pm:not(.big) .plus { display: none; }
 }
 
-/* 창이 더 높으면 달마다의 막대도 누르지 않아도 보인다. 펼치기 단추는 사업장 칸에만 남는다. */
-@container pn (min-height: 760px) {
+/*
+ * 다섯 건과 달마다의 막대가 함께 들어갈 자리가 나면 막대도 누르지 않아도 보인다. 펼치기 단추는 사업장 칸에만 남는다. 이보다 낮은 창에서 둘을 함께
+ * 펼치면 낙찰 줄이 눌리고 막대가 건수에 겹친다.
+ */
+@container pn (min-height: 880px) {
   .ym .plus { display: none; }
   .ym { height: auto; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 0; padding: 16px; border-radius: 20px; }
   .ym .tw { gap: 28px; margin: 6px 0 0; }

@@ -11,32 +11,39 @@ type Known = Extract<RecentYear, { state: 'known' }>;
 
 const MINE = 'var(--eb-tile-won)';
 const OURS = 'var(--eb-tile-teal-mark)';
-/** 막대 위에 건수를 적을 수 있는 가장 좁은 달 하나의 폭이다. 두 자리 수가 있으면 더 넓어야 겹치지 않는다. */
-const ROOM_FOR_COUNTS = { one: 34, two: 46 } as const;
-/** 달 이름을 적는 아래 자리다. */
+/** 두 막대 위에 건수를 나란히 적을 수 있는 가장 좁은 달 하나의 폭이다. 두 자리 수가 있으면 더 넓어야 옆 숫자와 닿지 않는다. */
+const ROOM_ON_BARS = { one: 24, two: 46 } as const;
+/** 달 이름을 적는 자리와, 막대 위가 좁을 때 그 아래에 건수를 적는 한 줄의 높이다. */
 const FOOT = 20;
+const COUNT_LINE = 17;
 
+/**
+ * 건수는 폭과 상관없이 늘 적는다. 막대 위에 나란히 들어가지 않으면 달 이름 아래에 내 낙찰과 eatbid 값을 한 줄씩 적는다. 순서와 색은 위의 두 건수와
+ * 같다.
+ */
 function bars(document: Document, months: readonly YearMonth[]): Draw {
   const text = (x: number, y: number, className: string, words: string) => svg(document, 'text', { x, y, class: className, 'text-anchor': 'middle' }, [words]);
   return (width, height) => {
     const slot = width / months.length;
     const most = Math.max(1, ...months.flatMap((month) => [month.mine, month.ours ?? 0]));
-    const counted = slot > (most > 9 ? ROOM_FOR_COUNTS.two : ROOM_FOR_COUNTS.one);
-    const top = counted ? 18 : 2;
+    const onBars = slot >= (most > 9 ? ROOM_ON_BARS.two : ROOM_ON_BARS.one);
+    const top = onBars ? 18 : 2;
+    const floor = height - FOOT - (onBars ? 0 : COUNT_LINE * 2);
     const bar = Math.min(slot * 0.36, 30);
     const gap = Math.max(2, slot * 0.05);
     return months.flatMap((month, index) => {
       const center = slot * (index + 0.5);
       // 견줄 수 있는 공고가 없던 달은 막대를 그리지 않는다. 0건은 바닥에 얇게 남긴다.
-      const pair = ([[month.mine, center - gap / 2 - bar, MINE, 'wo'], [month.ours, center + gap / 2, OURS, 'ea']] as const).flatMap(([count, x, fill, className]) => {
+      const pair = ([[month.mine, center - gap / 2 - bar, MINE, 'wo'], [month.ours, center + gap / 2, OURS, 'ea']] as const).flatMap(([count, x, fill, className], line) => {
         if (count === null) return [];
-        const tall = Math.max(2, (count / most) * (height - FOOT - top));
-        const y = height - FOOT - tall;
-        return [svg(document, 'rect', { x, y, width: bar, height: tall, rx: Math.min(4, bar / 3), fill }), ...(counted ? [text(x + bar / 2, y - 5, className, String(count))] : [])];
+        const tall = Math.max(2, (count / most) * (floor - top));
+        const y = floor - tall;
+        const written = onBars ? text(x + bar / 2, y - 5, className, String(count)) : text(center, floor + FOOT + COUNT_LINE * (line + 1) - 5, className, String(count));
+        return [svg(document, 'rect', { x, y, width: bar, height: tall, rx: Math.min(4, bar / 3), fill }), written];
       });
-      // 열두 이름이 다 들어가지 않으면 숫자만, 그래도 좁으면 하나씩 건너 적는다.
+      // 열두 이름이 다 들어가지 않으면 숫자만 적는다.
       const name = slot > 32 || index === 0 ? month.label : month.label.replace('월', '');
-      return slot > 17 || index % 2 === 0 ? [...pair, text(center, height - 4, 'mo', name)] : pair;
+      return [...pair, text(center, floor + FOOT - 4, 'mo', name)];
     });
   };
 }

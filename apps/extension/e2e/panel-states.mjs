@@ -74,5 +74,6 @@ export const UNDRAWN_STATES = [
   { name: "48-failed", label: "값을 읽지 못함", eat: notice("E261204-702499-0"), ready: "panel-message" },
   { name: "49-update-required", label: "새 버전 필요", eat: HAEDEUL, ready: "panel-update", control: ["/__minimum?version=99.0.0"] },
   { name: "50-update-not-received", label: "새 버전을 받지 못함", step: "새 버전 받기를 누른다", eat: HAEDEUL, ready: "panel-update", control: ["/__minimum?version=99.0.0"] },
+  { name: "53-year-two-digits", label: "한 달 낙찰이 두 자리, 최근 1년 펼침", step: "최근 1년을 누른다", eat: seat("한결유통", 8), ready: "panel-past-summary", control: firms(10) },
   { name: "51-fill-and-copy-failed", label: "넣기와 복사 실패", testOnly: true, eat: BARO, ready: "panel-past-summary", control: firms(10) },
 ];
