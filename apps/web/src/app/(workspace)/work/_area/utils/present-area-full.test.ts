@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { AREAS, BASIS, summaryOf } from '@/app/(workspace)/work/__fixtures__/notices';
-import { areaOf } from '@/app/(workspace)/work/_utils/areas';
+import { areaOf } from '@/entities/open-notice/utils/areas';
 import { areaFaceName } from './present-area-face';
 import { areaButtons, countNote, firstSido, recentButtons, sidoViews } from './present-area-full';
 

@@ -45,9 +45,9 @@ const BOARDS = [
   {
     path: '/home',
     tiles: [
-      { id: 'clock', title: '다음 개찰까지' },
+      { id: 'clock', title: '오늘 넣을 공고' },
       { id: 'results', title: '이번 달 낙찰' },
-      { id: 'missed', title: '놓쳤지만 eatbid면 낙찰' },
+      { id: 'missed', title: 'eatbid 값이었다면 낙찰' },
       { id: 'rank', title: '낙찰 1위 업체' },
       { id: 'national', title: '전국 현황판' }
     ]

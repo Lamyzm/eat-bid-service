@@ -19,11 +19,11 @@ export interface Unread {
   readonly counted: { readonly marks: Marks; readonly lanes: readonly IntakeLane[] };
 }
 
-/** `read`는 건수를 센 응답이다. 아직 없으면 null이다. */
-export function useUnread(read: BuiltRead | null): Unread {
+/** `reads`는 건수를 센 응답들이다. 아직 없으면 null이다. 하나라도 표지보다 뒤처졌으면 새 건수를 기다린다. */
+export function useUnread(...reads: readonly (BuiltRead | null)[]): Unread {
   const marks = useIntakeMarks();
   const [readWith, setReadWith] = useState(marks);
-  const isWaiting = read !== null && isBehind(read, marks);
+  const isWaiting = reads.some((read) => read !== null && isBehind(read, marks));
   if (!isWaiting && readWith !== marks) setReadWith(marks);
   const lanes = unreadLanes(marks);
   if (!isWaiting || marks === null || readWith === null)

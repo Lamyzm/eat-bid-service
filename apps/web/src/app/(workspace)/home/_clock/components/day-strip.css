@@ -1,0 +1,171 @@
+/* 접힌 시계 칸의 세 자리다(#1546). 큰 창에서는 옆으로, 휴대폰에서는 위아래로 선다. 칸 전체를 덮은 누름 단추 앞에 서되 구슬과 적는 칸만 누름을 받아, 빈 자리를 누르면
+   칸이 펼쳐진다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='tile-figure']:has(> [data-slot='day-strip']) {
+    position: relative;
+    z-index: 2;
+    padding-top: 0;
+    pointer-events: none;
+  }
+  /* 칸의 제목은 오른쪽 자리에 이미 보인다. 읽기 도구에는 남기고 눈에서만 감춘다. */
+  [data-slot='board-tile']:not([data-expanded])
+    > [data-slot='tile-body']:has([data-slot='day-strip'])
+    > [data-slot='tile-title'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-slot='day-strip'] {
+    display: grid;
+    height: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 1.5rem;
+    > * {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      & + * {
+        border-left: 1px solid var(--tile-line);
+        padding-left: 1.5rem;
+      }
+    }
+  }
+  /* `1시간 0분`에서 `59분`으로, `10분`에서 `9분 59초`로 바뀔 때마다 글의 폭과 크기가 달라진다. `9시간 59분`만큼 자리를 잡아 옆의 시각 줄과 위의 제목이 움직이지
+     않게 한다. 열 시간이 넘게 남는 때는 새벽뿐이라 시각 줄의 폭을 더 줄이지 않는다. */
+  [data-slot='strip-next'] {
+    --strip-left: clamp(2.75rem, 33cqh, 5rem);
+    min-width: calc(var(--strip-left) * 3.4);
+    [data-slot='strip-number']:not([data-words]) {
+      line-height: calc(var(--strip-left) * 1.1);
+    }
+  }
+  /* `명단 나오기 전 25건`이 드는 폭이다. 건수가 바뀌거나 결과 줄로 바뀌어도 옆의 시각 줄이 밀리지 않는다. */
+  [data-slot='day-strip'] > [data-slot='strip-count'] {
+    min-width: 12.25rem;
+  }
+  [data-slot='strip-sub'] {
+    margin-top: 0.25rem;
+    color: var(--tile-sub);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  /* 날짜와 건수는 결과가 들어오기 시작하면 생긴다. 켜 둔 홈에서 제목과 숫자가 밀리지 않게 없을 때도 그 한 줄을 비워 둔다. */
+  [data-slot='strip-next']:not(:has(> [data-slot='strip-sub']))::after {
+    height: calc(0.25rem + 0.875rem * 1.5);
+    content: '';
+    @variant max-lg {
+      content: none;
+    }
+  }
+  [data-slot='strip-message'] {
+    position: absolute;
+    top: 0;
+    left: 1.5rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    font-weight: 700;
+  }
+  /* 사업장이 없는 계정이다. 왼쪽에서 번호를 적고 오른쪽에 전국 수가 선다. */
+  [data-slot='day-strip'][data-register] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  [data-slot='strip-lead'] {
+    margin: 0.125rem 0 0.75rem;
+    font-size: 1.375rem;
+    line-height: 1.35;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  [data-slot='strip-register'] [data-slot='tile-actions'] {
+    margin-block: 0;
+    pointer-events: auto;
+  }
+  /* 옆으로 비킨 칸에서만 서는 한 줄이다. */
+  [data-slot='strip-aside'] {
+    display: none;
+    margin-top: 0.125rem;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    font-weight: 600;
+    small {
+      font-size: inherit;
+    }
+  }
+  @variant lg {
+    [data-slot='expand-board']:has([data-expanded]) [data-slot='strip-aside'] {
+      display: block;
+    }
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded])
+      > [data-slot='tile-body']:has([data-slot='day-strip'])
+      > [data-slot='tile-title'] {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: hidden;
+      clip-path: none;
+    }
+    @media (height <= 700px) {
+      [data-slot='strip-next'] {
+        --strip-left: 2.375rem;
+        [data-slot='strip-number']:not([data-words]) {
+          font-size: 2.375rem;
+        }
+      }
+    }
+  }
+  @variant max-lg {
+    [data-slot='day-strip'] {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      > * + * {
+        border-top: 1px solid var(--tile-line);
+        border-left: 0;
+        padding: 0.75rem 0 0;
+      }
+    }
+    [data-slot='strip-next'] {
+      --strip-left: 2.5rem;
+      display: grid;
+      min-width: 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: 0.875rem;
+      [data-slot='strip-title'] {
+        grid-column: 1 / -1;
+      }
+      [data-slot='strip-number'],
+      [data-slot='strip-number'][data-words] {
+        min-width: 8rem;
+        font-size: 2.5rem;
+      }
+      [data-slot='strip-sub'] {
+        margin-top: 0;
+      }
+    }
+    [data-slot='strip-message'] {
+      position: static;
+      margin-bottom: 0.5rem;
+    }
+    [data-slot='strip-hours'] > [data-slot='hour-line'] {
+      height: 7.5rem;
+      flex: none;
+    }
+    /* 글이 선 날은 시각 줄이 글만큼 낮아진다. 휴대폰의 칸은 높이가 정해져 있어 그대로 두면 아래의 이름 붙은 줄이 칸 끝에서 잘린다. */
+    [data-slot='strip-message'] + [data-slot='hour-line'] {
+      height: 5.75rem;
+    }
+  }
+}

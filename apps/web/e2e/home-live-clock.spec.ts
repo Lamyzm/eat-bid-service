@@ -1,5 +1,5 @@
 /**
- * @module 책임: 켜 둔 홈의 `다음 개찰까지` 칸이 시각을 따라가되 되풀이해 움직이지 않는지를 실제 브라우저에서 확인한다. 초는 움직임이 아니라 시각 표시라는
+ * @module 책임: 켜 둔 홈의 `오늘 넣을 공고` 칸이 시각을 따라가되 되풀이해 움직이지 않는지를 실제 브라우저에서 확인한다. 초는 움직임이 아니라 시각 표시라는
  * 전제(PDR-0038)로 `움직임 멈춤` 단추를 두지 않으므로, 초가 굴러가면 이 시험이 실패한다(#1289).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -14,13 +14,18 @@ import {
   movementOf,
   MOVING
 } from './support/home/home-motion';
-import { frame, openHome, sheet } from './support/home/home-page';
+import { frame, openHome } from './support/home/home-page';
+import { items, recountDay, sourceOf } from './support/home/recount';
 
 const ACCOUNT = '10-usual';
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
-const HAND = '[data-tile="clock"] [data-slot="dial-hand"]';
-const MAIN_DIGITS = '[data-tile="clock"] [data-slot="tile-figure"] number-flow-react';
+/** 바늘은 펼친 칸에만 있다. */
+const DIAL = '?open=clock';
+const HAND = '[data-expanded] [data-slot="dial-hand"]';
+const DIAL_HOUR = '[data-expanded] [data-slot="dial-hour"]';
+/** 시와 분은 한 칸만 밀려 바뀐다. */
+const MINUTE_STEP = '[data-tile="clock"] [data-slot="strip-number"] [data-slot="flow-step"]';
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -35,33 +40,45 @@ type Change = (home: MyHomeV2Response) => MyHomeV2Response;
 const instantText = (milliseconds: number) =>
   new Date(milliseconds).toISOString().replace('.000Z', 'Z');
 
-/** 다음 개찰이 `left` 뒤에 있는 답이다. */
-const nextOpeningIn =
-  (left: number): Change =>
-  (home) => {
-    const { openingDay } = home;
-    if (openingDay.kind !== 'rows' || openingDay.next === null) throw new Error('다음 개찰이 없다');
-    const asOf = instantText(Date.parse(openingDay.next.openedAt) - left);
-    return { ...home, basis: { ...home.basis, asOf } };
-  };
+/** 지금 뒤의 첫 마감(12:00)이다. 그다음 시각마다 마감이 하나 이상 있다. */
+const NEXT_CLOSING = '2026-12-23T03:00:00Z';
 
-/** 오늘의 마지막 개찰이 `left` 뒤에 있는 답이다. */
+/** 다음 마감이 `left` 뒤에 있는 답이다. */
+const nextClosingIn =
+  (left: number): Change =>
+  (home) => ({
+    ...home,
+    basis: { ...home.basis, asOf: instantText(Date.parse(NEXT_CLOSING) - left) }
+  });
+
+/** 오늘 마감하는 공고가 모두 마감한 뒤의 시각(17:30)이다. */
+const AFTER_CLOSINGS = '2026-12-23T08:30:00Z';
+
+/** 이 계정이 넣은 공고 가운데 가장 늦게 개찰하는 공고의 마감 시각이다. */
+const LAST_HOUR = '14시';
+
+/** 오늘의 공고가 모두 마감했고, 내가 넣은 공고의 마지막 개찰만 `left` 뒤에 있는 답이다. */
 const lastOpeningIn =
   (left: number): Change =>
   (home) => {
     const { openingDay } = home;
     if (openingDay.kind !== 'rows' || openingDay.next === null) throw new Error('다음 개찰이 없다');
-    const openedAt = openingDay.rows
+    const last = openingDay.rows
       .map((row) => row.openedAt)
       .toSorted()
       .at(-1);
-    if (openedAt === undefined) throw new Error('오늘 넣은 공고가 없다');
-    const auctions = openingDay.rows.filter((row) => row.openedAt === openedAt);
-    const auctionCount = new Set(auctions.map((row) => row.auctionId)).size;
+    if (last === undefined) throw new Error('오늘 넣은 공고가 없다');
+    const later = <Row extends { readonly openedAt: string }>(row: Row): Row =>
+      row.openedAt === last ? { ...row, openedAt: AFTER_CLOSINGS } : row;
     return {
       ...home,
-      basis: { ...home.basis, asOf: instantText(Date.parse(openedAt) - left) },
-      openingDay: { ...openingDay, next: { ...openingDay.next, openedAt, auctionCount } }
+      basis: { ...home.basis, asOf: instantText(Date.parse(AFTER_CLOSINGS) - left) },
+      openingDay: {
+        ...openingDay,
+        next: { ...openingDay.next, openedAt: AFTER_CLOSINGS, auctionCount: 1 },
+        rows: openingDay.rows.map(later)
+      },
+      closingToday: home.closingToday?.map(later)
     };
   };
 
@@ -72,10 +89,10 @@ async function openClock(page: Page, change: Change, search = '') {
   return frame(page, 'clock');
 }
 
-test('개찰 10분 전부터 초까지 보여 초마다 바뀌고, 초는 굴리지 않아 되풀이되는 움직임이 없다', async ({
+test('마감 10분 전부터 초까지 보여 초마다 바뀌고, 초는 굴리지 않아 되풀이되는 움직임이 없다', async ({
   page
 }) => {
-  const clock = await openClock(page, nextOpeningIn(9 * MINUTE + 40 * SECOND));
+  const clock = await openClock(page, nextClosingIn(9 * MINUTE + 40 * SECOND));
   await expect(clock).toContainText('9분 36초');
   const moved = await framesInMotion(page, '[data-tile="clock"]', async () => {
     await expect(clock).toContainText('9분 33초');
@@ -83,10 +100,10 @@ test('개찰 10분 전부터 초까지 보여 초마다 바뀌고, 초는 굴리
   expect(moved).toBe(0);
 });
 
-test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리지 않고, 분은 한 번만 굴러 바뀐다', async ({
+test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리지 않고, 분은 한 칸만 밀려 바뀐다', async ({
   page
 }) => {
-  const clock = await openClock(page, nextOpeningIn(10 * MINUTE + 3 * SECOND));
+  const clock = await openClock(page, nextClosingIn(10 * MINUTE + 3 * SECOND));
   // `10분 00초`는 1초만 보인다. 프레임마다 봐야 놓치지 않는다.
   await page.waitForFunction(() =>
     document.querySelector('[data-tile="clock"]')?.textContent?.includes('분 00초')
@@ -95,39 +112,21 @@ test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리�
     page,
     {
       칸: { selector: '[data-slot="board-tile"]', read: 'box' },
-      '둘레 글': { selector: '[data-tile="clock"] [data-slot="tile-title"]', read: 'box' },
-      '시계 그림': { selector: '[data-tile="clock"] svg', read: 'box' },
-      분: { selector: MAIN_DIGITS, read: 'digits' }
+      '둘레 글': { selector: '[data-tile="clock"] [data-slot="strip-title"]', read: 'box' },
+      '시각 줄': { selector: '[data-tile="clock"] [data-slot="hour-line"] > *', read: 'box' },
+      분: { selector: `${MINUTE_STEP}::before`, read: 'transform' }
     },
     async () => await expect(clock).toContainText('9분 57초')
   );
-  expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '둘레 글': 1, '시계 그림': 1, 분: 0 });
+  expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '둘레 글': 1, '시각 줄': 1, 분: 0 });
   expect(seen.분).toBeGreaterThanOrEqual(MOVING);
-  await expect(page.locator(MAIN_DIGITS)).toHaveCount(0);
-});
-
-test('펼친 시계의 남은 시간은 시가 바뀔 때도 자리마다 구르지 않아 지나가는 숫자가 남은 시간처럼 보이지 않는다', async ({
-  page
-}) => {
-  await openClock(page, nextOpeningIn(60 * MINUTE + 3 * SECOND), '?open=clock');
-  await expect(sheet(page)).toContainText('1시간 0분 0');
-  const seen = await looksDuring(
-    page,
-    {
-      '자리마다 구른 숫자': {
-        selector: '[data-expanded] [data-slot="tile-sheet"] number-flow-react',
-        read: 'opacity'
-      }
-    },
-    async () => await expect(sheet(page)).toContainText('59분 5')
-  );
-  expect(seen).toEqual({ '자리마다 구른 숫자': 0 });
+  await expect(page.locator(MINUTE_STEP)).toHaveCount(0);
 });
 
 test('초를 세는 동안 읽기 도구에 알리는 자리가 없고, 누르는 것의 이름에도 초가 들어가지 않는다', async ({
   page
 }) => {
-  const clock = await openClock(page, nextOpeningIn(5 * MINUTE));
+  const clock = await openClock(page, nextClosingIn(5 * MINUTE));
   await expect(clock).toContainText('4분 5');
   const announcing = await clock.evaluate(
     (tile) =>
@@ -142,37 +141,88 @@ test('초를 세는 동안 읽기 도구에 알리는 자리가 없고, 누르�
     await expect(page.getByRole(role, { name: /\d초/ })).toHaveCount(0);
 });
 
-test('개찰 시각이 지나면 바늘이 다음 시각으로 돌고 지난 구슬의 색이 서서히 바뀐다', async ({
-  page
-}) => {
-  const clock = await openClock(page, nextOpeningIn(3 * SECOND));
+test('마감 시각이 지나면 접힌 시각 줄의 구슬 색이 서서히 바뀐다', async ({ page }) => {
+  const clock = await openClock(page, nextClosingIn(3 * SECOND));
   await expect(clock).toContainText('초');
   const seen = await movementOf(
     page,
     {
-      바늘: { selector: HAND, read: 'rotate' },
-      구슬: { selector: '[data-tile="clock"] [data-slot="dial-bead"]', read: 'fill' }
+      구슬: {
+        selector: '[data-tile="clock"] [data-slot="hour-bead-count"]',
+        read: 'background-color'
+      }
     },
     async () => await expect(clock).not.toContainText('초', { timeout: 6 * SECOND })
+  );
+  expect(seen.구슬).toBeGreaterThanOrEqual(MOVING);
+});
+
+test('마감 시각이 지나면 펼친 시계의 바늘이 다음 시각으로 돌고 지난 구슬의 색이 서서히 바뀐다', async ({
+  page
+}) => {
+  await openClock(page, nextClosingIn(4 * SECOND), DIAL);
+  await expect(page.locator(DIAL_HOUR)).toHaveText('12시');
+  const seen = await movementOf(
+    page,
+    {
+      바늘: { selector: HAND, read: 'rotate' },
+      구슬: { selector: '[data-expanded] [data-slot="dial-bead"]', read: 'background-color' }
+    },
+    async () => await expect(page.locator(DIAL_HOUR)).toHaveText('13시', { timeout: 6 * SECOND })
   );
   expect(seen.바늘).toBeGreaterThanOrEqual(MOVING);
   expect(seen.구슬).toBeGreaterThanOrEqual(MOVING);
 });
 
-test('오늘의 마지막 개찰이 지나면 바늘은 돌지 않고 사라지며 `오늘은 끝`이 선다', async ({
+test('시각이 지나면 내가 넣은 공고만 남아 `개찰 전`이라고 적고, 남은 시각의 수를 더하면 오늘 넣을 공고 수다', async ({
+  page
+}) => {
+  const clock = await openClock(page, nextClosingIn(-10 * MINUTE));
+  const { at, hours } = recountDay(10);
+  const left = hours.filter((hour) => hour > 12);
+  const total = left.reduce((sum, hour) => sum + at(hour), 0);
+  const count = clock.locator('[data-slot="strip-count"] [data-slot="strip-number"]');
+  await expect(count).toHaveText(items(total));
+  const mine = sourceOf(10).filter(({ closesAt }) => closesAt === NEXT_CLOSING).length;
+  const passed = clock.getByRole('button', { name: /^12시/ });
+  await expect(passed).toHaveAccessibleName(new RegExp(`^12시 ${items(mine)}, 개찰 전$`));
+  await expect(clock.locator('[data-slot="hour-note"]').last()).toHaveText('개찰 전');
+});
+
+test('오늘의 마지막 개찰이 지나면 접힌 칸은 뼈대로 돌아가지 않고 오늘 결과와 다음 마감을 말한다', async ({
   page
 }) => {
   const clock = await openClock(page, lastOpeningIn(4 * SECOND));
+  await expect(clock).toContainText('다음 개찰까지');
   await expect(clock).toContainText('0분 0');
+  const seen = await looksDuring(
+    page,
+    { 뼈대: { selector: '[data-tile="clock"] [data-slot="skeleton"]', read: 'opacity' } },
+    async () => await expect(clock).toContainText('오늘 결과', { timeout: 8 * SECOND })
+  );
+  expect(seen).toEqual({ 뼈대: 0 });
+  await expect(clock.locator('[data-slot="strip-next"]')).toHaveText(/^다음 마감내일 \d+시/);
+  await expect(clock).toContainText(/명단 나오기 전\d+건/);
+});
+
+test('오늘의 마지막 개찰이 지나도 펼친 시계의 바늘은 결과를 기다리는 그 시각에 머문다', async ({
+  page
+}) => {
+  await openClock(page, lastOpeningIn(4 * SECOND), DIAL);
+  await expect(page.locator(DIAL_HOUR)).toHaveText(LAST_HOUR);
   const turns = await countTurns(page, HAND);
-  await expect(clock).toContainText('오늘은 끝', { timeout: 8 * SECOND });
-  await expect(page.locator(HAND)).toHaveCount(0);
-  await expect(clock).toContainText(/오늘 \d+건/);
+  await expect(page.locator('[data-expanded] [data-slot="tile-title"]')).toContainText(
+    '오늘 결과',
+    {
+      timeout: 8 * SECOND
+    }
+  );
+  await expect(page.locator(DIAL_HOUR)).toHaveText(LAST_HOUR);
   expect(await turns()).toBe(0);
 });
 
 test('창이 가려진 동안에는 멈춰 있다가 돌아오면 지금으로 한 번에 바뀐다', async ({ page }) => {
-  const clock = await openClock(page, nextOpeningIn(9 * MINUTE + 30 * SECOND));
+  const clock = await openClock(page, nextClosingIn(9 * MINUTE + 30 * SECOND));
   await expect(clock).toContainText('9분 2');
   await hideTab(page, true);
   const whenHidden = await clock.textContent();
@@ -182,11 +232,11 @@ test('창이 가려진 동안에는 멈춰 있다가 돌아오면 지금으로 �
   await expect(clock).not.toHaveText(whenHidden ?? '');
 });
 
-test('개찰이 두 번 지나도록 창을 가려 두었다 돌아와도 바늘은 지금 자리로 한 번만 돈다', async ({
+test('마감이 두 번 지나도록 창을 가려 두었다 돌아와도 바늘은 지금 자리로 한 번만 돈다', async ({
   page
 }) => {
   await page.clock.install();
-  const clock = await openClock(page, nextOpeningIn(20 * MINUTE));
+  const clock = await openClock(page, nextClosingIn(20 * MINUTE), DIAL);
   await expect(clock).toContainText('20분');
   await page.clock.runFor(2 * SECOND);
   const before = await page.locator(HAND).evaluate((hand) => getComputedStyle(hand).rotate);
@@ -194,7 +244,7 @@ test('개찰이 두 번 지나도록 창을 가려 두었다 돌아와도 바늘
   await page.clock.fastForward(90 * MINUTE);
   const turns = await countTurns(page, HAND);
   await hideTab(page, false);
-  await expect(clock).toContainText('15:00에');
+  await expect(page.locator(DIAL_HOUR)).toHaveText('14시');
   await expect.poll(turns).toBe(1);
   await page.clock.runFor(2 * SECOND);
   expect(await turns()).toBe(1);

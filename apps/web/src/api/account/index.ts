@@ -70,8 +70,13 @@ export type {
   ResultSpan
 } from './result-board';
 export { resultBoardQueryKeys, type ResultAuctionList } from './result-board-queries';
-export type { MyBidHistoryRead, MyEnteredAuctionsRead, MyNoticeValuesRead } from './notices';
-export { myNoticeQueryKeys } from './notice-queries';
+export type {
+  MyBidHistoryRead,
+  MyEnteredAuctionsRead,
+  MyNoticeValuesRead,
+  MyNoticeValueStatesRead
+} from './notices';
+export { knownNoticeValues, myNoticeQueryKeys } from './notice-queries';
 export type { MyOpeningDayRead, MyOpeningDaysRead } from './my-opening-days';
 export { myOpeningDayQueryKeys } from './my-opening-day-queries';
 export { myResultsQueryKeys } from './my-results-queries';

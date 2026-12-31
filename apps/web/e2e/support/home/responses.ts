@@ -97,6 +97,28 @@ function openingDayOf({ auctions, nameOf }: HomeInput) {
   };
 }
 
+const TODAY_OPENS = Date.parse(`${HOME_TODAY}T00:00:00+09:00`);
+const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+/** 한 해 치 공고를 모두 훑으므로 날짜로 바꾸지 않고 시각만 견준다. 바꾸면 홈 응답 하나가 0.15초 늦어 성능을 잴 때 서버 탓이 섞인다. */
+const closesToday = ({ closesAt }: SourceAuction) => {
+  const sinceMidnight = Date.parse(closesAt) - TODAY_OPENS;
+  return sinceMidnight >= 0 && sinceMidnight < DAY_MILLISECONDS;
+};
+
+/** 오늘 마감하는 공고에 내가 넣은 줄이다. 마감이 이른 차례다. */
+const closingTodayOf = ({ auctions, nameOf }: HomeInput) =>
+  auctions
+    .filter(closesToday)
+    .toSorted(
+      (left, right) => left.closesAt.localeCompare(right.closesAt) || earliestFirst(left, right)
+    )
+    .flatMap((auction) =>
+      auction.bids.map((bid) => ({
+        ...homeRow(auction, bid, nameOf),
+        closesAt: auction.closesAt
+      }))
+    );
+
 function situationOf(input: HomeInput & { readonly seenThrough: string }) {
   const { auctions, nameOf, seenThrough } = input;
   const arrived = auctions
@@ -138,6 +160,8 @@ export function homeResponse(
     readonly seenThrough: string;
     /** `include=region`을 물었는가다. */
     readonly withRegion: boolean;
+    /** `include=closing-today`를 물었는가다. */
+    readonly withClosing: boolean;
     /** 담은 마지막 결과 수집의 시각이다. 묻지 않았으면 null이고, 그때는 응답에 싣지 않는다. */
     readonly resultsThrough: string | null;
   }
@@ -159,6 +183,7 @@ export function homeResponse(
     ...(input.withRegion ? { region: homeRegionOf(auctions) } : {}),
     situation: situationOf({ ...input, auctions: input.all }),
     openingDay: openingDayOf(input),
+    ...(input.withClosing ? { closingToday: closingTodayOf(input) } : {}),
     thisMonth:
       rows.length === 0
         ? { kind: 'empty', month: HOME_MONTH }

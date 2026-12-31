@@ -1,0 +1,65 @@
+/* 접은 `이번 달 낙찰` 칸의 날짜마다 막대가 놓이는 자리다(#1546). 막대 하나의 폭은 날 수와 칸에 따라 달라지므로 창이 아니라 막대의 폭을 묻는다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='day-bars'] {
+    display: flex;
+    height: 100%;
+    gap: 0.1875rem;
+    /* 달 초에는 하루 이틀뿐이다. 막대가 칸을 채우도록 넓어지지 않게 날마다의 폭을 묶고 오른쪽 끝에 세운다. */
+    justify-content: flex-end;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    > li {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      max-width: 2rem;
+      flex: 1 1 0;
+      flex-direction: column;
+      container: day-bar / inline-size;
+    }
+    [data-slot='column-lane'] {
+      --over: 1.0625rem;
+      line-height: 1rem;
+    }
+  }
+  [data-slot='day-count'] {
+    display: flex;
+    justify-content: center;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  /* 이름은 첫날과 마지막 날에만 선다. 두 글이 막대보다 넓어 안쪽으로 나온다. */
+  [data-slot='day-label'] {
+    display: flex;
+    height: 1.25rem;
+    flex: none;
+    align-items: flex-end;
+    color: var(--tile-sub);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    li:last-child > & {
+      justify-content: flex-end;
+    }
+    li:not(:first-child, :last-child) > & {
+      visibility: hidden;
+    }
+  }
+  /* 휴대폰의 막대는 손가락으로 고르기에 너무 좁다. 날을 고르지 않고 칸만 연다. */
+  @variant max-lg {
+    [data-slot='day-bars'] [data-slot='tile-pick'] {
+      visibility: hidden;
+    }
+  }
+  @container day-bar (width < 0.5625rem) {
+    [data-slot='day-count'] {
+      display: none;
+    }
+    [data-slot='day-bars'] [data-slot='column-lane'] {
+      --over: 0.125rem;
+    }
+  }
+}

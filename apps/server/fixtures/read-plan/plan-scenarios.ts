@@ -330,6 +330,11 @@ export const planScenarios: readonly PlanScenario[] = [
     })),
   },
   {
+    reader: procurement("drizzle-my-home-reader.ts"),
+    name: "홈 — 오늘 개찰하는 내 공고의 마감 시각",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleMyHomeReader().findClosings(snapshot, [samples.auctionAttemptId])),
+  },
+  {
     reader: procurement("drizzle-my-auction-ledger-reader.ts"),
     name: "결과 — 계정 단위 장부·달 칩",
     // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다.

@@ -1,14 +1,14 @@
 /**
- * @module 책임: `놓쳤지만 eatbid면 낙찰` 칸의 갈래와 기본 칸의 달마다 막대를 정한다. 숫자는 모두 홈이 센 `eatbid 추천`(달마다 고른 방식의 값)의 것이라
- * 기본 칸과 펼친 칸이 같은 수를 말한다.
+ * @module 책임: `eatbid 값이었다면 낙찰` 칸의 갈래와, 접은 칸과 펼친 칸이 함께 쓰는 글과 자릿수를 정한다. 숫자는 모두 홈이 센 `eatbid 추천`(달마다 고른 방식의
+ * 값)의 것이라 두 모습이 같은 수를 말한다.
  */
 import type { MyHomeReplayFiguresWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
-import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
+import { formatCount } from '@/shared/lib/number-format';
 
 import { hasEntered } from '@/app/(workspace)/home/_utils/has-entered';
-import { monthNumber } from '@/app/(workspace)/home/_utils/kst-text';
+import { monthTitle } from '@/app/(workspace)/home/_utils/kst-text';
 
 export type ReplayFigures = MyHomeReplayFiguresWire;
 export type ReplayWins = Extract<MyHomeV2Response['replayWins'], { kind: 'counted' }>;
@@ -32,51 +32,39 @@ export function missedView(home: MyHomeV2Response): MissedView {
   return { kind: hasEntered(home) ? 'no-values' : 'no-entries' };
 }
 
-export interface MonthBar {
-  readonly month: string;
-  readonly label: string;
-  readonly count: number;
-  /** 비교한 공고가 있는 달이다. 없으면 `0건`이라고 말하지 않는다. */
-  readonly isCounted: boolean;
-  /** 가장 큰 달을 1로 본 높이다. */
-  readonly share: number;
-  /** 한 달 걸러 적을 때 남는 달이다. 이번 달부터 거꾸로 세되, 가장 높은 달이 빠질 차례면 그 달을 남기고 양옆을 뺀다. */
-  readonly everyOther: boolean;
-  /** 둘만 적을 때 남는 달(가장 높은 달과 이번 달)이다. 둘이 두 달 안쪽이면 세 자리 수가 붙으므로 가장 높은 달만 남긴다. */
-  readonly landmark: boolean;
+/** 두 숫자를 어디서 셌는지다. 넣은 공고 가운데 eatbid 값이 있던 공고만 견주므로 `비교한 공고`라 부른다. @param month 보고 있는 달(`2026-03`)이다. 한 해를 보면 null이다. */
+export function periodText(month: string | null, { compared }: ReplayFigures): string {
+  return `${month === null ? '최근 1년' : monthTitle(month)}, 비교한 공고 ${formatCount(compared)} 기준`;
 }
 
-/** 기본 칸의 달마다 막대다. */
-export function missedMonthBars(wins: ReplayWins): readonly MonthBar[] {
-  const counts = wins.months.map((entry) => entry.figures.replayWonMissed);
-  const most = Math.max(1, ...counts);
-  const last = counts.length - 1;
-  const peak = counts.lastIndexOf(most);
-  return wins.months.map(({ month, figures }, index) => ({
-    month,
-    label: String(monthNumber(month)),
-    count: figures.replayWonMissed,
-    isCounted: figures.compared > 0,
-    share: figures.replayWonMissed / most,
-    everyOther: index === peak || ((last - index) % 2 === 0 && Math.abs(index - peak) > 1),
-    landmark: index === peak || (index === last && last - peak > 2)
-  }));
+/** 막대 한 쌍을 읽기 도구가 읽을 말이다. */
+export function pairText({ label, counted }: MonthPair): string {
+  return counted === null
+    ? `${label} 비교한 공고 없음`
+    : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, eatbid 값 ${formatCount(counted.replay.count)}`;
 }
 
-/** 공고 목록이 비었거나 못 읽었을 때 판에 서는 제목이다. 공고가 있으면 고른 학교 이름이 제목이다. */
-export const WOULD_WIN_TITLE = `${RECOMMENDED_NAME} 값이면 낙찰인 공고`;
-
-/** 막대에 적을 건수가 가장 길면 몇 자리인가다. 자리 폭과 함께 숫자를 적을지 정한다(`missed.css`·`missed-face.css`). */
-export function widestDigits(counts: readonly number[]): 1 | 2 | 3 {
-  const most = Math.max(0, ...counts);
-  if (most >= 100) return 3;
-  return most >= 10 ? 2 : 1;
+/**
+ * 달을 짚는 것은 움직이는 마우스뿐이다. 손가락은 누른 일만 남기고, 손을 뗀 뒤에 짚은 달이 남지 않게 한다. `onPointerMove`에 건다. 칸이 펼쳐지며 멈춘 마우스 밑으로 들어온
+ * 달에도 `pointerenter`는 일어나, 방금 누른 달 대신 그 달의 숫자가 보인다. 견준 공고가 없는 달은 짚어도 고르지 않은 것과 같다.
+ */
+export function pointByMouse(
+  { month, counted }: MonthPair,
+  onPoint: (month: string | null) => void
+) {
+  return ({ pointerType }: { readonly pointerType: string }) => {
+    if (pointerType === 'mouse') onPoint(counted === null ? null : month);
+  };
 }
 
+/** 막대에 적을 건수가 가장 길면 몇 자리인가다. 막대의 폭과 함께 숫자를 적을지 정한다(`year-pairs.css`). */
 export function pairDigits(pairs: readonly MonthPair[]): 1 | 2 | 3 {
-  return widestDigits(
-    pairs.flatMap(({ counted }) =>
+  const most = Math.max(
+    0,
+    ...pairs.flatMap(({ counted }) =>
       counted === null ? [] : [counted.actual.count, counted.replay.count]
     )
   );
+  if (most >= 100) return 3;
+  return most >= 10 ? 2 : 1;
 }

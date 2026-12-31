@@ -37,7 +37,7 @@ function harness(options: {
     entered: {
       execute: (input) => {
         accounts.push(input);
-        return Effect.succeed({ auctions: [{ auctionAttemptId: 7n, registeredBusinessIds: [41n, 42n] }] });
+        return Effect.succeed({ auctions: [{ auctionAttemptId: 7n, bids: [{ registeredBusinessId: 41n }, { registeredBusinessId: 42n }] }] });
       },
     },
     areas: {

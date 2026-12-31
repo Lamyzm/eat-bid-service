@@ -38,12 +38,15 @@ export function TileSide({
  * 보이고, 머리는 남아 숫자가 이어서 굴러간다.
  */
 export function TileSheet({
+  lead,
   title,
   link,
   description,
   resetKey,
   children
 }: {
+  /** 제목보다 위에 서는 단추 줄(판 전체를 바꾸는 묶음 고르기)이다. `✕` 자리만큼 오른쪽을 비운다. */
+  readonly lead?: ReactNode;
   readonly title: ReactNode;
   /** 제목 오른쪽에 붙는 링크 하나다. 제목이 길면 제목을 줄이고 링크는 남긴다. */
   readonly link?: ReactNode;
@@ -57,6 +60,7 @@ export function TileSheet({
   if (!isRenewed && resetKey !== firstKey) setRenewed(true);
   return (
     <div data-slot='tile-sheet'>
+      {lead === undefined ? null : <div data-slot='tile-sheet-lead'>{lead}</div>}
       <div data-slot='tile-sheet-head'>
         <h3 id={titleId}>{title}</h3>
         {link === undefined ? null : <span data-slot='tile-sheet-link'>{link}</span>}

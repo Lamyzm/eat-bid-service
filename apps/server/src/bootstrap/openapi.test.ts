@@ -125,6 +125,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/floor-region",
       // 홈 한 화면의 계정 사실을 한 번에 낸다(ADR 0129 결정 1).
       "/api/v1/me/initialization",
+      // 홈의 `오늘 넣을 공고`가 값이 있는 공고를 셀 때 쓴다. 값을 싣지 않는다(#1546).
+      "/api/v1/me/notice-value-states",
       // 넣을 공고 보이는 쪽(최대 100건)의 값이다. 목록(공개 사실)과 나눈다(#1246).
       "/api/v1/me/notice-values",
       "/api/v1/me/opening-days",
@@ -338,6 +340,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBusinesses",
         "listMyEnteredAuctions",
         "listMyFilterCombinations",
+        "listMyNoticeValueStates",
         "listMyOpeningDays",
         "listMyPanelTodayNotices",
         "listMyRecentBidAreas",
