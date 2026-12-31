@@ -7,12 +7,14 @@ import {
 } from "@nestjs/common";
 import {
   anonymousSessionAuthenticator,
+  readOnlySessionAuthenticator,
   signedInSessionAuthenticator,
   testSubject,
 } from "../../../fixtures/session-authenticator.fixture";
 import type { PrincipalReader, ResolvedPrincipal } from "./principal-reader";
 import { AuthDependencyUnavailable, unavailableSessionAuthenticator } from "./session-authenticator";
 import {
+  OperatorGuard,
   PrincipalGuard,
   ProviderSessionGuard,
   readAuthenticatedSubject,
@@ -82,5 +84,35 @@ describe("세션 guard의 상태 구분", () => {
     const failure = await failureOf(guard.canActivate(contextOf({ headers: {} })));
     expect(failure).toBeInstanceOf(ServiceUnavailableException);
     expect((failure as ServiceUnavailableException).cause).toBe(databaseCause);
+  });
+});
+
+describe("읽기 전용 세션의 guard", () => {
+  const reader = readerOf(() => Promise.resolve(principal));
+  const granted = { hasActiveGrant: () => Promise.resolve(true) };
+
+  test("읽는 요청은 통과하고 쓰는 요청은 principal을 찾기 전에 403이다", async () => {
+    let resolved = 0;
+    const counting = readerOf(() => { resolved += 1; return Promise.resolve(principal); });
+    const guards = [new ProviderSessionGuard(readOnlySessionAuthenticator), new PrincipalGuard(readOnlySessionAuthenticator, counting)];
+
+    for (const guard of guards) {
+      for (const method of ["GET", "HEAD"]) await expect(guard.canActivate(contextOf({ method, headers: {} }))).resolves.toBe(true);
+    }
+    expect(resolved).toBe(2);
+    for (const guard of guards) {
+      for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+        await expect(guard.canActivate(contextOf({ method, headers: {} }))).rejects.toBeInstanceOf(ForbiddenException);
+      }
+    }
+    expect(resolved).toBe(2);
+  });
+
+  test("운영자 권한이 붙어 있어도 운영자 요청은 읽기까지 403이다", async () => {
+    const probe = new OperatorGuard(readOnlySessionAuthenticator, reader, granted);
+    await expect(probe.canActivate(contextOf({ method: "GET", headers: {} }))).rejects.toBeInstanceOf(ForbiddenException);
+
+    const operator = new OperatorGuard(signedInSessionAuthenticator, reader, granted);
+    await expect(operator.canActivate(contextOf({ method: "GET", headers: {} }))).resolves.toBe(true);
   });
 });

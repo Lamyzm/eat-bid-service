@@ -35,6 +35,7 @@ describe("운영 environment", () => {
       extensionMinimumVersion: null,
       firmPagesOpen: false,
       valueSplitEnabled: false,
+      speedProbeToken: null,
     });
   });
 
@@ -54,6 +55,7 @@ describe("운영 environment", () => {
       extensionMinimumVersion: null,
       firmPagesOpen: false,
       valueSplitEnabled: false,
+      speedProbeToken: null,
     });
   });
 

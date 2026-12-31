@@ -3,11 +3,13 @@
  * 로그인 가능한 것처럼 보이지 않게 닫는다. 로그인 실패를 셀 수 있게 기록하는 일도 이 자리가 맡는다.
  */
 import { toNodeHandler } from "better-auth/node";
-import type { Express, Request as ExpressRequest, Response as ExpressResponse } from "express";
+import type { Express, NextFunction, Request as ExpressRequest, Response as ExpressResponse } from "express";
 import { problemForStatus } from "../http/problem-details.filter";
 import type { RedactingJsonLogger, SignInFailureReason } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
 import { AUTH_BASE_PATH, SIGN_IN_FAILURE_PATH, type AuthInstance } from "./auth-instance";
+import { isReadOnlySession, readProviderSession } from "./better-auth-session-authenticator";
+import { webHeadersOf } from "./request-headers";
 
 // Better Auth handler는 요청 본문을 스스로 읽는다. `express.json()` 뒤에 서면 이미 소비된 stream을 만나
 // 서명·상태 검증이 통째로 실패하므로 이 mount는 파서 앞 slot에만 놓는다.
@@ -54,6 +56,31 @@ function withSignInFailure(auth: AuthInstance, logger: RedactingJsonLogger) {
   };
 }
 
+/** 화면이 세션을 확인하는 GET이다. 저장소의 세션을 바꾸지 않는다(`deferSessionRefresh`). */
+const SESSION_READ_PATH = `${AUTH_BASE_PATH}/get-session`;
+
+/**
+ * 읽기 전용 세션은 provider 전송에서 세션 확인 하나만 할 수 있다(ADR 0151). provider는 이 표시를 모르므로 우리가 먼저 거절한다. 허용할 하나를 적고
+ * 나머지를 모두 거절해, provider를 올려 경로가 늘어도 저절로 막힌다.
+ *
+ * 세션 쿠키가 없는 요청(로그인 시작)은 저장소를 읽지 않고 지나간다. 판정하지 못하면 503으로 닫는다. 세션의 나이와 관계없이 같은 규칙을 쓴다.
+ */
+function refuseReadOnlySession(auth: AuthInstance) {
+  return async (request: ExpressRequest, response: ExpressResponse, next: NextFunction): Promise<void> => {
+    if (request.method === "GET" && request.path === SESSION_READ_PATH) return next();
+    let status: 403 | 503;
+    try {
+      const session = await readProviderSession(auth, webHeadersOf(request));
+      if (session === null || !isReadOnlySession(session)) return next();
+      status = 403;
+    } catch {
+      // 원인은 provider가 `auth_provider`로 남긴다.
+      status = 503;
+    }
+    response.status(status).type("application/problem+json").send(problemForStatus(status, requestIdOf(request)));
+  };
+}
+
 export function createAuthTransportMount(
   auth: AuthInstance | null,
   logger: RedactingJsonLogger,
@@ -68,6 +95,6 @@ export function createAuthTransportMount(
       });
       return;
     }
-    application.all([AUTH_BASE_PATH, authRoutePattern], toNodeHandler(withSignInFailure(auth, logger)));
+    application.all([AUTH_BASE_PATH, authRoutePattern], refuseReadOnlySession(auth), toNodeHandler(withSignInFailure(auth, logger)));
   };
 }

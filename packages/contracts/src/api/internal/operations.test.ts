@@ -40,12 +40,24 @@ describe("web 소유 캐시 무효화 operation", () => {
     const publicIds = publicHttpOperationRegistry.map((entry) => entry.operationId);
     expect(publicIds).not.toContain("revalidateWebCache");
     expect(internalHttpOperationRegistry.map((entry) => entry.operationId))
-      .toEqual(["revalidateWebCache"]);
+      .toEqual(["revalidateWebCache", "issueSpeedProbeSession"]);
+    expect(publicIds).not.toContain("issueSpeedProbeSession");
   });
 
   test("성공은 본문 없는 204이고 실패는 400·401·500 Problem이다", () => {
     expect(operation.successStatuses).toEqual([204]);
     expect(operation.problemStatuses).toEqual([400, 401, 500]);
+  });
+});
+
+describe("서버 소유 점검 세션 operation", () => {
+  const probe = internalOperations.issueSpeedProbeSession;
+
+  test("/api 밖의 경로이고 계정을 고르는 입력을 받지 않는다", () => {
+    expect(probe.implementationOwner).toBe("server");
+    expect(probe.path).toBe("/internal/speed-probe/session");
+    expect(probe.bodySchema.safeParse({ workspaceId: "1" }).success).toBe(false);
+    expect(probe.querySchema.safeParse({ workspaceId: "1" }).success).toBe(false);
   });
 });
 

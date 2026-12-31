@@ -28,7 +28,14 @@ export const authTableNames = {
 export const authSchemaOptions = {
   account: { modelName: authTableNames.account },
   rateLimit: { modelName: authTableNames.rateLimit, storage: "database" },
-  session: { modelName: authTableNames.session },
+  session: {
+    modelName: authTableNames.session,
+    additionalFields: {
+      // 읽기만 하는 세션인지를 세션 행과 서명된 쿠키 사본에 함께 싣는다. 읽기 operation 여럿이 계정을 조회하지 않고 세션만 확인하므로, 계정에만
+      // 표시를 두면 그 요청들이 점검인지 알 수 없다. `input: false`라 요청 본문으로는 정할 수 없다(ADR 0151).
+      readOnly: { type: "boolean", required: true, defaultValue: false, input: false },
+    },
+  },
   user: { modelName: authTableNames.user },
   verification: { modelName: authTableNames.verification },
 } as const;

@@ -10,7 +10,7 @@ import { Observable } from "rxjs";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
 import { RequestContextStore } from "../request-context/request-context.module";
-import { claimCompletionLog, routeTemplate } from "./request-completion-log";
+import { claimCompletionLog, isProbeRequest, routeTemplate } from "./request-completion-log";
 import { milliseconds } from "@eatbid/domain";
 
 @Injectable()
@@ -39,6 +39,7 @@ export class RequestCompletionInterceptor implements NestInterceptor {
         route: routeTemplate(request),
         status: response.statusCode,
         duration: milliseconds(Math.max(0, Math.round(performance.now() - started))),
+        ...(isProbeRequest(request) ? { probe: true as const } : {}),
         ...(tally === undefined ? {} : { sqlStatements: tally.statements }),
         ...(typeof response.locals.problemCode === "string"
           ? { errorCode: response.locals.problemCode }

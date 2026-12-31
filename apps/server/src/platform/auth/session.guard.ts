@@ -15,6 +15,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import type { Request } from "express";
+import { markProbeRequest } from "../http/request-completion-log";
 import type { AuthenticatedSubject } from "./auth-identity";
 import { AUTH_TOKENS } from "./auth.tokens";
 import type { OperatorGrantReader } from "./operator-grant-reader";
@@ -42,6 +43,8 @@ export function readResolvedPrincipal(request: unknown): ResolvedPrincipal {
   return principal;
 }
 
+const READING_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+
 async function authenticate(
   authenticator: SessionAuthenticator,
   request: AuthenticatedRequest,
@@ -58,6 +61,11 @@ async function authenticate(
     throw error;
   }
   if (subject === null) throw new UnauthorizedException();
+  if (subject.readOnly) {
+    markProbeRequest(request);
+    // 세션이 있는 모든 guard가 이 함수를 지난다. operation마다 적지 않아야 새 쓰기 operation도 저절로 막힌다(ADR 0151).
+    if (!READING_METHODS.has(request.method)) throw new ForbiddenException();
+  }
   request[subjectKey] = subject;
   return subject;
 }
@@ -129,6 +137,8 @@ export class OperatorGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const principal = await resolvePrincipal(this.authenticator, this.reader, request);
+    // 읽기 전용 세션은 권한 줄이 있어도 운영자가 아니다. 점검 계정에 권한이 잘못 붙어도 고객 정보를 읽지 못한다.
+    if (readAuthenticatedSubject(request).readOnly) throw new ForbiddenException();
     let granted: boolean;
     try {
       granted = await this.grants.hasActiveGrant(principal.principalId);

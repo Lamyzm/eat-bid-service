@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { systemClock } from "@eatbid/domain";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
 import { createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
@@ -42,7 +43,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       expect(storedAccount?.accountId).toBe(`google-${session.userId}`);
       expect(storedAccount?.providerId).toBe("google");
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
       expect(subject?.subject).toBe(session.userId);
       expect(subject?.email).toBe("live@example.com");
     });
@@ -113,7 +114,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       `);
       const before = await sessionRow(owner, session.token);
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
 
       expect(subject?.subject).toBe(session.userId);
       expect(await sessionRow(owner, session.token)).toEqual(before);
@@ -152,7 +153,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
         expiresInSeconds: -60,
       });
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
 
       expect(subject).toBeNull();
       // 읽기 한 번이 로그아웃을 확정하지 않는다. 만료 세션 정리는 브라우저가 부르는 POST 갱신이 맡는다.
@@ -167,7 +168,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
     await withAccountDatabase(async ({ api }) => {
       const { auth } = createTestAuth(api);
       const session = await signInThroughAdapter(auth, { email: "signout@example.com" });
-      const authenticator = createBetterAuthSessionAuthenticator(auth);
+      const authenticator = createBetterAuthSessionAuthenticator(auth, systemClock);
       // 이름을 테스트가 다시 적으면 provider 기본값으로 되돌아가도 검사가 통과한다. 실제로 읽는 이름을 쓴다.
       const cookieName = (await auth.$context).authCookies.sessionToken.name;
       const signed = session.headers.get("cookie")!;
@@ -201,7 +202,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       try {
         // 세션 조회가 driver 오류를 만나게 한다. 그 오류의 params에는 세션 토큰이 그대로 들어 있다.
         await owner.unsafe(`alter table app.auth_session rename to auth_session_moved`);
-        await createBetterAuthSessionAuthenticator(auth)
+        await createBetterAuthSessionAuthenticator(auth, systemClock)
           .authenticate(session.headers)
           .catch(() => undefined);
       } finally {
