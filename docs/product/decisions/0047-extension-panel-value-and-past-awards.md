@@ -45,6 +45,7 @@
 | 이용권이 없을 때의 지난 낙찰 | `getMyPanelNotice?include=without-pass` | 이용권 상태를 `pass`로 싣는다. 준 값은 서버가 뺀다 |
 | 넣은 사업장, 내 사업장의 낙찰 | `getMyPanelNotice?include=my-businesses` | 공고 상세의 넣은 값과 같은 조회(확장이 읽은 금액). 낙찰 업체는 이름이 아니라 업체 id로 맞춘다 |
 | 최근 1년 두 건수와 달마다의 건수 | `getMyPanelNotice?include=recent-year` | 결과 화면의 기간 집계를 그대로 부른다 |
+| 공고의 품목 | `getMyPanelNotice?include=item-label` | 공고 상세가 보이는 품목 글자와 같은 것이다 |
 | 지난 낙찰 다섯 건 | `getMyPanelNotice` | 전부터 싣던 것이다 |
 | 오늘 넣을 공고 | `listMyPanelTodayNotices`(`GET /api/v1/me/panel-today`) | 넣을 공고의 처음 목록에서 오늘 마감하는 것 |
 

@@ -29,10 +29,12 @@ export interface PanelNoticeBase {
   /** 기관이나 하한율을 모르면 null이다. 견줄 기준이 없다. */
   readonly pastAwards: PastAwardsRecord | null;
   readonly roundSummaryBuildId: bigint | null;
-  /** 아래 셋은 `include`로 물은 요청에만 있다(#1556). */
+  /** 아래 넷은 `include`로 물은 요청에만 있다(#1556). */
   readonly pass?: "active" | "none";
   readonly myBusinesses?: MyBusinessesOnNotice;
   readonly recentYear?: PanelRecentYear;
+  /** 품목을 관측하지 못했으면 null이다. */
+  readonly itemLabel?: string | null;
 }
 
 export type PanelNoticeEatbid =
