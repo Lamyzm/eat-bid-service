@@ -44,6 +44,7 @@ export class PanelNoticeController {
           withoutPass: query.include?.includes("without-pass") === true,
           myBusinesses: query.include?.includes("my-businesses") === true,
           recentYear: query.include?.includes("recent-year") === true,
+          itemLabel: query.include?.includes("item-label") === true,
         },
       })));
     } catch (error) {

@@ -14,7 +14,7 @@ import { amountOf, auction, BUSINESS, givenValue, harness } from "../testing/pan
 import { panelRound } from "../testing/panel-round.fixture";
 import { NO_PANEL_NOTICE_INCLUDES } from "./panel-notice-extras";
 
-const EVERY = { withoutPass: true, myBusinesses: true, recentYear: true };
+const EVERY = { withoutPass: true, myBusinesses: true, recentYear: true, itemLabel: true };
 const BEFORE_CLOSE = { open: true, now: "2026-11-05T03:00:00Z" };
 const AFTER_CLOSE_WAITING = {
   now: "2026-11-05T04:30:00Z",
@@ -158,6 +158,15 @@ describe("패널 공고 기록 — 넣은 내 사업장과 내가 받은 지난 
     ];
     const response = await foundOf({ ...BEFORE_CLOSE, businesses, rounds, include: myBusinesses });
     expect(response.pastAwards!.rows.map((row) => [row.winnerName, row.wonBusinessId])).toEqual([["가나푸드", "7802"], ["가나푸드", null], [null, null]]);
+  });
+});
+
+describe("패널 공고 기록 — 품목", () => {
+  test("물으면 공고가 가진 품목 글자를 그대로 내고 관측하지 못했으면 null이다", async () => {
+    const include = { ...NO_PANEL_NOTICE_INCLUDES, itemLabel: true };
+    const classified = auction({ classification: { itemLabel: "육류" } } as never);
+    expect((await foundOf({ ...BEFORE_CLOSE, auction: classified, include })).itemLabel).toBe("육류");
+    expect((await foundOf({ ...BEFORE_CLOSE, include })).itemLabel).toBeNull();
   });
 });
 

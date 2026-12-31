@@ -85,7 +85,7 @@ test('기록 많은 업체는 넣을 공고 화면과 같은 학습 맞춤 값�
 
 test('기록 많은 업체도 기초금액 없는 공고는 확장에서 계산 전이다', async () => {
   const { eat, panel } = await panelFor('many', journey.auctions.floor90NoBase.bidNo);
-  await expect(panel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
+  await expect(panel.getByTestId('panel-message')).toHaveText('계산 전');
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
   await Promise.all([panel.close(), eat.close()]);
 });

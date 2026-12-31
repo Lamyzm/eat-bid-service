@@ -17,9 +17,12 @@ export interface PanelNoticeIncludes {
   readonly withoutPass: boolean;
   readonly myBusinesses: boolean;
   readonly recentYear: boolean;
+  readonly itemLabel: boolean;
 }
 
-export const NO_PANEL_NOTICE_INCLUDES: PanelNoticeIncludes = { withoutPass: false, myBusinesses: false, recentYear: false };
+export const NO_PANEL_NOTICE_INCLUDES: PanelNoticeIncludes = {
+  withoutPass: false, myBusinesses: false, recentYear: false, itemLabel: false,
+};
 
 export interface PanelNoticeExtraPorts {
   readonly snapshot: UnitOfWork;

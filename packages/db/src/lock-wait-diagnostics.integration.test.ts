@@ -50,7 +50,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await owner?.end().catch(() => undefined);
-  await docker("rm", "-f", containerName).catch(() => undefined);
+  await docker("rm", "--force", "--volumes", containerName).catch(() => undefined);
 });
 
 /** 쓰는 거래 하나가 표에 RowExclusive를 쥔 채 열려 있는 상태를 만든다. 운영의 재처리 반영 거래와 같은 잠금이다. */

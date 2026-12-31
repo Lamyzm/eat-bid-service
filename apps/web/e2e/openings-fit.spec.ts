@@ -14,6 +14,11 @@ import {
 } from './support/openings/openings-page';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 누른 뒤에 컴파일하면 주소가 5초 안에 바뀌지 않아(#1560) 도착 화면을 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/auctions/9302')).toBeOK();
+});
+
 /** 단추가 그림 위에 뜨는 폭(`md`)이다. */
 const PHONE = 768;
 
@@ -46,12 +51,14 @@ test('그림과 표, 순서와 날을 바꿔도 그림 자리와 화면 높이�
   await choice(page, '보는 꼴', '그림').click();
   await choice(page, '순서', '업체 적은 순').click();
   await same();
+  await drawnStill(page);
+  expect(await shifted()).toBe(0);
+  // 날을 옮기면 건수의 자릿수가 달라져 옆 글자가 가로로 몇 px 움직인다. 브라우저는 누른 뒤 0.5초 안의 밀림을 세지 않으므로 그 합은 기계의
+  // 속도에 따라 달라진다. 날을 옮길 때는 그림 자리와 화면 높이만 잰다.
   await page.getByRole('button', { name: '다음 개찰일' }).click();
   await same();
   await page.getByRole('button', { name: '이전 개찰일', exact: true }).click();
   await same();
-  await drawnStill(page);
-  expect(await shifted()).toBe(0);
 });
 
 test('휴대폰 폭에서는 표로 열리고 공고를 누르면 공고 상세로 간다', async ({ page }) => {

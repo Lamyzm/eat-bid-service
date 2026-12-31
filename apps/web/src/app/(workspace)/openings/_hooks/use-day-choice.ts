@@ -33,6 +33,6 @@ export function useDayChoice(
   const basis = held.key === key || myDaysArePrevious ? held : { key, days: dates.days, myDays };
   if (basis !== held) setHeld(basis);
 
-  const asked = { area: search.area, who };
+  const asked = { area: search.area, near: search.near, who };
   return { ...chooseDay(asked, { day, today, dates, myDays, basis }), landing };
 }

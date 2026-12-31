@@ -53,7 +53,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await owner?.end().catch(() => undefined);
-  await docker("rm", "-f", containerName).catch(() => undefined);
+  await docker("rm", "--force", "--volumes", containerName).catch(() => undefined);
   for (const folder of folders) rmSync(folder, { recursive: true, force: true });
 });
 

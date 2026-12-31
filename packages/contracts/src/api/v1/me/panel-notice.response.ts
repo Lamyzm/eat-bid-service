@@ -138,6 +138,8 @@ const foundNoticeSchema = z.strictObject({
    */
   enteredBusinessIds: z.array(positiveBigintTextSchema).max(maxRegisteredBusinesses).optional(),
   recentYear: panelRecentYearSchema.optional(),
+  /** 원천이 적은 품목 글자다(`include=item-label`). 관측하지 못했으면 null이다. */
+  itemLabel: z.string().min(1).max(512).nullable().optional(),
 });
 
 /**
