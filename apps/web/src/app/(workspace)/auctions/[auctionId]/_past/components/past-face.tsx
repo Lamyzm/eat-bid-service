@@ -15,7 +15,7 @@ import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/bo
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapPhrase, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
@@ -68,9 +68,7 @@ export function PastFace({
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
         {last.monthDay} {last.win.name} 낙찰
-        {last.floor === null
-          ? null
-          : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
+        {last.floor === null ? null : `, ${gapPhrase('하한', gapOf(last.win.rate, last.floor))}`}
       </TileCaption>
       <TileLegend place='head'>
         <SeriesMarks series={won} />

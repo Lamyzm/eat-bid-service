@@ -1,6 +1,7 @@
 /** @module 책임: 실제로 넣은 값과 `eatbid 추천`이 낙찰, 하한 이상, 하한미달이 몇 건인지와 낙찰값과의 차이를 칸 색 위의 표로 견준다. */
-import { formatPercentPointDelta, groupDigits } from '@/shared/lib/number-format';
+import { groupDigits } from '@/shared/lib/number-format';
 
+import { gapSigned } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { ReplayLine } from '../utils/replay-rows';
 
 const HEADS = ['낙찰', '하한 이상', '하한미달', '낙찰값과 차이'] as const;
@@ -38,9 +39,7 @@ export function ReplaySummary({ lines }: { readonly lines: readonly ReplayLine[]
             <td className='text-section leading-none font-bold'>{groupDigits(won)}</td>
             <td>{groupDigits(above)}</td>
             <td>{groupDigits(below)}</td>
-            <td className='whitespace-nowrap'>
-              {gap === null ? '–' : formatPercentPointDelta(gap.text)}
-            </td>
+            <td className='whitespace-nowrap'>{gap === null ? '–' : gapSigned(gap)}</td>
           </tr>
         </tbody>
       ))}

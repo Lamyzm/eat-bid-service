@@ -3,9 +3,8 @@
  * 없는 공고에서는 금액과 차이의 열을 두지 않는다.
  */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
-import { formatPercentPointDelta } from '@/shared/lib/number-format';
 
-import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapSigned, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { EatbidCell, OwnValue } from './own-values';
 import type { PlaceMark } from './place-plot';
@@ -57,7 +56,7 @@ function offerCell(cell: EatbidCell, biddable: boolean): OfferCell {
 
 function gapText({ bid, eatbid, gap }: OwnValue): string | null {
   if (bid === null || eatbid.kind !== 'value' || gap === null) return null;
-  return isSameValue(bid, eatbid.value) ? '같은 값' : formatPercentPointDelta(gap.text);
+  return isSameValue(bid, eatbid.value) ? '같은 값' : gapSigned(gap);
 }
 
 export function valueSheet(values: readonly OwnValue[], biddable: boolean): ValueSheet {

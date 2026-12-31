@@ -4,14 +4,13 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { NoBusinessNotice } from '@/entities/business/components/business-notices';
 import { cn } from '@/shared/lib/cn';
 import { withJosa } from '@/shared/lib/josa';
-import { formatPercentPointDelta } from '@/shared/lib/number-format';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
 import { NATIONAL_NAME } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapSigned, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { NationalRow } from '../utils/national-rows';
 import { NationalPlot } from './national-plot';
 import { NoticeCells, NoticeHeads, Small } from './notice-cells';
@@ -81,7 +80,7 @@ function NationalTable({ rows }: { readonly rows: readonly NationalRow[] }) {
               {rateDigits(national)}
               {low ? <Small>하한미달</Small> : null}
             </TableCell>
-            <TableCell>{formatPercentPointDelta(gap.text)}</TableCell>
+            <TableCell>{gapSigned(gap)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

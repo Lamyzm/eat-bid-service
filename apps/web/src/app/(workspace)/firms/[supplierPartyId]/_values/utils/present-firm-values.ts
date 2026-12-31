@@ -8,7 +8,8 @@ import { Temporal } from '@eatbid/domain';
 import { dayText } from '@eatbid/state-words';
 
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
-import { gapBetween, withoutSign } from '@/shared/lib/value-gap';
+
+import { belowFloorText } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/below-floor-text';
 
 const KST = 'Asia/Seoul';
 /** 그림을 그리는 공고 수 하한이다(06 §6.3 "5건 미만이면 그림 빼고 표만"). */
@@ -100,13 +101,14 @@ type Placed = FirmBidRowWire & {
 };
 
 function tipOf(row: Placed, kind: ValueKind, today: Temporal.PlainDate) {
-  const gap = withoutSign(gapBetween(row.bidRate.value, row.dayFloorBidRate.value));
   return {
     title: `${dayText(dayOf(row.openedAt), today)} ${row.organization.name ?? ''}`.trim(),
     lines: [
       `넣은 값 ${formatValuePercent(row.bidRate.value)}`,
       `하한선 ${formatValuePercent(row.dayFloorBidRate.value)}`,
-      kind === 'below' ? `하한보다 ${gap} 아래` : KIND_TEXT[kind]
+      kind === 'below'
+        ? belowFloorText(row.bidRate.value, row.dayFloorBidRate.value)
+        : KIND_TEXT[kind]
     ]
   };
 }

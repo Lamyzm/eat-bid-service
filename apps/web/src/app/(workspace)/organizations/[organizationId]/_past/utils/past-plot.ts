@@ -4,7 +4,7 @@
  */
 import { linearScale } from '@/shared/ui/plot/scale';
 
-import { shownGapText, withoutSign } from '@/shared/lib/value-gap';
+import { shownGapText, TINY_GAP, withoutSign } from '@/shared/lib/value-gap';
 
 import {
   compareDecimal,
@@ -115,7 +115,9 @@ export interface OwnDiff {
 /** 팁의 차이 문장이다. 부호 대신 `높아요`·`낮아요`로 말해 낭독기가 "플러스"로 읽지 않는다. */
 export function diffSentence({ text, side }: OwnDiff): string {
   if (side === 'same') return '낙찰 값과 같아요';
-  return `낙찰 값보다 ${withoutSign(text)} ${side === 'below' ? '낮아요' : '높아요'}`;
+  const toward = side === 'below' ? '낮아요' : '높아요';
+  if (text === TINY_GAP) return `낙찰 값보다 ${toward}. 차이는 ${text}이에요`;
+  return `낙찰 값보다 ${withoutSign(text)} ${toward}`;
 }
 
 function sideOf(order: number): OwnDiff['side'] {

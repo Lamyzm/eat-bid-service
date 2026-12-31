@@ -8,8 +8,9 @@ import { dayText } from '@eatbid/state-words';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
-import { gapBetween, withoutSign } from '@/shared/lib/value-gap';
+import { gapBetween } from '@/shared/lib/value-gap';
 
+import { belowFloorText } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/below-floor-text';
 import type { MyFirms } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/present-firm';
 import type {
   FirmBidRowView,
@@ -36,7 +37,7 @@ function resultOf(row: FirmBidRowWire): Pick<FirmBidRowView, 'resultText' | 'res
       if (row.bidRate === null || row.dayFloorBidRate === null)
         return { resultText: '하한미달', resultTone: 'below' };
       return {
-        resultText: `하한보다 ${withoutSign(gapBetween(row.bidRate.value, row.dayFloorBidRate.value))} 아래`,
+        resultText: belowFloorText(row.bidRate.value, row.dayFloorBidRate.value),
         resultTone: 'below'
       };
     case 'not-awarded':

@@ -5,7 +5,7 @@
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
-import { gapOf, gapSize, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapPhrase, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
@@ -27,11 +27,6 @@ function amountGap(left: string | null, right: string | null): string | null {
   const won = toUnits(wonDigits(left), 0) - toUnits(wonDigits(right), 0);
   if (won === BigInt(0)) return null;
   return `${formatWon(won < BigInt(0) ? -won : won)} 차이`;
-}
-
-/** 1등이 철회하면 낙찰 업체보다 낮게 넣고도 낙찰하지 못한다. */
-function gapText(subject: string, gap: Rate): string {
-  return `${subject}보다 ${gapSize(gap)} ${gap.at < 0 ? '낮은' : '높은'} 값`;
 }
 
 function present(lines: readonly (string | null)[]): readonly string[] {
@@ -65,7 +60,7 @@ export function faceWords(input: {
         floor === null
           ? []
           : present([
-              gapText('하한', gapOf(mine.rate, floor.rate)),
+              underFloor(gapOf(mine.rate, floor.rate)),
               amountGap(mine.amount, floor.amount)
             ])
     };
@@ -76,7 +71,13 @@ export function faceWords(input: {
         ? { kind: 'word', text: '등수 모름' }
         : { kind: 'place', place: mine.place },
     lines:
-      won === null ? [] : present([againstWinner(mine, won), amountGap(mine.amount, won.amount)])
+      won === null
+        ? []
+        : present([
+            // 1등이 철회하면 낙찰 업체보다 낮게 넣고도 낙찰하지 못한다.
+            gapPhrase('낙찰값', gapOf(mine.rate, won.rate)),
+            amountGap(mine.amount, won.amount)
+          ])
   };
 }
 
@@ -89,11 +90,14 @@ function winnerLines(rows: readonly RosterRow[], mine: RosterRow): readonly stri
       : `낙찰 금액 ${wonText(mine.amount)}`,
     next === undefined
       ? null
-      : gapText(next.place === null ? '다음 업체' : `${next.place}등`, gapOf(mine.rate, next.rate))
+      : gapPhrase(
+          next.place === null ? '다음 업체' : `${next.place}등`,
+          gapOf(mine.rate, next.rate)
+        )
   ]);
 }
 
-function againstWinner(mine: RosterRow, won: RosterRow): string {
-  const gap = gapOf(mine.rate, won.rate);
-  return gap.at === 0 ? '낙찰값과 같은 값' : gapText('낙찰값', gap);
+/** 하한에 몇 원 모자라면 %는 넷째 자리까지 같다. `하한미달` 아래에 `하한과 같은 값`이라고 적지 않고 금액 차이만 남긴다. */
+function underFloor(gap: Rate): string | null {
+  return gap.at === 0 ? null : gapPhrase('하한', gap);
 }

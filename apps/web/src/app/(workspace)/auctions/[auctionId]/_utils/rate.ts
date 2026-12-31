@@ -7,7 +7,8 @@ import {
   formatValuePercent,
   withoutPercent
 } from '@/shared/lib/number-format';
-import { shownGap, shownGapText, withoutSign } from '@/shared/lib/value-gap';
+import { withJosa } from '@/shared/lib/josa';
+import { shownGap, shownGapText, TINY_GAP, withoutSign } from '@/shared/lib/value-gap';
 
 import { differenceOf } from './decimal';
 
@@ -28,9 +29,22 @@ export function gapOf(left: Rate, right: Rate): Rate {
   };
 }
 
-/** 부호 없는 %p 크기다. 높고 낮음을 글로 말하는 문장에 쓴다. 적힌 글은 같지만 다른 값이면 `0.001%p 미만`이다. */
+/** 부호가 붙은 차이의 글이다(`+0.013%p`). 적힌 글은 같지만 다른 값이면 `0.001%p 미만`이다. */
+export function gapSigned(gap: Rate): string {
+  return shownGapText(gap.text, gap.at === 0);
+}
+
+/** 부호를 뗀 차이의 글이다. 어느 쪽이 큰지 이미 아는 자리에 쓴다. */
 export function gapSize(gap: Rate): string {
-  return withoutSign(shownGapText(gap.text, gap.at === 0));
+  return withoutSign(gapSigned(gap));
+}
+
+/** 견준 값과의 차이를 말한다: `낙찰값보다 0.200%p 낮은 값`, `낙찰값과 같은 값`, `낙찰값과 차이 0.001%p 미만`. */
+export function gapPhrase(subject: string, gap: Rate): string {
+  if (gap.at === 0) return `${withJosa(subject, '와/과')} 같은 값`;
+  const size = gapSize(gap);
+  if (size === TINY_GAP) return `${withJosa(subject, '와/과')} 차이 ${size}`;
+  return `${subject}보다 ${size} ${gap.at < 0 ? '낮은' : '높은'} 값`;
 }
 
 /** 단위를 뗀 차이다(`+0.595`). 단위는 축과 머리글이 말한다. */
