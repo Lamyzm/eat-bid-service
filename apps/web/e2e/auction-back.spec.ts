@@ -5,7 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { pickedCell, toggle } from './support/auction-board/board-page';
-import { openHome, pickBusiness, signInHome } from './support/home/home-page';
+import { homeReady, openHome, pickBusiness, signInHome } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { openResults, resultsReady } from './support/result-board/page';
@@ -34,6 +34,16 @@ const scrollTop = (page: Page) => page.evaluate(() => Math.round(window.scrollY)
 async function clickChevron(page: Page) {
   await hydrated(chevron(page));
   await chevron(page).click();
+}
+
+/** 홈의 이번 달 낙찰 표에서 첫 공고를 펴고, 그 안의 공고 링크를 돌려준다. */
+async function openedNoticeLink(page: Page): Promise<Locator> {
+  const line = page.locator('[data-expanded] [data-slot="tile-sheet"]').getByRole('listitem');
+  const press = line.locator('button[aria-expanded]').first();
+  await hydrated(press);
+  await press.click();
+  await expect(press).toHaveAttribute('aria-expanded', 'true');
+  return line.getByRole('link', { name: /공고 보기$/ }).first();
 }
 
 /** 누를 줄을 화면 위쪽에 맞춰 스크롤한 채로 상세에 갔다가 꺾쇠로 돌아온다. */
@@ -136,6 +146,48 @@ test.describe('결과에서 사업장을 고르고 연 공고', () => {
   });
 });
 
+test.describe('홈에서 사업장을 고르고 연 공고', () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  test('고른 둘째 사업장으로 열리고, 꺾쇠로 돌아오면 고른 사업장과 펼친 칸이 그대로다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=results' });
+    await pickBusiness(page, /들꽃축산/);
+    await expect(page).toHaveURL(/biz=302/);
+    await homeReady(page);
+    const from = page.url();
+
+    const link = await openedNoticeLink(page);
+    await expect(link).toHaveAttribute('href', /\?biz=302$/);
+    await link.click();
+    await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
+    await expect(pickedCell(page)).toContainText('들꽃축산');
+
+    await clickChevron(page);
+    await expect(page).toHaveURL(from);
+    await expect(page.getByRole('button', { name: /사업장 고르기/ })).toContainText('들꽃축산');
+  });
+
+  test('넣지 않은 공고가 섞인 전국 소식에서도 고른 사업장으로 열린다', async ({ page }) => {
+    await openHome(page, { search: '?open=national&biz=302' });
+    const link = page.locator('[data-slot="feed-row"] a[href^="/auctions/"]').first();
+    await expect(link).toHaveAttribute('href', /\?biz=302$/);
+    await link.click();
+    await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
+    await expect(pickedCell(page)).toContainText('들꽃축산');
+  });
+
+  for (const tile of ['clock', 'missed'] as const)
+    test(`${tile} 칸을 펼친 표의 공고 링크는 모두 고른 사업장을 넘긴다`, async ({ page }) => {
+      await openHome(page, { search: `?open=${tile}&biz=302` });
+      const links = page.locator('[data-expanded] a[href^="/auctions/"]');
+      await expect(links.first()).toBeVisible();
+      const hrefs = await links.evaluateAll((all) => all.map((node) => node.getAttribute('href')));
+      expect(hrefs.filter((href) => !href?.endsWith('?biz=302'))).toEqual([]);
+    });
+});
+
 test.describe('사업장 셋 계정', () => {
   test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`) });
 
@@ -172,12 +224,7 @@ const ENTRANCES = [
     path: /\/home$/,
     enter: async (page: Page) => {
       await openHome(page, { account: '10-quiet', search: '?open=results' });
-      const line = page.locator('[data-expanded] [data-slot="tile-sheet"]').getByRole('listitem');
-      const press = line.locator('button[aria-expanded]').first();
-      await hydrated(press);
-      await press.click();
-      await expect(press).toHaveAttribute('aria-expanded', 'true');
-      return line.getByRole('link', { name: /공고 보기$/ }).first();
+      return await openedNoticeLink(page);
     }
   },
   {
