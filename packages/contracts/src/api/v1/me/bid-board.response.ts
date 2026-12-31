@@ -6,6 +6,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { canonicalDecimalTextSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { externalBidIdSchema } from "../../../atoms/source-code";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
@@ -209,6 +210,8 @@ export const bidBoardRowSchema = z.strictObject({
   // `include=value-models`로 요청할 때만 싣는다(ADR 0124, #1004). 값을 받는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다.
   // 업체로 이어지지 않은 사업장은 성적이 없어 빠진다.
   valueModels: z.array(businessValueModelsSchema).max(maxRegisteredBusinesses).optional(),
+  // `include=external-bid-id`로 요청할 때만 싣는다(#1446). 열린 공고 목록(`listOpenAuctions`)의 같은 칸과 같은 값이다.
+  externalBidId: externalBidIdSchema.optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**

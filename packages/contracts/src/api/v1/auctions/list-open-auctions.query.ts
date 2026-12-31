@@ -161,13 +161,15 @@ export const eligibilityUnknownFilterSchema = z.literal("exclude");
 export const searchMatchSchema = z.literal("words");
 
 /**
- * 더할 것이다. `opens-at`은 줄마다 개찰 예정 시각(`opensAt`), `item-reading`은 공고 글에서 읽어 낸 품목(ADR 0138)이다. 한 값도 배열로 편다.
+ * 더할 것이다. `opens-at`은 줄마다 개찰 예정 시각(`opensAt`), `item-reading`은 공고 글에서 읽어 낸 품목(ADR 0138), `external-bid-id`는 확장이 eaT에서
+ * 그 공고를 여는 데 쓰는 eaT 공고 id(`externalBidId`, #1446)다. 한 값도 배열로 편다. 새 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저
+ * 배포된 뒤에 보낸다.
  *
  * `item-reading`은 줄에 읽은 품목(`itemReading`)을 싣고 **품목 거름과 건수도** 그 품목까지 본다. 줄에 보이는 품목으로 거르지 못하면 화면이 스스로와
  * 어긋나기 때문이다. eaT 품목 칸이 빈 공고가 전체의 3분의 1이라, 보내지 않으면 그 공고들은 품목을 고르는 순간 `품목 미상`으로 빠진다. 보내면
  * `possible`로 읽은 품목도 걸리고, `품목 미상`은 eaT 품목도 읽어 낸 품목도 없는 공고가 된다. 참가 자격과는 무관하다.
  */
-export const OPEN_AUCTION_LIST_INCLUDES = ["opens-at", "item-reading"] as const;
+export const OPEN_AUCTION_LIST_INCLUDES = ["opens-at", "item-reading", "external-bid-id"] as const;
 export const openAuctionListIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(OPEN_AUCTION_LIST_INCLUDES)).min(1).max(OPEN_AUCTION_LIST_INCLUDES.length),
