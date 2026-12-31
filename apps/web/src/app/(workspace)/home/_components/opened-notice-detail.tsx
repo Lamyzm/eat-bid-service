@@ -7,13 +7,14 @@
 import { buildAuctionRoute } from '@/routing/auction';
 import { buildFirmRoute } from '@/routing/firm';
 import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { SheetLink } from '@/shared/ui/expand-board/sheet-link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { useHomeBusinesses } from '../_hooks/use-home-businesses';
 import { useHomeScope } from '../_hooks/use-home-scope';
 import { firmNameOf } from '../_utils/firm-name';
 import type { OpenedNotice } from '../_utils/notices';
-import { SheetLink } from './sheet-link';
+import { replayRouteOf } from '../_utils/replay-route';
 
 // 표의 양 끝을 접은 줄의 학교 이름과 값에 맞춘다.
 const EDGES = 'first:pl-0 last:pr-0';
@@ -79,20 +80,26 @@ function BidTable({ notice: { bids, organization } }: { readonly notice: OpenedN
   );
 }
 
-function NoticeLinks({
-  notice: { auctionId, organization, result, winner }
-}: {
-  readonly notice: OpenedNotice;
-}) {
+function NoticeLinks({ notice }: { readonly notice: OpenedNotice }) {
+  const { auctionId, organization, result, winner } = notice;
   const { firmPages } = useHomeScope();
   // 내가 낙찰받은 공고의 낙찰 업체는 내 사업장이라 업체 화면으로 잇지 않는다.
   const rival = firmPages && result !== 'won' ? winner : null;
+  const replay = replayRouteOf(notice);
   return (
     <>
       {rival === null || rival.supplierPartyId === null ? null : (
         <SheetLink href={buildFirmRoute({ supplierPartyId: rival.supplierPartyId })}>
           {firmNameOf(rival.name)} 보기
         </SheetLink>
+      )}
+      {replay === null ? null : (
+        // 좁은 창에서는 다시 보기가 서지 못해 공고 상세가 열린다. 그 길은 옆에 있다.
+        <span className='max-lg:hidden'>
+          <SheetLink href={replay}>
+            <span className='sr-only'>{organization} </span>다시 보기
+          </SheetLink>
+        </span>
       )}
       <SheetLink href={buildAuctionRoute({ auctionId })}>
         <span className='sr-only'>{organization} </span>공고 보기

@@ -7,7 +7,7 @@ import type { MyEntry } from '@/app/(workspace)/openings/_utils/my-notices';
 import type { FloorGroup } from '@/app/(workspace)/openings/_utils/opening-notice';
 
 import type { RosterEntry, RostersInOrder } from './rosters';
-import { pointsOf } from './scale';
+import { pointsOf } from '@/app/(workspace)/openings/_utils/scale';
 
 /** 하한 한쪽의 다른 업체다. `along`은 줄 가운데에서 옆으로 벗어난 비율(−0.5~0.5)이고, null이면 모두 가운데다. */
 export interface Crowd {
@@ -34,6 +34,20 @@ const SAME_SPOT = 0.01;
 
 /** 명단을 받아 넣은 순서를 아는 줄이다. */
 export const isOrdered = ({ above }: Lane): boolean => above.along !== null;
+
+export const laneKey = ({ item }: Lane): string => item.notice.auctionId;
+
+/** 같은 공고가 같은 차례로 있고, 넣은 순서만 새로 알게 됐다. */
+export function gainsOrder(before: readonly Lane[], after: readonly Lane[]): boolean {
+  return (
+    before.length === after.length &&
+    before.every((lane, index) => {
+      const next = after[index];
+      return next !== undefined && laneKey(lane) === laneKey(next) && !isOrdered(lane);
+    }) &&
+    after.some(isOrdered)
+  );
+}
 
 export interface LaneGroup {
   readonly group: FloorGroup | null;
@@ -97,6 +111,10 @@ const crowdOf = ({ gaps, along }: { gaps: number[]; along: number[] }): Crowd =>
 /** 줄 너비의 8할에 넣은 순서대로 고르게 편다. 다시 보기가 넓혀 보일 때와 같은 차례다. */
 const SPREAD = 0.8;
 
+/** 그 차례의 점이 줄 가운데에서 옆으로 벗어난 비율(−0.5~0.5)이다. */
+export const alongOf = (turn: number, count: number): number =>
+  ((turn + 0.5) / count - 0.5) * SPREAD;
+
 function spreadMarks(
   roster: readonly RosterEntry[],
   floor: number,
@@ -113,7 +131,7 @@ function spreadMarks(
   roster.forEach(({ percent, belowFloor, won, businessId }, index) => {
     const mark = {
       gap: percent - floor,
-      along: ((index + 0.5) / roster.length - 0.5) * SPREAD
+      along: alongOf(index, roster.length)
     };
     if (won) award = mark;
     const own = businessId === null ? undefined : picked.get(businessId);

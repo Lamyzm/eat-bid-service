@@ -2,9 +2,11 @@
  * @module 책임: 공고마다의 표시 — 다른 업체, 하한, eatbid 추천, 내 값, 낙찰 — 를 그 차례로 겹쳐 그린다. 같은 색을 한 번에 칠해 공고가 많은 날에도 붓을
  * 적게 바꾼다.
  */
-import { fillDiamond, fillDisc, fillPill } from './brush';
+import { easeOut } from '@/app/(workspace)/openings/_utils/easing';
+
+import { fillDiamond, fillDisc, fillPill } from '@/app/(workspace)/openings/_utils/brush';
 import type { Crowd, Lane } from './lanes';
-import { hasLanes, isSpread } from './layout';
+import { hasLanes, isSpread, type Layout } from './layout';
 import { paintLane } from './paint-boxes';
 import { heightOf, type Stage } from './stage';
 
@@ -37,7 +39,6 @@ interface Batch {
 }
 
 const settled: Appearance = () => 1;
-const easeOut = (t: number) => 1 - (1 - t) ** 4;
 
 export function paintMarks(
   stage: Stage,
@@ -99,24 +100,33 @@ function eachPoint(points: Points, paint: (x: number, y: number) => void): void 
   for (let i = 0; i < points.length; i += 2) paint(points[i] ?? 0, points[i + 1] ?? 0);
 }
 
-/** 줄이 넓으면 점, 좁으면 가로 막대다. 아주 좁으면 둥근 끝이 보이지 않아 네모로, 막대끼리 겹치는 곳이 드러나게 옅게 칠한다. */
+/** 다른 업체의 표시 하나의 크기다. 줄이 넓으면 점, 좁으면 가로 막대다. */
+export function crowdMark(layout: Layout): { readonly width: number; readonly height: number } {
+  const { unit, pitch, laneWidth } = layout;
+  if (isSpread(layout)) {
+    const dot = (laneWidth >= 150 * unit ? 7.4 : 6) * unit;
+    return { width: dot, height: dot };
+  }
+  if (hasLanes(layout))
+    return { width: laneWidth * 0.74, height: (pitch >= 12 * unit ? 2.6 : 2.2) * unit };
+  return {
+    width: Math.max(0.7, Math.min(pitch * 0.78, 5.5 * unit)),
+    height: Math.max(1.2, Math.min(2.2, pitch)) * unit
+  };
+}
+
+/** 줄이 아주 좁으면 둥근 끝이 보이지 않아 네모로, 막대끼리 겹치는 곳이 드러나게 옅게 칠한다. */
 function paintCrowd(stage: Stage, points: Points, color: string, alpha: number): void {
   const { context, layout } = stage;
-  const { unit, pitch, laneWidth } = layout;
+  const { width, height } = crowdMark(layout);
   context.fillStyle = color;
   if (hasLanes(layout)) {
-    const dot = (laneWidth >= 150 * unit ? 7.4 : 6) * unit;
-    const spread = isSpread(layout);
-    const width = spread ? dot : laneWidth * 0.74;
-    const height = spread ? dot : (pitch >= 12 * unit ? 2.6 : 2.2) * unit;
     context.beginPath();
     eachPoint(points, (x, y) =>
       context.roundRect(x - width / 2, y - height / 2, width, height, height / 2)
     );
     context.fill();
   } else {
-    const width = Math.max(0.7, Math.min(pitch * 0.78, 5.5 * unit));
-    const height = Math.max(1.2, Math.min(2.2, pitch)) * unit;
     context.globalAlpha = alpha;
     eachPoint(points, (x, y) => context.fillRect(x - width / 2, y - height / 2, width, height));
     context.globalAlpha = 1;

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 전국 개찰(`/openings`, #1453)이 읽는 다섯 조회를 재현하는 브라우저 검증 전용 fixture 응답기다. 새 홈과 같은 `fixture-home-` 계정에
+ * @module 책임: 전국 개찰(`/openings`, #1453)이 읽는 여섯 조회를 재현하는 브라우저 검증 전용 fixture 응답기다. 새 홈과 같은 `fixture-home-` 계정에
  * 답한다. 제품 코드는 import하지 않는다.
  */
 import {
@@ -11,6 +11,7 @@ import { openingDayV1Operations } from '@eatbid/contracts/api/v1/opening-days';
 
 import { homeAccountOf, homeBusinesses, type HomeAccount } from './home/account';
 import { plannedDayOf, type MySupplier } from './openings/notices';
+import { openingRosterResponse } from './openings/roster';
 import {
   myOpeningDayResponse,
   myOpeningDaysResponse,
@@ -66,7 +67,7 @@ export function openingsResponse(request: Request): Response | undefined {
     return Response.json(
       getMyOpeningDay.successResponses[200].schema.parse(myOpeningDayResponse(myDay, mine))
     );
-  return rostersResponse(pathname, searchParams, mine);
+  return openingRosterResponse(request, mine) ?? rostersResponse(pathname, searchParams, mine);
 }
 
 /** 이 화면의 공고만 답한다. 다른 화면의 명단은 그 화면의 응답기에 넘긴다. */

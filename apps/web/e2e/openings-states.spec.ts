@@ -7,8 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { rewriteMarks, stopRewriting } from './support/home/home-intake';
 import { watchShifts } from './support/home/home-motion';
 import { signInHome } from './support/home/home-page';
-import { sidoId } from '../src/app/(workspace)/home/__fixtures__/national-regions';
-import { openingDayAt } from './support/openings/notices';
+import { openingDayAt, waitingSidoToday } from './support/openings/notices';
 import {
   addressOf,
   canvas,
@@ -109,21 +108,20 @@ test('수집이 밀린 날에는 결과가 안 나왔다고 하지 않고 마지
     visible: { ...marks.visible, resultsThrough: through },
     asOf: `${today}T01:42:00Z`
   }));
-  // 경기는 오늘 개찰 전인 공고뿐이다.
-  const gyeonggi = sidoId('8');
-  await openOpenings(page, 'today', { area: gyeonggi });
+  const area = waitingSidoToday();
+  await openOpenings(page, 'today', { area });
   await expect(stage(page).getByText('아직 나온 결과가 없어요')).toBeVisible();
   await expect(collected(page, '10:30')).toBeVisible();
 
   // 명단이 나와야 넣은 공고인지 안다.
-  await openOpenings(page, 'today', { area: gyeonggi, who: 'mine' });
+  await openOpenings(page, 'today', { area, who: 'mine' });
   await expect(
     stage(page).getByText('업체 명단이 아직 다 들어오지 않아 넣은 공고를 확인하지 못했어요')
   ).toBeVisible();
   await expect(stage(page).getByRole('button', { name: '모든 공고 보기' })).toBeVisible();
 
   through = lastNight;
-  await openOpenings(page, 'today', { area: gyeonggi });
+  await openOpenings(page, 'today', { area });
   await expect(stage(page).getByText('들어온 결과가 아직 없어요')).toBeVisible();
   await expect(stage(page).getByRole('button', { name: '이전 개찰일 보기' })).toBeVisible();
   await expect(collected(page, '어제 18:30')).toBeVisible();

@@ -111,6 +111,26 @@ describe('글자 대비(#305)', () => {
     }
   });
 
+  test('개찰 다시 보기의 글자는 밝게·어둡게가 같은 무대의 바탕·칸 위에서 4.5:1 이상이다', () => {
+    // 무대 색은 두 테마가 같아 :root와 .dark를 함께 받는 블록 하나에 있다(PDR-0040).
+    const stage = new Map(
+      [...THEME.matchAll(/:root,\s*\.dark\s*\{([^}]*)\}/gu)].flatMap(([, block = '']) =>
+        [...block.matchAll(/--eb-replay-([a-z-]+)\s*:\s*(#[0-9a-f]{6})\s*;/giu)].map(
+          ([, name = '', hex = '']) => [name, hex] as const
+        )
+      )
+    );
+    const texts = ['ink', 'soft', 'below-ink', 'won-ink', 'mine-ink', 'recommended-ink'];
+    const pairs = [
+      ...texts.flatMap((ink) => ['ground', 'panel'].map((ground) => ({ ink, ground }))),
+      { ink: 'ball-ink', ground: 'ball' }
+    ];
+    for (const { ink, ground } of pairs) {
+      const ratio = contrast(stage.get(ink) ?? '#000000', stage.get(ground) ?? '#ffffff');
+      expect({ ink, ground, passes: ratio >= 4.5 }).toEqual({ ink, ground, passes: true });
+    }
+  });
+
   test('그림 전용 색(글자 4·5, 선 2, 지도, 빨강 표지)은 글자 이름(text-*)을 만들지 않는다', () => {
     // Tailwind는 @theme의 `--color-*` 하나에서 text·fill·bg를 함께 만든다. 그림 전용 색이 그 이름을 가지면
     // `text-ink-4`처럼 4.5:1에 못 미치는 글자가 생긴다.

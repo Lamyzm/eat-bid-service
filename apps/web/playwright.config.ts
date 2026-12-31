@@ -30,6 +30,11 @@ export default defineConfig({
     '**/screen-guards-*.spec.ts',
     '**/first-visit-budget.spec.ts'
   ],
+  // 개발 서버는 화면을 처음 열 때 그 자리에서 컴파일한다. CI 기기에서는 3.5~4.7초가 걸려 기본 기다림(5초)을 넘기도 하고,
+  // 조각마다 서버를 새로 띄우므로 어느 시험이 처음 여는지도 조각 계획에 따라 바뀐다. 그래서 기다리는 상한만 늘린다.
+  // 화면이 얼마나 빨리 뜨는지는 프로덕션 build로 도는 config(guards·first-visit)가 따로 잰다.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   reporter: 'line',
