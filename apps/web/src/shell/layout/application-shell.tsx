@@ -12,6 +12,8 @@ interface ApplicationShellProps {
   readonly children: React.ReactNode;
   /** session store를 읽는 계정 자리는 shell이 아니라 상위 layout이 위 머리 오른쪽에 주입한다(ADR 0023, ADR 0032 §1). */
   readonly account?: React.ReactNode;
+  /** `확장 설치` 자리도 세션을 읽으므로 같은 방식으로 주입받는다. */
+  readonly extensionEntry?: React.ReactNode;
   /** 운영자 메뉴를 그릴지는 세션이 답하므로, 그 판정을 하는 문을 같은 방식으로 주입받는다. */
   readonly operatorGate?: (menu: React.ReactNode) => React.ReactNode;
   /** 머리 찾기 칸도 endpoint를 읽으므로 같은 방식으로 주입받는다(#938). Ctrl K는 이 칸이 받는다 — 가운데 명령 창은 걷었다. */
@@ -25,6 +27,7 @@ interface ApplicationShellProps {
 export function ApplicationShell({
   children,
   account,
+  extensionEntry,
   operatorGate,
   search
 }: ApplicationShellProps) {
@@ -33,7 +36,12 @@ export function ApplicationShell({
       <HydrateTogether>
         <SkipLink />
         <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
-          <TopBar account={account} operatorGate={operatorGate} search={search} />
+          <TopBar
+            account={account}
+            extensionEntry={extensionEntry}
+            operatorGate={operatorGate}
+            search={search}
+          />
           <main
             id='main-content'
             tabIndex={-1}
