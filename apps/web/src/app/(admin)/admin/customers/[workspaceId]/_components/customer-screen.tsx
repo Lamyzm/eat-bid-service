@@ -1,11 +1,12 @@
 /**
- * @module 책임: 이용권을 받은 적이 있는 고객 한 명의 화면을 조립한다 — 머리, 계정·만료일·사업장 칸 띠, 사업장 칸과 고른 사업장, 이 고객과 연락 기록,
- * 이용권과 칸 이력(admin-area §6).
+ * @module 책임: 이용권을 받은 적이 있는 고객 한 명의 화면을 조립한다 — 머리, 계정·만료일·사업장 칸 띠, 맡은 지역, 사업장 칸과 고른 사업장, 이 고객과
+ * 연락 기록, 이용권과 칸 이력(admin-area §6).
  */
 import { Temporal } from '@eatbid/domain';
 
 import type {
   OperatorAccountPass,
+  OperatorAccountSeatsV1Response,
   OperatorBusinessSlotsV1Response,
   OperatorCustomerContact,
   OperatorCustomerV1Response
@@ -18,6 +19,7 @@ import { AccountBand } from '../_account/components/account-band';
 import { lastPayerNameOf } from '../_account/utils/present-account';
 import { BusinessBoard } from '../_businesses/components/business-board';
 import { CustomerRecords } from '../_customer/components/customer-records';
+import { AreaBoard } from '../_seats/components/area-board';
 import { CUSTOMER_HEADING_ID, CustomerHead } from './customer-head';
 
 export interface CustomerScreenProps {
@@ -25,9 +27,10 @@ export interface CustomerScreenProps {
   readonly board: OperatorAccountPass;
   readonly contact: OperatorCustomerContact;
   readonly slots: OperatorBusinessSlotsV1Response;
+  readonly seats: OperatorAccountSeatsV1Response | null;
 }
 
-export function CustomerScreen({ customer, board, contact, slots }: CustomerScreenProps) {
+export function CustomerScreen({ customer, board, contact, slots, seats }: CustomerScreenProps) {
   const today = kstDateOf(Temporal.Instant.from(customer.asOf));
   const { workspaceId } = customer;
   const name = customerNameText(customer.name, customer.createdAt, today);
@@ -48,6 +51,7 @@ export function CustomerScreen({ customer, board, contact, slots }: CustomerScre
         payerName={payerName}
         headingId={CUSTOMER_HEADING_ID}
       />
+      <AreaBoard workspaceId={workspaceId} initial={seats} />
       <BusinessBoard
         workspaceId={workspaceId}
         businesses={customer.businesses}

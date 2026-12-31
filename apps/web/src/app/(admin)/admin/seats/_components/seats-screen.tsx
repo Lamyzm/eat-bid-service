@@ -1,0 +1,135 @@
+/**
+ * @module 책임: 자리 화면을 조립한다 — 고르고 들어온 고객의 띠, 도구 줄, 자리 표, 칸을 누르면 열리는 창(#1600). 찾는 글, 시도, 빈 지역 보기와 연 칸은
+ * 이 화면이 갖는다.
+ */
+'use client';
+
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+
+import type { OperatorSeatItem, OperatorSeatsRead, OperatorSeatsV1Response } from '@/api/operator';
+import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Icons } from '@/shared/ui/icons';
+import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
+
+import { BoardTools } from '../_board/components/board-tools';
+import { PickedBand } from '../_board/components/picked-band';
+import { SeatTable } from '../_board/components/seat-table';
+import { SeatsEmpty } from '../_board/components/seats-empty';
+import { useSeatBoard } from '../_board/hooks/use-seat-board';
+import {
+  arrangeSeats,
+  seatRows,
+  seatTitle,
+  sidoOptions,
+  type SeatView
+} from '../_board/utils/present-seats';
+import { SeatDialog } from '../_seat/components/seat-dialog';
+import type { PickedCustomer } from '../_utils/picked-customer';
+
+export const SEATS_TITLE_ID = 'seats-title';
+
+interface SeatsScreenProps {
+  readonly initial: OperatorSeatsRead;
+  readonly customer: PickedCustomer | null;
+  /** 찾는 칸에 처음부터 적어 둘 지역 이름이다. 없으면 비어 있다. */
+  readonly initialQuery: string;
+}
+
+export function SeatsScreen({ initial, customer, initialQuery }: SeatsScreenProps) {
+  const { read, failed } = useSeatBoard(initial);
+  return (
+    <PageFrame
+      width='panels'
+      labelledBy={SEATS_TITLE_ID}
+      slot='admin-seats'
+      className='gap-5 pt-6 lg:pt-6'
+    >
+      <PageHeader id={SEATS_TITLE_ID} title='자리' />
+      {read.kind === 'forbidden' ? (
+        <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
+      ) : (
+        <SeatBoard
+          seats={read.response}
+          failed={failed}
+          customer={customer}
+          initialQuery={initialQuery}
+        />
+      )}
+    </PageFrame>
+  );
+}
+
+interface Place {
+  readonly areaCodeValueId: string;
+  readonly item: OperatorSeatItem;
+}
+
+function SeatBoard({
+  seats,
+  failed,
+  customer,
+  initialQuery
+}: Omit<SeatsScreenProps, 'initial'> & {
+  readonly seats: OperatorSeatsV1Response;
+  readonly failed: boolean;
+}) {
+  const [view, setView] = useState<SeatView>({ q: initialQuery, sidoId: null, showEmpty: false });
+  // 창이 닫히는 동안에도 내용이 남아 있도록 연 칸과 열림을 따로 둔다. 창은 여는 때마다 처음 상태로 시작한다.
+  const [place, setPlace] = useState<(Place & { readonly turn: number }) | null>(null);
+  const [open, setOpen] = useState(false);
+
+  // 적는 글이 먼저 보이고 표는 뒤따라 바뀐다. 지역이 많으면 글자마다 표를 기다리게 된다.
+  const drawnView = useDeferredValue(view);
+  const rows = useMemo(() => seatRows(seats, customer), [seats, customer]);
+  const board = useMemo(() => arrangeSeats(rows, drawnView), [rows, drawnView]);
+  const sidos = useMemo(() => sidoOptions(seats.areaGroups), [seats.areaGroups]);
+  const openSeat = useCallback((areaCodeValueId: string, item: OperatorSeatItem) => {
+    setPlace((last) => ({ areaCodeValueId, item, turn: (last?.turn ?? 0) + 1 }));
+    setOpen(true);
+  }, []);
+  const change = (next: Partial<SeatView>) => setView((last) => ({ ...last, ...next }));
+
+  const row = rows.find((candidate) => candidate.areaCodeValueId === place?.areaCodeValueId);
+  const cell = row?.cells.find((candidate) => candidate.item === place?.item);
+  return (
+    <>
+      {customer === null ? null : <PickedBand customer={customer} />}
+      <BoardTools sidos={sidos} view={view} onView={change} occupiedCount={board.occupiedCount} />
+      {failed ? (
+        <Alert variant='destructive'>
+          <Icons.alertCircle aria-hidden />
+          <AlertDescription>자리를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</AlertDescription>
+        </Alert>
+      ) : null}
+      {/* 격자가 아니라 세로 줄이다. 격자 칸 안에서는 표의 품목 제목이 자기 칸을 벗어나 위에 붙지 못한다. */}
+      <div className='@container/seats flex min-w-0 flex-col gap-3'>
+        {board.sections.length === 0 && board.quiet.length === 0 ? (
+          <SeatsEmpty
+            view={drawnView}
+            sidoName={sidos.find((sido) => sido.id === drawnView.sidoId)?.name ?? null}
+            onShowEmpty={() => change({ showEmpty: true })}
+          />
+        ) : (
+          <SeatTable board={board} pickedId={customer?.workspaceId ?? null} onOpen={openSeat} />
+        )}
+      </div>
+      <SeatDialog
+        open={open}
+        seat={
+          row === undefined || cell === undefined
+            ? null
+            : {
+                areaCodeValueId: row.areaCodeValueId,
+                item: cell.item,
+                title: seatTitle(row, cell.item),
+                accounts: cell.accounts
+              }
+        }
+        turn={place?.turn ?? 0}
+        picked={customer}
+        asOf={seats.asOf}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}

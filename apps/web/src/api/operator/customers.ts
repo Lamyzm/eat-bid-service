@@ -1,11 +1,12 @@
 /**
- * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처·사업장 칸 수 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
+ * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처·사업장 칸 수·맡은 지역 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
  * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689·#1090).
  */
 import {
   operatorAccountPassV1Operations,
   operatorCustomerV1Operations,
   type OperatorAccountPass,
+  type OperatorAccountSeatsV1Response,
   type OperatorBusinessSlotsV1Response,
   type OperatorCustomerChangesV1Response,
   type OperatorCustomerListQuery,
@@ -14,6 +15,7 @@ import {
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { ContractRequest } from '../_transport/request-contract';
+import { getOperatorAccountSeatsWith } from './account-seats';
 import { getOperatorBusinessSlotsWith } from './business-slots';
 
 const operations = operatorCustomerV1Operations;
@@ -39,6 +41,8 @@ export type OperatorCustomerRead =
       readonly pass: OperatorAccountPass;
       readonly contact: OperatorCustomerContact;
       readonly slots: OperatorBusinessSlotsV1Response;
+      /** 배포가 겹치는 동안의 옛 서버는 자리를 모른다. 그때만 null이다. */
+      readonly seats: OperatorAccountSeatsV1Response | null;
     }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'forbidden' };
@@ -75,7 +79,7 @@ export async function listOperatorCustomersWith(
 }
 
 /**
- * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락처, 사업장 칸 수를 함께 그린다. 넷은 다른 operation이라 나란히 묻는다. 고객 요약과
+ * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락처, 사업장 칸 수, 맡은 지역을 함께 그린다. 다섯은 다른 operation이라 나란히 묻는다. 고객 요약과
  * 이용권 판, 연락처 가운데 하나라도 404면 없는 고객이다. 연락처와 칸 수를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포
  * 사이의 옛 web이 깨지기 때문이다(#682).
  */
@@ -85,7 +89,7 @@ export async function getOperatorCustomerWith(
 ): Promise<OperatorCustomerRead> {
   const path = { workspaceId: input.workspaceId };
   try {
-    const [customer, pass, contact, slots] = await Promise.all([
+    const [customer, pass, contact, slots, seats] = await Promise.all([
       request({
         operation: operations.getOperatorCustomer,
         path,
@@ -104,7 +108,8 @@ export async function getOperatorCustomerWith(
         query: { include: 'contact-name' },
         signal: input.signal
       }),
-      readBusinessSlots(request, input)
+      readBusinessSlots(request, input),
+      getOperatorAccountSeatsWith(request, input)
     ]);
     return {
       kind: 'customer',
@@ -118,7 +123,8 @@ export async function getOperatorCustomerWith(
         activeBusinessCount: customer.businesses.length,
         changes: [],
         asOf: customer.asOf
-      }
+      },
+      seats
     };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };

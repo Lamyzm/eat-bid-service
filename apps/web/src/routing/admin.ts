@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록·고객을 고른 자리 화면과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -16,6 +16,21 @@ export type CustomerListRoute = '/admin/customers' | `/admin/customers?${string}
  * 고객 목록 주소 parser가 소유하며 그 이름을 바꾸면 여기도 함께 바꾼다.
  */
 export const ACTIVE_CUSTOMERS_ROUTE: CustomerListRoute = '/admin/customers?state=active';
+
+export type SeatRoute = '/admin/seats' | `/admin/seats?${string}`;
+
+/**
+ * 고객을 고른 채로 여는 `자리` 화면이다. 고객 화면의 `지역 정하기`와 고객 목록의 `지역 없음`이 쓴다(#1600). `area`를 주면 그 지역만 찾은 채로 연다.
+ * 주소 이름(`customer`, `area`)은 자리 화면의 주소 parser와 같아야 한다.
+ */
+export function buildSeatRoute(input: {
+  readonly workspaceId: string;
+  readonly areaCodeValueId?: string;
+}): SeatRoute {
+  const query = new URLSearchParams({ customer: input.workspaceId });
+  if (input.areaCodeValueId !== undefined) query.set('area', input.areaCodeValueId);
+  return `/admin/seats?${query.toString()}`;
+}
 
 /** 고객 화면의 `넣을 지역` 판으로 바로 간다(#482). 할 일의 지역 정할 사업장 줄이 쓴다(#701). */
 export function buildCustomerAreaRoute(workspaceId: string): CustomerRoute {

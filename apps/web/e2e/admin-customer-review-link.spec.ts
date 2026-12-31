@@ -1,7 +1,7 @@
 /**
  * @module 책임: 운영 고객 한 명 화면(`/admin/customers/7`)을 브라우저에서 검사한다 — 칸을 넘은 계정의 띠와 사업장 칸, 고른 사업장의 `성적 보기`가
  * 옛 성적 화면(`/review?firm=`)이 아니라 운영 업체 성적 자리로 가는지, 업체와 이어지지 않은 사업장에는 그 링크가 없는지, 연락받을 사람의
- * 이름이 번호와 함께 보이는지(#1176, #1090, #1445). 고객과 이용권은 fixture 서버의 합성 표본이다.
+ * 이름이 번호와 함께 보이는지, 맡은 지역이 그 고객을 고른 자리 화면으로 가는지(#1176, #1090, #1445, #1600). 고객과 이용권은 fixture 서버의 합성 표본이다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -77,4 +77,20 @@ test('운영자는 연락받을 번호 옆에서 전화할 사람의 이름을 �
   const call = page.getByRole('link', { name: '홍길동 010-0000-0000 전화 걸기' });
   await expect(call).toBeVisible();
   await expect(call).toHaveAttribute('href', 'tel:010-0000-0000');
+});
+
+test('맡은 지역은 지역마다 한 줄이고, 줄과 지역 정하기는 그 고객을 고른 자리 화면으로 간다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/admin/customers/7');
+  const board = page.getByRole('region', { name: '맡은 지역 1곳' });
+  await expect(board.getByRole('link', { name: '경남 김해시 육류, 가금류' })).toHaveAttribute(
+    'href',
+    '/admin/seats?customer=7&area=915653'
+  );
+  await expect(board.getByRole('link', { name: '맡은 지역 정하기' })).toHaveAttribute(
+    'href',
+    '/admin/seats?customer=7'
+  );
 });
