@@ -156,4 +156,10 @@ describe("열린 공고 스냅샷 행 매핑", () => {
     const noRound = mapOpenAuctionRow({ ...row, last_round_attempt_id: null, last_round_opened_at: null }, true);
     expect(noRound.orgSummary).toMatchObject({ attemptCount: 17, lastRound: null });
   });
+
+  test("eaT 공고 id는 물은 조회에만 칸이 있고, 물었는데 값이 없으면 빈 id로 넘기지 않는다(#1446)", () => {
+    expect("externalBidId" in mapOpenAuctionRow({ ...row, external_bid_id: null }, true)).toBe(false);
+    expect(mapOpenAuctionRow({ ...row, external_bid_id: "900000000001" }, true, { includeExternalBidId: true }).externalBidId).toBe("900000000001");
+    expect(() => mapOpenAuctionRow({ ...row, external_bid_id: null }, true, { includeExternalBidId: true })).toThrow(TypeError);
+  });
 });

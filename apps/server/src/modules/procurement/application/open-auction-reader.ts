@@ -71,6 +71,8 @@ export interface OpenAuctionRecord {
   readonly opensAt?: Temporal.Instant | null;
   /** 공고 글에서 읽어 낸 품목이다. 물은 조회(`withItemReadings`)에만 있고, 없는 까닭은 상태가 말한다. eaT 품목은 `itemLabel`이다(ADR 0138). */
   readonly itemReading?: ItemReadingRecord;
+  /** eaT 공고 id다. 물은 조회(`includeExternalBidId`)에만 있다. 확장이 eaT에서 그 공고를 여는 데만 쓰고 정체성은 `auctionAttemptId`다(AGENTS 2). */
+  readonly externalBidId?: string;
 }
 
 /** 하한율 거름 값이다. 공개 계약 `openAuctionFloorRateFilterSchema`와 같다. */
@@ -146,6 +148,8 @@ export interface OpenAuctionQuery {
   readonly searchWords?: boolean;
   /** 참이면 줄마다 개찰 예정 시각(`opensAt`)을 붙인다. */
   readonly includeOpensAt?: boolean;
+  /** 참이면 줄마다 eaT 공고 id(`externalBidId`)를 붙인다. */
+  readonly includeExternalBidId?: boolean;
   /**
    * 참이면 공고 글에서 읽어 낸 품목도 본다(ADR 0138). 줄마다 `itemReading`이 붙고, 품목 축과 품목별 건수가 읽어 낸 품목까지 세며, 품목 미관측은 eaT 품목도
    * 읽어 낸 품목도 없는 행이 된다. 줄과 거름을 한 스위치로 켜는 까닭은 따로 켜면 줄에 보이는 품목으로 걸렀을 때 그 줄이 사라지기 때문이다.

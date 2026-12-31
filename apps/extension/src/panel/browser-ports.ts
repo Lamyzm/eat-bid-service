@@ -16,7 +16,8 @@ type BackgroundRequest =
   | { readonly type: 'eatbid:businesses' }
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
   | { readonly type: 'eatbid:readiness' }
-  | { readonly type: 'eatbid:panel-notice'; readonly businessId: string; readonly bidNo: string }
+  | { readonly type: 'eatbid:panel-notice'; readonly businessId: string; readonly bidNo: string; readonly recentYear: boolean }
+  | { readonly type: 'eatbid:panel-today' }
   | { readonly type: 'eatbid:eat-observation'; readonly businessId: string; readonly observation: unknown }
   | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'account'; readonly businessNumber?: string }
   | { readonly type: 'eatbid:open-help'; readonly anchor: string }
@@ -97,7 +98,8 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
     readiness: () => ask({ type: 'eatbid:readiness' }),
-    panelNotice: (businessId, bidNo) => ask({ type: 'eatbid:panel-notice', businessId, bidNo }),
+    panelNotice: (businessId, bidNo, recentYear) => ask({ type: 'eatbid:panel-notice', businessId, bidNo, recentYear }),
+    panelToday: () => ask({ type: 'eatbid:panel-today' }),
     recordEatObservation: (businessId, observation) => ask({ type: 'eatbid:eat-observation', businessId, observation }),
     // 글자는 background/self-update.ts의 SELF_UPDATE와 같다. 답은 `{ status }`이고, 이미 받아 둔 새 버전이면 답 없이 다시 뜬다.
     updateExtension: () => host.runtime.sendMessage({ type: 'eatbid:update' }).then(

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 우리 Server의 공개 operation 일곱(확장 버전 판정, 세션, 등록 사업장 목록, 사업장 공고 값, 이용권 기간, 패널 공고 기록, 사업장 eaT 관측 남기기)을 사이트 로그인
+ * @module 책임: 우리 Server의 공개 operation 여덟(확장 버전 판정, 세션, 등록 사업장 목록, 사업장 공고 값, 이용권 기간, 패널 공고 기록, 오늘 넣을 공고, 사업장 eaT 관측 남기기)을 사이트 로그인
  * 쿠키로 부르고, 상태 번호와 본문을 그대로 돌려주는 background 칸의 전송을 소유한다. 본문 해석은 judge가 한다.
  *
  * 로그인은 사이트 세션을 그대로 쓴다(ADR 0032 §1, #270). 확장은 manifest의 host 권한으로 사이트 origin에 요청하고, 브라우저가 그
@@ -12,7 +12,9 @@ import {
   myBusinessBidValueV1Operations,
   myBusinessEatObservationV1Operations,
   myPanelNoticeV1Operations,
+  myPanelTodayV1Operations,
   myReadinessV1Operations,
+  type MyPanelNoticeInclude,
   type RecordBusinessEatObservationCommand,
 } from '@eatbid/contracts/api/v1/me';
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
@@ -30,7 +32,9 @@ export interface ServerClient {
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
   readiness(): Promise<ServerResult>;
-  panelNotice(businessId: string, bidNo: string): Promise<ServerResult>;
+  /** `recentYear`면 그 사업장의 최근 1년도 함께 묻는다. */
+  panelNotice(businessId: string, bidNo: string, recentYear: boolean): Promise<ServerResult>;
+  panelToday(): Promise<ServerResult>;
   recordEatObservation(businessId: string, observation: RecordBusinessEatObservationCommand): Promise<ServerResult>;
 }
 
@@ -68,24 +72,26 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     session: () => send(sessionV1Operations.getCurrentSession.buildPath({ path: undefined })),
     // 패널 머리에 업체 이름을 보이려고 원본 업체명을 함께 받는다. eaT 화면에서 이름을 못 읽은 때만 쓴다.
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
-    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982), 이번 달 선정과 모델 목록을 더해(ADR 0124) 받는다.
-    // 옛 server는 모르는 include에 400을 내므로, 400이면 새로 더한 것부터 하나씩 빼고 다시 묻는다 — 공고명이나 모델 목록 하나 때문에 값까지
-    // 못 보이지 않게 한다.
+    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982) 받는다. 옛 server는 모르는 include에 400을 내므로, 400이면
+    // 공고명을 빼고 다시 묻는다 — 공고명 하나 때문에 값까지 못 보이지 않게 한다.
     bidValue: async (businessId, bidNo) => {
       const operation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
-      const ask = (include: readonly ('business-value' | 'auction-context' | 'value-models')[]) =>
+      const ask = (include: readonly ('business-value' | 'auction-context')[]) =>
         send(operation.buildPath({ path: { businessId }, query: { bidNo, include: [...include] } }));
-      const full = await ask(['business-value', 'auction-context', 'value-models']);
-      if (full.status !== 400) return full;
       const context = await ask(['business-value', 'auction-context']);
-      if (context.status !== 400) return context;
-      return ask(['business-value']);
+      return context.status === 400 ? ask(['business-value']) : context;
     },
     // 이용권 없음과 만료를 가르고 만료 7일 안 칩을 붙일 기간이다(#383). 옛 server의 404는 패널이 모름으로 읽는다.
     readiness: () => send(myReadinessV1Operations.getMyReadiness.buildPath({ path: undefined })),
-    // 지난 낙찰과 개찰 결과다(#1389). 옛 server의 404는 패널이 모름으로 읽고 그 칸만 비운다.
-    panelNotice: (businessId, bidNo) =>
-      send(myPanelNoticeV1Operations.getMyPanelNotice.buildPath({ path: { businessId }, query: { bidNo } })),
+    // 지난 낙찰, 넣은 사업장, 개찰 결과다(#1389, #1556). 옛 server의 404는 패널이 모름으로 읽고 그 칸만 비운다. 덧붙인 칸을 모르는 server는 400을 내므로
+    // 덧붙이지 않고 다시 묻는다 — 지난 낙찰까지 잃지 않는다.
+    panelNotice: async (businessId, bidNo, recentYear) => {
+      const { getMyPanelNotice } = myPanelNoticeV1Operations;
+      const include: MyPanelNoticeInclude[] = ['without-pass', 'my-businesses', 'item-label', ...(recentYear ? ['recent-year' as const] : [])];
+      const full = await send(getMyPanelNotice.buildPath({ path: { businessId }, query: { bidNo, include } }));
+      return full.status === 400 ? send(getMyPanelNotice.buildPath({ path: { businessId }, query: { bidNo } })) : full;
+    },
+    panelToday: () => send(myPanelTodayV1Operations.listMyPanelTodayNotices.buildPath({ path: undefined })),
     recordEatObservation: (businessId, observation) => send(
       myBusinessEatObservationV1Operations.recordMyBusinessEatObservation.buildPath({ path: { businessId }, query: undefined }),
       observation,

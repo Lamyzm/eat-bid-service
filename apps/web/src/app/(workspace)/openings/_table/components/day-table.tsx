@@ -3,15 +3,24 @@
  */
 'use client';
 
-import { memo, useMemo, type SyntheticEvent } from 'react';
+import { memo, useImperativeHandle, useMemo, type Ref, type SyntheticEvent } from 'react';
 
+import type { NoticeLinks } from '@/app/(workspace)/openings/_hooks/use-notice-links';
+import type { CurtainPlace } from '@/app/(workspace)/openings/_utils/curtain';
 import type { DayView } from '@/app/(workspace)/openings/_utils/day-view';
 import { cn } from '@/shared/lib/cn';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { useTablePlace } from '../hooks/use-table-place';
 import { useTableReach } from '../hooks/use-table-reach';
-import { firstLines, lineCount, tableSections, type TableSection } from '../utils/table-sections';
+import { focusRow, revealRow, rowCurtain } from '../utils/row-place';
+import {
+  firstLines,
+  lineCount,
+  lineOf,
+  tableSections,
+  type TableSection
+} from '../utils/table-sections';
 import { NoticeRow } from './notice-row';
 import { TableEnd } from './table-end';
 
@@ -20,24 +29,42 @@ const PHONE_COLUMNS = 3;
 const HIDDEN_ON_PHONE = 2;
 
 export const DayTable = memo(function DayTable({
+  ref,
   view,
+  links,
   toHidden,
   dim,
+  openId,
   onArrive,
   onPick
 }: {
+  readonly ref?: Ref<CurtainPlace>;
   readonly view: DayView;
+  readonly links: NoticeLinks;
   /** 그림에 없는 공고로 건너뛰는 중이다. 그 묶음으로 옮기고 나면 `onArrive`로 알린다. */
   readonly toHidden: boolean;
   readonly dim: boolean;
+  /** 다시 보는 공고다. 다시 보기가 위에 있으므로 자리와 스크롤은 그대로 두고 보이지만 않게 한다. */
+  readonly openId: string | null;
   readonly onArrive: () => void;
   /** 가리키거나 초점이 간 공고다. */
   readonly onPick: (auctionId: string) => void;
 }) {
   const box = useTablePlace(toHidden, onArrive);
   const sections = useMemo(() => tableSections(view), [view]);
-  const { limit, grow } = useTableReach(toHidden);
+  const { limit, grow } = useTableReach(toHidden, lineOf(sections, openId));
   const drawn = firstLines(sections, limit);
+
+  useImperativeHandle(ref, () => {
+    const within = (act: (table: HTMLElement, auctionId: string) => void) => (id: string) => {
+      if (box.current !== null) act(box.current, id);
+    };
+    return {
+      curtain: (id) => (box.current === null ? null : rowCurtain(box.current, id)),
+      reveal: within(revealRow),
+      focus: within(focusRow)
+    };
+  }, [box]);
 
   const follow = ({ target }: SyntheticEvent) => {
     const id =
@@ -52,7 +79,8 @@ export const DayTable = memo(function DayTable({
       data-slot='day-table'
       className={cn(
         'transition-opacity [&>[data-slot=table-container]]:overflow-visible',
-        dim && 'opacity-60'
+        dim && 'opacity-60',
+        openId !== null && 'opacity-0'
       )}
       onPointerOver={follow}
       onFocus={follow}
@@ -93,6 +121,7 @@ export const DayTable = memo(function DayTable({
           <Section
             key={section.key}
             section={section}
+            links={links}
             firstHidden={section.hidden && drawn[index - 1]?.hidden !== true}
           />
         ))}
@@ -105,9 +134,11 @@ export const DayTable = memo(function DayTable({
 
 function Section({
   section: { title, lines },
+  links,
   firstHidden
 }: {
   readonly section: TableSection;
+  readonly links: NoticeLinks;
   /** 그림에 없는 공고가 시작하는 묶음이다. */
   readonly firstHidden: boolean;
 }) {
@@ -128,7 +159,7 @@ function Section({
         </TableRow>
       )}
       {lines.map((line) => (
-        <NoticeRow key={line.notice.auctionId} line={line} />
+        <NoticeRow key={line.notice.auctionId} line={line} links={links} />
       ))}
     </TableBody>
   );

@@ -89,7 +89,7 @@ test('투찰 뒤 eaT가 넣은 금액을 보이면 그 금액으로 새 관측�
 test('eaT가 이미 응찰했다는데 금액을 못 읽으면 안 넣음으로 남기지 않는다(#1351)', async () => {
   const eat = await openEat({ ...HAEDEUL, bidNo: 'E261204-702470-0', able: 'N', reason: '이미 응찰하셨습니다.', submitted: '*******' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-percent')).toBeVisible();
+  await expect(panel.getByTestId('panel-big')).toHaveText('넣음');
   await panel.waitForTimeout(500);
   expect(await observations(panel)).toEqual([]);
 

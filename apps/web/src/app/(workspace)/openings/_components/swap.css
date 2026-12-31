@@ -1,0 +1,15 @@
+/* 하루 화면의 줄과 다시 보기의 줄이 서로 바뀌는 움직임이다(#1294). 보일 쪽은 바로 보이는 것이 되어 그 자리에서 초점을 받는다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='swap-side'] {
+    transition: opacity 0.2s;
+  }
+  [data-slot='swap-side'][inert] {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.2s,
+      visibility 0s 0.2s;
+  }
+}

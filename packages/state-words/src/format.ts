@@ -33,16 +33,21 @@ export function minutesBetween(from: Temporal.Instant, to: Temporal.Instant): nu
 }
 
 /**
- * 마감까지 남은 시간이다. 하루 넘으면 `N일 N시간 남음`, 한 시간 넘으면 `N시간 N분 남음`, 그 아래는 `N분 남음`이다. 분 아래는 버린다 — 올리면 마감
- * 직전에 실제보다 시간이 남은 것처럼 읽힌다. 지난 마감은 `0분 남음`으로 멈추고, 마감했다는 표시는 화면이 정한다.
+ * 마감까지의 길이다. 하루 넘으면 `N일 N시간`, 한 시간 넘으면 `N시간 N분`, 그 아래는 `N분`이다. 분 아래는 버린다 — 올리면 마감 직전에 실제보다 시간이
+ * 남은 것처럼 읽힌다. 지난 마감은 `0분`으로 멈추고, 마감했다는 표시는 화면이 정한다. 앞에 `마감까지`를 쓰는 자리는 이것을, 아니면 `timeLeftText`를 쓴다.
  */
-export function timeLeftText(left: Temporal.Duration): string {
+export function durationText(left: Temporal.Duration): string {
   const total = Math.max(0, Math.floor(left.total({ unit: "minutes" })));
   const days = Math.floor(total / 1440);
   const hours = Math.floor((total % 1440) / 60);
   const minutes = total % 60;
-  if (days > 0) return `${days}일 ${hours}시간 남음`;
-  return hours > 0 ? `${hours}시간 ${minutes}분 남음` : `${minutes}분 남음`;
+  if (days > 0) return `${days}일 ${hours}시간`;
+  return hours > 0 ? `${hours}시간 ${minutes}분` : `${minutes}분`;
+}
+
+/** `18분 남음`이다. */
+export function timeLeftText(left: Temporal.Duration): string {
+  return `${durationText(left)} 남음`;
 }
 
 /** 늘어나는 경과를 `52분`·`2시간`으로 쓴다. 한 시간부터는 시간으로 내림한다 — 머리의 `마지막 수집 2시간 전`과 단위를 맞춘다. */

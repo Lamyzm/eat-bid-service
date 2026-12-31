@@ -6,15 +6,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchExtension, openPanelFor, shootSideBySide, type ExtensionBrowser } from './extension';
 import { CONFIRMED_STATES, UNDRAWN_STATES } from './panel-states.mjs';
 
-// 확정 시안(#1390)과 나란히 놓고 보는 화면 모음이다. 시안의 19개 상태와 시안에 없는 상태를 같은 이름으로 찍는다. 상태마다 패널을 폭 360·480px,
-// 높이 640·760px로 찍고, 760px보다 긴 화면은 전체 길이로 한 장 더 남긴다. 1366×768, 1920×1080, 2560×1440 창에 eaT 화면과 붙인 사진도 저장한다.
+// 확정 시안(PDR-0047)과 나란히 놓고 보는 화면 모음이다. 시안의 상태와 시안에 없는 상태를 같은 이름으로 찍는다. 상태마다 패널을 폭 360·480px,
+// 높이 593·905px(시안을 그린 두 창에서 크롬이 그리는 패널 머리 40px를 뺀 높이)로 찍고, 화면보다 길면 전체 길이로 한 장 더 남긴다. 1366×768, 1920×1080, 2560×1440 창에 eaT 화면과 붙인 사진도 저장한다.
 // 대조할 때만 `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
 const SHOTS_DIRECTORY = process.env.EATBID_PANEL_SHOTS_DIR;
 const WINDOW = { width: 1366, height: 768 } as const;
 const WIDE_WINDOWS = [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }] as const;
 const PANEL_WIDTH = 360;
 const PANEL_WIDTHS = [PANEL_WIDTH, 480] as const;
-const PANEL_HEIGHTS = [640, 760] as const;
+const PANEL_HEIGHTS = [593, 905] as const;
 
 test.describe.configure({ mode: 'serial' });
 test.skip(SHOTS_DIRECTORY === undefined, '시안 대조 때만 EATBID_PANEL_SHOTS_DIR로 켠다');
@@ -89,29 +89,26 @@ async function fill(panel: Page): Promise<void> {
 
 /** 화면을 연 뒤 손이 더 가는 상태의 할 일이다. */
 const ACTS: Readonly<Record<string, Act>> = {
-  '02-models': async (panel) => {
-    await panel.getByTestId('panel-models').click();
-    await expect(panel.getByTestId('panel-model-line')).toHaveCount(3);
-  },
-  '03-filled': fill,
-  '04-differs': async (panel, eat) => {
+  '02-ten-firms': async (panel) => panel.getByTestId('panel-open-firms').click(),
+  '03-ten-past': async (panel) => panel.getByTestId('panel-open-past').click(),
+  '04-ten-year': async (panel) => panel.getByTestId('panel-open-year').click(),
+  '06-fourteen-firms': async (panel) => panel.getByTestId('panel-open-firms').click(),
+  '53-year-two-digits': async (panel) => panel.getByTestId('panel-open-year').click(),
+  '09-put': fill,
+  '10-off': async (panel, eat) => {
     await fill(panel);
-    await eat.getByTestId('fake-amount').fill('354100');
+    await eat.getByTestId('fake-amount').fill('513000');
     await eat.getByTestId('fake-amount').press('End');
     await eat.getByTestId('fake-amount').press('0');
     await expect(panel.getByTestId('panel-compare')).toHaveAttribute('data-result', 'differs');
   },
-  '30-past-open': async (panel) => {
-    await panel.getByTestId('panel-past').click();
-    await expect(panel.getByTestId('panel-past-row').first()).toBeVisible();
-  },
-  '44-update-not-received': async (panel) => {
+  '50-update-not-received': async (panel) => {
     // 압축 풀어 깐 시험 확장은 스토어 주소가 없어 새 버전을 받지 못한다. 누른 뒤의 안내 줄 화면이다.
     await panel.getByTestId('panel-update').click();
     await expect(panel.getByTestId('panel-update-note')).toBeVisible();
     await expect(panel.getByTestId('panel-update')).toBeEnabled();
   },
-  '45-fill-and-copy-failed': async (panel) => {
+  '51-fill-and-copy-failed': async (panel) => {
     await panel.evaluate(() => {
       const send = chrome.tabs.sendMessage.bind(chrome.tabs) as (tabId: number, message: unknown) => Promise<unknown>;
       const refuse = async (tabId: number, message: { type?: string }) =>
@@ -129,7 +126,7 @@ const ACTS: Readonly<Record<string, Act>> = {
 for (const shot of [...CONFIRMED_STATES, ...UNDRAWN_STATES]) {
   test(`${shot.name} 화면을 폭과 높이마다 찍는다`, async () => {
     const control = await browser.context.newPage();
-    if (shot.control !== undefined) await control.request.get(`${siteOrigin}${shot.control[0]}`);
+    for (const route of shot.control ?? []) await control.request.get(`${siteOrigin}${route}`);
     const eat = await openEat(shot.eat);
     const panel = await openPanelFor(browser, eat);
     const ready = panel.getByTestId(shot.ready).first();
@@ -137,19 +134,20 @@ for (const shot of [...CONFIRMED_STATES, ...UNDRAWN_STATES]) {
     if (shot.text !== undefined) await expect(ready).toHaveText(shot.text);
     await ACTS[shot.name]?.(panel, eat);
     await shoot(shot.name, eat, panel);
-    if (shot.control !== undefined) await control.request.get(`${siteOrigin}${shot.control[1]}`);
+    await control.request.get(`${siteOrigin}/__reset`);
+    await control.request.get(`${siteOrigin}/login`);
     await panel.close();
     await eat.close();
     await control.close();
   });
 }
 
-test('46 eaT가 아닌 화면을 찍는다', async () => {
+test('52 eaT가 아닌 화면을 찍는다', async () => {
   const other = await browser.context.newPage();
   await other.setContent('<body style="font:17px sans-serif;padding:24px">다른 사이트</body>');
   const panel = await openPanelFor(browser, other);
   await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
-  await shoot('46-not-eat-page', other, panel);
+  await shoot('52-not-eat-page', other, panel);
   await panel.close();
   await other.close();
 });

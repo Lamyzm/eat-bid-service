@@ -138,7 +138,12 @@ export class GetMyPanelNotice {
       business,
       listedOpen: located.listedOpen,
       round,
-      base: { ...base, ...(include.withoutPass ? { pass } : {}), ...(myBusinesses === undefined ? {} : { myBusinesses }) },
+      base: {
+        ...base,
+        ...(include.withoutPass ? { pass } : {}),
+        ...(myBusinesses === undefined ? {} : { myBusinesses }),
+        ...(include.itemLabel ? { itemLabel: auction.classification?.itemLabel ?? null } : {}),
+      },
     };
   }
 

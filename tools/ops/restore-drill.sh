@@ -40,7 +40,7 @@ case "$phase" in
     echo "download done in $(( $(date +%s) - t0 ))s size=$(stat -c %s "$DIR/$dump" 2>/dev/null)"
     ;;
   start)
-    docker rm -f "$NAME" >/dev/null 2>&1
+    docker rm --force --volumes "$NAME" >/dev/null 2>&1
     # 복원 전용 설정이다. 운영 값이 아니다 — 일회용 DB라 fsync를 끄고 버퍼를 키워 시간을 잰다.
     MSYS_NO_PATHCONV=1 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=restore -v "$DIR:/dump" -p 127.0.0.1:15499:5432 \
       --shm-size=1g postgres:16-alpine -c shared_buffers=1GB -c maintenance_work_mem=512MB -c max_wal_size=4GB \
@@ -67,7 +67,7 @@ case "$phase" in
     docker exec "$NAME" psql -U postgres -d eatbid -At -c "select pg_size_pretty(pg_database_size('eatbid'))"
     ;;
   cleanup)
-    docker rm -f "$NAME" >/dev/null 2>&1; rm -f "$DIR"/*.dump "$DIR"/restore.* "$DIR"/dump.name; echo "정리했습니다: $DIR"
+    docker rm --force --volumes "$NAME" >/dev/null 2>&1; rm -f "$DIR"/*.dump "$DIR"/restore.* "$DIR"/dump.name; echo "정리했습니다: $DIR"
     ;;
   *) echo "사용: $0 download|start|restore|status|verify|cleanup"; exit 64;;
 esac

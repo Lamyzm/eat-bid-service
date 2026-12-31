@@ -1,0 +1,72 @@
+/* 다시 보기의 어두운 무대다(#1294). 하루 그림과 같은 자리를 덮고, 그림은 `replay-picture.ts`가, 오른쪽 명단은 DOM이 그린다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='replay-stage'] {
+    container-type: inline-size;
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    overflow: clip;
+    border-radius: inherit;
+    color: var(--eb-replay-ink);
+  }
+  [data-slot='replay-stage'] > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* 너비와 자리는 `geometry.ts`의 명단 너비와 같다. 줄이 무대로 다 넓어질 때쯤 나타난다. */
+  [data-slot='replay-side'] {
+    position: absolute;
+    inset: 0.75rem 0.75rem 0.75rem auto;
+    display: flex;
+    width: 18.75rem;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 1rem;
+    background-color: var(--eb-replay-panel);
+    transition: opacity 0.25s 0.42s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  /* 공통 스크롤 막대(`globals.css`)는 밝은 바탕의 색이라 어두운 명단에서는 따로 정한다. */
+  [data-slot='replay-side'] ::-webkit-scrollbar-thumb {
+    background-color: var(--eb-replay-thumb);
+  }
+  [data-slot='replay-side'] ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--eb-replay-soft);
+  }
+  [data-slot='replay-stage'][data-open='false'] > [data-slot='replay-side'] {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  @container (width > 97.5rem) {
+    [data-slot='replay-side'] {
+      width: 21.25rem;
+    }
+  }
+  /* 재생하다 넣은 순서에서 금액 순서로 바뀔 때만 나타난다. */
+  [data-slot='replay-side'] [data-appears='true'] {
+    transition: opacity 0.2s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  /* 명단은 대개 바로 온다. 늦을 때만 기다린다고 말한다. */
+  [data-slot='replay-wait'] {
+    transition: opacity 0.2s 0.8s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  /* 무대가 서지 못하는 좁은 창은 공고 상세를 연다. */
+  @variant max-lg {
+    [data-slot='replay-stage'] {
+      display: none;
+    }
+  }
+}
