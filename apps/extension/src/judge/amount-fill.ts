@@ -1,10 +1,11 @@
 /**
- * @module 책임: 우리 값을 eaT 입찰금액 칸에 넣어도 되는지(ADR 0077 조건 2·5), 패널이 보일 %를 eaT 표시와 어떻게 맞추는지, 넣은 뒤 칸에서
- * 다시 읽은 값이 우리 값과 같은지(조건 4)를 정하는 순수 규칙을 소유한다.
+ * @module 책임: 우리 값을 eaT 입찰금액 칸에 넣어도 되는지(ADR 0077 조건 2·5), 패널이 보일 %를 eaT 표시와 어떻게 맞추는지, 칸에
+ * 적힌 금액이 우리 값과 같은지(조건 4)를 정하는 순수 규칙을 소유한다.
  */
 import { eatBidRate, truncatedRate } from './eat-amount';
 import type { EatPageReading } from './eat-page';
 import type { FillOutcome } from './eat-page-messages';
+import { formatWon } from './value-format';
 
 /** 패널이 받은 우리 값이다. 금액은 쉼표 없는 원 단위 숫자 글자, %는 기초금액 대비 %(소수 넷째 자리까지)다. */
 export interface OurValue {
@@ -58,16 +59,16 @@ export function fillReady(reading: EatPageReading | null, ours: OurValue): boole
 }
 
 /**
- * 넣은 뒤 칸에서 다시 읽은 결과다. `fieldAmount`는 eaT가 투찰 때 쓸 칸 값이고, `fieldRate`는 그 값을 eaT 기초가격으로 eaT처럼 셈한
- * 기초금액 대비 %다(패널의 주 표시가 %라 대조도 %로 한다). 칸 옆 eaT 표시 글자는 합성 키를 eaT가 무시하면 비므로 쓰지 않는다.
+ * 넣은 뒤 칸에서 다시 읽은 결과다. `fieldAmount`는 eaT가 투찰 때 쓸 칸 값이다. 칸 옆 eaT 표시 글자는 합성 키를 eaT가 무시하면 비므로 보이지 않는다.
  */
 export interface FieldComparison {
   readonly state: 'filled' | 'differs';
   readonly fieldAmount: string | null;
-  readonly fieldRate: string | null;
+  /** 칸 금액이 우리 금액보다 얼마나 높거나 낮은지다(`26,428원`). 금액이 같거나 칸을 못 읽었으면 null이다. */
+  readonly gap: { readonly side: 'above' | 'below'; readonly won: string } | null;
 }
 
-/** 넣기를 누른 결과다. 들어갔으면 칸과 대조한 것이고, `failed`는 넣지 못한 것이라 칸의 금액을 우리가 넣은 것처럼 보이지 않는다. */
+/** 칸과 우리 값을 대조한 결과다. 들어갔으면 칸과 대조한 것이고, `failed`는 넣지 못한 것이라 칸의 금액을 우리가 넣은 것처럼 보이지 않는다. */
 export type FillResult = FieldComparison | { readonly state: 'failed' };
 
 /** 사용자가 마지막으로 누른 넣기 하나다. 어느 공고에 얼마를 부탁했고 어떤 답을 받았는지만 적는다. */
@@ -91,8 +92,13 @@ export function fillResult(reading: EatPageReading | null, ours: OurValue): Fiel
     && expectedRate !== null
     && field.bidRate === expectedRate;
   const fieldAmount = field?.value ?? null;
-  const fieldRate = fieldAmount === null || base === null ? null : eatBidRate(fieldAmount, base);
-  return { state: same ? 'filled' : 'differs', fieldAmount, fieldRate };
+  return { state: same ? 'filled' : 'differs', fieldAmount, gap: fieldAmount === null ? null : wonGap(fieldAmount, ours.amount) };
+}
+
+function wonGap(field: string, ours: string): FieldComparison['gap'] {
+  if (!/^[0-9]+$/u.test(field) || field === ours) return null;
+  const distance = BigInt(field) - BigInt(ours);
+  return { side: distance > 0n ? 'above' : 'below', won: `${formatWon(String(distance < 0n ? -distance : distance))}원` };
 }
 
 /**
@@ -105,13 +111,22 @@ export function settledAttempt(reading: EatPageReading | null, attempt: FillAtte
   return entered ? { ...attempt, outcome: 'done' } : attempt;
 }
 
+/** 사용자가 쓸 수 있는 칸에 금액이 적혀 있는지다. 빈 칸(eaT 초깃값 0)은 아직 정하지 않은 것이라 추천과 견주지 않는다. */
+function hasAmount(reading: EatPageReading | null, ours: OurValue): boolean {
+  const field = reading?.bidNo === ours.bidNo ? reading.amount?.field ?? null : null;
+  return field !== null && field.contract === 'total' && field.editable && /[1-9]/u.test(field.value ?? '');
+}
+
 /**
- * 누른 넣기를 패널에 무엇으로 보일지다. 끝낸 넣기는 칸과 대조하고, 거절됐거나 들어간 것을 보지 못한 넣기는 못 넣은 것이다.
+ * eaT 금액 칸과 추천을 견준 결과다. 넣기를 누르지 않았어도 칸에 금액이 있으면 견준다(PDR-0047 결정 1) — 복사해 붙이거나 직접 친 금액도 추천과 같은지
+ * 알아야 한다. 견줄 것이 없으면 null이다.
  *
- * 못 넣은 결과는 같은 금액에만 붙인다. 같은 공고라도 사업장이 바뀌면 금액이 달라져, 앞 사업장의 실패를 새 값에 붙이지 않는다.
+ * 누른 넣기가 거절됐거나 들어간 것을 보지 못했으면 못 넣은 것이다. 그 뒤에 손으로 같은 금액을 넣었으면 같다고 한다. 못 넣은 결과는 같은 금액에만
+ * 붙인다 — 같은 공고라도 사업장이 바뀌면 금액이 달라져, 앞 사업장의 실패를 새 값에 붙이지 않는다.
  */
-export function attemptResult(reading: EatPageReading | null, ours: OurValue, attempt: FillAttempt | undefined): FillResult | null {
-  if (attempt === undefined || attempt.bidNo !== ours.bidNo) return null;
+export function fieldAgainst(reading: EatPageReading | null, ours: OurValue, attempt: FillAttempt | undefined): FillResult | null {
+  const comparison = hasAmount(reading, ours) ? fillResult(reading, ours) : null;
+  if (attempt === undefined || attempt.bidNo !== ours.bidNo) return comparison;
   if (settledAttempt(reading, attempt)?.outcome === 'done') return fillResult(reading, ours);
-  return attempt.amount === ours.amount ? { state: 'failed' } : null;
+  return comparison?.state !== 'filled' && attempt.amount === ours.amount ? { state: 'failed' } : comparison;
 }

@@ -47,7 +47,6 @@ const extensionId = new URL(worker.url()).host;
 const control = (route) => context.request.get(`${E2E_SITE_ORIGIN}${route}`);
 
 let opened = [];
-let restore = null;
 
 const [list] = context.pages();
 // 창이 화면 밖으로 나가면 크롬이 열지 않는다. 작은 화면에서는 패널을 오른쪽 끝에 붙이고 eaT 창을 남은 자리에 맞춘다.
@@ -59,9 +58,9 @@ async function openState(name) {
   const state = states.find((candidate) => candidate.name === name);
   if (state === undefined) return;
   await Promise.all(opened.map(async (page) => page.close().catch(() => undefined)));
-  if (restore !== null) await control(restore);
-  restore = state.control?.[1] ?? null;
-  if (state.control !== undefined) await control(state.control[0]);
+  await control("/__reset");
+  await control("/login");
+  for (const route of state.control ?? []) await control(route);
   const open = async (url, left, width) => {
     const page = context.waitForEvent("page");
     const tabId = await worker.evaluate(async (window) => (await chrome.windows.create(window))?.tabs?.[0]?.id, { url, left, width, top: 0, height: Math.min(HEIGHT + 90, screenSize.height), type: "popup" });
@@ -83,7 +82,7 @@ await list.exposeFunction("openSite", async () => {
 await control("/login");
 await list.setContent(`<!doctype html><meta charset="utf-8"><title>패널 상태</title><body style="font:15px sans-serif;line-height:2">
 <h1 style="font-size:18px">사이트에서 공고 열기</h1><p><button data-site="open">eaT에서 열기를 눌러 보는 자리</button></p>
-<h1 style="font-size:18px">확정 시안의 19개 상태</h1><ol>${rows(CONFIRMED_STATES)}</ol>
+<h1 style="font-size:18px">확정 시안의 상태</h1><ol>${rows(CONFIRMED_STATES)}</ol>
 <h2 style="font-size:18px">시안에 그림이 없는 상태</h2><ol>${rows(states.slice(CONFIRMED_STATES.length))}</ol></body>`);
 await list.evaluate(() => document.addEventListener("click", (event) => {
   const name = event.target instanceof HTMLButtonElement ? event.target.dataset.name : undefined;
@@ -92,7 +91,7 @@ await list.evaluate(() => document.addEventListener("click", (event) => {
 }));
 console.log("상태 목록을 열었습니다. 목록 창을 닫으면 끝납니다.");
 if (process.env.EATBID_FAKE_HEADLESS === "1") {
-  await openState("15-result");
+  await openState("18-done");
   await opened[1].getByTestId("panel-track").waitFor();
   console.log((await opened[1].locator("body").innerText()).slice(0, 200));
   await list.close();

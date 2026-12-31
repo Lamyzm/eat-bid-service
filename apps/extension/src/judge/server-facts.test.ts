@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bidValueFact, compatibilityFact, matchBusiness, panelNoticeFact, passFact, sessionFact } from './server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, panelNoticeFact, panelTodayFact, passFact, sessionFact } from './server-facts';
 
 const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
 const BUSINESSES = {
@@ -24,10 +24,23 @@ describe('세션 사실', () => {
   });
 });
 
+describe('오늘 넣을 공고', () => {
+  test('옛 서버의 404, 실패, 모르는 모양을 가른다', () => {
+    const BUILD = { buildId: '1', sourceReleaseId: null, calcVersion: 'v1', computedAt: '2026-12-31T00:30:00Z', coverage: 'complete' as const, regionScheme: null };
+    const body = { day: '2026-12-31', total: 0, notices: [], meta: { asOf: '2026-12-31T00:42:00Z', calculationVersion: 'panel-today-1', snapshotBuild: BUILD, firmRoundBuild: BUILD } };
+    expect(panelTodayFact({ status: 404, body: null })).toEqual({ kind: 'unsupported' });
+    expect(panelTodayFact({ status: 503, body: null })).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(panelTodayFact({ status: 200, body: { ...body, total: '0' } })).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(panelTodayFact({ status: 200, body })).toMatchObject({ kind: 'answered' });
+  });
+});
+
 describe('등록 사업장 맞추기', () => {
   test('사업자번호 열 자리가 정확히 같은 등록 하나와 맞추고 우리 숫자 id만 낸다', () => {
-    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000016')).toEqual({ kind: 'matched', businessId: '41', label: '해들푸드' });
-    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000035')).toEqual({ kind: 'matched', businessId: '42', label: null });
+    // 계정의 사업장 전부를 함께 낸다. 사업자번호는 싣지 않는다.
+    const businesses = [{ businessId: '41', label: '해들푸드' }, { businessId: '42', label: null }];
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000016')).toEqual({ kind: 'matched', businessId: '41', label: '해들푸드', businesses });
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000035')).toEqual({ kind: 'matched', businessId: '42', label: null, businesses });
     expect(matchBusiness({ status: 200, body: BUSINESSES }, '1234567890')).toEqual({ kind: 'unregistered' });
   });
 
