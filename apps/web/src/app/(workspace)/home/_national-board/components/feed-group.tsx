@@ -12,10 +12,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
-import {
-  useAuctionRoute,
-  type AuctionRouteOf
-} from '@/app/(workspace)/home/_hooks/use-auction-route';
+import type { AuctionRouteOf } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import { useGroupRest, type GroupRest } from '../hooks/use-group-rest';
 import { NEWS_NAME } from '../utils/news';
@@ -30,16 +27,17 @@ const TALL_HIDES = 'tall:hidden';
 export const FeedGroup = memo(function FeedGroup({
   group,
   asked,
-  days
+  days,
+  auctionRoute
 }: {
   readonly group: IntakeFeedGroup;
   readonly asked: IntakeFeedInput;
   readonly days: FeedDays;
+  /** 목록이 한 번 읽어 넘긴다. 묶음이 주소를 직접 읽으면 칸을 여닫을 때마다 이미 붙은 줄까지 다시 그린다. */
+  readonly auctionRoute: AuctionRouteOf;
 }) {
   const [open, setOpen] = useState(false);
   const { kind, arrivedAt, count } = group;
-  // 줄이 수백이라 주소를 줄마다 읽지 않고 묶음이 한 번 읽는다.
-  const auctionRoute = useAuctionRoute();
   const rest = useGroupRest(group, asked, open && count > group.rows.length);
   const rows = uniqueRows(
     [group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days, auctionRoute))
