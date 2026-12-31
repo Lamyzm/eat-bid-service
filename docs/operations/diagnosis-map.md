@@ -147,7 +147,8 @@ select t.supplier_party_id, min(t.target_since) as waiting_since
 ### "API가 느리다"
 
 `pnpm ops:speed`가 서버의 `request_completed` 기록을 operation마다 세어 목표(ADR 0125 등급의 p95), 직전 버전과 견준다. 기본은 최근
-하루의 지금 버전과 직전 버전이고, 하루 안에 버전이 하나뿐이면 3일까지 넓힌다.
+하루의 지금 버전과 직전 버전이고, 하루 안에 버전이 하나뿐이면 3일까지 넓힌다. 점검 계정의 요청은 `probe_request_completed`로 따로 남아 여기에
+들지 않는다(ADR 0151).
 
 | 인자 | 뜻 |
 |---|---|

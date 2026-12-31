@@ -5,6 +5,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Temporal } from "@eatbid/domain";
 
+import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
 import type { BidDisplayEntry, BidDisplayLedger } from "../../application/bid-display-ledger";
 
 export interface BidDisplayLedgerDatabase {
@@ -40,14 +41,16 @@ export function bidDisplayUpsert(input: {
     ${entry.singleBaseRelativeRate}::numeric, ${entry.basisPeriod}, ${entry.basisObservedThrough?.toString() ?? null}::timestamptz,
     ${entry.basisCount}::integer, ${servedAt}::timestamptz, ${servedAt}::timestamptz
   )`);
-  // 근거 열(basis_*)은 처음 내보낸 때의 것을 남긴다. 같은 금액이 다시 나간 것은 근거가 아니라 노출 횟수로 센다.
+  // 근거 열(basis_*)은 처음 내보낸 때의 것을 남긴다. 같은 금액이 다시 나간 것은 근거가 아니라 노출 횟수로 센다. 점검 계정에 보인 값은 고객에게 보인
+  // 값이 아니라 남기지 않는다(ADR 0151).
   return sql`
     insert into app.bid_display_record (
       workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
       first_base_relative_rate, second_base_relative_rate, single_base_relative_rate,
       basis_period, basis_observed_through, basis_count, first_served_at, last_served_at
     )
-    values ${sql.join(values, sql`, `)}
+    select * from (values ${sql.join(values, sql`, `)}) shown
+     where ${notProbeWorkspace(sql`${input.workspaceId}::bigint`)}
     on conflict on constraint bid_display_record_shown_value_key do update
       set last_served_at = greatest(app.bid_display_record.last_served_at, excluded.last_served_at),
           first_served_at = least(app.bid_display_record.first_served_at, excluded.first_served_at),

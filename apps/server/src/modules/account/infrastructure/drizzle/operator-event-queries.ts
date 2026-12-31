@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 
 import type { RegisteredBusinessRecord } from "../../application/account-repository";
 import { decidedBusinessSlots } from "../../../../platform/database/decided-business-slots";
+import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { identifier, rows, type AccountDatabase } from "./account-sql";
 
@@ -38,6 +39,7 @@ export async function recordNewCustomerIfFirst(
      where business_number = ${business.businessNumber}
        and revoked_at is null
        and workspace_id <> ${workspaceId}
+       and ${notProbeWorkspace(sql`workspace_id`)}
      order by workspace_id
   `)).map((row) => identifier(row.workspace_id));
 

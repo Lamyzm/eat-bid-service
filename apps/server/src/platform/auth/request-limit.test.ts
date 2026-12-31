@@ -94,7 +94,7 @@ describe("접속 주소별 로그인 요청 제한", () => {
   });
 
   test("서버가 요청마다 하는 세션 검증은 횟수에 들어가지 않는다", async () => {
-    const authenticator = createBetterAuthSessionAuthenticator(auth);
+    const authenticator = createBetterAuthSessionAuthenticator(auth, systemClock);
     for (let index = 0; index < 200; index += 1) expect(await authenticator.authenticate(new Headers())).toBeNull();
 
     expect(counted.rateLimit).toEqual([]);

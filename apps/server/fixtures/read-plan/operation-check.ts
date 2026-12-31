@@ -26,7 +26,7 @@ import { signedInSessionAuthenticator, testSubject } from "../session-authentica
 import type { PlanCapture } from "./plan-capture";
 import { estimatedRowsRead } from "./plan-rows";
 import { readPlanSamples } from "./plan-samples";
-import { operationSamples, type OperationSampleContext } from "./operation-samples";
+import { operationSamples, sampleRequestPath, type OperationSampleContext } from "./operation-samples";
 
 /**
  * 합성 사업자번호(`1000000000 + n × 37`)는 검증번호가 맞지 않아 응답 schema가 500으로 닫는다. 검사용 계정에 쓰는 업체만 앞 아홉 자리를
@@ -264,12 +264,7 @@ export async function runOperationCheck(input: {
       const shape = sample(input.context);
       let url: string;
       try {
-        // registry 원소의 path 타입이 operation마다 달라 합집합에서는 인자 타입이 never로 줄어든다. 검증은 buildPath 안의 schema가 한다.
-        const buildPath = operation.buildPath as (input: { readonly path: unknown; readonly query?: unknown }) => string;
-        // path 변수가 없는 operation 중 일부는 path schema가 빈 객체, 일부는 undefined다. 계약이 받는 쪽을 넘긴다.
-        const path = shape.path ?? (operation.pathSchema.safeParse(undefined).success ? undefined : {});
-        const query = shape.query ?? (operation.querySchema.safeParse(undefined).success ? undefined : {});
-        url = buildPath({ path, query });
+        url = sampleRequestPath(operation, shape);
       } catch (error) {
         failures.push(`${operation.operationId}: 대표 요청이 계약과 맞지 않는다 — ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`);
         continue;
