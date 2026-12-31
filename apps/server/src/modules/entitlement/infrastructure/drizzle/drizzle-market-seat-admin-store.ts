@@ -88,6 +88,7 @@ export class DrizzleMarketSeatAdminStore implements MarketSeatAdminStore {
       select workspace.workspace_id::text as workspace_id, workspace.name,
              ${businessNumbersOf(sql`workspace.workspace_id`)} as business_numbers
         from app.workspace workspace
+       where workspace.kind = 'customer'
        order by workspace.workspace_id
     `);
     return rows<WorkspaceRow>(result).map((row) => ({

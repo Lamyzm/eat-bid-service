@@ -707,6 +707,11 @@ API role은 이 application-owned 테이블만 읽고 쓸 수 있으며 schema �
 하나다. 이 표를 처음 읽는 것은 추천 투찰가 조회(`getAuctionBidPosition`, [ADR 0062](../adr/0062-recommended-bid-in-scope.md))이며,
 부여 절차는 [운영자 권한 runbook](../operations/operator-grant.md)이 소유한다.
 
+**계정의 종류는 `app.workspace.kind`다([ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)).** 가입이 만드는 계정은 모두
+`customer`이고, `probe`는 배포마다 화면 속도를 재는 점검 계정 하나뿐이다(부분 unique). 고객을 세거나 고르는 조회와 번호의 주인을 정하는 조회는
+`customer`만 읽는다. 점검 계정에는 이용권 줄을 만들지 않고 이용권 판정에서 통과시키며, 점검 세션으로 연 화면은 `app`에 업무 자료를 저장하지 않는다.
+세션이 읽기 전용인지는 `app.auth_session."readOnly"`에 있고 서버만 정한다.
+
 JSON은 bigint를 직접 표현하지 못하므로 HTTP path/response에서는 내부 ID를 선행 0 없는 양의 10진 문자열로
 인코딩하되 PostgreSQL signed bigint 최대값 `9223372036854775807`을 넘지 않는다. presentation boundary가
 이를 bigint로 변환하며 application/domain과 DB 관계는 계속 bigint다. `Number`로 변환하지 않고

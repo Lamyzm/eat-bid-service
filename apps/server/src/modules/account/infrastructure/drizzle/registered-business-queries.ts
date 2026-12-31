@@ -6,6 +6,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { maxRegisteredBusinesses } from "@eatbid/contracts";
+import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../platform/database/supplier-party-of-number";
 import type {
@@ -104,13 +105,13 @@ export interface WorkspaceBusinessRecord extends RegisteredBusinessRecord {
 }
 
 /**
- * 모든 계정의 지금 등록이다(운영자 할 일, #482). 업체 대조는 계정 하나를 읽을 때와 같은 SQL이다 — 두 벌이면 운영자 화면과 고객
+ * 모든 고객 계정의 지금 등록이다(운영자 할 일, #482). 업체 대조는 계정 하나를 읽을 때와 같은 SQL이다 — 두 벌이면 운영자 화면과 고객
  * 화면이 같은 번호를 서로 다른 업체로 읽는다(ADR 0032 §7). 계정·등록 순서로 낸다.
  */
 export async function readActiveBusinessesOfAllWorkspaces(
   database: AccountDatabase,
 ): Promise<readonly WorkspaceBusinessRecord[]> {
-  const found = await selectBusinesses(database, sql`true`);
+  const found = await selectBusinesses(database, notProbeWorkspace(sql`registration.workspace_id`));
   return found.map((row) => ({ ...toBusiness(row), workspaceId: identifier(row.workspace_id) }));
 }
 
