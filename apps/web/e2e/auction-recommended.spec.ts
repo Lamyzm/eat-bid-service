@@ -20,7 +20,11 @@ test.use({ viewport: { width: 1366, height: 768 } });
 /** 값을 낸 방식의 이름이다. 글자 사이에 다른 글자가 붙은 업체 이름이나 공고번호는 세지 않는다. */
 const METHOD_NAME = /(?<![A-Za-z0-9])(?:K2|V6|B0)(?![A-Za-z0-9])/;
 
-const digits = (value: string) => Number(value).toFixed(3);
+/** 화면처럼 소수 셋째 자리에서 버린다. */
+function digits(value: string): string {
+  const [whole, fraction = ''] = value.split('.');
+  return `${whole}.${fraction.slice(0, 3).padEnd(3, '0')}`;
+}
 
 /** 화면이 읽는 것과 같은 응답에서 이 공고의 추천과, 추천이 아닌 방식의 값을 따로 읽는다. */
 async function serverValues(page: Page, businessId = '301') {

@@ -31,7 +31,12 @@ test('움직임 줄이기 환경에서도 loading skeleton은 깜빡인다', asy
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
-  const skeleton = page.locator(LOADING_BOARD).locator('[data-slot="skeleton"]').first();
+  // 맨 위 칸의 첫 뼈대는 다른 칸이 열려 비켰을 때만 보인다.
+  const skeleton = page
+    .locator(LOADING_BOARD)
+    .locator('[data-slot="skeleton"]')
+    .filter({ visible: true })
+    .first();
   await expect(skeleton).toBeVisible();
   await expect(skeleton).toHaveCSS('animation-name', 'pulse');
 });
