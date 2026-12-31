@@ -34,15 +34,18 @@ from eatbid.learned_pick.grid import (
     cumulative,
 )
 from eatbid.learned_pick.market import PastMarket
+from eatbid.learned_pick.tickets import TICKET_RULE_VERSION
 
 # 정규분포 양쪽 2.5% 점이다.
 Z_95 = 1.959963984540054
 _Z_95_DECIMAL = Decimal("1.959963984540054")
 _FLOOR_SHARE = Decimal(FLOOR_RATE_PERCENT) / 100
 # 재생 규칙의 판이다. 재생·구간·금액 계산이나 모델 목록을 바꾸면 올린다(vcr2: V6 추가, 업체 키 / vcr3: 모델 값을 eaT 올림 금액으로 견줌, #1061
-# / vcr4: 공고마다의 재생 값을 함께 씀, ADR 0128). 성적 줄마다 계산한 판이 남고, 판이 다른 업체는 다시 매긴다(`reader._due`) — vcr4로 올리면
-# 공고 줄이 없는 옛 업체 성적이 배포 뒤 예약 회차마다 한 업체씩 다시 계산된다.
-REPLAY_RULE_VERSION = "vcr4"
+# / vcr4: 공고마다의 재생 값을 함께 씀, ADR 0128). 성적 줄마다 계산한 판이 남고, 판이 다른 업체는 다시 매긴다(`pending._due`) — 판을 올리면
+# 옛 판의 업체 성적이 배포 뒤 예약 회차마다 한 업체씩 다시 계산된다.
+# vcr5: K2 공고 줄에 값 목록을 함께 씀, ADR 0148 결정 9. 목록 규칙의 버전을 뒤에 붙인다. 앞으로 넣을 공고의 목록 규칙이 바뀌었는데 지난 공고의
+# 목록이 옛 규칙으로 남는 일이 없게 하려는 것이다.
+REPLAY_RULE_VERSION = f"vcr5{TICKET_RULE_VERSION}"
 _ZERO = Decimal(0)
 
 

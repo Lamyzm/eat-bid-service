@@ -29,6 +29,11 @@ from eatbid.transaction_scope import require_idle, rollback_leftover
 ScoreOutcome = Literal["computed", "below-memory-minimum", "no-model"]
 ModelId = Literal["b0", "k2", "v6"]
 
+# 채움이 쓰는 열 가운데 가장 늦게 생긴 것을 읽어 본다. 배포에서 이 이미지는 마이그레이션보다 먼저 선다.
+_REQUIRE_COLUMNS_SQL = (
+    "select ticket_multiples from mart.value_model_score_round limit 0"
+)
+
 _FIND_BUILD_SQL = """
 select build_id, status, row_count
   from mart.build
@@ -93,10 +98,10 @@ select %(build_id)s, supplier_party_id, computed_in_build_id, from_month_kst, to
 _COPY_ROUNDS_SQL = """
 insert into mart.value_model_score_round
   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
-   calc_version, computed_at)
+   multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id,
+   publication_id, calc_version, computed_at)
 select %(build_id)s, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-       multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
+       multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id, publication_id,
        calc_version, computed_at
   from mart.value_model_score_round
  where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
@@ -105,9 +110,9 @@ select %(build_id)s, supplier_party_id, auction_attempt_id, auction_revision_id,
 _INSERT_ROUND_SQL = """
 insert into mart.value_model_score_round
   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
-   calc_version, computed_at)
-values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+   multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id,
+   publication_id, calc_version, computed_at)
+values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s, %s, %s)
 """
 
 _INSERT_SCORE_SQL = """
@@ -185,6 +190,8 @@ class RoundRow:
     multiple_ten_thousandths: int
     replay_awarded: bool
     in_sample: bool
+    # K2 줄에만 있는 값 목록이다(ADR 0148 결정 9). 첫 값은 `multiple_ten_thousandths`다.
+    ticket_multiples: tuple[int, ...] | None
 
 
 class PsycopgValueCheckStore:
@@ -211,6 +218,9 @@ class PsycopgValueCheckStore:
         }
         self._require_idle("build open")
         with self._connection.transaction(), self._connection.cursor() as cursor:
+            # 열이 아직 없으면 원장에 아무것도 남기지 않고 여기서 멈춘다. 채움에서야 실패하면 그 업체의 계산 오류로 남아 같은 달에 다시
+            # 계산하지 않는다(`pending._due`).
+            cursor.execute(_REQUIRE_COLUMNS_SQL)
             cursor.execute(_FIND_BUILD_SQL, key)
             existing = cursor.fetchone()
             build_id: int | None = None
@@ -355,6 +365,9 @@ class PsycopgValueCheckStore:
                             item.multiple_ten_thousandths,
                             item.replay_awarded,
                             item.in_sample,
+                            None
+                            if item.ticket_multiples is None
+                            else list(item.ticket_multiples),
                             build_id,
                             plan.source_release_id,
                             plan.publication_id,
