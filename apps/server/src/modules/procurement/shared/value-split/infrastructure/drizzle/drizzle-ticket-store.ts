@@ -116,8 +116,10 @@ async function rowsOf<Row>(transaction: TransactionHandle, query: SQL): Promise<
 
 function listOf(row: TicketListRow): TicketList {
   if (row.outcome === null) return { kind: "waiting" };
-  if (row.outcome === "below-memory-minimum") return { kind: "too-few-records" };
-  if (row.multiple_ten_thousandths === null || row.inputs_same !== true) return { kind: "pending" };
+  // 이번 달 기록이 모자란 업체도 앞서 만든 목록은 그대로 쓴다(ADR 0148 결정 2). 새로 계산할 수는 없으므로 줄이 없거나 입력이 바뀐 공고를 기다리게 두지 않는다.
+  if (row.multiple_ten_thousandths === null || row.inputs_same !== true) {
+    return { kind: row.outcome === "below-memory-minimum" ? "too-few-records" : "pending" };
+  }
   if (row.model_sha256 === null || row.train_from_month === null || row.train_to_month === null || row.computed_at === null || row.memory_round_count === null) {
     throw new TypeError("값 줄에 모형이나 계산 근거가 없다");
   }

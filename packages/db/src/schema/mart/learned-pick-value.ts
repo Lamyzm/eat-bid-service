@@ -3,7 +3,7 @@
  *
  * 금액은 두지 않는다. 배수와 그때의 기초금액·하한율로 서버가 지금 식(`positionAmount`)을 쓰므로, 금액을 함께 저장하면
  * 같은 공고에 두 개의 금액 진실이 생긴다(ADR 0076 결정 2). 값 build는 회차마다 대상 전부의 줄을 새로 쓰고
- * 원자적으로 활성화한다. 입력과 모형이 같은 공고의 줄은 앞 build에서 옮겨 적으므로(ADR 0148 결정 2) 줄마다 다시 계산한 것은 아니다.
+ * 원자적으로 활성화한다. 입력이 같은 공고의 줄은 모형이 바뀌어도 앞 build에서 옮겨 적으므로(ADR 0148 결정 2) 줄마다 다시 계산한 것은 아니다.
  */
 import { sql } from "drizzle-orm";
 import { bigint, check, integer, numeric, primaryKey, smallint } from "drizzle-orm/pg-core";
@@ -50,7 +50,7 @@ export const learnedPickValue = martSchema.table(
     expectedPositionWins: numeric("expected_position_wins", { precision: 12, scale: 6 }).notNull(),
     // 이 값을 계산할 때 쓴 업체의 기억 공고 수다. 앞 build에서 옮겨 적은 줄은 계산한 때의 수라 같은 업체의 줄끼리 다를 수 있다.
     memoryRoundCount: integer("memory_round_count").notNull(),
-    // 어느 모형이 골랐는가. 값 build와 모형 build는 수명이 달라(모형은 회수하지 않는다) 별도 계보다.
+    // 어느 모형이 골랐는가. 옮겨 적은 줄은 처음 고른 모형을 그대로 들어 한 build에 두 모형의 줄이 함께 있을 수 있다. 값 build와 모형 build는 수명이 달라(모형은 회수하지 않는다) 별도 계보다.
     modelBuildId: bigint("model_build_id", { mode: "bigint" })
       .notNull()
       .references(() => martBuild.buildId),
