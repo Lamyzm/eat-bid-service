@@ -3,7 +3,6 @@ import { maxMyHomeMonthRows, myHomeV2ResponseSchema, myResultPeriodsV1ResponseSc
 import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, type RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
@@ -155,8 +154,6 @@ const CLOSINGS = new Map([
 interface Options {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly roundBuild?: bigint | null;
-  /** 회차 요약의 기준을 부를 때마다 차례로 낸다(build가 바뀌거나 새 수집이 발행을 끝내 읽기 사이에 기준이 바뀌는 경우). */
-  readonly roundBases?: readonly RoundSummaryBasis[];
   readonly topSido?: null;
   readonly cursor?: Temporal.Instant | null;
   readonly now?: Temporal.Instant;
@@ -171,12 +168,12 @@ interface Options {
 function harness(options: Options = {}) {
   const businesses = options.businesses ?? [business(3n, 7701n), business(5n, 7702n)];
   const registered: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => businesses };
-  const basisCalls: RoundSummaryBasis[] = [];
+  const calls = { snapshots: 0, roundBases: 0 };
+  const replayCalls: Parameters<ReplayValueReader["read"]>[0][] = [];
   const ledger: AuctionLedgerReader = {
     roundSummaryBasis: async () => {
-      const next = options.roundBases?.[basisCalls.length] ?? (options.roundBuild === null ? null : { buildId: options.roundBuild ?? 601n, publicationsAfterBuild: 0, resultsThrough: null });
-      if (next !== null) basisCalls.push(next);
-      return next;
+      calls.roundBases += 1;
+      return options.roundBuild === null ? null : { buildId: options.roundBuild ?? 601n, publicationsAfterBuild: 0, resultsThrough: null };
     },
     findBySupplier: async () => [],
     findByOrganization: async () => [],
@@ -221,9 +218,19 @@ function harness(options: Options = {}) {
   const cursors: ResultSeenCursorReader = {
     readCursor: async () => (options.cursor === undefined || options.cursor === null ? null : { seenThrough: options.cursor, updatedAt: options.cursor }),
   };
-  const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
+  const snapshot = createUnitOfWork({
+    transaction: (work) => {
+      calls.snapshots += 1;
+      return work({} as never);
+    },
+  });
   const clock = fixedClock(options.now ?? NOW);
-  const replay = options.replay ?? REPLAY;
+  const replay: ReplayValueReader = {
+    read: (input) => {
+      replayCalls.push(input);
+      return (options.replay ?? REPLAY).read(input);
+    },
+  };
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
   const readiness: ReadinessReader = {
     read: async () => ({
@@ -233,7 +240,7 @@ function harness(options: Options = {}) {
   };
   const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, new AccountReplayValues(replay), cursors, readiness, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
-  return { home, periods, basisCalls, topSidoCalls, closingCalls };
+  return { home, periods, calls, replayCalls, topSidoCalls, closingCalls };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.match(effect, {
@@ -580,34 +587,27 @@ describe("홈 집계 getMyHome", () => {
     expect(past?.state.kind === "opened" && past.state.replay.state).toBe("none");
   });
 
-  test("숫자와 줄이 서로 다른 회차 요약 build를 보면 한 번 더 읽어 같은 build로 낸다", async () => {
-    // 첫 읽기는 숫자 601·줄 602로 어긋나고, 다시 읽으면 둘 다 602다.
-    const [old, next] = [{ buildId: 601n, publicationsAfterBuild: 0, resultsThrough: null }, { buildId: 602n, publicationsAfterBuild: 0, resultsThrough: null }];
-    const { home, basisCalls } = harness({ roundBases: [old, next, next, next] });
-    const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
-    if (result._tag !== "Right") throw new Error("성공해야 한다");
+  test("숫자와 줄을 한 스냅숏에서 읽고, 다시 계산한 값은 둘이 물을 공고를 모아 한 번만 묻는다", async () => {
+    const asked = async (businessIds: readonly bigint[] | null) => {
+      const { home, calls, replayCalls } = harness();
+      const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds }));
+      if (result._tag !== "Right") throw new Error("성공해야 한다");
+      expect(calls).toEqual({ snapshots: 1, roundBases: 1 });
+      expect(replayCalls).toHaveLength(1);
+      return { parties: [...replayCalls[0]!.supplierPartyIds].sort(), auctions: [...replayCalls[0]!.auctionAttemptIds].sort() };
+    };
 
-    expect(basisCalls).toEqual([old, next, next, next]);
-    expect(result.right.roundSummary).toEqual(next);
-  });
-
-  test("build가 같아도 숫자와 줄 사이에 새 수집이 발행을 끝냈으면 한 번 더 읽는다", async () => {
-    const collected = (publicationsAfterBuild: number, resultsThrough: string) =>
-      ({ buildId: 601n, publicationsAfterBuild, resultsThrough: Temporal.Instant.from(resultsThrough) });
-    const [first, second] = [collected(1, "2026-12-10T02:00:00Z"), collected(2, "2026-12-10T02:12:00Z")];
-    const { home, basisCalls } = harness({ roundBases: [first, second, second, second] });
-    const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
-    if (result._tag !== "Right") throw new Error("성공해야 한다");
-
-    expect(basisCalls).toHaveLength(4);
-    expect(result.right.roundSummary).toEqual(second);
+    // 8100·8103은 숫자만 세는 지난달 앞의 공고이고, 8112는 줄에도 서는 확장 관측 공고다.
+    expect(await asked(null)).toEqual({ parties: [7701n, 7702n], auctions: [8100n, 8102n, 8103n, 8104n, 8106n, 8109n, 8110n, 8111n, 8112n] });
+    // 사업장 5만 골라도 새 결과는 계정 전부로 세므로, 사업장 3만 넣은 이번 달·지난달 공고(8102·8110)도 함께 묻는다.
+    expect(await asked([5n])).toEqual({ parties: [7701n, 7702n], auctions: [8102n, 8104n, 8106n, 8109n, 8110n, 8111n, 8112n] });
   });
 
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {
-    const { home, basisCalls } = harness();
+    const { home, calls, replayCalls } = harness();
     const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: [99n] }));
 
     expect(result._tag === "Left" && result.left).toBeInstanceOf(RegisteredBusinessForbidden);
-    expect(basisCalls).toEqual([]);
+    expect([calls.roundBases, replayCalls]).toEqual([0, []]);
   });
 });

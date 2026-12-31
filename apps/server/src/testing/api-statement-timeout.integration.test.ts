@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
-import { createManagedDatabase } from "../platform/database/managed-database";
+import { createManagedDatabase, type Database } from "../platform/database/managed-database";
 
 const timeoutDatabase = disposableDatabase({
   task: "api-statement-timeout-337",
@@ -41,6 +42,49 @@ describe("API DB 연결 질의 시간 제한(#337)", () => {
             (error: { code?: string }) => error.code ?? "코드 없음",
           );
         expect(outcome).toBe("57014");
+      } finally {
+        await managed.onApplicationShutdown();
+      }
+    });
+  }, 180_000);
+});
+
+describe("읽기 스냅숏(#1586)", () => {
+  const mode = sql`select current_setting('transaction_isolation') as isolation, current_setting('transaction_read_only') as read_only`;
+
+  test("격리 수준을 BEGIN에 실어 따로 묻는 문장 없이 repeatable read·read only로 열고, 다른 트랜잭션은 바꾸지 않는다", async () => {
+    await timeoutDatabase.withDatabase(async ({ apiUrl }) => {
+      const sent: string[] = [];
+      const managed = createManagedDatabase(apiUrl, { onStatement: ({ text }) => sent.push(text) });
+      try {
+        const inSnapshot = await managed.readSnapshot(async (snapshot) => await (snapshot as Database).execute(mode));
+        expect([...inSnapshot]).toEqual([{ isolation: "repeatable read", read_only: "on" }]);
+        expect(sent).toHaveLength(1);
+        const inWrite = await managed.database.transaction((transaction) => transaction.execute(mode));
+        expect([...inWrite]).toEqual([{ isolation: "read committed", read_only: "off" }]);
+      } finally {
+        await managed.onApplicationShutdown();
+      }
+    });
+  }, 180_000);
+
+  test("스냅숏을 연 뒤에 커밋된 변경은 보이지 않고, 쓰기는 거절된다(25006)", async () => {
+    await timeoutDatabase.withDatabase(async ({ apiUrl, owner }) => {
+      const managed = createManagedDatabase(apiUrl);
+      const workspaces = sql`select count(*)::int as count from app.workspace`;
+      try {
+        const counts = await managed.readSnapshot(async (snapshot) => {
+          const before = await (snapshot as Database).execute(workspaces);
+          await owner`insert into app.workspace (name) values ('가상 계정')`;
+          const after = await (snapshot as Database).execute(workspaces);
+          return [before[0]?.count, after[0]?.count];
+        });
+        expect(counts).toEqual([0, 0]);
+        expect((await managed.database.execute(workspaces))[0]?.count).toBe(1);
+        const written = await managed
+          .readSnapshot((snapshot) => (snapshot as Database).execute(sql`insert into app.workspace (name) values ('가상 계정')`))
+          .then(() => "저장됨", (error: { cause?: { code?: string } }) => error.cause?.code ?? "코드 없음");
+        expect(written).toBe("25006");
       } finally {
         await managed.onApplicationShutdown();
       }

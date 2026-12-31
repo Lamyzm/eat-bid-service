@@ -1,11 +1,13 @@
 // docker PostgreSQL이 필요한 통합 테스트다. 지어낸 업체 셋의 지난 공고(`past-value-split.fixture.ts`) 위에 실제 서버를 스위치를 켜고 끄며 띄운다(#1416, #1571).
 // 여기서만 확인되는 것은 SQL과 화면 사이의 일치다 — 저장한 번호, K2 값 목록, 차례를 정할 투찰을 읽는 문장과, 홈·결과·장부·공고 상세·개찰 하루가 같은 공고에
-// 같은 값과 같은 낙찰 여부를 내는지.
+// 같은 값과 같은 낙찰 여부를 내는지. 읽기 계획 검사의 합성 DB에는 재생 성적과 번호가 없어, 켠 서버가 지난 값을 정하며 보내는 SQL 수도 여기서 성능 기준과
+// 맞댄다(#1586).
 import { describe, expect, test } from "bun:test";
 import request from "supertest";
 import {
   type auctionLedgerReplaySchema,
   auctionLedgerV1Operations,
+  effectiveOperationBudget,
   meV1Operations,
   myAuctionLedgerV1Operations,
   myAuctionModelValuesV1Operations,
@@ -38,12 +40,20 @@ import { parseEnvironment } from "../platform/config/environment";
 type Server = Awaited<ReturnType<Awaited<ReturnType<typeof createApp>>["listen"]>>;
 const origin = "http://localhost:3000";
 
+/** 요청마다 보낸 SQL 수다. 요청 번호가 없는 문장은 서버가 켜진 뒤 스스로 도는 준비 작업의 것이라 세지 않는다. */
+const statementsByRequest = new Map<string, number>();
+/** 이 시험의 로그인은 SQL을 보내지 않는다. 실제 서버는 쿠키에 실은 세션 사본의 유효 시간이 지나면 세션과 사용자를 한 문장씩 읽는다. */
+const SESSION_STATEMENTS = 2;
+
 async function serve(database: DisposableDatabase, split: "on" | "off", work: (server: Server) => Promise<void>): Promise<void> {
   const runtime = await createApp({
     environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", CORS_ORIGINS: origin, DATABASE_URL: database.apiUrl, EATBID_VALUE_SPLIT: split }),
     clock: fixedClock(Temporal.Instant.from(PAST_SPLIT_NOW)),
     logWriter: () => undefined,
     sessionAuthenticator: signedInSessionAuthenticator,
+    testOnlyStatementObserver: (requestId) => {
+      if (requestId !== undefined) statementsByRequest.set(requestId, (statementsByRequest.get(requestId) ?? 0) + 1);
+    },
   });
   try {
     await work(await runtime.listen(0, "127.0.0.1"));
@@ -54,6 +64,7 @@ async function serve(database: DisposableDatabase, split: "on" | "off", work: (s
 
 /** 화면 읽기 하나다. 답의 자료형을 계약에서 가져와, 없는 칸을 읽으면 타입 검사에서 걸린다. */
 interface ReadOperation<Input, Schema extends z.ZodType> {
+  readonly operationId: string;
   readonly buildPath: (input: Input) => string;
   readonly successResponses: { readonly 200: { readonly schema: Schema } };
 }
@@ -62,6 +73,9 @@ async function read<Input, Schema extends z.ZodType>(server: Server, operation: 
   const path = operation.buildPath(input);
   const response = await request(server).get(path);
   expect([path, response.status]).toEqual([path, 200]);
+  // 값을 정하지 못한 공고는 보관하지 않고 요청마다 다시 읽는다. 그런 공고가 있는 동안의 수가 새로 개찰한 공고를 처음 읽을 때의 수다.
+  const statements = statementsByRequest.get(response.header["x-request-id"]!)! + SESSION_STATEMENTS;
+  expect([path, statements <= effectiveOperationBudget(operation.operationId).maxStatements, statements]).toEqual([path, true, statements]);
   return operation.successResponses[200].schema.parse(response.body);
 }
 
@@ -172,9 +186,14 @@ async function agreedValues(server: Server, ids: readonly string[]): Promise<Sho
 const wonAuctions = (shown: Shown): readonly string[] =>
   [...shown].filter(([, value]) => value.endsWith("true")).map(([key]) => key.split(":")[0]!);
 
+/** 새 첫 화면이 보내는 꼴이다. SQL이 가장 많이 나간다. */
+const HOME_INCLUDE = ["region", "collected", "closing-today"] as const;
+
 /** 홈·결과 기간·값 방식 집계가 센 9월 숫자다. 셋이 같은 수를 내는지 함께 본다. */
-async function septemberOf(server: Server) {
-  const home = await read(server, myHomeV2Operations.getMyHome, { path: undefined });
+async function septemberOf(server: Server, ids: readonly string[]) {
+  const home = await read(server, myHomeV2Operations.getMyHome, { path: undefined, query: { include: [...HOME_INCLUDE] } });
+  // 시·도 이름과 마감 시각까지 읽은 요청이라야 가장 많은 SQL 수를 잰 것이다.
+  expect([home.region?.sido.code, home.openingDay.kind === "rows" && home.openingDay.today]).toEqual(["48", true]);
   const periods = await read(server, myResultPeriodsV1Operations.getMyResultPeriods, { path: undefined });
   const wins = await read(server, myValueMethodWinsV1Operations.getMyValueMethodWins, {
     path: undefined, query: { fromMonth: "2026-09", throughMonth: "2026-09", include: ["selected-source"] },
@@ -185,6 +204,12 @@ async function septemberOf(server: Server) {
   const { replayWins } = home;
   expect(replayWins.kind === "counted" && september(replayWins.months)?.figures).toEqual(selected);
   expect(september(periods.months)?.figures.replay).toMatchObject({ kind: "counted", compared: selected.compared, won: selected.replayWon });
+  // 사업장 하나를 고른 홈은 줄을 계정 전부로 읽지만, 숫자는 같은 사업장을 고른 결과 화면과 같아야 한다.
+  const businessId = [ids[0]!];
+  const homeOfOne = (await read(server, myHomeV2Operations.getMyHome, { path: undefined, query: { businessId, include: [...HOME_INCLUDE] } })).replayWins;
+  const periodsOfOne = await read(server, myResultPeriodsV1Operations.getMyResultPeriods, { path: undefined, query: { businessId } });
+  const figuresOfOne = homeOfOne.kind === "counted" ? september(homeOfOne.months)?.figures : undefined;
+  expect(september(periodsOfOne.months)?.figures.replay).toMatchObject({ kind: "counted", compared: figuresOfOne?.compared, won: figuresOfOne?.replayWon });
   return {
     selected, k2: methodOf("k2"), selectedSource: wins.selectedSource,
     versions: [home.basis.calculationVersion, periods.meta.calculationVersion, wins.basis.calculationVersion],
@@ -207,7 +232,7 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
         expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, {
           201: [k2, k2, k2], 202: [k2, k2, k2], 203: [null, k2], 204: [k2, k2], 205: [k2, k2, k2], 206: [null, b0], 207: [k2, k2], 208: [null, null, b0],
         }));
-        const september = await septemberOf(server);
+        const september = await septemberOf(server, ids);
         expect(september.selected).toMatchObject({ compared: 8, replayWon: 8, won: 0 });
         expect(september.versions.some((version) => version.includes("split"))).toBe(false);
       });
@@ -225,9 +250,9 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
         });
         expect(early?.replay).toMatchObject({ state: "none" });
         await moveRoster(database.owner, 208, "back");
-        // K2가 없는 206과 목록이 아직 없는 207은 계산 전이고, 다른 공고의 값은 그대로 나온다.
+        // K2가 없는 206, 목록이 아직 없는 207, 오늘 개찰해 성적이 아직 없는 209는 계산 전이고, 다른 공고의 값은 그대로 나온다.
         expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, settled));
-        const waiting = await septemberOf(server);
+        const waiting = await septemberOf(server, ids);
         expect(waiting.selected).toMatchObject({ compared: 6, replayWon: 5, won: 0 });
         expect(waiting.selectedSource).toEqual({ method: null, months: [{ month: "2026-09", method: null }] });
         expect(waiting.versions.every((version) => version.endsWith("+past-split-2"))).toBe(true);
@@ -236,7 +261,7 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
         await fillMissingLists(database.owner);
         const filled = await agreedValues(server, ids);
         expect(Object.fromEntries(filled)).toEqual(expected(ids, { ...settled, 207: [own, next] }));
-        expect((await septemberOf(server)).selected).toMatchObject({ compared: 7, replayWon: 6, won: 0 });
+        expect((await septemberOf(server, ids)).selected).toMatchObject({ compared: 7, replayWon: 6, won: 0 });
         // 사업장 하나만 골라도 값은 계정 전부로 나눈 값이다.
         const only = await read(server, myResultAuctionsV1Operations.listMyResultAuctions, {
           path: undefined, query: { businessId: [ids[0]!], fromMonth: "2026-09", throughMonth: "2026-09" },
