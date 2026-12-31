@@ -18,7 +18,7 @@ import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrast
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { DrizzleNumberGroupReader } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-number-group-reader";
-import { pastNoticesQuery, pastSubmissionsQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
+import { pastListsQuery, pastNoticesQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
   recentBiddersQuery,
   valueSplitStateQuery,
@@ -29,6 +29,7 @@ import {
   ticketNoticesQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-fact-queries";
 import {
+  firstTicketQuery,
   numberProfilesQuery,
   shownValuesQuery,
   storedTicketsQuery,
@@ -961,13 +962,30 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
-    reader: procurementFeature("shared/value-split", "drizzle-past-notice-reader.ts"),
-    name: "지난 값 나누기 — 투찰 시각과 공고 사실",
-    // 지난 1년을 묻는 화면은 앞 석 달을 더한 열다섯 달의 공고 사실을 읽는다(#1416).
+    reader: procurementFeature("shared/value-split", "drizzle-ticket-store.ts"),
+    name: "홈·결과·장부 — 지난 공고에서 받은 번호와 차례를 정할 재료",
+    // 결과 화면은 업체가 한 해에 넣은 공고를 한꺼번에 묻고, 차례를 정할 투찰은 그 앞 한 해까지 읽는다(#1571).
     run: async ({ database, samples }) => {
-      const supplierPartyIds = [samples.supplierPartyId];
-      await database.execute(pastSubmissionsQuery({ supplierPartyIds, auctionAttemptIds: [samples.auctionAttemptId] }));
-      await database.execute(pastNoticesQuery({ supplierPartyIds, ...windowBefore(samples, 457) }));
+      const auctionAttemptIds = samples.supplierAttemptIds;
+      const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
+      const businessNumbers = supplierPartyIds.map((_, index) => String(1_000_000_037 + index * 37));
+      await database.execute(firstTicketQuery());
+      await database.execute(storedTicketsQuery({ auctionAttemptIds, businessNumbers, groupWorkspaceIds: [samples.workspaceId] }));
+      await database.execute(ticketNoticesQuery(auctionAttemptIds));
+      await database.execute(firmBidMonthsQuery({
+        supplierPartyIds, ...windowBefore(samples, 730), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],
+      }));
+    },
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-past-notice-reader.ts"),
+    name: "홈·결과·장부 — 지난 공고의 투찰과 K2 값 목록",
+    // 결과 화면은 업체가 한 해에 넣은 공고를 한꺼번에 묻는다(#1571).
+    run: async ({ database, samples }) => {
+      const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
+      const auctionAttemptIds = samples.supplierAttemptIds;
+      await database.execute(pastNoticesQuery({ supplierPartyIds, auctionAttemptIds }));
+      await database.execute(pastListsQuery({ scoreBuildId: samples.roundSummaryBuildId ?? 0n, supplierPartyIds, auctionAttemptIds }));
     },
   },
   {

@@ -39,14 +39,15 @@ export function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerR
 }
 
 /**
- * 그 달 선정 값이 모두 한 방식의 값과 같으면 그 방식이다. 달이나 사업장마다 방식이 다르거나, 사업장끼리 나눈 값이거나(ADR 0142), 선정 값이 하나도 없으면
+ * 그 달 선정 값이 모두 한 방식의 값과 같으면 그 방식이다. 달이나 사업장마다 방식이 다르거나, 사업장끼리 나눈 값이거나(ADR 0148), 선정 값이 하나도 없으면
  * null이다. 낙찰 여부까지 견준다 — 같은 값이라도 형제 사업장이 나눈 값을 넣은 것으로 세면 낙찰이 달라져 두 줄의 숫자가 갈린다. 한쪽에만 값이 있는 줄도
  * 다른 것이다.
  */
 export function selectedSourceOf(auctions: Iterable<ResultTallyAuction>): SelectableValueModel | null {
   const entries = [...auctions].flatMap((auction) => auction.entries);
   const source = entries.flatMap(({ replay }) => replay.state === "value" ? [replay.modelId] : [])[0];
-  if (source === undefined) return null;
+  // 전국 규칙으로 받은 번호표의 값은 견줄 방식 줄이 없다.
+  if (source === undefined || source === "national") return null;
   return entries.every((entry) => sameReplay(entry.replay, pickedReplay(entry, source))) ? source : null;
 }
 

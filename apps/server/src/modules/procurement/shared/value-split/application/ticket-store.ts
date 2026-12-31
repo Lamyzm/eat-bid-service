@@ -93,10 +93,14 @@ export type TicketList =
 /** 공고마다, 업체마다의 K2 상태다. 물은 업체는 모두 있고, 최신 개정본을 찾지 못한 공고는 빠진다. */
 export type TicketLists = ReadonlyMap<bigint, ReadonlyMap<bigint, TicketList>>;
 
-export interface TicketStateQuery {
+/** 이 묶음들의 번호와, 이 사업자번호들이 다른 묶음에서 받은 번호를 찾는 조건이다. */
+export interface TicketQuery {
   readonly auctionAttemptIds: readonly bigint[];
   readonly groupWorkspaceIds: readonly bigint[];
   readonly businessNumbers: readonly string[];
+}
+
+export interface TicketStateQuery extends TicketQuery {
   readonly supplierPartyIds: readonly bigint[];
   /** 장부를 찾을 계정이다. 묶음의 번호를 등록한 적이 있는 계정 전부다. */
   readonly ledgerWorkspaceIds: readonly bigint[];
@@ -119,6 +123,10 @@ export interface TicketStore {
   }): Promise<readonly NumberProfile[]>;
   /** 보인 값을 먼저, 번호를 나중에 읽는다. 거꾸로 읽으면 그 사이에 저장하고 보인 번호를 켜기 전에 본 값으로 잘못 본다. */
   readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState>;
+  /** 저장한 번호만 읽는다. 이미 개찰한 공고에서 쓴다 — 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다. */
+  readTickets(transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]>;
+  /** 서비스가 번호를 처음 저장한 시각이다. 한 장도 없으면 null이다. 이보다 먼저 개찰한 공고에는 번호가 있을 수 없다. */
+  firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null>;
   readLists(transaction: TransactionHandle, query: {
     readonly auctionAttemptIds: readonly bigint[];
     readonly supplierPartyIds: readonly bigint[];

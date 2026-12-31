@@ -8,7 +8,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../../../platform/database/supplier-party-of-number";
 import { eligibilityAreaCodeCte } from "../../../../infrastructure/drizzle/eligibility-area-sql";
-import type { NewTicket, TicketStateQuery } from "../../application/ticket-store";
+import type { NewTicket, TicketQuery, TicketStateQuery } from "../../application/ticket-store";
 import { TICKET_RULE_VERSION } from "../../domain/plan-tickets";
 import { currentNumberLinkQuery, registrationFactColumns, UTC_INSTANT_FORMAT, type NumberFactRow } from "./drizzle-number-group-reader";
 
@@ -85,7 +85,7 @@ export type StoredTicketRow = Readonly<{
 }>;
 
 /** 이 묶음들의 번호와, 이 번호들이 다른 묶음에서 받은 번호다. 사업자번호가 없는 줄은 옛 규칙(`split-1`)의 배정이라 읽지 않는다. */
-export function storedTicketsQuery(query: TicketStateQuery): SQL {
+export function storedTicketsQuery(query: TicketQuery): SQL {
   return sql`
     select assignment.value_split_assignment_id::text as ticket_id,
            assignment.auction_attempt_id::text as auction_attempt_id,
@@ -108,6 +108,18 @@ export function storedTicketsQuery(query: TicketStateQuery): SQL {
        and (assignment.workspace_id = any(${bigintArrayLiteral(query.groupWorkspaceIds)}::bigint[])
             or assignment.business_number = any(${textArrayLiteral(query.businessNumbers)}::char(10)[]))
      order by assignment.value_split_assignment_id`;
+}
+
+export type FirstTicketRow = Readonly<{ assigned_at: string }>;
+
+/** 번호 줄 가운데 PK가 가장 작은 하나다. PK 순서로 찾으므로 표가 커져도 한 줄만 읽는다. 앞에 옛 규칙의 줄이 있으면 그만큼 지나친다. */
+export function firstTicketQuery(): SQL {
+  return sql`
+    select to_char(assignment.assigned_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as assigned_at
+      from app.value_split_assignment assignment
+     where assignment.business_number is not null
+     order by assignment.value_split_assignment_id
+     limit 1`;
 }
 
 export type ShownValueRow = Readonly<{

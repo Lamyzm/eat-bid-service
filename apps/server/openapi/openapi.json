@@ -3841,7 +3841,8 @@
                 "enum": [
                   "k2",
                   "v6",
-                  "b0"
+                  "b0",
+                  "national"
                 ],
                 "type": "string"
               },
