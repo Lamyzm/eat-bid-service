@@ -15,7 +15,7 @@ const sessionSchema = sessionV1Operations.getCurrentSession.successResponses[200
 const businessesSchema = meV1Operations.listMyBusinesses.successResponses[200].schema;
 const businessSchema = meV1Operations.registerMyBusiness.successResponses[201].schema;
 
-const subject = { subject: "user-1", displayName: "  김철수  ", email: "chulsoo@example.com" };
+const subject = { subject: "user-1", displayName: "  김철수  ", email: "chulsoo@example.com", readOnly: false };
 const principal: ResolvedPrincipal = {
   principalId: 9_007_199_254_740_993n,
   workspace: { workspaceId: 9_007_199_254_740_995n, name: "내 워크스페이스", role: "owner" },

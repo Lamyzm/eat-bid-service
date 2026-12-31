@@ -7,6 +7,7 @@
 import { Temporal } from "@eatbid/domain";
 import { sql } from "drizzle-orm";
 
+import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { customerName } from "../../application/browse-operator-customers";
 import type { OperatorCustomerNameRecord } from "../../application/operator-customer-reader";
@@ -62,6 +63,7 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
                    on other.business_number = mine.business_number
                   and other.revoked_at is null
                   and other.workspace_id <> mine.workspace_id
+                  and ${notProbeWorkspace(sql`other.workspace_id`)}
                 where mine.workspace_id = workspace.workspace_id and mine.revoked_at is null
              ) as same_number_customer_count
         from app.workspace workspace

@@ -13,11 +13,17 @@ export const testSubject: AuthenticatedSubject = {
   subject: "test-provider-user",
   displayName: "김이름",
   email: "reader@example.com",
+  readOnly: false,
 };
 
 /** 유효한 세션이 있는 요청을 재현한다. 공유 read 검사는 게이트 자체가 아니라 응답 계약을 본다. */
 export const signedInSessionAuthenticator: SessionAuthenticator = {
   authenticate: () => Promise.resolve(testSubject),
+};
+
+/** 화면 속도를 재는 점검 세션의 요청을 재현한다(ADR 0151). */
+export const readOnlySessionAuthenticator: SessionAuthenticator = {
+  authenticate: () => Promise.resolve({ ...testSubject, readOnly: true }),
 };
 
 /**

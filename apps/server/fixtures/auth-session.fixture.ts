@@ -10,6 +10,7 @@ import { serializeSignedCookie } from "better-call";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { systemClock } from "@eatbid/domain";
 import { DrizzleAccountRepository } from "../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
+import type { AuthDatabaseBinding } from "../src/platform/auth/auth-database";
 import { createAuthInstance, type AuthInstance } from "../src/platform/auth/auth-instance";
 import type { ResolvedPrincipal } from "../src/platform/auth/principal-reader";
 import { parseEnvironment } from "../src/platform/config/environment";
@@ -26,7 +27,10 @@ export interface TestAuth {
   readonly lines: readonly string[];
 }
 
-export function createTestAuth(client: DisposableDatabase["api"]): TestAuth {
+export function createTestAuth(
+  client: DisposableDatabase["api"],
+  database: AuthDatabaseBinding = createAuthDatabaseBinding({ database: drizzle({ client }) } as unknown as ManagedDatabase),
+): TestAuth {
   const lines: string[] = [];
   const logger = LoggingModule.create(
     parseEnvironment({ NODE_ENV: "test", DATABASE_URL: "postgres://user:secret@127.0.0.1:5432/unused" }),
@@ -41,7 +45,7 @@ export function createTestAuth(client: DisposableDatabase["api"]): TestAuth {
       devLoginEnabled: false,
       useSecureCookies: false,
     },
-    database: createAuthDatabaseBinding({ database: drizzle({ client }) } as unknown as ManagedDatabase),
+    database,
     trustedOrigins: ["http://localhost:3000"],
     logger,
   });

@@ -6,13 +6,15 @@ import type {
   EligibilityAreaCatalog,
   EligibilityAreaGroupRecord,
   EligibilityAreaReader,
+  EligibilityAreaYearCountsRecord,
   RegionCoverageQuery,
   RegionCoverageRecord,
 } from "../../application/eligibility-area-reader";
 import { kstDate } from "../../domain/kst-day";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
+import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
-import { eligibilityAreaCatalogQuery } from "./eligibility-area-sql";
+import { eligibilityAreaCatalogQuery, eligibilityAreaYearCountsQuery } from "./eligibility-area-sql";
 import { OPEN_AUCTION_SNAPSHOT } from "./open-auction-queries";
 import { coverageTodayQuery, coverageWindowQuery } from "./region-coverage-queries";
 import { codeReferenceRecord, type EligibilityAreaJson } from "./postgres-row-values";
@@ -37,6 +39,8 @@ type WindowRow = Readonly<{
   peak_date: string | null;
   peak_count: number | null;
 }>;
+
+type YearCountRow = Readonly<{ code: string; round_count: number; from_kst: string; through_kst: string }>;
 
 function rows<Row>(result: unknown): readonly Row[] {
   return Array.isArray(result) ? result as Row[] : [];
@@ -67,6 +71,21 @@ export class DrizzleEligibilityAreaReader implements EligibilityAreaReader {
       groups,
       areaCount: areas.length,
       unlabeledAreaCount: areas.filter((area) => area.label === null).length,
+    };
+  }
+
+  async yearCounts(): Promise<EligibilityAreaYearCountsRecord | null> {
+    const lineage = await readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
+    if (lineage === null) return null;
+    const counts = rows<YearCountRow>(await this.database.execute(eligibilityAreaYearCountsQuery(lineage.buildId)));
+    const first = counts[0];
+    // 줄이 하나도 없으면 기간을 말할 수 없다. 모두 0건이라고 하지 않고 없는 것으로 둔다(AGENTS 3).
+    if (first === undefined) return null;
+    return {
+      lineage,
+      fromKst: kstDate(first.from_kst),
+      throughKst: kstDate(first.through_kst),
+      areas: counts.map((row) => ({ code: row.code, auctionCount: row.round_count })),
     };
   }
 

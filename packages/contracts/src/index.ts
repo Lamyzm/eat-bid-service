@@ -1,6 +1,7 @@
 export * from "./common/problem-details";
 export * from "./api/operation";
 export * from "./api/registry";
+export { internalOperations } from "./api/internal";
 export * from "./operations/operation-budgets";
 export * from "./operations/health";
 export * from "./atoms/business-number";

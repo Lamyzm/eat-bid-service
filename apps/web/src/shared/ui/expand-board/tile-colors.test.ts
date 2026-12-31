@@ -75,7 +75,13 @@ describe('펼침판 칸 색', () => {
           // 파란 칸의 낙찰 글과, 사업자번호를 등록하는 진한 단추의 글이다.
           ['--eb-tile-blue-won', '--eb-tile-blue'],
           ['--eb-tile-blue-ink', '--eb-tile-blue-action'],
-          ['--eb-tile-blue-ink', '--eb-tile-blue-action-hover']
+          ['--eb-tile-blue-ink', '--eb-tile-blue-action-hover'],
+          // 파란 칸의 추천 숫자와, 고른 사업장의 흰 칸에 서는 글이다.
+          ['--eb-tile-blue-offer', '--eb-tile-blue'],
+          ['--eb-tile-blue', '--eb-tile-blue-ink'],
+          ['--eb-tile-blue-picked-sub', '--eb-tile-blue-ink'],
+          ['--eb-tile-blue-picked-offer', '--eb-tile-blue-ink'],
+          ['--eb-tile-blue-picked-won', '--eb-tile-blue-ink']
         ],
         4.5
       )

@@ -1,52 +1,26 @@
 import { describe, expect, test } from 'bun:test';
 
-import { presentEatbidValues, soleSourceOf } from './eatbid-value';
-import { responseOf, valuesOf } from '../__fixtures__/values';
+import { valuesOf } from '../__fixtures__/values';
+import { ratePercent } from './rate';
 
-const SEP = { auctionId: '1', month: '2026-09', replay: '88.300', models: { v6: '88.300' } };
-const NOV = { auctionId: '2', month: '2026-11', replay: '88.400', models: { k2: '88.400' } };
-const DEC = { auctionId: '3', month: '2026-12', replay: '88.500', models: { k2: '88.500' } };
-
-describe('eatbid 추천의 값과 그 방식', () => {
-  test('추천 값은 서버가 추천으로 준 값이고, 방식의 값을 이어 붙이지 않는다', () => {
-    const values = valuesOf(
-      [{ auctionId: '1', month: '2026-12', replay: '88.612', won: true, models: { k2: '88.400' } }],
-      { '2026-12': null }
-    );
-    const { picked, models } = values.of('1');
-    expect(picked).toMatchObject({ won: true, same: null });
+describe('eatbid 추천의 값', () => {
+  test('서버가 추천으로 준 값과 낙찰 여부를 그대로 쓰고, 방식마다의 값은 싣지 않는다', () => {
+    const values = valuesOf([{ auctionId: '1', replay: '88.612', won: true }]);
+    const { picked, national } = values.of('1');
+    expect(picked).toEqual({ rate: expect.anything(), won: true, amount: '885000.00' });
     expect(picked?.rate.text).toBe('88.612');
-    expect(models.map(({ modelId, rate }) => [modelId, rate.text])).toEqual([['k2', '88.400']]);
+    expect(national).toBeNull();
   });
 
-  test('숫자가 같아도 서버가 같다고 하지 않으면 어느 방식과도 합치지 않는다', () => {
-    const values = valuesOf([DEC], { '2026-12': null });
-    expect(values.of('3').picked?.same).toBeNull();
-    expect(soleSourceOf(values, [{ auctionId: '3' }])).toBeNull();
+  test('추천은 소수 셋째 자리에서 버려 보인다', () => {
+    const { picked } = valuesOf([{ auctionId: '1', replay: '89.0128' }]).of('1');
+    expect(picked === null ? null : ratePercent(picked.rate)).toBe('89.012%');
   });
 
-  test('어느 방식인지 못 읽었으면 값은 보이고 합치지 않는다', () => {
-    const values = presentEatbidValues(responseOf([DEC]), '1');
-    expect(values.of('3').picked).toMatchObject({ same: null });
-    expect(soleSourceOf(values, [{ auctionId: '3' }])).toBeNull();
-  });
-
-  test('보이는 공고가 모두 한 방식일 때만 합치고, 섞이면 공고마다의 방식을 남긴다', () => {
-    const values = valuesOf([SEP, NOV, DEC], {
-      '2026-09': 'v6',
-      '2026-11': 'k2',
-      '2026-12': 'k2'
-    });
-    expect(soleSourceOf(values, [{ auctionId: '2' }, { auctionId: '3' }])).toBe('k2');
-    expect(soleSourceOf(values, [{ auctionId: '3' }, { auctionId: '1' }])).toBeNull();
-    expect(['1', '3'].map((auctionId) => values.of(auctionId).picked?.same)).toEqual(['v6', 'k2']);
-  });
-
-  test('값이 없는 공고는 방식을 정하는 데 끼지 않고, 값이 하나도 없으면 합칠 방식이 없다', () => {
-    const values = valuesOf([DEC, { auctionId: '4', month: '2026-10', replay: null }], {
-      '2026-12': 'k2'
-    });
-    expect(soleSourceOf(values, [{ auctionId: '3' }, { auctionId: '4' }])).toBe('k2');
-    expect(soleSourceOf(values, [{ auctionId: '4' }])).toBeNull();
+  test('넣지 않은 공고는 추천 대신 전국 값을 갖고, 모르는 공고는 둘 다 없다', () => {
+    const values = valuesOf([{ auctionId: '1', replay: null, national: '88.400' }]);
+    expect(values.of('1').picked).toBeNull();
+    expect(values.of('1').national?.text).toBe('88.400');
+    expect(values.of('2')).toEqual({ picked: null, national: null });
   });
 });

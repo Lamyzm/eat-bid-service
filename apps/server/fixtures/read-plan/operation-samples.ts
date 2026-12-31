@@ -5,7 +5,7 @@
  * 대표 요청은 화면이 실제로 보내는 꼴 중 무거운 쪽을 고른다(업체 10곳 계정, 가장 바쁜 업체·기관·지역, 열두 달 창). 새 읽기 operation이
  * 여기 없으면 검사가 실패한다 — 기준을 선언만 하고 재지 않는 operation을 남기지 않는다.
  */
-import { maxAuctionRosterIds } from "@eatbid/contracts";
+import { maxAuctionRosterIds, type PublicHttpOperation } from "@eatbid/contracts";
 
 import type { PlanSamples } from "./plan-samples";
 
@@ -41,6 +41,16 @@ export interface OperationSampleRequest {
 }
 
 type Sample = (context: OperationSampleContext) => OperationSampleRequest;
+
+/** 대표 요청을 계약의 주소로 만든다. 계약과 맞지 않으면 던진다. */
+export function sampleRequestPath(operation: PublicHttpOperation, sample: OperationSampleRequest): string {
+  // registry 원소의 path 타입이 operation마다 달라 합집합에서는 인자 타입이 never로 줄어든다. 검증은 buildPath 안의 schema가 한다.
+  const buildPath = operation.buildPath as (input: { readonly path: unknown; readonly query?: unknown }) => string;
+  // path 변수가 없는 operation 중 일부는 path schema가 빈 객체, 일부는 undefined다. 계약이 받는 쪽을 넘긴다.
+  const path = sample.path ?? (operation.pathSchema.safeParse(undefined).success ? undefined : {});
+  const query = sample.query ?? (operation.querySchema.safeParse(undefined).success ? undefined : {});
+  return buildPath({ path, query });
+}
 
 const id = (value: bigint): string => value.toString();
 
@@ -269,6 +279,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   }),
   findMyFloorRegion: (context) => ({ query: floorQuery(context) }),
   listOperatorMarketSeats: () => ({}),
+  listOperatorSeats: () => ({}),
+  getOperatorAccountSeats: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   listOperatorWorkspaces: () => ({}),
   searchOperatorFirms: () => ({ query: { q: "합성" } }),
   listOperatorRecentFirms: () => ({}),

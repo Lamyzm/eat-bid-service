@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261231023127_value_model_score_round_tickets/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261231220016_account_seats/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261231023127_value_model_score_round_tickets`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 45개.
+Drizzle 마이그레이션 `20261231220016_account_seats`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 46개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -41,6 +41,16 @@ erDiagram
         timestamptz previous_ends_at
         timestamptz next_ends_at
         uuid request_id
+    }
+    account_seat {
+        bigint account_seat_id PK
+        bigint workspace_id FK
+        bigint region_code_value_id FK
+        bigint item_code_value_id FK
+        timestamptz added_at
+        bigint added_by_principal_id FK
+        timestamptz removed_at
+        bigint removed_by_principal_id FK
     }
     auction_amount_assignment {
         bigint auction_amount_assignment_id PK
@@ -86,6 +96,7 @@ erDiagram
         text ipAddress
         text userAgent
         text userId FK
+        boolean readOnly
     }
     auth_user {
         text id PK
@@ -365,6 +376,7 @@ erDiagram
     workspace {
         bigint workspace_id PK
         text name
+        varchar_16 kind
         text operator_name
         timestamptz created_at
         timestamptz new_customer_dismissed_at
@@ -415,6 +427,8 @@ erDiagram
     auth_user ||--o{ auth_account : "userId"
     auth_user ||--o{ auth_session : "userId"
     business_number_link ||--o{ learned_pick_designation : "ended_by_business_number_link_id"
+    core__code_value ||--o{ account_seat : "item_code_value_id"
+    core__code_value ||--o{ account_seat : "region_code_value_id"
     core__code_value ||--o{ market_seat : "item_code_value_id"
     core__code_value ||--o{ market_seat : "region_code_value_id"
     core__code_value ||--o{ workspace_filter_combination : "sido_code_value_id"
@@ -428,6 +442,8 @@ erDiagram
     principal ||--o{ account_pass : "canceled_by_principal_id"
     principal ||--o{ account_pass : "created_by_principal_id"
     principal ||--o{ account_pass_event : "actor_principal_id"
+    principal ||--o{ account_seat : "added_by_principal_id"
+    principal ||--o{ account_seat : "removed_by_principal_id"
     principal ||--o{ auction_amount_assignment : "actor_principal_id"
     principal ||--o{ business_number_link : "cancelled_by_principal_id"
     principal ||--o{ business_number_link : "decided_by_principal_id"
@@ -469,6 +485,7 @@ erDiagram
     workspace ||--o{ account_business_slot_change : "workspace_id"
     workspace ||--o{ account_pass : "workspace_id"
     workspace ||--o{ account_pass_event : "workspace_id"
+    workspace ||--o{ account_seat : "workspace_id"
     workspace ||--o{ auction_amount_assignment : "workspace_id"
     workspace ||--o{ bid_display_record : "workspace_id"
     workspace ||--o{ business_eat_observation : "workspace_id"

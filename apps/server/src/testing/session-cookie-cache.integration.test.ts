@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { systemClock } from "@eatbid/domain";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import type { AuthInstance } from "../platform/auth/auth-instance";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
@@ -62,7 +63,7 @@ describe("세션 쿠키 캐시와 저장소 조회", () => {
       const counter = countingClient(api);
       const { auth } = createTestAuth(counter.client);
       const session = await signInThroughAdapter(auth, { email: "cookie-cache@example.com" });
-      const authenticator = createBetterAuthSessionAuthenticator(auth);
+      const authenticator = createBetterAuthSessionAuthenticator(auth, systemClock);
 
       // 사본이 없는 첫 확인은 저장소를 읽는다. 이 대조가 없으면 아래 0이 "캐시가 먹었다"가 아니라
       // "애초에 아무 일도 안 했다"일 수 있다.
@@ -90,7 +91,7 @@ describe("세션 쿠키 캐시와 저장소 조회", () => {
       const counter = countingClient(api);
       const { auth } = createTestAuth(counter.client);
       const session = await signInThroughAdapter(auth, { email: "cookie-only@example.com" });
-      const authenticator = createBetterAuthSessionAuthenticator(auth);
+      const authenticator = createBetterAuthSessionAuthenticator(auth, systemClock);
       const cachedHeaders = await withCookieCache(auth, session.headers);
 
       // 세션 토큰 쿠키만 지운 사본 단독 요청이다. 사본이 인증 근거가 되면 만료·회수된 토큰을 버린

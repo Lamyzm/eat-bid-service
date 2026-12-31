@@ -6,6 +6,7 @@ import type { HeadSearchMenuGroup } from '@/capabilities/head-search';
 import { ApplicationShell } from '@/shell/layout/application-shell';
 
 import { AccountHubSlot } from './account-hub-slot';
+import { ExtensionEntrySlot } from './components/extension-entry-slot';
 import { HeadSearchGate } from './components/head-search-gate';
 import { OperatorGate } from './components/operator-gate';
 
@@ -27,6 +28,7 @@ export function AccountShell({ children }: AccountShellProps) {
   return (
     <ApplicationShell
       account={<AccountHubSlot />}
+      extensionEntry={<ExtensionEntrySlot />}
       operatorGate={gateOperatorMenu}
       search={gateSearch}
     >

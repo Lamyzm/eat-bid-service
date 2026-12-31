@@ -279,6 +279,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getOperatorBusinessAreas: tier("operator"),
   listOperatorUnsetBusinesses: tier("operator"),
   getOperatorBusinessSlots: tier("operator"),
+  getOperatorAccountSeats: tier("operator"),
+  listOperatorSeats: tier("operator"),
   listValueCheckTargets: tier("operator"),
   getValueCheckScore: tier("operator"),
   getCollectionBoard: tier("operator"),
@@ -309,6 +311,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   clearOperatorFirmPhone: tier("write"),
   setOperatorBusinessAreas: tier("write"),
   setOperatorBusinessSlots: tier("write"),
+  addOperatorAccountSeats: tier("write"),
+  removeOperatorAccountSeat: tier("write"),
   addValueCheckTarget: tier("write"),
   removeValueCheckTarget: tier("write"),
   // probe

@@ -1,7 +1,7 @@
 /** 공고 상세 시험이 함께 쓰는 화면 손잡이다. 공고 번호의 뜻은 `world.ts`가 정한다. */
 import { expect, test, type Page } from '@playwright/test';
 
-import { homeReady, settled, signInHome } from '../home/home-page';
+import { homeReady, settled, signInHome, TILE_CORNER } from '../home/home-page';
 import { BOARD_RESET_PATH, BOARD_ROSTER_ARRIVE_PATH } from './world';
 
 /** 공고마다 화면이 서는 상태다. */
@@ -24,9 +24,30 @@ export type DetailTileId = (typeof DETAIL_TILES)[number];
 export const tile = (page: Page, id: DetailTileId) => page.locator(`[data-tile="${id}"]`);
 export const toggle = (page: Page, id: DetailTileId) =>
   tile(page, id).locator('[data-slot="tile-toggle"]');
+/** 칸을 펼친다. 파란 칸은 가운데에 사업장 칸이 서서 빈 모서리를 누른다. */
+export const pressTile = (page: Page, id: DetailTileId) => toggle(page, id).click(TILE_CORNER);
 /** 학교 이름과 단계 표지, 사실 한 줄이 서는 머리다. */
 export const header = (page: Page) => page.locator('#main-content header').first();
 export const sheet = (page: Page) => page.locator('[data-expanded] [data-slot="tile-sheet"]');
+
+/** 맨 위 파란 칸에서 사업장을 고르는 칸이다. 칸을 덮은 단추가 고르고, 그 안의 작은 단추가 복사한다. */
+const cells = (page: Page) => tile(page, 'roster').locator('[data-slot="business-cell"]');
+export const businessCell = (page: Page, name: string) =>
+  cells(page).filter({ has: page.locator('[data-slot="cell-name"]', { hasText: name }) });
+/** 화면이 기준으로 삼은 사업장의 칸이다. */
+export const pickedCell = (page: Page) => cells(page).and(page.locator('[data-picked]'));
+/** 고른 사업장의 값과 금액, 복사가 서는 자리다. */
+export const standingValue = (page: Page) =>
+  tile(page, 'roster').locator('[data-slot="notice-value"]');
+/** 등수나 남은 시간이 크게 서는 자리다. */
+export const leadNumber = (page: Page) =>
+  tile(page, 'roster').locator('[data-slot="notice-number"]');
+
+export async function pickStanding(page: Page, name: string): Promise<void> {
+  await businessCell(page, name).locator('[aria-pressed]').click();
+  await expect(pickedCell(page)).toContainText(name);
+  await settled(page);
+}
 
 /** 펼친 내용이 다 들어오고 자리를 잡을 때까지 기다린다. */
 export async function opened(page: Page, id: DetailTileId): Promise<void> {
@@ -61,5 +82,7 @@ export async function openNotice(
   await signInHome(page, account);
   await page.goto(`/auctions/${notice}${open === undefined ? '' : `?open=${open}`}`);
   await homeReady(page);
+  // 머리의 계정 이름이 늦게 들어오며 옆 단추를 민다. 이 화면의 밀림이 아니라 다 들어온 뒤부터 본다.
+  await expect(page.getByRole('banner')).not.toContainText('계정 확인 중');
   if (open !== undefined) await opened(page, open);
 }

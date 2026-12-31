@@ -1,7 +1,7 @@
-/** @module 책임: 펼친 명단 칸 — 왼쪽 돋보기, 오른쪽 명단 표 — 을 잇는다. 기준 사업장이 바뀌면 돋보기는 그 사업장의 값에서 다시 시작한다. */
+/** @module 책임: 펼친 명단 칸 — 왼쪽 돋보기, 오른쪽 명단 표 — 을 잇는다. 표에서 내 사업장을 고르면 화면의 기준 사업장도 바뀌고 돋보기는 그 값까지 미끄러진다. */
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { OpeningsRoute } from '@/routing/openings';
 import { cn } from '@/shared/lib/cn';
@@ -17,7 +17,7 @@ import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/ro
 import { useLensWindow } from '../hooks/use-lens-window';
 import { useNoticeRoster } from '../hooks/use-notice-roster';
 import { beamDomain } from '../utils/beam';
-import { rosterLines } from '../utils/roster-lines';
+import { rosterLines, type RosterLine } from '../utils/roster-lines';
 import { referenceOf, spotsOf } from '../utils/spots';
 import { firstWindow } from '../utils/stage';
 import { LensStage } from './lens-stage';
@@ -25,15 +25,16 @@ import { NotBid } from './not-bid';
 import { RosterTable } from './roster-table';
 
 export default function RosterFull() {
-  const { roster, standing, floor, floorRate, values, notBid, replayRoute } = useNoticeRoster();
+  const { roster, standing, pick, floor, floorRate, values, notBid, replayRoute } =
+    useNoticeRoster();
   return (
     <ReadFull state={roster} title='명단'>
       {(rows) => (
         <Board
-          key={standing?.businessId}
           rows={rows}
           standingId={standing?.businessId ?? null}
-          floor={floor}
+          onStand={pick}
+          floor={floor?.rate ?? null}
           floorRate={floorRate}
           values={values}
           notBid={notBid}
@@ -47,6 +48,7 @@ export default function RosterFull() {
 function Board({
   rows,
   standingId,
+  onStand,
   floor,
   floorRate,
   values,
@@ -55,6 +57,7 @@ function Board({
 }: {
   readonly rows: readonly RosterRow[];
   readonly standingId: string | null;
+  readonly onStand: (businessId: string) => void;
   readonly floor: Rate | null;
   readonly floorRate: number;
   readonly values: NoticeValues;
@@ -67,6 +70,13 @@ function Board({
   const { look, moveTo, zoomTo, glideTo } = useLensWindow(
     firstWindow(spots),
     beamDomain(floorRate, floor)
+  );
+  const pickLine = useCallback(
+    ({ rate, businessId }: RosterLine) => {
+      glideTo(rate.at);
+      if (businessId !== null) onStand(businessId);
+    },
+    [glideTo, onStand]
   );
   const below = rows.filter(({ low }) => low).length;
   return (
@@ -95,7 +105,7 @@ function Board({
                 하한미달 {formatCount(below, '곳')}
               </small>
             )}
-            <NotBid businesses={notBid} />
+            <NotBid businesses={notBid} standingId={standingId} onPick={onStand} />
           </span>
         }
         link={
@@ -108,7 +118,13 @@ function Board({
         }
         description='업체를 누르면 돋보기가 그 값으로 가요'
       >
-        <RosterTable lines={lines} look={look} follow={look.follow} onPick={glideTo} />
+        <RosterTable
+          lines={lines}
+          standingId={standingId}
+          look={look}
+          follow={look.follow}
+          onPick={pickLine}
+        />
       </TileSheet>
     </TileFull>
   );
