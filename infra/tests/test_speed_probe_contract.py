@@ -149,7 +149,12 @@ def test_재는_파드가_받는_비밀은_점검_토큰_하나다(rendered: Man
     ] == [
         (
             "EATBID_SPEED_PROBE_TOKEN",
-            {"name": "eatbid-database-dataplane", "key": "EATBID_SPEED_PROBE_TOKEN"},
+            # 키가 없을 때 파드가 시작하지 못하고 시한까지 멈추면 실패로 알린다. 시작해야 스크립트가 건너뛰었다고 적고 끝낸다.
+            {
+                "name": "eatbid-database-dataplane",
+                "key": "EATBID_SPEED_PROBE_TOKEN",
+                "optional": True,
+            },
         )
     ]
 

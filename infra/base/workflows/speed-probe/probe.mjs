@@ -237,6 +237,11 @@ function required(name) {
 }
 
 async function main([command, historyFile, resultFile]) {
+  if (command === "next" && !process.env.EATBID_SPEED_PROBE_TOKEN) {
+    // 점검 계정을 아직 만들지 않았거나 거둔 환경이다. 고장이 아니므로 실패로 알리지 않는다. 표준 출력은 셸이 읽으므로 까닭은 표준 오류로 남긴다.
+    console.error(JSON.stringify({ event: "speed_probe_skipped", message: "점검 토큰이 없어 재지 않고 건너뛴다" }));
+    return console.log("none");
+  }
   const server = required("SPEED_PROBE_SERVER_ORIGIN");
   const { history, isReset } = readHistory(historyFile);
   const build = await servedBuild(server);

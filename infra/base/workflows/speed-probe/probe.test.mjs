@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { EMPTY_HISTORY } from "./judge.mjs";
 import { authorizationOf, collect, cookieOf, errorLine, pathShape, pathsOf, pickSamples, readHistory, SCREENS } from "./probe.mjs";
@@ -136,4 +138,18 @@ test("로그에 남는 오류에는 공고 번호도 토큰도 없다", () => {
   assert.equal(errorLine(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } })), "fetch failed (ECONNREFUSED)");
   assert.equal(authorizationOf("abc"), "Bearer abc");
   assert.throws(() => authorizationOf("secret\nvalue"), (error) => !error.message.includes("secret"));
+});
+
+test("토큰이 없으면 서버에 묻지 않고 건너뛴 까닭을 로그에 남기며 실패로 끝나지 않는다", () => {
+  for (const EATBID_SPEED_PROBE_TOKEN of [undefined, ""]) {
+    // 서버 주소도 주지 않는다. 서버를 부르려 했다면 여기서 실패한다.
+    const next = spawnSync(process.execPath, [fileURLToPath(new URL("probe.mjs", import.meta.url)), "next", "없는-파일.json"], {
+      encoding: "utf8",
+      env: { ...process.env, EATBID_SPEED_PROBE_TOKEN, SPEED_PROBE_SERVER_ORIGIN: undefined },
+    });
+    assert.equal(next.status, 0);
+    // 셸은 이 한 단어만 읽고 브라우저를 내려받지 않은 채 끝낸다.
+    assert.equal(next.stdout, "none\n");
+    assert.equal(JSON.parse(next.stderr).event, "speed_probe_skipped");
+  }
 });

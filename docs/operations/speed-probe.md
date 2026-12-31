@@ -73,7 +73,7 @@ Google 계정을 잇지 않으므로 로그인 화면으로는 이 계정에 들
 
 1. 32자 이상의 임의 문자열을 만든다. 더 짧으면 서버가 시작하지 않는다.
 2. Infisical `prod:/runtime/server`와 `prod:/runtime/dataplane` 두 곳에 같은 값을 `EATBID_SPEED_PROBE_TOKEN`으로 넣는다. 한쪽만 바꾸면 세션 요청이 401로
-   끝난다. 명령과 주의할 점은 [Infisical 절차](infisical.md)를 따르고 값은 화면에 출력하지 않는다.
+   끝나고, 서버 쪽에만 넣으면 재는 회차가 건너뛴다. 명령과 주의할 점은 [Infisical 절차](infisical.md)를 따르고 값은 화면에 출력하지 않는다.
 3. Secret `eatbid-database-api`와 `eatbid-database-dataplane`에 키가 생긴 것을 확인한 뒤 서버를 다시 시작한다. 서버는 시작할 때만 토큰을 읽는다.
 
 ## 4. 세션 확인
@@ -126,6 +126,9 @@ Google 계정을 잇지 않으므로 로그인 화면으로는 이 계정에 들
 
 다음 버전에서 모두 재면 풀림 알림이 온다.
 
+**켰는데 표가 없고 알림도 없으면** 로그에서 `speed_probe_skipped`를 찾는다. `eatbid-database-dataplane`에 토큰이 없어 재지 않고 건너뛴 것이다. 실패로 세지
+않으므로 알림이 오지 않는다. 3절대로 토큰을 넣으면 다음 회차부터 잰다.
+
 회차 자체가 실패했을 때는 `예약 작업 eatbid-speed-probe의 마지막 회차가 실패했습니다`라는 알림이 온다. 이것도 재지 못한 것이다. 파드 로그의 마지막 줄을
 본다.
 
@@ -163,7 +166,7 @@ select membership.workspace_id, line.business_number, membership.principal_id
  where workspace.kind = 'probe';
 ```
 
-**끄기.** 예약을 `suspend: true`로 바꾸는 커밋이 먼저다. 토큰만 지우면 재는 회차가 매번 실패해 알림이 온다. 세션까지 끄려면 이어서 Infisical 두 곳에서
+**끄기.** 예약을 `suspend: true`로 바꾸는 커밋이 먼저다. 세션까지 끄려면 이어서 Infisical 두 곳에서
 `EATBID_SPEED_PROBE_TOKEN`을 지우고 서버를 다시 시작한다. 이미 내준 세션도 10분이 지나면 쓸 수 없다. 계정은 지우지 않아도 된다.
 
 **서버를 점검 계정이 생기기 전 버전으로 롤백할 때는 점검 계정의 번호를 먼저 모두 뺀다.** 이전 버전은 계정의 종류를 몰라 점검 계정을 고객으로

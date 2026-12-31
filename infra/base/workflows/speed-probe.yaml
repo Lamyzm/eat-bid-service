@@ -110,3 +110,5 @@ spec:
                 secretKeyRef:
                   name: eatbid-database-dataplane
                   key: EATBID_SPEED_PROBE_TOKEN
+                  # 키가 없으면 스크립트가 건너뛰었다고 적고 끝낸다. 필수로 두면 파드가 시작하지 못하고 시한까지 멈췄다가 실패로 알린다.
+                  optional: true
