@@ -35,9 +35,9 @@ export function NoticeLine({
         prefetch={false}
         className='flex min-h-11 items-center gap-2 rounded-row px-2 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid lg:min-h-10'
       >
-        {/* 자리가 모자라면 품목부터 줄이고 그다음이 이름이다. 금액과 시각은 끝까지 보인다. 자료 판이 좁은 창에서는 이름 아래로 내려간다. */}
+        {/* 자리가 모자라면 품목부터 줄이고, 금액이나 시각까지 설 자리가 없으면 통째로 이름 아래로 내린다. 그래서 이름은 줄 하나를 다 써도 모자랄 때만 줄어든다. */}
         <span
-          className='flex min-w-0 flex-1 items-baseline gap-x-2.5 text-label text-ink-2 max-lg:flex-wrap'
+          className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 text-label text-ink-2'
           title={[organization, subject.full, [fact?.label, fact?.text].filter(Boolean).join(' ')]
             .filter(Boolean)
             .join(', ')}
@@ -47,8 +47,9 @@ export function NoticeLine({
           </b>{' '}
           <span
             className={cn(
-              'flex min-w-0 shrink-99',
-              fact !== null && (fact.label === null ? 'lg:min-w-32' : 'lg:min-w-44')
+              'flex max-w-max min-w-0 lg:grow',
+              // 이 폭이 이름 옆에 서지 못하면 아래로 내려간다.
+              fact !== null && (fact.label === null ? 'lg:basis-32' : 'lg:basis-44')
             )}
           >
             <span className='truncate'>{subject.text}</span>

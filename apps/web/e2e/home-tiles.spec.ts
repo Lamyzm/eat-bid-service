@@ -298,6 +298,34 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(dialHour(page, 15)).toBeFocused();
   });
 
+  test('좁은 PC 창에서도 펼친 시계의 학교 이름과 금액은 잘리지 않는다', async ({ page }) => {
+    for (const account of ['10-usual', '1-usual']) {
+      await openHome(page, { account, search: '?open=clock' });
+      await expect(hourSections(page).first()).toBeVisible();
+      for (const width of [1024, 1100, 1180, 1280]) {
+        await page.setViewportSize({ width, height: 768 });
+        await settled(page);
+        const cut = await sheet(page)
+          .locator('a[href^="/auctions/"] > span:first-child')
+          .evaluateAll((lines) =>
+            lines.flatMap((line) => {
+              const [name, fact] = line.children;
+              // `scrollWidth`는 반올림해 1px이 안 되게 모자란 줄을 놓친다. 글자가 쓰는 폭을 그대로 잰다.
+              const text = document.createRange();
+              text.selectNodeContents(name!);
+              const isNameCut =
+                text.getBoundingClientRect().width > name!.getBoundingClientRect().width + 0.05;
+              const isFactCut =
+                fact!.lastElementChild!.getBoundingClientRect().right >
+                line.getBoundingClientRect().right + 0.5;
+              return isNameCut || isFactCut ? [line.textContent] : [];
+            })
+          );
+        expect(cut, `${account} ${width}`).toEqual([]);
+      }
+    }
+  });
+
   test('접힌 시각 줄은 자판만으로 시각을 고르고 그 시각의 공고를 연다', async ({ page }) => {
     const { nextHour, at } = recountDay(10);
     await openHome(page);
