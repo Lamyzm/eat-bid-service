@@ -25,8 +25,11 @@ export interface PastSplitNotice {
   readonly openedAt: string;
   /** 실제로 넣은 업체다. */
   readonly entered: readonly (typeof PAST_SPLIT_PARTIES)[number][];
-  /** `none`은 K2를 계산하지 못한 달이고, `without-list`는 재생 작업이 값 목록을 아직 만들지 않은 줄이다. 적지 않으면 목록까지 있다. */
-  readonly k2?: "none" | "without-list";
+  /**
+   * `none`은 K2를 계산하지 못한 달이고, `without-list`는 재생 작업이 값 목록을 아직 만들지 않은 줄이다. `not-scored`는 오늘 개찰해 재생 작업이 아직 읽지 않은
+   * 공고라 어느 방식의 줄도 없다. 적지 않으면 목록까지 있다.
+   */
+  readonly k2?: "none" | "without-list" | "not-scored";
 }
 
 /** 204와 208의 번호는 시험이 적는다. */
@@ -39,7 +42,11 @@ export const pastSplitNotices: readonly PastSplitNotice[] = [
   { auction: 206, openedAt: "2026-09-14T02:00:00Z", entered: [7002], k2: "none" },
   { auction: 207, openedAt: "2026-09-15T02:00:00Z", entered: [7001, 7002], k2: "without-list" },
   { auction: 208, openedAt: "2026-09-16T02:00:00Z", entered: [7003], k2: "none" },
+  { auction: 209, openedAt: "2026-09-30T02:00:00Z", entered: [7001, 7002], k2: "not-scored" },
 ];
+
+/** 9월 공고의 공고지역 시·도다. */
+const SIDO = 91;
 
 const identitySeed = `
   insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy) overriding system value values
@@ -48,9 +55,10 @@ const identitySeed = `
     (5, 'eat:bid-status', 'aT', 'source-managed', 'effective-dated'),
     (6, 'eat:eligibility-area', 'aT', 'source-managed', 'effective-dated'),
     (7, 'eatbid:auction-item', 'eatbid', 'product-managed', 'effective-dated'),
-    (8, 'eat:business-number', 'aT', 'source-managed', 'effective-dated');
+    (8, 'eat:business-number', 'aT', 'source-managed', 'effective-dated'),
+    (9, 'eat:auction-location-sido', 'aT', 'source-managed', 'effective-dated');
   insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values
-    (31, 3, 'ORG-1'), (41, 4, 'ACCOUNT'), (51, 5, '002'), (61, 6, 'AREA-1'), (71, 7, 'ITEM-1'),
+    (31, 3, 'ORG-1'), (41, 4, 'ACCOUNT'), (51, 5, '002'), (61, 6, 'AREA-1'), (71, 7, 'ITEM-1'), (${SIDO}, 9, '48'),
     ${PAST_SPLIT_BUSINESS_NUMBERS.map((number, index) => `(${81 + index}, 8, '${number}')`).join(", ")};
   insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id) values
     (31, '가온중학교', 'und', '2026-06-01T00:00:00Z', 1);
@@ -148,7 +156,7 @@ function scoreRows(buildId: number, cell: number, release = RELEASE): string {
            ${buildId}, '${release}', 'vcr4', '2026-09-30T00:50:00Z'
       from (values ${pastSplitNotices.flatMap((notice) => notice.entered.map((party) => `(${party}, ${notice.auction}, '${notice.k2 ?? "listed"}')`)).join(", ")}) entered (party, auction, k2)
      cross join (values ('k2', 0), ('b0', 4), ('v6', 8)) model (id, shift)
-     where model.id <> 'k2' or entered.k2 <> 'none';`;
+     where entered.k2 <> 'not-scored' and (model.id <> 'k2' or entered.k2 <> 'none');`;
 }
 
 /** 공고의 투찰 명단을 숨기거나 되돌린다. 예정가격은 나왔고 명단은 아직 수집하지 못한 때를 만든다. */
@@ -193,9 +201,9 @@ async function seedPastValueSplit(owner: TestSql): Promise<void> {
     });
     await owner`insert into mart.org_round_summary
         (build_id, auction_attempt_id, auction_revision_id, organization_id, item_label, announced_at, opened_at, floor_rate, base_amount, planned_amount,
-         currency, day_floor_amount, day_floor_bid_rate, winner_supplier_party_id, lineage_status)
+         currency, day_floor_amount, day_floor_bid_rate, winner_supplier_party_id, lineage_status, region_sido_code_value_id)
       values (${ROUND_BUILD}, ${auction}, ${auction + 1000}, 301, '육류', '2026-08-20T00:00:00Z', ${openedAt}, 90.000, 10000000.00, 9900000.00,
-         'KRW', 8910000.00, 89.1000, null, 'observed')`;
+         'KRW', 8910000.00, 89.1000, null, 'observed', ${SIDO})`;
   }
   await owner.unsafe(scoreRows(SCORE_BUILD, PAST_SPLIT_MODEL_CELL));
   await owner.unsafe("set session_replication_role = origin");
