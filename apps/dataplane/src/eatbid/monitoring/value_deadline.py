@@ -3,8 +3,8 @@
 `value_coverage`는 업체별 공고 수를 서로 견주어 빠진 값을 찾으므로, 어느 업체에도 값이 없는 새 공고는 보지 못한다. 이 기대는 공고에서
 시작해 직전 정규 회차가 다뤘어야 하는데 활성 값 build에 값이 없는 공고를 센다.
 
-값이 없는 것이 정상인 경우는 세지 않는다: 값을 받는 업체가 모두 학습 기억이 모자란 때, 활성 모형의 달이 아닌 달에 개찰하는 공고, 직전 정규
-회차 뒤에 올라온 공고. 업체에서 시작하는 일도 세지 않는다. build가 빠뜨린 업체와 활성 값 build가 없는 일은 `value-coverage`가 알리고, 막 등록한
+값이 없는 것이 정상인 경우는 세지 않는다: 값을 받는 업체가 모두 학습 기억이 모자란 때, 직전 정규 회차 뒤에 올라온 공고. 개찰 달은 묻지 않는다.
+값 작업이 다음 달에 개찰하는 공고도 활성 모형으로 계산하기 때문이다(ADR 0148 결정 2). 업체에서 시작하는 일도 세지 않는다. build가 빠뜨린 업체와 활성 값 build가 없는 일은 `value-coverage`가 알리고, 막 등록한
 업체는 5분 회차가 못 다뤄도 다음 정규 회차가 받는다.
 
 공고가 여럿이어도 위반은 한 건이다. 값 작업이 멈추면 공고마다가 아니라 한 번 알려야 한다.
@@ -42,6 +42,7 @@ DEADLINE_WITHIN = "12 hours"
 # - 고른 공고의 최신 개정본이 값을 만들 공고인지는 값 계산과 같은 조건(`target_notice_predicate`)으로 묻는다.
 # - 회차가 그 공고를 볼 수 있었는지는 발행이 끝난 시각으로 정한다. `activated_at`은 반영을 시작할 때 정한 시각이라 마지막 묶음을 커밋한
 #   `projection_progressed_at`과 견줘 늦은 쪽을 쓴다(ADR 0140). 재처리(replay)처럼 오래 걸린 발행도 이 식 하나로 맞는다.
+# - 회차가 계산할 수 있었는지는 그 회차 전에 물린 모형이 하나라도 있는지로 본다. 지금 활성 모형이 회차 뒤에 물렸어도 회차는 앞 모형으로 계산했어야 한다.
 # - 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
 _SQL = f"""
     with base as (
@@ -58,12 +59,6 @@ _SQL = f"""
          ) slots
          where slots.slot_at <= base.at_time - %(slot_grace)s::interval
     ),
-    model as (
-        select m.award_month_kst, b.activated_at
-          from mart.build b
-          join mart.learned_pick_model m using (build_id)
-         where b.mart_name = 'learned_pick_model' and b.status = 'active'
-    ),
     value_build as (
         select b.build_id
           from mart.build b
@@ -73,7 +68,6 @@ _SQL = f"""
         select latest.auction_attempt_id, latest.deadline_at
           from base
          cross join slot
-          join model on model.activated_at < slot.slot_at
           join mart.build shown
             on shown.mart_name = 'open_auction_snapshot' and shown.status = 'active'
           join mart.open_auction_snapshot listed
@@ -89,7 +83,12 @@ _SQL = f"""
          ) latest
          where latest.deadline_at > base.at_time
            and {target_notice_predicate("latest")}
-           and date_trunc('month', latest.opened_at at time zone 'Asia/Seoul')::date = model.award_month_kst
+           and exists (
+                 select 1 from mart.build model
+                  where model.mart_name = 'learned_pick_model'
+                    and model.status in ('active', 'superseded')
+                    and model.activated_at < slot.slot_at
+               )
            and exists (
                  select 1
                    from ingest.publication_record member

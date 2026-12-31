@@ -7,7 +7,10 @@ import type { LearnedFirmCellRecord, LearnedPickDecision } from "../../applicati
 import type { LearnedPickModelRecord } from "../../application/learned-pick-reader";
 import { LEARNED_PICK_CONFIRMATION, learnedPickVersion } from "../../domain/learned-pick-table";
 
-/** 응답에 싣는 모형 수의 상한이다. 30일 창의 공고는 개찰 달이 많아야 둘이라 셋이면 넉넉하다. */
+/**
+ * 응답에 싣는 모형 수의 상한이다. 모형이 바뀌어도 앞서 만든 값은 마감까지 남으므로(ADR 0148 결정 2) 마감 전 공고의 값은 이번 달과 앞 달 모형에서 나온다.
+ * 같은 달을 다시 학습해 셋을 넘으면 오래된 것부터 뺀다.
+ */
 const MAX_MODELS = 3;
 
 export function learnedPositionWire(position: Extract<LearnedFirmCellRecord, { state: "learned" }>["position"]) {
@@ -39,7 +42,7 @@ function modelWire(model: LearnedPickModelRecord) {
 }
 
 /**
- * 머리에는 이 응답의 줄이 실제로 쓴 모형만 싣는다. 판(모형)은 개찰 달마다 다르므로, 줄에 보인 판을 머리에서 찾을 수 있어야 근거가
+ * 머리에는 이 응답의 줄이 실제로 쓴 모형만 싣는다. 판(모형)은 줄마다 다를 수 있으므로, 줄에 보인 판을 머리에서 찾을 수 있어야 근거가
  * 값과 이어진다(ADR 0076 결정 8).
  */
 export function learnedPickHeadWire(
@@ -59,7 +62,7 @@ export function learnedPickHeadWire(
     valueBuild: valueBuild === null ? null : { computedAt: instantText(valueBuild.computedAt) },
     models: [...models.values()]
       .sort((left, right) => left.openedMonth.localeCompare(right.openedMonth))
-      .slice(0, MAX_MODELS)
+      .slice(-MAX_MODELS)
       .map(modelWire),
     confirmation: {
       fromMonth: LEARNED_PICK_CONFIRMATION.fromMonth,

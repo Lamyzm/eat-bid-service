@@ -69,6 +69,8 @@ export interface CompletionFields {
   readonly errorCode?: string;
   /** 요청이 보낸 SQL 문장 수(ADR 0125 결정 4). 요청 문맥 밖에서 끝난 요청은 모른다. */
   readonly sqlStatements?: number;
+  /** 화면 속도를 재는 점검 계정의 요청이다. event 이름을 달리해 고객 요청만 세는 집계에 들지 않게 한다(ADR 0151). */
+  readonly probe?: true;
 }
 
 export interface DefectFields {
@@ -208,7 +210,7 @@ export class RedactingJsonLogger implements LoggerService {
   }
 
   completion(fields: CompletionFields): void {
-    this.emit("info", "request_completed", {
+    this.emit("info", fields.probe ? "probe_request_completed" : "request_completed", {
       requestId: fields.requestId,
       method: fields.method,
       route: fields.route,
@@ -290,6 +292,14 @@ export class RedactingJsonLogger implements LoggerService {
   /** 로그인하러 갔다가 로그인하지 못하고 돌아온 사실이다. 누구였는지와 provider가 준 원문은 싣지 않는다(#1450). */
   signInFailure(reason: SignInFailureReason): void {
     this.emit(reason === "cancelled" ? "info" : "warn", "sign_in_failed", { reason });
+  }
+
+  /** 점검 세션을 달라는 요청의 결과다. 쿠키와 토큰은 싣지 않는다. 저장소에 닿지 못했으면 원인을 분류해 함께 남긴다. */
+  probeSession(fields: { readonly status: number; readonly error?: unknown }): void {
+    this.emit(fields.status === 204 ? "info" : "warn", "probe_session_requested", {
+      status: fields.status,
+      ...(fields.error === undefined ? {} : serializeSafeError(fields.error)),
+    });
   }
 
   shutdown(fields: { readonly forced: boolean; readonly inflight: number }): void {

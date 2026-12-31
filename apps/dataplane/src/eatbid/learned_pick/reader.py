@@ -9,7 +9,8 @@
 - 연구는 개찰 시각 구간(달·열흘·하루)마다 받아 합쳤으므로 개찰 시각이 구간을 넘어 바뀐 공고는 구간마다 최신을 따로 골랐다. 여기서는
   창 전체에서 한 번 고른다. 두 정의는 개찰 시각이 구간을 넘어 바뀐 드문 공고에서만 갈리고, 운영의 "최신 개정본" 뜻에는 이쪽이 맞다.
 - 대상 공고: 개정본 하나라도 마감이 기준 시각 뒤인 공고의 최신 개정본이 마감 전이고 기초금액이 있고 공고취소가 아니며 하한 90%인 것.
-  예정가격은 개찰 뒤에만 알므로 거르지 않는다. 개찰 시각이 빈 공고는 개찰 달을 모르므로 어느 달 모형에도 들지 않는다(연구도 개찰 달로 고른다).
+  예정가격은 개찰 뒤에만 알므로 거르지 않는다. 개찰 시각이 빈 공고는 빼지만(연구도 개찰 달을 아는 공고만 다룬다) 개찰 달은 묻지 않는다. 다음 달에
+  개찰하는 공고도 지금 활성 모형으로 계산한다(ADR 0148 결정 2).
 """
 
 from __future__ import annotations
@@ -284,17 +285,9 @@ def _read_past(cursor: Any, award_month_index: int, window_months: int) -> PastS
     return PastSnapshot(rounds=tuple(rounds), bids=bids)
 
 
-def _read_targets(
-    cursor: Any, as_of: datetime, award_month_index: int
-) -> tuple[AuctionInput, ...]:
+def _read_targets(cursor: Any, as_of: datetime) -> tuple[AuctionInput, ...]:
     cursor.execute(_TARGETS_SQL, {"as_of": as_of})
-    # 모형은 개찰 달 하나의 것이다. 다른 달에 개찰하는 공고는 그 달 모형이 생길 때 계산한다. 값이 없는 공고를 찾는 감시
-    # (`monitoring/value_deadline.py`)도 같은 달만 본다. 이 조건을 풀면 감시의 조건도 함께 푼다(ADR 0148 나눠 넣는 순서 3).
-    return tuple(
-        _revision_input(row)
-        for row in cursor.fetchall()
-        if int(row[4]) == award_month_index
-    )
+    return tuple(_revision_input(row) for row in cursor.fetchall())
 
 
 def _revision_input(row: Sequence[Any]) -> AuctionInput:
@@ -379,7 +372,7 @@ def read_value_inputs(
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute("set transaction isolation level repeatable read, read only")
         past = _read_past(cursor, award_month_index, window_months)
-        targets = _read_targets(cursor, as_of, award_month_index)
+        targets = _read_targets(cursor, as_of)
     if len({auction.attempt_id for auction in past.rounds}) != len(past.rounds):
         raise LearnedPickReadError("지난 공고 하나가 두 줄로 읽혔다")
     if any(auction.floor_rate_percent != FLOOR_RATE_PERCENT for auction in past.rounds):

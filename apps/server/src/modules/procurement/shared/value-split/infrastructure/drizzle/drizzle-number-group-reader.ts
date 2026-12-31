@@ -4,6 +4,7 @@
 import { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
 import { textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
@@ -73,6 +74,7 @@ export function currentNumberLinkQuery(businessNumber: SQL): SQL {
 
 /**
  * 등록 줄(`registration`)에서 묶음을 정하는 열이다. 이용권은 계정 이용권 판정(`holdsActivePass`)과 같은 반열림 `[시작, 끝)`이고 취소한 줄은 세지 않는다.
+ * 그 판정이 이용권 없이 통과시키는 점검 계정은 이 열을 읽는 조회가 뺀다(ADR 0151).
  * 번호표도 이 열로 묶음을 정한다. 둘이 다르면 운영자 화면이 말하는 묶음과 실제로 값을 나누는 묶음이 어긋난다.
  */
 export function registrationFactColumns(at: Temporal.Instant): SQL {
@@ -91,7 +93,7 @@ export function registrationFactColumns(at: Temporal.Instant): SQL {
 
 /**
  * 번호는 등록 표와 결정 표의 열과 같은 `char(10)`으로 견준다. 뺀 등록(`revoked_at`)도 읽는다 — 다시 등록하면 새 줄이 생기므로 처음 등록한 시각은
- * 뺀 줄에만 남아 있다.
+ * 뺀 줄에만 남아 있다. 점검 계정의 등록은 읽지 않는다. 고객이 아니라서 묶음에 들지 않고, 운영자가 번호를 묶을 후보도 아니다.
  */
 export function numberGroupFactsQuery(query: Parameters<NumberGroupReader["readFacts"]>[1]): SQL {
   return sql`
@@ -100,6 +102,7 @@ export function numberGroupFactsQuery(query: Parameters<NumberGroupReader["readF
            ${registrationFactColumns(query.at)}
       from unnest(${textArrayLiteral([...new Set(query.businessNumbers)])}::char(10)[]) as asked(business_number)
       left join lateral (${currentNumberLinkQuery(sql`asked.business_number`)}) decision on true
-      left join app.registered_business registration on registration.business_number = asked.business_number
+      left join app.registered_business registration
+        on registration.business_number = asked.business_number and ${notProbeWorkspace(sql`registration.workspace_id`)}
      order by registration.registered_at, registration.registered_business_id`;
 }

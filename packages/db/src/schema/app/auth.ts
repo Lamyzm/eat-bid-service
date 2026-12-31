@@ -43,6 +43,8 @@ export const authSession = appSchema.table(
     ipAddress: text("ipAddress"),
     userAgent: text("userAgent"),
     userId: text("userId").notNull().references(() => authUser.id, { onDelete: "cascade" }),
+    // 우리가 더한 열이다. 서버가 점검 계정에 내준 짧은 세션만 참이다(ADR 0151).
+    readOnly: boolean("readOnly").notNull().default(false),
   },
   (table) => [
     uniqueIndex("auth_session_token_uidx").on(table.token),

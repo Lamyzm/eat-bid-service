@@ -85,7 +85,7 @@ describe("번호표 PostgreSQL 경계", () => {
   test("K2의 네 상태와 바뀐 입력을 SQL이 가르고, 계산 시각은 줄을 옮긴 build가 아니라 계산한 build의 것이다", async () => {
     await withDatabase(async ({ api, owner }) => {
       const three = [GANA, NARAE, DAON];
-      const [normal, missing, changed, bare] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint];
+      const [normal, missing, changed, bare, kept] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint, bigint];
       await rewrite(owner, `
         -- 묶음은 계정이 등록한 번호 전부라, 세 곳만 남긴다.
         update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23;
@@ -125,6 +125,17 @@ describe("번호표 PostgreSQL 경계", () => {
       await rewrite(owner, `insert into mart.learned_pick_value_firm (build_id, supplier_party_id, outcome) values (903, ${NARAE.firm}, 'below-memory-minimum')`);
       expect((await read(api, list(three, [normal]))).amounts[0]![1]).toMatch(/^\d+\.00$/u);
       expect((await storedTickets(owner)).map((ticket) => [ticket.number, ticket.sequence])).toEqual([[GANA.number, 1], [DAON.number, 2], [NARAE.number, 3]]);
+
+      // 새 달이 되어 가나푸드의 기록도 모자라게 됐다. 앞서 만든 목록은 그대로 쓰고, 다시 계산할 수 없는 공고는 기다리지 않고 전국 규칙을 받는다.
+      await rewrite(owner, `update mart.learned_pick_value_firm set outcome = 'below-memory-minimum' where supplier_party_id = ${GANA.firm}`);
+      await read(api, list(three, [kept, changed]));
+      const first = await owner.unsafe(`
+        select auction_attempt_id::int as auction, method, reason, basis_supplier_party_id::int as basis
+          from app.value_split_assignment where auction_attempt_id in (${kept}, ${changed}) and assignment_sequence = 1 order by auction_attempt_id`);
+      expect(first).toEqual<object[]>([
+        { auction: Number(changed), method: "national-rule", reason: "own", basis: null },
+        { auction: Number(kept), method: "learned", reason: "own", basis: Number(GANA.firm) },
+      ]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

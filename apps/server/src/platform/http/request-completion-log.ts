@@ -21,6 +21,19 @@ export function completionLogClaimed(response: Response): boolean {
   return (response as ObservedResponse)[completionLogOwnerKey] === true;
 }
 
+const probeRequestKey = Symbol("eatbid.probeRequest");
+
+type ProbeRequest = Request & { [probeRequestKey]?: true };
+
+/** 점검 계정의 요청이라고 표시한다. 완료 로그를 고객 요청과 다른 이름으로 남겨, 고객이 겪은 속도를 셀 때 섞이지 않게 한다(ADR 0151). */
+export function markProbeRequest(request: Request): void {
+  (request as ProbeRequest)[probeRequestKey] = true;
+}
+
+export function isProbeRequest(request: Request): boolean {
+  return (request as ProbeRequest)[probeRequestKey] === true;
+}
+
 export function routeTemplate(request: Request): string {
   // raw URL에는 query나 민감 식별자가 섞일 수 있으므로 로그에는 매칭된 템플릿만 남긴다. wildcard route는
   // 어떤 operation도 가리키지 않으므로(Nest의 prefix 아래 catch-all이 그렇다) template 대신 "unmatched"로 둔다.
