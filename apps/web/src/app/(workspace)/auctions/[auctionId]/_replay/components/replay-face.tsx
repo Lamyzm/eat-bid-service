@@ -124,11 +124,9 @@ function Counted({
       data-slot='replay-counted'
       data-tile-tone={mine ? 'sky' : undefined}
       className={cn(
-        'flex min-w-0 items-center rounded-control px-1 text-tile-ink max-sm:flex-row max-sm:justify-center max-sm:gap-0.5 max-sm:px-0 max-sm:py-0.5',
+        'flex min-w-0 items-center rounded-control px-1 text-tile-ink max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between max-sm:gap-0.5 max-sm:px-2 max-sm:py-0.5',
         // 사업장 이름이 길다. 좁으면 이쪽만 줄이고 추천의 이름은 늘 다 보인다.
-        mine
-          ? 'flex-auto bg-tile-ground max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between max-sm:px-2'
-          : 'min-w-max flex-1 basis-10 bg-tile-track max-sm:basis-0'
+        mine ? 'flex-auto bg-tile-ground' : 'min-w-max flex-1 basis-10 bg-tile-track'
       )}
     >
       <b className='text-title max-sm:text-control leading-tight font-bold tabular-nums'>
