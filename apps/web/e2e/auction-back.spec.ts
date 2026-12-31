@@ -169,17 +169,8 @@ test.describe('홈에서 사업장을 고르고 연 공고', () => {
     await expect(page.getByRole('button', { name: /사업장 고르기/ })).toContainText('들꽃축산');
   });
 
-  test('넣지 않은 공고가 섞인 전국 소식에서도 고른 사업장으로 열린다', async ({ page }) => {
-    await openHome(page, { search: '?open=national&biz=302' });
-    const link = page.locator('[data-slot="feed-row"] a[href^="/auctions/"]').first();
-    await expect(link).toHaveAttribute('href', /\?biz=302$/);
-    await link.click();
-    await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
-    await expect(pickedCell(page)).toContainText('들꽃축산');
-  });
-
-  for (const tile of ['clock', 'missed'] as const)
-    test(`${tile} 칸을 펼친 표의 공고 링크는 모두 고른 사업장을 넘긴다`, async ({ page }) => {
+  for (const tile of ['clock', 'missed', 'national'] as const)
+    test(`${tile} 칸을 펼치면 나오는 공고 링크는 모두 고른 사업장을 넘긴다`, async ({ page }) => {
       await openHome(page, { search: `?open=${tile}&biz=302` });
       const links = page.locator('[data-expanded] a[href^="/auctions/"]');
       await expect(links.first()).toBeVisible();
