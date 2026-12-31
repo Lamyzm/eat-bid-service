@@ -24,7 +24,7 @@ import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { PAST_SPLIT_RULE_VERSION } from "../domain/past-value-split";
 import { pastGroupsOf, type PastGroup, type PastSplitTarget } from "./past-rounds";
 import type { PastSplit, PastSplits } from "./past-splits";
-import { cellValueOf } from "./received-cells";
+import { cellValueOf } from "./cell-value";
 import { ticketGroupsOf, withUngrouped } from "./ticket-group";
 import type { TicketStore } from "./ticket-store";
 
@@ -168,9 +168,9 @@ function ownValuesOf(record: ReplayValuesRecord, parties: readonly bigint[]): Re
   return found;
 }
 
-/** `split`이 null이면 견줄 공고 사실이 없다. 형제와 겹칠 수 있는 자기 K2를 내지 않고 계산 전으로 둔다. */
+/** `split`이 null이면 견줄 공고 사실이나 값 목록이 아직 없다. 형제와 겹칠 수 있는 자기 K2를 내지 않고 계산 전으로 둔다. */
 function splitValueOf(fact: PartyReplayFacts, alone: LedgerReplay, split: PastSplit): LedgerReplay {
-  const given = split?.values.get(fact.supplierPartyId);
+  const given = split?.get(fact.supplierPartyId);
   if (given === undefined) return REPLAY_NOT_COMPUTED;
   return {
     state: "value",

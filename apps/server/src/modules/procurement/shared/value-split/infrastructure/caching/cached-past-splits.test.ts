@@ -54,9 +54,9 @@ describe("지난 공고의 번호표 값 보관", () => {
   test("값 목록이 아직 없어 정하지 못한 답은 남기지 않아, 재생 작업이 끝나면 바로 보인다", async () => {
     const { cached, reader, auctions: [auction] } = harness();
     for (const party of PARTIES) reader.withoutList.add(party);
-    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)).toEqual({ values: new Map(), settled: false });
+    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)).toBeNull();
     reader.withoutList.clear();
-    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)!.values.size).toBe(3);
+    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)!.size).toBe(3);
   });
 
   test("공고 사실을 아직 찾지 못한 답은 남기지 않아 수집된 뒤에 바로 보인다", async () => {
@@ -64,7 +64,7 @@ describe("지난 공고의 번호표 값 보관", () => {
     const [late] = reader.auctions.splice(0, 1);
     expect((await cached.resolve(queryOf([targetOf(late!)]))).get(late!.id)).toBeNull();
     reader.auctions.push(late!);
-    expect((await cached.resolve(queryOf([targetOf(late!)]))).get(late!.id)!.values.size).toBe(3);
+    expect((await cached.resolve(queryOf([targetOf(late!)]))).get(late!.id)!.size).toBe(3);
   });
 
   test("실패한 계산은 남기지 않는다", async () => {
@@ -73,6 +73,6 @@ describe("지난 공고의 번호표 값 보관", () => {
     const cached = new CachedPastSplits({ resolve: (query) => failing ? Promise.reject(new Error("core down")) : working.resolve(query) }, fixedClock(NOW));
     await expect(cached.resolve(queryOf([targetOf(auction!)]))).rejects.toThrow("core down");
     failing = false;
-    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)!.values.size).toBe(3);
+    expect((await cached.resolve(queryOf([targetOf(auction!)]))).get(auction!.id)!.size).toBe(3);
   });
 });

@@ -54,7 +54,7 @@ export interface MyResultTallyRecord {
   readonly roundSummary: RoundSummaryBasis | null;
   /** 다시 계산한 값을 읽은 재생 성적 활성 build다. 물을 공고가 없었거나 성적 build가 없으면 null이다. */
   readonly replayBuild: ReplayValuesRecord["build"];
-  /** 사업장끼리 나눈 값이 들었으면 그 규칙의 판이다(ADR 0142). 없으면 null이다. */
+  /** 번호표로 값을 정했으면 그 규칙의 판이다(ADR 0148 결정 9). 스위치가 꺼져 있거나 값을 내는 공고가 없으면 null이다. */
   readonly splitRule: string | null;
   /** 값을 정한 묶음이다. 같은 응답에서 지난 값을 한 번 더 묻는 화면(홈)이 이어 쓴다. */
   readonly ticketGroups: AccountTicketGroups | null;

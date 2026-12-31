@@ -72,7 +72,7 @@ export interface OpenedPanelNotice {
   readonly runnerUp: PanelNoticeFirm | null;
   readonly eatbid: PanelNoticeReplayedEatbid;
   readonly replayBuildId: bigint | null;
-  /** 값이나 판정에 계정의 다른 사업장과 나눈 값을 썼으면 그 규칙의 판이다(ADR 0142 결정 11). */
+  /** 값이나 판정에 번호표로 정한 값을 썼으면 그 규칙의 판이다(ADR 0148 결정 9). */
   readonly splitRule: string | null;
 }
 

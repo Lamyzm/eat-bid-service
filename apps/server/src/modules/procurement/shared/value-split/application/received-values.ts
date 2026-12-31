@@ -8,8 +8,8 @@ import type { Money } from "@eatbid/domain";
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../../../account/application/registered-business-reader";
 import type { LedgerEatbid } from "../../../application/auction-ledger-row";
-import { latestByNumber } from "./past-rounds";
-import { cellValueOf } from "./received-cells";
+import { cellValueOf } from "./cell-value";
+import { latestByNumber } from "./given-tickets";
 import type { TicketStore } from "./ticket-store";
 
 /** 사업장 하나가 받은 값이다. `computed`는 업체마다 따로 계산한 값이다. */

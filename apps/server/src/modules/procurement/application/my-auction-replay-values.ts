@@ -99,7 +99,7 @@ export class GetMyAuctionReplayValues {
     });
     const { supplierPartyId } = read;
     const byAuction = new Map(read.facts.rounds.map((round) => [round.auctionAttemptId, round]));
-    // 업체로 이어진 사업장의 개찰 회차만 재생 성적에 묻는다. 나누기가 켜져 있으면 같은 계정의 다른 사업장 값도 함께 읽고, 다른 계정의 업체는 묻지 않는다.
+    // 업체로 이어진 사업장의 개찰 회차만 재생 성적에 묻는다. 번호표가 켜져 있으면 묶음의 다른 사업장 값도 함께 읽지만, 응답에는 물은 사업장의 값만 싣는다.
     const replayable = supplierPartyId === null
       ? []
       : read.facts.rounds.flatMap((round) => round.openedAt === null ? [] : [{ ...round, openedAt: round.openedAt, supplierPartyId }]);

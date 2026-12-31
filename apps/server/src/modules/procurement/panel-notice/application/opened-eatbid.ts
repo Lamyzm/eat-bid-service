@@ -34,7 +34,7 @@ export interface OpenedEatbidPorts {
   readonly businesses: RegisteredBusinessReader;
   readonly replay: Pick<GetMyAuctionReplayValues, "execute">;
   readonly given: GivenValueReader;
-  /** 한 계정의 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`, ADR 0142). */
+  /** 묶음의 사업장끼리 다른 값을 받는가다(`EATBID_VALUE_SPLIT`, ADR 0148). */
   readonly splitsValues: boolean;
 }
 
@@ -84,7 +84,7 @@ export function openedEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Ef
 
 /**
  * 함께 넣은 형제가 있으면 형제가 받은 값으로 견준다. 열지 않고 넣어 배정받지 않은 사업장이 하나라도 있으면 낙찰을 가리지 않는다 — 그 사업장의 값은 재생
- * 성적이 나온 뒤 배정 규칙으로 다시 정해져(ADR 0142 결정 11) 지금의 판정이 뒤집힐 수 있다. 형제의 값을 읽지 못했을 때도 같다. 하한미달은 형제와 상관없어
+ * 성적이 나온 뒤 번호표 규칙으로 정해져(ADR 0148 결정 9) 지금의 판정이 뒤집힐 수 있다. 형제의 값을 읽지 못했을 때도 같다. 하한미달은 형제와 상관없어
  * 그대로 말한다.
  */
 async function givenEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Promise<GivenEatbidRecord> {

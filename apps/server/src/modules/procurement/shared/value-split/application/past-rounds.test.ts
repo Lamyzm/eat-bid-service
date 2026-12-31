@@ -62,10 +62,10 @@ describe("공고 사실을 더 읽을지 정하기", () => {
 
   test("한 곳만 값이 있고 그 값이 K2 그대로면 재생 성적의 값과 낙찰을 쓴다", () => {
     const own = { cell: PAST_OWN_CELL, won: true, modelId: "k2" as const };
-    expect(valuesWithoutNotice(roundOf(targetOf(72n)))).toEqual({ values: new Map([[72n, { ...own, ticketed: false }]]), settled: true });
+    expect(valuesWithoutNotice(roundOf(targetOf(72n)))).toEqual(new Map([[72n, { ...own, ticketed: false }]]));
     expect(valuesWithoutNotice(roundOf(targetOf(72n), pastTicketOf(AUCTION, 72n, PAST_OWN_CELL, 1))))
-      .toEqual({ values: new Map([[72n, { ...own, ticketed: true }]]), settled: true });
-    expect(valuesWithoutNotice(roundOf(targetOf()))).toEqual({ values: new Map(), settled: true });
+      .toEqual(new Map([[72n, { ...own, ticketed: true }]]));
+    expect(valuesWithoutNotice(roundOf(targetOf()))).toEqual(new Map());
   });
 
   test("값이 둘 이상이거나 받은 칸이 K2와 다르거나 빠진 사업장의 칸이 있으면 답을 모른다", () => {

@@ -44,7 +44,8 @@ export async function serve<A>(database: DisposableDatabase, split: "on" | "off"
     clock: fixedClock(NOW),
     logWriter: (line) => { if (line.includes('"level":"error"')) console.error(line.slice(0, 500)); },
     sessionAuthenticator: signedInSessionAuthenticator,
-    testOnlyStatementObserver: () => { statements += 1; },
+    // 요청 밖에서 도는 미리 읽기의 문장은 세지 않는다. 요청 번호가 없다.
+    testOnlyStatementObserver: (requestId) => { if (requestId !== undefined) statements += 1; },
   });
   const server = await runtime.listen(0, "127.0.0.1");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

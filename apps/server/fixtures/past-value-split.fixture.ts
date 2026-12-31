@@ -71,7 +71,7 @@ async function seedAuction(owner: TestSql, input: {
   /** 공고가 올라온 시각이다. 차례를 정할 투찰은 이 달 앞 1년의 것을 센다. */
   readonly announcedAt: string;
   readonly openedAt: string;
-  readonly bids: readonly { readonly party: number; readonly ratio: number; readonly submittedAt: string | null }[];
+  readonly bids: readonly { readonly party: number; readonly ratio: number }[];
 }): Promise<void> {
   const { auction, announcedAt, openedAt } = input;
   const revision = auction + 1000;
@@ -87,7 +87,7 @@ async function seedAuction(owner: TestSql, input: {
     values (${revision}, 61, 'eligibility_area'), (${revision}, 71, 'item')`;
   await owner`insert into core.bid_submission ${owner(input.bids.map((bid, ordinal) => ({
     auction_revision_id: revision, auction_attempt_id: auction, opened_at: openedAt, roster_ordinal: ordinal,
-    source_supplier_account_id: bid.party, supplier_party_id: bid.party, submitted_at: bid.submittedAt,
+    source_supplier_account_id: bid.party, supplier_party_id: bid.party,
     amount: (bid.ratio * 9_000_000).toFixed(2), effective_amount: (bid.ratio * 9_000_000).toFixed(2), currency: "KRW",
     bid_rate: ((bid.ratio * 90) / 0.99).toFixed(3), source_status_code_value_id: 51, observation_id: revision,
   })))}`;
@@ -103,8 +103,8 @@ async function seedPastRounds(owner: TestSql): Promise<void> {
     await seedAuction(owner, {
       auction: index + 1, announcedAt: `${day}T00:00:00Z`, openedAt: `${day}T02:00:00Z`,
       bids: [
-        ...PAST_SPLIT_PARTIES.filter((party) => party !== 7003 || index % 5 === 0).map((party, order) => ({ party, ratio: 1.004 + order / 1000, submittedAt: `${day}T00:00:00Z` })),
-        { party: COMPETITORS[0], ratio: spread(index, 7), submittedAt: null }, { party: COMPETITORS[1], ratio: spread(index, 23), submittedAt: null },
+        ...PAST_SPLIT_PARTIES.filter((party) => party !== 7003 || index % 5 === 0).map((party, order) => ({ party, ratio: 1.004 + order / 1000 })),
+        { party: COMPETITORS[0], ratio: spread(index, 7) }, { party: COMPETITORS[1], ratio: spread(index, 23) },
       ],
     });
   }
@@ -115,7 +115,7 @@ export async function addSeptemberRound(owner: TestSql, auction: number): Promis
   await owner.unsafe("set session_replication_role = replica");
   await seedAuction(owner, {
     auction, announcedAt: "2026-09-01T00:00:00Z", openedAt: "2026-09-02T02:00:00Z",
-    bids: [...PAST_SPLIT_PARTIES.map((party) => ({ party, ratio: 1.004, submittedAt: "2026-09-01T00:00:00Z" })), { party: COMPETITORS[0], ratio: 0.9938, submittedAt: null }],
+    bids: [...PAST_SPLIT_PARTIES.map((party) => ({ party, ratio: 1.004 })), { party: COMPETITORS[0], ratio: 0.9938 }],
   });
   await owner.unsafe("set session_replication_role = origin");
 }
@@ -151,6 +151,15 @@ function scoreRows(buildId: number, cell: number, release = RELEASE): string {
      where model.id <> 'k2' or entered.k2 <> 'none';`;
 }
 
+/** 공고의 투찰 명단을 숨기거나 되돌린다. 예정가격은 나왔고 명단은 아직 수집하지 못한 때를 만든다. */
+export async function moveRoster(owner: TestSql, auction: number, direction: "away" | "back"): Promise<void> {
+  const [from, to] = direction === "away" ? [auction + 1000, auction + 9000] : [auction + 9000, auction + 1000];
+  await owner.unsafe(`
+    set session_replication_role = replica;
+    update core.bid_submission set auction_revision_id = ${to} where auction_revision_id = ${from};
+    set session_replication_role = origin`);
+}
+
 /** 재생 작업이 빠져 있던 값 목록을 채운다. */
 export async function fillMissingLists(owner: TestSql): Promise<void> {
   await owner.unsafe(`
@@ -178,8 +187,8 @@ async function seedPastValueSplit(owner: TestSql): Promise<void> {
     await seedAuction(owner, {
       auction, announcedAt: "2026-09-01T00:00:00Z", openedAt,
       bids: [
-        ...entered.map((party) => ({ party, ratio: 1.005, submittedAt: null })),
-        { party: COMPETITORS[0], ratio: 0.9985, submittedAt: null }, { party: COMPETITORS[1], ratio: 0.9870, submittedAt: null },
+        ...entered.map((party) => ({ party, ratio: 1.005 })),
+        { party: COMPETITORS[0], ratio: 0.9985 }, { party: COMPETITORS[1], ratio: 0.9870 },
       ],
     });
     await owner`insert into mart.org_round_summary

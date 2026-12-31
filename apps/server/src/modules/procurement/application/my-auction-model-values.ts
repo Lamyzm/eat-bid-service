@@ -121,8 +121,8 @@ export class GetMyAuctionModelValues {
     const asOf = this.clock.now();
     const modelIds = AUCTION_VALUE_MODELS.filter((model) => query.modelIds === null || query.modelIds.includes(model));
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query, modelIds.includes(NATIONAL_RULE_MODEL_ID)));
-    // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 나누기가 켜져 있으면 같은 계정의 다른 사업장 값도 함께 읽고, 다른 계정의 업체는 묻지 않는다. 달 성적은
-    // 하한 90% 회차가 없어도 읽는다 — 선정(상세가 처음 켜는 방식)의 재료다.
+    // 업체로 이어진 사업장의 업체만 재생 성적에 묻는다. 번호표가 켜져 있으면 묶음의 다른 사업장 값도 함께 읽지만, 응답에는 이 계정의 사업장 값만 싣는다.
+    // 달 성적은 하한 90% 회차가 없어도 읽는다 — 선정(상세가 처음 켜는 방식)의 재료다.
     const parties = partiesOf(read.businesses);
     const { build, values: recommended, unsplit: replay, splitRule } = await this.replay.read({
       workspaceId,

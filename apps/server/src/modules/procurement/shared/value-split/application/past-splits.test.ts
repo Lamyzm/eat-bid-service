@@ -28,11 +28,8 @@ describe("지난 공고들의 값 계산", () => {
     const { resolve, reader, store, auctions } = harness();
     const splits = await resolve();
     expect(splits.size).toBe(auctions.length);
-    for (const split of splits.values()) {
-      expect(new Set([...split!.values.values()].map((value) => value.cell)).size).toBe(3);
-      expect(split!.values.get(72n)!.cell).toBe(PAST_OWN_CELL);
-      expect([...split!.values.values()].filter((value) => value.won).length).toBeLessThanOrEqual(1);
-    }
+    // 목록과 차례 재료가 저마다의 공고에 이어졌다.
+    for (const split of splits.values()) expect([split!.size, split!.get(72n)!.cell]).toEqual([3, PAST_OWN_CELL]);
     expect(reader.calls).toEqual({ notices: 1, lists: 1 });
     expect(store.pastCalls.tickets).toBe(1);
     expect(store.calls).toMatchObject({ notices: 1, bidMonths: 1 });
@@ -42,7 +39,7 @@ describe("지난 공고들의 값 계산", () => {
     const { resolve, reader, store, auctions } = harness(pastAuctionsFrom("2026-06", 1, 1, PARTIES));
     store.tickets.push(...PARTIES.map((party, index) => pastTicketOf(auctions[0]!.id, party, 9961 + index * 15, index + 1)));
     const split = (await resolve()).get(auctions[0]!.id)!;
-    expect([...split.values.values()].map((value) => value.cell)).toEqual([9961, 9976, 9991]);
+    expect([...split.values()].map((value) => value.cell)).toEqual([9961, 9976, 9991]);
     expect(reader.calls).toEqual({ notices: 1, lists: 0 });
     expect(store.calls).toMatchObject({ notices: 0, bidMonths: 0 });
   });
@@ -50,25 +47,25 @@ describe("지난 공고들의 값 계산", () => {
   test("값이 한 곳뿐인 공고만 물으면 번호만 읽는다", async () => {
     const { resolve, reader, auctions } = harness(pastAuctionsFrom("2026-06", 1, 5, [72n]));
     const splits = await resolve();
-    expect([...splits.values()].map((split) => split!.values.get(72n)!.won)).toEqual(auctions.map(() => true));
+    expect([...splits.values()].map((split) => split!.get(72n)!.won)).toEqual(auctions.map(() => true));
     expect(reader.calls).toEqual({ notices: 0, lists: 0 });
   });
 
-  test("목록이 아직 없는 업체가 섞여 있어도 한 곳만 넣은 공고는 값을 내고, 겹치는 공고만 정하지 못했다고 알린다", async () => {
+  test("목록이 아직 없는 업체가 섞여 있어도 한 곳만 넣은 공고는 값을 내고, 겹치는 공고만 답이 없다", async () => {
     const together = pastAuctionsFrom("2026-06", 1, 2, PARTIES);
     const alone: PastAuction = { ...together[0]!, id: 5_000n, entered: [72n] };
     const { resolve, reader } = harness([...together, alone]);
     reader.withoutList.add(72n);
     const splits = await resolve();
-    for (const { id } of together) expect(splits.get(id)).toEqual({ values: new Map(), settled: false });
-    expect(splits.get(alone.id)).toMatchObject({ settled: true, values: { size: 1 } });
+    for (const { id } of together) expect(splits.get(id)).toBeNull();
+    expect(splits.get(alone.id)?.size).toBe(1);
   });
 
   test("읽은 재생 성적이 없으면 목록을 묻지 않는다", async () => {
     const { resolve, reader } = harness();
     const splits = await resolve({ scoreBuildId: null });
     expect(reader.calls.lists).toBe(0);
-    expect([...splits.values()].every((split) => split!.settled === false)).toBe(true);
+    expect([...splits.values()].every((split) => split === null)).toBe(true);
   });
 
   test("공고 사실을 찾지 못한 공고는 값을 지어내지 않는다", async () => {

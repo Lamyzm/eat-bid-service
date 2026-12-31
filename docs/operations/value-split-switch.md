@@ -36,19 +36,38 @@ review_trigger: value-split-switch-or-assignment-table-change
       where value.ticket_multiples is null;
       ```
 
-- [ ] 활성 재생 성적의 K2 줄에도 모두 목록이 있다. 아래 수가 0이어야 한다. 목록을 만드는 재생 작업을 배포하면 5분 예약이 업체를 하나씩 다시 계산해 채운다.
+- [ ] 활성 재생 성적의 K2 줄에도 모두 목록이 있다. `without_list`는 0이고 `k2_rounds`는 0보다 커야 한다. `k2_rounds`가 0이면 목록이 다 찬 것이 아니라 활성 재생 성적에 K2가 없는 것이다. 목록을 만드는
+      재생 작업을 배포하면 5분 예약이 업체를 하나씩 다시 계산해 채운다. `suppliers_without_list`가 몇 회차 동안 줄지 않으면 재생 작업의 실패를 먼저 찾는다.
 
       ```sql
-      select count(*) as without_list, count(distinct round.supplier_party_id) as suppliers
+      select count(*) as k2_rounds,
+             count(*) filter (where round.ticket_multiples is null) as without_list,
+             count(distinct round.supplier_party_id) filter (where round.ticket_multiples is null) as suppliers_without_list
       from mart.value_model_score_round round
       join mart.build build on build.build_id = round.build_id and build.mart_name = 'value_model_score' and build.status = 'active'
-      where round.model_id = 'k2' and round.ticket_multiples is null;
+      where round.model_id = 'k2';
       ```
+
+      목록이 빠진 채로 켜면 사업장 둘 이상이 함께 넣은 지난 공고 가운데 그 목록이 필요한 공고는 함께 넣은 사업장 모두 `계산 전`이고, 홈과 결과의 낙찰 수에서 빠진다. 한 곳만 넣은 공고와 모두 번호를 받은 공고는 값이
+      나온다. 목록이 채워지면 서버를 다시 띄우지 않아도 값이 보인다.
 
 - [ ] 값을 고정하는 때를 옮길지 정했다(#1540). 켠 뒤에 옮기면 그 전에 정한 공고와 뒤에 정한 공고의 규칙이 다르다.
 - [ ] 여러 계정에 등록된 번호의 묶음을 운영자 화면에서 봤다. 켠 뒤에 옮기면 그 뒤에 처음 정하는 공고부터 바뀐다.
 - [ ] 사업장이 많은 계정으로 넣을 공고 한 쪽을 처음 읽을 때와 다시 읽을 때의 시간을 운영 자료로 쟀다. 처음 읽을 때는 번호를 정할 재료를 읽고 묶음 전원의 번호를 저장하므로 더 걸린다.
       합성 자료로는 `apps/server/fixtures/load/measure-ticket-values.ts`가 잰다.
+- [ ] 같은 계정으로 홈과 결과 화면의 시간도 쟀다. 서버가 뜬 뒤 미리 읽기가 끝나지 않은 계정의 첫 요청은 지난 1년의 값을 모두 정하느라 늦다. 합성 자료로는
+      `apps/server/fixtures/load/measure-past-tickets.ts`가 재고, 결과는 아래와 같다(2026-12-31, 개발 PC, 중앙값). 합성 자료는 공고마다 지역과 품목이 무작위라 투찰 횟수를 세는 몫이 커서, 운영의 첫 요청은 다를 수 있다.
+
+      | 계정 | 화면 | 꺼짐 | 켜짐, 다시 읽을 때 | 켜짐, 미리 읽지 못한 첫 요청 |
+      | --- | --- | --- | --- | --- |
+      | 사업장 4곳, 공고 5,763건 | 홈 | 0.80초 | 0.86초 | 1.56초 |
+      | 사업장 4곳, 공고 5,763건 | 결과 | 0.78초 | 0.75초 | 1.49초 |
+      | 사업장 10곳, 공고 7,024건 | 홈 | 1.50초 | 1.81초 | 5.10초 |
+      | 사업장 10곳, 공고 7,024건 | 결과 | 1.38초 | 2.03초 | 6.79초 |
+
+      홈 요청 하나의 SQL은 끈 서버가 18개, 켠 서버가 22개다. 새로 개찰한 공고처럼 보관한 답이 없는 공고가 있으면 28~31개로 늘어 operation 성능 기준의 상한 25개를 넘는다. PR의 예산 검사는 합성 DB에 재생 성적이 없어
+      이 경우를 재지 않으므로, 켠 뒤에 로그 `request_completed`의 `sqlStatements`로 본다.
+
 - [ ] 확장의 지난 버전 사용자가 얼마나 남았는지 봤다. 지난 버전이 묻는 요청에도 번호표의 값이 나간다. 다만 켜기 전에 K2가 아닌 방식의 값을 본 공고는 지난 버전이 읽는 칸에 값이 없다.
 
 ## 2. 켜기
@@ -84,8 +103,8 @@ review_trigger: value-split-switch-or-assignment-table-change
    ) duplicated;
    ```
 
-5. 결과 화면에서 사업장 둘 이상이 함께 넣은 지난 공고를 본다. `eatbid 추천`의 금액이 사업장마다 다르고 낙찰은 많아야 한 곳이다. 켠 뒤에는 사업장이 둘 이상인 계정의 `eatbid 추천`
-   낙찰 수가 줄어들 수 있다. 한 공고를 여러 번 세던 것이 한 번이 되기 때문이다.
+5. 결과 화면에서 사업장 둘 이상이 함께 넣은 지난 공고를 본다. `eatbid 추천`의 금액이 사업장마다 다르고 낙찰은 많아야 한 곳이다. 홈, 공고 상세, 개찰일 화면에서도 같은 값과 같은 낙찰이다. 켠 뒤에는 `eatbid 추천`의
+   낙찰 수가 달라진다. 한 공고를 여러 번 세던 것이 한 번이 되고, 선정이 K2가 아니던 달은 K2의 값으로 바뀌며, K2가 없는 달은 `계산 전`이라 세지 않는다.
 6. server를 새로 띄운 뒤 로그에 `past_split_warm_failed`가 없는지 본다. 있으면 일부 계정이나 모든 계정이 지난 공고를
    미리 읽지 못해 첫 화면이 늦다. 로그에 계정 번호는 남지 않는다. 값은 그대로 나온다.
 7. server의 5xx와 넣을 공고, 공고 상세의 응답 시간이 켜기 전과 비슷한지 본다. 로그에 `split` 재료의 읽기 실패가 있으면 번호를 읽거나 저장하지 못한 것이다. 그 공고는 다른 값을 대신 보이지 않고

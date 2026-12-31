@@ -17,7 +17,7 @@ export interface PastSplitQuery {
   readonly targets: readonly PastSplitTarget[];
 }
 
-/** 공고 하나의 답이다. 견줄 공고 사실이 core에 없으면 null이다. */
+/** 공고 하나의 답이다. 견줄 공고 사실이나 값 목록이 아직 없어 정하지 못하면 null이다. */
 export type PastSplit = PastRoundValues | null;
 
 export interface PastSplits {
@@ -26,7 +26,7 @@ export interface PastSplits {
 }
 
 export interface PastNoticeReader {
-  /** 물은 공고 가운데 예정가격이 정해진 하한 90% 공고의 투찰이다. `supplierPartyIds`의 투찰에는 누구의 것인지 적는다. */
+  /** 물은 공고 가운데 예정가격과 투찰 명단이 있는 하한 90% 공고의 투찰이다. `supplierPartyIds`의 투찰에는 누구의 것인지 적는다. */
   notices(snapshot: TransactionHandle, query: {
     readonly supplierPartyIds: readonly bigint[];
     readonly auctionAttemptIds: readonly bigint[];

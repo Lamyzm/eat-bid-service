@@ -422,8 +422,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   그 줄을 실제로 계산한 build의 시각은 `basis_observed_through`, 규칙의 버전은 `rule_version`에 남는다. 첫 칸이 아닌 값은 `method_version`에도 규칙 버전이 붙는다.
 - `expected_win_ratio`, `first_expected_win_ratio`, `first_multiple_ten_thousandths`, `expected_round_count`는 `split-1`이 적던 기대 낙찰이고 `split-2` 줄에서는 비어 있다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.
-- 지난 공고의 `eatbid 추천`은 이 기록이 있으면 기록한 배수로 낸다. 기록이 없으면 `mart.value_model_score_round`의 모델 값과 `core.bid_submission`의 투찰 시각으로 물을 때 나눈다.
-  그 답은 저장하지 않고 서버 process 안에만 24시간 둔다(ADR 0142 결정 11·12).
+- 지난 공고의 `eatbid 추천`은 번호가 있으면 그 배수로 낸다. 번호가 없으면 `mart.value_model_score_round`의 K2와 목록 `ticket_multiples`로, 그 공고에 실제로 넣은 사업장끼리 물을 때 나눈다(ADR 0148
+  결정 9). `split-1` 줄은 읽지 않는다. 그 답은 저장하지 않고 서버 process 안에만 24시간 둔다.
 - 운영자의 `값 배정` 화면(`/admin/value-orders`)이 저장된 순서를 그대로 읽는다. 결과는 배정한 값이 아니라 개찰 명단에 적힌 그 사업장의 투찰로
   정한다. 순서와 차이는 고객 응답에 싣지 않는다.
 
@@ -1043,7 +1043,7 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
 | `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
-| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 아직 읽는 곳이 없다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
+| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 번호표 스위치를 켠 서버가 번호를 줄 때 읽는다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
 | `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
 값 표는 계산 대상 업체(이용권 계정의 학습 업체)와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
@@ -1066,7 +1066,7 @@ build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 �
 |---|---|---|---|
 | `mart.value_model_score` | `(build_id, supplier_party_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`·`v6`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄, 이번 달 선정(#1003) |
 | `mart.value_model_score_target` | `(build_id, supplier_party_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 업체 계산 상태, 걸린 시간, 달 넘김 판정 |
-| `mart.value_model_score_round` | `(build_id, supplier_party_id, auction_attempt_id, model_id)` — 배수·재생 낙찰·표본 안 여부·재생 개정본, K2 줄의 값 목록 `ticket_multiples` | 성적 build 채움(달 성적과 같은 트랜잭션, 앞 build 줄 옮김) | 장부 `include=replay`의 다시 계산한 값(PDR-0034, ADR 0128). 목록은 아직 읽는 곳이 없다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 9) |
+| `mart.value_model_score_round` | `(build_id, supplier_party_id, auction_attempt_id, model_id)` — 배수·재생 낙찰·표본 안 여부·재생 개정본, K2 줄의 값 목록 `ticket_multiples` | 성적 build 채움(달 성적과 같은 트랜잭션, 앞 build 줄 옮김) | 장부 `include=replay`의 다시 계산한 값(PDR-0034, ADR 0128). 목록은 번호표 스위치를 켠 서버가 번호 없이 함께 넣은 지난 공고의 값을 나눌 때 읽는다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 9) |
 
 `value_model_score_round.ticket_multiples`는 `learned_pick_value.ticket_multiples`와 같은 규칙과 꼴이다. 재생 달보다 앞선 달의 기록과 그 기록으로 학습한 모형만으로 만들므로 그 공고나 그달의 투찰과 결과가 들어가지 않는다. B0·V6 줄과
 목록을 만들기 전 규칙(`calc_version`이 `vcr4` 이하)으로 계산한 K2 줄, 앞 버전으로 롤백한 동안 옮긴 K2 줄은 null이다. 활성 성적에 목록 없는 K2 줄이 있는 업체는 재생 작업이 다시 계산한다.

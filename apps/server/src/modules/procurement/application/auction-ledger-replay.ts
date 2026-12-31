@@ -124,14 +124,14 @@ export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): st
 export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-computed" };
 
 /**
- * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 계정의 사업장끼리 나눈 `AccountReplayValues`에서 받는다. 다시 계산한 값은
+ * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 번호표 규칙까지 거친 `AccountReplayValues`에서 받는다. 다시 계산한 값은
  * 이용권과 상관없이 지난 줄에 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다.
  * reader를 비운 채 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
  */
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 같은 계정의 형제 업체가 쓴다. */
+  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 묶음의 다른 업체가 쓴다. */
   withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
 ): Promise<{
   readonly build: ReplayValuesRecord["build"];

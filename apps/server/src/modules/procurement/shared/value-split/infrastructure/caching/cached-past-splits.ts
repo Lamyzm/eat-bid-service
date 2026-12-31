@@ -2,8 +2,8 @@
  * @module 책임: 지난 공고의 번호표 값을 공고마다 프로세스 안에서 재사용하는 port 장식자이며, 열쇠와 수명을 소유한다(ADR 0148 결정 9, ADR 0113 결정 3).
  *
  * 답을 정하는 재료 가운데 바뀌는 것은 열쇠에 넣는다: 기초금액, 묶음 구성, 업체마다의 K2. 이미 개찰한 공고의 번호는 더 저장하지 않으므로 열쇠에 없다.
- * 개찰 사실의 정정과, K2는 그대로인데 목록만 달라진 새 재생 성적은 수명이 지나야 보인다. 공고 사실이나 값 목록이 아직 없어 정하지 못한 답은 보관하지 않아,
- * 채워지는 대로 보인다. 답은 업체마다의 칸과 낙찰 여부뿐이고, 볼 수 있는 업체인지는 부르기 전에 use case가 판정한다.
+ * 개찰 사실의 정정과, K2는 그대로인데 목록만 달라진 새 재생 성적은 수명이 지나야 보인다. 예정가격, 투찰 명단, 값 목록이 아직 없어 정하지 못한 답은
+ * 보관하지 않아, 채워지는 대로 보인다. 답은 업체마다의 칸과 낙찰 여부뿐이고, 볼 수 있는 업체인지는 부르기 전에 use case가 판정한다.
  */
 import { createHash } from "node:crypto";
 
@@ -37,7 +37,7 @@ export class CachedPastSplits implements PastSplits {
       const split = computed!.then((splits) => splits.get(target.auctionAttemptId) ?? null);
       this.#known.set(key, split);
       // 실패한 계산을 남기면 수명 동안 같은 실패가 되풀이된다.
-      split.then((found) => { if (found === null || !found.settled) this.#known.delete(key); }, () => this.#known.delete(key));
+      split.then((found) => { if (found === null) this.#known.delete(key); }, () => this.#known.delete(key));
       return [target.auctionAttemptId, split] as const;
     });
     const known = found.flatMap((entry) => entry.split === undefined ? [] : [[entry.target.auctionAttemptId, entry.split] as const]);

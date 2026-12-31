@@ -6,7 +6,7 @@ import type { Money } from "@eatbid/domain";
 
 import type { PastFirm, PastGroupRound, PastOwnValue, PastRoundValues, PastTicket } from "../domain/past-value-split";
 import { byNumber } from "../domain/ticket-order";
-import { amountKey } from "./account-values";
+import { basisSupplierOf, latestByNumber, ticketsOfGroup } from "./given-tickets";
 import type { TicketGroups } from "./ticket-group";
 import type { StoredTicket } from "./ticket-store";
 
@@ -55,12 +55,8 @@ export function pastRoundOf(groups: readonly PastGroup[], target: PastSplitTarge
   return {
     target,
     groups: groups.map((group): PastGroupRound => {
-      const numbers = new Set(group.firms.flatMap((firm) => firm.businessNumbers));
-      const relevant = tickets.filter((ticket) => ticket.workspaceId === group.workspaceId || numbers.has(ticket.businessNumber));
+      const relevant = ticketsOfGroup(tickets, group.workspaceId, new Set(group.firms.flatMap((firm) => firm.businessNumbers)));
       const given = latestByNumber(relevant, target.baseAmount);
-      const first = relevant
-        .filter((ticket) => ticket.workspaceId === group.workspaceId && ticket.basisSupplierPartyId !== null)
-        .sort((left, right) => left.sequence - right.sequence)[0];
       return {
         firms: group.firms.map(({ supplierPartyId, businessNumbers }): PastFirm => ({
           supplierPartyId,
@@ -70,16 +66,10 @@ export function pastRoundOf(groups: readonly PastGroup[], target: PastSplitTarge
           cells: null,
         })),
         givenCells: [...given.values()].map((ticket) => ticket.cell),
-        basisSupplierPartyId: first?.basisSupplierPartyId ?? null,
+        basisSupplierPartyId: basisSupplierOf(relevant, group.workspaceId),
       };
     }),
   };
-}
-
-/** 이 기초금액에서 받은 번호, 없으면 기초금액이 정정되기 전 마지막 번호다. 배수는 그대로 이어진다(결정 6). */
-export function latestByNumber(tickets: readonly StoredTicket[], baseAmount: Money): ReadonlyMap<string, StoredTicket> {
-  const atBase = tickets.filter((ticket) => amountKey(ticket.baseAmount) === amountKey(baseAmount));
-  return new Map([...tickets, ...atBase].map((ticket) => [ticket.businessNumber, ticket]));
 }
 
 function ticketOf(ticket: StoredTicket | undefined): PastTicket | null {
@@ -94,12 +84,12 @@ export function valuesWithoutNotice({ groups }: PastRound): PastRoundValues | nu
   const [only, ...others] = groups.flatMap((group) => group.firms
     .filter((firm) => firm.ticket !== null || firm.own !== null)
     .map((firm) => ({ firm, givenCells: group.givenCells })));
-  if (only === undefined) return { values: new Map(), settled: true };
+  if (only === undefined) return new Map();
   const { firm: { supplierPartyId, own, ticket }, givenCells } = only;
   if (others.length > 0 || own === null) return null;
   // 번호가 없는데 이미 나간 칸이 있으면 묶음에서 빠진 사업장의 번호다. 그 칸을 비켜야 해서 자기 K2가 답이 아닐 수 있다.
   if (ticket === null ? givenCells.length > 0 : ticket.cell !== own.cell) return null;
-  return { values: new Map([[supplierPartyId, { ...own, modelId: ticket?.modelId ?? "k2", ticketed: ticket !== null }]]), settled: true };
+  return new Map([[supplierPartyId, { ...own, modelId: ticket?.modelId ?? "k2", ticketed: ticket !== null }]]);
 }
 
 /** 번호 없이 K2로 값을 정할 업체가 둘 이상이라 차례를 정해야 하는가. */

@@ -24,6 +24,7 @@ import type { DisposableDatabase, TestSql } from "../../fixtures/disposable-data
 import {
   addSeptemberRound,
   fillMissingLists,
+  moveRoster,
   PAST_SPLIT_BUSINESS_NUMBERS,
   PAST_SPLIT_NOW,
   pastSplitNotices,
@@ -216,7 +217,14 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
       const settled = {
         201: [own, next, third], 202: [next, own, third], 203: [null, own], 204: ["89.7300 false", "89.5590 true"], 205: [own, next, third], 208: [null, null, "90.4500 false"],
       };
+      await moveRoster(database.owner, 208, "away");
       await serve(database, "on", async (server) => {
+        // 투찰 명단이 아직 없는 208을 먼저 물어도 빈 답이 남지 않아, 명단이 들어오면 바로 값이 나온다.
+        const { values: [early] } = await read(server, myAuctionReplayValuesV1Operations.getMyAuctionReplayValues, {
+          path: undefined, query: { businessId: ids[2]!, auctionId: ["208"] },
+        });
+        expect(early?.replay).toMatchObject({ state: "none" });
+        await moveRoster(database.owner, 208, "back");
         // K2가 없는 206과 목록이 아직 없는 207은 계산 전이고, 다른 공고의 값은 그대로 나온다.
         expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, settled));
         const waiting = await septemberOf(server);

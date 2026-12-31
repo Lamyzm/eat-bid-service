@@ -55,6 +55,8 @@ async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Promise<rea
  *
  * 투찰은 `lateral`로 공고 하나씩 묶는다. 조인한 뒤 `group by`로 묶으면 물은 공고의 투찰 전부를 한 번에 정렬해, 많이 넣는 업체의 열다섯 달에서는 50만 줄이
  * 된다(읽기 계획 검사 2026-12-25).
+ *
+ * 투찰 명단이 아직 없는 공고는 내지 않는다. 내면 아무도 넣지 않은 공고로 읽혀, 명단이 들어온 뒤에도 값이 없는 답이 보관함에 남는다.
  */
 export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[1]): SQL {
   const parties = sql`${bigintArrayLiteral(query.supplierPartyIds)}::bigint[]`;
@@ -76,13 +78,14 @@ export function pastNoticesQuery(query: Parameters<PastNoticeReader["notices"]>[
            roster.entered_parties, roster.ratios, roster.owners
       from latest
       cross join lateral (
-        select array_agg(distinct bid.supplier_party_id::text) filter (where bid.supplier_party_id = any(${parties})) as entered_parties,
+        select count(*) as bid_count,
+               array_agg(distinct bid.supplier_party_id::text) filter (where bid.supplier_party_id = any(${parties})) as entered_parties,
                array_agg(${FLOOR_RELATIVE_BID} ${byRate}) ${comparable} as ratios,
                array_agg(case when bid.supplier_party_id = any(${parties}) then bid.supplier_party_id::text else '' end ${byRate}) ${comparable} as owners
           from core.bid_submission bid
          where bid.auction_revision_id = latest.auction_revision_id
       ) roster
-     where ${DRAWN_PLANNED_AMOUNT}`;
+     where roster.bid_count > 0 and ${DRAWN_PLANNED_AMOUNT}`;
 }
 
 /** 재생 성적의 K2 줄에서 값 목록만 읽는다. PK(build, 업체, 공고, 모델)로 닿는다. */
