@@ -37,7 +37,7 @@ product composition is wired to the live Argo CD Application or any schedule is 
 
 권한의 진실 원천은 `infra/product/db-provisioning.sql` 하나이며, `eatbid-db-provisioning` hook Job이
 매 sync마다 sync-wave 2에서 실행한다(0 postgres·Secret·ConfigMap → 1 migration → 2 provisioning →
-3 server·web). 서버 readiness 계약과 통합 테스트가 같은 파일을 읽으므로 psql로 손수 넣은 GRANT는
+3 server·web·Argo 템플릿과 예약). 서버 readiness 계약과 통합 테스트가 같은 파일을 읽으므로 psql로 손수 넣은 GRANT는
 다음 sync에 이 파일의 상태로 되돌아간다. 권한을 바꾸려면 이 파일을 바꿔라.
 
 역할 자체와 비밀번호 생성은 사람 단계다. 저장소 파일이 비밀번호를 알 수 없으므로 SQL은 역할이
