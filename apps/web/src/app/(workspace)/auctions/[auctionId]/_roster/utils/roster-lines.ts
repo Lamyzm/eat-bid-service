@@ -20,6 +20,8 @@ export interface RosterLine {
   readonly method: SelectableValueMethod | null;
   /** 업체 상세로 갈 번호다. */
   readonly party: string | null;
+  /** 내 사업장이면 그 번호다. 줄을 누르면 화면의 기준 사업장도 바뀐다. */
+  readonly businessId: string | null;
   readonly rate: Rate;
   readonly amount: string | null;
   /** 낙찰값과의 차이다. 낙찰 줄과 낙찰이 없는 명단은 null이다. */
@@ -53,6 +55,7 @@ export function rosterLines(
       name: row.name,
       method: null,
       party: row.party,
+      businessId: row.businessId,
       rate: row.rate,
       amount: row.amount,
       gap: row.won ? null : gap(row.rate)
@@ -68,6 +71,7 @@ export function rosterLines(
     name: reference.name,
     method: reference.method,
     party: null,
+    businessId: null,
     rate: reference.rate,
     amount: reference.amount,
     gap: gap(reference.rate)

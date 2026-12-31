@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 상세 시험의 계정 장면을 쿠키 꼬리에서 읽는다. `fixture-home-<사업장 수>-nopass`는 이용권이 없는 계정, `-unlinked`는 크롬 확장을 연결하지
- * 않은 계정, `-yet`는 개찰 전 공고에 첫 사업장이 아직 넣지 않았고 둘째 사업장의 값을 아직 계산하지 않은 계정이다. `-partial`은
+ * 않은 계정, `-yet`는 개찰 전 공고에 첫 두 사업장이 아직 넣지 않았고 둘째 사업장의 값을 아직 계산하지 않은 계정이다. `-partial`은
  * 개찰 전 공고에서 둘째 사업장만 eatbid 값을 받지 않는 계정이다. `-mixed`의 뜻은 `value-source.ts`가 정한다. 제품 코드는 import하지 않는다.
  */
 import { myReadinessV1Operations } from '@eatbid/contracts/api/v1/me';
@@ -24,7 +24,7 @@ export function isLinked(request: Request): boolean {
 
 /** 개찰 전 공고에 이 사업장이 이미 넣었나. */
 export function hasEntered(request: Request, index: number): boolean {
-  return isLinked(request) && !(index === 0 && hasTail(request, 'yet'));
+  return isLinked(request) && !(index < 2 && hasTail(request, 'yet'));
 }
 
 /** 개찰 전 공고에 이 사업장의 값이 있나. */

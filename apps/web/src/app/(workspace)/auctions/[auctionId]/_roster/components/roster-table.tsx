@@ -1,4 +1,4 @@
-/** @module 책임: 명단 표를 그린다. 줄을 누르면 돋보기가 그 값으로 가고, 돋보기를 끌면 표가 그 값의 줄로 따라온다. 돋보기 안에 든 줄은 바탕이 다르다. */
+/** @module 책임: 명단 표를 그린다. 줄을 누르면 돋보기가 그 값으로 가고(내 사업장이면 기준 사업장도 바뀐다), 돋보기를 끌면 표가 그 값의 줄로 따라온다. 돋보기 안에 든 줄은 바탕이 다르다. */
 'use client';
 
 import { memo, useLayoutEffect, useRef } from 'react';
@@ -51,14 +51,16 @@ const SEEN = 'bg-brand-weak group-hover/row:bg-brand-weak';
 
 export function RosterTable({
   lines,
+  standingId,
   look,
   follow,
   onPick
 }: {
   readonly lines: readonly RosterLine[];
+  readonly standingId: string | null;
   readonly look: LensWindow;
   readonly follow: boolean;
-  readonly onPick: (center: number) => void;
+  readonly onPick: (line: RosterLine) => void;
 }) {
   const body = useRef<HTMLTableSectionElement>(null);
   const { center, span } = look;
@@ -100,6 +102,7 @@ export function RosterTable({
           <Line
             key={line.key}
             line={line}
+            isStanding={line.businessId !== null && line.businessId === standingId}
             seen={Math.abs(line.rate.at - center) <= span / 2}
             onPick={onPick}
           />
@@ -110,14 +113,17 @@ export function RosterTable({
 }
 
 const Line = memo(function Line({
-  line: { key, kind, place, won, name, method, party, rate, amount, gap },
+  line,
+  isStanding,
   seen,
   onPick
 }: {
   readonly line: RosterLine;
+  readonly isStanding: boolean;
   readonly seen: boolean;
-  readonly onPick: (center: number) => void;
+  readonly onPick: (line: RosterLine) => void;
 }) {
+  const { key, kind, place, won, name, method, party, businessId, rate, amount, gap } = line;
   const cell = seen ? SEEN : undefined;
   return (
     <TableRow className={cn('relative', TIGHT)}>
@@ -133,7 +139,8 @@ const Line = memo(function Line({
             'h-auto max-w-full justify-start gap-2 rounded-focus p-0 text-label font-semibold hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand',
             INK[kind === 'won' ? 'other' : kind]
           )}
-          onClick={() => onPick(rate.at)}
+          aria-pressed={businessId === null ? undefined : isStanding}
+          onClick={() => onPick(line)}
         >
           <span className='grid w-2.5 shrink-0 place-items-center'>
             <span

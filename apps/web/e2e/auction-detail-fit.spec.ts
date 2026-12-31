@@ -10,6 +10,7 @@ import {
   NOTICE,
   openNotice,
   opened,
+  pressTile,
   tile,
   toggle,
   toTop
@@ -36,7 +37,7 @@ test('펼친 칸 다섯에서 누를 수 있는 것은 모두 손 모양 커서�
   await openNotice(page, NOTICE.opened);
   let popups = 0;
   for (const id of DETAIL_TILES) {
-    await toggle(page, id).click();
+    await pressTile(page, id);
     await opened(page, id);
     expect(await plainCursors(page, id), id).toEqual([]);
     // 고르는 판은 칸 밖에 뜨고 열어야 문서에 생긴다.
@@ -119,7 +120,7 @@ test('개찰 뒤 공고는 창 열한 가지에서 접힌 판과 펼친 칸 다�
     await settled(page);
     await expectWindowFit(page, `${where} · 접힘`);
     for (const id of DETAIL_TILES) {
-      await toggle(page, id).click();
+      await pressTile(page, id);
       await opened(page, id);
       await toTop(page);
       await expectWindowFit(page, `${where} · ${id}`);
@@ -140,7 +141,7 @@ test('추천과 방식 셋이 모두 따로 서는 계정도 창 열한 가지�
     await settled(page);
     await expectWindowFit(page, `${where} · 접힘`);
     for (const id of ['roster', 'past', 'rec'] as const) {
-      await toggle(page, id).click();
+      await pressTile(page, id);
       await opened(page, id);
       await toTop(page);
       await expectWindowFit(page, `${where} · ${id}`);
@@ -153,7 +154,6 @@ test('추천과 방식 셋이 모두 따로 서는 계정도 창 열한 가지�
 for (const [name, notice] of [
   ['개찰 전', NOTICE.upcoming],
   ['명단 나오기 전', NOTICE.waiting],
-  ['유찰', NOTICE.failed],
   ['업체 1곳', NOTICE.oneBidder]
 ] as const)
   test(`${name} 공고는 창 열한 가지에서 접힌 판과 펼친 첫 칸이 창에 맞는다`, async ({ page }) => {
@@ -164,7 +164,7 @@ for (const [name, notice] of [
       await page.setViewportSize(size);
       await settled(page);
       await expectWindowFit(page, `${where} · 접힘`);
-      await toggle(page, 'roster').click();
+      await pressTile(page, 'roster');
       await opened(page, 'roster');
       await toTop(page);
       await expectWindowFit(page, `${where} · 첫 칸`);
@@ -172,6 +172,19 @@ for (const [name, notice] of [
       await settled(page);
     }
   });
+
+test('유찰 공고는 펼칠 것이 없어 단추를 두지 않고, 창 열한 가지에서 접힌 판이 창에 맞는다', async ({
+  page
+}) => {
+  test.setTimeout(120_000);
+  await openNotice(page, NOTICE.failed);
+  await expect(toggle(page, 'roster')).toHaveCount(0);
+  for (const size of WINDOW_SIZES) {
+    await page.setViewportSize(size);
+    await settled(page);
+    await expectWindowFit(page, `${size.width}×${size.height} · 유찰`);
+  }
+});
 
 test('일부만 읽지 못한 공고도 창 열한 가지에 맞는다', async ({ page }) => {
   await openNotice(page, NOTICE.readFailure);

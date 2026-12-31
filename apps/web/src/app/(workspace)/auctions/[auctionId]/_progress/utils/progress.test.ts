@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
-import { durationParts, presentFailed, presentProgress } from './progress';
+import { durationParts, leadLines, presentFailed, presentProgress } from './progress';
 
 const at = instantMilliseconds;
 const TIMES = {
@@ -10,6 +10,8 @@ const TIMES = {
   openedAt: '2026-12-24T02:00:00Z',
   rosterExpectedAt: '2026-12-24T02:20:00Z'
 };
+const failedAt = (instant: string, hasRebid: boolean) =>
+  presentFailed({ now: at(instant), openedAt: TIMES.openedAt, hasRebid });
 const progressAt = (instant: string) => presentProgress({ ...TIMES, now: at(instant) });
 
 describe('개찰 단계', () => {
@@ -63,9 +65,33 @@ describe('개찰 단계', () => {
   });
 
   test('재공고를 찾지 못한 유찰에는 재공고 단계가 없다', () => {
-    const steps = (rebidId: string | null) =>
-      presentFailed({ now: at(TIMES.openedAt), openedAt: TIMES.openedAt, rebidId }).steps;
-    expect(steps(null)).toHaveLength(2);
-    expect(steps('77').at(-1)?.auctionId).toBe('77');
+    const names = (hasRebid: boolean) =>
+      failedAt(TIMES.openedAt, hasRebid).steps.map(({ name }) => name);
+    expect(names(false)).toEqual(['개찰', '유찰']);
+    expect(names(true)).toEqual(['개찰', '유찰', '재공고']);
+  });
+
+  test('시간 아래 줄은 예상 참여 업체 수와 명단을 볼 수 있는 때다', () => {
+    const progress = progressAt('2026-12-24T00:42:00Z');
+    const lines = (input: { crowd: number | null; isMany: boolean }) =>
+      leadLines({ progress, bidderCount: null, ...input });
+    expect(lines({ crowd: 27, isMany: true })).toEqual([
+      '예상 참여 업체 수 27곳',
+      '명단 공개 보통 11:20 이후'
+    ]);
+    expect(lines({ crowd: 27, isMany: false })).toEqual(['예상 참여 업체 수 27곳']);
+    expect(lines({ crowd: null, isMany: false })).toEqual([]);
+  });
+
+  test('유찰은 개찰한 날과 참여 업체 수를 말하고, 아무도 넣지 않았으면 수를 뺀다', () => {
+    const lines = (bidderCount: number) =>
+      leadLines({
+        progress: failedAt('2026-12-25T02:00:00Z', false),
+        crowd: null,
+        bidderCount,
+        isMany: true
+      });
+    expect(lines(1)).toEqual(['12월 24일 11:00 개찰', '참여 업체 수 1곳']);
+    expect(lines(0)).toEqual(['12월 24일 11:00 개찰']);
   });
 });

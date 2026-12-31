@@ -9,7 +9,6 @@ import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name
 import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
 
 import {
-  valueSheet,
   valuesAfter,
   valuesBefore,
   type EatbidCell,
@@ -17,6 +16,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
 import {
   modelNameOf,
+  NATIONAL_MODEL,
   NATIONAL_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -54,24 +54,44 @@ function eatbidText(cell: EatbidCell, tagged: boolean): string {
   }
 }
 
-/** 명단이 나오기 전이거나 유찰된 공고다. */
+/** 보일 값이 하나도 없는 열은 두지 않는다. */
+function columnsOf(values: readonly OwnValue[]) {
+  const models = new Set(
+    values.flatMap(({ eatbid }) => (eatbid.kind === 'value' ? [eatbid.modelId] : []))
+  );
+  const [only] = models;
+  const single =
+    models.size === 1 && only != null && only !== NATIONAL_MODEL ? modelNameOf(only) : null;
+  return {
+    showBid: values.some(({ bid }) => bid !== null),
+    showEatbid: values.some(({ eatbid }) => eatbid.kind !== 'none'),
+    /** 사업장마다 방식이 다르면 머리는 `eatbid 값`이고 줄마다 방식을 적는다. */
+    eatbidHead: single === null ? 'eatbid 값' : `eatbid ${single}`,
+    tagged: single === null
+  };
+}
+
+const bidOrder = ({ bid }: OwnValue) => bid?.rate.at ?? Number.MAX_SAFE_INTEGER;
+
+/** 명단이 나오기 전이거나 유찰된 공고다. 넣은 값이 낮은 사업장부터, 넣지 않은 사업장은 등록 차례로 뒤에 선다. */
 function valueRows(values: readonly OwnValue[]): OwnSheet {
-  const { entered, showEatbid, eatbidHead, tagged } = valueSheet(values);
-  const showBid = entered > 0;
+  const { showBid, showEatbid, eatbidHead, tagged } = columnsOf(values);
   return {
     heads: [...(showBid ? ['넣은 값', '금액'] : []), ...(showEatbid ? [eatbidHead] : [])],
-    rows: values.map(({ businessId, name, bid, eatbid }) => ({
-      key: businessId,
-      name,
-      cells: [
-        ...(showBid
-          ? bid === null
-            ? [EMPTY, EMPTY]
-            : [formatValuePercent(bid.rate.text), wonText(bid.amount)]
-          : []),
-        ...(showEatbid ? [eatbidText(eatbid, tagged)] : [])
-      ]
-    }))
+    rows: values
+      .toSorted((left, right) => bidOrder(left) - bidOrder(right))
+      .map(({ businessId, name, bid, eatbid }) => ({
+        key: businessId,
+        name,
+        cells: [
+          ...(showBid
+            ? bid === null
+              ? [EMPTY, EMPTY]
+              : [formatValuePercent(bid.rate.text), wonText(bid.amount)]
+            : []),
+          ...(showEatbid ? [eatbidText(eatbid, tagged)] : [])
+        ]
+      }))
   };
 }
 

@@ -140,6 +140,15 @@
   [data-slot='tile-number'][data-size='fact'] {
     font-size: clamp(2rem, min(14cqh, 14cqw), 3.5rem);
   }
+  /* 노트북을 확대한 폭과 가장 좁은 휴대폰이다. 반칸의 폭이 140px 안팎이라 `89.988%`와 여섯 글자 이름이 넘치지 않게 더 줄인다. */
+  @media (width < 360px), (1024px <= width < 1240px) {
+    [data-slot='tile-number']:is(:not([data-size]), [data-size='fact']) {
+      font-size: clamp(1.25rem, min(17cqh, 16cqw), 5.5rem);
+    }
+    [data-slot='tile-number'][data-size='name'] {
+      font-size: clamp(1rem, min(12.5cqh, 12cqw), 3.375rem);
+    }
+  }
   /* 그림이 숫자를 품은 칸(시계 다이얼)은 옆으로 밀려나 그림이 사라질 때만 숫자가 선다. */
   [data-slot='tile-number'][data-aside-only] {
     display: none;
@@ -205,6 +214,7 @@
     [data-slot='tile-legend'][data-place='head'] {
       position: absolute;
       top: 1.125rem;
+      left: 11rem;
       right: 4rem;
       margin: 0;
     }
@@ -730,6 +740,9 @@
   /* 칸마다 높이를 정한 판은 줄이 칸보다 높아지지 않는다. 높아지면 칸 사이가 벌어진다. */
   [data-slot='expand-board']:has([data-phone='long']) {
     grid-auto-rows: auto;
+    [data-slot='board-cell']:is([data-phone='half'], [data-phone='full']) {
+      height: 13.25rem;
+    }
   }
   @variant max-lg {
     [data-slot='tile-body'] {
@@ -969,7 +982,7 @@
       display: block;
       margin-top: 0.125rem;
       overflow: hidden;
-      font-size: 1.875rem;
+      font-size: min(1.875rem, 17cqw);
       text-overflow: ellipsis;
     }
     [data-slot='expand-board']:has([data-expanded])

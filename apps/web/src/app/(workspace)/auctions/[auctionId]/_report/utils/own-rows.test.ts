@@ -47,6 +47,29 @@ describe('보고서의 사업장 표', () => {
     expect(sheet.rows[1]?.cells).toEqual(['–', '–', '이용권 없음']);
   });
 
+  test('사업장마다 방식이 다르면 머리에 방식 이름을 쓰지 않고 줄마다 적는다', () => {
+    const row = (businessId: string, modelId: string, rate: string) => ({
+      businessId,
+      bid: null,
+      eatbid: {
+        state: 'value',
+        modelId,
+        position: { baseRelativeRate: { value: rate }, amount: { amount: '1000' } }
+      }
+    });
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'not-opened',
+        beforeOpening: { rows: [row('1', 'k2', '90.1'), row('2', 'v6', '90.2')] }
+      }),
+      businesses,
+      noValue,
+      null
+    );
+    expect(sheet.heads).toEqual(['eatbid 값']);
+    expect(sheet.rows[0]?.cells[0]?.endsWith(' 90.100%')).toBe(true);
+  });
+
   test('명단이 나온 공고는 등수가 앞선 사업장부터 낙찰과의 차이를 싣는다', () => {
     const sheet = ownSheet(
       outcomeOf({

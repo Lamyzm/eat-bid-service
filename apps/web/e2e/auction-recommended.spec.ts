@@ -9,6 +9,7 @@ import {
   NOTICE,
   opened,
   openNotice,
+  pickStanding,
   tile,
   toggle,
   type DetailTileId
@@ -134,11 +135,7 @@ test('달마다 고른 방식이 다른 계정은 추천이 따로 서고 어느
 test('기준 사업장을 바꾸면 합친 방식도 그 사업장의 것으로 바뀐다', async ({ page }) => {
   await openNotice(page, NOTICE.opened, { account: '3-mixed' });
   await expect(chips(page)).toHaveCount(5);
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /해오름푸드/ })
-    .click();
-  await page.getByRole('radio', { name: /들꽃축산/ }).click();
+  await pickStanding(page, '들꽃축산');
   await expect(chips(page)).toHaveCount(4);
   await expect(chips(page).nth(1)).toContainText('추천 V6');
 });
@@ -156,11 +153,7 @@ test('추천의 방식을 못 읽었으면 합치지 않고, 다시 읽는 동�
     await held.promise;
     await route.continue();
   });
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /해오름푸드/ })
-    .click();
-  await page.getByRole('radio', { name: /들꽃축산/ }).click();
+  await pickStanding(page, '들꽃축산');
   await expect(chips(page)).toHaveCount(5);
   await expect(chips(page).nth(0)).toContainText('들꽃축산');
 
