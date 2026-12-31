@@ -12,6 +12,7 @@
    한 번에 42달 읽으면 재생 단계 한도(3Gi)를 넘을 수 있고, 덩이마다 같은 창이면 기간이 길어도 최대 메모리는 지금과 같다.
 4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식), V6(서버와 같은 실험실 동결본), 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
    값을 낸 모델은 공고마다의 배수·재생 낙찰·표본 안 여부도 함께 낸다(`mart.value_model_score_round`, ADR 0128) — 화면의 `eatbid 값이었다면`이 읽는다.
+   K2 공고 줄에는 값 목록도 싣는다(ADR 0148 결정 9). 넣을 공고의 값 작업과 같은 함수로 만들고, 달 M의 투찰과 결과는 쓰지 않는다.
 5. 채움·검증·활성화. 도중에 실패하면 build를 원인 분류와 함께 `failed`로 남긴다. 다시 할지는 다음 회차가 그 분류로 정한다(`pending.py`) —
    DB 일시 오류만 정한 횟수까지 다시 계산하고, 계산 오류는 달이 넘어가거나 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
 
@@ -237,9 +238,11 @@ def _round_rows(
     rounds: Sequence[ReplayRound],
     multiples: Sequence[int],
     revisions: Mapping[int, int],
+    tickets: Sequence[tuple[int, ...]] | None = None,
 ) -> list[RoundRow]:
-    """모델 값 하나하나를 달 성적과 같은 판정(eaT 올림 금액, #1061)으로 다시 굴린 공고 줄이다."""
+    """모델 값 하나하나를 달 성적과 같은 판정(eaT 올림 금액, #1061)으로 다시 굴린 공고 줄이다. 값 목록(`tickets`)은 K2만 낸다."""
     sample = in_sample(str(model_id), month)
+    lists = [None] * len(rounds) if tickets is None else tickets
     return [
         RoundRow(
             auction_attempt_id=round_.attempt_id,
@@ -249,8 +252,11 @@ def _round_rows(
             multiple_ten_thousandths=int(multiple),
             replay_awarded=outcome_of(round_, multiple / 10000, eat_amount=True).won,
             in_sample=sample,
+            ticket_multiples=ticket_multiples,
         )
-        for round_, multiple in zip(rounds, multiples, strict=True)
+        for round_, multiple, ticket_multiples in zip(
+            rounds, multiples, lists, strict=True
+        )
     ]
 
 
@@ -307,12 +313,15 @@ def score_firm(
             rows.append(_row(month, "k2", None, actual, None, "no-model"))
             continue
         engine = LearnedPickEngine(market, month, model.weights)
-        picks = engine.pick(firm, [auctions[r.attempt_id] for r in rounds])
-        if picks is None:
+        results = engine.pick_with_tickets(
+            firm, [auctions[r.attempt_id] for r in rounds]
+        )
+        if results is None:
             rows.append(
                 _row(month, "k2", model.version, actual, None, "below-memory-minimum")
             )
             continue
+        picks = [result.pick for result in results]
         for pick in picks:
             if not math.isfinite(pick.seat_value):
                 raise ValueCheckComputeError(
@@ -322,7 +331,12 @@ def score_firm(
         rows.append(_row(month, "k2", model.version, actual, score, "computed"))
         round_rows.extend(
             _round_rows(
-                month, "k2", rounds, [pick.multiple for pick in picks], revisions
+                month,
+                "k2",
+                rounds,
+                [pick.multiple for pick in picks],
+                revisions,
+                [result.multiples for result in results],
             )
         )
     return FirmScore(rows=rows, rounds=round_rows)

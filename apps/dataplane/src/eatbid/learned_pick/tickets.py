@@ -21,7 +21,8 @@ from eatbid.learned_pick.curves import concat_ranges
 from eatbid.learned_pick.grid import GRID_FIRST, cumulative
 from eatbid.learned_pick.market import PastMarket
 
-# 만드는 규칙의 버전이다. 개수·칸·고르는 식을 바꾸면 올린다 — 앞 build의 목록을 옮겨 적지 않고 모두 다시 만든다.
+# 만드는 규칙의 버전이다. 개수·칸·고르는 식을 바꾸면 올린다 — 앞 build의 목록을 옮겨 적지 않고 모두 다시 만든다. 지난 공고의 목록도 이
+# 버전을 재생 규칙 판에 싣고 있어 함께 다시 만든다(`value_check/replay.py`).
 TICKET_RULE_VERSION = "t1"
 TICKET_COUNT = 20
 TICKET_LAST = 10200
@@ -59,8 +60,12 @@ def rivals_below(
 
 
 def _over_rounds(weighted: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
-    # 회차를 앞에서부터 하나씩 더한다. `sum`은 폭이 한 칸일 때 짝지어 더하는 길로 바뀌어 연구의 순차 덧셈과 마지막 비트가 달라진다.
-    return np.add.accumulate(weighted, axis=0)[-1]
+    # 회차를 앞에서부터 하나씩 더한다. 연구의 순차 덧셈과 마지막 비트까지 같아야 이득이 거의 같은 칸에서 다른 칸을 고르지 않는다.
+    # `reduce`는 행 순서(C) 배열의 폭이 두 칸 이상이면 회차를 차례로 더하고 `accumulate`보다 빠르다. 폭이 한 칸이거나 열 순서 배열이면 짝지어
+    # 더하는 길로 바뀐다. 여기로 오는 배열은 모두 행 순서다.
+    if weighted.shape[1] == 1:
+        return np.add.accumulate(weighted, axis=0)[-1]
+    return np.add.reduce(weighted, axis=0)
 
 
 def ticket_multiples(

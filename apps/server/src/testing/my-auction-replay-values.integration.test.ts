@@ -39,6 +39,12 @@ const roundSeed = `
 `;
 
 /**
+ * 재생 작업이 K2 공고 줄에 함께 싣는 값 스무 개다(ADR 0148 결정 9). 첫 값만 고른 배수이고 나머지는 멀리 떨어진 값이다. 나누기 스위치가 꺼진
+ * 서버가 목록의 다른 값을 쓰면 아래 기대 값이 달라진다.
+ */
+const ticketMultiples = `array[9937, ${Array.from({ length: 19 }, (_, index) => 10_200 - index).join(", ")}]::smallint[]`;
+
+/**
  * 재생 성적 build 하나다. 달 성적은 2026-08 한 달뿐이라 9월 선정은 기록 부족으로 전국 1등 K2다(ADR 0124). 공고 줄은 dataplane이 업체가 넣은
  * 하한 90% 회차에만 쓰므로 8101(K2·B0), 8104(B0만), 8106(B0, 격리 회차)에만 둔다.
  */
@@ -64,6 +70,7 @@ const scoreSeed = `
     (${SCORE_BUILD}, ${MY_SUPPLIER_PARTY_ID}, 8101, 9101, '2026-09-01', 'b0', 9925, true, false, ${SCORE_BUILD}, '${RELEASE}', 'vcr4', '2026-12-19T00:50:00Z'),
     (${SCORE_BUILD}, ${MY_SUPPLIER_PARTY_ID}, 8104, 9104, '2026-09-01', 'b0', 9940, true, false, ${SCORE_BUILD}, '${RELEASE}', 'vcr4', '2026-12-19T00:50:00Z'),
     (${SCORE_BUILD}, ${MY_SUPPLIER_PARTY_ID}, 8106, 9106, '2026-09-01', 'b0', 9925, false, false, ${SCORE_BUILD}, '${RELEASE}', 'vcr4', '2026-12-19T00:50:00Z');
+  update mart.value_model_score_round set ticket_multiples = ${ticketMultiples} where build_id = ${SCORE_BUILD} and model_id = 'k2';
   update mart.build set status = 'verified', computed_at = '2026-12-19T00:55:00Z', row_count = 3 where build_id = ${SCORE_BUILD};
   update mart.build set status = 'active', activated_at = '2026-12-19T00:56:00Z' where build_id = ${SCORE_BUILD};
 `;
