@@ -6,17 +6,17 @@
  */
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { canonicalDecimal, floorRate, Temporal, type FloorRate } from '@eatbid/domain';
+import { CUSTOMER_STATES } from '@eatbid/state-words';
 
-import { attemptResult, displayRate, fillReady, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
+import { displayRate, fieldAgainst, fillReady, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
 import { eatBidRate } from './eat-amount';
-import type { EatPageReading } from './eat-page';
-import { mineBody, resultBody, waitingBody, type ClosedBody, type MineBody, type ResultBody } from './notice-outcome';
-import { CLOSED_NO_VALUE_CODE, noValueCode, noValueTitle, type NoValueReason } from './no-value';
-import type { CopyAttempt, PanelFacts, UpdateProgress } from './panel-facts';
+import { bidAccepted, type EatPageReading } from './eat-page';
+import { mineBody, resultBody, waitingBody, type ClosedBody, type MineBody, type ResultBody, type SeenBid } from './notice-outcome';
+import { CLOSED_NO_VALUE_CODE, notOfferedText, noValueCode, noValueReasonText, type NoValueReason } from './no-value';
+import { recordLacksPass, type CopyAttempt, type PanelFacts, type UpdateProgress } from './panel-facts';
 import type { PassFact } from './server-facts';
-import { formatPercent, formatWon } from './value-format';
-import type { RatedAmount } from './value-gap';
-import { panelModels, type PanelModels } from './value-models-view';
+import { formatWon } from './value-format';
+import { fixedRate, type RatedAmount } from './value-gap';
 
 /**
  * 값이 안 뜨는 까닭이다. 어느 값을 낼지는 넣을 공고 화면과 같은 서버 판정이 정하고(#533), 패널은 그 칸의 까닭을 사전 표지 넷으로 옮긴다.
@@ -54,8 +54,9 @@ export type PanelBody =
   | { readonly kind: 'eat-open-detail' }
   | { readonly kind: 'no-value'; readonly state: NoValueState }
   /**
-   * 1·7 값, 8·9 넣은 뒤. `percent`는 기초금액 대비 %(eaT 칸 옆 표시와 같은 버림), `won`은 넣을 금액이다(ADR 0074 % 주 표시).
-   * `copy`는 복사할 원 단위 숫자다. `fill`은 금액 칸에 넣기 단추를 켤지다(ADR 0077). `result`는 사용자가 넣기를 누른 뒤에만 있다.
+   * 추천이다. `percent`는 기초금액 대비 %(eaT 칸 옆 표시와 같은 버림), `won`은 넣을 금액이다(ADR 0074 % 주 표시).
+   * `copy`는 복사할 원 단위 숫자다. `fill`은 금액 칸에 넣기 단추를 켤지다(ADR 0077). `result`는 칸에 금액이 있거나
+   * 사용자가 넣기를 누른 뒤에만 있다.
    */
   | {
     readonly kind: 'value';
@@ -66,15 +67,10 @@ export type PanelBody =
     readonly copied: CopyAttempt['outcome'] | null;
     readonly fill: FillOrder | null;
     readonly result: FillResult | null;
-    /** 이용권 만료일이 7일 안이면 그 날이다(`value.pass-ending` 칩). 값과 넣기 단추 아래에 붙는다. */
+    /** 이용권 만료일이 7일 안이면 그 날이다(`value.pass-ending` 칩). */
     readonly passEnding: Temporal.PlainDate | null;
-    /**
-     * 이 사업장의 이번 달 선정과 모델 목록이다(ADR 0124). 서버가 `include=value-models`를 모르거나(배포 사이) 재료를 읽지 못했으면 null이고,
-     * 그때 패널은 값 판만 그린다 — 모르는 선정을 지어내지 않는다(AGENTS 3).
-     */
-    readonly models: PanelModels | null;
   }
-  /** 이미 넣은 공고의 내 값, 마감 뒤 넣은 기록이 없는 공고의 eatbid 값, 개찰 결과다(#1390). */
+  /** 이미 넣은 공고의 내 값, 마감 뒤 넣은 기록이 없는 공고의 추천, 개찰 결과다(#1390). */
   | MineBody
   | ClosedBody
   | ResultBody
@@ -92,6 +88,12 @@ export interface FillOrder {
 }
 
 export function bodyOf(facts: PanelFacts): PanelBody {
+  const body = settledBody(facts);
+  // 넣은 공고의 추천도 복사할 수 있다. 누른 결과는 그 금액에만 붙인다.
+  return body.kind === 'mine' && body.copy !== null && facts.copyAttempt?.text === body.copy ? { ...body, copied: facts.copyAttempt.outcome } : body;
+}
+
+function settledBody(facts: PanelFacts): PanelBody {
   const { session, reading, match, value } = facts;
   if (facts.compatibility?.kind === 'update-required') return { kind: 'update-required', progress: facts.update ?? 'idle' };
   // eaT 탭이 아니면(다른 사이트, 답하지 않는 탭) 로그인 여부와 상관없이 eaT 공고가 아니라고만 한다. 로그인 문제가 아닌데 로그인을
@@ -137,20 +139,23 @@ function recordedBody(facts: PanelFacts): PanelBody | null {
   const seen = submitted(reading);
   if (record.kind === 'answered') {
     switch (record.response.state) {
-      case 'no-pass': return { kind: 'no-value', state: passState(facts.pass) };
+      case 'no-pass': return withoutPass(facts, seen);
       case 'cancelled': return { kind: 'cancelled' };
-      case 'opened': return resultBody(record.response, seen);
+      case 'opened': return resultBody(record.response, seen.bid);
       case 'waiting': {
         const { auction } = record.response;
-        const body = waitingBody(record.response, seen);
+        const lacks = recordLacksPass(record.response);
+        const body = waitingBody(record.response, seen, lacks ? titleOf(passState(facts.pass)) : notOfferedText(auction.floorRate?.value ?? null));
         if (body !== null) return body;
+        if (lacks) return { kind: 'no-value', state: passState(facts.pass) };
         return { kind: 'no-value', state: { code: CLOSED_NO_VALUE_CODE, schoolName: auction.organizationLabel, floorRate: floorRateOf(auction.floorRate) } };
       }
       default: break;
     }
   }
   if (!notFound) return null;
-  if (seen !== null) return mineBody('넣음', seen, seen.rate, null);
+  if (record.kind === 'answered' && recordLacksPass(record.response)) return withoutPass(facts, seen);
+  if (seen.accepted) return mineBody('넣음', seen.bid, null);
   return record.kind === 'unavailable' ? record : null;
 }
 
@@ -160,44 +165,46 @@ function missingValue(reason: NoValueReason, schoolName: string | null, floor: {
   return code === 'value.not-yet' ? { code, schoolName } : { code, schoolName, floorRate: floorRateOf(floor) };
 }
 
-/** eaT가 투찰을 받았다고 한 금액이다. 기초금액을 못 읽었으면 %를 만들 수 없어 null이다. */
-function submitted(reading: EatPageReading | null): RatedAmount | null {
-  if (reading?.submission?.kind !== 'submitted') return null;
-  const base = reading.amount?.baseAmount ?? null;
-  const rate = base === null ? null : eatBidRate(reading.submission.won, base);
-  return rate === null ? null : { rate, amount: reading.submission.won };
+/** eaT가 받았다고 한 투찰이다. 기초금액이나 넣은 금액을 못 읽었으면 %를 만들 수 없어 `bid`가 null이다. */
+function submitted(reading: EatPageReading | null): SeenBid {
+  const accepted = bidAccepted(reading);
+  const base = reading?.amount?.baseAmount ?? null;
+  if (reading?.submission?.kind !== 'submitted' || base === null) return { accepted, bid: null };
+  const rate = eatBidRate(reading.submission.won, base);
+  return { accepted, bid: rate === null ? null : { rate, amount: reading.submission.won } };
 }
 
-/** 이용권이 없거나 끝난 계정의 값 자리다. 이 계정에는 공고 기록도 묻지 않는다. */
-export function lacksPass(state: NoValueState): boolean {
-  return state.code === 'value.pass-waiting' || state.code === 'value.pass-ended';
+const titleOf = (state: NoValueState): string => CUSTOMER_STATES[state.code].title as string;
+
+/** 이용권이 없거나 끝난 계정의 값 자리다. 넣은 공고면 넣은 값은 그대로 보이고 추천 자리에만 까닭을 적는다. */
+function withoutPass(facts: PanelFacts, seen: SeenBid): PanelBody {
+  const state = passState(facts.pass);
+  return seen.accepted ? mineBody('넣음', seen.bid, { reason: titleOf(state) }) : { kind: 'no-value', state };
 }
 
 function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts: PanelFacts): PanelBody {
+  const seen = submitted(facts.reading);
   if (response.state === 'auction-not-found') return { kind: 'no-value', state: { code: 'value.not-yet', schoolName: null } };
   const schoolName = response.auction.organizationLabel;
   // 옛 꼴(`include=business-value`를 모르는 서버)의 받지 않는 사업장이다. 지금 확장은 늘 새 꼴을 묻지만 판이 섞인 배포 사이를 위해 남긴다.
-  if (response.state === 'business-not-enabled') return { kind: 'no-value', state: passState(facts.pass) };
+  if (response.state === 'business-not-enabled') return withoutPass(facts, seen);
   // 넣기는 Server가 알아본 공고번호로 다시 맞춘다. 패널이 읽은 번호와 표기가 다르면 넣기가 꺼진다(조건 5).
   const auctionBidNo = response.auction.displayBidNo ?? bidNo;
   const cell = response.value;
-  if (cell?.state === 'no-pass') return { kind: 'no-value', state: passState(facts.pass) };
-  const mine = submitted(facts.reading);
-  if (cell?.state === 'not-offered') {
-    if (mine !== null) return mineBody('넣음', mine, mine.rate, { reason: noValueTitle('not-offered') });
-    return { kind: 'no-value', state: missingValue('not-offered', schoolName, response.auction.floorRate) };
-  }
+  if (cell?.state === 'no-pass') return withoutPass(facts, seen);
   if (cell === null || !('position' in cell)) {
-    if (mine !== null) return mineBody('넣음', mine, mine.rate, { reason: noValueTitle('not-computed') });
-    return { kind: 'no-value', state: missingValue('not-computed', schoolName, response.auction.floorRate) };
+    const reason = cell?.state === 'not-offered' ? 'not-offered' : 'not-computed';
+    if (seen.accepted) return mineBody('넣음', seen.bid, { reason: noValueReasonText(reason, response.auction.floorRate?.value ?? null) });
+    return { kind: 'no-value', state: missingValue(reason, schoolName, response.auction.floorRate) };
   }
   const amount = serverWonDigits(cell.position.amount.amount);
   const ours: OurValue | null = amount === null ? null : { bidNo: auctionBidNo, amount, rate: cell.position.baseRelativeRate.value };
   const reading = facts.reading;
-  const percent = ours === null ? formatPercent(cell.position.baseRelativeRate.value) : displayRate(ours, reading);
-  if (mine !== null) {
-    // eaT가 투찰을 받은 공고에는 다시 넣을 칸이 없다. 내 값을 크게 보이고 eatbid 값은 맞대어 보인다.
-    return mineBody('넣음', mine, mine.rate, { label: 'eatbid 값', value: { rate: percent, amount: cell.position.amount.amount }, percent });
+  // 늘 소수 셋째 자리다. 지난 낙찰, 넣은 값과 나란히 놓여 자릿수가 다르면 견주기 어렵다.
+  const percent = fixedRate(ours === null ? cell.position.baseRelativeRate.value : displayRate(ours, reading));
+  if (seen.accepted) {
+    // eaT가 투찰을 받은 공고에는 다시 넣을 칸이 없다. 넣은 값을 크게 보이고 추천은 맞대어 보인다.
+    return mineBody('넣음', seen.bid, { rate: percent, amount: cell.position.amount.amount });
   }
   return {
     kind: 'value',
@@ -206,11 +213,10 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
     copy: amount,
     copied: amount !== null && facts.copyAttempt?.text === amount ? facts.copyAttempt.outcome : null,
     fill: ours !== null && fillReady(reading, ours) ? { bidNo: ours.bidNo, amount: ours.amount } : null,
-    result: ours === null ? null : attemptResult(reading, ours, facts.fillAttempt),
+    result: ours === null ? null : fieldAgainst(reading, ours, facts.fillAttempt),
     passEnding: facts.pass?.state === 'active' && facts.pass.endingSoon
       ? Temporal.PlainDate.from(facts.pass.expiresOn)
       : null,
-    models: response.state === 'valued' && response.valueModels != null ? panelModels(response.valueModels) : null,
   };
 }
 

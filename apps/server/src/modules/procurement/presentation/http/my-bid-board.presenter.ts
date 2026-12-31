@@ -106,6 +106,8 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
     ...(row.firmCell === null ? {} : { firmCell: cellWire(row.firmCell) }),
     // `include=value-models`일 때만 key를 싣는다(ADR 0124).
     ...(row.valueModels === undefined ? {} : { valueModels: row.valueModels.map(businessValueModelsWire) }),
+    // `include=external-bid-id`일 때만 key를 싣는다(#1446).
+    ...(auction.externalBidId === undefined ? {} : { externalBidId: auction.externalBidId }),
   };
 }
 

@@ -2,7 +2,7 @@
 id: OPS-VALUE-CHECK-REPLAY
 status: active
 canonical_for: value-check-replay-model-archive-and-waiting-target-response
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-31
 review_trigger: value-check-replay-job-or-score-mart-change
 ---
 
@@ -18,13 +18,16 @@ review_trigger: value-check-replay-job-or-score-mart-change
 
 1. 운영자가 운영 API(`POST /api/v1/operator/value-check-targets`)로 사업자번호와 까닭을 넣는다. 서버는 번호를 업체 하나에 잇지
    못하면(관측 안 됨·둘 이상) 넣지 않고 이유를 돌려준다.
-2. 5분마다 도는 `eatbid-value-check-replay`(2·7·12…분)가 계산할 업체 하나를 집는다. 성적이 없거나 끝 달이 지난 달보다 앞선 업체이고,
-   가장 먼저 대상이 된 업체부터다. 같은 업체가 확인 대상이면서 값 받는 업체여도 성적은 하나다(키는 업체).
+2. 5분마다 도는 `eatbid-value-check-replay`(2·7·12…분)가 계산할 업체 하나를 집는다. 성적이 없거나, 끝 달이 지난 달보다 앞서거나, 재생 규칙 판이
+   다르거나, K2 공고 줄에 값 목록이 빠진 업체이고, 가장 먼저 대상이 된 업체부터다. 같은 업체가 확인 대상이면서 값 받는 업체여도 성적은 하나다(키는 업체).
 3. 회차는 지난 18달 core를 한 스냅숏으로 읽고, 달마다 업체가 실제로 낸 하한 90% 공고를 지금 서버 계산식(B0), V6(서버와 같은 실험실
-   동결본), 그 달의 K2 모형으로 다시 굴린다. 결과는 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 물린다.
+   동결본), 그 달의 K2 모형으로 다시 굴린다. K2로 값을 낸 공고에는 값 20개의 목록도 만든다(ADR 0148 결정 9). 결과는 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 물린다.
 4. 운영 화면의 확인 대상 줄은 대기 → 계산 중 → 끝(또는 실패)으로 바뀐다. 상태는 app에 적지 않고 성적 build 원장에서 읽는다.
 
 빼면 다음 회차가 그 대상 줄을 옮기지 않은 새 build를 물린다.
+
+**재생 규칙 판이 오른 이미지를 배포하면 모든 대상 업체를 다시 계산한다.** 회차마다 한 업체씩이다. 그달의 계산이 `CONFIGURATION`으로 실패해 있던 업체만 저절로 집히지 않으므로 3절대로 다시 넣는다. 옛 성적은 그 업체 차례가 올 때까지 그대로 보인다. 회차는 `eatbid-mart-build` mutex를 쥐므로 그동안 같은
+mutex를 쓰는 값 계산과 월 학습은 도는 회차 하나가 끝나기를 기다린다. 기다리는 일 가운데서는 priority가 높은 쪽이 먼저 돈다.
 
 ## 2. 처음 한 번: 연구 달별 K2 모형 보관
 

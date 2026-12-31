@@ -94,6 +94,15 @@ select supplier_party_id, award_month_kst
  where build_id = %s and model_id = 'k2' and outcome = 'no-model'
 """
 
+# 활성 성적에 값 목록이 없는 K2 공고 줄이 있는 업체다. 활성 성적이 없어도 부른다 — 배포에서 이 이미지는 마이그레이션보다 먼저 서고, 그때는 열이
+# 없어 여기서 멈춘다. 원장에 아무것도 남기지 않으므로 다음 회차가 이어서 계산한다. 채움에서야 실패하면 그 업체의 계산 오류로 남아 같은 달에 다시
+# 계산하지 않는다(`pending._due`).
+_WITHOUT_TICKETS_SQL = """
+select distinct supplier_party_id
+  from mart.value_model_score_round
+ where build_id = %s and model_id = 'k2' and ticket_multiples is null
+"""
+
 # 재생이 읽을 수 있는 K2 모형이 있는 개찰 달이다(`_MODELS_SQL`과 같은 build 상태).
 _MODEL_MONTHS_SQL = """
 select distinct m.award_month_kst
@@ -169,6 +178,8 @@ def read_check_state(connection: Any) -> CheckState:
             )
             for r in cursor.fetchall()
         }
+        cursor.execute(_WITHOUT_TICKETS_SQL, (active or 0,))
+        without_tickets = frozenset(int(r[0]) for r in cursor.fetchall())
         newly: dict[int, frozenset[date]] = {}
         if active is not None:
             cursor.execute(_MODEL_MONTHS_SQL)
@@ -185,6 +196,7 @@ def read_check_state(connection: Any) -> CheckState:
         active_rows=rows,
         last_runs=last,
         newly_modeled=newly,
+        without_tickets=without_tickets,
         last_failed_build_id=int(failed[-1][0]) if failed else None,
         drop_failures=tuple(str(r[1]) for r in failed if r[2]),
     )

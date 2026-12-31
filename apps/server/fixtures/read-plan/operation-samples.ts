@@ -63,7 +63,7 @@ function floorQuery(context: OperationSampleContext): Record<string, unknown> {
 
 export const operationSamples: Readonly<Record<string, Sample>> = {
   // 공고
-  // 넣을 공고 한 쪽(100줄)이다. 전국 범위에 하한율·지역 모름 빼기와 개찰 시각(#1246), 읽어 낸 품목(ADR 0138)까지 묻는 꼴이 가장 무겁다.
+  // 넣을 공고 한 쪽(100줄)이다. 전국 범위에 하한율·지역 모름 빼기와 개찰 시각(#1246), 읽어 낸 품목(ADR 0138), eaT 공고 id(#1446)까지 묻는 꼴이 가장 무겁다.
   listOpenAuctions: () => ({
     query: {
       state: "open",
@@ -72,7 +72,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
       eligibilityUnknown: "exclude",
       items: ["육류"],
       itemUnknown: "include",
-      include: ["opens-at", "item-reading"],
+      include: ["opens-at", "item-reading", "external-bid-id"],
     },
   }),
   // 넣을 공고 칩·막대 수다. 지역을 고르지 않은 전국 범위에서 고른 지역 묶음 수와 시도 전체를 더한 수까지 묻는 꼴이 가장 무겁다(#1246·#1334).
@@ -252,8 +252,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     path: { businessId: id(context.businessIds[0] ?? 0n) },
     query: { bidNo: context.openBidNo, include: ["business-value", "auction-context", "value-models"] },
   }),
-  // 열린 공고에 물으면 이 학교의 두 해 회차까지 읽는다. 마감 공고를 찾는 SQL은 읽기 시나리오가 잰다(#1389).
-  getMyPanelNotice: (context) => ({ path: { businessId: id(context.businessIds[0] ?? 0n) }, query: { bidNo: context.openBidNo } }),
+  // 열린 공고에 물으면 이 학교의 두 해 회차까지 읽는다. 덧붙일 칸을 모두 물은 가장 무거운 꼴이다. 마감 공고를 찾는 SQL은 읽기 시나리오가 잰다(#1389).
+  getMyPanelNotice: (context) => ({
+    path: { businessId: id(context.businessIds[0] ?? 0n) },
+    query: { bidNo: context.openBidNo, include: ["without-pass", "my-businesses", "recent-year", "item-label"] },
+  }),
+  listMyPanelTodayNotices: () => ({}),
   // 운영자 전용(`me` 경로 포함)
   getMyBidReview: (context) => ({ query: { month: context.month } }),
   findMyFloorBids: (context) => ({

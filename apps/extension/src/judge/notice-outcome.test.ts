@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MyPanelNoticeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { biddersText, resultBody, waitingBody } from './notice-outcome';
+import { resultBody, waitingBody } from './notice-outcome';
 
 type Opened = Extract<MyPanelNoticeV1Response, { state: 'opened' }>;
 type Waiting = Extract<MyPanelNoticeV1Response, { state: 'waiting' }>;
@@ -14,7 +14,7 @@ const WINNER = { name: '라마식품', value: rated('88.619', '3509313.00') };
 const RUNNER_UP = { name: '마바식품', value: rated('88.640', '3510144.00') };
 
 const opened = (over: Partial<Opened> = {}) => ({
-  state: 'opened', outcome: 'awarded', floor: rated('88.300', '3496680.00'), bidderCount: 27, belowFloorCount: 4,
+  state: 'opened', auction: { floorRate: { value: '90.000', unit: 'percentage-points' } }, outcome: 'awarded', floor: rated('88.300', '3496680.00'), bidderCount: 27, belowFloorCount: 4,
   own: { result: 'above-floor', value: MINE, place: 6, belowFloor: false }, winner: WINNER, runnerUp: RUNNER_UP,
   eatbid: { state: 'value', modelId: 'k2', value: OURS, basis: 'replay', verdict: 'won' },
   ...over,
@@ -23,28 +23,33 @@ const waiting = (over: Partial<Waiting> = {}) => ({
   state: 'waiting', rosterExpectedAt: null, bid: MINE, eatbid: { state: 'value', modelId: 'k2', value: OURS, basis: 'served-before-close' }, ...over,
 }) as unknown as Waiting;
 
+const UNSEEN = { accepted: false, bid: null } as const;
+const REASON = '이 공고는 값을 드리지 않아요';
+const SEEN = { accepted: true, bid: { rate: '89.419', amount: '3541000' } } as const;
+
 describe('명단 나오기 전', () => {
-  test('넣은 공고는 내 값을 크게 두고 eatbid 값과의 차이를 말한다', () => {
-    expect(waitingBody(waiting(), null)).toEqual({
-      kind: 'mine', tag: '명단 나오기 전', percent: '89.419', won: '3,541,000',
-      versus: { title: 'eatbid 값 88.463%', gap: '내 값이 0.956%p, 37,865원 높아요' },
+  test('넣은 공고는 넣은 값을 크게 두고 추천을 옆에 둔다. 마감했으니 복사할 금액은 없다', () => {
+    expect(waitingBody(waiting(), UNSEEN, REASON)).toEqual({
+      kind: 'mine', tag: '명단 나오기 전', entered: { percent: '89.419', won: '3,541,000' },
+      advice: { state: 'value', percent: '88.463', won: '3,503,135' }, copy: null, copied: null,
     });
+    expect(waitingBody(waiting({ bid: OURS }), UNSEEN, REASON)).toMatchObject({ advice: { state: 'same' } });
   });
 
-  test('서버가 넣은 금액을 본 적이 없으면 지금 eaT 화면에서 읽은 금액을 쓴다', () => {
-    expect(waitingBody(waiting({ bid: null }), { rate: '89.419', amount: '3541000' })).toMatchObject({ kind: 'mine', percent: '89.419' });
+  test('서버가 넣은 금액을 본 적이 없으면 지금 eaT 화면에서 읽은 것을 쓰고, 금액을 못 읽었으면 모른다고 한다', () => {
+    expect(waitingBody(waiting({ bid: null }), SEEN, REASON)).toMatchObject({ kind: 'mine', entered: { percent: '89.419' } });
+    expect(waitingBody(waiting({ bid: null }), { accepted: true, bid: null }, REASON)).toMatchObject({ kind: 'mine', entered: null });
   });
 
-  test('넣은 기록이 없으면 eatbid 값을 보이고, 이 계정에 보인 적 없는 값은 추천이라고 부른다', () => {
-    expect(waitingBody(waiting({ bid: null }), null)).toEqual({ kind: 'closed', label: 'eatbid 값', percent: '88.463', won: '3,503,135' });
-    const unseen = { state: 'value', modelId: 'k2', value: OURS, basis: 'at-close' } as const;
-    expect(waitingBody(waiting({ bid: null, eatbid: unseen }), null)).toMatchObject({ label: 'eatbid 추천' });
-    expect(waitingBody(waiting({ bid: null, eatbid: { state: 'none', reason: 'not-computed' } }), null)).toBeNull();
+  test('넣은 기록이 없으면 추천을 보이고, 추천도 없으면 판을 정하지 않는다', () => {
+    expect(waitingBody(waiting({ bid: null }), UNSEEN, REASON)).toEqual({ kind: 'closed', percent: '88.463', won: '3,503,135' });
+    expect(waitingBody(waiting({ bid: null, eatbid: { state: 'none', reason: 'not-computed' } }), UNSEEN, REASON)).toBeNull();
   });
 
   test('마감된 공고는 계산하지 못한 값도 기다리면 온다고 말하지 않는다', () => {
     const missing = { state: 'none', reason: 'not-computed' } as const;
-    expect(waitingBody(waiting({ eatbid: missing }), null)).toMatchObject({ versus: { title: '이 공고는 값을 드리지 않아요', gap: null } });
+    expect(waitingBody(waiting({ eatbid: missing }), UNSEEN, REASON)).toMatchObject({ advice: { state: 'missing', reason: '이 공고는 값을 드리지 않아요' } });
+    expect(waitingBody(waiting({ eatbid: missing }), UNSEEN, '이용권 없음')).toMatchObject({ advice: { reason: '이용권 없음' } });
     expect(resultBody(opened({ eatbid: missing })).track).toMatchObject({ title: '이 공고는 값을 드리지 않아요' });
   });
 });
@@ -93,10 +98,5 @@ describe('개찰 결과', () => {
     expect(resultBody(opened({ own: null }))).toMatchObject({ tone: 'grey', tag: { text: '안 넣음' }, big: { text: '88.619', unit: '%' }, caption: '라마식품 낙찰' });
     expect(resultBody(opened({ own: null, outcome: 'failed', winner: null }))).toMatchObject({ big: { text: '유찰', unit: null } });
     expect(resultBody(opened({ own: null, outcome: 'undetermined', winner: null }))).toMatchObject({ big: { text: '결과 모름', unit: null } });
-  });
-
-  test('참여 업체 수에 하한미달 수를 붙이고 모르면 뺀다', () => {
-    expect(biddersText(opened())).toBe('27곳, 하한미달 4곳');
-    expect(biddersText(opened({ belowFloorCount: null }))).toBe('27곳');
   });
 });

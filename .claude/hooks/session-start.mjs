@@ -2,7 +2,7 @@
 // 읽을 것을 함께 부르고 마감이 지난 것은 뺀다. gh가 없거나 네트워크가 끊겨도 세션 시작을 막지 않고, 카드를 옮기지 못했다는 한 줄만 남긴다.
 // 글은 tools/agent-hooks/session-brief.mjs가, 정리 규칙은 tools/dev/leftovers.mjs가 소유한다.
 import { readFileSync } from 'node:fs';
-import { inTime, readBoard, readPullRequests, sessionBrief } from '../../tools/agent-hooks/session-brief.mjs';
+import { inTime, readBoard, readDisks, readPullRequests, sessionBrief } from '../../tools/agent-hooks/session-brief.mjs';
 import { syncClosedCards } from '../../tools/agent-workflow/board.mjs';
 import { locateRepository, repositoryContext } from '../../tools/agent-workflow/runtime.mjs';
 import { createOwnerProbe, describeOwner, heavyLockPath, readHeavyLock } from '../../tools/dev/heavy-lock.mjs';
@@ -35,8 +35,10 @@ const lock = readHeavyLock(heavyLockPath(commonDirectory));
 const startedAt = new Map((survey?.rows ?? []).map((row) => [row.pid, row.startedAt]));
 const probe = createOwnerProbe({ startedAt: (pid) => startedAt.get(pid) ?? null, readTable: async () => survey?.rows ?? [] });
 const lockPids = lock.state === 'held' ? await probe(lock.owner) : [];
+// 저장소가 있는 드라이브와 시험 컨테이너·임시 파일이 쌓이는 시스템 드라이브다.
+const disks = readDisks([commonDirectory, process.platform === 'win32' ? `${process.env.SystemDrive ?? 'C:'}\\` : '/']);
 const brief = sessionBrief({
-  branch: repositoryContext(cwd).branch, board, closedCards: closedCards ?? null, pullRequests, processes: survey?.verdicts, priorityLowered,
+  disks, branch: repositoryContext(cwd).branch, board, closedCards: closedCards ?? null, pullRequests, processes: survey?.verdicts, priorityLowered,
   lock: lockPids.length > 0 ? describeOwner({ ...lock.owner, pids: lockPids }) : undefined
 });
 try {

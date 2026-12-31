@@ -92,8 +92,9 @@ function Month({
           ? `${label} 비교한 공고 없음`
           : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, ${RECOMMENDED_NAME} ${formatCount(counted.replay.count)}`
       }
-      // 손가락은 누르면 고른 달이 남는다. 짚은 달은 마우스만 만든다 — 손을 뗀 뒤에도 남지 않게.
-      onPointerEnter={({ pointerType }) => {
+      // 손가락은 누르면 고른 달이 남는다. 짚은 달은 마우스만 만든다 — 손을 뗀 뒤에도 남지 않게. `enter`가 아니라 `move`로 받는다. 칸이 펼쳐지며 막대가
+      // 가만히 있는 마우스 아래로 들어와도 `enter`는 오고, 그러면 아무것도 하지 않았는데 범례가 바뀌어 옆 글이 밀린다(#1577).
+      onPointerMove={({ pointerType }) => {
         if (pointerType === 'mouse') onPoint();
       }}
       className='h-auto min-w-0 flex-1 shrink cursor-pointer flex-col items-stretch gap-0 rounded-badge px-0 text-table leading-tight text-tile-ink tabular-nums hover:bg-transparent hover:text-tile-ink focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100 aria-pressed:bg-transparent'

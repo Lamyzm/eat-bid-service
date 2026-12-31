@@ -4,6 +4,7 @@ import { z } from "zod";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { externalBidIdSchema } from "../../../atoms/source-code";
 import { codeReferenceSchema } from "../../../values/code-reference";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { itemReadingSchema } from "../../../values/item-reading";
@@ -148,6 +149,11 @@ export const openAuctionRowSchema = z.strictObject({
    * 공고 글에서 읽어 낸 품목이다(`include=item-reading`에만, ADR 0138). eaT가 준 품목은 위 `itemLabel`이고 여기 값으로 채우지 않는다.
    */
   itemReading: itemReadingSchema.optional(),
+  /**
+   * eaT 공고 id다(`include=external-bid-id`에만, #1446). 공고 상세 응답의 `externalBidId`와 같은 값이고, 확장이 eaT에서 그 공고를 열 때만
+   * 쓴다. 줄의 정체성은 `auctionAttemptId`, 사람이 보고 베끼는 번호는 `displayBidNo`다(AGENTS 2).
+   */
+  externalBidId: externalBidIdSchema.optional(),
 }).meta({ id: "OpenAuction", description: "One open auction observed in mart.open_auction_snapshot with the round summary for its (organization, floor rate) cohort." });
 
 export type OpenAuction = z.infer<typeof openAuctionRowSchema>;

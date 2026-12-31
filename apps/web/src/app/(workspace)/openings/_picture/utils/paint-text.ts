@@ -2,11 +2,11 @@
 import { shortSchoolName } from '@/app/(workspace)/openings/_utils/school-name';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { fitText, roundBox, textWidth, writeText } from './brush';
+import { fitText, roundBox, textWidth, writeText } from '@/app/(workspace)/openings/_utils/brush';
 import { AWARD_FONT, TEXT_GAP, TICK_RIGHT, TITLE_FONT, type Captions } from './captions';
 import type { Box, Layout } from './layout';
 import { NAME_ROWS } from './names';
-import { ticksOf } from './scale';
+import { ticksOf } from '@/app/(workspace)/openings/_utils/scale';
 import { heightAt, type Stage } from './stage';
 
 const FEW_ROWS = { school: 18, award: 35, gap: 52 };

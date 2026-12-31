@@ -182,7 +182,7 @@ def reap_orphan_test_containers() -> list[str]:
     ):
         name = verdict.container.name
         subprocess.run(
-            ["docker", "rm", "--force", name], check=False, capture_output=True
+            ["docker", "rm", "--force", "--volumes", name], check=False, capture_output=True
         )
         print(
             f"[reap] 시험 DB container를 지웠습니다: {name} "

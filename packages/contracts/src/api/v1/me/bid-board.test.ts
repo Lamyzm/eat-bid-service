@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { publicHttpOperationRegistry } from "../../registry";
 import { myBidBoardQuerySchema, myBidBoardV1Operations } from "./bid-board.operations";
-import { myBidBoardV1ResponseSchema } from "./bid-board.response";
+import { bidBoardRowSchema, myBidBoardV1ResponseSchema } from "./bid-board.response";
 
 const position = (order: number, amount: string, rate: string) => ({
   order,
@@ -144,6 +144,17 @@ describe("오늘 투찰 공개 계약", () => {
     const found = publicHttpOperationRegistry.filter((candidate) => candidate.operationId === "getMyBidBoard");
     expect(found).toHaveLength(1);
     expect(found[0]?.implementationOwner).toBe("server");
+  });
+
+  test("eaT 공고 id를 모르는 옛 web 계약은 그 칸이 있는 줄을 거절하므로 물은 줄에만 싣는다(#1446)", () => {
+    const [plain] = boardFixture().rows;
+    const asked = { ...plain, externalBidId: "900000000001" };
+    const oldWebRowSchema = bidBoardRowSchema.omit({ externalBidId: true });
+    expect(oldWebRowSchema.safeParse(asked).error?.issues).toMatchObject([{ code: "unrecognized_keys", keys: ["externalBidId"] }]);
+    expect(oldWebRowSchema.safeParse(plain).success).toBe(true);
+    expect(bidBoardRowSchema.safeParse(plain).success).toBe(true);
+    expect(bidBoardRowSchema.parse(asked).externalBidId).toBe("900000000001");
+    expect(myBidBoardQuerySchema.parse({ include: ["firm-cell", "external-bid-id"] })).toEqual({ include: ["firm-cell", "external-bid-id"] });
   });
 });
 

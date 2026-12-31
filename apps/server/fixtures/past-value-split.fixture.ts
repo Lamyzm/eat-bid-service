@@ -125,8 +125,9 @@ function scoreRows(buildId: number, cell: number, release = RELEASE): string {
       from unnest(array[${PAST_SPLIT_PARTIES.join(", ")}]) party cross join unnest(array['k2', 'v6', 'b0']) model;
     insert into mart.value_model_score_round
       (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id, multiple_ten_thousandths, replay_awarded,
-       in_sample, computed_in_build_id, source_release_id, calc_version, computed_at)
+       in_sample, ticket_multiples, computed_in_build_id, source_release_id, calc_version, computed_at)
     select ${buildId}, entered.party, entered.auction, entered.auction + 1000, '2026-09-01', model.id, ${cell} + model.shift, true, false,
+           case when model.id = 'k2' then (array[${cell}] || array(select generate_series(10182, 10200)))::smallint[] end,
            ${buildId}, '${release}', 'vcr4', '2026-09-30T00:50:00Z'
       from (values ${pastSplitNotices.flatMap((notice) => Object.keys(notice.submitted).map((party) => `(${party}, ${notice.auction})`)).join(", ")}) entered (party, auction)
      cross join (values ('k2', 0), ('b0', 4), ('v6', 8)) model (id, shift);`;
