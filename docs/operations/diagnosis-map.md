@@ -2,7 +2,7 @@
 id: DIAGNOSIS-MAP
 status: active
 canonical_for: operations-symptom-to-query-map
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-31
 review_trigger: monitoring-table-or-ingest-lineage-column-change
 ---
 
@@ -25,6 +25,7 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 | kubectl context | `eatbid-prod` (옛 이름 `eatbid-vm`은 없다) |
 | DB 읽기 | `kubectl --context eatbid-prod -n eatbid exec deployment/postgres -- psql -U eatbid -d eatbid -Atc "<sql>"` |
 | 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
+| API 속도 | `pnpm ops:speed`(아래 "API가 느리다") |
 | 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
 | Argo | `kubectl --context eatbid-prod -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
 
@@ -142,6 +143,25 @@ select t.supplier_party_id, min(t.target_since) as waiting_since
 `ingest.run.workflow_name`이 Argo Workflow 이름이다. OpenObserve `k8s` 스트림에서
 `kubernetes_labels_workflows_argoproj_io_workflow = '<workflow_name>'`으로 찾는다. 파드는 성공 즉시 지워지므로
 `kubectl logs`는 실패 파드에만 남아 있다. 실행 로그의 R2 사본은 `workflow-logs/YYYY/MM/<workflow_name>/`이다.
+
+### "API가 느리다"
+
+`pnpm ops:speed`가 서버의 `request_completed` 기록을 operation마다 세어 목표(ADR 0125 등급의 p95), 직전 버전과 견준다. 기본은 최근
+하루의 지금 버전과 직전 버전이고, 하루 안에 버전이 하나뿐이면 3일까지 넓힌다.
+
+| 인자 | 뜻 |
+|---|---|
+| `--json` | 에이전트가 읽는 꼴 |
+| `--over` | 목표를 넘은 operation만 |
+| `--limit 10` | 느린 순으로 앞의 10개 |
+| `--since 6h` | 기간(1h, 3h, 6h, 12h, 1d, 2d, 3d) |
+| `--build <sha 앞자리>[,<비교할 sha>]` | 버전 고르기. `all`이면 기간 전체를 버전 구분 없이 센다 |
+
+- 요청이 20개보다 적은 operation은 `표본 부족`으로 적고 목표를 넘었는지 판정하지 않는다. 그때의 p95는 가장 느린 요청 하나의 시간이다.
+- 백분위는 nearest-rank다. 원본 기록을 걸린 시간순으로 늘어놓고 `ceil(요청 수 × 0.95)`번째를 읽으면 같은 값이 나온다.
+- 로그인 확인에서 거절된 요청은 걸린 시간을 기록하지 않으므로(`request_rejected`) 표에 없다.
+- 로그 저장소의 자격은 root 하나라 PC로 꺼내지 않는다. 명령은 `openobserve-0` 파드 안에서 저장소 실행 파일의 `sql` 하위 명령을 부르고 센
+  결과만 받는다. OpenObserve를 올릴 때 이 하위 명령이 그대로인지 `pnpm ops:speed`를 한 번 돌려 확인한다.
 
 ### "이 관측의 원본"
 
