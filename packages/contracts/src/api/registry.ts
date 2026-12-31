@@ -20,6 +20,7 @@ import { myResultPeriodsV1OperationRegistry } from "./v1/me/result-periods.opera
 import { myWinnerRankingV1OperationRegistry } from "./v1/me/winner-ranking.operations";
 import { myValueMethodWinsV1OperationRegistry } from "./v1/me/value-method-wins.operations";
 import { myNoticeValuesV1OperationRegistry } from "./v1/me/notice-values.operations";
+import { myNoticeValueStatesV1OperationRegistry } from "./v1/me/notice-value-states.operations";
 import { myRecentBidAreasV1OperationRegistry } from "./v1/me/recent-bid-areas.operations";
 import { myEnteredAuctionsV1OperationRegistry } from "./v1/me/entered-auctions.operations";
 import { myBidHistorySummaryV1OperationRegistry } from "./v1/me/bid-history-summary.operations";
@@ -139,6 +140,8 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...myValueMethodWinsV1OperationRegistry,
   // 넣을 공고 펼침판의 보이는 쪽 값, 최근 넣은 지역(#1246), 개찰 전 넣은 공고(#1334)다. 목록은 공개 사실(`listOpenAuctions`)이고 이 셋은 계정 응답이다.
   ...myNoticeValuesV1OperationRegistry,
+  // 홈의 `오늘 넣을 공고`가 값이 있는 공고를 셀 때 쓴다. 값을 싣지 않아 화면 장부에 남지 않는다(#1546).
+  ...myNoticeValueStatesV1OperationRegistry,
   ...myRecentBidAreasV1OperationRegistry,
   ...myEnteredAuctionsV1OperationRegistry,
   // 새 넣을 공고가 처음 목록을 거르는 재료인 지난 1년 넣은 공고의 지역·품목 수다(#1325). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.

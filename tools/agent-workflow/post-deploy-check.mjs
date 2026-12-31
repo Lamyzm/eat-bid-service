@@ -1,15 +1,21 @@
-/** @module 책임: 릴리스가 운영에 반영됐는지 서버 빌드 헤더로 기다린 뒤 공개 주소의 주요 화면·API 응답 코드와 시간, 정본·사이트맵 주소의 호스트를 재고, 실패를 issue 하나에 쌓는 배포 후 확인 절차를 소유한다. */
+/** @module 책임: 릴리스가 운영에 반영됐는지 서버 빌드 헤더로 기다리며 그동안의 끊김을 재고, 반영된 뒤 공개 주소의 주요 화면·API 응답 코드와 시간, 정본·사이트맵 주소의 호스트를 확인하고, 실패를 issue 하나에 쌓는 배포 후 확인 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 
-/** 서버가 모든 응답에 붙이는 빌드 커밋 헤더다(apps/server create-app). 이 값이 바뀌면 새 서버 파드가 응답한다. */
-export const BUILD_HEADER = "x-eatbid-build";
+import { GAP_TARGETS, describeGaps, judgeGaps, takeSample } from "./rollout-gaps.mjs";
+
 export const FAILURE_ISSUE_TITLE = "배포 후 확인 실패: 운영 응답이 기대와 다르다";
 /** 화면 응답 예산. 장부 조회의 웹 예산(3초)과 같게 둔다. GitHub 미국 runner에서 재므로 왕복 지연이 들어 있다. */
 export const BUDGET_MS = 3_000;
 const ATTEMPTS = 3;
+/** 끊김을 재는 간격. 15초마다 부르면 그보다 짧은 끊김을 볼 수 없다. */
+const SAMPLE_INTERVAL_MS = 1_000;
+/** 새 커밋을 처음 본 뒤 더 재는 시간. 옛 서버 파드의 종료와 화면 서버의 교체가 그 뒤에 올 수 있다. */
+const SETTLE_MS = 120_000;
+/** GitHub compare가 답하지 않았을 때 다시 묻는 간격. */
+const COMPARE_RETRY_MS = 15_000;
 
 /**
  * 로그인 없이 볼 수 있는 확인 목록이다. 보호 화면은 로그인으로 보내는지(307)만 본다 — 그 응답도 web 파드의
@@ -184,37 +190,62 @@ async function probe(origin, check, fetchImpl) {
 }
 
 /**
- * 반영을 기다린 뒤 확인 목록을 돈다. 원격 호출(fetch, GitHub compare)은 주입받아 시험에서 바꾼다.
- * 반환: { outcome: "ok" | "fail" | "warn", reason, failures }
+ * 반영될 때까지 두 서버를 함께 부르며 표본을 쌓고, 새 커밋을 본 뒤에도 `settleMs`만큼 더 잰다. 반영 여부는 API 서버의
+ * 빌드 헤더로 판정한다. 같은 두 커밋의 앞뒤 관계는 바뀌지 않으므로 서버 커밋이 바뀔 때만 GitHub에 묻는다.
+ */
+async function watchRollout({ origin, releaseSha, deadlineMs, settleMs, sampleMs, fetchImpl, compare, sleep, now, log }) {
+  const until = now() + deadlineMs;
+  const samples = new Map(GAP_TARGETS.map((target) => [target.key, []]));
+  const gaps = () => describeGaps(GAP_TARGETS.map((target) => ({ target, verdict: judgeGaps(samples.get(target.key), now()) })));
+  let comparedSha;
+  let relation;
+  let retryAt = 0;
+  let logged;
+  let settledAt;
+  for (;;) {
+    const tick = now();
+    const taken = await Promise.all(GAP_TARGETS.map(async (target) => {
+      const sample = await takeSample({ origin, target, fetchImpl, now });
+      samples.get(target.key).push(sample);
+      return sample;
+    }));
+    if (settledAt === undefined) {
+      const servedSha = taken[GAP_TARGETS.findIndex((target) => target.key === "api")].build;
+      if (servedSha && servedSha !== releaseSha && (servedSha !== comparedSha || (relation === undefined && now() >= retryAt))) {
+        relation = compare(releaseSha, servedSha);
+        comparedSha = servedSha;
+        retryAt = now() + COMPARE_RETRY_MS;
+      }
+      const rollout = judgeRollout({ releaseSha, servedSha, relation: servedSha === comparedSha ? relation : undefined });
+      const line = `운영 서버 ${servedSha?.slice(0, 8) ?? "알 수 없음"} → ${rollout}`;
+      if (line !== logged) log(line);
+      logged = line;
+      if (rollout !== "waiting") settledAt = now() + settleMs;
+      else if (now() + sampleMs > until) return { reflected: false, servedSha, gaps: gaps() };
+    }
+    if (settledAt !== undefined && now() >= settledAt) return { reflected: true, gaps: gaps() };
+    await sleep(Math.max(0, sampleMs - (now() - tick)));
+  }
+}
+
+/**
+ * 반영을 기다린 뒤 확인 목록을 돈다. 원격 호출(fetch, GitHub compare)과 시계는 주입받아 시험에서 바꾼다.
+ * `gaps`는 기록일 뿐 결과를 바꾸지 않는다. 배포 중의 짧은 끊김은 이미 지나간 일이라 사람을 불러도 할 일이 없다.
+ * 반환: { outcome: "ok" | "fail" | "warn", reason, failures, gaps }
  */
 export async function runPostDeployCheck({
-  origin, releaseSha, event, deadlineMs, pollMs = 15_000,
-  fetchImpl = fetch, compare, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), log = () => {},
+  origin, releaseSha, event, deadlineMs, settleMs = SETTLE_MS, sampleMs = SAMPLE_INTERVAL_MS,
+  fetchImpl = fetch, compare, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = () => performance.now(), log = () => {},
 }) {
-  const until = performance.now() + deadlineMs;
-  let servedSha;
-  for (;;) {
-    try {
-      const response = await fetchImpl(`${origin}/api/auth/get-session`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      await response.arrayBuffer();
-      servedSha = response.headers.get(BUILD_HEADER) ?? undefined;
-    } catch (error) {
-      servedSha = undefined;
-      log(`서버 응답 없음: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const relation = servedSha && servedSha !== releaseSha ? compare(releaseSha, servedSha) : undefined;
-    const rollout = judgeRollout({ releaseSha, servedSha, relation });
-    log(`운영 서버 ${servedSha?.slice(0, 8) ?? "알 수 없음"} → ${rollout}`);
-    if (rollout !== "waiting") break;
-    if (performance.now() + pollMs > until) {
-      const outcome = judgeTimeout({ event });
-      return {
-        outcome,
-        reason: `마감(${Math.round(deadlineMs / 60_000)}분)까지 운영 서버가 이 릴리스로 바뀌지 않았다. 마지막 응답 커밋: ${servedSha ?? "없음"}. Argo auto-sync가 꺼졌거나 롤아웃이 멈췄는지 본다.`,
-        failures: [],
-      };
-    }
-    await sleep(pollMs);
+  const { reflected, servedSha, gaps } = await watchRollout({ origin, releaseSha, deadlineMs, settleMs, sampleMs, fetchImpl, compare, sleep, now, log });
+  if (!reflected) {
+    return {
+      outcome: judgeTimeout({ event }),
+      reason: `마감(${Math.round(deadlineMs / 60_000)}분)까지 운영 서버가 이 릴리스로 바뀌지 않았다. 마지막 응답 커밋: ${servedSha ?? "없음"}. Argo auto-sync가 꺼졌거나 롤아웃이 멈췄는지 본다.`,
+      failures: [],
+      gaps,
+    };
   }
 
   const results = [];
@@ -233,17 +264,18 @@ export async function runPostDeployCheck({
   const hosts = judgeHosts({ origin, bodies, seen });
   const failures = [...verdict.failures, ...hosts.failures];
   return failures.length === 0
-    ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답하고 정본·사이트맵 주소가 공개 주소를 가리킨다.", failures: [] }
+    ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답하고 정본·사이트맵 주소가 공개 주소를 가리킨다.", failures: [], gaps }
     : {
       outcome: "fail",
       reason: `반영은 됐지만 주요 화면·API 응답이나 정본·사이트맵 주소가 기대와 다르다.${hosts.wrongHost ? " 다른 호스트를 가리키는 주소가 있으니 이 배포의 web 빌드 환경 변수 `NEXT_PUBLIC_APP_URL`(SITE_URL·metadataBase의 원천, 없으면 https://eatbid.net)을 본다." : ""}`,
       failures,
+      gaps,
     };
 }
 
 function gh(args, { input } = {}) {
-  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true });
-  return { ok: result.status === 0, stdout: (result.stdout ?? "").trim(), stderr: (result.stderr ?? "").trim() };
+  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  return { ok: result.status === 0, stdout: (result.stdout ?? "").trim(), stderr: (result.error?.message ?? result.stderr ?? "").trim() };
 }
 
 /** 열린 실패 issue가 있으면 댓글로 쌓고, 없으면 연다. 실패가 이어지는 동안 issue가 늘지 않게 한다. */
@@ -276,7 +308,10 @@ async function main() {
     compare,
     log: (line) => process.stdout.write(`${line}\n`),
   });
-  const summary = `### 배포 후 확인: ${result.outcome}\n\n${result.reason}\n${result.failures.map((failure) => `- ${failure}`).join("\n")}\n`;
+  const summary = [
+    `### 배포 후 확인: ${result.outcome}`, "", result.reason, ...result.failures.map((failure) => `- ${failure}`), "",
+    "#### 반영되는 동안의 응답", "", ...result.gaps.map((line) => `- ${line}`), "",
+  ].join("\n");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   process.stdout.write(summary);
 

@@ -21,7 +21,7 @@ import {
   settled,
   sheet,
   signInHome,
-  toggle
+  pressTile
 } from './support/home/home-page';
 
 const ACCOUNT = '10-usual';
@@ -50,16 +50,35 @@ function expectAllMoved(seen: Seen<Record<string, never>>): void {
 }
 
 test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
-  test('처음 들어오면 칸의 큰 숫자가 굴러 서고 시계 고리와 막대가 자란다', async ({ page }) => {
+  test('처음 들어오면 칸의 큰 숫자가 굴러 서고 시각 줄과 막대가 자란다', async ({ page }) => {
     const seen = await movementFromStart(
       page,
       {
         '큰 숫자': FIRST_ROLL,
-        '시계 고리': { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
-        '시계 바늘': { selector: '[data-slot="dial-hand"]', read: 'rotate' },
-        막대: { selector: '[data-slot="row-fill"]', read: 'translate' }
+        '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
+        '날짜 막대': {
+          selector: '[data-tile="results"] [data-slot="column-fill"]',
+          read: 'translate'
+        },
+        '달 막대': {
+          selector: '[data-tile="missed"] [data-slot="column-fill"]',
+          read: 'translate'
+        },
+        '순위 막대': { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
       },
       () => open(page)
+    );
+    expectAllMoved(seen);
+  });
+
+  test('시계를 펼친 주소로 들어오면 고리가 차고 바늘이 돌아 선다', async ({ page }) => {
+    const seen = await movementFromStart(
+      page,
+      {
+        고리: { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
+        바늘: { selector: '[data-slot="dial-hand"]', read: 'rotate' }
+      },
+      () => open(page, '?open=clock')
     );
     expectAllMoved(seen);
   });
@@ -112,11 +131,11 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
       내용: { selector: '[data-expanded] [data-slot="tile-full"]', read: 'opacity' }
     } as const;
     // 처음 펼칠 때는 내용을 받아 오는 일이 섞이므로 한 번 여닫은 뒤에 잰다.
-    await toggle(page, 'results').click();
+    await pressTile(page, 'results');
     await homeReady(page);
     await page.keyboard.press('Escape');
     await settled(page);
-    expectAllMoved(await movementOf(page, probes, () => toggle(page, 'results').click()));
+    expectAllMoved(await movementOf(page, probes, () => pressTile(page, 'results')));
     await homeReady(page);
     expectAllMoved(await movementOf(page, { 칸: probes.칸 }, () => page.keyboard.press('Escape')));
   });
@@ -155,7 +174,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
     expectAllMoved(picked);
   });
 
-  test('놓쳤지만 칸을 펼친 채 사업장을 바꾸면 합계와 달 막대가, 공고를 고르면 값 자가 이어 움직인다', async ({
+  test('eatbid 값이었다면 낙찰 칸을 펼친 채 사업장을 바꾸면 합계와 달 막대가, 공고를 고르면 값 자가 이어 움직인다', async ({
     page
   }) => {
     await open(page, '?open=missed');
@@ -163,7 +182,10 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
       page,
       {
         '달 막대': { selector: '[data-expanded] [data-slot="column-fill"]', read: 'translate' },
-        '합계 금액': { selector: `[data-expanded] ${DIGITS}`, read: 'digits' },
+        '두 낙찰 수': {
+          selector: `[data-expanded] [data-slot="tile-facts"] ${DIGITS}`,
+          read: 'digits'
+        },
         '작은 숫자': {
           selector: '[data-expanded] [data-slot="flow-step"]::before',
           read: 'transform'
@@ -197,7 +219,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
   });
 });
 
-test('화면 코드가 늦게 붙어도 이미 다 자란 시계 고리와 막대는 칸을 여닫을 때 다시 자라지 않는다', async ({
+test('화면 코드가 늦게 붙어도 이미 다 자란 시각 줄과 막대는 다른 칸을 여닫을 때 다시 자라지 않는다', async ({
   page
 }) => {
   // 자라는 움직임이 끝난 뒤에야 화면 코드를 받는다.
@@ -209,18 +231,18 @@ test('화면 코드가 늦게 붙어도 이미 다 자란 시계 고리와 막�
   const seen = await looksDuring(
     page,
     {
-      '시계 고리': { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
-      막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
+      '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
+      '순위 막대': { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {
-      await toggle(page, 'results').click();
+      await pressTile(page, 'results');
       await homeReady(page);
       await expect(frame(page, 'rank').locator('[data-slot="tile-figure"]')).toBeHidden();
       await page.keyboard.press('Escape');
       await settled(page);
     }
   );
-  expect(seen).toEqual({ '시계 고리': 1, 막대: 1 });
+  expect(seen).toEqual({ '시각 줄': 1, '순위 막대': 1 });
 });
 
 test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸과 둘레는 밀리지 않는다', async ({

@@ -88,6 +88,13 @@ async function savePhone(page: Page, phone: string): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 
+/** 메뉴는 React가 붙은 뒤에만 열린다. 느린 러너에서 그 전에 누르면 메뉴가 열리지 않은 채 시험이 끝난다(#1585). */
+async function openAccountMenu(page: Page): Promise<void> {
+  const menu = page.getByRole('button', { name: '계정 메뉴' });
+  await hydrated(menu);
+  await menu.click();
+}
+
 test.describe('로그인 계정의 사업자 설정', () => {
   let firstContext: BrowserContext;
   let secondContext: BrowserContext;
@@ -246,7 +253,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await secondPage.goto('/account?open=me');
     await expect(secondPage.getByLabel('연락받을 번호')).toHaveValue(SECOND_PHONE);
 
-    await secondPage.getByRole('button', { name: '계정 메뉴' }).click();
+    await openAccountMenu(secondPage);
     await secondPage.getByRole('menuitem', { name: '로그아웃' }).click();
     // 로그인 화면에는 계정 메뉴가 없다. 넘어가기 전에 잠깐 바뀌는 메뉴의 글이 아니라 도착한 화면을 본다.
     await expect(secondPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/login\\?next=%2Faccount`));
@@ -266,7 +273,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     // 이 스위트의 계정은 이용권이 없다. 2026-12-19 사장님 결정(A안, #1157)으로 업무 화면이 모두 열린다 — 앞으로 넣을 값만 가린다.
     await firstPage.goto('/results');
     await expect(firstPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/results(\\?|$)`));
-    await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
+    await openAccountMenu(firstPage);
     await firstPage.getByRole('menuitem', { name: '사업장' }).click();
     await expect(firstPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/account(\\?|$)`));
   });

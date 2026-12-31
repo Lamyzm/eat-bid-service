@@ -1,8 +1,8 @@
 /** @module 책임: 찾기 칸에 적은 글이 지역이나 품목의 이름이면, 글자로 찾는 대신 그 거름으로 바꿀 줄을 정한다. `부산`을 적은 사람이 최근 넣은 지역 안에서만 찾다가 빈 목록을 보지 않게 한다. */
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
-import { areaFullName, type Area } from '@/app/(workspace)/work/_utils/areas';
-import type { NoticeSearch } from '@/app/(workspace)/work/_utils/notice-search';
+import { areaFullName, type Area } from '@/entities/open-notice/utils/areas';
+import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 
 export interface NamePick {
   readonly key: string;

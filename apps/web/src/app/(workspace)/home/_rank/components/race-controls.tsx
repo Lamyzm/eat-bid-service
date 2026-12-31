@@ -1,6 +1,8 @@
 /** @module 책임: 누적 그림의 달을 고르는 단추 줄, 처음부터 넘겨 보는 재생 단추와 선 색의 범례를 그린다. */
 'use client';
 
+import type { CSSProperties } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { LegendMark, TileLegend } from '@/shared/ui/expand-board/tile-face';
@@ -26,8 +28,9 @@ export function RaceControls({
       <div
         role='group'
         aria-label='어느 달까지 볼지'
-        className='grid gap-1'
-        style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}
+        // 휴대폰에서는 열두 달을 두 줄로 나눠 단추 하나의 폭이 44px을 넘는다.
+        className='grid grid-cols-[repeat(var(--months),minmax(0,1fr))] gap-1 max-sm:grid-cols-6'
+        style={{ '--months': months.length } as CSSProperties}
       >
         {months.map((month, index) => (
           <Button
@@ -37,8 +40,8 @@ export function RaceControls({
             aria-label={monthTitle(month)}
             aria-pressed={index === race.at}
             className={cn(
-              // 단추 사이의 틈도 눌린다. 한 해 끝 휴대폰에서는 단추 하나의 폭이 24px밖에 되지 않는다. 틈의 절반(2px)에 단추의 투명 테두리 1px을 더한 만큼 넓힌다.
-              'relative isolate h-11 min-w-0 rounded-cta px-0 text-table font-bold tracking-tight after:absolute after:-inset-x-0.75 after:inset-y-0',
+              // 단추 사이의 틈도 눌린다. 틈의 절반(2px)에 단추의 투명 테두리 1px을 더한 만큼 넓힌다.
+              'relative isolate h-11 min-w-0 rounded-cta px-0 text-table font-bold tracking-tight after:absolute after:-inset-x-0.75 after:inset-y-0 max-sm:after:-inset-y-0.75',
               index === race.at
                 ? 'z-1 bg-tile-mark text-tile-ground hover:bg-tile-mark hover:text-tile-ground'
                 : 'bg-tile-track text-tile-ink hover:bg-tile-mark hover:text-tile-ink',
@@ -51,7 +54,7 @@ export function RaceControls({
             ) : null}
             <span>
               {monthNumber(month)}
-              <span className='@max-sm/tile-side:hidden'>월</span>
+              <span className='sm:@max-sm/tile-side:hidden'>월</span>
             </span>
           </Button>
         ))}

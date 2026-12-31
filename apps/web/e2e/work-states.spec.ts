@@ -16,6 +16,7 @@ import {
   tile,
   workReady
 } from './support/work/work-page';
+import { fetchRoute } from './support/fetch-route';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -53,7 +54,7 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   let gone = '';
   await signInWork(page, '3');
   await page.route('**/notice-values?*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const body = (await response.json()) as { rows: { auctionId: string }[] };
     gone ||= body.rows[1]!.auctionId;
     await route.fulfill({
@@ -81,7 +82,7 @@ test('넣은 것을 확인한 공고에만 넣음이 붙고, 카드가 넣은 �
   const entered: { auctionId: string; businessIds: string[] }[] = [];
   await signInWork(page, '3');
   await page.route('**/me/entered-auctions*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     entered.push(...((await response.json()) as { auctions: typeof entered }).auctions);
     await held.promise;
     await route.fulfill({ response });
@@ -151,7 +152,7 @@ test('eaT에서 돌아오면 넣은 공고를 다시 읽어 표시한다', async
   let back = false;
   await signInWork(page, '3');
   await page.route('**/me/entered-auctions*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const body = (await response.json()) as object;
     await route.fulfill({ response, json: back ? body : { ...body, auctions: [] } });
   });
@@ -254,7 +255,7 @@ test('이어 읽던 자리가 사라지면 다시 시도로 첫 쪽부터 다시
         failed = true;
         return route.fulfill({ status: 503 });
       }
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       await new Promise((resolve) => setTimeout(resolve, 300));
       if (!next && failed && route.request().failure() === null) reread = true;
       return route.fulfill({ response });

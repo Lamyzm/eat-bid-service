@@ -5,6 +5,7 @@ import { lookAgain, rewriteMarks } from '../home/home-intake';
 import { signInHome } from '../home/home-page';
 import { hydrated } from '../hydrated';
 import { openingDayAt, type OPENING_DAYS } from './notices';
+import { fetchRoute } from '../fetch-route';
 
 export type OpeningDayName = keyof typeof OPENING_DAYS;
 
@@ -117,7 +118,7 @@ export async function failDays(page: Page): Promise<() => Promise<void>> {
 export async function resultsComing(page: Page, more: number): Promise<() => Promise<void>> {
   let arrived = false;
   await page.route(/\/api\/v1\/opening-days(\?|$)/, async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const list = await response.json();
     const today = list.days.find(({ day }: { day: string }) => day === openingDayAt('today'));
     if (arrived) today.awardedCount += more;

@@ -701,7 +701,8 @@ main 병합
     뒤에 2초 줄을 서도 늦어질 뿐 실패하지 않는다. 2026-12-24부터 정시 수집이 24시간 돌아 수집이 쉬는 빈틈은 없다(ADR 0133). 백업·mart 시각에는 ADR 0087(PR #367)의 deny sync window가 동기화 시작 자체를
     미룬다. 창이 없어도 재시도가 기다린다.
   - 예약을 멈춰야 하면 `suspend: true`를 커밋한다(ADR 0084 결정 5). kubectl로 바꾼 suspend는 다음 동기화가 git 값으로
-    되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다).
+    되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다). 이 커밋은 마이그레이션 뒤의 wave에서 적용되므로
+    마이그레이션보다 먼저 멈춰야 하면 마이그레이션이 없는 릴리스로 먼저 낸다(ADR 0150).
 - **운영 시험 기록으로 내는 마이그레이션 릴리스(ADR 0130).** 판정기가 잠금·훑기로 판정한 문장(큰 표의 색인·제약 추가·제약 확인·
   `SET NOT NULL`, 표를 다시 쓰는 열, 큰 표를 읽어 넣기)은 저장소의 운영 시험 기록 `packages/db/migration-rehearsals/<폴더>.json`이
   지금 SQL의 해시와 맞고, 한 릴리스에서 푸는 기록의 문장 실행 시간 합이 2초(migration Job의 시도당 `lock_timeout`) 이하이면 자동
@@ -721,8 +722,11 @@ main 병합
     마이그레이션 밖에서 나눠 한다. 지우기는 옛 server가 더 쓰지 않는 릴리스 다음에 낸다(expand–contract).
   - 그다음 `pnpm workflow:tag -- vX.Y.Z`로 태그한다. 동기화 시각은 고르지 않아도 된다. 같은 migration Job이 잠금을 다시 시도한다.
     다만 큰 표를 훑는 동안 앱이 막히는 것은 재시도가 줄이지 못하므로, 그런 릴리스는 사용자가 적은 시각에 태그한다.
-  - 적용 순서는 wave 0(WorkflowTemplate·postgres 등) → 1(migration) → 2(db-provisioning) → 3(server·web)이다.
-    새 dataplane 이미지는 마이그레이션보다 먼저 서고 옛 server는 새 schema를 잠깐 본다. 열을 더할 때는 그 이름이
+  - 적용 순서는 wave 0(postgres·Secret·ConfigMap 등) → 1(migration) → 2(db-provisioning) →
+    3(server·web·`WorkflowTemplate`·`CronWorkflow`)이다([ADR 0150](../adr/0150-argo-workflow-objects-sync-after-migration.md)).
+    새 dataplane 이미지는 server·web처럼 마이그레이션과 권한 부여 뒤에 선다. 그 전까지 예약 작업은 옛 템플릿과 옛 이미지로
+    돌므로 옛 server·dataplane이 새 schema를 잠깐 본다. wave 0의 ConfigMap·Secret·RBAC에서 항목을 지우는 변경은 옛 템플릿이
+    아직 읽는지 확인한다. 열을 더할 때는 그 이름이
     기존 쿼리의 `t.*`와 같은 이름 별칭과 겹치지 않는지 확인한다(겹치면 모호성 오류).
   - postgres Deployment는 `Recreate`다. RollingUpdate는 새 Pod를 먼저 띄워 두 인스턴스가 같은 데이터 디렉터리를
     1분간 함께 썼고 카탈로그 색인이 상했다(`REINDEX SYSTEM`으로 복구). 컨테이너마다 PID·IPC 이름공간이 달라

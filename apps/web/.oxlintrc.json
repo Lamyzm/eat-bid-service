@@ -92,6 +92,20 @@
         "prefer-rest-params": "error",
         "prefer-spread": "error"
       }
+    },
+    {
+      "files": ["e2e/**/*.ts"],
+      "excludeFiles": ["e2e/support/fetch-route.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "route",
+            "property": "fetch",
+            "message": "e2e/support/fetch-route.ts의 fetchRoute(route)를 씁니다(#1585)."
+          }
+        ]
+      }
     }
   ]
 }

@@ -11,7 +11,7 @@ import { useNoticeFilter } from '@/app/(workspace)/work/_hooks/use-notice-filter
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
-import { EVERY_NOTICE, hasConditions } from '@/app/(workspace)/work/_utils/notice-search';
+import { EVERY_NOTICE, hasConditions } from '@/entities/open-notice/utils/notice-search';
 import { useSearchText } from '../hooks/use-search-text';
 import { widenedForNoRecord } from '../utils/present-chips';
 import { namePicks } from '../utils/present-name-picks';

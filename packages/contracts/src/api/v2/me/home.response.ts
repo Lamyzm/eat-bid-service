@@ -20,7 +20,7 @@ import { myAuctionLedgerResultSchema } from "../../v1/me/auction-ledger-mine.res
 import { maxRegisteredBusinesses } from "../../v1/me/business.resource";
 import { myResultFiguresSchema } from "../../v1/me/result-periods.response";
 
-/** 개찰 날·이번 달 칸에 싣는 줄 상한이다. 성수기 한 달 사업장 10곳이 수백 줄이라 넉넉히 두고, 넘으면 `total`이 잘린 것을 알린다. */
+/** 개찰 날·이번 달 칸에 싣는 줄 상한이다. 성수기 한 달 사업장 10곳이 수백 줄이라 넉넉히 두고, 넘으면 `total`이 잘린 것을 알린다. `closingToday`도 같은 상한을 쓴다. */
 export const maxMyHomeMonthRows = 1000;
 /** 새로 나온 결과에 싣는 줄 상한이다. 화면은 앞의 몇 줄만 보이고 나머지는 `total`로 센다. */
 export const maxMyHomeListRows = 20;
@@ -90,6 +90,9 @@ export const myHomeRowSchema = z.strictObject({
   itemLabel: z.string().min(1).max(512).nullable(),
   state: z.discriminatedUnion("kind", [myHomeOpenedStateSchema, myHomeBeforeOpeningStateSchema]),
 }).meta({ id: "MyHomeRow" });
+
+/** 홈 줄에 공고의 마감 시각을 더한 것이다. 마감과 개찰은 다른 시각이고, eaT 공고는 대개 마감 한 시간 뒤에 개찰한다. */
+export const myHomeClosingRowSchema = myHomeRowSchema.safeExtend({ closesAt: instantTextSchema }).meta({ id: "MyHomeClosingRow" });
 
 /**
  * 개찰 날 — 홈 `다음 개찰까지` 칸이다. 오늘(KST) 내 개찰이 있으면 오늘, 없으면 앞으로 31일 안의 다음 개찰일이다(개찰 없는 날의 `내일 9시`).
@@ -246,6 +249,12 @@ export const myHomeV2ResponseSchema = z.strictObject({
   replayWins: myHomeReplayWinsSchema,
   /** `include=region`을 보낸 요청에만 있다. 넣은 공고의 시도를 하나도 읽지 못했으면 null이다. */
   region: myHomeRegionSchema.nullable().optional(),
+  /**
+   * 오늘(`today`) 마감하는 공고에 내가 넣은 줄이고, 마감이 이른 줄부터다. 이미 마감한 공고와 아직 마감하지 않은 공고, 개찰 전과 후가 모두 있다. 홈의 다른 줄과
+   * 같은 회차 요약에서 고르므로 요약에 없는 공고(기초금액이나 개찰 시각을 아직 모르는 공고)와 마감 시각을 관측하지 못한 공고는 없다. 상한을 넘으면 마감이 늦은
+   * 줄부터 빠진다. `openingDay`는 개찰 날짜로 모으므로 두 묶음의 공고가 다를 수 있다. `include=closing-today`를 보낸 요청에만 있다(#1546).
+   */
+  closingToday: z.array(myHomeClosingRowSchema).max(maxMyHomeMonthRows).optional(),
   basis: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),
@@ -259,6 +268,7 @@ export const myHomeV2ResponseSchema = z.strictObject({
 }).meta({ id: "MyHomeV2Response" });
 
 export type MyHomeRowWire = z.output<typeof myHomeRowSchema>;
+export type MyHomeClosingRowWire = z.output<typeof myHomeClosingRowSchema>;
 export type MyHomeOpenedStateWire = z.output<typeof myHomeOpenedStateSchema>;
 export type MyHomeBeforeOpeningStateWire = z.output<typeof myHomeBeforeOpeningStateSchema>;
 export type MyHomeWinnerWire = z.output<typeof myHomeWinnerSchema>;

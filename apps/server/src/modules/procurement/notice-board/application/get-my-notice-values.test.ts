@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
+import { myNoticeValueStatesV1ResponseSchema } from "@eatbid/contracts";
 
 import { amountAccessGate, noSeatGate, type AmountAccessGate } from "../../../../../fixtures/amount-access.fixture";
 import { area, auction, learnedValues, linked, principal, rounds } from "../../../../../fixtures/get-my-bid-board.fixture";
@@ -17,7 +18,7 @@ import { DecideLearnedPick } from "../../application/decide-learned-pick";
 import { DecideMarketPick } from "../../application/decide-market-pick";
 import { GetBusinessBidValue } from "../../application/get-business-bid-value";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../../application/open-auction-reader";
-import { toMyNoticeValuesResponse } from "../presentation/http/notice-values.presenter";
+import { toMyNoticeValuesResponse, toMyNoticeValueStatesResponse } from "../presentation/http/notice-values.presenter";
 import { GetMyNoticeValues, type MyNoticeValuesRecord } from "./get-my-notice-values";
 import { unsplitAccountValues } from "../../../../../fixtures/account-values.fixture";
 import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
@@ -101,7 +102,7 @@ function subject(options: PartOptions & {
 }
 
 const run = (target: GetMyNoticeValues, ids: readonly bigint[], businessIds: readonly bigint[] | null = null, includeValueModels = false) =>
-  new EffectRunner().run(target.execute({ principal, auctionAttemptIds: ids, businessIds, includeValueModels }));
+  new EffectRunner().run(target.execute({ principal, auctionAttemptIds: ids, businessIds, includeValueModels, shown: "values" }));
 
 /** 줄마다 [전국 값, 사업장 칸들, 표 한 칸]을 사람이 읽는 말로 접는다. */
 function shape(record: MyNoticeValuesRecord) {
@@ -234,6 +235,32 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
     const hidden = await run(subject({ ...input, access: noSeatGate() }), [1n]);
     const text = JSON.stringify(toMyNoticeValuesResponse(hidden, false));
     for (const leak of leaks) expect(text.includes(leak)).toBe(false);
+  });
+
+  test("값이 있는지만 물으면 표 한 칸과 같은 판정을 금액 없이 내고 장부에 남기지 않는다(#1546)", async () => {
+    const recorded: BidDisplayEntry[] = [];
+    const input = {
+      auctions: [
+        auction({ auctionAttemptId: 1n }),
+        auction({ auctionAttemptId: 2n, baseAmount: null }),
+        auction({ auctionAttemptId: 3n, floorRate: EIGHTY_EIGHT }),
+      ],
+      businesses: [linked(101n), unobserved(105n)],
+      ledger: { record: async (entry: { readonly entries: readonly BidDisplayEntry[] }) => { recorded.push(...entry.entries); } },
+    };
+    // 9는 물었지만 지금 열린 공고가 아니라 답에서 빠진다.
+    const asked = { principal, auctionAttemptIds: [1n, 2n, 3n, 9n], businessIds: null, includeValueModels: false } as const;
+    const states = toMyNoticeValueStatesResponse(await new EffectRunner().run(subject(input).execute({ ...asked, shown: "states" })));
+    expect(states.rows).toEqual([
+      { auctionId: "1", state: "value" },
+      { auctionId: "2", state: "not-computed" },
+      { auctionId: "3", state: "floor-rate-excluded" },
+    ]);
+    expect(myNoticeValueStatesV1ResponseSchema.parse(states)).toEqual(states);
+    expect(recorded).toEqual([]);
+    const shown = toMyNoticeValuesResponse(await run(subject(input), [1n, 2n, 3n]), true);
+    expect(shown.rows.map((row) => row.summary.kind === "none" ? row.summary.reason : "value")).toEqual(states.rows.map((row) => row.state));
+    expect(recorded.length).toBeGreaterThan(0);
   });
 
   test("이용권 판정이 실패하면(unavailable) 이용권 없음이라 말하지 않고 계산 전이다", async () => {

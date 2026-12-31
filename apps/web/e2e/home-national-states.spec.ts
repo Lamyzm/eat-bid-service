@@ -3,7 +3,7 @@
  * 모습들이 창 열한 가지에서 넘치거나 잘리지 않는지를 함께 본다.
  */
 import type { IntakeStatusV1Response } from '@eatbid/contracts/api/v1/intake';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { FIXTURE_SIDOS } from '../src/app/(workspace)/home/__fixtures__/national-regions';
 import { countThrough, lookAgain, rewriteMarks, stopRewriting } from './support/home/home-intake';
@@ -24,6 +24,7 @@ import {
   listedCount,
   listTitle,
   newsButton,
+  numberIn,
   regionOf,
   rows,
   sidoLabels,
@@ -34,6 +35,7 @@ import {
 import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
+import { fetchRoute } from './support/fetch-route';
 
 const OPEN = '?open=national';
 
@@ -62,11 +64,6 @@ const through =
 
 /** 수집이 통째로 멈춘 밤이다. 공고와 결과는 저마다 끝나 두 시각이 조금 다르다. 가장 긴 글이 나오는 날이기도 하다. */
 const STOPPED_LAST_FRIDAY = through('2026-12-18T09:05:00Z', '2026-12-18T09:30:00Z');
-
-const boxes = (texts: Locator) =>
-  texts.evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect().toJSON())
-  );
 
 test.afterEach(stopRewriting);
 
@@ -121,9 +118,9 @@ test.describe('수집 늦음', () => {
     await openHome(page, { account: '3-usual-stalled' });
     const counts = board(page).locator('[data-slot="national-counts"]');
     await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
-    await expect(sidoLabels(page).filter({ hasText: /\d/ })).toHaveCount(0);
     await toggle(page, 'national').click();
     await homeReady(page);
+    await expect(sidoLabels(page).filter({ hasText: /\d/ })).toHaveCount(0);
     for (const name of ['모두', '새 공고', '결과'])
       await expect(newsButton(page, name)).toHaveAccessibleName(`${name} 건수 모름`);
     // 몇 건이 남았는지 모르므로 오늘 개찰 수만 말하고 막대를 그리지 않는다.
@@ -151,9 +148,7 @@ test.describe('수집 늦음', () => {
       const counts = board(page).locator('[data-slot="national-counts"]');
       await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
       await expect(unreadNote(page)).toHaveText('마지막 수집 어제 18:30');
-      await expect(clockFigure(page)).toContainText(
-        '–건수 모름오늘 나온 결과마지막 수집 어제 18:30개찰 전 공고는 크롬 확장을'
-      );
+      await expect(clockFigure(page)).toContainText(/명단 나오기 전\d+건마지막 수집어제 18:30/);
       await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
       await toggle(page, 'national').click();
       await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
@@ -168,8 +163,8 @@ test.describe('수집 늦음', () => {
     await countThrough(page, USUAL_THROUGH);
     await openHome(page, { account: '3-off-stalled' });
     await expect(unreadNote(page)).toHaveText('공고 마지막 수집 어제 18:30');
-    // 시계 칸은 결과만 세고, 결과는 방금 수집했다.
-    await expect(clockFigure(page)).toContainText('오늘 나온 결과');
+    // 시계 칸이 기다리는 것은 결과이고, 결과는 방금 수집했다.
+    await expect(clockFigure(page)).toContainText('명단 나오기 전');
     await expect(clockFigure(page)).not.toContainText('마지막 수집');
     await toggle(page, 'national').click();
     await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
@@ -177,7 +172,7 @@ test.describe('수집 늦음', () => {
     );
   });
 
-  test('마지막 수집 글이 생겨도 지도와 다이얼이 움직이지 않는다', async ({ page }) => {
+  test('마지막 수집 글이 생겨도 지도와 시각 줄이 움직이지 않는다', async ({ page }) => {
     // 소식이 없는 날이라 두 갈래를 다 읽고도 0건이다.
     let change = (marks: Marks): Marks => marks;
     await rewriteMarks(page, (marks) => change(marks));
@@ -189,9 +184,10 @@ test.describe('수집 늦음', () => {
     await expect(unreadNote(page)).toHaveCount(0);
     const places = () =>
       Promise.all(
-        [board(page).locator('[data-slot="sido-frame"]'), clockFigure(page).locator('svg')].map(
-          (picture) => picture.boundingBox()
-        )
+        [
+          board(page).locator('[data-slot="sido-frame"]'),
+          clockFigure(page).locator('[data-slot="hour-line"]')
+        ].map((picture) => picture.boundingBox())
       );
     const before = await places();
     const shifts = await watchShifts(page);
@@ -201,12 +197,11 @@ test.describe('수집 늦음', () => {
       '공고 마지막 수집 지난 금요일 18:05',
       '결과 마지막 수집 지난 금요일 18:30'
     ]);
-    await expect(clockFigure(page)).toContainText('결과 마지막 수집 지난 금요일 18:30');
     expect(await places()).toEqual(before);
     expect(await shifts()).toBe(0);
   });
 
-  test('가장 긴 마지막 수집 글도 창 열한 가지에서 지도의 이름표와 다이얼의 글에 겹치지 않는다', async ({
+  test('가장 긴 마지막 수집 글도 창 열한 가지에서 잘리거나 옆의 글에 겹치지 않는다', async ({
     page
   }) => {
     await rewriteMarks(page, STOPPED_LAST_FRIDAY);
@@ -217,18 +212,20 @@ test.describe('수집 늦음', () => {
       await settled(page);
       await expect(unreadNote(page)).toBeVisible();
       await expectWindowFit(page, at);
-      // 지도의 이름표는 읽기 도구에 숨긴 글이라 위의 검사가 재지 않는다.
-      const [note] = await boxes(unreadNote(page));
-      const labels = await boxes(sidoLabels(page).filter({ visible: true }));
-      expect(labels.length, at).toBeGreaterThan(0);
-      const covered = labels.filter(
-        (label) =>
-          label.left < note!.right &&
-          label.right > note!.left &&
-          label.top < note!.bottom &&
-          label.bottom > note!.top
-      );
-      expect(covered, at).toEqual([]);
+    }
+  });
+
+  test('큰 창에서 다른 칸을 펼치면 좁아진 칸에는 건수만 남고 마지막 수집 글이 덮지 않는다', async ({
+    page
+  }) => {
+    await rewriteMarks(page, STOPPED_LAST_FRIDAY);
+    await openHome(page, { account: '3-off-stalled', search: '?open=results' });
+    await expect(board(page).locator('[data-slot="national-counts"]')).toBeVisible();
+    for (const size of WINDOW_SIZES.filter(({ width }) => width >= 1024)) {
+      await page.setViewportSize(size);
+      await settled(page);
+      await expect(unreadNote(page)).toBeHidden();
+      await expectWindowFit(page, `${size.width}×${size.height}`);
     }
   });
 });
@@ -342,9 +339,9 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       for (const { winner } of RESULT_SOURCE)
         if (winner !== null)
           wins.set(winner.supplierPartyId, (wins.get(winner.supplierPartyId) ?? 0) + 1);
-      await expect(frame(page, 'rank')).toContainText('오늘 전국 낙찰 1위');
-      await expect(frame(page, 'rank')).toContainText(
-        `개찰 결과 ${items(RESULT_SOURCE.length)} 중 ${items(Math.max(...wins.values()))} 낙찰`
+      await expect(frame(page, 'rank')).toContainText('오늘 전국 1위');
+      await expect(frame(page, 'rank').locator('[data-slot="tile-caption"]')).toHaveText(
+        items(Math.max(...wins.values()))
       );
 
       await toggle(page, 'national').click();
@@ -355,7 +352,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
   test('요약은 그대로이고 새 결과만 수집했어도 오늘 전국 1위를 다시 읽는다', async ({ page }) => {
     let isCollected = false;
     await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const status = await response.json();
       if (isCollected) {
         // 앞의 순위를 읽은 때(`HOME_NOW`)보다 나중에 끝난 수집이다.
@@ -365,17 +362,17 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       await route.fulfill({ response, json: status });
     });
     await page.route('**/api/v1/intake/today*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const today = await response.json();
       if (isCollected) {
         today.meta.asOf = '2026-12-23T02:30:01Z';
-        today.winners.results += 5;
+        today.winners.top[0].auctionCount += 5;
       }
       await route.fulfill({ response, json: today });
     });
-    const rank = frame(page, 'rank');
+    const first = frame(page, 'rank').locator('[data-slot="tile-caption"]');
     await openHome(page, { account: '3-zero' });
-    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length)} 중`);
+    const before = numberIn(await first.textContent());
     const reads = watchIntakeReads(page);
 
     await lookAgain(page);
@@ -384,7 +381,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
 
     isCollected = true;
     await lookAgain(page);
-    await expect(rank).toContainText(`개찰 결과 ${items(RESULT_SOURCE.length + 5)} 중`);
+    await expect(first).toHaveText(items(before + 5));
     await settled(page);
     expect(reads.sent.filter((read) => read.startsWith('today'))).toHaveLength(1);
   });

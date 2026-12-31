@@ -9,10 +9,9 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
-import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { ReadState } from '@/app/(workspace)/home/_utils/read-state';
 import { usePrepareRace, useRanking } from '../hooks/use-ranking';
-import { rankView, type RankedView } from '../utils/present-ranking';
+import { firstCaption, rankView, type RankedView } from '../utils/present-ranking';
 import { RANK_TILE } from '../utils/tile';
 import { RankFace } from './rank-face';
 import { TodayWinnersTile } from './today-winners-tile';
@@ -21,9 +20,8 @@ const RankFull = lazyFull(() => import('./rank-full'));
 
 export function RankTile() {
   const state = useRanking();
-  const { nameOf, firmOf } = useHomeBusinesses();
   if (state.kind !== 'ready') return <MyRankTile state={state} />;
-  const view = rankView(state.value, nameOf, firmOf);
+  const view = rankView(state.value);
   switch (view.kind) {
     case 'unranked':
       return <TodayWinnersTile />;
@@ -39,6 +37,7 @@ function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
   return (
     <BoardTile
       {...RANK_TILE}
+      phoneFlow
       fullTitle='가장 많이 낙찰받은 업체'
       onIntent={() => {
         RankFull.preload();
@@ -46,7 +45,11 @@ function MyRankTile({ state }: { readonly state: ReadState<RankedView> }) {
       }}
       full={ranked ? <RankFull firstPick={picked} /> : null}
     >
-      <ReadFace state={state}>{(view) => <RankFace view={view} onPick={pick} />}</ReadFace>
+      <ReadFace state={state}>
+        {({ first, rows }) => (
+          <RankFace first={first.name} caption={firstCaption(first)} rows={rows} onPick={pick} />
+        )}
+      </ReadFace>
     </BoardTile>
   );
 }

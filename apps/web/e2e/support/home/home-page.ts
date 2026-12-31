@@ -2,13 +2,14 @@
 import { expect, type Page } from '@playwright/test';
 
 import { hydrated } from '../hydrated';
+import { watchShifts } from '../layout-shifts';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './account';
 
 export const HOME_TILES = [
-  { id: 'clock', name: '다음 개찰까지' },
+  { id: 'clock', name: '오늘 넣을 공고' },
   { id: 'results', name: '이번 달 낙찰' },
-  { id: 'missed', name: '놓쳤지만 eatbid면 낙찰' },
+  { id: 'missed', name: 'eatbid 값이었다면 낙찰' },
   { id: 'rank', name: '낙찰 1위 업체' },
   { id: 'national', name: '전국 현황판' }
 ] as const;
@@ -22,6 +23,16 @@ export const toggle = (page: Page, id: HomeTileId) =>
 export const TILE_CORNER = { position: { x: 20, y: 20 } } as const;
 export const pressTile = (page: Page, id: HomeTileId) => toggle(page, id).click(TILE_CORNER);
 export const sheet = (page: Page) => page.locator('[data-expanded] [data-slot="tile-sheet"]');
+
+/** `eatbid 값이었다면 낙찰` 표는 끝이 가까워질 때마다 몇 줄씩 이어 그린다. 맨 끝까지 내려 `count`건을 모두 그리게 한다. */
+export async function drawRows(page: Page, count: number): Promise<void> {
+  const rows = sheet(page).getByRole('row');
+  await expect(async () => {
+    await rows.last().scrollIntoViewIfNeeded();
+    // 머리 한 줄을 더한다.
+    expect(await rows.count()).toBe(1 + count);
+  }).toPass({ intervals: [50], timeout: 15_000 });
+}
 
 /** 칸이 자리를 다 잡을 때까지 기다린다. 칸 움직임은 Motion이 그리므로 네모가 몇 장 동안 그대로인지로 안다. */
 export async function settled(page: Page): Promise<void> {
@@ -98,22 +109,7 @@ export async function signInHome(page: Page, account: string): Promise<void> {
   ]);
 }
 
-/** 이 뒤로 생긴 흔들림을 모은다. 사용자가 누른 직후의 것(`hadRecentInput`)은 CLS 정의대로 뺀다. */
-export async function watchShifts(page: Page): Promise<() => Promise<number>> {
-  await page.evaluate(() => {
-    const seen = { value: 0 };
-    Object.assign(window, { homeShift: seen });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & {
-        value: number;
-        hadRecentInput: boolean;
-      })[])
-        if (!entry.hadRecentInput) seen.value += entry.value;
-    }).observe({ type: 'layout-shift' });
-  });
-  return () =>
-    page.evaluate(() => (window as unknown as { homeShift: { value: number } }).homeShift.value);
-}
+export { watchShifts };
 
 export const documentHeight = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollHeight);

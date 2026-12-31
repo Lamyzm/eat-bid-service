@@ -16,7 +16,8 @@ import {
   formatWon,
   formatWonAmount,
   groupDigits,
-  isTimeLeftSoon
+  isTimeLeftSoon,
+  withoutPercent
 } from './number-format';
 
 describe('숫자 표기 주인(number-format)', () => {
@@ -52,6 +53,11 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatEokWon('18354999')).toBe('1,835만 원');
     expect(formatEokWon('9999')).toBe('9,999원');
     expect(formatEokWon('0.00')).toBe('0원');
+  });
+
+  test('열 머리가 단위를 말하는 좁은 표에서는 끝의 %만 뗀다', () => {
+    expect(withoutPercent('90.111%')).toBe('90.111');
+    expect(withoutPercent('–')).toBe('–');
   });
 
   test('값의 %는 소수 셋으로 맞추고 Number를 거치지 않는다', () => {

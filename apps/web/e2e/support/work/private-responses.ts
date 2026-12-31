@@ -11,6 +11,7 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 
+import { noticePercent, OFFSETS } from '../notice-value';
 import { HOUR, instantSecondsIso, kstDateOf, lineage } from '../open-auction-rows';
 import { RECENT_ITEMS, RECENT_LABELS, workArea } from './areas';
 import type { WorkNotice } from './notices';
@@ -25,25 +26,19 @@ const rate = (value: number) => ({ value: value.toFixed(4), unit: 'percentage-po
 const won = (value: number) => ({ amount: `${Math.round(value)}.00`, currency: 'KRW' as const });
 const now = () => instantSecondsIso(Date.now());
 
-/** 사업장 열 곳이 값 셋을 나눠 받는다. 뒤 두 곳은 기록이 적어 전국 값을 받는다. */
-const OFFSETS = [0, 0, 0.0214, 0, 0.0214, 0.0587, 0, 0.0214] as const;
-const NATIONAL_OFFSET = 0.0963;
-
 function cellOf(notice: WorkNotice, index: number | null, nopass: boolean) {
   const { floorRate, baseAmount, auctionAttemptId } = notice.wire;
   if (floorRate?.value === '88.000') return { state: 'floor-rate-excluded' as const };
   if (floorRate === null || baseAmount === null) return { state: 'not-offered' as const };
   if (nopass) return { state: 'no-pass' as const };
   if (Number(auctionAttemptId) % 23 === 0) return { state: 'not-computed' as const };
-  const offset = index === null ? undefined : OFFSETS[index];
-  const percent =
-    90.02 + ((Number(auctionAttemptId) * 37) % 300) / 10_000 + (offset ?? NATIONAL_OFFSET);
+  const percent = noticePercent(auctionAttemptId, index);
   const position = {
     baseRelativeRate: rate(percent),
     amount: won((Number(baseAmount.amount) * percent) / 100)
   };
   if (index === null) return { state: 'value' as const, position };
-  return offset === undefined
+  return OFFSETS[index] === undefined
     ? {
         state: 'value' as const,
         method: 'national-rule' as const,
@@ -51,6 +46,12 @@ function cellOf(notice: WorkNotice, index: number | null, nopass: boolean) {
         nationalReason: { reason: 'few-bids' as const, bidCount: 4 }
       }
     : { state: 'value' as const, method: 'market-pick' as const, position, nationalReason: null };
+}
+
+/** 공고 하나에 값이 있는지다. 사업장마다의 하한율과 기초금액은 같아 공고에 하나다. */
+export function valueStateOf(notice: WorkNotice, nopass: boolean, unopened: boolean) {
+  const { state } = cellOf(notice, null, nopass);
+  return unopened && state === 'value' ? ('not-opened' as const) : state;
 }
 
 type Cell = ReturnType<typeof cellOf> | { readonly state: 'not-opened' };

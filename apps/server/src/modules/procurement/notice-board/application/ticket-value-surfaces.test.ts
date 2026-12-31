@@ -56,6 +56,15 @@ describe("번호표의 값은 어느 화면에서 처음 읽어도 같다", () =
     expect(expected!.every(([, amount]) => /^\d+\.00$/u.test(amount))).toBe(true);
   });
 
+  test("값이 있는지만 묻는 홈이 먼저 읽어도 번호와 값은 그대로고, 보이지 않은 값은 장부에 남지 않는다", async () => {
+    const store = newStore();
+    const expected = sorted(await surfaces(ticketAccountValues(newStore()))["확장"]!());
+    const states = await surfaces(ticketAccountValues(store), ledgerInto(store), "states")["넣을 공고 보이는 쪽"]!();
+    expect([sorted(states), store.shown]).toEqual([expected, []]);
+    expect(sorted(await surfaces(ticketAccountValues(store), ledgerInto(store))["공고 상세"]!())).toEqual(expected);
+    expect([store.tickets.length, store.calls.append]).toEqual([10, 1]);
+  });
+
   test("사업장이 하나인 계정도 번호를 받으므로, 배정하지 않은 값을 내던 옛 학습 칸을 끈다", async () => {
     const store = newStore();
     const record = await runWith(

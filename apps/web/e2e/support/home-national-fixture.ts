@@ -11,7 +11,7 @@ import {
   type IntakeTodayResultRow
 } from '@eatbid/contracts/api/v1/intake';
 
-import { HOME_NOW, HOME_TODAY } from './home/source';
+import { HOME_NOTICE_BUILD, HOME_NOW, HOME_TODAY } from './home/source';
 import { feedOf } from './national/feed';
 import { regionCounts, type NationalRows } from './national/regions';
 import {
@@ -33,7 +33,6 @@ import {
 } from './national/source';
 
 const SLOW_MILLISECONDS = 1_800;
-const NOTICE_BUILD = 7_001;
 /** 새 홈의 내 칸이 센 build와 같다(`home/responses.ts`). 다르면 홈이 열리자마자 내 칸을 다시 읽는다. */
 const RESULT_BUILD = 40;
 /** `unplaced`에서 지역을 읽지 못한 오늘 개찰 공고 수다. */
@@ -134,7 +133,7 @@ function statusOf(account: NationalAccount, visibleThrough: boolean) {
     notices: lane,
     results: lane,
     visible: {
-      openAuctionBuildId: String(NOTICE_BUILD),
+      openAuctionBuildId: HOME_NOTICE_BUILD,
       roundSummaryBuildId: String(RESULT_BUILD),
       ...(visibleThrough
         ? { noticesThrough: through, resultsThrough: resultsThroughOf(account) }
@@ -200,7 +199,7 @@ function metaOf(account: NationalAccount, calculationVersion: string, withCollec
     asOf: readAt(account),
     day: HOME_TODAY,
     lineage: {
-      notices: lineageOf(String(NOTICE_BUILD)),
+      notices: lineageOf(HOME_NOTICE_BUILD),
       results: lineageOf(String(RESULT_BUILD))
     },
     ...(withCollected

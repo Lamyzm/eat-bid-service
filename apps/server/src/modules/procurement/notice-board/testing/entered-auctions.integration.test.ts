@@ -81,7 +81,7 @@ describe("개찰 전 넣은 공고 PostgreSQL 읽기(#1334)", () => {
         );
         const record = await new EffectRunner().run(useCase.execute({ workspaceId, businessIds }));
         expect(record.truncated).toBe(false);
-        return record.auctions.map((auction) => [auction.auctionAttemptId, auction.registeredBusinessIds, auction.observedAt.toString()]);
+        return record.auctions.map((auction) => [auction.auctionAttemptId, auction.bids.map((bid) => bid.registeredBusinessId), auction.observedAt.toString()]);
       };
 
       expect(await listAt(FACETS_NOW, mine.workspaceId)).toEqual([
@@ -93,6 +93,13 @@ describe("개찰 전 넣은 공고 PostgreSQL 읽기(#1334)", () => {
         [8001n, [second], "2026-12-23T00:20:00Z"],
         [8008n, [second], "2026-12-21T09:00:00Z"],
       ]);
+      // 고쳐 넣은 금액이 남고 기초금액 대비 %는 최신 개정본의 기초금액으로 센다. 8001의 둘째 사업장은 890,000원을 891,000원으로 고쳤다.
+      const amounts = await new EffectRunner().run(new ListMyEnteredAuctions(
+        snapshot, new DrizzleRegisteredBusinessReader(), new DrizzleEnteredAuctionReader(), fixedClock(Temporal.Instant.from(FACETS_NOW)),
+      ).execute({ workspaceId: mine.workspaceId, businessIds: null }));
+      const bidsOf = (id: bigint) => amounts.auctions.find((auction) => auction.auctionAttemptId === id)?.bids.map((bid) => [bid.registeredBusinessId, bid.amount.amount as string, bid.rate as string | null]);
+      expect(bidsOf(8001n)).toEqual([[first, "900000.00", "90.0000"], [second, "891000.00", "89.1000"]]);
+      expect(bidsOf(8008n)).toEqual([[second, "600000.00", "60.0000"]]);
       // 8001의 개찰 예정 시각(05:00Z)이 되면 개찰 전 목록에서 빠진다.
       expect((await listAt("2026-12-23T05:00:00Z", mine.workspaceId)).map(([id]) => id)).toEqual([8005n, 8008n]);
       expect(await listAt(FACETS_NOW, others.workspaceId)).toEqual([

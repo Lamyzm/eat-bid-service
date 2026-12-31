@@ -1,6 +1,6 @@
 /** @module 책임: 펼친 `참가 제한 지역`의 시도와 시군구 단추를 정한다. 시도 전체가 맨 앞이고 그다음은 공고가 많은 차례다. */
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
-import { areaFullName, areaOf, type Area } from '@/app/(workspace)/work/_utils/areas';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
+import { areaFullName, areaOf, type Area } from '@/entities/open-notice/utils/areas';
 import { sidoHeats } from './present-area-face';
 
 export interface SidoView {

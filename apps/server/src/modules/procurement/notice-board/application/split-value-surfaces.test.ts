@@ -25,6 +25,9 @@ describe("사업장끼리 나눈 값은 사이트와 확장에서 같다", () =>
     };
     const { 확장: extension, ...lists } = surfaces(splitAccountValues(store), ledger);
     for (const show of Object.values(lists)) expect(new Set((await show()).values())).toEqual(new Set(["not-opened"]));
+    // 값이 있는지만 묻는 조회도 열지 않음을 내고 배정하지 않는다(#1546).
+    const states = await surfaces(splitAccountValues(store), ledger, "states")["넣을 공고 보이는 쪽"]!();
+    expect(new Set(states.values())).toEqual(new Set(["not-opened"]));
     expect(store.assignments).toEqual([]);
     expect(new Set((await extension!()).values()).size).toBe(businesses.length);
   });

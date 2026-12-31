@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { fixedClock, Temporal } from "@eatbid/domain";
+import { canonicalDecimal, fixedClock, krw, Temporal, type Money } from "@eatbid/domain";
 import { maxEnteredAuctions, myEnteredAuctionsV1ResponseSchema } from "@eatbid/contracts";
 
 import { linked } from "../../../../../fixtures/get-my-bid-board.fixture";
@@ -14,7 +14,13 @@ import { ENTERED_AUCTION_LIMIT, ListMyEnteredAuctions } from "./list-my-entered-
 type Asked = Parameters<EnteredAuctionReader["listBeforeOpening"]>[1];
 const NOW = Temporal.Instant.from("2026-12-24T02:00:00Z");
 const observedAt = Temporal.Instant.from("2026-12-24T01:20:00Z");
-const row = (auctionAttemptId: bigint, registeredBusinessIds: readonly bigint[]): EnteredAuctionRecord => ({ auctionAttemptId, registeredBusinessIds, observedAt });
+const won = (amount: string): Money => krw(canonicalDecimal(amount, 2));
+const row = (auctionAttemptId: bigint, registeredBusinessIds: readonly bigint[], baseAmount: Money | null = won("1000000.00")): EnteredAuctionRecord => ({
+  auctionAttemptId,
+  bids: registeredBusinessIds.map((registeredBusinessId) => ({ registeredBusinessId, amount: won("908390.00") })),
+  baseAmount,
+  observedAt,
+});
 
 function subject(businesses: readonly RegisteredBusinessRecord[], rows: readonly EnteredAuctionRecord[], asked: Asked[] = []) {
   return new ListMyEnteredAuctions(
@@ -33,7 +39,7 @@ describe("개찰 전 넣은 공고(listMyEnteredAuctions, #1334)", () => {
     const asked: Asked[] = [];
     // 원본 업체로 이어지지 않은 사업장(105)도 확장 관측은 있을 수 있어 함께 묻는다.
     const unobserved: RegisteredBusinessRecord = { ...linked(105n), supplier: { kind: "unobserved" } };
-    const wire = toMyEnteredAuctionsResponse(await run(subject([linked(102n), unobserved, linked(101n)], [row(8101n, [101n, 102n, 105n])], asked)));
+    const wire = toMyEnteredAuctionsResponse(await run(subject([linked(102n), unobserved, linked(101n)], [row(8101n, [101n, 102n, 105n])], asked)), false);
     expect(asked).toEqual([{
       workspaceId: 4n,
       registeredBusinessIds: [102n, 105n, 101n],
@@ -46,6 +52,20 @@ describe("개찰 전 넣은 공고(listMyEnteredAuctions, #1334)", () => {
       truncated: false,
       meta: { asOf: "2026-12-24T02:00:00Z" },
     });
+    expect(myEnteredAuctionsV1ResponseSchema.parse(wire)).toEqual(wire);
+  });
+
+  test("넣은 금액은 물은 화면에만 싣고 기초금액 대비 %를 장부와 같은 식으로 낸다(#1546)", async () => {
+    const rows = [row(8101n, [101n, 102n]), row(8102n, [101n], null)];
+    const wire = toMyEnteredAuctionsResponse(await run(subject([linked(102n), linked(101n)], rows)), true);
+    const amount = { amount: "908390.00", currency: "KRW" as const };
+    const rate = { value: "90.8390", unit: "percentage-points" as const };
+    expect(wire.auctions.map((auction) => auction.amounts)).toEqual([
+      // 사업장 순서는 `businessIds`와 같다.
+      [{ businessId: "102", amount, rate }, { businessId: "101", amount, rate }],
+      // 기초금액을 아직 관측하지 못한 공고다. 금액은 남고 %는 모른다.
+      [{ businessId: "101", amount, rate: null }],
+    ]);
     expect(myEnteredAuctionsV1ResponseSchema.parse(wire)).toEqual(wire);
   });
 

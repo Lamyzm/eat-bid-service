@@ -3,7 +3,12 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { accountQueries, myHomeQueryKeys, registerMyBusiness } from '@/api/account';
+import {
+  accountQueries,
+  myHomeQueryKeys,
+  myNoticeQueryKeys,
+  registerMyBusiness
+} from '@/api/account';
 import { useAppForm } from '@/shared/ui/form';
 
 import { useHomeScope } from '@/app/(workspace)/home/_hooks/use-home-scope';
@@ -19,7 +24,8 @@ export function useBusinessForm() {
       Promise.all([
         client.invalidateQueries({ queryKey: accountQueries.businesses(scope).queryKey }),
         client.invalidateQueries({ queryKey: accountQueries.readiness(scope).queryKey }),
-        client.invalidateQueries({ queryKey: myHomeQueryKeys.root(scope) })
+        client.invalidateQueries({ queryKey: myHomeQueryKeys.root(scope) }),
+        client.invalidateQueries({ queryKey: myNoticeQueryKeys.root(scope) })
       ])
   });
   const form = useAppForm({

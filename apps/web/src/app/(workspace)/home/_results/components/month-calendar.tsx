@@ -20,7 +20,6 @@ import {
 } from '../utils/new-results';
 import { DayMix } from './day-mix';
 import { NewDot } from './new-badge';
-import './results.css';
 
 export function MonthCalendar({
   calendar,

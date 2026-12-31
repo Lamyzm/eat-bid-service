@@ -134,7 +134,7 @@ export function appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt
 
 /** GitHub에서 읽는다. 읽지 못하면 던진다 — 본문이나 병합 시각을 모르는 채 통과시키지 않는다. */
 export function gh(args) {
-  const result = spawnSync("gh", args, { encoding: "utf8", shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error(`gh ${args.join(" ")} 실패: ${(result.stderr || "").trim()}`);
+  const result = spawnSync("gh", args, { encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) throw new Error(`gh ${args.join(" ")} 실패: ${(result.error?.message ?? result.stderr ?? "").trim()}`);
   return result.stdout.trim();
 }

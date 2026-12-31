@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { noticeQueries, type OpenAuction } from '@/api/auctions';
 
 import { useNoticeFilter } from '@/app/(workspace)/work/_hooks/use-notice-filter';
-import { listInputOf } from '@/app/(workspace)/work/_utils/notice-input';
+import { listInputOf } from '@/entities/open-notice/utils/notice-input';
 import type { ReadState } from '@/app/(workspace)/work/_utils/read-state';
 
 export interface NoticeList {

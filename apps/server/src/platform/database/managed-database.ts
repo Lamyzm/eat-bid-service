@@ -42,9 +42,13 @@ export interface ManagedDatabaseOptions {
   readonly onStatement?: (statement: ObservedStatement) => void;
 }
 
+/** 읽기 스냅숏을 여는 `BEGIN`의 옵션이다. 한 응답의 권한과 사실이 같은 시점이어야 하고, 읽기 경로는 쓰지 못해야 한다. */
+const READ_SNAPSHOT_MODE = "isolation level repeatable read read only";
+
 export class ManagedDatabase implements OnApplicationShutdown {
   readonly client: ReturnType<typeof postgres>;
   readonly database: ReturnType<typeof drizzle>;
+  readonly #snapshots: ReturnType<typeof drizzle>;
 
   constructor(databaseUrl: string, options: ManagedDatabaseOptions = {}) {
     this.client = postgres(databaseUrl, {
@@ -59,15 +63,31 @@ export class ManagedDatabase implements OnApplicationShutdown {
       },
     });
     const onStatement = options.onStatement;
-    this.database = onStatement === undefined
-      ? drizzle({ client: this.client })
-      : drizzle({ client: this.client, logger: { logQuery: (text, parameters) => onStatement({ text, parameters }) } });
+    const logging = onStatement === undefined
+      ? {}
+      : { logger: { logQuery: (text: string, parameters: unknown[]) => onStatement({ text, parameters }) } };
+    this.database = drizzle({ client: this.client, ...logging });
+    this.#snapshots = drizzle({ client: beginningWith(this.client, READ_SNAPSHOT_MODE), ...logging });
+  }
+
+  /**
+   * `repeatable read`, `read only` 트랜잭션에서 `work`를 돌린다. 격리 수준을 `BEGIN`에 함께 보낸다 — drizzle의 `transaction(work, config)`은 `BEGIN` 뒤에
+   * `SET TRANSACTION`을 따로 보내, 스냅숏을 열 때마다 DB를 한 번 더 오간다(#1586).
+   */
+  readSnapshot<A>(work: (transaction: unknown) => Promise<A>): Promise<A> {
+    return this.#snapshots.transaction(work);
   }
 
   async onApplicationShutdown(): Promise<void> {
     // Nest 자원 종료 단계가 풀의 유일한 소유자여야 drain 전에 연결이 먼저 끊기지 않는다.
     await this.client.end({ timeout: toMilliseconds(databaseCloseLimit) / 1_000 });
   }
+}
+
+/** drizzle은 `client.begin(work)`만 부르고 여는 문장의 옵션을 받지 않아, 그 호출에만 옵션을 끼운 같은 연결 풀을 준다. */
+function beginningWith(client: ReturnType<typeof postgres>, options: string): ReturnType<typeof postgres> {
+  const begin = <A>(work: (transaction: postgres.TransactionSql) => A | Promise<A>) => client.begin(options, work);
+  return new Proxy(client, { get: (target, key) => key === "begin" ? begin : Reflect.get(target, key) as unknown });
 }
 
 /** 기능 모듈에 내보내는 query builder다. 연결을 닫는 driver client는 종료 단계의 소유자(`ManagedDatabase`)만 갖는다. */

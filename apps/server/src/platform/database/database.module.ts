@@ -287,10 +287,7 @@ export class DatabaseModule {
         provide: READ_SNAPSHOT,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): UnitOfWork => createUnitOfWork({
-          transaction: (work) => connection.database.transaction(
-            (transaction) => work(transaction),
-            { isolationLevel: "repeatable read", accessMode: "read only" },
-          ),
+          transaction: (work) => connection.readSnapshot(work),
         }),
       },
       {

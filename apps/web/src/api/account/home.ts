@@ -63,19 +63,30 @@ async function orForbidden<Read>(
   }
 }
 
-/** 넣은 공고가 가장 많은 시도(`region`)와 담은 결과 수집의 시각(`collected`)을 함께 묻는다. 앞은 전국 현황판이 처음 보일 시도이고, 뒤는 다시 읽을 때를 정한다. */
+/** 앞은 전국 현황판이 처음 보일 시도이고, 뒤는 다시 읽을 때를 정한다. */
+const HOME_INCLUDE = ['region', 'collected'] as const;
+
+/**
+ * 오늘 마감하는 공고에 내가 넣은 줄(`closingToday`)도 함께 묻는다. 새 화면이 먼저 배포되면 옛 서버가 모르는 이름이라 400으로 거절하므로, 그때는 그것만 빼고 다시 묻는다.
+ */
 export async function getMyHomeWith(
   request: ContractRequest,
   input: HomeReadInput
 ): Promise<MyHomeRead> {
   const operation = myHomeV2Operations.getMyHome;
-  const query = operation.querySchema.parse({
-    ...businessQuery(input.businessIds),
-    include: ['region', 'collected']
-  });
+  const read = async (include: readonly string[]) =>
+    await request({
+      operation,
+      path: undefined,
+      query: operation.querySchema.parse({ ...businessQuery(input.businessIds), include }),
+      signal: input.signal
+    });
   return await orForbidden(request, async () => ({
     kind: 'home' as const,
-    response: await request({ operation, path: undefined, query, signal: input.signal })
+    response: await read([...HOME_INCLUDE, 'closing-today']).catch((error: unknown) => {
+      if (request.isProblem(error) && error.status === 400) return read(HOME_INCLUDE);
+      throw error;
+    })
   }));
 }
 

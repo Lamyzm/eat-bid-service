@@ -12,6 +12,7 @@ import type { SidoView } from '../utils/present-regions';
 import type { RegionPick } from '../utils/region-pick';
 import { MapHead, WholeButton } from './map-head';
 import { SidoFrame, shapeFill } from './sido-frame';
+import { SidoLabels } from './sido-labels';
 
 export function SidoPicker({
   sidos,
@@ -43,20 +44,25 @@ export function SidoPicker({
       <SidoFrame
         sidos={sidos}
         counted={counted}
-        look={look}
-        picked={picked}
-        focused={focused}
-        onPress={onSido}
+        labels={
+          <SidoLabels
+            sidos={sidos}
+            look={look}
+            picked={picked}
+            focused={focused}
+            onPress={onSido}
+          />
+        }
       >
         <SidoMap
           label='시도 고르기'
           selected={picked}
           onSelect={onSido}
           onKeyboardFocus={setFocused}
-          items={sidos.map(({ id, name, countText, shapeKeys, heat }) => ({
+          items={sidos.map(({ id, name, countText, shapeKeys, step }) => ({
             id,
             shapeKeys,
-            ...shapeFill({ heat }),
+            ...shapeFill({ step }),
             label: `${name} ${countText}`
           }))}
         >

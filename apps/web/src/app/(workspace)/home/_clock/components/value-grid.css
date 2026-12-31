@@ -1,0 +1,16 @@
+/* 펼친 시계의 공고 아래에 사업장마다의 값을 세우는 열이다. 열은 다섯, 세 곳까지는 셋이고, 값과 이름이 못 들 만큼 좁으면 열을 줄인다. 값 옆의 결과가 한 줄에 다 못 들면 아래 줄로 내려간다. 창의 px가 아니라 글자 크기로 정해
+   브라우저의 글꼴 크기를 키워도 옆 값과 겹치지 않는다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='value-grid'] {
+    --columns: 5;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(6.125rem, calc((100% - (var(--columns) - 1) * 0.5rem) / var(--columns))), 1fr)
+    );
+    &[data-few] {
+      --columns: 3;
+    }
+  }
+}

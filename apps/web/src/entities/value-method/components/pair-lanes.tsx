@@ -16,7 +16,7 @@ export function PairLanes({
   /** 실제 낙찰과 값 방식이었다면의 막대 색이다. */
   readonly marks: readonly [string, string];
   readonly className?: string;
-  /** 막대 바로 위의 글이다. 글이 설 높이는 `--pair-over`로 준다. */
+  /** 막대 바로 위의 글이다. 글이 설 높이는 `--pair-over`로 준다. 막대의 폭과 가장 큰 폭은 `--pair-bar`와 `--pair-bar-max`로 바꾼다. */
   readonly over?: ComponentType<{ readonly count: number }>;
 }) {
   return (
@@ -28,7 +28,7 @@ export function PairLanes({
         <ColumnBar
           key={key}
           share={share}
-          className='h-full w-[42%] max-w-6.5 min-w-0 flex-none [--over:var(--pair-over,0rem)]'
+          className='h-full [width:var(--pair-bar,42%)] max-w-(--pair-bar-max,1.625rem) min-w-0 flex-none [--over:var(--pair-over,0rem)]'
           barClassName={mark}
         >
           {Over === undefined ? null : <Over count={count} />}

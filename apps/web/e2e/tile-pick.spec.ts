@@ -21,6 +21,7 @@ import {
   toggleOf
 } from './support/result-board/page';
 import { inSpan, recountSpan } from './support/result-board/recount';
+import { fetchRoute } from './support/fetch-route';
 
 /** 시험 브라우저는 스크롤 막대를 숨긴다. PC의 크롬처럼 보이게 해야 막대가 생기며 아래가 밀리는 것을 잡는다. */
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -113,7 +114,7 @@ for (const viewport of WINDOWS)
         await openResults(page);
         const { promise: held, resolve: release } = Promise.withResolvers<void>();
         await page.route('**/api/v1/me/value-method-wins*', async (route) => {
-          const response = await route.fetch();
+          const response = await fetchRoute(route);
           const body = await response.text();
           await held;
           await route
@@ -226,13 +227,12 @@ for (const viewport of WINDOWS)
       ).toHaveCount(1);
     });
 
-    test('홈의 순위 줄과 놓쳤지만 막대도 누른 업체와 달이 골라진 채 펼쳐진다', async ({ page }) => {
+    test('홈의 순위 줄과 달마다 막대도 누른 업체와 달이 골라진 채 펼쳐진다', async ({ page }) => {
       await openHome(page);
       const rank = frame(page, 'rank');
       const lines = (await pressable(rank)).slice(-2);
       expect(lines).toHaveLength(2);
       let shifted = await watchShifts(page);
-      // 마지막 줄은 열 곳 아래의 내 사업장이다. 펼친 판에서는 목록 아래 `내 사업장 순위`에 있다.
       for (const index of lines) {
         const row = await textOfRow(rank, index);
         shifted = await pressAt(page, rank, index);
@@ -255,7 +255,7 @@ for (const viewport of WINDOWS)
       // 휴대폰의 막대는 손가락으로 고르기에 너무 좁아 누르면 칸만 열린다.
       if (viewport.width < 768) {
         expect(bars).toEqual([]);
-        await missed.locator('[data-slot="month-bars"]').click({ force: true });
+        await missed.locator('[data-slot="year-pairs"]').click({ force: true });
         await expect(missed).toHaveAttribute('data-expanded', 'true');
         await expect(page).not.toHaveURL(/m=/);
         return;

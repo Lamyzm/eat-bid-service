@@ -4,11 +4,21 @@
  *
  * - 건수는 공고로 센다. 한 공고에 내 사업장 여럿이 넣어도 한 건이다.
  * - 낙찰은 하한 이상 가운데 가장 낮은 값이다. `rival`은 내 사업장을 뺀 그 값이다.
- * - 놓쳤지만 = 내 값으로는 낙찰받지 못했고 방식 값으로는 낙찰인 공고다. 여러 사업장의 값이 낙찰이면 가장 낮은 값의 금액을 센다.
+ * - `missedWon` = 내 값으로는 낙찰받지 못했고 방식 값으로는 낙찰인 공고다. 여러 사업장의 값이 낙찰이면 가장 낮은 값의 금액을 센다.
+ * - 시각 줄의 공고 = 그날 마감하는 공고 가운데 최근 넣은 지역과 품목의 것이다. 넣을 공고가 모두 마감한 시각에서는 그 시각에 마감한 내 공고를 센다.
  */
 import { homeAccountSource } from '../my-home-fixture';
+import { RECENT_ITEMS, RECENT_LABELS } from '../work/areas';
 import type { HomeAccountScene } from './account';
-import { HOME_MONTH, HOME_TODAY, type Method, type SourceAuction, type SourceBid } from './source';
+import { homeNotices } from './notices';
+import {
+  HOME_MONTH,
+  HOME_NOW,
+  HOME_TODAY,
+  type Method,
+  type SourceAuction,
+  type SourceBid
+} from './source';
 
 /** 그 계정의 원천 줄이다. */
 export const sourceOf = (count: number, scene: HomeAccountScene = 'usual') =>
@@ -71,15 +81,61 @@ export function recountMonth(auctions: readonly SourceAuction[]) {
   return { ...counts, opened: counts.won + counts.above + counts.below };
 }
 
-export function recountToday(auctions: readonly SourceAuction[]) {
-  const today = auctions.filter((auction) => auction.day === HOME_TODAY);
-  const waiting = today.filter((auction) => auction.stage === 'before-opening');
-  const nextHour = Math.min(...waiting.map((auction) => auction.hour));
+/** 하루의 공고 하나다. `floor88`은 하한율 88%라 값을 내지 않는 공고다. */
+interface DayLine {
+  /** 마감 시각이다. */
+  readonly hour: number;
+  readonly floor88: boolean;
+  readonly computed: boolean;
+}
+
+/** 한국의 낮 시각은 UTC와 날짜가 같다. */
+const hourOf = (instant: string) => Number(instant.slice(11, 13)) + 9;
+
+/** 시각 줄에 서는 하루의 공고다. 넣은 적이 없는 계정은 지역과 품목으로 거르지 않는다. */
+export function recountDay(count: number, scene: HomeAccountScene = 'usual', day = HOME_TODAY) {
+  const auctions = sourceOf(count, scene);
+  const listed = homeNotices(scene, count, auctions).filter(
+    ({ closesOn, items: kinds, wire }) =>
+      closesOn === day &&
+      (scene === 'zero' ||
+        (kinds.some((kind) => (RECENT_ITEMS as readonly string[]).includes(kind)) &&
+          wire.eligibilityAreas!.some(
+            ({ label }) => label !== null && (RECENT_LABELS as readonly string[]).includes(label)
+          )))
+  );
+  const open = listed.map(({ wire }): DayLine => {
+    const auctionId = wire.auctionAttemptId;
+    return {
+      hour: hourOf(wire.closesAt!),
+      floor88: wire.floorRate!.value === '88.000',
+      // 번호가 23의 배수인 공고는 값을 아직 계산하지 않은 것으로 답한다(`work/private-responses.ts`).
+      computed: Number(auctionId) % 23 !== 0
+    };
+  });
+  const closed = auctions
+    .filter(({ closesAt }) => closesAt.startsWith(day) && closesAt <= HOME_NOW)
+    .map(({ closesAt }): DayLine => ({ hour: hourOf(closesAt), floor88: false, computed: true }))
+    .filter((mine) => !open.some(({ hour }) => hour === mine.hour));
+  const all = [...closed, ...open];
+  const nextHour = Math.min(...open.map(({ hour }) => hour));
+  const at = (hour: number) => all.filter((line) => line.hour === hour).length;
+  const of = (stage: SourceAuction['stage'][]) =>
+    auctions.filter((auction) => auction.day === day && stage.includes(auction.stage)).length;
   return {
-    total: today.length,
+    /** 넣을 수 있는 공고 수다. 칸의 큰 숫자다. */
+    open: open.length,
+    floor88: open.filter(({ floor88 }) => floor88).length,
+    notComputed: open.filter(({ floor88, computed }) => !floor88 && !computed).length,
+    hours: [...new Set(all.map(({ hour }) => hour))].toSorted((left, right) => left - right),
     nextHour,
-    atNext: waiting.filter((auction) => auction.hour === nextHour).length,
-    at: (hour: number) => today.filter((auction) => auction.hour === hour).length
+    atNext: at(nextHour),
+    at,
+    /** 이날 마감하지 않았는데 이날 개찰하는 공고 수다. */
+    others: auctions.filter((auction) => auction.day === day && !auction.closesAt.startsWith(day))
+      .length,
+    rosterPending: of(['roster-pending']),
+    resulted: of(['awarded', 'failed', 'unknown'])
   };
 }
 

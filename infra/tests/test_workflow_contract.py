@@ -1879,7 +1879,7 @@ def test_migration은_sync_wave_1_hook이고_유한하며_secret_DATABASE_URL만
     job = manifests.named("Job", "eatbid-migration")
     annotations = _mapping(_metadata(job)["annotations"])
     # PreSync면 빈 클러스터에서 postgres보다 먼저 돌아 sync가 멈춘다(EAT-50 실측).
-    # wave 0(postgres·Secret) → 1(migration) → 2(db-provisioning) → 3(server·web) 순서다.
+    # wave 0(postgres·Secret) → 1(migration) → 2(db-provisioning) → 3(server·web·Argo 템플릿) 순서다.
     assert annotations["argocd.argoproj.io/hook"] == "Sync"
     assert annotations["argocd.argoproj.io/sync-wave"] == "1"
     assert annotations["argocd.argoproj.io/hook-delete-policy"] == "BeforeHookCreation,HookSucceeded"
@@ -1902,6 +1902,37 @@ def test_migration은_sync_wave_1_hook이고_유한하며_secret_DATABASE_URL만
         "DATABASE_URL",
     )
     assert _mapping(_mapping(spec["template"])["spec"])["restartPolicy"] == "Never"
+
+
+@pytest.mark.parametrize("manifest_fixture", ["prod_manifests", "dev_manifests"])
+def test_Argo_템플릿과_예약은_마이그레이션과_권한_부여가_끝난_뒤의_wave에서_바뀐다(
+    manifest_fixture: str, request: pytest.FixtureRequest
+) -> None:
+    """왜: wave가 없으면 0이라 마이그레이션이 잠금을 기다리는 동안 예약 작업이 새 이미지로 돌아 아직 없는 열을
+    읽는다(ADR 0150). 이미지로 고르지 않고 kind 전부를 본다. `workflowTemplateRef`만 가진 예약에는 이미지가
+    없지만 새 템플릿의 entrypoint를 부르므로 같은 순서가 필요하다."""
+    manifest_set: ManifestSet = request.getfixturevalue(manifest_fixture)
+
+    def wave(document: Mapping[str, object]) -> int:
+        annotations = _mapping(_metadata(document).get("annotations", {}))
+        return int(str(annotations.get("argocd.argoproj.io/sync-wave", "0")))
+
+    schema_ready = max(
+        wave(manifest_set.named("Job", name))
+        for name in ("eatbid-migration", "eatbid-db-provisioning")
+    )
+    workflows = [
+        document
+        for document in manifest_set.documents
+        if document.get("apiVersion") == "argoproj.io/v1alpha1"
+    ]
+    assert {str(document["kind"]) for document in workflows} >= {"WorkflowTemplate", "CronWorkflow"}
+    early = sorted(
+        f"{document['kind']}/{_metadata(document)['name']}"
+        for document in workflows
+        if wave(document) <= schema_ready
+    )
+    assert early == [], f"마이그레이션·권한 부여보다 먼저 바뀌는 Argo 객체: {early}"
 
 
 def test_product_render는_hostPath와_literal_database_credential을_포함하지_않는다(

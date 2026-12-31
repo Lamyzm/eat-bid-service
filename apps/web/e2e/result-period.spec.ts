@@ -9,6 +9,7 @@ import { documentHeight, pickBusiness } from './support/home/home-page';
 import { exactly, grouped, items, sourceOf } from './support/home/recount';
 import { openResults, RESULT_TILES, tile, toggleOf } from './support/result-board/page';
 import { inSpan } from './support/result-board/recount';
+import { fetchRoute } from './support/fetch-route';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -134,7 +135,7 @@ test('build 번호가 같아도 화면을 읽은 뒤에 끝난 수집이 있으�
   let resultsThrough: string | null = null;
   let reads = 0;
   await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const status = await response.json();
     const visible = { ...status.visible, roundSummaryBuildId: '40', resultsThrough };
     await route.fulfill({ response, json: { ...status, visible } });

@@ -9,7 +9,7 @@ import {
   noticeSearchParsers,
   withoutLooseHour,
   type NoticeSearch
-} from '../_utils/notice-search';
+} from '@/entities/open-notice/utils/notice-search';
 
 export interface NoticeSearchState {
   readonly search: NoticeSearch;
