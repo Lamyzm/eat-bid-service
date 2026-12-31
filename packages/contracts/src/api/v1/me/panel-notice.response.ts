@@ -11,9 +11,13 @@ import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
 import { MY_AUCTION_LEDGER_RESULTS } from "./auction-ledger-mine.response";
 import { auctionLedgerValueSchema } from "./auction-ledger.response";
+import { maxRegisteredBusinesses } from "./business.resource";
+import { myResultMonthSchema, myResultSpanSchema } from "./result-periods.response";
 
 /** 패널이 싣는 지난 낙찰 수의 상한이다. 가장 최근 하나를 먼저 보이고 나머지는 펼치면 보인다. */
 export const maxPanelPastAwards = 5;
+/** 최근 1년의 달 수다. 결과 화면의 최근 12달과 같이 이번 달을 넣어 센다. */
+export const panelRecentYearMonths = 12;
 
 /** 같은 기관에서 낙찰로 끝난 공고 하나다. 이름은 그 업체의 가장 최근 명단 라벨이고 관측하지 못했으면 null이다(AGENTS 2). */
 export const panelPastAwardSchema = z.strictObject({
@@ -21,6 +25,11 @@ export const panelPastAwardSchema = z.strictObject({
   openedAt: instantTextSchema,
   winnerName: z.string().min(1).max(512).nullable(),
   value: auctionLedgerValueSchema,
+  /**
+   * 낙찰 업체가 이 계정의 등록 사업장이면 그 사업장이고, 아니거나 낙찰 업체를 모르면 null이다. `include=my-businesses`에만 싣는다. 화면이 이름으로 맞추면
+   * 이름이 같은 다른 업체를 내 낙찰로 칠한다(AGENTS 2).
+   */
+  wonBusinessId: positiveBigintTextSchema.nullable().optional(),
 }).meta({ id: "PanelPastAward" });
 
 /**
@@ -99,16 +108,43 @@ const panelNoticeMetaSchema = z.strictObject({
   replayBuildId: positiveBigintTextSchema.nullable(),
 }).meta({ id: "PanelNoticeMeta" });
 
-/** 공고를 찾은 세 상태가 함께 싣는 사실이다. */
+/**
+ * 이 사업장의 최근 1년이다(`include=recent-year`, #1556). 이번 달까지 열두 달이고 이번 달은 지금까지 개찰한 공고만 센다. 숫자의 꼴과 셈이 결과 화면의 기간
+ * 집계(`getMyResultPeriods`)와 같다. 내 낙찰은 `won`, eatbid 값이었다면 낙찰했을 공고는 `replay.won`이고 견준 공고는 `replay.compared`다.
+ * 원본 업체로 이어지지 않은 사업장은 `linked`가 거짓이고, 그때 0건은 낙찰하지 못했다는 뜻이 아니다(AGENTS 3).
+ */
+export const panelRecentYearSchema = z.strictObject({
+  linked: z.boolean(),
+  total: myResultSpanSchema,
+  months: z.array(myResultMonthSchema).max(panelRecentYearMonths),
+  meta: z.strictObject({
+    asOf: instantTextSchema,
+    calculationVersion: z.string().min(1).max(64),
+    roundSummaryBuildId: positiveBigintTextSchema.nullable(),
+    replayBuildId: positiveBigintTextSchema.nullable(),
+  }),
+}).meta({ id: "PanelRecentYear" });
+
+/** 공고를 찾은 상태가 함께 싣는 사실이다. `pass`부터는 `include`로 물은 요청에만 있다(#1556). */
 const foundNoticeSchema = z.strictObject({
   auction: panelNoticeAuctionSchema,
   pastAwards: panelPastAwardsSchema.nullable(),
   meta: panelNoticeMetaSchema,
+  /** 이용권이 있는가다(`include=without-pass`). `none`이면 이 공고에 준 eatbid 값은 싣지 않는다. */
+  pass: z.enum(["active", "none"]).optional(),
+  /**
+   * 이 계정의 사업장 가운데 이 공고에 넣은 것을 확장이 확인한 곳이다(`include=my-businesses`). 등록 순서다. 여기 없는 사업장은 넣지 않은 것이 아니라
+   * 모르는 것이다(AGENTS 3). 얼마를 넣었는지는 싣지 않는다.
+   */
+  enteredBusinessIds: z.array(positiveBigintTextSchema).max(maxRegisteredBusinesses).optional(),
+  recentYear: panelRecentYearSchema.optional(),
+  /** 원천이 적은 품목 글자다(`include=item-label`). 관측하지 못했으면 null이다. */
+  itemLabel: z.string().min(1).max(512).nullable().optional(),
 });
 
 /**
  * 공고가 어디까지 왔는지로 가른다.
- * - `no-pass`: 이용권이 없다. 다른 사실은 싣지 않는다 — 숨김을 확장 화면에 맡기지 않는다.
+ * - `no-pass`: 이용권이 없다. 다른 사실은 싣지 않는다 — 숨김을 확장 화면에 맡기지 않는다. `include=without-pass`로 물으면 이 상태 대신 공고의 상태를 낸다.
  * - `auction-not-found`: 열린 공고에도, 이 사업장이 넣었거나 확장이 본 마감 공고에도 없다.
  * - `cancelled`: eaT가 공고를 취소했다(원천 상태 `공고취소`). 개찰 결과가 오지 않는다.
  * - `open`: 마감 전이다. 마감 시각을 모르면 개찰 시각 전까지다. 값은 `getMyBusinessBidValue`가 준다.
@@ -142,5 +178,6 @@ export const myPanelNoticeV1ResponseSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "MyPanelNoticeV1Response" });
 
 export type MyPanelNoticeV1Response = z.output<typeof myPanelNoticeV1ResponseSchema>;
+export type PanelRecentYearWire = z.output<typeof panelRecentYearSchema>;
 export type PanelPastAwardsWire = z.output<typeof panelPastAwardsSchema>;
 export type PanelNoticeReplayedEatbidWire = z.output<typeof panelNoticeReplayedEatbidSchema>;

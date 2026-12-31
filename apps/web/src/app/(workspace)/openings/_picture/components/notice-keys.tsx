@@ -54,7 +54,10 @@ export function NoticeKeys({
           if (next !== undefined) onPick(next - 1);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') onOpen(event);
+          if (event.key !== 'Enter') return;
+          // 명단이 미리 와 있으면 초점이 바로 재생 단추로 간다. 같은 엔터가 그 단추까지 누르지 않게 한다.
+          event.preventDefault();
+          onOpen(event);
         }}
       />
     </>

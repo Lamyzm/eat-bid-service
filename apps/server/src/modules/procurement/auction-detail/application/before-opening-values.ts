@@ -150,7 +150,8 @@ export class DecideBeforeOpeningValues {
    * 3. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값. 값을 나누는 서버에서는 배정을 읽지 못했을 수 있어 4로 간다.
    * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
    *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
-   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308).
+   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308). 값을 나누는 서버에서는 값이 없는 칸도 메우지 않는다. 계산
+   *    중이던 사업장에는 마감 전에도 값을 내지 않았고(ADR 0148 결정 1), 이용권이 끝난 계정은 배정을 읽지 않아 전국 줄이 이 사업장이 본 값인지 알 수 없다.
    * 장부에는 남기지 않는다.
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
@@ -174,7 +175,7 @@ export class DecideBeforeOpeningValues {
     return new Map(businesses.map(({ registeredBusinessId }) => {
       const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
       const assigned = cell.kind === "value" && cell.assigned === true;
-      return [registeredBusinessId, assigned ? cell : fromLedger.get(registeredBusinessId) ?? withoutLedger(cell, national, auction.baseAmount)];
+      return [registeredBusinessId, assigned ? cell : fromLedger.get(registeredBusinessId) ?? this.withoutLedger(cell, national, auction.baseAmount)];
     }));
   }
 
@@ -205,14 +206,15 @@ export class DecideBeforeOpeningValues {
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
-}
 
-/** 배정도 자기 장부 줄도 없는 사업장의 칸이다. 자기 값이거나 읽지 못했으면 고른 결과 그대로이고, 아니면 계정에 보인 전국 줄이 먼저다. */
-function withoutLedger(cell: BeforeOpeningEatbidRecord, national: ServedValueRecord | undefined, baseAmount: Money): BeforeOpeningEatbidRecord {
-  const ownValue = cell.kind === "value" && cell.modelId !== "national";
-  const unread = cell.kind === "not-computed" && cell.readFailed === true;
-  if (ownValue || unread || national === undefined) return cell;
-  return servedValueOf(national, baseAmount, cell.kind === "value" ? cell.nationalReason : null);
+  /** 배정도 자기 장부 줄도 없는 사업장의 칸이다. 자기 값이거나 읽지 못했으면 고른 결과 그대로이고, 아니면 계정에 보인 전국 줄이 먼저다. */
+  private withoutLedger(cell: BeforeOpeningEatbidRecord, national: ServedValueRecord | undefined, baseAmount: Money): BeforeOpeningEatbidRecord {
+    const ownValue = cell.kind === "value" && cell.modelId !== "national";
+    const unread = cell.kind === "not-computed" && cell.readFailed === true;
+    const withheld = this.splitsValues && cell.kind !== "value";
+    if (ownValue || unread || withheld || national === undefined) return cell;
+    return servedValueOf(national, baseAmount, cell.kind === "value" ? cell.nationalReason : null);
+  }
 }
 
 /** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. 장부는 물러선 까닭을 남기지 않아 부르는 쪽이 넘긴다. */

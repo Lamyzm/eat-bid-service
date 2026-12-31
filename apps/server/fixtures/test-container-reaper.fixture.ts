@@ -158,7 +158,7 @@ export async function reapOrphanTestContainers(
   const removed: string[] = [];
   for (const { container, reason } of orphans) {
     // 지우는 사이 `--rm`이 먼저 지웠을 수 있다. 없는 container는 이미 회수된 것이다.
-    await docker("rm", "--force", container.name).catch(() => undefined);
+    await docker("rm", "--force", "--volumes", container.name).catch(() => undefined);
     process.stderr.write(`[reap] 시험 DB container를 지웠습니다: ${container.name} (${REASON_TEXT[reason]}, pid ${container.ownerPid})\n`);
     removed.push(container.name);
   }

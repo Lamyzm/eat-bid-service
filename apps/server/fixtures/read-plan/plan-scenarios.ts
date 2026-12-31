@@ -23,6 +23,16 @@ import {
   recentBiddersQuery,
   valueSplitStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
+import {
+  firmBidMonthsQuery,
+  ticketListsQuery,
+  ticketNoticesQuery,
+} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-fact-queries";
+import {
+  numberProfilesQuery,
+  shownValuesQuery,
+  storedTicketsQuery,
+} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { DrizzleValueOrderReader } from "../../src/modules/procurement/value-order/infrastructure/drizzle/drizzle-value-order-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
@@ -928,6 +938,27 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "운영자 번호 연결 — 사업자번호의 묶음",
     run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
       new DrizzleNumberGroupReader().readFacts(snapshot, { businessNumbers: ["1000000037"], at: samples.anchor })),
+  },
+  {
+    reader: procurementFeature("shared/value-split", "drizzle-ticket-store.ts"),
+    name: "넣을 공고·공고 상세·확장 — 번호표",
+    // 다시 읽을 때의 조회 셋과, 새 번호를 정할 때만 하는 조회 셋이다(#1551). 표본 업체의 형제 아홉은 번호가 이어진 업체로 채운다.
+    run: async ({ database, samples }) => {
+      const auctionAttemptIds = samples.recentOrganizationAttemptIds;
+      const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
+      const businessNumbers = supplierPartyIds.map((_, index) => String(1_000_000_037 + index * 37));
+      const state = {
+        auctionAttemptIds, supplierPartyIds, businessNumbers, groupWorkspaceIds: [samples.workspaceId], ledgerWorkspaceIds: [samples.workspaceId],
+      };
+      await database.execute(numberProfilesQuery({ businessNumbers, at: samples.anchor }));
+      await database.execute(shownValuesQuery(state));
+      await database.execute(storedTicketsQuery(state));
+      await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));
+      await database.execute(ticketNoticesQuery(auctionAttemptIds));
+      await database.execute(firmBidMonthsQuery({
+        supplierPartyIds, ...windowBefore(samples, 365), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],
+      }));
+    },
   },
   {
     reader: procurementFeature("shared/value-split", "drizzle-past-notice-reader.ts"),

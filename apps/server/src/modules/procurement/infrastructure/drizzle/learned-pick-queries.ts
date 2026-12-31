@@ -60,7 +60,8 @@ export const LEARNED_PICK_INPUT_COMPARISONS: Readonly<Record<LearnedPickObservab
     sql`(${used}.source_category_label is null) = (${latest}.source_category_label is null)`,
 };
 
-function inputsEqual(used: SQL, latest: SQL): SQL {
+/** 두 개정본의 K2 입력 열이 모두 같은가다. 번호표의 목록 읽기도 이 비교를 쓴다. */
+export function inputsEqual(used: SQL, latest: SQL): SQL {
   const comparisons = Object.values(LEARNED_PICK_INPUT_COMPARISONS).map((compare) => compare(used, latest));
   return sql`(${sql.join(comparisons, sql` and `)})`;
 }
