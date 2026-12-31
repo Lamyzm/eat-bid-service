@@ -2,6 +2,7 @@
  * @module 책임: 낙찰 업체 순위의 규칙 — 공고마다 낙찰 업체를 업체 id로 세기, 같은 수면 같은 순위(1, 2, 2, 4)와 그 안의 순서, 달마다 누적 순위와
  * 선 그림 수 — 를 소유한다(PDR-0038 결정 9, #1242). 공고를 고르는 일(어느 사업장이 넣은 어느 공고인지)은 기간 셈 칸(`ResultTallies`)이 한다.
  */
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import type { KstMonth } from "../domain/kst-month";
 import { rateDifference, type PercentagePointDifference } from "../domain/percentage-point-difference";
 import type { LedgerValue } from "./auction-ledger-row";
@@ -30,9 +31,19 @@ const collator = new Intl.Collator("ko");
  * 순위이고 다음 순위는 그만큼 건너뛴다(1, 2, 2, 4). 이름은 정체성이 아니라 순서에만 쓴다(AGENTS 2).
  */
 export function rankedWinners(counts: ReadonlyMap<bigint, number>, labels: WinnerLabels): WinnerRankRecord[] {
+  return rankedBy(counts, labelOrder(counts.keys(), labels));
+}
+
+/** 같은 수 안의 순서다. 한글 이름을 견주는 일이 느려, 달마다 순위를 내는 쪽이 한 번만 정해 두고 쓴다. */
+function labelOrder(parties: Iterable<bigint>, labels: WinnerLabels): ReadonlyMap<bigint, number> {
+  const ordered = [...parties].sort((left, right) => byLabel(labels.get(left) ?? null, labels.get(right) ?? null) || compareId(left, right));
+  return new Map(ordered.map((party, position) => [party, position]));
+}
+
+function rankedBy(counts: ReadonlyMap<bigint, number>, order: ReadonlyMap<bigint, number>): WinnerRankRecord[] {
   const ordered = [...counts]
     .filter(([, count]) => count > 0)
-    .sort(([leftId, left], [rightId, right]) => right - left || byLabel(labels.get(leftId) ?? null, labels.get(rightId) ?? null) || compareId(leftId, rightId));
+    .sort(([leftId, left], [rightId, right]) => right - left || (order.get(leftId) ?? 0) - (order.get(rightId) ?? 0));
   let rank = 0;
   let previous = -1;
   return ordered.map(([supplierPartyId, auctionCount], index) => {
@@ -75,15 +86,18 @@ export interface WinnerRankingCumulativeRecord {
  * 실은 달 가운데 어느 달이든 상위에 든 업체와 `alsoParties`(고른 사업장의 업체)의 달마다 누적 수와 순위다 — 상위 10 밖에 있는 내 사업장의 그 달
  * 순위(홈 펼침의 `24위 14건`)를 화면이 셀 수 없으므로 서버가 같은 순위 규칙(`rankedWinners`)으로 낸다.
  */
-export function cumulativeRanking(input: {
+export async function cumulativeRanking(work: LongComputation, input: {
   readonly months: readonly KstMonth[];
   readonly auctions: readonly ResultAuctionWinner[];
   readonly labels: WinnerLabels;
   readonly alsoParties: readonly bigint[];
-}): WinnerRankingCumulativeRecord {
+}): Promise<WinnerRankingCumulativeRecord> {
   const byMonth = new Map<KstMonth, bigint[]>();
   for (const { month, winnerPartyId } of input.auctions) {
-    if (winnerPartyId !== null) byMonth.set(month, [...byMonth.get(month) ?? [], winnerPartyId]);
+    if (winnerPartyId === null) continue;
+    const winners = byMonth.get(month);
+    if (winners === undefined) byMonth.set(month, [winnerPartyId]);
+    else winners.push(winnerPartyId);
   }
   const running = new Map<bigint, number>();
   const snapshots: { readonly month: KstMonth; readonly counts: ReadonlyMap<bigint, number> }[] = [];
@@ -91,8 +105,9 @@ export function cumulativeRanking(input: {
     for (const winner of byMonth.get(month) ?? []) running.set(winner, (running.get(winner) ?? 0) + 1);
     snapshots.push({ month, counts: new Map(running) });
   }
-  const shown = snapshots.slice(-WINNER_RANKING_CUMULATIVE_MONTHS).map(({ month, counts }) => {
-    const ranked = rankedWinners(counts, input.labels);
+  const order = labelOrder(running.keys(), input.labels);
+  const shown = await work.map(snapshots.slice(-WINNER_RANKING_CUMULATIVE_MONTHS), ({ month, counts }) => {
+    const ranked = rankedBy(counts, order);
     return { month, counts, ranked, rankOf: new Map(ranked.map((rank) => [rank.supplierPartyId, rank.rank])) };
   });
   const months = shown.map(({ month, ranked }) => ({ month, top: ranked.slice(0, WINNER_RANKING_CUMULATIVE_TOP) }));

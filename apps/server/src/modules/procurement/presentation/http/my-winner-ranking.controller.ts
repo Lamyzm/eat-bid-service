@@ -9,6 +9,7 @@ import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator"
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import { PrincipalGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { DisconnectSignal } from "../../../../platform/http/disconnect-signal";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
@@ -50,6 +51,7 @@ export class MyWinnerRankingController {
   async ranking(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(ranking.querySchema)) query: MyWinnerRankingQuery,
+    @DisconnectSignal() signal: AbortSignal,
   ): Promise<MyWinnerRankingV1Response> {
     try {
       return toMyWinnerRankingResponse(await this.runner.run(this.getRanking.execute({
@@ -63,7 +65,7 @@ export class MyWinnerRankingController {
         },
         includeCumulative: query.include?.includes("cumulative") ?? false,
         winnerId: query.winnerId === undefined ? null : BigInt(query.winnerId),
-      })), {
+      }), { signal }), {
         collected: query.include?.includes("collected") === true,
         withTitle: query.include?.includes("title") === true,
       });

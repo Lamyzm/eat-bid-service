@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import { baseRelativeBidRate, canonicalDecimal, krw } from "@eatbid/domain";
 
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { kstMonth, type KstMonth } from "../domain/kst-month";
 import type { ResultAuctionWinner } from "./result-period-tally";
 import { cumulativeRanking, medianAboveFloorOf, rankedWinners, winnerCounts, WINNER_RANKING_CUMULATIVE_MONTHS } from "./winner-ranking";
 
+const work = new LongComputation();
 const labels = new Map<bigint, string | null>([[1n, "다나식품"], [2n, "가나푸드"], [3n, "나라상회"], [4n, null], [5n, "라온유통"]]);
 
 let nextAuction = 9000n;
@@ -30,11 +32,11 @@ describe("낙찰 업체 순위 규칙", () => {
     expect([...winnerCounts([won("2026-10", 1n), won("2026-10", null), won("2026-11", 1n), won("2026-11", 2n)])]).toEqual([[1n, 2], [2n, 1]]);
   });
 
-  test("달마다 누적 순위는 구간 첫 달부터 세고 선 그림 수는 상위에 든 업체와 고른 사업장의 업체마다 달 순서로 싣는다", () => {
+  test("달마다 누적 순위는 구간 첫 달부터 세고 선 그림 수는 상위에 든 업체와 고른 사업장의 업체마다 달 순서로 싣는다", async () => {
     const months: KstMonth[] = ["2026-09", "2026-10", "2026-11"].map(kstMonth);
     const auctions = [won("2026-09", 2n), won("2026-10", 1n), won("2026-10", 1n), won("2026-11", 2n), won("2026-11", 2n)];
 
-    const cumulative = cumulativeRanking({ months, auctions, labels, alsoParties: [5n] });
+    const cumulative = await cumulativeRanking(work, { months, auctions, labels, alsoParties: [5n] });
 
     expect(cumulative.months.map(({ month, top }) => [month as string, top.map((rank) => `${rank.rank}:${rank.supplierPartyId}:${rank.auctionCount}`)])).toEqual([
       ["2026-09", ["1:2:1"]],
@@ -49,9 +51,9 @@ describe("낙찰 업체 순위 규칙", () => {
     ]);
   });
 
-  test("구간이 24달보다 길면 마지막 24달만 싣고 누적은 구간 첫 달부터 센다", () => {
+  test("구간이 24달보다 길면 마지막 24달만 싣고 누적은 구간 첫 달부터 센다", async () => {
     const months = Array.from({ length: 30 }, (_, index) => kstMonth(`${2024 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`));
-    const cumulative = cumulativeRanking({ months, auctions: [won("2024-01", 1n), won("2026-06", 1n)], labels, alsoParties: [] });
+    const cumulative = await cumulativeRanking(work, { months, auctions: [won("2024-01", 1n), won("2026-06", 1n)], labels, alsoParties: [] });
 
     expect(cumulative.months).toHaveLength(WINNER_RANKING_CUMULATIVE_MONTHS);
     expect(cumulative.months[0]?.month).toBe(kstMonth("2024-07"));
@@ -59,13 +61,13 @@ describe("낙찰 업체 순위 규칙", () => {
     expect(cumulative.series).toEqual([{ supplierPartyId: 1n, counts: [...Array(23).fill(1), 2], ranks: Array(24).fill(1) }]);
   });
 
-  test("상위 10 밖에 있는 내 사업장도 달마다 그 달까지 낙찰한 업체 전체 가운데의 순위를 싣는다", () => {
+  test("상위 10 밖에 있는 내 사업장도 달마다 그 달까지 낙찰한 업체 전체 가운데의 순위를 싣는다", async () => {
     // 업체 101~112가 9월에 2건씩, 내 업체 5가 10월에 1건이다. 10월 순위는 12곳 뒤 13위다.
     const auctions = [
       ...Array.from({ length: 12 }, (_, index) => [won("2026-09", BigInt(101 + index)), won("2026-09", BigInt(101 + index))]).flat(),
       won("2026-10", 5n),
     ];
-    const cumulative = cumulativeRanking({ months: ["2026-09", "2026-10"].map(kstMonth), auctions, labels: new Map(), alsoParties: [5n] });
+    const cumulative = await cumulativeRanking(work, { months: ["2026-09", "2026-10"].map(kstMonth), auctions, labels: new Map(), alsoParties: [5n] });
 
     expect(cumulative.months[1]?.top).toHaveLength(10);
     expect(cumulative.months[1]?.top.some((rank) => rank.supplierPartyId === 5n)).toBe(false);

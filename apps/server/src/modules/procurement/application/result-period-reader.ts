@@ -6,6 +6,7 @@
  * 예산(ADR 0129 결정 7)을 넘는다.
  */
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import type { AuctionLedgerFactRecord, AuctionLedgerWindow } from "./auction-ledger-reader";
 import type { LedgerResultFacts } from "./auction-ledger-row";
 
@@ -28,5 +29,7 @@ export interface ResultPeriodReader {
     readonly supplierPartyIds: readonly bigint[];
     /** 참이면 낙찰 업체 후보를 함께 읽는다. 결정이 없는 회차의 명단을 한 번 더 찾으므로 낙찰 업체 순위만 켠다. */
     readonly withWinner?: boolean;
-  }): Promise<readonly LedgerResultFactRecord[]>;
+    /** 있으면 이 공고만 읽는다. */
+    readonly auctionAttemptIds?: readonly bigint[];
+  }, work: LongComputation): Promise<readonly LedgerResultFactRecord[]>;
 }

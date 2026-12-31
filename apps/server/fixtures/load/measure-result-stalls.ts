@@ -11,7 +11,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import {
   myHomeV2Operations, myResultAuctionsV1Operations, myResultPeriodsV1Operations, myValueMethodWinsV1Operations, myWinnerRankingV1Operations, sessionV1Operations,
@@ -19,7 +18,10 @@ import {
 import { Temporal } from "@eatbid/domain";
 
 import { resultFactsQuery } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
+import { rowsOf } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
+import { createManagedDatabase } from "../../src/platform/database/managed-database";
 import { roundSummaryOf } from "../../src/platform/database/round-summary/round-summary-relation";
+import { createUnitOfWork } from "../../src/platform/database/unit-of-work";
 import { createBareAccount } from "../auth-session.fixture";
 import { disposableDatabase, type DisposableDatabase, type TestSql } from "../disposable-database.fixture";
 import { registerShops, type Account } from "./measured-account";
@@ -181,10 +183,13 @@ const sleepUntilIdle = async (server: Server) => {
   }
 };
 
+type Explained = readonly [{ readonly "Execution Time": number; readonly Plan: { readonly "Actual Rows": number } }];
+
 async function sqlTimes(database: DisposableDatabase, parties: readonly bigint[]) {
-  const client = drizzle({ client: database.api });
-  return await client.transaction(async (transaction) => {
-    const rounds = await roundSummaryOf(transaction as never);
+  // 서버와 같은 연결로 잰다. 시험용 연결은 JIT가 켜져 있고 문장 제한 시간도 다르다.
+  const managed = createManagedDatabase(database.apiUrl);
+  return await createUnitOfWork({ transaction: (work) => managed.readSnapshot(work) }).run(async (handle) => {
+    const rounds = await roundSummaryOf(handle);
     if (rounds === null) throw new Error("활성 회차 요약이 없다");
     const query = resultFactsQuery(rounds, {
       openedFrom: Temporal.Instant.from("2017-11-30T15:00:00Z"), openedBefore: Temporal.Instant.from("2026-12-31T15:00:00Z"), supplierPartyIds: parties,
@@ -192,13 +197,27 @@ async function sqlTimes(database: DisposableDatabase, parties: readonly bigint[]
     const milliseconds: number[] = [];
     let rows = 0;
     for (let run = 0; run < RUNS; run += 1) {
-      const plan = await transaction.execute<{ "QUERY PLAN": [{ "Execution Time": number; Plan: { "Actual Rows": number } }] }>(sql`explain (analyze, timing off, format json) ${query}`);
-      const [root] = plan[0]!["QUERY PLAN"];
+      const [line] = await rowsOf<{ "QUERY PLAN": string | Explained }>(handle, sql`explain (analyze, timing off, format json) ${query}`);
+      const plan = line!["QUERY PLAN"];
+      const [root] = typeof plan === "string" ? JSON.parse(plan) as Explained : plan;
       milliseconds.push(Math.round(root["Execution Time"]));
       rows = root.Plan["Actual Rows"];
     }
     return { rows, milliseconds };
-  });
+  }).finally(() => managed.onApplicationShutdown());
+}
+
+/** 응답마다 부른 시각(`asOf`)이 들어 있어, 견줄 때는 그 칸만 비운다. */
+const comparable = (body: string) => body.replace(/"asOf":"[^"]+"/g, '"asOf":""');
+
+/** 앞에 받은 같은 응답과 글자까지 견준다. 다르면 처음 달라지는 자리를 보여 준다. */
+function expectSameBody(name: string, title: string, body: string): void {
+  const now = comparable(body);
+  const before = bodies.get(title);
+  if (before === undefined) bodies.set(title, now);
+  if (before === undefined || before === now) return;
+  const at = [...now].findIndex((letter, index) => letter !== before[index]);
+  throw new Error(`${name}: ${title}의 응답이 앞과 다르다 — ${before.slice(at - 60, at + 60)} / ${now.slice(at - 60, at + 60)}`);
 }
 
 const report: Record<string, unknown> = {};
@@ -234,9 +253,7 @@ await disposableDatabase({
         for (let run = 0; run < RUNS; run += 1) {
           const { answer, row } = await besideSession(server, () => read(path));
           runs.push(row);
-          const before = bodies.get(title);
-          if (before === undefined) bodies.set(title, answer.body);
-          else if (before !== answer.body) throw new Error(`${name}: ${title}의 응답이 앞과 다르다`);
+          expectSameBody(name, title, answer.body);
         }
         rows[title] = runs;
         console.log(name, title, JSON.stringify(runs), `${Math.round(bodies.get(title)!.length / 1024)}KB`);
