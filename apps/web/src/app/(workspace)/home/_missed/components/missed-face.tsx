@@ -16,25 +16,18 @@ import { WinFacts } from './win-facts';
 
 export function MissedFace({
   view,
-  month,
   onPick
 }: {
   readonly view: MissedView;
-  /** 이번 달이다. */
-  readonly month: string;
   readonly onPick: (month: string) => void;
 }) {
   switch (view.kind) {
     case 'no-business':
-      return (
-        <EmptyMissed month={month}>
-          사업장을 추가하면 최근 1년 결과를 비교해 볼 수 있어요
-        </EmptyMissed>
-      );
+      return <EmptyMissed>사업장을 추가하면 최근 1년 결과를 비교해 볼 수 있어요</EmptyMissed>;
     case 'no-entries':
-      return <EmptyMissed month={month}>넣은 공고가 개찰되면 비교해 볼 수 있어요</EmptyMissed>;
+      return <EmptyMissed>넣은 공고가 개찰되면 비교해 볼 수 있어요</EmptyMissed>;
     case 'no-values':
-      return <EmptyMissed month={month}>eatbid 값과 비교할 공고가 아직 없어요</EmptyMissed>;
+      return <EmptyMissed>eatbid 값과 비교할 공고가 아직 없어요</EmptyMissed>;
     case 'counted':
       return <CountedFace wins={view.wins} onPick={onPick} />;
   }
@@ -68,7 +61,7 @@ function CountedFace({
   );
 }
 
-function EmptyMissed({ month, children }: { readonly month: string; readonly children: string }) {
+function EmptyMissed({ children }: { readonly children: string }) {
   return (
     <div data-slot='missed-empty'>
       <TileNumber asideOnly>
@@ -77,7 +70,7 @@ function EmptyMissed({ month, children }: { readonly month: string; readonly chi
       </TileNumber>
       <p data-slot='missed-empty-text'>{children}</p>
       <TileFigure>
-        <GhostRise month={month} />
+        <GhostRise />
       </TileFigure>
     </div>
   );

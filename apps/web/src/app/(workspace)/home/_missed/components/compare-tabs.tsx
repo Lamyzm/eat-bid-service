@@ -43,13 +43,13 @@ export function CompareTabs({
           onPointerEnter={() => prepare(key)}
           onFocus={() => prepare(key)}
           className={cn(
-            'h-9 cursor-pointer gap-1 rounded-nav px-3 text-control font-semibold whitespace-nowrap text-ink-2 tabular-nums hover:bg-press hover:text-ink-2 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-(--eb-tile-teal-picked) aria-pressed:text-eatbid aria-pressed:hover:bg-(--eb-tile-teal) aria-pressed:hover:text-(--eb-tile-teal-eatbid) max-lg:h-11',
+            'h-9 cursor-pointer gap-1 rounded-nav px-3 text-control font-semibold whitespace-nowrap max-sm:h-12 max-sm:flex-auto max-sm:flex-col max-sm:gap-0 max-sm:px-1.5 max-sm:text-table text-ink-2 tabular-nums hover:bg-press hover:text-ink-2 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-(--eb-tile-teal-picked) aria-pressed:text-eatbid aria-pressed:hover:bg-(--eb-tile-teal) aria-pressed:hover:text-(--eb-tile-teal-eatbid) max-lg:h-11',
             key === 'mine-only' &&
               'aria-pressed:bg-caution-weak aria-pressed:text-caution aria-pressed:hover:bg-(--eb-tile-amber) aria-pressed:hover:text-caution'
           )}
         >
           {name}
-          <b className='font-extrabold'>
+          <b className='font-extrabold max-sm:text-control'>
             <FlowText>{groupDigits(count)}</FlowText>
           </b>
         </ToggleGroupItem>

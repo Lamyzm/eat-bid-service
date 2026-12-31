@@ -4,7 +4,6 @@
  */
 import type { CSSProperties } from 'react';
 
-import { shiftMonth } from '@/app/(workspace)/home/_utils/kst-text';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TilePick } from '@/shared/ui/expand-board/tile-pick';
@@ -190,26 +189,16 @@ function Totals({ point, most }: AtPoint) {
   );
 }
 
-/** 높이에는 뜻이 없다. 곡선이 하나라 어느 쪽이 많다고 말하지 않는다. */
+/** 높이에는 뜻이 없다. */
 const GHOST_HEIGHTS = [5, 12, 18, 27, 34, 45, 51, 60, 71, 79, 90, 100];
 
-/** 곡선이 설 자리를 옅게 그린다. @param month 이번 달이다. 마지막 점이 이번 달이다. */
-export function GhostRise({ month }: { readonly month: string }) {
+/** 곡선이 설 자리를 옅게 그린다. 곡선이 하나라 어느 쪽이 많다고 말하지 않고, 달 이름이 없어 내 기록으로 읽히지 않는다. */
+export function GhostRise() {
   return (
     <div aria-hidden data-slot='rise' data-ghost>
       <svg data-slot='rise-lines' viewBox='0 0 100 100' preserveAspectRatio='none'>
         <path d={`M${riseLine(GHOST_HEIGHTS, 100)}L100 100Z`} className='fill-tile-track' />
       </svg>
-      <ol>
-        {GHOST_HEIGHTS.map((height, index) => (
-          <li key={height} data-slot='rise-month' style={monthPlace(index, GHOST_HEIGHTS.length)}>
-            <MonthName
-              month={shiftMonth(month, index + 1 - GHOST_HEIGHTS.length)}
-              isFirst={index === 0}
-            />
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }

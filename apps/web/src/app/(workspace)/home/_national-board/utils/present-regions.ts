@@ -9,7 +9,7 @@ import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-
 import { formatCount } from '@/shared/lib/number-format';
 
 import { sidoHeatOf, tileHeatOf, type TileHeat } from './heat';
-import { newsCount, newsCountText, type NewsKind } from './news';
+import { newsCount, newsCountText, newsDigits, type NewsKind } from './news';
 import type { RegionPick } from './region-pick';
 import { seatSigungus, type Seat } from './sigungu-seats';
 
@@ -34,6 +34,8 @@ export interface SidoView {
   readonly id: string;
   readonly name: string;
   readonly count: number;
+  /** 화면에 쓰는 건수다. 아직 읽지 못했으면 `–`다. */
+  readonly digits: string;
   /** 읽어 줄 건수다. */
   readonly countText: string;
   readonly shapeKeys: readonly string[];
@@ -52,6 +54,7 @@ export function sidoViews(
       id: sido.codeValueId,
       name: nameOf(sido),
       count,
+      digits: newsDigits(count, kind, unreadLanes),
       countText: newsCountText(count, kind, unreadLanes),
       shapeKeys,
       heat: sidoHeatOf(count, most)
@@ -78,6 +81,8 @@ export interface SigunguTile {
   /** 타일에 쓰는 짧은 이름이다: `창원시` → `창원`. 두 글자 이름(`중구`)은 그대로다. */
   readonly shortName: string;
   readonly count: number;
+  /** 화면에 쓰는 건수다. 아직 읽지 못했으면 `–`다. */
+  readonly digits: string;
   /** 읽어 줄 건수다. */
   readonly countText: string;
   readonly seat: Seat;
@@ -131,6 +136,7 @@ export function sigunguBoard(
             name,
             shortName: shortNameOf(name),
             count,
+            digits: newsDigits(count, kind, unreadLanes),
             countText: newsCountText(count, kind, unreadLanes),
             seat,
             heat: tileHeatOf(count, most)

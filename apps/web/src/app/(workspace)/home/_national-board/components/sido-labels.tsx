@@ -2,7 +2,6 @@
  * @module 책임: 시도 지도 위의 이름표(시도 이름과 건수)를 그린다. 고르는 지도에서는 이름표가 작은 시도의 도형을 가리므로 이름표를 눌러도 그 시도가 골라지고, 고른
  * 표시도 이름표에 함께 선다.
  */
-import { groupDigits } from '@/shared/lib/number-format';
 import { FlowText } from '@/shared/ui/flow-number';
 
 import type { SidoView } from '../utils/present-regions';
@@ -30,7 +29,7 @@ export function SidoLabels({
   return (
     // 이름과 건수는 지도 단추나 읽기용 목록이 이미 말한다. 이름표를 누르는 것은 마우스와 손가락의 지름길이고 키보드는 지도 단추를 쓴다.
     <div aria-hidden data-slot='sido-labels' data-pickable={choice === null ? undefined : ''}>
-      {sidos.map(({ id, name, count, shapeKeys }) => {
+      {sidos.map(({ id, name, digits, shapeKeys }) => {
         const spot = sidoSpot(shapeKeys);
         return spot === null ? null : (
           <span
@@ -45,7 +44,7 @@ export function SidoLabels({
           >
             {name}
             <b>
-              <FlowText>{count === 0 ? '–' : groupDigits(count)}</FlowText>
+              <FlowText>{digits}</FlowText>
             </b>
           </span>
         );

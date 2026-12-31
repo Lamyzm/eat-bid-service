@@ -33,7 +33,7 @@ export function MissedTile() {
       }
     >
       <ReadFace state={state} skeleton={<MissedFaceSkeleton />}>
-        {(home) => <MissedFace view={missedView(home)} month={home.month} onPick={openMonth} />}
+        {(home) => <MissedFace view={missedView(home)} onPick={openMonth} />}
       </ReadFace>
     </BoardTile>
   );
