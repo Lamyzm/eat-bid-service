@@ -10,7 +10,7 @@
 import { normalizePath } from "./reap.mjs";
 import { RUNNER_IMAGES, imageName } from "./process-table.mjs";
 
-const SHELL_IMAGES = new Set(["bash", "sh", "dash", "cmd", "powershell", "pwsh"]);
+export const SHELL_IMAGES = new Set(["bash", "sh", "dash", "cmd", "powershell", "pwsh"]);
 /** 실행기가 중간에 띄우는 도우미다. 사슬에 있어도 사용자의 프로그램이 아니다. */
 const HELPER_IMAGES = new Set([...RUNNER_IMAGES, "powershell", "pwsh", "npm", "npx", "turbo", "esbuild", "env", "timeout", "nohup"]);
 /** PID가 재사용된 부모를 진짜 부모로 읽지 않게 생성 시각을 견준다. 표마다 반올림이 달라 조금 봐준다. */
