@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "rounds": [
+    {
+      "build": "build-9",
+      "measuredAt": "2027-01-02T03:37:00.000Z",
+      "recordOnly": true,
+      "measures": [
+        {
+          "screen": "home",
+          "label": "홈",
+          "kind": "first",
+          "milliseconds": [
+            1000,
+            1000,
+            1000,
+            1000,
+            1000,
+            1000,
+            1000
+          ],
+          "warmupMilliseconds": 2400,
+          "rows": 40,
+          "slowestReads": [
+            {
+              "path": "/api/v1/me/home",
+              "milliseconds": 420
+            }
+          ],
+          "medianMilliseconds": 1000,
+          "previousMedianMilliseconds": 1000,
+          "baselineMilliseconds": 1000,
+          "reasons": [],
+          "verdict": "steady"
+        }
+      ]
+    },
+    {
+      "build": "feedbee",
+      "measuredAt": "2027-01-02T03:37:00.000Z",
+      "recordOnly": false,
+      "measures": [
+        {
+          "screen": "home",
+          "label": "홈",
+          "kind": "first",
+          "milliseconds": [
+            1800,
+            1800,
+            1800,
+            1800,
+            1800,
+            1800,
+            1800
+          ],
+          "warmupMilliseconds": 2400,
+          "rows": 40,
+          "slowestReads": [
+            {
+              "path": "/api/v1/me/home",
+              "milliseconds": 420
+            }
+          ],
+          "medianMilliseconds": 1800,
+          "previousMedianMilliseconds": 1000,
+          "baselineMilliseconds": 1000,
+          "reasons": [
+            "slower"
+          ],
+          "verdict": "slow",
+          "recheck": {
+            "milliseconds": [
+              1750,
+              1750,
+              1750,
+              1750,
+              1750,
+              1750,
+              1750
+            ],
+            "medianMilliseconds": 1750
+          }
+        }
+      ]
+    }
+  ]
+}

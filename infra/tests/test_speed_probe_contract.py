@@ -1,13 +1,18 @@
-"""점검 세션을 내주는 서버 경로가 클러스터 밖으로 열리지 않는지 확인한다(ADR 0151)."""
+"""점검 세션을 내주는 서버 경로가 클러스터 밖으로 열리지 않고, 화면 속도를 재는 예약의 설정이 스크립트와 감시에서 어긋나지 않는지 확인한다(ADR 0151)."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 from conftest import ManifestSet
+from eatbid.monitoring.screen_speed import screen_speed_key
+
+SCRIPTS = Path(__file__).parents[1] / "base/workflows/speed-probe"
 
 
 @pytest.fixture(params=["prod_manifests", "dev_manifests"])
@@ -79,3 +84,73 @@ def test_점검_토큰은_선택_Secret에서만_온다(rendered: ManifestSet) -
         "optional": True,
     }
     assert "value" not in token
+
+
+def _measure(manifests: ManifestSet) -> dict[str, Any]:
+    cron: dict[str, Any] = manifests.named("CronWorkflow", "eatbid-speed-probe")
+    [template] = cron["spec"]["workflowSpec"]["templates"]
+    return template
+
+
+def test_재는_예약은_멈춘_채_들어오고_겹쳐_돌지_않으며_시한이_있다(rendered: ManifestSet) -> None:
+    # 켜는 일은 운영에 점검 계정과 토큰을 넣은 뒤의 커밋 하나다. 그 커밋이 이 단언도 함께 바꾼다.
+    spec: dict[str, Any] = rendered.named("CronWorkflow", "eatbid-speed-probe")["spec"]
+    assert spec["suspend"] is True
+    assert spec["concurrencyPolicy"] == "Forbid"
+    assert spec["workflowSpec"]["activeDeadlineSeconds"] == 1200
+
+
+def test_브라우저_이미지는_digest로_고정되고_스크립트의_Playwright와_버전이_같다(
+    rendered: ManifestSet,
+) -> None:
+    # 버전이 다르면 playwright-core가 이미지에 없는 브라우저를 찾다 모든 회차가 실패한다.
+    lock = json.loads((SCRIPTS / "package-lock.json").read_text(encoding="utf-8"))
+    version = lock["packages"]["node_modules/playwright-core"]["version"]
+    image, _, digest = _measure(rendered)["container"]["image"].partition("@")
+    assert image == f"mcr.microsoft.com/playwright:v{version}-noble"
+    assert digest.startswith("sha256:")
+
+
+def test_재는_파드가_받는_비밀은_점검_토큰_하나다(rendered: ManifestSet) -> None:
+    container = _measure(rendered)["container"]
+    assert "envFrom" not in container
+    assert [
+        (item["name"], item["valueFrom"]["secretKeyRef"])
+        for item in container["env"]
+        if "valueFrom" in item
+    ] == [
+        (
+            "EATBID_SPEED_PROBE_TOKEN",
+            {"name": "eatbid-database-dataplane", "key": "EATBID_SPEED_PROBE_TOKEN"},
+        )
+    ]
+
+
+def test_결과_파일은_감시가_읽는_자리에_쓰고_없어도_시작한다(rendered: ManifestSet) -> None:
+    template = _measure(rendered)
+    [read], [written] = (template[side]["artifacts"] for side in ("inputs", "outputs"))
+    for artifact in (read, written):
+        assert artifact["s3"] == {"key": screen_speed_key("prod")}
+        # 압축해 두면 감시가 JSON으로 읽지 못한다.
+        assert artifact["archive"] == {"none": {}}
+        assert artifact["optional"] is True
+
+
+def test_스크립트_ConfigMap은_내용의_해시로_이어지고_시험을_싣지_않는다(rendered: ManifestSet) -> None:
+    [volume] = _measure(rendered)["volumes"]
+    name = volume["configMap"]["name"]
+    assert name.startswith("eatbid-speed-probe-")
+    scripts: dict[str, Any] = rendered.named("ConfigMap", name)["data"]  # type: ignore[assignment]
+    assert set(scripts) == {
+        path.name
+        for path in SCRIPTS.iterdir()
+        if path.is_file() and not path.name.endswith((".test.mjs", ".example.json"))
+    }
+
+
+def test_화면은_로그인_쿠키를_내는_공개_주소로_연다(prod_manifests: ManifestSet) -> None:
+    server = prod_manifests.named("Deployment", "server")["spec"]["template"]["spec"]["containers"][0]
+    auth_url = next(item["value"] for item in server["env"] if item["name"] == "BETTER_AUTH_URL")
+    origins = {item["name"]: item.get("value") for item in _measure(prod_manifests)["container"]["env"]}
+    assert origins["SPEED_PROBE_WEB_ORIGIN"] == auth_url
+    assert origins["SPEED_PROBE_SERVER_ORIGIN"] == "http://server"

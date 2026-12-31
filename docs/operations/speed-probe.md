@@ -1,15 +1,18 @@
 ---
 id: OPS-SPEED-PROBE
 status: active
-canonical_for: speed-probe-account-and-token-procedure
+canonical_for: speed-probe-account-token-and-alert-procedure
 last_reviewed: 2027-01-01
-review_trigger: workspace-kind-or-speed-probe-session-change
+review_trigger: workspace-kind-speed-probe-session-or-speed-probe-workflow-change
 ---
 
-# 화면 속도 점검 계정을 만들고 끄는 절차
+# 화면 속도 점검을 켜고, 알림에 대응하고, 끄는 절차
 
-**점검 계정과 토큰을 둘 다 넣어야 서버가 점검 세션을 내준다.** 하나라도 없으면 서버는 세션을 내주지 않고, 다른 기능은 그대로 동작한다. 규칙과 까닭은
-[ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)이 소유하고, 이 문서는 만들고 확인하고 끄는 순서만 적는다.
+**화면이 느리다는 알림을 받았다면 [6절](#6-느려졌다는-알림에-대응하기)부터 읽는다.**
+
+점검을 켜려면 점검 계정, 토큰, 예약을 차례로 준비한다(1~5절). 계정과 토큰이 둘 다 있어야 서버가 점검 세션을 내주고, 하나라도 없으면 다른 기능만 그대로
+동작한다. 규칙과 까닭은 [ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)(계정과 세션)과
+[ADR 0152](../adr/0152-post-deploy-screen-speed-measured-by-cron-workflow.md)(재는 방법과 알림)가 소유하고, 이 문서는 순서만 적는다.
 
 **운영에 만드는 일은 제품 책임자의 승인을 받은 뒤에만 한다.** 코드 병합이나 배포는 승인이 아니다.
 
@@ -20,7 +23,7 @@ review_trigger: workspace-kind-or-speed-probe-session-change
 - 최근 석 달 동안 매주 투찰했다.
 - 투찰한 지역과 품목이 한 곳에 몰려 있지 않다.
 - **고객이 등록한 번호가 아니다.** 아래 조회의 결과가 비어 있어야 한다. 마감한 공고의 값은 사업자번호로 찾으므로, 번호가 같으면 그 고객이 받았던
-  값이 점검 화면에 보인다. 나중에 고객이 되면 5절의 방법으로 다른 업체로 바꾼다.
+  값이 점검 화면에 보인다. 나중에 고객이 되면 7절의 방법으로 다른 업체로 바꾼다.
 
 ```sql
 select distinct registration.business_number
@@ -68,12 +71,11 @@ Google 계정을 잇지 않으므로 로그인 화면으로는 이 계정에 들
 ## 3. 토큰 넣기
 
 1. 32자 이상의 임의 문자열을 만든다. 더 짧으면 서버가 시작하지 않는다.
-2. Infisical `prod:/runtime/server`에 `EATBID_SPEED_PROBE_TOKEN`으로 넣는다. 명령과 주의할 점은 [Infisical 절차](infisical.md)를 따르고 값은 화면에 출력하지 않는다.
-3. Secret `eatbid-database-api`에 키가 생긴 것을 확인한 뒤 서버를 다시 시작한다. 서버는 시작할 때만 토큰을 읽는다.
+2. Infisical `prod:/runtime/server`와 `prod:/runtime/dataplane` 두 곳에 같은 값을 `EATBID_SPEED_PROBE_TOKEN`으로 넣는다. 한쪽만 바꾸면 세션 요청이 401로
+   끝난다. 명령과 주의할 점은 [Infisical 절차](infisical.md)를 따르고 값은 화면에 출력하지 않는다.
+3. Secret `eatbid-database-api`와 `eatbid-database-dataplane`에 키가 생긴 것을 확인한 뒤 서버를 다시 시작한다. 서버는 시작할 때만 토큰을 읽는다.
 
-속도를 재는 Workflow가 생기면 같은 값을 `prod:/runtime/dataplane`에도 넣는다. 한쪽만 바꾸면 세션 요청이 401로 끝난다.
-
-## 4. 확인
+## 4. 세션 확인
 
 서버 로그의 `probe_session_requested`에 요청 결과가 남는다.
 
@@ -88,9 +90,41 @@ Google 계정을 잇지 않으므로 로그인 화면으로는 이 계정에 들
 
 점검 계정의 요청은 완료 로그에 `probe_request_completed`로 남는다. 고객의 속도를 세는 `pnpm ops:speed`는 `request_completed`만 읽으므로 섞이지 않는다.
 
-## 5. 업체 바꾸기와 끄기
+## 5. 예약 켜기
 
-업체를 바꿀 때는 뺄 번호의 `revoked_at`을 채우고 새 번호를 넣는다. `business_number`를 고쳐 쓰지 않는다. 점검 세션은 읽기 전용이라 화면에서는
+`infra/base/workflows/speed-probe.yaml`의 `suspend`와 `infra/tests/test_speed_probe_contract.py`의 단언을 함께 바꾸는 PR 하나로 켠다. 운영 클러스터에서 손으로
+바꾸면 다음 동기화가 저장소의 값으로 되돌린다.
+
+켠 뒤 첫 46분이나 56분 회차가 지금 버전을 잰다. 로그에 표가 보이면 된 것이다. 성공한 파드는 바로 지워지므로 로그는 OpenObserve나 R2 사본에서
+읽는다([진단 지도](diagnosis-map.md)). 이미지를 처음 받는 회차는 몇 분 더 걸린다.
+
+**처음 열 회차는 알림이 없다.** 이 기간에는 화면마다 같은 버전을 두 번 재므로, 표의 `이번`과 `다시 잰 값`의 차이로 `judge.mjs`의 기준값(30%, 0.3초)이 알맞은지
+본다. 두 값이 기준보다 크게 다른 화면이 있으면 켜 둔 채 기준값을 고친다.
+
+## 6. 느려졌다는 알림에 대응하기
+
+알림은 새 버전에서 두 번 이어서 느렸던 화면에만 온다. 다음 버전이 느리지 않으면 풀림 알림이 온다. 자동으로 롤백하지 않는다.
+
+1. 알림의 `버전 앞 → 뒤`로 두 커밋 사이의 변경을 본다. 앞 버전은 직전에 **잰** 버전이라 그사이 재지 않고 지나간 배포가 있을 수 있다.
+2. `느린 API`에 적힌 경로를 `pnpm ops:speed`의 같은 operation과 비교한다. 거기서도 느려졌으면 서버나 DB의 문제이고, 그대로면 화면 쪽 코드나
+   내려받는 양이 늘어난 것이다.
+3. 고객이 겪을 만큼 느리면 롤백하는 PR을 병합한다. 병합이 곧 릴리스다(ADR 0081).
+
+`첫 접속`이 앞 버전보다 느려지지 않았는데도 알림이 왔으면 3초 예산을 넘은 것이다. 자료가 늘어 천천히 느려진 화면이므로 새 버전만 의심하지 않는다.
+
+재는 회차 자체가 실패했다는 알림은 고객 화면의 문제가 아니다. 파드 로그의 마지막 줄을 본다.
+
+| 로그 | 할 일 |
+|---|---|
+| `점검 세션을 받지 못했다: 401·404·409` | 4절의 표 |
+| `다른 화면으로 옮겨졌다` | 점검 계정으로 그 화면이 열리지 않는다. 화면의 주소나 로그인 조건이 바뀌었는지 본다 |
+| `npm error` | npm registry에 연결하지 못했다. 다음 회차가 다시 받는다 |
+
+결과 파일은 R2 `monitoring/prod/speed-probe.json`이고 최근 스무 회차가 들어 있다. 지우면 처음부터 다시 쌓이고 열 회차 동안 알리지 않는다.
+
+## 7. 업체 바꾸기와 끄기
+
+**업체 바꾸기.** 뺄 번호의 `revoked_at`을 채우고 새 번호를 넣는다. `business_number`를 고쳐 쓰지 않는다. 점검 세션은 읽기 전용이라 화면에서는
 등록할 수 없다. 새 번호도 1절의 조회로 고객의 번호가 아닌지 먼저 확인한다.
 
 ```sql
@@ -111,7 +145,8 @@ select membership.workspace_id, line.business_number, membership.principal_id
  where workspace.kind = 'probe';
 ```
 
-끌 때는 Infisical에서 `EATBID_SPEED_PROBE_TOKEN`을 지우고 서버를 다시 시작한다. 이미 내준 세션도 10분이 지나면 쓸 수 없다. 계정은 지우지 않아도 된다.
+**끄기.** 예약을 `suspend: true`로 바꾸는 커밋이 먼저다. 토큰만 지우면 재는 회차가 매번 실패해 알림이 온다. 세션까지 끄려면 이어서 Infisical 두 곳에서
+`EATBID_SPEED_PROBE_TOKEN`을 지우고 서버를 다시 시작한다. 이미 내준 세션도 10분이 지나면 쓸 수 없다. 계정은 지우지 않아도 된다.
 
 **서버를 점검 계정이 생기기 전 버전으로 롤백할 때는 점검 계정의 번호를 먼저 모두 뺀다.** 이전 버전은 계정의 종류를 몰라 점검 계정을 고객으로
 읽는다. 위의 첫 문장으로 번호를 빼면 고객의 번호나 값에는 영향을 주지 않는다. 고객 목록에는 `화면 속도 점검` 계정이 한 줄 보인다.

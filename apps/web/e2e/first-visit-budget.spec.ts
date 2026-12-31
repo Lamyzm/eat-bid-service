@@ -23,6 +23,9 @@ const IDS = {
 };
 const RESULTS_FILE = path.join('test-results', 'first-visit', 'results.json');
 
+/** 배포 뒤 운영을 재는 점검(ADR 0152)과 숫자를 비교할 수 있게 같은 스크립트를 건다. web 이미지에는 `infra`가 없어 import하지 않고 경로로 넘긴다. */
+const BODY_SCRIPT = path.resolve('../../infra/base/workflows/speed-probe/body-done.js');
+
 type Visit = {
   /** 서버가 문서를 처음 내보낸 때다. 갓 띄운 서버의 첫 요청 비용은 여기에 실린다. */
   readonly firstByteMilliseconds: number;
@@ -30,16 +33,25 @@ type Visit = {
   readonly apiMilliseconds: number;
   readonly lcpMilliseconds: number;
   readonly bodyMilliseconds: number;
+  readonly rows: number;
   /** 본문이 설 때까지 부른 `/api` 요청이다. 오래 걸린 것부터 적는다. 예산을 넘었을 때 어느 읽기가 늦었는지 이 줄에서 본다. */
   readonly requests: readonly string[];
   /** 본문이 끝내 서지 않았으면 그 까닭(실패한 `/api` 응답, 뼈대가 남은 칸)이다. 예산 판정에서 실패로 센다. */
   readonly stuck?: string;
 };
 
+type BodyTimes = Omit<Visit, 'requests' | 'stuck'> & {
+  readonly reads: readonly {
+    readonly path: string;
+    readonly milliseconds: number;
+    readonly startedAtMilliseconds: number;
+  }[];
+};
+
 /** 뼈대가 이만큼 지나도 남으면 본문이 서지 않은 것으로 본다. */
 const BODY_TIMEOUT_MILLISECONDS = 45_000;
 
-/** 캐시 빈 문맥 하나로 화면을 한 번 연다. 뼈대가 걷힌 마지막 때를 프레임마다 적는 기록기를 문서보다 먼저 건다. */
+/** 캐시 빈 문맥 하나로 화면을 한 번 연다. */
 async function visit(browser: Browser, url: string): Promise<Visit> {
   const baseURL = String(test.info().project.use.baseURL);
   const context = await browser.newContext({ baseURL });
@@ -55,25 +67,7 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
       }
     ]);
     await forwardApi(context, String(test.info().config.metadata.apiOrigin));
-    await context.addInitScript(() => {
-      const target = window as unknown as { eatbidBodyDone: number | null; eatbidLcp: number };
-      target.eatbidBodyDone = null;
-      target.eatbidLcp = 0;
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries())
-          target.eatbidLcp = Math.max(target.eatbidLcp, entry.startTime);
-      }).observe({ type: 'largest-contentful-paint', buffered: true });
-      let waiting = true;
-      const tick = () => {
-        const frame = document.querySelector('[data-page-frame]');
-        const skeleton = document.querySelector('[data-page-frame] [data-slot="skeleton"]');
-        const ready = frame !== null && skeleton === null;
-        if (ready && waiting) target.eatbidBodyDone = performance.now();
-        waiting = !ready;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
+    await context.addInitScript({ path: BODY_SCRIPT });
     const page = await context.newPage();
     const failedApi: string[] = [];
     page.on('response', (response) => {
@@ -122,36 +116,15 @@ async function visit(browser: Browser, url: string): Promise<Visit> {
       failedApi.push(`가장 느린 API: ${slowest || '없음'}`);
       stuck = `뼈대가 ${BODY_TIMEOUT_MILLISECONDS / 1000}초 넘게 남음(칸: ${where}; 실패한 API: ${failedApi.join(', ') || '없음'})`;
     }
-    const measured = await page.evaluate(() => {
-      const navigation = performance.getEntriesByType(
-        'navigation'
-      )[0] as PerformanceNavigationTiming;
-      const target = window as unknown as { eatbidBodyDone: number | null; eatbidLcp: number };
-      const skeletonGone = target.eatbidBodyDone ?? navigation.responseEnd;
-      // 본문이 선 뒤에 시작한 요청(주기적으로 다시 읽기)은 첫 접속 본문의 몫이 아니다.
-      const reads = (
-        performance.getEntriesByType('resource') as PerformanceResourceTiming[]
-      ).filter(
-        (entry) =>
-          new URL(entry.name).pathname.startsWith('/api/') && entry.startTime <= skeletonGone
-      );
-      const api = Math.max(0, ...reads.map((entry) => entry.responseEnd));
-      return {
-        firstByteMilliseconds: Math.round(navigation.responseStart),
-        htmlMilliseconds: Math.round(navigation.responseEnd),
-        apiMilliseconds: Math.round(api),
-        lcpMilliseconds: Math.round(target.eatbidLcp),
-        requests: reads
-          .toSorted((left, right) => right.duration - left.duration)
-          .map(
-            (entry) =>
-              `${new URL(entry.name).pathname} ${Math.round(entry.duration)}ms(${Math.round(entry.startTime)}ms에 시작)`
-          ),
-        bodyMilliseconds: Math.round(
-          Math.max(navigation.responseEnd, skeletonGone, api, target.eatbidLcp)
-        )
-      };
-    });
+    const { reads, ...times } = await page.evaluate(() =>
+      (window as unknown as { eatbidSpeed: { readBody: () => BodyTimes } }).eatbidSpeed.readBody()
+    );
+    const measured = {
+      ...times,
+      requests: reads.map(
+        (read) => `${read.path} ${read.milliseconds}ms(${read.startedAtMilliseconds}ms에 시작)`
+      )
+    };
     return stuck === undefined ? measured : { ...measured, stuck };
   } finally {
     // 본문이 선 뒤 시작한 요청이 아직 넘어가는 중일 수 있다. 먼저 놓아 주지 않으면 닫힌 문맥에 답하다가 시험이 실패한다.

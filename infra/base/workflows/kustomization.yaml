@@ -23,3 +23,4 @@ resources:
   - replay-advance.yaml
   - lock-release.yaml
   - watch.yaml
+  - speed-probe.yaml
