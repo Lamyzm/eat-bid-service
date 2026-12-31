@@ -1066,7 +1066,10 @@ build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 �
 |---|---|---|---|
 | `mart.value_model_score` | `(build_id, supplier_party_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`·`v6`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄, 이번 달 선정(#1003) |
 | `mart.value_model_score_target` | `(build_id, supplier_party_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 업체 계산 상태, 걸린 시간, 달 넘김 판정 |
-| `mart.value_model_score_round` | `(build_id, supplier_party_id, auction_attempt_id, model_id)` — 배수·재생 낙찰·표본 안 여부·재생 개정본 | 성적 build 채움(달 성적과 같은 트랜잭션, 앞 build 줄 옮김) | 장부 `include=replay`의 다시 계산한 값(PDR-0034, ADR 0128) |
+| `mart.value_model_score_round` | `(build_id, supplier_party_id, auction_attempt_id, model_id)` — 배수·재생 낙찰·표본 안 여부·재생 개정본, K2 줄의 값 목록 `ticket_multiples` | 성적 build 채움(달 성적과 같은 트랜잭션, 앞 build 줄 옮김) | 장부 `include=replay`의 다시 계산한 값(PDR-0034, ADR 0128). 목록은 아직 읽는 곳이 없다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 9) |
+
+`value_model_score_round.ticket_multiples`는 `learned_pick_value.ticket_multiples`와 같은 규칙과 꼴이다. 재생 달보다 앞선 달의 기록과 그 기록으로 학습한 모형만으로 만들므로 그 공고나 그달의 투찰과 결과가 들어가지 않는다. B0·V6 줄과
+목록을 만들기 전 규칙(`calc_version`이 `vcr4` 이하)으로 계산한 K2 줄은 null이다.
 
 줄마다 그 달 업체가 실제로 낸 하한 90% 공고 수, 모델 값의 기대 낙찰·재생 낙찰·금액, 같은 공고에서 업체 실제 값의 같은 숫자, 두 값의
 낙찰 차이와 금액 차이의 95% 운 구간을 담는다. 모델 값을 못 낸 달은 이유(`below-memory-minimum`: 직전 석 달 70건 미만,
