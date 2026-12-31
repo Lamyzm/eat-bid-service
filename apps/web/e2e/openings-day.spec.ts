@@ -25,6 +25,12 @@ import {
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 누른 뒤에 컴파일하면 주소가 5초 안에 바뀌지 않아(#1560) 도착 화면을 먼저 한 번 연다.
+test.beforeAll(async ({ request }) => {
+  await expect(await request.get('/auctions/9302')).toBeOK();
+  await expect(await request.get('/home')).toBeOK();
+});
+
 test.afterEach(stopRewriting);
 
 test('오늘 결과가 적으면 이전 개찰일이 열리고, 오늘 결과 단추가 오늘로 데려간다', async ({
