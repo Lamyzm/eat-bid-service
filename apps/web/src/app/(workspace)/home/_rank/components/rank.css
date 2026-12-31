@@ -20,13 +20,10 @@
       flex: 1;
     }
   }
-  /* 휴대폰에서는 막대 사이의 틈도 누르는 자리에 넣어야 손가락 하나가 들어가는 높이(44px)가 된다. */
+  /* 휴대폰에서는 막대 사이의 틈도 누르는 자리에 넣어야 손가락 하나가 들어가는 높이(44px)가 된다. 틈은 줄 안의 여백이 만든다(`rank-bar.tsx`). */
   @media (width < 48rem) {
     [data-slot='home-rank-lines'] {
       gap: 0;
-      > li {
-        padding-block: 0.125rem;
-      }
     }
   }
   @container figure (height < 7.5rem) {

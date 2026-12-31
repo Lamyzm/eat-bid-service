@@ -14,7 +14,7 @@ import {
   movementOf,
   MOVING
 } from './support/home/home-motion';
-import { frame, openHome } from './support/home/home-page';
+import { frame, openHome, pressTile } from './support/home/home-page';
 import { items, recountDay, sourceOf } from './support/home/recount';
 
 const ACCOUNT = '10-usual';
@@ -208,7 +208,8 @@ test('오늘의 마지막 개찰이 지나면 접힌 칸은 뼈대로 돌아가�
   );
   expect(seen).toEqual({ 뼈대: 0 });
   await expect(clock.locator('[data-slot="dial-center"]')).toHaveText(/^다음 마감내일 \d+시/);
-  await expect(clock).toContainText(/명단 나오기 전\d+건/);
+  await pressTile(page, 'clock');
+  await expect(clock.locator('[data-slot="day-lines"]')).toContainText(/명단 나오기 전\d+건/);
 });
 
 test('오늘의 마지막 개찰이 지나도 펼친 시계의 바늘은 결과를 기다리는 그 시각에 머문다', async ({

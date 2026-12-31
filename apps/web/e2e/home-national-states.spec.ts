@@ -42,6 +42,7 @@ const OPEN = '?open=national';
 /** 접힌 현황판의 지도 위에 서는 마지막 수집 글이다. */
 const unreadNote = (page: Page) => board(page).locator('[data-slot="national-unread"]');
 const clockFigure = (page: Page) => frame(page, 'clock').locator('[data-slot="tile-figure"]');
+const dayLines = (page: Page) => frame(page, 'clock').locator('[data-slot="day-lines"]');
 
 type Marks = IntakeStatusV1Response;
 type State = Marks['results']['state'];
@@ -148,8 +149,10 @@ test.describe('수집 늦음', () => {
       const counts = board(page).locator('[data-slot="national-counts"]');
       await expect(counts.locator('dd')).toHaveText(['건수 모름–', '건수 모름–']);
       await expect(unreadNote(page)).toHaveText('마지막 수집 어제 18:30');
-      await expect(clockFigure(page)).toContainText(/명단 나오기 전\d+건마지막 수집어제 18:30/);
       await expect(page.locator('[data-slot="late-mark"]')).toHaveCount(0);
+      await toggle(page, 'clock').click();
+      await expect(dayLines(page)).toContainText(/명단 나오기 전\d+건마지막 수집어제 18:30/);
+      await page.keyboard.press('Escape');
       await toggle(page, 'national').click();
       await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
         '마지막 수집 어제 18:30'
@@ -164,8 +167,10 @@ test.describe('수집 늦음', () => {
     await openHome(page, { account: '3-off-stalled' });
     await expect(unreadNote(page)).toHaveText('공고 마지막 수집 어제 18:30');
     // 시계 칸이 기다리는 것은 결과이고, 결과는 방금 수집했다.
-    await expect(clockFigure(page)).toContainText('명단 나오기 전');
-    await expect(clockFigure(page)).not.toContainText('마지막 수집');
+    await toggle(page, 'clock').click();
+    await expect(dayLines(page)).toContainText('명단 나오기 전');
+    await expect(dayLines(page)).not.toContainText('마지막 수집');
+    await page.keyboard.press('Escape');
     await toggle(page, 'national').click();
     await expect(board(page).locator('[data-slot="collected-note"]')).toHaveText(
       '공고 마지막 수집 어제 18:30'

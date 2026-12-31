@@ -231,7 +231,7 @@ test.describe('화면 숫자', () => {
     const year = recountMethod(auctions, 'selected');
     await expect(wins).toHaveText([items(year.mine), items(year.won)]);
     await expect(side).toContainText(
-      `eatbid 값만 낙찰한 ${items(year.missedWon)}의 낙찰 금액${roughWon(year.missedAmount)}`
+      `eatbid 값만 낙찰한 ${items(year.missedWon)}의 금액${roughWon(year.missedAmount)}`
     );
     await expect(side).toContainText(`최근 1년, 비교한 공고 ${items(year.compared)} 기준`);
     await expect(detail).toHaveAttribute('href', '/results?open=model');
@@ -674,8 +674,8 @@ test.describe('빈 상황', () => {
     const clock = frame(page, 'clock');
     await expect(clock).toContainText('넣은 공고는 크롬 확장을 연결하면 개찰 전에도 나와요');
     await expect(clock.locator('[data-slot="tile-number"]')).toHaveText(items(open));
-    await expect(clock).toContainText(`결과 나옴${items(resulted)}`);
     await pressTile(page, 'clock');
+    await expect(dayLines(page)).toContainText(`결과 나옴${items(resulted)}`);
     await expect(clock.getByRole('heading', { level: 2 })).toHaveText(
       `오늘 넣을 공고 ${items(open)}`
     );

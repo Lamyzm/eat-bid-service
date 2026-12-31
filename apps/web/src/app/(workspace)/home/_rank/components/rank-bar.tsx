@@ -40,28 +40,33 @@ function RankBar({
     <li
       data-pinned={pinned || undefined}
       data-tile-tone={mine ? 'sky' : undefined}
-      className='relative text-tile-ink'
+      className='text-tile-ink'
     >
-      <span
-        className={cn(
-          'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 font-bold max-xl:gap-1 max-xl:px-2 tabular-nums',
-          mine ? 'bg-tile-ground' : 'bg-tile-track'
+      {/* 줄이 자리를 바꿀 때 `MovingRows`가 `li`의 하나뿐인 자식을 옮기므로 누르는 자리도 이 안에 둔다. */}
+      <div className='relative h-full max-md:py-0.5'>
+        <span
+          className={cn(
+            'relative isolate flex h-full items-center justify-between gap-2 overflow-hidden rounded-row px-2.5 font-bold max-xl:gap-1 max-xl:px-2 tabular-nums',
+            mine ? 'bg-tile-ground' : 'bg-tile-track'
+          )}
+        >
+          <RowFill
+            share={share}
+            className={cn('-z-1 rounded-row', mine ? 'bg-tile-track' : 'bg-tile-mark')}
+          />
+          <span className='truncate' title={name}>
+            {rank}위 {name}
+            {mine ? <span className='sr-only'> 내 사업장</span> : null}
+          </span>
+          <span>
+            <FlowText>{groupDigits(count)}</FlowText>
+            <span className='sr-only'>건</span>
+          </span>
+        </span>
+        {onPick === undefined || firmId === null ? null : (
+          <TilePick onPick={() => onPick(firmId)} />
         )}
-      >
-        <RowFill
-          share={share}
-          className={cn('-z-1 rounded-row', mine ? 'bg-tile-track' : 'bg-tile-mark')}
-        />
-        <span className='truncate' title={name}>
-          {rank}위 {name}
-          {mine ? <span className='sr-only'> 내 사업장</span> : null}
-        </span>
-        <span>
-          <FlowText>{groupDigits(count)}</FlowText>
-          <span className='sr-only'>건</span>
-        </span>
-      </span>
-      {onPick === undefined || firmId === null ? null : <TilePick onPick={() => onPick(firmId)} />}
+      </div>
     </li>
   );
 }
@@ -70,7 +75,7 @@ export function GhostRankBars() {
   return (
     <ul data-slot='home-rank-lines'>
       {GHOST.map((share) => (
-        <li key={share} aria-hidden>
+        <li key={share} aria-hidden className='max-md:py-0.5'>
           <span
             className='block h-full rounded-row bg-tile-track'
             style={{ width: `${share * 100}%` }}
