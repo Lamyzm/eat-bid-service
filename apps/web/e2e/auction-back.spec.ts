@@ -177,7 +177,10 @@ const ENTRANCES = [
     enter: async (page: Page) => {
       await openHome(page, { account: '10-quiet', search: '?open=results' });
       const line = page.locator('[data-expanded] [data-slot="tile-sheet"]').getByRole('listitem');
-      await line.locator('button[aria-expanded]').first().click();
+      const press = line.locator('button[aria-expanded]').first();
+      await hydrated(press);
+      await press.click();
+      await expect(press).toHaveAttribute('aria-expanded', 'true');
       return line.getByRole('link', { name: /공고 보기$/ }).first();
     }
   },
