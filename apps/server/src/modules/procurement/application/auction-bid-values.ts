@@ -24,7 +24,7 @@ import type { DecideLearnedPick, WorkspaceLearnedPick } from "./decide-learned-p
 import { ProcurementDependencyUnavailable } from "./failures";
 import { businessAreaWindowOf } from "./get-my-bid-board";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
-import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 
 export type MyAuctionBidValuesRecord =
   | { readonly state: "not-open" }
@@ -63,10 +63,19 @@ async function findOpenAuction(reader: OpenAuctionReader, asOf: Temporal.Instant
   return listing.page.auctions.find((candidate) => candidate.auctionAttemptId === auctionAttemptId) ?? null;
 }
 
-/** 칸에 학습 값이 실린 업체의 값 build다. 계정의 업체들은 같은 활성 값 build를 읽으므로 처음 만난 것을 쓴다. */
+/**
+ * 칸에 학습 값이 실린 업체의 값 build다. 계정의 업체들은 같은 활성 값 build를 읽으므로 처음 만난 것을 쓴다. 번호로 받은 값은 번호를 정할 때 그 목록을
+ * 계산한 build의 시각이다. 활성 build의 시각을 쓰면 줄을 옮겨 담을 때마다 다시 계산한 것처럼 보인다(ADR 0148).
+ */
 function computedAtOf(valued: WorkspaceLearnedPick, cells: readonly BidBoardBusinessCellRecord[]): Temporal.Instant | null {
   for (const entry of cells) {
     if (entry.cell.kind !== "value" || entry.cell.value.method !== "learned" || entry.supplierPartyId === null) continue;
+    const { source } = entry.cell.value;
+    if (source.kind === "assigned" || source.kind === "unassigned") {
+      const recorded = source.entry?.basisObservedThrough ?? null;
+      if (recorded !== null) return recorded;
+      continue;
+    }
     const decision = valued.firms.get(entry.supplierPartyId);
     const computedAt = decision?.kind === "on" ? decision.values?.valueBuild?.computedAt ?? null : null;
     if (computedAt !== null) return computedAt;
@@ -83,7 +92,7 @@ export class GetMyAuctionBidValues {
     private readonly itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
-    private readonly accountValues: DecideAccountValues,
+    private readonly accountValues: AccountValueGate,
   ) {}
 
   execute(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint; readonly includeValueModels?: boolean }): Effect.Effect<
@@ -123,7 +132,7 @@ export class GetMyAuctionBidValues {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    // 학교 화면이 열린 공고를 훑을 때 묻는다. 공고를 연 것이 아니라 배정하지 않는다(ADR 0142).
+    // 학교 화면이 열린 공고를 훑을 때 묻는다. 공고를 연 것이 아니다.
     const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "list" } });
     const rows = await businessCellRows({
       rows: [{ auction, rule }],
