@@ -4,7 +4,15 @@
  */
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
-import { frame, homeReady, openHome, pickBusiness, watchShifts } from './support/home/home-page';
+import {
+  drawRows,
+  frame,
+  homeReady,
+  openHome,
+  pickBusiness,
+  sheet,
+  watchShifts
+} from './support/home/home-page';
 import {
   enteredBy,
   exactly,
@@ -62,11 +70,19 @@ const eatbidOnly = (page: Page) =>
     .getByRole('button')
     .first();
 const eatbidOnlyText = (count: number) => `eatbid 값만 낙찰${grouped(count)}`;
-const listed = (page: Page) => frame(page, 'missed').locator('[data-slot="tile-sheet"] tbody tr');
-const listedDays = (page: Page) =>
-  listed(page).evaluateAll((rows) => [
-    ...new Set(rows.map((row) => /(\d+)\.\d+/.exec(row.querySelector('th')!.textContent!)![1]))
-  ]);
+/** 표에 지금 붙은 공고들의 달이다. 표는 보이는 줄부터 이어 그리므로 목록 전체의 달은 `listsAll`이 본다. */
+const drawnMonths = (page: Page) =>
+  frame(page, 'missed')
+    .locator('[data-slot="tile-sheet"] tbody tr')
+    .evaluateAll((rows) => [
+      ...new Set(rows.map((row) => /(\d+)\.\d+/.exec(row.querySelector('th')!.textContent!)![1]))
+    ]);
+/** 표가 말하는 전체 건수(머리 한 줄을 더해 센다)를 견주고, 끝까지 내려 그만큼 줄이 서는지와 모두 그달의 것인지 본다. */
+async function listsAll(page: Page, count: number, month: number) {
+  await expect(sheet(page).getByRole('table')).toHaveAttribute('aria-rowcount', String(1 + count));
+  await drawRows(page, count);
+  expect(await drawnMonths(page)).toEqual([String(month)]);
+}
 
 test.describe('홈에서 고른 달', () => {
   test('막대를 누르면 묶음의 건수와 목록이 그달의 것이 되고, 자세히 보기로 간 결과도 같은 달과 사업장이다', async ({
@@ -75,8 +91,7 @@ test.describe('홈에서 고른 달', () => {
     const october = inMonth(enteredBy(sourceOf(10), ['304', '310']), '2026-10');
     await openHome(page, { search: '?open=missed&biz=304,310' });
     await monthButton(page, 10).click();
-    await expect(listed(page)).toHaveCount(october.missedWon);
-    expect(await listedDays(page)).toEqual(['10']);
+    await listsAll(page, october.missedWon, 10);
     await expect(eatbidOnly(page)).toHaveText(eatbidOnlyText(october.missedWon));
     await expect(side(page)).toContainText(`10월, 비교한 공고 ${items(october.compared)} 기준`);
 
@@ -90,7 +105,7 @@ test.describe('홈에서 고른 달', () => {
     await page.goBack();
     await homeReady(page);
     await expect(monthButton(page, 10)).toHaveAttribute('aria-pressed', 'true');
-    await expect(listed(page)).toHaveCount(october.missedWon);
+    await listsAll(page, october.missedWon, 10);
   });
 
   test('고른 달을 다시 누르면 1년으로 돌아오고, 앞서 읽은 1년의 목록은 다시 읽지 않는다', async ({
@@ -123,10 +138,10 @@ test.describe('홈에서 고른 달', () => {
     await openHome(page, { search: '?open=missed' });
     for (const month of [7, 8, 10]) await monthButton(page, month).click();
     const october = inMonth(sourceOf(10), '2026-10');
-    await expect.poll(() => listedDays(page)).toEqual(['10']);
+    await expect.poll(() => drawnMonths(page)).toEqual(['10']);
     release();
     await homeReady(page);
-    expect(await listedDays(page)).toEqual(['10']);
+    await listsAll(page, october.missedWon, 10);
     await expect(eatbidOnly(page)).toHaveText(eatbidOnlyText(october.missedWon));
   });
 
@@ -136,17 +151,20 @@ test.describe('홈에서 고른 달', () => {
     const shifted = await watchShifts(page);
     const eatbidWins = side(page).locator('[data-slot="tile-facts"] dd').last();
     const before = await eatbidWins.boundingBox();
-    const rows = await listed(page).count();
+    const months = await drawnMonths(page);
+    expect(months).not.toContain('2');
+    const february = inMonth(sourceOf(10), '2026-02');
     await monthButton(page, 2).click();
     await page.mouse.move(2, 2);
-    await expect(eatbidWins).toHaveText(items(inMonth(sourceOf(10), '2026-02').won));
-    await expect(listed(page)).toHaveCount(rows);
+    await expect(eatbidWins).toHaveText(items(february.won));
     await page.waitForTimeout(PAST_INPUT_MS);
+    expect(await drawnMonths(page)).toEqual(months);
     release();
-    await expect.poll(() => listedDays(page)).toEqual(['2']);
+    await expect.poll(() => drawnMonths(page)).toEqual(['2']);
     await homeReady(page);
     expect((await eatbidWins.boundingBox())!.x).toBe(before!.x);
     expect(await shifted()).toBeLessThan(0.001);
+    await listsAll(page, february.missedWon, 2);
   });
 
   test('달을 고른 채 사업장을 바꾸면 그 사업장의 같은 달을 보인다', async ({ page }) => {
@@ -156,7 +174,7 @@ test.describe('홈에서 고른 달', () => {
     await expect(side(page)).toContainText(`10월, 비교한 공고 ${items(own.compared)} 기준`);
     await homeReady(page);
     await expect(eatbidOnly(page)).toHaveText(eatbidOnlyText(own.missedWon));
-    await expect(listed(page)).toHaveCount(own.missedWon);
+    await listsAll(page, own.missedWon, 10);
     await expect(monthButton(page, 10)).toHaveAttribute('aria-pressed', 'true');
   });
 
