@@ -1,6 +1,8 @@
 /** 화면이 실제로 움직였는지를 프레임마다 재는 시험 도구다. 누른 뒤의 모습만 보면 움직이지 않고 바로 바뀐 것과 구별되지 않는다(#1289). */
 import { expect, type Page } from '@playwright/test';
 
+import { watchShifts as watchLayoutShifts } from '../layout-shifts';
+
 /**
  * 무엇을 재는가. `box`는 보이는 네모, `digits`는 굴러가는 숫자(NumberFlow) 안의 자리, `text`는 문서의 글자이고, 나머지는 계산된 CSS 속성 이름이다.
  * `selector` 끝의 `::before`·`::after`는 그 가짜 요소를 잰다.
@@ -149,27 +151,9 @@ export async function still(page: Page): Promise<void> {
     .toBe(0);
 }
 
-/** 지금부터의 화면 밀림(CLS)을 더해 둔다. `except`에 맞는 상자의 자리만 바뀐 것은 세지 않는다. */
-export async function watchShifts(page: Page, except?: string): Promise<() => Promise<number>> {
-  await page.evaluate((excepted) => {
-    const seen = { shifted: 0 };
-    Object.assign(window, { homeShifts: seen });
-    const isExcepted = ({ node }: { readonly node: Node | null }) =>
-      excepted !== undefined && node instanceof Element && node.matches(excepted);
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & {
-        readonly value: number;
-        readonly sources: readonly { readonly node: Node | null }[];
-      })[])
-        if (entry.sources.length === 0 || !entry.sources.every(isExcepted))
-          seen.shifted += entry.value;
-    }).observe({ type: 'layout-shift' });
-  }, except);
-  return () =>
-    page.evaluate(
-      () => (window as unknown as { homeShifts: { shifted: number } }).homeShifts.shifted
-    );
-}
+/** 지금부터의 화면 밀림을 누른 직후의 것까지 더해 둔다. `except`에 맞는 상자의 자리만 바뀐 것은 세지 않는다. */
+export const watchShifts = (page: Page, except?: string) =>
+  watchLayoutShifts(page, { except, countAfterInput: true });
 
 /** `act`를 하는 동안 `within` 안에서 움직임이 돌고 있던 프레임의 수다. 굴러가는 숫자는 그림자 안에서 돌아 요소가 있는지로 본다. */
 export async function framesInMotion(
