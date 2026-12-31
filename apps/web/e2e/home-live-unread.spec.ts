@@ -26,11 +26,12 @@ const OPENED_NUMBERS = {
 } as const;
 const ROLLING = ':is(number-flow-react, [data-slot="flow-step"], [data-digit])';
 /**
- * 글의 폭을 따라 자리가 정해지는 넷이다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를 따라 넓어지며, 이번 달 칸의 설명 글은 큰 수
- * 바로 옆에, `새 결과` 표지는 그 글 바로 뒤에 선다. 글이 다른 문장으로 바뀌면 함께 옮겨진다.
+ * 글의 길이를 따라 자리가 정해지는 다섯이다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를 따라 넓어지며, 이번 달 칸의 설명 글은 큰
+ * 수 바로 옆에, `새 결과` 표지는 그 글 바로 뒤에 선다. 시계의 한마디는 큰 수의 아래 끝에 맞춰 서서 줄 수가 달라지면 첫 줄이 옮겨진다. 글이 다른 문장으로 바뀔 때만
+ * 그렇고, 칸과 제목이 제자리인지는 `STAYING`이 본다.
  */
 const FOLLOWS_TEXT =
-  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"], [data-slot="results-head"] > *, [data-slot="new-badge"])';
+  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"], [data-slot="results-head"] > *, [data-slot="new-badge"], [data-slot="day-note"])';
 /** 숫자가 바뀌는 동안 제자리에 있어야 하는 것들이다. */
 const STAYING = {
   칸: { selector: '[data-slot="board-tile"]', read: 'box' },
