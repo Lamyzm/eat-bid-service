@@ -31,7 +31,7 @@ export class CachedPastSplits implements PastSplits {
     const wanted = query.targets.map((target) => ({ target, key: keyOf(target, groups) }));
     const found = wanted.map(({ target, key }) => ({ target, key, split: this.#known.get(key) }));
     const missing = found.filter((entry) => entry.split === undefined);
-    // 홈은 같은 공고를 한 화면에서 여러 번 묻는다. 계산이 끝나기 전에 온 물음도 같은 계산을 기다리게 약속을 넣는다.
+    // 여러 요청과 서버가 뜬 뒤의 미리 읽기가 같은 공고를 동시에 묻는다. 계산이 끝나기 전에 온 물음도 같은 계산을 기다리게 약속을 넣는다.
     const computed = missing.length === 0 ? null : this.source.resolve({ ...query, targets: missing.map((entry) => entry.target) });
     const pending = missing.map(({ target, key }) => {
       const split = computed!.then((splits) => splits.get(target.auctionAttemptId) ?? null);
