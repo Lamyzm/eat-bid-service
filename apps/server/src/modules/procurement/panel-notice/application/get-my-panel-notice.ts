@@ -26,7 +26,7 @@ import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { auctionId } from "../../domain/auction-id";
 import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
 import type { ClosedNoticeReader } from "./closed-notice-reader";
-import { canReadGiven, eatbidOf, openedEatbid, type OpenedEatbidPorts } from "./opened-eatbid";
+import { canReadGiven, eatbidOf, givenEatbidFor, openedEatbid, type OpenedEatbidPorts } from "./opened-eatbid";
 import { belowFloorCountOf, ownBelowFloor, placeOf, runnerUpOf, type OpenedRoster } from "./opened-roster";
 import { myBusinessesOnNotice, NO_PANEL_NOTICE_INCLUDES, recentYearOf, type PanelNoticeExtraPorts, type PanelNoticeIncludes } from "./panel-notice-extras";
 import type { MyPanelNoticeRecord, OpenedOutcome, OpenedPanelNotice, PanelNoticeBase } from "./panel-notice-record";
@@ -110,7 +110,8 @@ export class GetMyPanelNotice {
 
   /**
    * 순서가 권한 경계다. 등록 소유를 먼저, 이용권을 그다음에 보고, 공고가 있는지는 둘을 지난 뒤에만 답한다. 이용권이 없는 계정에 공고 사실을 내는 것은
-   * `without-pass`로 물은 요청뿐이고, 그때도 준 값은 값 use case가 이용권을 다시 보고 싣지 않는다.
+   * `without-pass`로 물은 요청뿐이고, 마감 전에 준 값은
+   * 여기서 뺀다. 그 값을 읽는 조회는 마감 뒤에 장부를 그대로 내고 이용권을 보지 않는다(`givenEatbidFor`·`openedEatbid`).
    */
   private async readNotice(
     input: GetMyPanelNoticeInput,
@@ -187,7 +188,7 @@ export class GetMyPanelNotice {
     const { ports } = this;
     return Effect.gen(function* () {
       const eatbid = yield* openedEatbid(ports, {
-        workspaceId: input.workspaceId, business, auction: base.auction, asOf: base.asOf, round, roster,
+        workspaceId: input.workspaceId, pass: base.pass, business, auction: base.auction, asOf: base.asOf, round, roster,
       });
       const row = outcome.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
       const winner = round === undefined ? null : roundWinnerOf(round, roundOutcomeOf(round)) ?? null;
@@ -222,7 +223,13 @@ function fromPromise<Value>(run: () => Promise<Value>): Effect.Effect<Value, Reg
 
 function waitingOf({ input, base }: NoticeRead, outcome: Exclude<MyAuctionOutcomeRecord, OpenedOutcome>): MyPanelNoticeRecord {
   const row = outcome.beforeOpening?.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
-  return { state: "waiting", ...base, rosterExpectedAt: outcome.rosterExpectedAt ?? null, bid: row?.bid ?? null, eatbid: eatbidOf(row?.eatbid) };
+  return {
+    state: "waiting",
+    ...base,
+    rosterExpectedAt: outcome.rosterExpectedAt ?? null,
+    bid: row?.bid ?? null,
+    eatbid: givenEatbidFor(base.pass, eatbidOf(row?.eatbid)),
+  };
 }
 
 /** 마감했는가다. 마감 시각을 모르면 개찰 시각으로 본다. 둘 다 모르면 끝났다고 할 근거가 없다. */

@@ -5,11 +5,12 @@ import { Temporal } from "@eatbid/domain";
 import { linked } from "../../../../../fixtures/get-my-bid-board.fixture";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
 import { kstMonth, kstMonthsBetween } from "../../domain/kst-month";
+import type { MyAuctionOutcomeRecord } from "../../application/auction-outcome";
 import type { MyResultPeriodsRecord } from "../../application/get-my-result-periods";
 import type { ResultFigures } from "../../application/result-period-tally";
 import { toMyResultPeriodsResponse } from "../../presentation/http/my-result-periods.presenter";
 import { toMyPanelNoticeResponse } from "../presentation/http/panel-notice.presenter";
-import { auction, BUSINESS, harness } from "../testing/panel-notice-harness.fixture";
+import { amountOf, auction, BUSINESS, givenValue, harness } from "../testing/panel-notice-harness.fixture";
 import { panelRound } from "../testing/panel-round.fixture";
 import { NO_PANEL_NOTICE_INCLUDES } from "./panel-notice-extras";
 
@@ -19,8 +20,6 @@ const AFTER_CLOSE_WAITING = {
   now: "2026-11-05T04:30:00Z",
   outcome: { state: "not-opened", rosterExpectedAt: null, beforeOpening: { rows: [] } } as never,
 };
-/** 이용권이 없는 계정에 값 use case가 내는 칸이다. */
-const NO_PASS_VALUE = { kind: "no-pass" };
 
 const figures = (won: number, replayWon: number): ResultFigures => ({
   entered: 20, won, aboveFloor: 10, belowFloor: 20 - 10 - won, failed: 0, unknown: 0, rosterPending: 0,
@@ -98,20 +97,37 @@ describe("패널 공고 기록 — 이용권이 없는 계정의 공고 사실",
     expect((await foundOf({ ...BEFORE_CLOSE, include: withoutPass })).pass).toBe("active");
   });
 
-  test("마감 뒤에도 준 값은 싣지 않는다", async () => {
-    const waiting = await responseOf({
-      now: "2026-11-05T04:30:00Z",
-      pass: false,
-      include: withoutPass,
-      outcome: {
-        state: "not-opened",
-        rosterExpectedAt: null,
-        beforeOpening: { rows: [{ registeredBusinessId: BUSINESS.registeredBusinessId, bid: null, eatbid: NO_PASS_VALUE }] },
-      } as never,
+  const waitingWith = (eatbid: object): MyAuctionOutcomeRecord => ({
+    state: "not-opened",
+    rosterExpectedAt: null,
+    beforeOpening: { rows: [{ registeredBusinessId: BUSINESS.registeredBusinessId, bid: amountOf("90.5000", "905000.00"), eatbid }] },
+  }) as unknown as MyAuctionOutcomeRecord;
+
+  // 값 use case는 마감 뒤 장부의 값을 이용권을 보지 않고 낸다. 이용권이 끝난 계정에는 이 use case가 막아야 한다.
+  test("장부에 마감 전에 준 값이 남아 있어도 이용권이 끝난 계정에는 싣지 않고, 내가 넣은 값은 싣는다", async () => {
+    const waiting = { now: "2026-11-05T04:30:00Z", include: withoutPass, outcome: waitingWith(givenValue) };
+    expect(await responseOf({ ...waiting, pass: false })).toMatchObject({
+      state: "waiting", pass: "none", bid: { amount: { amount: "905000.00" } }, eatbid: { state: "none", reason: "not-computed" },
     });
-    expect(waiting).toMatchObject({ state: "waiting", pass: "none", eatbid: { state: "none" } });
-    const opened = await responseOf({ pass: false, include: withoutPass, given: NO_PASS_VALUE });
-    expect(opened).toMatchObject({ state: "opened", pass: "none", eatbid: { state: "none" } });
+    expect(await responseOf(waiting)).toMatchObject({ state: "waiting", pass: "active", eatbid: { state: "value" } });
+
+    const expired = harness({ pass: false, include: withoutPass, given: givenValue });
+    expect(toMyPanelNoticeResponse(await expired.run())).toMatchObject({
+      state: "opened", pass: "none", own: { result: "above-floor" }, eatbid: { state: "none", reason: "not-computed" },
+    });
+    expect(expired.calls).not.toContain("given");
+    expect(await responseOf({ include: withoutPass, given: givenValue })).toMatchObject({ state: "opened", eatbid: { state: "value" } });
+  });
+
+  test("값이 없는 까닭은 이용권이 없어도 그대로 말한다", async () => {
+    const excluded = waitingWith({ kind: "floor-rate-excluded" });
+    expect(await responseOf({ now: "2026-11-05T04:30:00Z", pass: false, include: withoutPass, outcome: excluded }))
+      .toMatchObject({ state: "waiting", eatbid: { state: "none", reason: "floor-rate-excluded" } });
+  });
+
+  test("개찰한 공고를 다시 계산한 값은 이용권이 없어도 싣는다", async () => {
+    const replay = { state: "value", modelId: "v6", value: amountOf("90.0010", "900010.00"), won: true } as never;
+    expect(await responseOf({ pass: false, include: withoutPass, replay })).toMatchObject({ state: "opened", pass: "none", eatbid: { state: "value", basis: "replay" } });
   });
 
   test("남의 사업장이면 무엇을 물었든 이용권도 공고도 보지 않고 거절한다", async () => {
