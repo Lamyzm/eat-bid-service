@@ -24,5 +24,7 @@ import { BidHistorySummaryController } from "./presentation/http/bid-history-sum
         new SummarizeMyBidHistory(snapshot, businesses, new DrizzleBidHistoryReader(), clock),
     },
   ],
+  // 확장 패널의 오늘 넣을 공고가 같은 이력으로 처음 거름을 정한다(#1556).
+  exports: [SummarizeMyBidHistory],
 })
 export class BidHistorySummaryModule {}

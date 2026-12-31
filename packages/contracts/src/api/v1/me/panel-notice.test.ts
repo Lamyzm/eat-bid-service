@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { operationBudgets } from "../../../operations/operation-budgets";
 import { publicHttpOperationRegistry } from "../../registry";
-import { myPanelNoticeQuerySchema, myPanelNoticeV1Operations } from "./panel-notice.operations";
-import { maxPanelPastAwards, myPanelNoticeV1ResponseSchema } from "./panel-notice.response";
+import { MY_PANEL_NOTICE_INCLUDES, myPanelNoticeQuerySchema, myPanelNoticeV1Operations } from "./panel-notice.operations";
+import { maxPanelPastAwards, myPanelNoticeV1ResponseSchema, panelRecentYearMonths } from "./panel-notice.response";
 
 const value = { rate: { value: "88.9120", unit: "percentage-points" }, amount: { amount: "8891200.00", currency: "KRW" } };
 const past = { auctionId: "7", openedAt: "2026-11-20T05:00:00Z", winnerName: "라마식품", value };
@@ -74,5 +74,35 @@ describe("확장 패널 공고 기록 operation 계약(#1389)", () => {
     expect(accepts({ state: "open", ...found, pastAwards: rows(maxPanelPastAwards) })).toBe(true);
     expect(accepts({ state: "open", ...found, pastAwards: rows(maxPanelPastAwards + 1) })).toBe(false);
     expect(accepts({ ...opened, eatbid: { state: "none", reason: "floor-rate-excluded", verdict: "won" } })).toBe(false);
+  });
+
+  test("덧붙일 칸은 아는 이름만 받고 하나만 보내도 배열로 편다", () => {
+    const query = (include: unknown) => myPanelNoticeQuerySchema.safeParse({ bidNo: "E261204-702470-0", include });
+    expect(query("recent-year").data).toEqual({ bidNo: "E261204-702470-0", include: ["recent-year"] });
+    expect(query([...MY_PANEL_NOTICE_INCLUDES]).success).toBe(true);
+    expect(query("roster").success).toBe(false);
+    expect(query([]).success).toBe(false);
+    expect(myPanelNoticeV1Operations.getMyPanelNotice.buildPath({
+      path: { businessId: "41" }, query: { bidNo: "E261204-702470-0", include: ["without-pass", "recent-year"] },
+    })).toBe("/api/v1/me/businesses/41/panel-notice?bidNo=E261204-702470-0&include=without-pass&include=recent-year");
+  });
+
+  test("덧붙인 칸은 있어도 되고 없어도 되며, 최근 1년은 열두 달까지만 받는다", () => {
+    const figures = {
+      entered: 3, won: 1, aboveFloor: 1, belowFloor: 1, failed: 0, unknown: 0, rosterPending: 0,
+      replay: { kind: "counted", compared: 3, won: 2, inSample: 0 },
+    };
+    const year = (months: number) => ({
+      linked: true,
+      total: { fromMonth: "2026-01", throughMonth: "2026-12", figures },
+      months: Array.from({ length: months }, () => ({ month: "2026-12", figures })),
+      meta: { asOf: "2026-12-25T03:00:00Z", calculationVersion: "periods-1", roundSummaryBuildId: "61", replayBuildId: "7" },
+    });
+    const extras = { pass: "none", enteredBusinessIds: ["41"], recentYear: year(panelRecentYearMonths) };
+    const pastAwards = { ...found.pastAwards, rows: [{ ...past, wonBusinessId: "41" }, { ...past, wonBusinessId: null }] };
+    expect(accepts({ state: "open", ...found, ...extras, pastAwards })).toBe(true);
+    expect(accepts({ ...opened, ...extras })).toBe(true);
+    expect(accepts({ state: "open", ...found, recentYear: year(panelRecentYearMonths + 1) })).toBe(false);
+    expect(accepts({ state: "no-pass", pass: "none" })).toBe(false);
   });
 });

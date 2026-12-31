@@ -5,6 +5,7 @@ import type { LedgerOutcome, LedgerValue } from "../../application/auction-ledge
 import type { MyAuctionOutcomeRecord } from "../../application/auction-outcome";
 import type { AuctionRecord } from "../../application/auction-reader";
 import type { EatbidVerdict } from "./opened-roster";
+import type { MyBusinessesOnNotice, PanelRecentYear } from "./panel-notice-extras";
 import type { PastAwardRecord } from "./past-awards";
 
 export type BeforeOpening = NonNullable<Extract<MyAuctionOutcomeRecord, { state: "not-opened" }>["beforeOpening"]>;
@@ -28,6 +29,10 @@ export interface PanelNoticeBase {
   /** 기관이나 하한율을 모르면 null이다. 견줄 기준이 없다. */
   readonly pastAwards: PastAwardsRecord | null;
   readonly roundSummaryBuildId: bigint | null;
+  /** 아래 셋은 `include`로 물은 요청에만 있다(#1556). */
+  readonly pass?: "active" | "none";
+  readonly myBusinesses?: MyBusinessesOnNotice;
+  readonly recentYear?: PanelRecentYear;
 }
 
 export type PanelNoticeEatbid =

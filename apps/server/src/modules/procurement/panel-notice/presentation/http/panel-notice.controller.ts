@@ -40,6 +40,11 @@ export class PanelNoticeController {
         workspaceId: principal.workspace.workspaceId,
         registeredBusinessId: BigInt(businessId),
         bidNo: query.bidNo,
+        include: {
+          withoutPass: query.include?.includes("without-pass") === true,
+          myBusinesses: query.include?.includes("my-businesses") === true,
+          recentYear: query.include?.includes("recent-year") === true,
+        },
       })));
     } catch (error) {
       // 남의 사업장은 403이다. 있는지 없는지를 404로 가르면 남의 사업장 id가 있는지 알아낼 길이 된다.

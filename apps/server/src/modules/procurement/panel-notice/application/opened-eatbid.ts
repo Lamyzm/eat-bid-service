@@ -40,6 +40,8 @@ export interface OpenedEatbidPorts {
 
 interface OpenedNotice {
   readonly workspaceId: bigint;
+  /** 이용권 상태다. `none`이면 마감 전에 준 값을 읽지 않는다. 다시 계산한 값은 지난 공고의 값이라 이용권과 상관없다(PDR-0038 결정 4). */
+  readonly pass: "active" | "none" | undefined;
   readonly business: MyLedgerBusiness;
   readonly auction: AuctionRecord;
   readonly asOf: Temporal.Instant;
@@ -74,7 +76,7 @@ export function openedEatbid(ports: OpenedEatbidPorts, notice: OpenedNotice): Ef
       };
       return { eatbid, replayBuildId, splitRule: replayed.splitRule };
     }
-    if (!canReadGiven(auction)) return { eatbid: { state: "none", reason: "not-computed" } as const, replayBuildId, splitRule: null };
+    if (notice.pass === "none" || !canReadGiven(auction)) return { eatbid: { state: "none", reason: "not-computed" } as const, replayBuildId, splitRule: null };
     const given = yield* Effect.tryPromise({ try: () => givenEatbid(ports, notice), catch: (cause) => new ProcurementDependencyUnavailable(cause) });
     return { ...given, replayBuildId };
   });
@@ -131,8 +133,13 @@ export function eatbidOf(cell: GivenEatbid | undefined): PanelNoticeEatbid {
   if (cell?.kind === "value" && cell.basis !== "live") {
     return { state: "value", modelId: cell.modelId, basis: cell.basis, value: { rate: cell.position.baseRelativeRate, amount: cell.position.amount } };
   }
-  // 이용권은 앞에서 확인했다. 그 사이에 끝났거나 줄이 없으면 값을 만들지 못한 것으로만 말한다.
+  // 이용권이 없는 계정의 값은 부르는 쪽이 뺀다. 줄이 없으면 값을 만들지 못한 것으로만 말한다.
   return { state: "none", reason: cell === undefined || cell.kind === "no-pass" || cell.kind === "value" ? "not-computed" : cell.kind };
+}
+
+/** 이용권이 없는 계정(`none`)에는 마감 전에 준 값을 싣지 않는다. 값이 없는 까닭은 공고의 사실이라 그대로 둔다. */
+export function givenEatbidFor(pass: "active" | "none" | undefined, eatbid: PanelNoticeEatbid): PanelNoticeEatbid {
+  return pass === "none" && eatbid.state === "value" ? { state: "none", reason: "not-computed" } : eatbid;
 }
 
 /** 마감 전에 준 값은 마감 시각을 알 때만 묻는다. 모르는 채 물으면 그 use case가 지금 값을 골라 화면 장부에 남긴다. */
