@@ -9,6 +9,8 @@ export interface PastAwardRecord {
   readonly auctionAttemptId: bigint;
   readonly openedAt: Temporal.Instant;
   readonly winnerName: string | null;
+  /** 낙찰 업체다. 관측하지 못했으면 null이다. 내 사업장인지는 이름이 아니라 이 id로 가린다(AGENTS 2). */
+  readonly winnerPartyId: bigint | null;
   readonly value: LedgerValue;
 }
 
@@ -22,10 +24,12 @@ export function pastAwardsOf(
     .flatMap((round) => {
       const outcome = roundOutcomeOf(round);
       if (outcome.state !== "awarded" || outcome.winning === null) return [];
+      const winner = roundWinnerOf(round, outcome);
       return [{
         auctionAttemptId: round.auctionAttemptId,
         openedAt: round.openedAt,
-        winnerName: roundWinnerOf(round, outcome)?.label ?? null,
+        winnerName: winner?.label ?? null,
+        winnerPartyId: winner?.supplierPartyId ?? null,
         value: outcome.winning,
       }];
     })

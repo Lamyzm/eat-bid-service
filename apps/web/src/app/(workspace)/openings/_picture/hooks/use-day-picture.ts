@@ -6,6 +6,7 @@
 
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
+import type { Curtain } from '@/app/(workspace)/openings/_utils/curtain';
 import { watchCanvas } from '@/shared/ui/plot/canvas';
 
 import type { Spot } from '../utils/hit';
@@ -18,6 +19,8 @@ export interface DrawnPicture {
     readonly clientX: number;
     readonly clientY: number;
   }) => number | null;
+  /** 그 공고의 줄이 선 자리다. 다시 보기가 여기서 넓어진다. */
+  readonly curtain: (index: number) => Curtain | null;
 }
 
 export function useDayPicture(scene: Scene, picked: number | null): DrawnPicture {
@@ -28,12 +31,11 @@ export function useDayPicture(scene: Scene, picked: number | null): DrawnPicture
     const element = canvas.current;
     if (element === null) return;
     const drawn = (picture.current ??= new DayPicture(element));
-    const refit = () => drawn.refit();
-    const unwatch = watchCanvas(element, refit);
-    // 글꼴이 늦게 오면 글자 폭이 달라져 이름 자리를 다시 잡는다.
-    document.fonts.addEventListener('loadingdone', refit);
+    const refont = () => drawn.refont();
+    const unwatch = watchCanvas(element, () => drawn.refit());
+    document.fonts.addEventListener('loadingdone', refont);
     return () => {
-      document.fonts.removeEventListener('loadingdone', refit);
+      document.fonts.removeEventListener('loadingdone', refont);
       unwatch();
       drawn.stop();
     };
@@ -51,5 +53,7 @@ export function useDayPicture(scene: Scene, picked: number | null): DrawnPicture
     return picture.current?.at(spot) ?? null;
   }, []);
 
-  return { canvas, noticeAt };
+  const curtain = useCallback((index: number) => picture.current?.curtain(index) ?? null, []);
+
+  return { canvas, noticeAt, curtain };
 }

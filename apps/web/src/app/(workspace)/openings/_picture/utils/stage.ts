@@ -1,11 +1,12 @@
 /**
  * @module 책임: 하루 그림을 그리는 한순간의 값 — 자리, 색, 글꼴, 두 눈금 사이의 어디쯤인가 — 과 그 순간의 높이를 정한다. 붓을 쓰는 파일들이 같은 값을 읽는다.
  */
+import type { FontOf } from '@/app/(workspace)/openings/_utils/brush';
+import { floorScale, gapScale } from '@/app/(workspace)/openings/_utils/scale';
 import type { Canvas } from '@/shared/ui/plot/canvas';
 
 import type { Lane } from './lanes';
 import type { Layout } from './layout';
-import { floorScale, gapScale } from './scale';
 
 const COLOR_TOKENS = {
   panel: '--eb-panel',
@@ -24,7 +25,6 @@ const COLOR_TOKENS = {
 } as const;
 
 export type DayColors = Readonly<Record<keyof typeof COLOR_TOKENS, string>>;
-export type FontOf = (weight: 500 | 600 | 700 | 800, size: number) => string;
 
 export interface Stage {
   readonly context: CanvasRenderingContext2D;

@@ -5,9 +5,21 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { DASHBOARD_HOME_PATH } from '../src/routing/dashboard';
-import { SESSION_COOKIE_NAME, SLOW_SESSION_COOKIE_VALUE } from './support/session-fixture';
+import {
+  ACTIVE_SESSION_COOKIE_VALUE,
+  SESSION_COOKIE_NAME,
+  SLOW_SESSION_COOKIE_VALUE
+} from './support/session-fixture';
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+// dev 서버는 처음 여는 화면을 그때 컴파일한다. 링크를 누른 뒤에 컴파일하면 주소가 5초 안에 바뀌지 않아(#1560) 도착 화면을 먼저 한 번 연다.
+// 앞서 돈 파일이 열어 두었으리라고 기대지 않는다 — 조각 계획이 바뀌면 같은 서버에서 도는 파일이 달라진다. 홈은 로그인해야 컴파일된다.
+test.beforeAll(async ({ request }) => {
+  const signedIn = { cookie: `${SESSION_COOKIE_NAME}=${ACTIVE_SESSION_COOKIE_VALUE}` };
+  await expect(await request.get(DASHBOARD_HOME_PATH, { headers: signedIn })).toBeOK();
+  await expect(await request.get('/help')).toBeOK();
+});
 
 const SIGN_IN_PATH = '**/api/auth/sign-in/social';
 const go = (page: Page) => page.getByRole('button', { name: /^Google로/ });

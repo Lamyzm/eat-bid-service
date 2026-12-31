@@ -207,7 +207,7 @@ test('이용권이 없으면 응답과 화면 어디에도 이용권이 있을 �
   });
   await openWork(page, { account: '3' });
   const values = bodies.filter((body) => body.includes('"baseRelativeRate"'));
-  // 원 금액은 자릿수가 길어 다른 숫자와 우연히 겹치지 않는다. 값(%)은 표의 칸으로 앞 시험이 본다.
+  // 값(%)은 표의 칸으로 앞 시험이 본다.
   const amounts = [
     ...new Set(
       values.flatMap((body) =>
@@ -225,9 +225,11 @@ test('이용권이 없으면 응답과 화면 어디에도 이용권이 있을 �
   const seen = [...bodies, html, await page.content()].join('\n');
   expect(bodies.some((body) => body.includes('"no-pass"'))).toBe(true);
   expect(seen).not.toContain('"baseRelativeRate"');
+  // 개발 서버의 HTML에는 실행 시각처럼 긴 숫자가 많아 그 가운데 토막이 금액과 우연히 같을 수 있다. 앞뒤로 숫자가 이어지지 않는 것만 금액이다.
+  const hasNumber = (written: string) => new RegExp(`(?<!\\d\\.?)${written}(?!\\d)`).test(seen);
   expect(
     amounts.filter(
-      (amount) => seen.includes(amount) || seen.includes(Number(amount).toLocaleString('ko-KR'))
+      (amount) => hasNumber(amount) || hasNumber(Number(amount).toLocaleString('ko-KR'))
     )
   ).toEqual([]);
 });
