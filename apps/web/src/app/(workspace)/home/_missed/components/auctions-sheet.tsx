@@ -37,6 +37,12 @@ export function AuctionsSheet({
   readonly rest: number;
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedIn, setPickedIn] = useState(listKey);
+  // 목록이 바뀌면 표가 첫 공고부터 다시 서므로 고른 공고도 함께 비운다. 남기면 아직 그리지 않은 줄일 때 표에 칠한 줄이 없고 방향키가 멈춘다.
+  if (pickedIn !== listKey) {
+    setPickedIn(listKey);
+    setPickedId(null);
+  }
   const picked =
     listed.auctions.find((auction) => auction.auctionId === pickedId) ?? listed.auctions[0];
   if (picked === undefined)

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { Fragment, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 
 import { RowFill } from '@/shared/ui/grow-bar';
 
@@ -29,6 +29,8 @@ export function HourLine({
   const [shown, setShown] = useState<ShownHour | null>(null);
   // 새로 읽은 공고에 그 시각이 없으면 목록도 사라진다. 고정만 남아 다른 시각을 막지 않게 한다.
   if (shown !== null && !slotOf.has(shown.hour)) setShown(null);
+  // 떠난 화면은 지워지지 않고 숨는다(Activity). 가리켜 뜬 목록은 숨을 때 닫는다. 남기면 돌아왔을 때 마우스가 없는데도 떠 있다. 눌러 고정한 것은 그대로 둔다.
+  useEffect(() => () => setShown((now) => (now?.isPinned ? now : null)), []);
   const changeShown = (hour: number, isOpening: boolean, details: BeadChange) => {
     const change = { hour, isOpening, reason: details.reason };
     // 고정한 동안 지나간 마우스는 Base UI에도 알리지 않는다. 알리면 목록을 가리켜 뜬 것으로 여겨 Tab이 목록 안으로 들어가지 않는다.

@@ -422,6 +422,32 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(shown).toHaveCount(1);
   });
 
+  test('가리켜 뜬 목록은 공고에 다녀오면 닫혀 있고, 눌러 고정한 목록은 그대로 있다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3' });
+    const line = page.getByRole('group', { name: '마감 시각마다 공고 수' });
+    const shown = page.locator(
+      '[data-slot=popover-content]:visible, [data-slot=hover-card-content]:visible'
+    );
+    const goAndReturn = async (link: Locator) => {
+      await link.click();
+      await page.waitForURL(/\/auctions\//);
+      await page.mouse.move(8, 700);
+      await page.goBack();
+      await homeReady(page);
+    };
+    const single = line.getByRole('link').nth(1);
+    await single.hover();
+    await expect(shown).toHaveCount(1);
+    await goAndReturn(single);
+    await expect(shown).toHaveCount(0);
+
+    await line.getByRole('button').first().click();
+    await goAndReturn(shown.getByRole('link').first());
+    await expect(shown).toHaveCount(1);
+  });
+
   test('목록을 내린 뒤 다른 시각을 고르면 그 시각의 첫 공고부터 보인다', async ({ page }) => {
     await openHome(page, { search: '?open=clock' });
     await hourSections(page).last().scrollIntoViewIfNeeded();
@@ -635,15 +661,31 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(heading).toHaveText(schools[1]!);
   });
 
-  test('eatbid 값이었다면 낙찰 표를 내린 뒤 사업장을 바꾸면 그 사업장의 첫 공고부터 보인다', async ({
+  test('eatbid 값이었다면 낙찰 표를 내려 공고를 고른 뒤 사업장이나 묶음을 바꿨다 돌아와도 첫 공고부터 보이고 첫 공고가 골라져 있다', async ({
     page
   }) => {
     await openHome(page, { search: '?open=missed' });
-    await drawRows(page, 120);
-    expect(await scrolled(page)).toBeGreaterThan(0);
+    const rows = sheet(page).getByRole('row');
+    const group = (name: RegExp) => sheet(page).getByRole('button', { name });
+    const pickLast = async () => {
+      await drawRows(page, 120);
+      await rows.last().getByRole('button').click();
+      await expect(rows.last().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+      expect(await scrolled(page)).toBeGreaterThan(0);
+    };
+    const startsAtFirst = async () => {
+      await expect.poll(() => scrolled(page)).toBe(0);
+      await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
+      await expect(rows.nth(1).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    };
+    await pickLast();
+    await group(/^내 값만 낙찰/).click();
+    await startsAtFirst();
+    await group(/^eatbid 값만 낙찰/).click();
+    await startsAtFirst();
+    await pickLast();
     await pickBusiness(page, /^해오름푸드/);
-    await expect.poll(() => scrolled(page)).toBe(0);
-    await expect(sheet(page).getByRole('row').nth(1)).toBeInViewport({ ratio: 1 });
+    await startsAtFirst();
   });
 
   test('옆으로 비킨 칸은 맨 아래 끝을 눌러도 판이 닫히지 않고 그 칸이 열린다', async ({ page }) => {
