@@ -24,6 +24,7 @@
     "@eatbid/contracts": "workspace:*",
     "@eatbid/domain": "workspace:*",
     "@eatbid/state-words": "workspace:*",
+    "es-hangul": "2.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {

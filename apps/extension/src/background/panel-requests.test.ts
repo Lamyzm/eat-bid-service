@@ -22,7 +22,8 @@ function fakeHost() {
     businesses: async () => (calls.push('businesses'), ok),
     bidValue: async (businessId, bidNo) => (calls.push(`bid-value ${businessId} ${bidNo}`), ok),
     recordEatObservation: async (businessId, observation) => (calls.push(`eat-observation ${businessId} ${observation.bidNo}`), ok),
-    panelNotice: async (businessId, bidNo) => (calls.push(`panel-notice ${businessId} ${bidNo}`), ok),
+    panelNotice: async (businessId, bidNo, recentYear) => (calls.push(`panel-notice ${businessId} ${bidNo}${recentYear ? ' recent-year' : ''}`), ok),
+    panelToday: async () => (calls.push('panel-today'), ok),
     readiness: async () => (calls.push('readiness'), ok),
   };
   registerPanelRequests(host, client, SITE);
@@ -43,8 +44,10 @@ describe('패널 요청 경계', () => {
     expect(await fake.send({ type: 'eatbid:bid-value', businessId: '41', bidNo: 'E261204-702470-0' }, `${EXTENSION}sidepanel.html`))
       .toEqual({ kept: true, response: { status: 200, body: { ok: true } } });
     expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0']);
-    await fake.send({ type: 'eatbid:panel-notice', businessId: '41', bidNo: 'E261204-702470-0' }, `${EXTENSION}sidepanel.html`);
-    expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0', 'panel-notice 41 E261204-702470-0']);
+    await fake.send({ type: 'eatbid:panel-notice', businessId: '41', bidNo: 'E261204-702470-0', recentYear: true }, `${EXTENSION}sidepanel.html`);
+    await fake.send({ type: 'eatbid:panel-today' }, `${EXTENSION}sidepanel.html`);
+    await fake.send({ type: 'eatbid:panel-today' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0', 'panel-notice 41 E261204-702470-0 recent-year', 'panel-today']);
   });
 
   test('eaT 관측은 계약 schema를 통과한 본문만 Server에 넘긴다', async () => {
@@ -121,7 +124,7 @@ describe('Server 전송', () => {
     await client.session();
     await client.readiness();
     expect(seen.map(({ url }) => url)).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
       'https://eatbid.net/api/v1/me/readiness',
@@ -129,17 +132,24 @@ describe('Server 전송', () => {
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
   });
 
-  test('모델 목록을 모르는 server가 400을 내면 모델 목록만 빼고 다시 물어 값과 공고명을 잃지 않는다(ADR 0124)', async () => {
+  test('공고 기록은 덧붙일 칸을 함께 묻고, 그 칸을 모르는 server가 400을 내면 덧붙이지 않고 다시 묻는다(#1556)', async () => {
     const seen: string[] = [];
+    let old = false;
     const client = createServerClient(SITE, async (url) => {
-      seen.push(url);
-      const old = url.includes('value-models');
-      return new Response(JSON.stringify(old ? { status: 400 } : { state: 'auction-not-found' }), { status: old ? 400 : 200 });
+      seen.push(url.replace('https://eatbid.net/api/v1/me/', ''));
+      const refused = old && url.includes('include=');
+      return new Response(JSON.stringify(refused ? { status: 400 } : { state: 'auction-not-found' }), { status: refused ? 400 : 200 });
     }, '0.1.0');
-    expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
+    await client.panelNotice('41', 'E261204-702470-0', true);
+    await client.panelToday();
+    old = true;
+    expect(await client.panelNotice('41', 'E261204-702470-0', false)).toEqual({ status: 200, body: { state: 'auction-not-found' } });
+    const path = 'businesses/41/panel-notice?bidNo=E261204-702470-0';
     expect(seen).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      `${path}&include=without-pass&include=my-businesses&include=item-label&include=recent-year`,
+      'panel-today',
+      `${path}&include=without-pass&include=my-businesses&include=item-label`,
+      path,
     ]);
   });
 
@@ -152,7 +162,6 @@ describe('Server 전송', () => {
     }, '0.1.0');
     expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
     expect(seen).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
       'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
       'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
     ]);

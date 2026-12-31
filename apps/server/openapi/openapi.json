@@ -18317,6 +18317,12 @@
                 "maxItems": 50,
                 "type": "array"
               },
+              "itemLabel": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
               "meta": {
                 "$ref": "#/components/schemas/PanelNoticeMeta"
               },
@@ -18369,6 +18375,12 @@
                 },
                 "maxItems": 50,
                 "type": "array"
+              },
+              "itemLabel": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
               },
               "meta": {
                 "$ref": "#/components/schemas/PanelNoticeMeta"
@@ -18433,6 +18445,12 @@
                 },
                 "maxItems": 50,
                 "type": "array"
+              },
+              "itemLabel": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
               },
               "meta": {
                 "$ref": "#/components/schemas/PanelNoticeMeta"
@@ -18519,6 +18537,12 @@
                   }
                 ],
                 "nullable": true
+              },
+              "itemLabel": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
               },
               "meta": {
                 "$ref": "#/components/schemas/PanelNoticeMeta"
@@ -38166,11 +38190,12 @@
                 "enum": [
                   "without-pass",
                   "my-businesses",
-                  "recent-year"
+                  "recent-year",
+                  "item-label"
                 ],
                 "type": "string"
               },
-              "maxItems": 3,
+              "maxItems": 4,
               "minItems": 1,
               "type": "array"
             }
@@ -38238,7 +38263,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "등록 사업장 하나가 eaT에서 보는 공고 하나의 기록을 조회한다. 이 학교의 같은 하한율 지난 낙찰과, 마감 뒤에는 eatbid 값, 개찰 뒤에는 내 결과·낙찰 업체·하한미달 업체 수를 싣는다. 이용권이 없으면 그 상태만 낸다. `include`로 물으면 이용권이 없을 때의 공고 사실, 넣은 내 사업장, 최근 1년 낙찰을 함께 싣는다.",
+        "summary": "등록 사업장 하나가 eaT에서 보는 공고 하나의 기록을 조회한다. 이 학교의 같은 하한율 지난 낙찰과, 마감 뒤에는 eatbid 값, 개찰 뒤에는 내 결과·낙찰 업체·하한미달 업체 수를 싣는다. 이용권이 없으면 그 상태만 낸다. `include`로 물으면 이용권이 없을 때의 공고 사실, 넣은 내 사업장, 최근 1년 낙찰, 품목을 함께 싣는다.",
         "tags": [
           "내 계정과 조건"
         ]
