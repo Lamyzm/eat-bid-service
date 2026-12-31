@@ -13,6 +13,7 @@ import {
   formatValuePercent,
   formatWon
 } from '@/shared/lib/number-format';
+import { shownGap } from '@/shared/lib/value-gap';
 
 import {
   compareDecimal,
@@ -50,13 +51,25 @@ function markOf(row: AuctionLedgerRowWire): RowMarkKind | null {
   return own.belowFloor === false ? 'above-floor' : null;
 }
 
+/** 하한선에서 값까지의 차이 둘이다. 하나는 그림의 자리, 하나는 적는 글에 쓴다. */
+function gapsFrom(
+  floor: AuctionLedgerRowWire['floor'],
+  value: string | null
+): Pick<OwnBid, 'gapPp' | 'shownGapPp'> {
+  if (value === null || floor === null) return { gapPp: null, shownGapPp: null };
+  return {
+    gapPp: differenceOf(value, floor.rate.value),
+    shownGapPp: shownGap(value, floor.rate.value)
+  };
+}
+
 function ownBid(row: AuctionLedgerRowWire): OwnBid | null {
   const own = row.own;
   if (own === null) return null;
   const value = own.value?.rate.value ?? null;
   return {
     valueText: value === null ? null : formatValuePercent(value),
-    gapPp: value === null || row.floor === null ? null : differenceOf(value, row.floor.rate.value),
+    ...gapsFrom(row.floor, value),
     mark: markOf(row),
     below: own.belowFloor === true
   };
@@ -71,10 +84,7 @@ function pastRow(
 ): PastRow {
   const { row } = auction;
   const winning = row.outcome.state === 'awarded' ? row.outcome.winning : null;
-  const gapPp =
-    winning === null || row.floor === null
-      ? null
-      : differenceOf(winning.rate.value, row.floor.rate.value);
+  const gaps = gapsFrom(row.floor, winning?.rate.value ?? null);
   const own: Record<string, OwnBid> = {};
   const results: Record<string, BusinessResult> = {};
   let winnerMine: string | null = null;
@@ -99,8 +109,8 @@ function pastRow(
     outcome: OUTCOME[row.outcome.state],
     winningText: winning === null ? null : formatValuePercent(winning.rate.value),
     floorText: row.floor === null ? null : formatValuePercent(row.floor.rate.value),
-    gapPp,
-    gapText: gapPp === null ? null : formatPercentPointDelta(gapPp),
+    ...gaps,
+    gapText: gaps.shownGapPp === null ? null : formatPercentPointDelta(gaps.shownGapPp),
     winnerName: winnerMine ?? row.winner?.name ?? null,
     winnerKey: row.winner?.supplierPartyId ?? null,
     winnerMine: winnerMine !== null,

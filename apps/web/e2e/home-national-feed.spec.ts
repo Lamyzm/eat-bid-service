@@ -157,7 +157,7 @@ test.describe('목록', () => {
     const result = RESULT_SOURCE[0]!;
     await expect(rows(page).first()).toContainText(result.organization!.label!);
     for (const text of [
-      `${Number(result.awardedBidRate!.value).toFixed(3)}%`,
+      `${result.awardedBidRate!.value.slice(0, -1)}%`,
       `${result.region.sido!.label} ${result.region.sigungu!.label}`,
       `${result.listCount}곳 참여`,
       result.winner!.label!.replace('주식회사 ', '')

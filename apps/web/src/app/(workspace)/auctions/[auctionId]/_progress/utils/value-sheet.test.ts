@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { cutRateOf, gapOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 import type { EatbidCell, OwnValue } from './own-values';
 import { placeMarks, valueSheet } from './value-sheet';
 
-const money = (value: string, amount = '8841000') => ({ rate: cutRateOf(value), amount });
+const money = (value: string, amount = '8841000') => ({ rate: rateOf(value), amount });
 const offer = (value: string, amount?: string): EatbidCell => ({
   kind: 'value',
   value: money(value, amount)

@@ -4,7 +4,7 @@
  */
 import type { MyAuctionModelValuesV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { cutRateOf, type Rate } from './rate';
+import { rateOf, type Rate } from './rate';
 
 const NATIONAL_MODEL = 'national';
 export const NATIONAL_NAME = '전국 값';
@@ -42,12 +42,12 @@ export function presentEatbidValues(
           picked:
             row.replay.state === 'value'
               ? {
-                  rate: cutRateOf(row.replay.value.rate.value),
+                  rate: rateOf(row.replay.value.rate.value),
                   won: row.replay.won,
                   amount: row.replay.value.amount.amount
                 }
               : null,
-          national: national?.state === 'value' ? cutRateOf(national.rate.value) : null
+          national: national?.state === 'value' ? rateOf(national.rate.value) : null
         }
       ];
     })

@@ -112,8 +112,8 @@ export function diffSentence(diffText: string): string {
 
 /** 내 값 − 낙찰 값(%p) 글이다. 둘 중 하나를 모르면 null이다. */
 export function ownMinusAward(row: PastRow, own: OwnBid | null): string | null {
-  if (own === null || own.gapPp === null || row.gapPp === null) return null;
-  return formatPercentPointDelta(differenceOf(own.gapPp, row.gapPp));
+  if (own === null || own.shownGapPp === null || row.shownGapPp === null) return null;
+  return formatPercentPointDelta(differenceOf(own.shownGapPp, row.shownGapPp));
 }
 
 /** KST 하루를 가르는 값이다. 표기 날짜(`11-04`)에는 해가 없어 12달을 넘는 기간에서 다른 해의 같은 날이 묶이므로 쓰지 않는다. */

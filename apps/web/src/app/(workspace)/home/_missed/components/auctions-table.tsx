@@ -9,7 +9,6 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
-  formatBidValuePercent,
   formatCount,
   formatValuePercent,
   formatWon,
@@ -76,7 +75,7 @@ function AuctionRow({
         {mine === null ? '–' : withoutPercent(formatValuePercent(mine))}
       </ValueCell>
       <ValueCell className='text-eatbid'>
-        {eatbid === null ? '–' : withoutPercent(formatBidValuePercent(eatbid.rate))}
+        {eatbid === null ? '–' : withoutPercent(formatValuePercent(eatbid.rate))}
       </ValueCell>
       <TableCell className={cn(CELL, WIDE_ONLY, 'font-medium text-ink-2')}>
         {eatbid === null ? '–' : formatWon(wholeWon(eatbid.amount))}

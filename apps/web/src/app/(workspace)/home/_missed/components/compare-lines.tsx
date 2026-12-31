@@ -6,11 +6,7 @@ import Link from 'next/link';
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
-import {
-  formatBidValuePercent,
-  formatValuePercent,
-  withoutPercent
-} from '@/shared/lib/number-format';
+import { formatValuePercent, withoutPercent } from '@/shared/lib/number-format';
 
 import { shortDay, type ComparedAuction } from '../utils/compared-auction';
 import { FLOOR_PLACE } from '../utils/floor-track';
@@ -119,16 +115,10 @@ function AuctionLine({
       <Rate
         name='내 값'
         rate={mine}
-        format={formatValuePercent}
         className={isMineWinning ? 'text-caution' : 'text-brand-strong'}
       />
-      <Rate
-        name='eatbid 값'
-        rate={eatbid?.rate ?? null}
-        format={formatBidValuePercent}
-        className='text-eatbid'
-      />
-      <Rate name='낙찰' rate={winning} format={formatValuePercent} className='text-caution' />
+      <Rate name='eatbid 값' rate={eatbid?.rate ?? null} className='text-eatbid' />
+      <Rate name='낙찰' rate={winning} className='text-caution' />
     </Link>
   );
 }
@@ -136,12 +126,10 @@ function AuctionLine({
 function Rate({
   name,
   rate,
-  format,
   className
 }: {
   readonly name: string;
   readonly rate: string | null;
-  readonly format: (rate: string) => string;
   readonly className: string;
 }) {
   return (
@@ -153,7 +141,7 @@ function Rate({
           <span className='sr-only'>모름</span>
         </>
       ) : (
-        withoutPercent(format(rate))
+        withoutPercent(formatValuePercent(rate))
       )}
     </span>
   );

@@ -12,11 +12,9 @@ import {
   formatPercentPointDelta,
   formatValuePercent
 } from '@/shared/lib/number-format';
+import { shownGap } from '@/shared/lib/value-gap';
 
-import {
-  rateDifference,
-  rateNumber
-} from '@/app/(workspace)/firms/[supplierPartyId]/_utils/rate-math';
+import { rateNumber } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/rate-math';
 
 const KST = 'Asia/Seoul';
 /** 그림을 그리는 공고 수 하한이다(06 §6.3 "5건 미만이면 그림 빼고 표만"). */
@@ -108,7 +106,7 @@ type Placed = FirmBidRowWire & {
 };
 
 function tipOf(row: Placed, kind: ValueKind, today: Temporal.PlainDate) {
-  const gap = rateDifference(row.bidRate.value, row.dayFloorBidRate.value);
+  const gap = shownGap(row.bidRate.value, row.dayFloorBidRate.value);
   const gapText = formatPercentPointDelta(gap);
   return {
     title: `${dayText(dayOf(row.openedAt), today)} ${row.organization.name ?? ''}`.trim(),

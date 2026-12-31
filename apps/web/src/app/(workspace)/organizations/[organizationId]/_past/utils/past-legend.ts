@@ -78,12 +78,13 @@ export function pastPicked(
   row: PastRow,
   businessId: string | null
 ): Partial<Record<PastLegendId, string>> {
-  const own = businessId === null ? null : (row.own[businessId]?.gapPp ?? null);
+  const award = row.shownGapPp;
+  const own = businessId === null ? null : (row.own[businessId]?.shownGapPp ?? null);
   return {
-    ...(row.gapPp === null ? {} : { award: formatPercentPointDelta(row.gapPp) }),
+    ...(award === null ? {} : { award: formatPercentPointDelta(award) }),
     ...(own === null ? {} : { own: formatPercentPointDelta(own) }),
-    ...(own === null || row.gapPp === null
+    ...(own === null || award === null
       ? {}
-      : { diff: formatPercentPointDelta(differenceOf(own, row.gapPp)) })
+      : { diff: formatPercentPointDelta(differenceOf(own, award)) })
   };
 }

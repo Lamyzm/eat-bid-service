@@ -20,6 +20,7 @@ function row(id: string, gapPp: string, ownGap: string | null = null): PastRow {
     winningText: '88.000%',
     floorText: '87.745%',
     gapPp,
+    shownGapPp: gapPp,
     gapText: `+${gapPp}%p`,
     winnerName: null,
     winnerMine: false,
@@ -28,7 +29,15 @@ function row(id: string, gapPp: string, ownGap: string | null = null): PastRow {
     own:
       ownGap === null
         ? {}
-        : { biz: { valueText: '89.900%', gapPp: ownGap, mark: null, below: false } },
+        : {
+            biz: {
+              valueText: '89.900%',
+              gapPp: ownGap,
+              shownGapPp: ownGap,
+              mark: null,
+              below: false
+            }
+          },
     results: {}
   };
 }

@@ -40,9 +40,14 @@ export function awardedRows(rows: readonly PastRow[]): readonly PastRow[] {
   return rows.filter((row) => row.gapPp !== null);
 }
 
-/** 낙찰 값 가운데(하한선 대비 %p)다. 낙찰 공고가 없으면 null이다. */
+/** 낙찰 값 가운데(하한선 대비 %p) 선의 자리다. 낙찰 공고가 없으면 null이다. */
 export function medianGap(rows: readonly PastRow[]): string | null {
-  return medianOf(awardedRows(rows).flatMap((row) => (row.gapPp === null ? [] : [row.gapPp])));
+  return medianOf(rows.flatMap(({ gapPp }) => (gapPp === null ? [] : [gapPp])));
+}
+
+/** 글로 적는 낙찰 값 가운데다. 공고마다 적힌 차이의 가운데라, 공고가 홀수면 그 공고에 적힌 차이와 같다. */
+export function shownMedianGap(rows: readonly PastRow[]): string | null {
+  return medianOf(rows.flatMap(({ shownGapPp }) => (shownGapPp === null ? [] : [shownGapPp])));
 }
 
 /** 조건 단추 글 `1년 · 하한율 90%`다. */

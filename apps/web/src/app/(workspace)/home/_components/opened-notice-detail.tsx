@@ -6,7 +6,7 @@
 
 import { buildAuctionRoute } from '@/routing/auction';
 import { buildFirmRoute } from '@/routing/firm';
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 import { SheetLink } from '@/shared/ui/expand-board/sheet-link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -30,7 +30,7 @@ export function OpenedNoticeDetail({ notice }: { readonly notice: OpenedNotice }
       <div className='flex flex-wrap items-center gap-x-5 gap-y-3 text-label tabular-nums'>
         {eatbidRate === null ? null : (
           <span className='font-semibold text-eatbid'>
-            eatbid 값 {formatBidValuePercent(eatbidRate)}
+            eatbid 값 {formatValuePercent(eatbidRate)}
           </span>
         )}
         {floorRate === null ? null : (
@@ -71,7 +71,7 @@ function BidTable({ notice: { bids, organization } }: { readonly notice: OpenedN
               {rate === null ? '–' : formatValuePercent(rate)}
             </TableCell>
             <TableCell className={`${CELL} text-eatbid`}>
-              {eatbidRate === null ? '–' : formatBidValuePercent(eatbidRate)}
+              {eatbidRate === null ? '–' : formatValuePercent(eatbidRate)}
             </TableCell>
           </TableRow>
         ))}

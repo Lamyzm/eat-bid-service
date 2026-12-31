@@ -25,8 +25,10 @@ export interface SchoolHeading {
 export interface OwnBid {
   /** 넣은 값 %(소수 셋)이다. 예정가격을 몰라 %로 못 옮기면 null이다. */
   readonly valueText: string | null;
-  /** 넣은 값 − 하한선(%p)이다. 둘 중 하나를 모르면 null이다. */
+  /** 넣은 값 − 하한선(%p)이다. 그림의 자리와 하한 위아래에만 쓴다. 둘 중 하나를 모르면 null이다. */
   readonly gapPp: string | null;
+  /** 화면에 적힌 두 값을 뺀 차이다. 글은 이것으로 적는다. */
+  readonly shownGapPp: string | null;
   readonly mark: RowMarkKind | null;
   readonly below: boolean;
 }
@@ -57,8 +59,10 @@ export interface PastRow {
   readonly outcome: 'awarded' | 'failed' | 'unknown';
   readonly winningText: string | null;
   readonly floorText: string | null;
-  /** 낙찰 값 − 하한선(%p, 십진 글)이다. 낙찰이 아니거나 둘 중 하나를 모르면 null이다. */
+  /** 낙찰 값 − 하한선(%p, 십진 글)이다. 그림의 자리에만 쓴다. 낙찰이 아니거나 둘 중 하나를 모르면 null이다. */
   readonly gapPp: string | null;
+  /** 화면에 적힌 두 값을 뺀 차이다. 글은 이것으로 적는다. */
+  readonly shownGapPp: string | null;
   readonly gapText: string | null;
   /** 낙찰 업체 실명이다. 내 사업장이면 계정이 부르는 사업장 이름이고 `winnerMine`이 참이다. */
   readonly winnerName: string | null;

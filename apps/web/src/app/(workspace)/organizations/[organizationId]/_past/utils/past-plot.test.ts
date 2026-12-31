@@ -23,6 +23,7 @@ function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRo
     winningText: '88.000%',
     floorText: '87.745%',
     gapPp,
+    shownGapPp: gapPp,
     gapText: `+${gapPp}%p`,
     winnerName: null,
     winnerMine: false,
@@ -59,7 +60,13 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
   });
 
   test('같은 날 공고의 벌림 몫은 공고마다 같아 내 점이 제 공고 낙찰 점과 같은 가로에 선다', () => {
-    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const own = {
+      valueText: '89.900%',
+      gapPp: '0.05',
+      shownGapPp: '0.05',
+      mark: null,
+      below: false
+    };
     const rows = [
       row('a', DAY, '0.1', '01-02'),
       row('b', DAY, '0.2', '01-02'),
@@ -90,7 +97,13 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
   });
 
   test('차이 보기는 내가 넣은 공고만 두고 내 점과 낙찰 점을 이어 차이를 %p로 적는다', () => {
-    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const own = {
+      valueText: '89.900%',
+      gapPp: '0.05',
+      shownGapPp: '0.05',
+      mark: null,
+      below: false
+    };
     const rows = [row('a', DAY, '0.1'), { ...row('b', MONTH + DAY, '0.2'), own: { biz: own } }];
     const model = pastPlotModel({
       width: 600,

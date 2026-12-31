@@ -2,7 +2,7 @@
 id: PRODUCT-SCREEN-SYSTEM
 status: active
 canonical_for: product-information-architecture-and-screen-contracts
-last_reviewed: 2026-12-24
+last_reviewed: 2027-01-01
 review_trigger: product-navigation-core-work-surface-or-visual-language-change
 ---
 
@@ -699,6 +699,8 @@ state로 표현하지 않는다.
 - 금액은 원 단위와 천 단위 구분을 기본으로 하고 복사값의 정밀도를 별도 보존한다.
 - label보다 값만 크게 키우지 않고 단위·기준·시점을 같은 reading group에 둔다.
 - 숫자 표기: %는 소수 셋(`90.111%`), %p는 부호를 붙이고 빼기는 U+2212(`−0.190%p`), 원은 정확히 세 자리 쉼표, 만 원 줄임은 조건 범위 글에만.
+  기초금액 대비 값의 %는 eaT의 투찰률과 확장 패널처럼 소수 셋째 자리에서 버린다(`88.5859` → `88.585%`). 화면이 두 값을 견줘 적는 %p는 적힌 두
+  숫자를 뺀 값이다. 정렬, 승패 판정, 그림의 자리는 끝자리까지 있는 값으로 정한다(#1603).
   기초금액 대비 값이 아닌 비율(참여 비율·낙찰 비율·하한 위 비율)은 정수 %이고 10% 아래만 소수 하나(`45%`·`1.6%`) — 값의 %와 뜻이 달라서 꼴도 다르게 둔다(핵심 화면 결정 12-14, AGENTS 15). 참여 업체 수는 가운데 값 하나만 `보통 참여 N곳`으로 쓴다.
   남은 시간은 `N일 N시간 남음`·`N시간 N분 남음`·`N분 남음`, 30분 안이면 호박색.
 

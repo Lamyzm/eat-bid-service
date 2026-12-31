@@ -4,7 +4,7 @@
  * eatbid 값은 지금 방식으로 다시 계산한 값이고(PDR-0034), 모델을 고르거나 학습할 때 본 달의 값이면 `학습에 쓴 달` 표지만 단다.
  */
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 import { Badge } from '@/shared/ui/badge';
 import {
   Table,
@@ -100,7 +100,7 @@ export function CountedNotices({ business }: { readonly business: BusinessLine }
               </TableCell>
             ) : (
               <TableCell className='font-bold text-brand-strong'>
-                {formatBidValuePercent(notice.oursRate)}
+                {formatValuePercent(notice.oursRate)}
                 {notice.oursInSample ? <TableCellSub> 학습에 쓴 달</TableCellSub> : null}
               </TableCell>
             )}
