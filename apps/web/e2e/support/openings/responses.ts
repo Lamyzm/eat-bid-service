@@ -16,8 +16,10 @@ import {
   plannedDayOf,
   plannedDays,
   type MySupplier,
+  type OpeningBid,
   type OpeningNoticeSource
 } from './notices';
+import { baseRate, listedRate, points } from './rates';
 
 type DayAuction = OpeningDayV1Response['auctions'][number];
 type SidoCounts = OpeningDayV1Response['bySido'][number]['counts'];
@@ -25,9 +27,6 @@ type SidoCounts = OpeningDayV1Response['bySido'][number]['counts'];
 const AS_OF = '2026-12-23T02:24:12Z';
 const BUILD_ID = '77';
 const money = (won: number) => ({ amount: `${won}.00`, currency: 'KRW' as const });
-const points = (value: string) => ({ value, unit: 'percentage-points' as const });
-/** 기초금액 대비 %는 소수 넷째 자리까지다. */
-const baseRate = (won: number, base: number) => points(((won / base) * 100).toFixed(4));
 
 const lineage = {
   buildId: BUILD_ID,
@@ -117,7 +116,7 @@ function auctionOf(source: OpeningNoticeSource): DayAuction {
   if (state !== 'awarded' && state !== 'unknown') return { ...facts, state };
   const result = {
     ...facts,
-    floorBaseRate: floorWon === null ? null : baseRate(floorWon, base),
+    floorBaseRate: source.floorRate === null ? null : baseRate(source.floorRate, source),
     bidderCount: bids.length,
     unobservedAmountCount: 0,
     belowFloorCount: floorWon === null ? null : bids.filter(({ won }) => won < floorWon).length
@@ -128,7 +127,7 @@ function auctionOf(source: OpeningNoticeSource): DayAuction {
     state,
     award: {
       name: winner?.name ?? null,
-      baseRate: winner === null ? null : baseRate(winner.won, base)
+      baseRate: winner === null ? null : listedRate(winner.won, source)
     }
   };
 }
@@ -168,6 +167,24 @@ export function openingDayResponse(
   };
 }
 
+/** 다시 보기의 보통 공고에서는 하한과 낙찰 사이에 두어, 추천값이면 낙찰이었던 공고를 본다. */
+function recommendedWon(
+  { scene, winner }: OpeningNoticeSource,
+  own: number,
+  floor: number
+): number {
+  if (scene === 'usual' && winner !== null) return Math.round((floor + winner.won) / 2);
+  return Math.round(floor + ((own * 7) % 900) * 9);
+}
+
+/** 서버의 재생 판정과 같다(`value_check/replay.py`의 `outcome_of`). 하한 위이고, 하한과 그 값 사이에 다른 업체가 없어야 한다. */
+const wouldWin = (
+  won: number,
+  own: OpeningBid,
+  { bids, floorWon }: { readonly bids: readonly OpeningBid[]; readonly floorWon: number }
+): boolean =>
+  won >= floorWon && bids.every((bid) => bid === own || bid.won < floorWon || bid.won >= won);
+
 /** 내가 넣은 공고 하나의 내 줄들이다. 대표는 낙찰, 하한 위에서 낮은 값, 하한미달 가운데 높은 값 순서다. */
 function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
   const { bids, floorWon, winner, base } = source;
@@ -181,7 +198,7 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
     const { bid, businessId } = entry;
     const belowFloor = floorWon === null ? null : bid.won < floorWon;
     const won = bid === winner;
-    const replayed = floorWon === null ? null : Math.round(floorWon + ((bid.won * 7) % 900) * 9);
+    const replayed = floorWon === null ? null : recommendedWon(source, bid.won, floorWon);
     return {
       auctionId: source.auctionId,
       businessId,
@@ -190,7 +207,7 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
       awardedAmount: winner === null ? null : money(winner.won),
       rank: belowFloor === true ? null : 1 + above.indexOf(entry),
       own: {
-        value: { rate: baseRate(bid.won, base), amount: money(bid.won) },
+        value: { rate: listedRate(bid.won, source), amount: money(bid.won) },
         belowFloor,
         won
       },
@@ -200,9 +217,13 @@ function myRowsOf(source: OpeningNoticeSource, mine: readonly MySupplier[]) {
           ? { state: 'none', reason: 'not-computed' }
           : {
               state: 'value',
-              value: { rate: baseRate(replayed, base), amount: money(replayed) },
+              value: {
+                rate: points(((replayed / base) * 100).toFixed(4)),
+                amount: money(replayed)
+              },
               modelId: 'k2',
-              won: false,
+              won:
+                winner !== null && floorWon !== null && wouldWin(replayed, bid, { bids, floorWon }),
               inSample: false
             }
     };
@@ -278,7 +299,7 @@ export function openingRostersResponse(
           supplierPartyId,
           name,
           amount: money(won),
-          rate: baseRate(won, source.base),
+          rate: listedRate(won, source),
           rank: index + 1,
           submittedAt
         }))

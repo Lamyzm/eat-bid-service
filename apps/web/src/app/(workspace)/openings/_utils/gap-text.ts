@@ -2,16 +2,16 @@
 import { compareDecimals, decimalScale, sumAtScale, scaledText } from '@/shared/lib/decimal-sum';
 import { formatWonAmount } from '@/shared/lib/number-format';
 
-import { MILLI_PER_POINT, type BasePercent } from './base-percent';
+import { pointsApart, type BasePercent } from './base-percent';
 import type { MyEntry } from './my-notices';
 
 /** 적은 글끼리 뺀 차이를 쓴다. 셋째 자리까지 같으면 원 차이를 쓰고, 금액을 모르면 말하지 않는다. */
 export function gapText(entry: MyEntry, award: BasePercent): string | null {
   if (entry.won) return '낙찰';
   if (entry.belowFloor) return '하한미달';
-  const milli = entry.rate.shownMilli - award.shownMilli;
-  if (milli !== 0)
-    return `낙찰보다 ${(Math.abs(milli) / MILLI_PER_POINT).toFixed(3)}%p ${milli > 0 ? '위' : '아래'}`;
+  const apart = pointsApart(entry.rate, award);
+  if (apart !== null)
+    return `낙찰보다 ${apart} ${entry.rate.shownMilli > award.shownMilli ? '위' : '아래'}`;
   const { submittedWon, awardedWon } = entry;
   if (submittedWon === null || awardedWon === null) return null;
   const order = compareDecimals(submittedWon, awardedWon);

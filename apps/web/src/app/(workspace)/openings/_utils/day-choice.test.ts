@@ -29,11 +29,11 @@ const TODAY = '2026-11-23';
 
 const choose = (
   day: string,
-  search: { area?: AreaChoice; who?: DayWho } = {},
+  search: { area?: AreaChoice; near?: string | null; who?: DayWho } = {},
   over: Partial<Parameters<typeof chooseDay>[1]> = {}
 ) =>
   chooseDay(
-    { area: null, who: 'all', ...search },
+    { area: null, near: null, who: 'all', ...search },
     {
       day,
       today: TODAY,
@@ -60,8 +60,16 @@ describe('볼 지역과 옆 날', () => {
     expect(choose('2026-11-20')).toMatchObject({ sido: null, readSido: null, nextDay: TODAY });
   });
 
+  test('공고를 여는 링크는 많은 날이면 그 공고의 시도로, 보통 날이면 전국으로 연다', () => {
+    const near = { near: SIDO.busan };
+    expect(choose(TODAY, near)).toMatchObject({ sido: SIDO.busan, homeSido: SIDO.gyeongnam });
+    expect(choose('2026-11-20', near).sido).toBeNull();
+    expect(choose(TODAY, { ...near, area: 'all' }).sido).toBeNull();
+  });
+
   test('목록에 없는 지역 id는 고르지 않은 것으로 본다', () => {
     expect(choose('2026-11-20', { area: '777' }).sido).toBeNull();
+    expect(choose(TODAY, { near: '777' }).sido).toBe(SIDO.gyeongnam);
   });
 
   test('내 공고를 볼 때 화살표는 내가 넣은 날로만 간다', () => {

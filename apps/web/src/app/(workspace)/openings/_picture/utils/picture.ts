@@ -2,23 +2,25 @@
  * @module 책임: 하루 그림 한 장의 수명 — 장면을 받아 자리를 잡고, 바뀌는 동안 그리고, 다 바뀌면 멈추고, 고른 공고만 다시 얹는다. 점은 한 번 그려 두어 줄을
  * 훑는 동안 다시 그리지 않는다.
  */
+import type { Curtain } from '@/app/(workspace)/openings/_utils/curtain';
 import type { DaySort } from '@/app/(workspace)/openings/_utils/day-view';
 import { gapText } from '@/app/(workspace)/openings/_utils/gap-text';
 import { shortSchoolName } from '@/app/(workspace)/openings/_utils/school-name';
 import { fitCanvas, type Canvas } from '@/shared/ui/plot/canvas';
 
-import { textWidth } from './brush';
+import { textWidth, type FontOf } from '@/app/(workspace)/openings/_utils/brush';
 import { captionsOf, type Captions } from './captions';
 import { changeKind } from './change';
+import { curtainOf } from './curtain-of';
 import { noticeAt, type Spot } from './hit';
-import { isOrdered, type Lane, type LaneGroup } from './lanes';
+import { gainsOrder, laneKey, type Lane, type LaneGroup } from './lanes';
 import { layoutOf, type Layout } from './layout';
 import { Motion, STILL, type Change, type Moment } from './motion';
 import { paintBoxes, paintLane } from './paint-boxes';
 import { paintMarks } from './paint-marks';
 import { paintBand, paintTag } from './paint-picked';
 import { paintText } from './paint-text';
-import { dayColors, type DayColors, type FontOf, type Stage } from './stage';
+import { dayColors, type DayColors, type Stage } from './stage';
 
 export interface Scene {
   readonly sort: DaySort;
@@ -58,7 +60,7 @@ export class DayPicture {
     this.#scene = scene;
     if (this.#surface === null) return;
     const layout = this.#place(this.#surface, scene);
-    if (before !== null && gainsOrder(before, layout)) {
+    if (before !== null && before.sort === layout.sort && gainsOrder(before.lanes, layout.lanes)) {
       this.#layout = layout;
       this.#captions = null;
       this.#motion.fanOut();
@@ -68,12 +70,12 @@ export class DayPicture {
     const kind = changeKind(before?.lanes.length ?? 0, layout.lanes.length);
     if (kind === 'fade') this.#keepBefore();
     const xs = new Map(
-      before?.lanes.map((lane, index) => [keyOf(lane), before.centers[index] ?? 0])
+      before?.lanes.map((lane, index) => [laneKey(lane), before.centers[index] ?? 0])
     );
     this.#motion.begin({
       kind,
       before,
-      from: layout.lanes.map((lane) => xs.get(keyOf(lane)) ?? null)
+      from: layout.lanes.map((lane) => xs.get(laneKey(lane)) ?? null)
     });
     this.#layout = layout;
     this.#captions = null;
@@ -86,7 +88,15 @@ export class DayPicture {
     this.#request();
   }
 
-  /** 자리 크기, 밝기, 글꼴이 바뀌었다. 움직이지 않고 곧바로 다시 그린다. */
+  /** 새 글자의 글꼴이 왔다. 글자 폭이 달라져 이름의 자리만 다시 잡고, 바뀌던 움직임은 잇는다. */
+  refont(): void {
+    if (this.#surface === null || this.#scene === null) return;
+    this.#layout = this.#place(this.#surface, this.#scene);
+    this.#captions = null;
+    this.#request();
+  }
+
+  /** 자리 크기나 밝기가 바뀌었다. 움직이지 않고 곧바로 다시 그린다. */
   refit(): void {
     const canvas = fitCanvas(this.#element);
     if (canvas === null) return;
@@ -114,6 +124,18 @@ export class DayPicture {
     if (this.#motion.change?.kind === 'move') return null;
     const stage = this.#stage(STILL);
     return stage === null ? null : noticeAt(stage, this.#picked, spot);
+  }
+
+  /** 그 줄에서 다시 보기를 여닫을 자리와 그림이다. 아직 그린 적이 없으면 null이다. */
+  curtain(index: number): Curtain | null {
+    const stage = this.#stage(STILL);
+    const lane = stage?.layout.lanes[index];
+    if (stage === null || lane === undefined) return null;
+    this.#captions ??= this.#prepare(stage);
+    return curtainOf(stage, lane, stage.xOf(index), {
+      layers: [this.#layers.back, this.#layers.marks],
+      whole: this.#element
+    });
   }
 
   stop(): void {
@@ -256,20 +278,6 @@ export class DayPicture {
 }
 
 const newLayer = () => document.createElement('canvas');
-const keyOf = (lane: Lane) => lane.item.notice.auctionId;
-
-/** 같은 공고가 같은 차례로 있고, 넣은 순서만 새로 알게 됐다. */
-function gainsOrder(before: Layout, after: Layout): boolean {
-  return (
-    before.sort === after.sort &&
-    before.lanes.length === after.lanes.length &&
-    before.lanes.every((lane, index) => {
-      const next = after.lanes[index];
-      return next !== undefined && keyOf(lane) === keyOf(next) && !isOrdered(lane);
-    }) &&
-    after.lanes.some(isOrdered)
-  );
-}
 
 function gapTextOf({ item }: Lane): string | null {
   const top = item.mine?.top ?? null;
