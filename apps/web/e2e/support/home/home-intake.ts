@@ -16,6 +16,7 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
 import { USUAL_THROUGH } from '../national/scene';
 import { HOME_NOTICE_BUILD, HOME_TODAY } from './source';
+import { fetchRoute } from '../fetch-route';
 
 /**
  * 수집 표지와 홈 응답이 가리키는 build와, 담은 마지막 결과 수집의 시각을 시험이 정한다. 홈은 앞 응답보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를
@@ -33,7 +34,7 @@ export async function watchBuild(page: Page) {
   await page.route('**/api/v2/me/home*', async (route) => {
     state.homeReads += 1;
     if (state.failing) return await route.fulfill({ status: 400 });
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const home = await response.json();
     home.basis.roundSummaryBuildId = state.buildId;
     home.basis.collected.resultsThrough = state.resultsThrough;
@@ -72,18 +73,18 @@ export async function watchAnswers(page: Page) {
     results: answers.late ? { ...results, state: 'late' } : results
   }));
   await page.route('**/api/v2/me/home*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const answer = answers.home(await response.json());
     const collected = { ...answer.basis.collected!, resultsThrough: answers.resultsThrough };
     const basis = { ...answer.basis, roundSummaryBuildId: String(buildId), collected };
     await route.fulfill({ response, json: { ...answer, basis } });
   });
   await page.route('**/api/v1/me/winner-ranking*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     await route.fulfill({ response, json: answers.ranking(await response.json()) });
   });
   await page.route('**/api/v1/intake/regions*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const answer = answers.regions(await response.json());
     const { lineage } = answer.meta;
     const results = { ...lineage.results, buildId: String(buildId) };
@@ -120,7 +121,7 @@ export async function noticeArrives(
     visible: { ...visible, openAuctionBuildId: buildId }
   }));
   await page.route(`**${summarizeOpen.openApiPath}*`, async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const summary = (await response.json()) as OpenAuctionSummaryV1Response;
     const build = { ...summary.meta.openAuctionSnapshotBuild, buildId };
     const meta = { ...summary.meta, openAuctionSnapshotBuild: build };
@@ -131,7 +132,7 @@ export async function noticeArrives(
       pathname === listOpen.openApiPath && searchParams.get('closesOn') === HOME_TODAY,
     async (route) => {
       if (isFailing) return await route.fulfill({ status: 400 });
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const list = (await response.json()) as OpenAuctionListV1Response;
       const [first] = list.auctions;
       if (first === undefined) throw new Error('오늘 마감하는 공고가 없다');
@@ -195,7 +196,7 @@ export async function rewriteMarks(
   change: (marks: IntakeStatusV1Response) => IntakeStatusV1Response
 ): Promise<void> {
   await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     await route.fulfill({ response, json: change(await response.json()) });
   });
 }
@@ -203,13 +204,13 @@ export async function rewriteMarks(
 /** 이 뒤로 읽는 홈과 전국의 건수가 이 시각까지의 결과를 담게 한다. 표지만 앞서면 화면은 새 건수를 계속 기다린다. */
 export async function countThrough(page: Page, resultsThrough: string): Promise<void> {
   await page.route('**/api/v2/me/home*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const home = await response.json();
     home.basis.collected.resultsThrough = resultsThrough;
     await route.fulfill({ response, json: home });
   });
   await page.route('**/api/v1/intake/regions*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const regions = await response.json();
     regions.meta.collected.resultsThrough = resultsThrough;
     await route.fulfill({ response, json: regions });
