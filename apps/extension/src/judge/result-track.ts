@@ -4,7 +4,7 @@
  */
 import type { MyPanelNoticeV1Response, PanelNoticeReplayedEatbidWire } from '@eatbid/contracts/api/v1/me';
 
-import { CLOSED_NO_VALUE_TITLE } from './no-value';
+import { notOfferedText } from './no-value';
 import { fixedRate, milliRate } from './value-gap';
 
 type Opened = Extract<MyPanelNoticeV1Response, { state: 'opened' }>;
@@ -30,8 +30,8 @@ export interface ResultTrack {
 
 const VERDICT = { won: '낙찰', lost: '낙찰 아님', 'below-floor': '하한미달' } as const;
 
-function titleOf(eatbid: PanelNoticeReplayedEatbidWire, outcome: Opened['outcome']): string {
-  if (eatbid.state === 'none') return CLOSED_NO_VALUE_TITLE;
+function titleOf(eatbid: PanelNoticeReplayedEatbidWire, outcome: Opened['outcome'], floorRate: string | null): string {
+  if (eatbid.state === 'none') return notOfferedText(floorRate);
   if (eatbid.verdict !== null) return `eatbid 추천이었다면 ${VERDICT[eatbid.verdict]}`;
   return outcome === 'awarded' ? 'eatbid 추천이었다면 결과 모름' : `eatbid 추천 ${fixedRate(eatbid.value.rate.value)}%`;
 }
@@ -63,7 +63,7 @@ export function resultTrack(notice: Opened): ResultTrack {
   const at = (rate: string) => (high === low ? 50 : Math.round((EDGE + ((milliRate(rate) - low) / (high - low)) * (100 - EDGE * 2)) * 100) / 100);
   const order = [...found].sort((left, right) => milliRate(left.rate) - milliRate(right.rate));
   return {
-    title: titleOf(notice.eatbid, notice.outcome),
+    title: titleOf(notice.eatbid, notice.outcome, notice.auction.floorRate?.value ?? null),
     floor: floorRate === null ? null : { percent: fixedRate(floorRate), at: at(floorRate) },
     points: found.length < 2 ? [] : found.map(({ rate, ...mark }) => ({ ...mark, percent: fixedRate(rate), at: at(rate), above: order.findIndex((other) => other.role === mark.role) === 1 })),
   };

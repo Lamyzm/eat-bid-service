@@ -12,8 +12,9 @@ import { myPanelNoticeV1ResponseSchema } from "./panel-notice.response";
  * - `without-pass` 이용권이 없어도 공고 사실과 지난 낙찰을 싣고 `pass`로 이용권이 있는지 말한다. 준 값은 그대로 싣지 않는다.
  * - `my-businesses` 이 공고에 넣은 내 사업장(`enteredBusinessIds`)과 지난 낙찰을 받은 내 사업장(`pastAwards.rows[].wonBusinessId`).
  * - `recent-year` 이 사업장의 최근 1년 낙찰(`recentYear`). 공고와 상관없는 숫자라 이미 받은 사업장이면 다시 묻지 않아도 된다.
+ * - `item-label` 이 공고의 품목(`itemLabel`). 공고 목록과 상세가 보이는 원천 품목 글자다.
  */
-export const MY_PANEL_NOTICE_INCLUDES = ["without-pass", "my-businesses", "recent-year"] as const;
+export const MY_PANEL_NOTICE_INCLUDES = ["without-pass", "my-businesses", "recent-year", "item-label"] as const;
 const panelNoticeIncludeNameSchema = z.enum(MY_PANEL_NOTICE_INCLUDES);
 export const myPanelNoticeIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
@@ -39,7 +40,7 @@ export const myPanelNoticeV1Operations = {
     implementationOwner: "server",
     summary: "등록 사업장 하나가 eaT에서 보는 공고 하나의 기록을 조회한다. 이 학교의 같은 하한율 지난 낙찰과, 마감 뒤에는 eatbid 값,"
       + " 개찰 뒤에는 내 결과·낙찰 업체·하한미달 업체 수를 싣는다. 이용권이 없으면 그 상태만 낸다."
-      + " `include`로 물으면 이용권이 없을 때의 공고 사실, 넣은 내 사업장, 최근 1년 낙찰을 함께 싣는다.",
+      + " `include`로 물으면 이용권이 없을 때의 공고 사실, 넣은 내 사업장, 최근 1년 낙찰, 품목을 함께 싣는다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.strictObject({ businessId: positiveBigintTextSchema }),
     querySchema: myPanelNoticeQuerySchema,

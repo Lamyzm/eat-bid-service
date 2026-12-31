@@ -177,6 +177,15 @@ export function parseEatPageReading(value: unknown): EatPageReading | null {
   return { screen, bidNo, firm, ability, amount, submission };
 }
 
+/**
+ * eaT가 이 공고의 투찰을 이미 받았다고 말했는지다. 넣은 금액을 읽지 못한 때(`submission`이 null)에도 참일 수 있다 — 금액을 모른다고 안 넣은 공고로
+ * 보이면 두 번 넣게 한다.
+ */
+export function bidAccepted(reading: EatPageReading | null): boolean {
+  if (reading?.submission?.kind === 'submitted') return true;
+  return reading?.ability?.able === false && ALREADY_BID.test(reading.ability.reason ?? '');
+}
+
 /** 사람이 읽는 사업자번호 표기(123-45-67890)다. 열 자리가 아니면 그대로 둔다. */
 export function formatBusinessNumber(digits: string): string {
   return BUSINESS_NUMBER_DIGITS.test(digits) ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}` : digits;

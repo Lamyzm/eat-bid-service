@@ -70,6 +70,7 @@ function noticeWire(record: PanelNoticeBase, opened: Pick<OpenedPanelNotice, "re
     ...(record.pass === undefined ? {} : { pass: record.pass }),
     ...(myBusinesses === undefined ? {} : { enteredBusinessIds: myBusinesses.enteredBusinessIds.map((id) => bigintText(id)) }),
     ...(recentYear === undefined ? {} : { recentYear: recentYearWire(recentYear) }),
+    ...(record.itemLabel === undefined ? {} : { itemLabel: record.itemLabel }),
   };
 }
 

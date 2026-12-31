@@ -10,6 +10,7 @@ let fakeEatOrigin: string;
 let siteOrigin: string;
 
 const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
+const SAME = 'eaT 금액 칸 3,503,135원, 추천과 같아요';
 const VALUE_PATH = /\/bid-value$/u;
 
 test.beforeAll(async ({}, testInfo) => {
@@ -67,10 +68,10 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
 
   await panel.getByTestId('panel-fill').click();
 
-  await expect(panel.getByTestId('panel-compare')).toHaveText('eaT 금액 칸 3,503,135원eatbid 값과 같아요');
-  // 같게 들어갔으면 넣기 단추를 흐리게 둔다. 자리와 글은 그대로라 다시 누를 수 있다.
-  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
-  await expect(panel.getByTestId('panel-fill')).not.toHaveClass(/\bpri\b/u);
+  await expect(panel.getByTestId('panel-compare')).toHaveAttribute('data-result', 'filled');
+  // 같게 들어갔으면 넣기 단추 자리에 확인이 선다. 더 누를 것이 없다.
+  await expect(panel.getByTestId('panel-fill')).toHaveAccessibleName(SAME);
+  await expect(panel.getByTestId('panel-fill')).toHaveAttribute('aria-disabled', 'true');
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
@@ -86,7 +87,7 @@ test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 88.463로
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-won')).toHaveText('3,503,155원');
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-compare')).toContainText('eatbid 값과 같아요');
+  await expect(panel.getByTestId('panel-fill')).toContainText('추천과 같아요');
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
   await panel.close();
   await eat.close();
@@ -131,7 +132,7 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-compare')).toContainText('eatbid 값과 같아요');
+  await expect(panel.getByTestId('panel-fill')).toContainText('추천과 같아요');
   const valueRequests = async () => (await fakeServerRequests(panel, siteOrigin)).filter((request) => VALUE_PATH.test(request.path)).length;
   const asked = await valueRequests();
 
@@ -139,8 +140,15 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   await eat.getByTestId('fake-amount').press('0');
   await expect(panel.getByTestId('panel-field')).toHaveText('35,410,000원');
   await expect(panel.getByTestId('panel-compare')).toContainText('31,906,865원 높아요');
-  // 다르면 다시 누를 수 있게 넣기 단추가 검정 그대로다.
-  await expect(panel.getByTestId('panel-fill')).toHaveClass(/\bpri\b/u);
+
+  // 0을 두 번 더 친 금액도 좁은 폭에서 잘리지 않는다.
+  await panel.setViewportSize({ width: 360, height: 593 });
+  await eat.getByTestId('fake-amount').press('0');
+  await expect(panel.getByTestId('panel-compare')).toContainText('350,596,865원 높아요');
+  expect(await panel.getByTestId('panel-compare').evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  // 다르면 추천으로 되돌릴 수 있게 넣기 단추가 다시 선다.
+  await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
+  await expect(panel.getByTestId('panel-fill')).not.toHaveAttribute('aria-disabled');
   expect(await valueRequests()).toBe(asked);
   await panel.close();
   await eat.close();
