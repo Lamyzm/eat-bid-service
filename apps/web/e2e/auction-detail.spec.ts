@@ -8,10 +8,14 @@ import {
   arriveRoster,
   DETAIL_TILES,
   header,
+  leadNumber,
   NOTICE,
   openNotice,
   opened,
+  pickStanding,
+  pressTile,
   resetRoster,
+  standingValue,
   tile,
   toggle,
   type DetailTileId
@@ -43,7 +47,7 @@ test.describe('칸 여닫기', () => {
     for (const id of DETAIL_TILES) await expect(tile(page, id)).toContainText(names[id]);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (const id of DETAIL_TILES) {
-      await toggle(page, id).click();
+      await pressTile(page, id);
       await opened(page, id);
       await expect(page).toHaveURL(new RegExp(`open=${id}`));
       await expectNoComputedGreen(page);
@@ -85,10 +89,10 @@ test.describe('칸 여닫기', () => {
   }) => {
     await openNotice(page, NOTICE.opened);
     const shifts = await watchShifts(page);
-    await toggle(page, 'roster').click();
+    await pressTile(page, 'roster');
     await expect(page.locator('[data-flying]')).toHaveCount(1);
     await page.keyboard.press('Escape');
-    await toggle(page, 'roster').click();
+    await pressTile(page, 'roster');
     await opened(page, 'roster');
     expect(await shifts()).toBe(0);
     await expect(tile(page, 'roster').getByRole('table')).toContainText('한들식품');
@@ -98,7 +102,7 @@ test.describe('칸 여닫기', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened);
-    await toggle(page, 'roster').click();
+    await pressTile(page, 'roster');
     await opened(page, 'roster');
     await tile(page, 'roster').evaluate((element) => {
       const lifts: { readonly flying: boolean; readonly lift: string }[] = [];
@@ -129,16 +133,15 @@ test.describe('명단 칸', () => {
   test('기준 사업장을 바꾸면 등수와 펼친 명단의 내 줄이 그 사업장으로 바뀐다', async ({ page }) => {
     await openNotice(page, NOTICE.opened);
     // 숫자가 구르는 도중에도 화면 낭독이 읽는 값을 본다.
-    const place = tile(page, 'roster').locator('[data-slot="tile-number"]');
-    await expect(place).toMatchAriaSnapshot('- paragraph: 2등');
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /해오름푸드/ })
-      .click();
-    await page.getByRole('radio', { name: /들꽃축산/ }).click();
+    await expect(leadNumber(page)).toMatchAriaSnapshot('- paragraph: 2등');
+    await pickStanding(page, '들꽃축산');
     await expect(page).toHaveURL(/biz=302/);
-    await expect(place).toMatchAriaSnapshot('- paragraph: 4등');
-    await expect(tile(page, 'roster')).toContainText('들꽃축산');
+    await expect(leadNumber(page)).toMatchAriaSnapshot('- paragraph: 4등');
+    await pressTile(page, 'roster');
+    await opened(page, 'roster');
+    await expect(
+      tile(page, 'roster').getByRole('table').getByRole('button', { pressed: true })
+    ).toHaveText('들꽃축산');
   });
 
   test('돋보기는 방향키로 움직이고, 명단의 업체를 누르면 그 값으로 간다', async ({ page }) => {
@@ -196,10 +199,10 @@ test.describe('개찰 단계', () => {
       });
       await openNotice(page, notice);
       await expect(header(page)).toContainText(stage);
-      await expect(tile(page, 'roster')).toContainText('내가 넣은 값');
+      await expect(standingValue(page)).toContainText('넣은 값');
       await expect(tile(page, 'roster')).toContainText(/보통 .*\d{2}:\d{2} 이후/);
       for (const id of DETAIL_TILES) {
-        await toggle(page, id).click();
+        await pressTile(page, id);
         await opened(page, id);
         await expect(page.locator('#main-content')).not.toContainText('이 공고 낙찰');
         await page.keyboard.press('Escape');
@@ -218,10 +221,7 @@ test.describe('개찰 단계', () => {
       const before = await tileBoxes(page);
       await arriveRoster(page);
       // 명단을 기다리는 동안 30초마다 다시 묻는다.
-      await expect(tile(page, 'roster').locator('[data-slot="tile-number"]').first()).toContainText(
-        '등',
-        { timeout: 45_000 }
-      );
+      await expect(leadNumber(page)).toContainText('등', { timeout: 45_000 });
       await expect(header(page)).toContainText('명단 공개');
       await settled(page);
       expect(await tileBoxes(page)).toEqual(before);
@@ -233,7 +233,7 @@ test.describe('개찰 단계', () => {
   test('유찰 공고는 참여 업체 수와 재공고 링크를 보이고 까닭은 지어내지 않는다', async ({
     page
   }) => {
-    await openNotice(page, NOTICE.failed, { open: 'roster' });
+    await openNotice(page, NOTICE.failed);
     const first = tile(page, 'roster');
     await expect(first).toContainText('유찰');
     await expect(first).toContainText('참여 업체 수');
@@ -261,9 +261,12 @@ test.describe('계정', () => {
     });
     await openNotice(page, NOTICE.upcoming, { account: '3-nopass', open: 'roster' });
     const first = tile(page, 'roster');
+    await expect(first).toContainText('이용권이 있으면 추천을 볼 수 있어요');
     await expect(first).toContainText('이용권이 있으면 개찰 전 공고에 eatbid 값이 나와요');
     await expect(first).toContainText('88.639%');
-    await expect(first.getByRole('table')).not.toContainText('%p');
+    await expect(
+      first.getByRole('table', { name: '사업장마다 eatbid 추천과 넣은 값' })
+    ).not.toContainText('%p');
     for (const body of outcomes) expect(body).not.toContain('"state":"value"');
   });
 
@@ -271,7 +274,7 @@ test.describe('계정', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
-    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('추천 K2');
+    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid 추천');
     await expect(page.locator('#main-content')).not.toContainText('이용권');
   });
 
@@ -283,11 +286,19 @@ test.describe('계정', () => {
     await expect(tile(page, 'rec').getByRole('link', { name: '사업장 등록' })).toBeVisible();
   });
 
-  test('사업장이 한 곳이면 기준 사업장 고르기가 없다', async ({ page }) => {
-    await openNotice(page, NOTICE.opened, { account: '1' });
-    const banner = page.getByRole('banner');
-    await expect(banner).toContainText('해오름푸드');
-    await expect(banner.getByRole('button', { name: /해오름푸드/ })).toHaveCount(0);
+  test('기준 사업장은 머리가 아니라 파란 칸에서 고르고, 한 곳뿐이면 고를 칸 대신 개찰까지의 단계가 선다', async ({
+    page
+  }) => {
+    await openNotice(page, NOTICE.upcoming, { account: '3' });
+    const cells = tile(page, 'roster').getByRole('group', { name: '사업장' });
+    await expect(cells).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: /해오름푸드/ })).toHaveCount(
+      0
+    );
+    await openNotice(page, NOTICE.upcoming, { account: '1' });
+    await expect(standingValue(page)).toContainText('해오름푸드');
+    await expect(cells).toHaveCount(0);
+    await expect(tile(page, 'roster')).toContainText('명단 나오기 전');
   });
 });
 

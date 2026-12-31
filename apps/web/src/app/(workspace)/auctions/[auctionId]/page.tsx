@@ -13,11 +13,9 @@ import {
   getCurrentSessionFromServer,
   getMyAuctionModelValuesFromServer,
   getMyAuctionOutcomeFromServer,
-  getResultMethodsFromServer,
   listMyBusinessesFromServer,
   myAuctionQueryKeys,
-  myBusinessesCacheKey,
-  resultBoardQueryKeys
+  myBusinessesCacheKey
 } from '@/api/account/server';
 import { analysisQueryKeys, findAnalysisDistributionFromServer } from '@/api/analysis/server';
 import {
@@ -37,7 +35,9 @@ import {
   BoardCell,
   BoardColumn,
   BoardRow,
-  BoardScreen
+  BoardScreen,
+  BoardStrip,
+  type PhoneSize
 } from '@/shared/ui/expand-board/board-layout';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
@@ -46,6 +46,7 @@ import { AuctionBoard } from './_components/auction-board';
 import { AuctionHeaderRow } from './_components/auction-header-row';
 import { AuctionProvider } from './_components/auction-provider';
 import { AuctionSkeleton, AuctionTileSkeleton } from './_components/auction-skeleton';
+import { NoticeStripSkeleton } from './_components/notice-strip';
 import { NoticeTile } from './_components/notice-tile';
 import { FirmsTile } from './_firms/components/firms-tile';
 import { FIRMS_TILE } from './_firms/utils/tile';
@@ -57,6 +58,7 @@ import { ReplayTile } from './_replay/components/replay-tile';
 import { REPLAY_TILE } from './_replay/utils/tile';
 import { ROSTER_TILE } from './_roster/utils/tile';
 import { auctionSearchParsers } from './_utils/auction-search';
+import { stripFacts, stripHeight, UNREAD_STRIP } from './_utils/strip-height';
 import { loadAuction, type AuctionLoad } from './load-auction';
 
 export const metadata = constructMetadata({ title: '공고' });
@@ -66,26 +68,30 @@ const loadSearch = createLoader(auctionSearchParsers);
 
 /** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
 function AuctionTiles({
+  stripPhone = UNREAD_STRIP,
   roster,
   past,
   region,
   replay,
   firms
-}: Readonly<Record<'roster' | 'past' | 'region' | 'replay' | 'firms', ReactNode>>) {
+}: Readonly<Record<'roster' | 'past' | 'region' | 'replay' | 'firms', ReactNode>> & {
+  /** 휴대폰에서 파란 칸이 설 높이다. 사업장 수를 모르는 동안에는 열 곳의 높이다. */
+  readonly stripPhone?: PhoneSize;
+}) {
   return (
-    <>
-      <BoardCell share={7} phone='tall' tile={roster} />
-      <BoardColumn share={17}>
-        <BoardRow share={57}>
-          <BoardCell share={1} phone='tall' tile={past} />
-        </BoardRow>
-        <BoardRow share={43}>
-          <BoardCell share={6} tile={region} />
-          <BoardCell share={5} tile={replay} />
-          <BoardCell share={6} tile={firms} />
-        </BoardRow>
-      </BoardColumn>
-    </>
+    <BoardColumn share={1}>
+      <BoardStrip share={25} phone={stripPhone} tile={roster} />
+      <BoardRow share={75}>
+        <BoardCell share={71} phone='26rem' tile={past} />
+        <BoardColumn share={29}>
+          <BoardCell share={45} phone='17rem' tile={replay} />
+          <BoardRow share={55}>
+            <BoardCell share={1} phone='half' tile={region} />
+            <BoardCell share={1} phone='half' tile={firms} />
+          </BoardRow>
+        </BoardColumn>
+      </BoardRow>
+    </BoardColumn>
   );
 }
 
@@ -93,7 +99,7 @@ function AuctionFallback() {
   return (
     <AuctionSkeleton>
       <AuctionTiles
-        roster={<AuctionTileSkeleton {...ROSTER_TILE} />}
+        roster={<AuctionTileSkeleton {...ROSTER_TILE} face={<NoticeStripSkeleton />} />}
         past={<AuctionTileSkeleton {...PAST_TILE} />}
         region={<AuctionTileSkeleton {...REGION_TILE} />}
         replay={<AuctionTileSkeleton {...REPLAY_TILE} />}
@@ -109,7 +115,6 @@ function hydrationOf({
   notice,
   reads,
   valued,
-  sourced,
   first
 }: Extract<AuctionLoad, { kind: 'ready' }>) {
   const { auctionId } = notice;
@@ -120,14 +125,6 @@ function hydrationOf({
       { queryKey: auctionQueryKeys.rosters([auctionId]), data: first.roster },
       { queryKey: analysisQueryKeys.distribution(reads.market), data: first.market },
       { queryKey: myAuctionQueryKeys.modelValues(scope, valued), data: first.values },
-      ...(sourced === null
-        ? []
-        : [
-            {
-              queryKey: resultBoardQueryKeys.methods(scope, sourced, 'span'),
-              data: first.source
-            }
-          ]),
       ...(reads.rounds === null
         ? []
         : [
@@ -171,8 +168,7 @@ async function AuctionLoader({ params, searchParams }: Props) {
     readBidders: listOrganizationBiddersFromServer,
     readMarket: findAnalysisDistributionFromServer,
     readRosters: listAuctionRostersFromServer,
-    readValues: getMyAuctionModelValuesFromServer,
-    readSource: getResultMethodsFromServer
+    readValues: getMyAuctionModelValuesFromServer
   });
   switch (load.kind) {
     case 'not-found':
@@ -184,13 +180,20 @@ async function AuctionLoader({ params, searchParams }: Props) {
         </BoardScreen>
       );
     case 'ready': {
-      const { scope, notice, reads } = load;
+      const { scope, notice, reads, first } = load;
       return (
         <HydrationBoundary state={hydrationOf(load)}>
           <NuqsAdapter>
             <AuctionProvider value={{ scope, notice, reads, asOf, firmPages: firmPagesOpen() }}>
               <AuctionBoard>
                 <AuctionTiles
+                  stripPhone={stripHeight(
+                    stripFacts({
+                      outcome: first.outcome?.kind === 'outcome' ? first.outcome.response : null,
+                      count: first.businesses?.businesses.length ?? 0,
+                      hasRebid: notice.rebid !== null
+                    })
+                  )}
                   roster={<NoticeTile />}
                   past={<PastTile />}
                   region={<RegionTile />}

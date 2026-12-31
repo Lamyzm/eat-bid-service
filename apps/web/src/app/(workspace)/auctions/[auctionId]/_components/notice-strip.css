@@ -1,0 +1,286 @@
+/* 맨 위 파란 칸의 세 자리다(#1547). 큰 창에서는 옆으로, 휴대폰에서는 위아래로 선다. 칸 전체를 덮은 누름 단추 앞에 서되 사업장과 복사 단추만 누름을 받아, 빈 자리를 누르면
+   칸이 펼쳐진다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='tile-figure']:has(> [data-slot='notice-strip']) {
+    position: relative;
+    z-index: 2;
+    padding-top: 0;
+    pointer-events: none;
+    :is(button, a) {
+      pointer-events: auto;
+    }
+  }
+  /* 제목이 말하는 것은 칸 안에 이미 보인다. 읽기 도구에는 남기고 눈에서만 감춘다. */
+  [data-slot='board-tile']:not([data-expanded])
+    > [data-slot='tile-body']:has([data-slot='notice-strip'])
+    > [data-slot='tile-title'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-slot='notice-strip'] {
+    display: grid;
+    height: 100%;
+    grid-template: minmax(0, 1fr) / auto auto minmax(0, 1fr);
+    column-gap: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    > * {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      justify-content: center;
+      & + * {
+        border-left: 1px solid var(--tile-line);
+        padding-left: 1.5rem;
+      }
+    }
+  }
+  /* 사업장을 등록하지 않았거나 값을 줄 때가 아니면 두 자리만 선다. */
+  [data-slot='notice-strip'] > :nth-child(2):last-child {
+    grid-column: 2 / -1;
+  }
+  /* 등수와 명단 그림과 사업장이 차례로 선다. 가운데의 그림이 이름표 셋을 다 세울 만큼 넓다. */
+  [data-slot='notice-strip'][data-opened] {
+    grid-template-columns: auto minmax(15rem, 1.05fr) minmax(0, 2.05fr);
+    /* 사업장이 하나면 남는 폭을 그림이 갖는다. */
+    &:has([data-slot='business-cell']:only-child) {
+      grid-template-columns: auto minmax(0, 2.4fr) minmax(0, 1fr);
+    }
+  }
+  [data-slot='notice-title'] {
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 큰 글이 숫자든 낱말이든 줄 높이가 같다. 사업장을 바꿀 때 이름과 아래 줄이 오르내리지 않는다. */
+  [data-slot='notice-number'] {
+    --number: clamp(2.75rem, 33cqh, 5rem);
+    font-size: var(--number);
+    height: calc(var(--number) * 1.1);
+    line-height: calc(var(--number) * 1.1);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+    &[data-long] {
+      font-size: clamp(2rem, 24cqh, 3.5rem);
+    }
+    small {
+      margin-left: 0.05em;
+      font-size: 0.5em;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+  }
+  /* `예상 참여 업체 수 100곳`이 드는 폭이다. 남은 시간이 `2시간 36분`에서 `59분`으로 바뀌어도 옆의 값이 밀리지 않는다. */
+  [data-slot='notice-lead'] {
+    min-width: 9.5rem;
+  }
+  /* `낙찰값보다 0.123%p 높은 값`이 드는 폭이다. 사업장마다 줄 길이가 달라도 옆의 그림과 칸이 밀리지 않는다. */
+  [data-slot='notice-strip'][data-opened] > [data-slot='notice-lead'] {
+    width: 10.75rem;
+  }
+  [data-slot='notice-lines'] {
+    min-height: calc(2 * 0.875rem * 1.5);
+    margin-top: 0.25rem;
+    color: var(--tile-sub);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  [data-slot='notice-strip'] > [data-slot='notice-roster'] {
+    justify-content: flex-start;
+    > h3 {
+      display: flex;
+      flex: none;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      font-weight: 700;
+      white-space: nowrap;
+      > span {
+        overflow: hidden;
+        color: var(--tile-sub);
+        font-weight: 600;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+  [data-slot='notice-plot'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 0.25rem;
+  }
+  /* 옆으로 비킨 칸에서만 서는 줄들이다. 복사는 비킨 채로도 눌린다. */
+  [data-slot='notice-aside'] {
+    display: none;
+    color: var(--tile-sub);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  [data-slot='notice-aside-money'] {
+    --act-height: 1.875rem;
+    --act-width: 3.25rem;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    height: 1.875rem;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--tile-ink);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  @variant lg {
+    [data-slot='expand-board']:has([data-expanded]) [data-slot='notice-aside'] {
+      display: block;
+    }
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded])
+      > [data-slot='tile-body']:has([data-slot='notice-strip'])
+      > [data-slot='tile-title'] {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: hidden;
+      clip-path: none;
+      -webkit-line-clamp: 1;
+    }
+    /* 숫자 아래에 금액과 마감까지 서므로 판의 숫자보다 한 단 작다. */
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='board-tile']:not([data-expanded])
+      [data-slot='tile-face']:has(> [data-slot='notice-aside'])
+      > [data-slot='tile-number'] {
+      margin-top: 0;
+      font-size: clamp(1.25rem, 13.5cqw, 1.875rem);
+    }
+    @media (height <= 700px) {
+      [data-slot='notice-number'] {
+        --number: 2.375rem;
+      }
+      [data-slot='expand-board']:has([data-expanded])
+        [data-slot='board-tile']:not([data-expanded])
+        > [data-slot='tile-body']:has([data-slot='notice-strip']) {
+        padding-block: 0.5rem;
+      }
+      [data-slot='notice-aside'] > [data-slot='notice-aside-offer'] {
+        display: none;
+      }
+    }
+  }
+  /* 노트북을 확대한 폭이다. 사업장 칸이 다섯 칸으로 서려면 폭이 더 든다. */
+  @media (1024px <= width < 1240px) {
+    [data-slot='notice-strip'],
+    [data-slot='notice-strip'][data-opened] {
+      column-gap: 1rem;
+      > * + * {
+        padding-left: 1rem;
+      }
+    }
+    [data-slot='notice-strip'][data-opened] {
+      grid-template-columns: auto minmax(12rem, 1fr) minmax(0, 1.7fr);
+    }
+    /* 비킨 칸에 금액과 복사가 나란히 서지 못한다. 복사가 다음 줄에 서고, 그 자리만큼 다른 줄을 뺀다. */
+    [data-slot='notice-aside-money'] {
+      height: auto;
+      flex-wrap: wrap;
+      row-gap: 0.125rem;
+    }
+    [data-slot='notice-aside'] > [data-slot='notice-aside-offer'] {
+      display: none;
+    }
+    @media (height <= 700px) {
+      [data-slot='notice-aside'] > p:last-child:not(:first-child) {
+        display: none;
+      }
+    }
+  }
+  @variant max-lg {
+    [data-slot='notice-strip'],
+    [data-slot='notice-strip'][data-opened] {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      > * {
+        flex: none;
+        justify-content: flex-start;
+      }
+      > * + * {
+        border-top: 1px solid var(--tile-line);
+        border-left: 0;
+        padding: 0.75rem 0 0;
+      }
+    }
+    [data-slot='notice-plot'] {
+      height: 8.5rem;
+      flex: none;
+    }
+    [data-slot='notice-lead'],
+    [data-slot='notice-strip'][data-opened] > [data-slot='notice-lead'] {
+      display: grid;
+      width: auto;
+      min-width: 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: 0.875rem;
+      [data-slot='notice-title'] {
+        grid-column: 1 / -1;
+        padding-right: 2.5rem;
+      }
+      [data-slot='notice-number'],
+      [data-slot='notice-number'][data-long] {
+        min-width: 7rem;
+        height: 3rem;
+        font-size: 2.5rem;
+        line-height: 1.2;
+      }
+      [data-slot='notice-number'][data-long] {
+        font-size: 2rem;
+        line-height: 1.5;
+      }
+      [data-slot='notice-lines'] {
+        margin-top: 0;
+      }
+    }
+  }
+  /* 가장 좁은 휴대폰이다. `23시간 36분`과 `명단 공개 보통 10:21 이후`가 한 줄에 선다. */
+  @media (width < 360px) {
+    [data-slot='notice-strip'] > [data-slot='notice-lead'],
+    [data-slot='notice-strip'][data-opened] > [data-slot='notice-lead'] {
+      column-gap: 0.5rem;
+      [data-slot='notice-number'] {
+        min-width: 5rem;
+        font-size: 2rem;
+        line-height: 1.5;
+        &[data-long] {
+          min-width: 0;
+          font-size: 1.375rem;
+          line-height: 2.2;
+        }
+      }
+      [data-slot='notice-lines'] {
+        font-size: 0.8125rem;
+        letter-spacing: -0.03em;
+      }
+    }
+  }
+}

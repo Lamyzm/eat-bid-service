@@ -98,6 +98,7 @@ export const resultsTabs: readonly NavItem[] = [
 const searchOnlyMenu: readonly NavItem[] = [
   { title: '전국 개찰', url: '/openings', icon: 'calendar' },
   { title: '업체 찾기', url: '/firms', icon: 'store' },
+  { title: '확장 설치', url: '/extension', icon: 'download' },
   { title: '도움말', url: '/help', icon: 'help' }
 ];
 

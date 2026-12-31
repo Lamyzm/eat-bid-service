@@ -67,7 +67,7 @@ export function TileFigure({ children }: { readonly children: ReactNode }) {
   return <div data-slot='tile-figure'>{children}</div>;
 }
 
-/** 그림의 범례다. `head`는 제목 줄 오른쪽 끝(그림이 칸 폭을 다 쓰는 선 그림), 없으면 놓인 자리에 선다. 좁은 칸의 `head`는 설명 아래로 내려온다. */
+/** 그림의 범례다. `head`는 제목 줄의 제목 옆(그림이 칸 폭을 다 쓰는 선 그림), 없으면 놓인 자리에 선다. 좁은 칸의 `head`는 설명 아래로 내려온다. */
 export function TileLegend({
   place = 'inline',
   children

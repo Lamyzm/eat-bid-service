@@ -2,9 +2,9 @@
 import { useId } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatValuePercent } from '@/shared/lib/number-format';
 
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
+import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { tickTextY, type LensPlace, type LensView } from '../utils/lens';
 
 const RIM = 7;
@@ -98,7 +98,7 @@ export function Lens({
               {spot.name}
             </text>
             <text x={x} y={y + 18} className={cn('tabular-nums', spot.look.ink)}>
-              {formatValuePercent(spot.rate.text)}
+              {ratePercent(spot.rate)}
             </text>
           </g>
         ))}

@@ -4,10 +4,8 @@
  */
 'use client';
 
-import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
 import { memo, useState } from 'react';
 
-import { MergedName } from '@/entities/value-method/components/merged-name';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
@@ -114,7 +112,6 @@ export const PastNames = memo(function PastNames({
               place={row.place}
               won={row.kind === 'won'}
               name={row.name}
-              method={row.method}
               value={rateDigits(row.rate)}
               ink={INK[row.kind]}
               party={row.party}
@@ -132,7 +129,6 @@ function NameLine({
   place,
   won = false,
   name,
-  method = null,
   value,
   ink,
   party,
@@ -142,7 +138,6 @@ function NameLine({
   readonly place: string;
   readonly won?: boolean;
   readonly name: string;
-  readonly method?: SelectableValueMethod | null;
   readonly value: string;
   readonly ink: string;
   readonly party: string | null;
@@ -179,9 +174,7 @@ function NameLine({
         >
           {place}
         </span>
-        <span className={cn('min-w-0 flex-1 truncate text-left font-semibold', ink)}>
-          <MergedName name={name} sole={method} />
-        </span>
+        <span className={cn('min-w-0 flex-1 truncate text-left font-semibold', ink)}>{name}</span>
         <span className={cn('shrink-0 font-bold tabular-nums', ink)}>{value}</span>
       </Button>
       <span className='grid w-5 shrink-0 place-items-center'>

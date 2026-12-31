@@ -100,7 +100,7 @@ const FIRMS = [
   '라온식자재'
 ] as const;
 /** 홈 시험 계정의 사업장 업체다(`home/account.ts`). 상세의 `사업장`과 명단 줄이 이 번호로 이어진다. */
-export const HOUSEHOLD = Array.from({ length: 10 }, (_unused, index) => String(8_301 + index));
+export const HOUSEHOLD = Array.from({ length: 14 }, (_unused, index) => String(8_301 + index));
 const HOUSEHOLD_NAMES = [
   '해오름푸드',
   '주식회사 들꽃축산',
@@ -111,7 +111,11 @@ const HOUSEHOLD_NAMES = [
   '별마루농산',
   '가람식자재',
   '예그린푸드시스템',
-  '소담축산'
+  '소담축산',
+  '푸른언덕농산',
+  '달구름식품',
+  '나무그늘유통',
+  '여울목수산'
 ] as const;
 
 export function firmName(party: string): string {
@@ -298,6 +302,15 @@ export function modelRate(target: Round, party: string, modelId: string): number
   );
   return fixed(
     target.floor + { k2: 0.02, b0: 0.1, v6: 0.06 }[modelId as 'k2']! + (next() - 0.12) * 0.72
+  );
+}
+
+/** 개찰 전 공고에 사업장마다 주는 값이다. 한 계정의 사업장은 한 공고에서 서로 다른 값을 받는다(ADR 0148). 값을 내지 않는 하한율이면 null이다. */
+export function offerRate(target: Round, party: string): number | null {
+  if (target.floorRate !== '90.000') return null;
+  return (
+    modelRate(target, party, 'k2') ??
+    fixed(target.floor + 0.04 + ((Number(party) * 37) % 23) * 0.041)
   );
 }
 
