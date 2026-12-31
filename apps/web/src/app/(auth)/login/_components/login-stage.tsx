@@ -25,6 +25,9 @@ export function LoginStage({ figure, children }: LoginStageProps) {
         <div className='login-column'>
           <header className='login-head'>
             <BrandLink to='landing' />
+            <Link href='/extension' className='login-help login-extension'>
+              확장 설치
+            </Link>
             <Link href='/help' className='login-help'>
               도움말
             </Link>
