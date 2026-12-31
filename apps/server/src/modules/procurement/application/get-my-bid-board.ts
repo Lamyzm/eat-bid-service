@@ -148,6 +148,8 @@ export interface GetMyBidBoardInput {
   readonly includeFirmCell: boolean;
   /** 사업장마다 이번 달 선정과 모델별 값·성적을 싣는다(`include=value-models`, ADR 0124). */
   readonly includeValueModels?: boolean;
+  /** 줄마다 eaT 공고 id를 싣는다(`include=external-bid-id`, #1446). 둘러보기에서도 온다. */
+  readonly includeExternalBidId?: boolean;
 }
 
 type BoardAreas =
@@ -373,6 +375,7 @@ function boardFilter(input: GetMyBidBoardInput) {
     due: conditions.due,
     auctionAttemptIds: input.rereadIds,
     page: input.page,
+    includeExternalBidId: input.includeExternalBidId === true,
   };
 }
 

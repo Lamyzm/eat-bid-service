@@ -68,6 +68,8 @@ function openAuctionResource(record: OpenAuctionRecord): OpenAuction {
     ...(record.opensAt === undefined ? {} : { opensAt: instantText(record.opensAt) }),
     // 읽어 낸 품목도 물은 요청(`include=item-reading`)에만 싣는다(ADR 0138).
     ...(record.itemReading === undefined ? {} : { itemReading: itemReadingWire(record.itemReading) }),
+    // eaT 공고 id도 물은 요청(`include=external-bid-id`)에만 싣는다(#1446).
+    ...(record.externalBidId === undefined ? {} : { externalBidId: record.externalBidId }),
   };
 }
 
