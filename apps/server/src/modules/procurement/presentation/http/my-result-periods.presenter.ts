@@ -8,7 +8,7 @@ import type { PointMethodValue, ResultPointRecord } from "../../application/resu
 import type { ResultFigures, ResultPeriods } from "../../application/result-period-tally";
 
 /** 낙찰 금액은 물은 셈에만 있다 — 묻지 않은 요청의 figures에는 key가 없다. */
-function figuresWire(figures: ResultFigures): MyResultFiguresWire {
+export function figuresWire(figures: ResultFigures): MyResultFiguresWire {
   const { wonAmount, ...counts } = figures;
   return { ...counts, replay: { ...figures.replay }, ...(wonAmount === undefined ? {} : { wonAmount: z.encode(moneyCodec, wonAmount) }) };
 }

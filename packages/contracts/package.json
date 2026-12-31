@@ -32,6 +32,11 @@
       "import": "./src/values/cache-tag.ts",
       "default": "./src/values/cache-tag.ts"
     },
+    "./site-extension": {
+      "types": "./src/site-extension/messages.ts",
+      "import": "./src/site-extension/messages.ts",
+      "default": "./src/site-extension/messages.ts"
+    },
     "./api": {
       "types": "./src/api/index.ts",
       "import": "./src/api/index.ts",

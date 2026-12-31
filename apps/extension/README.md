@@ -5,14 +5,14 @@ eaT 화면 옆 크롬 사이드 패널에 eatbid 값을 띄우는 브라우저 �
 
 ## 칸 넷과 의존 방향
 
-화면 → 판단 ← 어댑터, 백그라운드 → 계약.
+화면·어댑터·백그라운드 → 판단. 백그라운드는 계약도 쓴다(ADR 0078 결정 3, ADR 0143 결정 6).
 
 | 칸 | 맡는 일 | import할 수 있는 칸 |
 | --- | --- | --- |
 | `src/eat-adapter` | eaT 화면·응답을 아는 유일한 곳 | `judge` |
 | `src/judge` | 순수 규칙 | 없음 |
 | `src/panel` | 사이드 패널 화면 | `judge` |
-| `src/background` | 우리 Server와의 통신·로그인 상태 | 없음 |
+| `src/background` | 우리 Server와의 통신·로그인 상태, 사이트가 거는 말과 eaT 탭 고르기 | `judge` |
 
 `src/entrypoints`는 WXT 진입점이다. 각 진입점은 자기 칸 하나만 부른다(`background.ts` → `background`,
 `sidepanel/` → `panel`, content script → `eat-adapter`). 이 방향은 `pnpm architecture:check`의
@@ -58,6 +58,30 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 않는다(상세 조회를 확장이 직접 부르는 안은 eaT host 권한과 eaT 요청 기록을 늘려 고르지 않았다).
 
 이미 넣은 공고의 상세가 어떻게 보이는지와 로그아웃 상태의 머리는 아직 진짜 eaT에서 실측하지 못했다.
+
+## 사이트에서 공고 열기(#1437, ADR 0143)
+
+사이트에서 `eaT에서 열기`를 누르면 확장이 eaT에서 그 공고의 상세를 연다. eaT에는 공고별 주소가 없어 확장만 할 수 있는 일이다.
+
+1. 사이트가 `chrome.runtime.sendMessage(확장 id, 말)`로 부탁한다. 받는 말은 둘이고 모양은 `@eatbid/contracts/site-extension`이 정한다.
+   - `{ type: 'eatbid:presence' }` → `{ version, can: ['open-notice'] }`
+   - `{ type: 'eatbid:open-notice', externalBidId }` → `{ ok: true }` 또는 `{ ok: false, reason }`. `externalBidId`는 공고번호가 아니라 eaT의
+     공고 id(`core.auction_attempt.external_bid_id`)다. 까닭은 `bad-request`(어긋난 말), `eat-not-ready`(eaT가 뜨지 않음), `not-shown`(열었지만 그
+     공고가 보이지 않음)이다.
+2. `background/site-channel.ts`가 보낸 쪽이 사이트인지 보고, `background/notice-tabs.ts`가 쓸 eaT 탭을 고르거나 새 탭을 연다. 탭 주소를 볼 권한이
+   없으므로 모든 탭에 물어 우리 content script가 답하는 탭을 eaT 탭으로 본다.
+3. 그 탭의 `eat-adapter/open-notice.ts`가 eaT의 창 열기 함수를 한 번 부른다.
+
+| eaT 탭 | 하는 일 |
+| --- | --- |
+| 없음 | 누른 탭 옆에 새 탭으로 eaT를 열고 준비되면 연다 |
+| 있고 상세 창이 비어 있음 | 그 탭을 앞으로 가져와 연다 |
+| 같은 공고가 열려 있음 | 그 탭을 앞으로 가져온다. 적어 둔 금액은 그대로다 |
+| 다른 공고가 열려 있음 | 그 탭은 그대로 두고 새 탭에서 연다 |
+| 로그인 전 | 공개 상세를 열고, 10분 안에 로그인하면 내공고 상세로 한 번 다시 연다 |
+
+`pnpm --filter @eatbid/extension dev:fake`의 상태 목록 맨 위 `eaT에서 열기를 눌러 보는 자리`에서 가짜 eaT로 눌러 볼 수 있다. 가짜 eaT 첫 화면에는
+로그인, 목록에서 다른 공고 열기, 공고 화면 닫기 단추가 있다.
 
 ## 패널 화면(#1390)
 
@@ -184,7 +208,7 @@ id가 설치 폴더에서 셈해져 PC마다 다르므로, manifest에 크롬 �
 - `pnpm --filter @eatbid/extension test:e2e`: 시험 주소로 빌드한 확장을 깐 Chromium으로 연습 화면을 연다. 하나는 확장 안
   주소로, 하나는 같은 파일을 `fake-eat/serve.mjs`가 127.0.0.1에서 내주는 주소로 연다(eaT 화면에 들어가는 content script는
   `chrome-extension://` 페이지에 붙지 않아서다). 연습 화면은 주소의 `bidNo`·`firm`·`brno`로 공고번호와 로그인 업체를(`none`이면 지운다),
-  `screen`(`bid`·`view`·`list`)으로 화면을, `able=N`·`reason`으로 마감 공고 판정을, `base`로 기초가격을, `contract=unit`으로
+  `screen`(`bid`·`view`·`list`)으로 화면을(주소가 `/eat/start`면 로그인 전 첫 화면), `able=N`·`reason`으로 마감 공고 판정을, `base`로 기초가격을, `contract=unit`으로
   단가계약을, `field=none`으로 칸 없음을, `synthetic=ignore`로 합성 키를 무시하는 eaT를, `submitted`로 이미 넣은 금액을 흉내 낸다.
   금액 열은 진짜 eaT처럼 글자가 아니라 `Decimal` 객체로 준다(#1351). 같은 탭의 상태는
   `window.fakeEat.set({...})`로 바꾼다. 우리 Server 대신 `e2e/fake-server.mjs`가 사이트 로그인 쿠키를 심고 계약 schema로 확인한 고정 응답을
