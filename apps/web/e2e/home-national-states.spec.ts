@@ -35,6 +35,7 @@ import {
 import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, OPENING_SOURCE, RESULT_SOURCE } from './support/national/source';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
+import { fetchRoute } from './support/fetch-route';
 
 const OPEN = '?open=national';
 
@@ -351,7 +352,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
   test('요약은 그대로이고 새 결과만 수집했어도 오늘 전국 1위를 다시 읽는다', async ({ page }) => {
     let isCollected = false;
     await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const status = await response.json();
       if (isCollected) {
         // 앞의 순위를 읽은 때(`HOME_NOW`)보다 나중에 끝난 수집이다.
@@ -361,7 +362,7 @@ test.describe('소식이 없는 날과 읽기가 끊긴 때', () => {
       await route.fulfill({ response, json: status });
     });
     await page.route('**/api/v1/intake/today*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const today = await response.json();
       if (isCollected) {
         today.meta.asOf = '2026-12-23T02:30:01Z';

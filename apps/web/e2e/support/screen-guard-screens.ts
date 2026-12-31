@@ -10,6 +10,7 @@ import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
 import { signedInStorageState } from './session-fixture';
 import { WORK_SESSION_COOKIE_PREFIX } from './work/account';
+import { fetchRoute } from './fetch-route';
 
 const SUCCESS_AUCTION_ID = '9007199254740993';
 
@@ -131,7 +132,7 @@ export async function countDelayedTiles(page: Page): Promise<number> {
 export async function forwardApi(context: BrowserContext, apiOrigin: string): Promise<void> {
   await context.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    const response = await route.fetch({ url: `${apiOrigin}${url.pathname}${url.search}` });
+    const response = await fetchRoute(route, { url: `${apiOrigin}${url.pathname}${url.search}` });
     await route.fulfill({ response });
   });
 }

@@ -8,6 +8,7 @@ import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './support/session-fixture';
 import { card, openWork, rows, workReady } from './support/work/work-page';
+import { fetchRoute } from './support/fetch-route';
 
 // dev 서버는 처음 여는 화면을 그때 컴파일한다. 누른 뒤에 컴파일하면 주소가 늦게 바뀐다(#1352).
 test.beforeAll(async ({ request }) => {
@@ -130,7 +131,7 @@ test('일부 사업장만 값이 정해진 공고는 표가 남은 곳 수를, �
   page
 }) => {
   await page.route('**/api/v1/me/notice-values*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const body = await response.json();
     for (const row of body.rows)
       if (row.businesses[0].cell.state === 'value')

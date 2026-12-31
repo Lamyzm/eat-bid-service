@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { noticeArrives, stopRewriting } from './support/home/home-intake';
 import { looksDuring } from './support/home/home-motion';
 import { frame, openHome, pickBusiness } from './support/home/home-page';
+import { fetchRoute } from './support/fetch-route';
 
 const COUNT = '[data-slot="strip-count"] [data-slot="strip-number"]';
 const SKELETON = '[data-tile="clock"] [data-slot="skeleton"]';
@@ -78,7 +79,7 @@ test('시계를 펼친 채 사업장을 바꾸면 값은 새 사업장의 판이
       askedWhen.push(isWhole);
   });
   await page.route(`**${listMyNoticeValueStates.openApiPath}*`, async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     await new Promise((resolve) => setTimeout(resolve, 500));
     isWhole = true;
     await route.fulfill({ response });

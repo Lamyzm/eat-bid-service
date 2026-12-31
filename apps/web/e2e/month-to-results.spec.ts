@@ -22,6 +22,7 @@ import {
   sourceOf
 } from './support/home/recount';
 import { openResults, resultsReady, tile } from './support/result-board/page';
+import { fetchRoute } from './support/fetch-route';
 
 // 시험 브라우저는 스크롤 막대를 숨긴다. PC의 크롬처럼 보이게 해야 막대가 생기며 아래가 밀리는 것을 잡는다.
 test.use({
@@ -230,7 +231,7 @@ const intoNewYear = (body: string) =>
 async function openChangedAll(page: Page, change: (body: string) => string) {
   await openResults(page, { search: '?open=model&m=2026' });
   await page.route(WINS, async (route: Route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     await route.fulfill({ response, body: change(await response.text()) });
   });
   await page.getByRole('button', { name: '전체', exact: true }).click();
