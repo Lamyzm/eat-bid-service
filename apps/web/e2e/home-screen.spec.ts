@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   documentHeight,
+  drawRows,
   frame,
   HOME_TILES,
   homeReady,
@@ -233,14 +234,30 @@ test.describe('화면 숫자', () => {
     const more = sheet(page).getByRole('button', { name: /건 더 보기$/ });
     let read = resultAuctionsPageSize;
     for (; read + resultAuctionsPageSize < missedWon; read += resultAuctionsPageSize) {
-      await expect(rows).toHaveCount(1 + read);
+      await drawRows(page, read);
       await more.press('Enter');
     }
-    await expect(rows).toHaveCount(1 + read);
+    await drawRows(page, read);
     await more.press('Enter');
-    await expect(rows).toHaveCount(1 + missedWon);
     await expect(more).toHaveCount(0);
     await expect(rows.nth(1 + read).getByRole('button')).toBeFocused();
+    await drawRows(page, missedWon);
+  });
+
+  test('eatbid 값이었다면 낙찰 표는 보이는 줄과 그다음 한 화면만 먼저 그리고, 방향키로 내려가면 이어 그려 멈추지 않는다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=missed' });
+    const rows = sheet(page).getByRole('row');
+    await expect(rows.nth(1)).toBeVisible();
+    await settled(page);
+    // 120줄을 한 번에 그리면 칸을 펼치는 순간 화면이 멈춘다.
+    expect(await rows.count()).toBeLessThan(40);
+    await rows.nth(1).getByRole('button').focus();
+    for (let order = 2; order <= 60; order += 1) {
+      await page.keyboard.press('ArrowDown');
+      await expect(rows.nth(order).getByRole('button')).toBeFocused();
+    }
   });
 
   test('한 곳만 고르면 네 칸이 모두 그 사업장의 숫자로 바뀐다', async ({ page }) => {

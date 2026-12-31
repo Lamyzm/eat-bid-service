@@ -5,7 +5,7 @@
 'use client';
 
 import { resultAuctionsPageSize } from '@eatbid/contracts/api/v1/me';
-import { useDeferredValue, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
@@ -22,13 +22,12 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared
 
 import { useHomeBusinesses } from '@/app/(workspace)/home/_hooks/use-home-businesses';
 import type { ComparedAuctions } from '../hooks/use-compared-auctions';
+import { useDrawnRows } from '../hooks/use-drawn-rows';
 import { shortDay, wholeWon, type ComparedAuction } from '../utils/compared-auction';
 
 /** 여섯 글자 이름이 잘릴 만큼 좁은 표에서는 열 셋만 남긴다. 사업장이나 품목은 이름 아래 줄로 내려간다. */
 const WIDE_ONLY = '@max-[29.5rem]/table:hidden';
 const CELL = 'h-(--compared-row) text-control';
-/** 칸을 펼치는 순간에 그릴 줄 수다. 2560×1305 창에서 처음 보이는 줄보다 많다. 나머지는 바로 이어 그려, 누른 뒤 120줄을 기다리지 않는다. */
-const FIRST_ROWS = 20;
 
 function AuctionRow({
   auction,
@@ -120,7 +119,7 @@ export function AuctionsTable({
 }) {
   const { nameOf, isMany } = useHomeBusinesses();
   const rows = useRef<HTMLTableSectionElement>(null);
-  const drawn = useDeferredValue(auctions, auctions.slice(0, FIRST_ROWS));
+  const { drawn, isAll, end } = useDrawnRows(auctions);
   const asked = useRef<number | null>(null);
 
   // 마지막 쪽을 부르면 단추가 사라져 초점이 갈 곳을 잃는다. 새로 나온 첫 줄이 이어받는다. 그사이 다른 곳을 눌렀으면 빼앗지 않는다.
@@ -180,8 +179,15 @@ export function AuctionsTable({
           ))}
         </TableBody>
       </SheetTable>
+      {isAll ? null : <div ref={end} aria-hidden />}
       {more === null ? null : (
-        <div className='grid justify-items-center gap-2 pt-3'>
+        // 읽은 줄을 이어 그리는 동안에는 자리만 둔다. 빨리 내렸을 때 단추가 잠깐 보였다가 밀려나지 않게 한다. 초점이 있는 단추는 숨기면 초점을 잃으므로 그대로 둔다.
+        <div
+          className={cn(
+            'grid justify-items-center gap-2 pt-3',
+            !isAll && 'not-focus-within:invisible'
+          )}
+        >
           {more.failed ? (
             // 다시 읽는 동안 글을 비운다. 또 실패했을 때 읽기 도구가 다시 말하고, 자리는 그대로라 단추가 움직이지 않는다.
             <p ref={keepInView} role='alert' className='min-h-lh text-label text-ink-2'>

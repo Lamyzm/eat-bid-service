@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { stopRewriting, watchBuild } from './support/home/home-intake';
 import {
+  drawRows,
   frame,
   openHome,
   pickBusiness,
@@ -92,9 +93,8 @@ test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리�
 }) => {
   const restore = await cutOff(page, COMPARED, (url) => url.searchParams.has('cursor'));
   await openHome(page, { search: '?open=missed' });
-  // 표는 처음 줄들을 먼저 그리고 나머지를 이어 그린다. 머리 한 줄과 한 쪽을 다 그릴 때까지 기다린다.
   const rows = sheet(page).getByRole('row');
-  await expect(rows).toHaveCount(1 + resultAuctionsPageSize);
+  await drawRows(page, resultAuctionsPageSize);
   await sheet(page)
     .getByRole('button', { name: /건 더 보기$/ })
     .click();
@@ -105,7 +105,7 @@ test('공고를 더 불러오지 못하면 받은 줄을 둔 채 같은 자리�
   restore();
   await sheet(page).getByRole('button', RETRY).click();
   await expect(sheet(page).getByRole('button', RETRY)).toHaveCount(0);
-  await expect(rows).toHaveCount(1 + 2 * resultAuctionsPageSize);
+  await drawRows(page, 2 * resultAuctionsPageSize);
 });
 
 test('사업장을 바꾼 숫자가 오기 전에 eatbid 값이었다면 낙찰 칸을 펼쳐도, 앞 사업장의 숫자를 확정된 것처럼 보이지 않는다', async ({
