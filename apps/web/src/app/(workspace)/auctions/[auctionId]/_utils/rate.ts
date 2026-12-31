@@ -7,7 +7,7 @@ import {
   formatValuePercent,
   withoutPercent
 } from '@/shared/lib/number-format';
-import { shownGap } from '@/shared/lib/value-gap';
+import { shownGap, shownGapText, withoutSign } from '@/shared/lib/value-gap';
 
 import { differenceOf } from './decimal';
 
@@ -28,9 +28,9 @@ export function gapOf(left: Rate, right: Rate): Rate {
   };
 }
 
-/** 부호 없는 %p 크기다. 높고 낮음을 글로 말하는 문장에 쓴다. */
+/** 부호 없는 %p 크기다. 높고 낮음을 글로 말하는 문장에 쓴다. 적힌 글은 같지만 다른 값이면 `0.001%p 미만`이다. */
 export function gapSize(gap: Rate): string {
-  return formatPercentPointDelta(gap.text).replace(/^[+\u2212]/, '');
+  return withoutSign(shownGapText(gap.text, gap.at === 0));
 }
 
 /** 단위를 뗀 차이다(`+0.595`). 단위는 축과 머리글이 말한다. */

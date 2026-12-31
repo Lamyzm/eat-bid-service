@@ -3,6 +3,7 @@
  * 않게 한곳에서 만든다.
  */
 import { formatValuePercent } from '@/shared/lib/number-format';
+import { shownMilli } from '@/shared/lib/value-gap';
 
 export interface BasePercent {
   /** 화면에 적는 글이다(`90.460%`). */
@@ -22,6 +23,9 @@ export function pointsApart(left: BasePercent, right: BasePercent): string | nul
 }
 
 export function basePercent(rate: string): BasePercent {
-  const text = formatValuePercent(rate);
-  return { text, shownMilli: Number(text.replace(/\D/gu, '')), percent: Number(rate) };
+  return {
+    text: formatValuePercent(rate),
+    shownMilli: Number(shownMilli(rate)),
+    percent: Number(rate)
+  };
 }

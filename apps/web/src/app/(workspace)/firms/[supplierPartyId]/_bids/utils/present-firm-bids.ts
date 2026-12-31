@@ -7,12 +7,8 @@ import { Temporal } from '@eatbid/domain';
 import { dayText } from '@eatbid/state-words';
 
 import { buildAuctionRoute } from '@/routing/auction';
-import {
-  formatCount,
-  formatPercentPointDelta,
-  formatValuePercent
-} from '@/shared/lib/number-format';
-import { shownGap } from '@/shared/lib/value-gap';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { gapBetween, withoutSign } from '@/shared/lib/value-gap';
 
 import type { MyFirms } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/present-firm';
 import type {
@@ -40,7 +36,7 @@ function resultOf(row: FirmBidRowWire): Pick<FirmBidRowView, 'resultText' | 'res
       if (row.bidRate === null || row.dayFloorBidRate === null)
         return { resultText: '하한미달', resultTone: 'below' };
       return {
-        resultText: `하한보다 ${formatPercentPointDelta(shownGap(row.dayFloorBidRate.value, row.bidRate.value)).replace(/^\+/u, '')} 아래`,
+        resultText: `하한보다 ${withoutSign(gapBetween(row.bidRate.value, row.dayFloorBidRate.value))} 아래`,
         resultTone: 'below'
       };
     case 'not-awarded':
@@ -54,7 +50,7 @@ function resultOf(row: FirmBidRowWire): Pick<FirmBidRowView, 'resultText' | 'res
 function gapOf(row: FirmBidRowWire): string {
   if (row.result === 'below-floor' || row.bidRate === null || row.awardedBidRate === null)
     return '–';
-  return formatPercentPointDelta(shownGap(row.bidRate.value, row.awardedBidRate.value));
+  return gapBetween(row.bidRate.value, row.awardedBidRate.value);
 }
 
 export function presentFirmBid(

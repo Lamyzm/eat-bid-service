@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { diffSentence, pastPlotModel } from './past-plot';
+import { diffSentence, ownMinusAward, pastPlotModel } from './past-plot';
 
 const DAY = 86_400_000;
 const MONTH = 30 * DAY;
@@ -124,9 +124,23 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
 });
 
 describe('차이 문장(diffSentence)', () => {
-  test('부호 대신 높아요·낮아요로 말하고 0이면 같다고 말한다', () => {
-    expect(diffSentence('+0.040%p')).toBe('낙찰 값보다 0.040%p 높아요');
-    expect(diffSentence('−0.012%p')).toBe('낙찰 값보다 0.012%p 낮아요');
-    expect(diffSentence('0.000%p')).toBe('낙찰 값과 같아요');
+  /** 낙찰 88.1006, 하한 87.9002다. 적힌 차이는 88.100 − 87.900이다. */
+  const award = { ...row('1', DAY, '0.2004'), shownGapPp: '0.200' };
+  function sentence(gapPp: string, shownGapPp: string): string | null {
+    const own = { valueText: null, gapPp, shownGapPp, mark: null, below: false };
+    const diff = ownMinusAward(award, own);
+    return diff === null ? null : diffSentence(diff);
+  }
+
+  test('부호 대신 높아요·낮아요로 말하고, 차이는 화면에 적힌 두 값을 뺀다', () => {
+    // 내 값 88.1410이다. 끝자리까지 빼면 0.0404라 0.040으로 보이지만, 적힌 두 값의 차이는 0.041이다.
+    expect(sentence('0.2408', '0.241')).toBe('낙찰 값보다 0.041%p 높아요');
+    expect(sentence('0.1887', '0.188')).toBe('낙찰 값보다 0.012%p 낮아요');
+  });
+
+  test('끝자리까지 같을 때만 같다고 말하고, 적힌 글만 같으면 어느 쪽인지 말한다', () => {
+    expect(sentence('0.2004', '0.200')).toBe('낙찰 값과 같아요');
+    expect(sentence('0.2001', '0.200')).toBe('낙찰 값보다 0.001%p 미만 낮아요');
+    expect(sentence('0.2006', '0.200')).toBe('낙찰 값보다 0.001%p 미만 높아요');
   });
 });

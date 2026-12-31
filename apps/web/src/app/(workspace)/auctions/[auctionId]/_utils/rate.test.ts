@@ -15,4 +15,10 @@ describe('기초금액 대비 % 글자', () => {
     expect(gapSize(gap)).toBe('0.013%p');
     expect(gap.at).toBe(0.0139);
   });
+
+  test('적힌 글은 같지만 다른 값이면 차이를 0으로 적지 않는다', () => {
+    expect(gapSize(gapOf(rateOf('89.0125'), rateOf('89.0121')))).toBe('0.001%p 미만');
+    expect(gapSize(gapOf(rateOf('89.0121'), rateOf('89.0125')))).toBe('0.001%p 미만');
+    expect(gapSize(gapOf(rateOf('89.0121'), rateOf('89.0121')))).toBe('0.000%p');
+  });
 });

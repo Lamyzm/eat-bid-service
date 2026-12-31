@@ -6,8 +6,9 @@
 import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
 import type { PlotLegendEntry } from '@/shared/ui/plot/plot-legend-layout';
 
-import { differenceOf } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
+
+import { ownMinusAward } from './past-plot';
 
 export type PastLegendId = 'award' | 'own' | 'diff' | 'median';
 
@@ -78,13 +79,13 @@ export function pastPicked(
   row: PastRow,
   businessId: string | null
 ): Partial<Record<PastLegendId, string>> {
+  const bid = businessId === null ? null : (row.own[businessId] ?? null);
   const award = row.shownGapPp;
-  const own = businessId === null ? null : (row.own[businessId]?.shownGapPp ?? null);
+  const own = bid?.shownGapPp ?? null;
+  const diff = ownMinusAward(row, bid);
   return {
     ...(award === null ? {} : { award: formatPercentPointDelta(award) }),
     ...(own === null ? {} : { own: formatPercentPointDelta(own) }),
-    ...(own === null || award === null
-      ? {}
-      : { diff: formatPercentPointDelta(differenceOf(own, award)) })
+    ...(diff === null ? {} : { diff: diff.text })
   };
 }

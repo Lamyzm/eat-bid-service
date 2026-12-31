@@ -83,6 +83,23 @@ describe('짚은 공고의 범례 값(pastPicked)', () => {
     });
   });
 
+  test('셋째 자리 아래가 있는 값은 화면에 적힌 두 값을 뺀 차이를 적는다', () => {
+    const base = row('b', '0.2007', '0.0509');
+    const own = base.own.biz;
+    if (own === undefined) throw new Error('고른 사업장의 값이 있어야 한다');
+    const picked = {
+      ...base,
+      shownGapPp: '0.200',
+      own: { biz: { ...own, shownGapPp: '0.051' } }
+    };
+    // 그림의 자리에 쓰는 값으로 적으면 +0.201%p, +0.051%p, −0.150%p가 된다.
+    expect(pastPicked(picked, 'biz')).toEqual({
+      award: '+0.200%p',
+      own: '+0.051%p',
+      diff: '−0.149%p'
+    });
+  });
+
   test('내 값이 없는 공고는 내 값 줄을 기본 값으로 둔다', () => {
     expect(pastPicked(row('a', '0.1'), 'biz')).toEqual({ award: '+0.100%p' });
   });

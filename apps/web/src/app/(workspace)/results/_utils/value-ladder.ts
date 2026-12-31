@@ -10,8 +10,8 @@ import type {
 
 import { mergedMethod, shownMethods } from '@/entities/value-method/utils/selected-source';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
+import { gapBetween } from '@/shared/lib/value-gap';
 
-import { gapBetween } from './gap';
 import { methodText } from './methods';
 
 export type LadderMark =

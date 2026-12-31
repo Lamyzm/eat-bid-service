@@ -4,7 +4,7 @@
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 
-import { TINY_GAP } from '../_utils/gap';
+import { TINY_GAP } from '@/shared/lib/value-gap';
 import { useRoom } from '../_hooks/use-room';
 import { placeLadder, type LadderLine, type LadderPlaces } from '../_utils/value-ladder';
 import { MethodShape } from './method-shape';
