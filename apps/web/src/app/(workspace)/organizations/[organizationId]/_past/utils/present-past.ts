@@ -7,12 +7,7 @@ import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { eatbidStateOf, ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
 import type { RowMarkKind } from '@/entities/row-mark/utils/present-row-mark';
 import { buildAuctionRoute } from '@/routing/auction';
-import {
-  formatCount,
-  formatPercentPointDelta,
-  formatValuePercent,
-  formatWon
-} from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent, formatWon } from '@/shared/lib/number-format';
 import { shownGap } from '@/shared/lib/value-gap';
 
 import {
@@ -35,6 +30,8 @@ import type {
   RateChoice,
   SchoolBusiness
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
+
+import { floorGapText } from './floor-gap';
 
 /** 하한율 글 `90%`·`87.745%`다. 하한율은 조건 이름이라 값 %의 소수 셋 대신 뜻 있는 자리까지만 쓴다. */
 export function floorRateText(value: string): string {
@@ -110,7 +107,7 @@ function pastRow(
     winningText: winning === null ? null : formatValuePercent(winning.rate.value),
     floorText: row.floor === null ? null : formatValuePercent(row.floor.rate.value),
     ...gaps,
-    gapText: gaps.shownGapPp === null ? null : formatPercentPointDelta(gaps.shownGapPp),
+    gapText: floorGapText(gaps),
     winnerName: winnerMine ?? row.winner?.name ?? null,
     winnerKey: row.winner?.supplierPartyId ?? null,
     winnerMine: winnerMine !== null,

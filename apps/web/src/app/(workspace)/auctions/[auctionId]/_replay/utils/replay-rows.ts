@@ -5,10 +5,9 @@
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
-import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { gapOf, rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, middleGap, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface ReplayCell {
@@ -98,13 +97,12 @@ function summaryOf(rows: readonly ReplayRow[], index: number) {
     return cell === null ? [] : [{ cell, win }];
   });
   const above = found.filter(({ cell }) => !cell.low);
-  const gap = medianOf(
-    above.flatMap(({ cell, win }) => (win === null ? [] : [gapOf(cell.rate, win.rate).text]))
-  );
   return {
     won: found.filter(({ cell }) => cell.won).length,
     above: above.length,
     below: found.length - above.length,
-    gap: gap === null ? null : rateOf(gap)
+    gap: middleGap(
+      above.flatMap(({ cell, win }) => (win === null ? [] : [gapOf(cell.rate, win.rate)]))
+    )
   };
 }

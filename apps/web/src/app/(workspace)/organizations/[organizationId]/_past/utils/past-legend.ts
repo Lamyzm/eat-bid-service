@@ -8,6 +8,7 @@ import type { PlotLegendEntry } from '@/shared/ui/plot/plot-legend-layout';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
+import { floorGapText } from './floor-gap';
 import { ownMinusAward } from './past-plot';
 
 export type PastLegendId = 'award' | 'own' | 'diff' | 'median';
@@ -80,12 +81,12 @@ export function pastPicked(
   businessId: string | null
 ): Partial<Record<PastLegendId, string>> {
   const bid = businessId === null ? null : (row.own[businessId] ?? null);
-  const award = row.shownGapPp;
-  const own = bid?.shownGapPp ?? null;
+  const award = floorGapText(row);
+  const own = bid === null ? null : floorGapText(bid);
   const diff = ownMinusAward(row, bid);
   return {
-    ...(award === null ? {} : { award: formatPercentPointDelta(award) }),
-    ...(own === null ? {} : { own: formatPercentPointDelta(own) }),
+    ...(award === null ? {} : { award }),
+    ...(own === null ? {} : { own }),
     ...(diff === null ? {} : { diff: diff.text })
   };
 }

@@ -10,7 +10,7 @@ import {
 import { withJosa } from '@/shared/lib/josa';
 import { shownGap, shownGapText, TINY_GAP, withoutSign } from '@/shared/lib/value-gap';
 
-import { differenceOf } from './decimal';
+import { differenceOf, medianOf } from './decimal';
 
 export interface Rate {
   readonly text: string;
@@ -27,6 +27,13 @@ export function gapOf(left: Rate, right: Rate): Rate {
     text: shownGap(left.text, right.text),
     at: Number(differenceOf(left.text, right.text))
   };
+}
+
+/** 차이 여럿의 가운데다. `gapOf`처럼 글은 적힌 차이에서, 자리는 끝자리까지 뺀 차이에서 구한다. 차이가 없으면 null이다. */
+export function middleGap(gaps: readonly Rate[]): Rate | null {
+  const text = medianOf(gaps.map((gap) => gap.text));
+  const at = medianOf(gaps.map((gap) => String(gap.at)));
+  return text === null || at === null ? null : { text, at: Number(at) };
 }
 
 /** 부호가 붙은 차이의 글이다(`+0.013%p`). 적힌 글은 같지만 다른 값이면 `0.001%p 미만`이다. */

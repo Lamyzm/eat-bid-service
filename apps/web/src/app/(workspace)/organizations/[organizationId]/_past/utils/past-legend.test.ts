@@ -100,6 +100,22 @@ describe('짚은 공고의 범례 값(pastPicked)', () => {
     });
   });
 
+  test('적힌 글만 하한선과 같은 값은 0으로 적지 않는다', () => {
+    const base = row('b', '0.0008', '0.0003');
+    const own = base.own.biz;
+    if (own === undefined) throw new Error('고른 사업장의 값이 있어야 한다');
+    const picked = {
+      ...base,
+      shownGapPp: '0.000',
+      own: { biz: { ...own, shownGapPp: '0.000' } }
+    };
+    expect(pastPicked(picked, 'biz')).toEqual({
+      award: '0.001%p 미만',
+      own: '0.001%p 미만',
+      diff: '0.001%p 미만'
+    });
+  });
+
   test('내 값이 없는 공고는 내 값 줄을 기본 값으로 둔다', () => {
     expect(pastPicked(row('a', '0.1'), 'biz')).toEqual({ award: '+0.100%p' });
   });
