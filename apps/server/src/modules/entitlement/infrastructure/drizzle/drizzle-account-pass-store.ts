@@ -284,10 +284,14 @@ export class DrizzleAccountPassStore implements AccountPassStore, AccountPassRea
 
   async holdsActivePass(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean> {
     // 반열림 `[시작, 끝)`이다. 판정 교체 뒤 값 경로가 요청마다 묻는 조회라 `(workspace_id, ends_at)` 색인 하나로 끝난다.
+    // 점검 계정은 이용권 줄이 없어도 여기서만 통과시킨다. 고객이 보는 화면을 끝까지 그려야 속도를 잴 수 있고, 이용권 줄을 만들면 값 계산 대상과
+    // 번호 묶음에 들어간다(ADR 0151).
     const [row] = rows<{ readonly found: number }>(await this.database.execute(sql`
       select 1 as found from app.account_pass
        where workspace_id = ${input.workspaceId}::bigint and canceled_at is null
          and starts_at <= ${at(input.at)} and ends_at > ${at(input.at)}
+      union all
+      select 1 as found from app.workspace where workspace_id = ${input.workspaceId}::bigint and kind = 'probe'
        limit 1
     `));
     return row !== undefined;

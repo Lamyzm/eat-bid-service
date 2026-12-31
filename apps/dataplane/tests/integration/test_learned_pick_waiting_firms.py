@@ -122,7 +122,7 @@ def test_정규_회차가_먼저_새_업체를_다뤘거나_기억이_모자란_
     assert _wait_round(services, store).reason == "no-waiting-firm"
 
 
-def test_월_학습을_기다린_5분_회차는_새_모형으로_모두_계산하고_학습에_이은_값_계산은_할_일이_없다(
+def test_월_학습을_기다린_5분_회차는_이미_만든_목록을_옮기고_새_업체만_새_모형으로_계산하며_학습에_이은_값_계산은_할_일이_없다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
     engine: FakeEngine,
@@ -131,7 +131,7 @@ def test_월_학습을_기다린_5분_회차는_새_모형으로_모두_계산�
     services = pipeline_services
     first_firm = _party(services)
     january, _ = _notice(services, base_amount=1_000_041, opened_at=JANUARY_OPENING)
-    _build(services, store)
+    december = _build(services, store)
     second_firm = _party(services)
     trained = _train(services, store, FakeTrainer(), "2027-01")
     engine.asked.clear()
@@ -139,11 +139,11 @@ def test_월_학습을_기다린_5분_회차는_새_모형으로_모두_계산�
     # 학습 단계가 mutex를 놓은 순간 먼저 기다리던 5분 회차가 잡는다. 학습에 이은 값 계산은 그 뒤다.
     waited = _wait_round(services, store, as_of=JANUARY)
 
-    assert (waited.model_build_id, waited.carried_count) == (trained.build_id, 0)
-    assert engine.take_asked({january}) == {
-        (first_firm, january),
-        (second_firm, january),
-    }
+    assert waited.model_build_id == trained.build_id != december.model_build_id
+    assert engine.take_asked({january}) == {(second_firm, january)}
+    before = _rows(services, december.build_id, {january})
+    after = _rows(services, waited.build_id, {january})
+    assert after[(first_firm, january)] == before[(first_firm, january)]
     following = _build(services, store, as_of=JANUARY)
     assert (following.reason, following.build_id) == ("already-active", waited.build_id)
 

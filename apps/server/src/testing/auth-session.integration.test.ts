@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { authAdapterOptions, authProviderTables, authSchemaOptions, authTableNames } from "@eatbid/db";
+import { systemClock } from "@eatbid/domain";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { AuthDatabaseBinding } from "../platform/auth/auth-database";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
-import { createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
+import type { DisposableDatabase } from "../../fixtures/disposable-database.fixture";
 
 type Owner = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
 
@@ -15,6 +22,28 @@ function cookieHeader(value: string): Headers {
 function withBrokenSignature(cookie: string): string {
   const last = cookie.at(-1);
   return `${cookie.slice(0, -1)}${last === "A" ? "B" : "A"}`;
+}
+
+/** 읽기 전용 표시를 더하기 전의 서버가 아는 세션 표와 설정이다. 배포는 DB를 먼저 옮기므로 앞 버전 서버가 새 표에 한동안 쓴다. */
+function bindingBeforeReadOnlyMark(client: DisposableDatabase["api"]): AuthDatabaseBinding {
+  const instant = (name: string) => timestamp(name, { withTimezone: true });
+  const session = pgSchema("app").table("auth_session", {
+    id: text("id").primaryKey(),
+    expiresAt: instant("expiresAt").notNull(),
+    token: text("token").notNull(),
+    createdAt: instant("createdAt").notNull(),
+    updatedAt: instant("updatedAt").notNull(),
+    ipAddress: text("ipAddress"),
+    userAgent: text("userAgent"),
+    userId: text("userId").notNull(),
+  });
+  return {
+    adapter: drizzleAdapter(drizzle({ client }), {
+      ...authAdapterOptions,
+      schema: { ...authProviderTables, [authTableNames.session]: session },
+    }),
+    schemaOptions: { ...authSchemaOptions, session: { modelName: authTableNames.session } } as unknown as AuthDatabaseBinding["schemaOptions"],
+  };
 }
 
 async function sessionRow(owner: Owner, token: string) {
@@ -42,7 +71,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       expect(storedAccount?.accountId).toBe(`google-${session.userId}`);
       expect(storedAccount?.providerId).toBe("google");
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
       expect(subject?.subject).toBe(session.userId);
       expect(subject?.email).toBe("live@example.com");
     });
@@ -113,7 +142,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       `);
       const before = await sessionRow(owner, session.token);
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
 
       expect(subject?.subject).toBe(session.userId);
       expect(await sessionRow(owner, session.token)).toEqual(before);
@@ -144,6 +173,32 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
     });
   }, 300_000);
 
+  test("새 열을 모르는 앞 버전 서버도 로그인·갱신·가입을 하고 그 행은 고객의 것이 된다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const { auth: previous } = createTestAuth(api, bindingBeforeReadOnlyMark(api));
+      const session = await signInThroughAdapter(previous, { email: "previous@example.com" });
+      await createBareAccount(api, session.userId);
+
+      const read = await previous.api.getSession({ headers: session.headers, method: "GET", query: { disableCookieCache: true } });
+      expect(read?.user.id).toBe(session.userId);
+      const refreshed = await previous.api.getSession({ headers: session.headers, method: "POST", asResponse: true });
+      expect(refreshed.status).toBe(200);
+
+      const [stored] = await owner.unsafe(`
+        select auth_session."readOnly" as read_only, workspace.kind
+        from app.auth_session
+        join app.identity_subject on identity_subject.subject = auth_session."userId"
+        join app.principal_default_workspace using (principal_id)
+        join app.workspace using (workspace_id)
+        where auth_session.token = '${sqlLiteral(session.token)}'
+      `);
+      expect(stored).toMatchObject({ read_only: false, kind: "customer" });
+      // 앞 버전이 만든 세션을 새 서버가 이어서 읽는다.
+      expect(await createBetterAuthSessionAuthenticator(createTestAuth(api).auth, systemClock).authenticate(session.headers))
+        .toMatchObject({ subject: session.userId, readOnly: false });
+    });
+  }, 300_000);
+
   test("만료 세션은 미로그인이고 조회가 세션 행을 지우지 않는다", async () => {
     await withAccountDatabase(async ({ api, owner }) => {
       const { auth } = createTestAuth(api);
@@ -152,7 +207,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
         expiresInSeconds: -60,
       });
 
-      const subject = await createBetterAuthSessionAuthenticator(auth).authenticate(session.headers);
+      const subject = await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(session.headers);
 
       expect(subject).toBeNull();
       // 읽기 한 번이 로그아웃을 확정하지 않는다. 만료 세션 정리는 브라우저가 부르는 POST 갱신이 맡는다.
@@ -167,7 +222,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
     await withAccountDatabase(async ({ api }) => {
       const { auth } = createTestAuth(api);
       const session = await signInThroughAdapter(auth, { email: "signout@example.com" });
-      const authenticator = createBetterAuthSessionAuthenticator(auth);
+      const authenticator = createBetterAuthSessionAuthenticator(auth, systemClock);
       // 이름을 테스트가 다시 적으면 provider 기본값으로 되돌아가도 검사가 통과한다. 실제로 읽는 이름을 쓴다.
       const cookieName = (await auth.$context).authCookies.sessionToken.name;
       const signed = session.headers.get("cookie")!;
@@ -201,7 +256,7 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
       try {
         // 세션 조회가 driver 오류를 만나게 한다. 그 오류의 params에는 세션 토큰이 그대로 들어 있다.
         await owner.unsafe(`alter table app.auth_session rename to auth_session_moved`);
-        await createBetterAuthSessionAuthenticator(auth)
+        await createBetterAuthSessionAuthenticator(auth, systemClock)
           .authenticate(session.headers)
           .catch(() => undefined);
       } finally {

@@ -40,6 +40,8 @@ import type { ValueCheckScoreReader } from "../modules/procurement/application/v
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { createAuthInstance, type AuthInstance } from "../platform/auth/auth-instance";
 import { createAuthTransportMount } from "../platform/auth/auth-transport";
+import { mountSpeedProbeTransport } from "../platform/auth/speed-probe-transport";
+import { findSpeedProbeSubject } from "../platform/database/speed-probe-subject";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import { OriginGuard } from "../platform/auth/origin.guard";
 import { mountPrivateResponseHeaders } from "../platform/auth/private-response.middleware";
@@ -183,7 +185,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
     // 인증을 켜지 않은 배포가 조용히 지나가지 않게 시작 로그에 남긴다. 공개 read는 그대로 동작한다.
     if (auth === null) logger.lifecycle("auth_disabled");
     const sessionAuthenticator: SessionAuthenticator | null = options.sessionAuthenticator
-      ?? (auth === null ? null : createBetterAuthSessionAuthenticator(auth));
+      ?? (auth === null ? null : createBetterAuthSessionAuthenticator(auth, clock));
 
     expressApplication.disable("x-powered-by");
     expressApplication.set("trust proxy", environment.proxyHops);
@@ -216,6 +218,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
 
     // 원문 바이트 서명 검증은 보안 헤더/CORS 뒤이면서 파서 앞이어야 하므로 이 슬롯을 고정한다.
     (options.mountPreParserRawTransport ?? createAuthTransportMount(auth, logger))(expressApplication);
+    mountSpeedProbeTransport(expressApplication, {
+      auth, token: environment.speedProbeToken, findSubject: () => findSpeedProbeSubject(connection.database), logger,
+    });
 
     expressApplication.use(express.json({ limit: environment.payloadLimit, strict: true }));
     expressApplication.use(express.urlencoded({

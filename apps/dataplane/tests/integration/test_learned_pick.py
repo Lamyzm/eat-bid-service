@@ -613,7 +613,7 @@ def test_지난_시장은_하한_90_공고와_투찰_배수를_core에서_연구
     assert attempt_id not in {target.attempt_id for target in inputs.targets}
 
 
-def test_대상_공고는_마감_전이고_그_달에_열리는_하한_90_공고만_읽는다(
+def test_대상_공고는_마감_전인_하한_90_공고이고_앞_달_모형으로도_같은_공고를_읽는다(
     pipeline_services: PipelineServices,
 ) -> None:
     attempt_id, revision_id, _ = _attempt(
@@ -626,17 +626,17 @@ def test_대상_공고는_마감_전이고_그_달에_열리는_하한_90_공고
         award_month_index=ROSTER_MONTH,
         window_months=1,
     )
-    other_month = read_value_inputs(
+    earlier_model = read_value_inputs(
         pipeline_services.connection,
         as_of=BEFORE_ROSTER_DEADLINE,
-        award_month_index=ROSTER_MONTH + 1,
+        award_month_index=ROSTER_MONTH - 1,
         window_months=1,
     )
 
     targets = {target.attempt_id: target for target in before.targets}
     assert targets[attempt_id].revision_id == revision_id
     assert targets[attempt_id].announced_kst is not None
-    assert attempt_id not in {target.attempt_id for target in other_month.targets}
+    assert earlier_model.targets == before.targets
 
 
 def test_개찰_시각이_빈_대상_공고는_건너뛰고_읽기를_멈추지_않는다(
@@ -661,7 +661,7 @@ def test_개찰_시각이_빈_대상_공고는_건너뛰고_읽기를_멈추지_
         window_months=1,
     )
 
-    # 개찰 달을 모르면 어느 달 모형에도 들지 않는다. 이 공고 하나 때문에 회차 전체가 멈추면 안 된다.
+    # 개찰 시각이 비어 있으면 계산하지 않는다. 이 공고 하나 때문에 회차 전체가 멈추면 안 된다.
     assert attempt_id not in {target.attempt_id for target in inputs.targets}
 
 
