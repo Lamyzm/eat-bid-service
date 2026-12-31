@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './e2e/support/session-fixture';
+import { BUN_WITH_TEST_CLOCK, nodeWithTestClock } from './e2e/support/test-clock';
 
 // 화면 결함 막기(#1166): 커서·상태·흔들림·누를 때 멈춤을 프로덕션 build에서 잰다. dev 모드는 React 개발 검사와 즉석 컴파일이
 // 메인 스레드를 잡아 long task와 흔들림이 배포와 다르게 나온다 — dev에서 잰 숫자는 증거가 아니다.
@@ -33,7 +34,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'bun e2e/support/auction-contract-fixture-server.ts',
+      command: `${BUN_WITH_TEST_CLOCK} e2e/support/auction-contract-fixture-server.ts`,
       url: `${FIXTURE_ORIGIN}/health`,
       env: {
         EATBID_FIXTURE_PORT: FIXTURE_PORT,
@@ -46,6 +47,7 @@ export default defineConfig({
       command: `pnpm exec next build && pnpm exec next start --hostname ${HOST} --port ${WEB_PORT}`,
       url: WEB_ORIGIN,
       env: {
+        ...nodeWithTestClock,
         API_URL: FIXTURE_ORIGIN,
         NEXT_PUBLIC_SENTRY_DISABLED: 'true',
         EATBID_FIRM_PAGES: 'on'

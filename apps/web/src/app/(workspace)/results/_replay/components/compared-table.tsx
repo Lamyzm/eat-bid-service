@@ -3,6 +3,7 @@
 
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
 
+import { cn } from '@/shared/lib/cn';
 import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -14,6 +15,7 @@ import {
 } from '@/app/(workspace)/results/_components/board-table';
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
+import { useOtherYears } from '@/app/(workspace)/results/_hooks/use-other-years';
 import { useRowKeys } from '@/app/(workspace)/results/_hooks/use-row-keys';
 import { firmNameOf } from '@/app/(workspace)/results/_utils/firm-name';
 import { openingDay, shortDay } from '@/app/(workspace)/results/_utils/kst-text';
@@ -31,12 +33,16 @@ export function ComparedTable({
 }) {
   const { thisMonth } = useBoardScope();
   const { method } = useMethod();
+  const otherYears = useOtherYears(rows);
   const onKeyDown = useRowKeys(onPick);
   return (
     <BoardTable>
       <TableHeader>
         <TableRow>
-          <TableHead scope='col' className='w-14 @max-md/table:hidden'>
+          <TableHead
+            scope='col'
+            className={cn('@max-md/table:hidden', otherYears ? 'w-20' : 'w-14')}
+          >
             개찰일
           </TableHead>
           <TableHead scope='col' className='text-left'>
