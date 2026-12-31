@@ -18,9 +18,12 @@ const HEADING_ID = 'assigned-areas-title';
 
 export function AreaBoard({
   workspaceId,
+  inUse,
   initial
 }: {
   readonly workspaceId: string;
+  /** 이용 중인 고객이다. 이용 중인데 맡은 지역이 없을 때만 정하기를 이 화면의 주 단추로 올린다. */
+  readonly inUse: boolean;
   readonly initial: OperatorAccountSeatsV1Response | null;
 }) {
   const read = useCustomerSeats(workspaceId, initial);
@@ -38,7 +41,10 @@ export function AreaBoard({
         {/* 사업장 칸의 `지역 정하기`는 넣을 지역을 고른다. 하는 일이 달라 이름을 다 적는다. */}
         <Link
           href={buildSeatRoute({ workspaceId })}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          className={buttonVariants({
+            variant: inUse && areas.length === 0 ? 'default' : 'outline',
+            size: 'sm'
+          })}
         >
           맡은 지역 정하기
         </Link>

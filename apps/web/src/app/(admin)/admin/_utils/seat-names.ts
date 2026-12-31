@@ -20,6 +20,12 @@ export function seatAreaParts(area: NamedArea): {
   return { sido: label.slice(0, slash).trim(), name: label.slice(slash + 1).trim() };
 }
 
+/** 시도 `전체` 코드가 말하는 시도 이름이다. 자리 표의 줄, 시도 단추, 찾는 칸에 미리 적는 글이 모두 이 이름을 쓴다. */
+export function seatSidoName(sido: NamedArea): string {
+  const parts = seatAreaParts(sido);
+  return parts.sido ?? parts.name;
+}
+
 /** 문장과 창 제목에서 부르는 이름이다: `경남 김해시`, `부산 전체`. */
 export function seatAreaText(area: NamedArea): string {
   const { sido, name } = seatAreaParts(area);

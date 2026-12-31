@@ -1,17 +1,16 @@
 /**
- * @module 책임: 자리 표를 그린다 — 스크롤해도 위에 붙는 품목 제목, 묶음마다의 줄, 맨 아래에 접어 둔 공고 없는 지역(#1600). 좁은 폭에서는 품목 하나를 골라
- * 그 칸만 보인다.
+ * @module 책임: 자리 표를 그린다 — 스크롤해도 위에 붙는 품목 제목, 묶음마다의 줄, 맨 아래에 접어 둔 공고 없는 지역(#1600). 좁은 폭에서는 고른 품목의
+ * 칸만 보인다.
  */
 'use client';
 
-import { memo, useState } from 'react';
+import { memo } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 import {
   SEAT_ITEMS,
@@ -24,15 +23,24 @@ import { SeatLine } from './seat-line';
 
 interface SeatTableProps {
   readonly board: SeatBoardView;
+  /** 좁은 폭에서 보이는 품목 하나다. */
+  readonly narrowItem: SeatCell['item'];
+  readonly quietOpen: boolean;
+  readonly onQuietOpen: (open: boolean) => void;
   readonly pickedId: string | null;
   readonly onOpen: (areaCodeValueId: string, item: SeatCell['item']) => void;
 }
 
 const HEAD = 'h-11 border-b border-line text-table font-semibold text-ink-3';
 
-export const SeatTable = memo(function SeatTable({ board, pickedId, onOpen }: SeatTableProps) {
-  const [narrowItem, setNarrowItem] = useState(SEAT_ITEMS[0]!);
-  const [quietOpen, setQuietOpen] = useState(false);
+export const SeatTable = memo(function SeatTable({
+  board,
+  narrowItem,
+  quietOpen,
+  onQuietOpen,
+  pickedId,
+  onOpen
+}: SeatTableProps) {
   const lines = (rows: readonly SeatRow[]) =>
     rows.map((row, index) => (
       <SeatLine
@@ -45,92 +53,65 @@ export const SeatTable = memo(function SeatTable({ board, pickedId, onOpen }: Se
       />
     ));
   return (
-    <>
-      <div className='-mx-4 -my-1 overflow-x-auto px-4 py-1 @4xl/seats:hidden'>
-        <ToggleGroup
-          aria-label='품목'
-          value={[narrowItem]}
-          onValueChange={([next]) => {
-            const item = SEAT_ITEMS.find((candidate) => candidate === next);
-            if (item !== undefined) setNarrowItem(item);
-          }}
-          className='gap-1'
-        >
-          {SEAT_ITEMS.map((item) => (
-            <ToggleGroupItem
-              key={item}
-              value={item}
-              className='pressable h-10 rounded-control bg-panel px-3 text-label font-semibold text-ink-2 hover:bg-press hover:text-ink-1 aria-pressed:bg-brand aria-pressed:text-on-brand'
+    // 표가 스스로 만드는 가로 스크롤 상자를 풀어야 품목 제목이 화면의 스크롤에 붙는다.
+    <div className='overflow-clip rounded-panel bg-panel [&>[data-slot=table-container]]:overflow-visible'>
+      <Table aria-label='자리' className='table-fixed border-separate border-spacing-0'>
+        <TableHeader className='sticky top-16 z-10 bg-panel'>
+          <TableRow className='hover:bg-transparent'>
+            <TableHead scope='col' className={cn(HEAD, 'hidden w-19 ps-4 @4xl/seats:table-cell')}>
+              시도
+            </TableHead>
+            <TableHead
+              scope='col'
+              className={cn(HEAD, 'w-2/5 ps-4 @4xl/seats:w-36 @4xl/seats:ps-2')}
             >
-              {item}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      {/* 표가 스스로 만드는 가로 스크롤 상자를 풀어야 품목 제목이 화면의 스크롤에 붙는다. */}
-      <div className='overflow-clip rounded-panel bg-panel [&>[data-slot=table-container]]:overflow-visible'>
-        <Table aria-label='자리' className='table-fixed border-separate border-spacing-0'>
-          <TableHeader className='sticky top-16 z-10 bg-panel'>
-            <TableRow className='hover:bg-transparent'>
-              <TableHead scope='col' className={cn(HEAD, 'hidden w-19 ps-4 @4xl/seats:table-cell')}>
-                시도
-              </TableHead>
+              지역, 최근 1년 공고
+            </TableHead>
+            {SEAT_ITEMS.map((item) => (
               <TableHead
+                key={item}
                 scope='col'
-                className={cn(HEAD, 'w-2/5 ps-4 @4xl/seats:w-36 @4xl/seats:ps-2')}
+                className={cn(HEAD, 'px-3', item !== narrowItem && 'hidden @4xl/seats:table-cell')}
               >
-                지역, 최근 1년 공고
+                {item}
               </TableHead>
-              {SEAT_ITEMS.map((item) => (
-                <TableHead
-                  key={item}
-                  scope='col'
-                  className={cn(
-                    HEAD,
-                    'px-3',
-                    item !== narrowItem && 'hidden @4xl/seats:table-cell'
-                  )}
-                >
-                  {item}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          {board.sections.map((section) => (
-            <TableBody key={section.key}>
-              {section.title === null ? null : (
-                <TableRow className='bg-surface hover:bg-surface'>
-                  <GroupHead>{section.title}</GroupHead>
-                </TableRow>
-              )}
-              {lines(section.rows)}
-            </TableBody>
-          ))}
-          {board.quiet.length === 0 ? null : (
-            <TableBody>
-              <TableRow className='hover:bg-transparent has-aria-expanded:bg-transparent'>
-                <GroupHead>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    aria-expanded={quietOpen}
-                    onClick={() => setQuietOpen(!quietOpen)}
-                    className='-ms-2 gap-1 px-2 text-label font-semibold text-ink-2 aria-expanded:bg-transparent'
-                  >
-                    최근 1년간 따로 나온 공고가 없는 지역 {formatCount(board.quiet.length, '곳')}
-                    <Icons.chevronDown
-                      aria-hidden
-                      className={cn('transition-transform', quietOpen && 'rotate-180')}
-                    />
-                  </Button>
-                </GroupHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        {board.sections.map((section) => (
+          <TableBody key={section.key}>
+            {section.title === null ? null : (
+              <TableRow className='bg-surface hover:bg-surface'>
+                <GroupHead>{section.title}</GroupHead>
               </TableRow>
-              {quietOpen ? lines(board.quiet) : null}
-            </TableBody>
-          )}
-        </Table>
-      </div>
-    </>
+            )}
+            {lines(section.rows)}
+          </TableBody>
+        ))}
+        {board.quiet.length === 0 ? null : (
+          <TableBody>
+            <TableRow className='hover:bg-transparent has-aria-expanded:bg-transparent'>
+              <GroupHead>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  aria-expanded={quietOpen}
+                  onClick={() => onQuietOpen(!quietOpen)}
+                  className='-ms-2 gap-1 px-2 text-label font-semibold text-ink-2 aria-expanded:bg-transparent'
+                >
+                  최근 1년간 지역제한 공고가 없는 곳 {formatCount(board.quiet.length, '곳')}
+                  <Icons.chevronDown
+                    aria-hidden
+                    className={cn('transition-transform', quietOpen && 'rotate-180')}
+                  />
+                </Button>
+              </GroupHead>
+            </TableRow>
+            {quietOpen ? lines(board.quiet) : null}
+          </TableBody>
+        )}
+      </Table>
+    </div>
   );
 });
 

@@ -9,7 +9,7 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { OperatorSeatAccount, OperatorSeatItem } from '@/api/operator';
+import type { OperatorCustomerName, OperatorSeatAccount, OperatorSeatItem } from '@/api/operator';
 import { seatCustomerNoun } from '@/app/(admin)/admin/_utils/seat-names';
 import type { PickedCustomer } from '@/app/(admin)/admin/seats/_utils/picked-customer';
 import { cn } from '@/shared/lib/cn';
@@ -112,18 +112,27 @@ function SeatPanel({
   // 빈 자리는 할 일이 넣기 하나라 찾는 칸부터 연다.
   const [finding, setFinding] = useState(picked === null && seat.accounts.length === 0);
   const [removing, setRemoving] = useState<OperatorSeatAccount | null>(null);
+  // 넣거나 빼면 목록만 바뀌고 초점은 찾는 칸이나 제목으로 간다. 화면을 듣는 사람에게는 무엇이 됐는지 따로 말한다.
+  const [said, setSaid] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const finder = useRef<HTMLInputElement>(null);
   // 칸을 열 때마다 새로 붙는다. 붙는 때가 창이 열린 때다.
   useEffect(() => guard.start(), [guard]);
   const seated = new Set(seat.accounts.map((account) => account.workspaceId));
 
-  const put = (workspaceId: string) =>
+  const put = ({
+    workspaceId,
+    name
+  }: {
+    readonly workspaceId: string;
+    readonly name: OperatorCustomerName;
+  }) =>
     add.mutate(
       { workspaceId, areaCodeValueId: seat.areaCodeValueId, item: seat.item },
       {
         onSuccess: () => {
           if (picked !== null) return onDone();
+          setSaid(`${seatCustomerNoun(name)}을 넣었어요`);
           // 누른 `넣기`는 `이미 넣음`으로 바뀌어 사라지고, 위 목록이 늘어 다른 고객의 `넣기`가 그 자리로 온다. 다음 고객을 바로 찾도록 초점을 찾는
           // 칸으로 보낸다.
           guard.start();
@@ -144,6 +153,9 @@ function SeatPanel({
         <AppDialogTitle ref={title} tabIndex={-1} className='outline-none'>
           {seat.title}
         </AppDialogTitle>
+        <p role='status' className='sr-only'>
+          {said}
+        </p>
       </AppDialogHeader>
       {/* 실패 한 줄(32px)이 바닥에 나올 때 본문이 그만큼 줄어 창의 크기와 자리가 그대로다. */}
       <AppDialogBody
@@ -172,7 +184,7 @@ function SeatPanel({
       <AppDialogFooter message={add.isError ? <FailedLine /> : null}>
         <AppDialogClose />
         {picked !== null && !seated.has(picked.workspaceId) ? (
-          <LoadingButton loading={add.isPending} onClick={() => put(picked.workspaceId)}>
+          <LoadingButton loading={add.isPending} onClick={() => put(picked)}>
             {seatCustomerNoun(picked.name)} 넣기
           </LoadingButton>
         ) : null}
@@ -183,6 +195,7 @@ function SeatPanel({
         account={removing}
         remove={remove}
         failure={<FailedLine />}
+        onRemoved={(account) => setSaid(`${seatCustomerNoun(account.name)}을 뺐어요`)}
         onClose={() => {
           setRemoving(null);
           guard.start();

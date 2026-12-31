@@ -79,7 +79,7 @@ describe('자리 표에 보일 지역', () => {
   test('고객을 고르고 들어오면 그 고객이 투찰한 지역이 비어 있어도 맨 위에 나온다', () => {
     const view = arrangeSeats(seatRows(seatsResponse(), picked), FIRST);
     expect(names(view)).toEqual([
-      ['최근 1년에 투찰한 지역', '경남 창원시', '경남 의령군'],
+      ['최근 1년간 투찰한 지역', '경남 창원시', '경남 의령군'],
       ['고객이 있는 다른 지역', '경남 김해시']
     ]);
   });

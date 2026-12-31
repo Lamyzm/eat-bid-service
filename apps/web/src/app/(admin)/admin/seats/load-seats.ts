@@ -7,7 +7,7 @@ import {
   getOperatorSeatCustomerFromServer,
   listOperatorSeatsFromServer
 } from '@/api/operator/server';
-import { seatAreaText } from '@/app/(admin)/admin/_utils/seat-names';
+import { seatAreaParts, seatSidoName } from '@/app/(admin)/admin/_utils/seat-names';
 
 import { pastBidAreas } from './_utils/past-bid-areas';
 import type { PickedCustomer } from './_utils/picked-customer';
@@ -53,8 +53,9 @@ export async function loadSeats({
 
 /** 자리로 고를 수 없는 지역이면 빈 글이다. 없는 이름을 적어 두면 표가 비어 보인다. */
 function areaQuery(seats: SeatsResponse, areaCodeValueId: string | null): string {
-  const area = seats.areaGroups
-    .flatMap((group) => group.areas)
-    .find((candidate) => candidate.codeValueId === areaCodeValueId);
-  return area === undefined ? '' : seatAreaText(area);
+  for (const { sido, areas } of seats.areaGroups) {
+    const area = areas.find((candidate) => candidate.codeValueId === areaCodeValueId);
+    if (area !== undefined) return `${seatSidoName(sido)} ${seatAreaParts(area).name}`;
+  }
+  return '';
 }

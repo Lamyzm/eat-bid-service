@@ -3,6 +3,7 @@
 
 import { useState, type RefObject } from 'react';
 
+import type { OperatorCustomerSummary } from '@/api/operator';
 import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
 import { seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
 import { formatCount } from '@/shared/lib/number-format';
@@ -21,7 +22,7 @@ interface CustomerFinderProps {
   /** 이미 이 자리에 든 고객 번호다. */
   readonly seated: ReadonlySet<string>;
   readonly sendingId: string | null;
-  readonly onAdd: (workspaceId: string) => void;
+  readonly onAdd: (customer: Pick<OperatorCustomerSummary, 'workspaceId' | 'name'>) => void;
 }
 
 export function CustomerFinder({ inputRef, seated, sendingId, onAdd }: CustomerFinderProps) {
@@ -106,7 +107,7 @@ function FoundCustomers({
                       aria-label={`${name}, ${customerNo(customer.workspaceId)} 넣기`}
                       loading={sendingId === customer.workspaceId}
                       disabled={sendingId !== null}
-                      onClick={() => onAdd(customer.workspaceId)}
+                      onClick={() => onAdd(customer)}
                     >
                       넣기
                     </LoadingButton>
@@ -118,7 +119,7 @@ function FoundCustomers({
           {search.total > search.customers.length ? (
             <p className='py-2 text-label text-ink-3 tabular-nums'>
               고객 {formatCount(search.total, '명')} 가운데 {search.customers.length}명만 보여요.
-              이름을 더 자세히 적어 주세요.
+              상호나 사업자번호로 찾아 주세요.
             </p>
           ) : null}
         </>

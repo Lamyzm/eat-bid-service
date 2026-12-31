@@ -51,7 +51,11 @@ export function CustomerScreen({ customer, board, contact, slots, seats }: Custo
         payerName={payerName}
         headingId={CUSTOMER_HEADING_ID}
       />
-      <AreaBoard workspaceId={workspaceId} initial={seats} />
+      <AreaBoard
+        workspaceId={workspaceId}
+        inUse={customer.pass.state === 'active' || customer.pass.state === 'ending'}
+        initial={seats}
+      />
       <BusinessBoard
         workspaceId={workspaceId}
         businesses={customer.businesses}

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 자리 화면을 조립한다 — 고르고 들어온 고객의 띠, 도구 줄, 자리 표, 칸을 누르면 열리는 창(#1600). 찾는 글, 시도, 빈 지역 보기와 연 칸은
- * 이 화면이 갖는다.
+ * @module 책임: 자리 화면을 조립한다 — 고르고 들어온 고객의 띠, 도구 줄, 자리 표, 칸을 누르면 열리는 창(#1600). 찾는 글, 시도, 빈 지역 보기,
+ * 좁은 폭에서 고른 품목과 연 칸은 이 화면이 갖는다.
  */
 'use client';
 
@@ -12,11 +12,13 @@ import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 import { BoardTools } from '../_board/components/board-tools';
+import { ItemPicker } from '../_board/components/item-picker';
 import { PickedBand } from '../_board/components/picked-band';
 import { SeatTable } from '../_board/components/seat-table';
 import { SeatsEmpty } from '../_board/components/seats-empty';
 import { useSeatBoard } from '../_board/hooks/use-seat-board';
 import {
+  SEAT_ITEMS,
   arrangeSeats,
   seatRows,
   seatTitle,
@@ -74,6 +76,9 @@ function SeatBoard({
   readonly failed: boolean;
 }) {
   const [view, setView] = useState<SeatView>({ q: initialQuery, sidoId: null, showEmpty: false });
+  // 표에 보일 줄이 없으면 표가 사라진다. 표가 다시 나올 때 고른 품목과 펼친 지역이 그대로이도록 여기서 갖는다.
+  const [narrowItem, setNarrowItem] = useState(SEAT_ITEMS[0]!);
+  const [quietOpen, setQuietOpen] = useState(false);
   // 창이 닫히는 동안에도 내용이 남아 있도록 연 칸과 열림을 따로 둔다. 창은 여는 때마다 처음 상태로 시작한다.
   const [place, setPlace] = useState<(Place & { readonly turn: number }) | null>(null);
   const [open, setOpen] = useState(false);
@@ -105,6 +110,7 @@ function SeatBoard({
       ) : null}
       {/* 격자가 아니라 세로 줄이다. 격자 칸 안에서는 표의 품목 제목이 자기 칸을 벗어나 위에 붙지 못한다. */}
       <div className='@container/seats flex min-w-0 flex-col gap-3'>
+        <ItemPicker value={narrowItem} onChange={setNarrowItem} />
         {board.sections.length === 0 && board.quiet.length === 0 ? (
           <SeatsEmpty
             searching={board.searching}
@@ -113,7 +119,14 @@ function SeatBoard({
             onShowEmpty={() => change({ showEmpty: true })}
           />
         ) : (
-          <SeatTable board={board} pickedId={customer?.workspaceId ?? null} onOpen={openSeat} />
+          <SeatTable
+            board={board}
+            narrowItem={narrowItem}
+            quietOpen={quietOpen}
+            onQuietOpen={setQuietOpen}
+            pickedId={customer?.workspaceId ?? null}
+            onOpen={openSeat}
+          />
         )}
       </div>
       <SeatDialog

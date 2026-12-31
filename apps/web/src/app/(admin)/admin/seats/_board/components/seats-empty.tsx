@@ -21,7 +21,7 @@ export function SeatsEmpty({
       <p className='text-body font-bold text-ink-1'>
         {searching
           ? NO_MATCH
-          : `${sidoName === null ? '아직' : `${sidoName}에는`} 고객이 있는 지역이 없어요`}
+          : `${sidoName === null ? '' : `${sidoName}에는 `}아직 고객을 넣은 지역이 없어요`}
       </p>
       {searching || showEmpty ? null : (
         <Button variant='outline' size='sm' onClick={onShowEmpty}>

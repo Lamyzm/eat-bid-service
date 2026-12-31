@@ -6,7 +6,7 @@ import type {
   OperatorSeatsRead
 } from '@/api/operator';
 
-import { BUSAN, CHANGWON, GIMHAE, areaOf, seatsResponse } from './__fixtures__/seats';
+import { BUSAN, CHANGWON, GIMHAE, GYEONGNAM, areaOf, seatsResponse } from './__fixtures__/seats';
 
 let board: OperatorSeatsRead;
 let customer: OperatorSeatCustomerRead;
@@ -98,6 +98,16 @@ describe('자리 화면의 첫 자료', () => {
     const at = (areaCodeValueId: string) => loaded({ workspaceId: '12', areaCodeValueId });
     expect((await at(GIMHAE.codeValueId)).initialQuery).toBe('경남 김해시');
     expect((await at('1')).initialQuery).toBe('');
+  });
+
+  test('지역 이름표의 시도가 묶음과 달라도 표의 줄과 같은 이름을 찾는 칸에 적는다', async () => {
+    const renamed = { ...GIMHAE, label: '경상남도/김해시' };
+    board = {
+      kind: 'seats',
+      response: seatsResponse({ areaGroups: [{ sido: GYEONGNAM, areas: [renamed] }] })
+    };
+    const load = await loaded({ workspaceId: null, areaCodeValueId: GIMHAE.codeValueId });
+    expect(load.initialQuery).toBe('경남 김해시');
   });
 
   test('없는 고객이면 없는 화면이고, 볼 권한이 없으면 표 대신 그 말을 하도록 넘긴다', async () => {

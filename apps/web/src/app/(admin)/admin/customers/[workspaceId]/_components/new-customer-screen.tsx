@@ -44,7 +44,7 @@ export function NewCustomerScreen({ customer, board, contact, slots, seats }: Cu
       <div className='grid gap-x-7 gap-y-6 lg:grid-cols-[minmax(0,1fr)_23.25rem] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_27.5rem]'>
         <div className='grid min-w-0 content-start gap-6'>
           <BusinessTable workspaceId={workspaceId} businesses={businesses} asOf={asOf} />
-          <AreaBoard workspaceId={workspaceId} initial={seats} />
+          <AreaBoard workspaceId={workspaceId} inUse={false} initial={seats} />
         </div>
         {/* 사업장이 많으면 표를 훑어 내리며 켤지 정한다. 넓은 폭에서는 폼이 따라 내려온다. */}
         <div className='grid gap-3 self-start rounded-summary bg-panel p-5.5 pb-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1'>

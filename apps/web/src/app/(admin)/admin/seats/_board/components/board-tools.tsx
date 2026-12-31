@@ -52,7 +52,10 @@ export function BoardTools({ sidos, view, onView, occupiedCount }: BoardToolsPro
             checked={view.showEmpty}
             onCheckedChange={(showEmpty) => onView({ showEmpty })}
           />
-          <Label htmlFor={emptyId} className='cursor-pointer text-control font-semibold'>
+          <Label
+            htmlFor={emptyId}
+            className='flex h-11 cursor-pointer items-center text-control font-semibold'
+          >
             빈 지역도 보기
           </Label>
         </div>

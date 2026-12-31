@@ -25,6 +25,8 @@ interface RemoveConfirmProps {
   readonly account: OperatorSeatAccount | null;
   readonly remove: SeatCommands['remove'];
   readonly failure: ReactNode;
+  /** 뺐다. 뒤이어 `onClose`도 부른다. */
+  readonly onRemoved: (account: OperatorSeatAccount) => void;
   readonly onClose: () => void;
 }
 
@@ -33,6 +35,7 @@ export function RemoveConfirm({
   account,
   remove,
   failure,
+  onRemoved,
   onClose
 }: RemoveConfirmProps) {
   // 닫히는 동안에도 이름이 남아 있어야 글이 먼저 비지 않는다.
@@ -62,7 +65,13 @@ export function RemoveConfirm({
           className='bg-danger text-on-brand hover:bg-danger/90'
           loading={remove.isPending}
           onClick={() => {
-            if (account !== null) remove.mutate(account, { onSuccess: onClose });
+            if (account === null) return;
+            remove.mutate(account, {
+              onSuccess: () => {
+                onRemoved(account);
+                onClose();
+              }
+            });
           }}
         >
           빼기

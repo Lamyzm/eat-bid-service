@@ -28,6 +28,18 @@ const CELLS: readonly {
   { state: 'unobserved', count: 'unobserved', text: '투찰 기록 못 찾음', watch: true }
 ];
 
+/**
+ * 띠가 처음 붙을 때 고른 칸을 가운데로 넘긴다. 좁은 폭에서 `지역 없음`처럼 뒤쪽 상태의 주소로 들어오면 고른 칸이 띠 밖에 있어 무엇으로 걸렀는지
+ * 보이지 않는다. 누른 칸은 이미 보이므로 다시 맞추지 않는다.
+ */
+function centerPicked(strip: HTMLDivElement | null) {
+  const picked = strip?.querySelector('[aria-pressed=true]');
+  if (!strip || !picked) return;
+  const cell = picked.getBoundingClientRect();
+  const box = strip.getBoundingClientRect();
+  strip.scrollLeft += cell.left - box.left - (box.width - cell.width) / 2;
+}
+
 export function StateStrip({
   counts,
   state,
@@ -39,7 +51,7 @@ export function StateStrip({
 }) {
   return (
     // 좁은 폭에서는 띠 안에서만 옆으로 넘긴다. 칸을 줄바꿈하면 고른 칸의 자리가 폭마다 달라진다.
-    <div className='overflow-x-auto rounded-summary bg-brand-weak'>
+    <div ref={centerPicked} className='overflow-x-auto rounded-summary bg-brand-weak'>
       <ToggleGroup
         aria-label='고객 상태'
         value={[state]}

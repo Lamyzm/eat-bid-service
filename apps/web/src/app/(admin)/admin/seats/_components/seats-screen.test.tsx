@@ -129,6 +129,7 @@ describe('자리 화면', () => {
     await user.dblClick(await within(seat).findByRole('button', { name: '김가람, 고객 13 넣기' }));
 
     await within(seat).findByRole('button', { name: '김가람, 고객 13 빼기' });
+    expect(within(seat).getByText('김가람 고객을 넣었어요').getAttribute('role')).toBe('status');
     expect(added).toEqual([
       { workspaceId: '13', areaCodeValueId: GIMHAE.codeValueId, item: '육류' }
     ]);
@@ -162,6 +163,18 @@ describe('자리 화면', () => {
     await user.type(screen.getByRole('searchbox', { name: '지역 이름 찾기' }), '김해');
     await waitFor(() => expect(screen.getByRole('rowheader', { name: /김해시/u })).toBeTruthy());
     expect(screen.getByRole('button', { name: '전체' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('좁은 폭에서 고른 품목은 표가 비었다가 다시 나와도 그대로다', async () => {
+    const { user, screen } = open();
+    const item = () => screen.getByRole('button', { name: '수산물' });
+    await user.click(item());
+    const search = screen.getByRole('searchbox', { name: '지역 이름 찾기' });
+    await user.type(search, '없는 곳');
+    await waitFor(() => expect(screen.queryByRole('rowheader')).toBeNull());
+    await user.type(search, '{Backspace>4/}');
+    await waitFor(() => expect(screen.getAllByRole('rowheader').length).toBeGreaterThan(0));
+    expect(item().getAttribute('aria-pressed')).toBe('true');
   });
 
   test('빈 자리는 찾는 칸부터 열리고 이미 든 고객은 다시 넣을 수 없다', async () => {
@@ -236,7 +249,7 @@ describe('자리 화면', () => {
     const { user, screen } = open();
     await user.click(screen.getByRole('switch', { name: '빈 지역도 보기' }));
     const quiet = await screen.findByRole('button', {
-      name: '최근 1년간 따로 나온 공고가 없는 지역 1곳'
+      name: '최근 1년간 지역제한 공고가 없는 곳 1곳'
     });
     expect(screen.queryByText('의령군')).toBeNull();
     await user.click(quiet);

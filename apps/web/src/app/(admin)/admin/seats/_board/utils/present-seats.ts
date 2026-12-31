@@ -10,7 +10,11 @@ import type {
   OperatorSeatItem,
   OperatorSeatsV1Response
 } from '@/api/operator';
-import { seatAreaParts, seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
+import {
+  seatAreaParts,
+  seatCustomerName,
+  seatSidoName
+} from '@/app/(admin)/admin/_utils/seat-names';
 import type { PickedCustomer } from '@/app/(admin)/admin/seats/_utils/picked-customer';
 
 export const SEAT_ITEMS: readonly OperatorSeatItem[] = AUCTION_ITEM_ATOMS;
@@ -41,10 +45,7 @@ export interface SidoOption {
 }
 
 export function sidoOptions(groups: OperatorSeatsV1Response['areaGroups']): readonly SidoOption[] {
-  return groups.map(({ sido }) => {
-    const parts = seatAreaParts(sido);
-    return { id: sido.codeValueId, name: parts.sido ?? parts.name };
-  });
+  return groups.map(({ sido }) => ({ id: sido.codeValueId, name: seatSidoName(sido) }));
 }
 
 export function seatRows(
@@ -147,7 +148,7 @@ export function arrangeSeats(rows: readonly SeatRow[], view: SeatView): SeatBoar
   const shown = others.filter((row) => row.occupied || (view.showEmpty && !isQuiet(row)));
   const sections: SeatSection[] = [];
   if (pastBids.length > 0) {
-    sections.push({ key: 'past-bids', title: '최근 1년에 투찰한 지역', rows: pastBids });
+    sections.push({ key: 'past-bids', title: '최근 1년간 투찰한 지역', rows: pastBids });
   }
   if (shown.length > 0) {
     const title = view.showEmpty ? '다른 지역' : '고객이 있는 다른 지역';
