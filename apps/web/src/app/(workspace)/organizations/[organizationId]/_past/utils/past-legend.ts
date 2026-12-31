@@ -3,7 +3,7 @@
  * 끝 — 을 낸다.
  * 줄 이름은 계열 이름(`낙찰 값`·`내 값`)으로 짧게 두고 사업장 이름은 팁이 말한다(screen-system §9.6).
  */
-import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
+import { formatCount } from '@/shared/lib/number-format';
 import type { PlotLegendEntry } from '@/shared/ui/plot/plot-legend-layout';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
@@ -47,7 +47,7 @@ export function pastLegendEntries(input: {
   readonly view: 'dots' | 'gap';
   readonly awarded: readonly PastRow[];
   readonly businessId: string | null;
-  readonly medianPp: string | null;
+  readonly medianText: string | null;
 }): readonly PastLegendEntry[] {
   const entered = enteredRows(input.awarded, input.businessId);
   const gapView = input.view === 'gap';
@@ -62,12 +62,12 @@ export function pastLegendEntries(input: {
   if (entered.length > 0)
     rows.push({ id: 'own', swatch: 'mine', name: '내 값', value: formatCount(entered.length) });
   if (gapView) rows.push({ id: 'diff', swatch: 'stem', name: '차이', value: NO_PICK });
-  else if (input.medianPp !== null)
+  else if (input.medianText !== null)
     rows.push({
       id: 'median',
       swatch: 'dash',
       name: '낙찰 값 가운데',
-      value: formatPercentPointDelta(input.medianPp)
+      value: input.medianText
     });
   return rows;
 }

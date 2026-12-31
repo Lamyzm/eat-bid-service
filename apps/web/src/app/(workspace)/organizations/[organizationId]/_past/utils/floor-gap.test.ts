@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { floorGapText } from './floor-gap';
+import { floorGapText, splitGapText } from './floor-gap';
 
 describe('하한선과의 차이 글', () => {
   test('화면에 적힌 두 값을 뺀 차이를 적는다', () => {
@@ -16,5 +16,10 @@ describe('하한선과의 차이 글', () => {
 
   test('값이나 하한선을 모르면 적지 않는다', () => {
     expect(floorGapText({ gapPp: null, shownGapPp: null })).toBeNull();
+  });
+
+  test('큰 숫자 칸에는 숫자와 단위를 나눠 놓는다', () => {
+    expect(splitGapText('+0.200%p')).toEqual({ number: '+0.200', unit: '%p' });
+    expect(splitGapText('0.001%p 미만')).toEqual({ number: '0.001', unit: '%p 미만' });
   });
 });

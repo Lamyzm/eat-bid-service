@@ -50,7 +50,7 @@ describe('학교 지난 공고 범례(pastLegendEntries)', () => {
       view: 'dots',
       awarded,
       businessId: 'biz',
-      medianPp: '0.2'
+      medianText: '+0.200%p'
     });
     expect(rows.map((entry) => [entry.name, entry.value])).toEqual([
       ['낙찰 값', '3건'],
@@ -60,7 +60,12 @@ describe('학교 지난 공고 범례(pastLegendEntries)', () => {
   });
 
   test('차이 보기는 넣은 공고만 세어 첫 줄 이름에 분모를 드러내고, 차이는 가운데를 짓지 않고 짚기 전에는 비워 둔다', () => {
-    const rows = pastLegendEntries({ view: 'gap', awarded, businessId: 'biz', medianPp: '0.2' });
+    const rows = pastLegendEntries({
+      view: 'gap',
+      awarded,
+      businessId: 'biz',
+      medianText: '+0.200%p'
+    });
     expect(rows.map((entry) => [entry.id, entry.name, entry.value])).toEqual([
       ['award', '넣은 공고의 낙찰 값', '2건'],
       ['own', '내 값', '2건'],
@@ -69,7 +74,7 @@ describe('학교 지난 공고 범례(pastLegendEntries)', () => {
   });
 
   test('고른 사업장이 넣은 공고가 없으면 내 값 줄을 두지 않는다', () => {
-    const rows = pastLegendEntries({ view: 'dots', awarded, businessId: null, medianPp: null });
+    const rows = pastLegendEntries({ view: 'dots', awarded, businessId: null, medianText: null });
     expect(rows.map((entry) => entry.id)).toEqual(['award']);
   });
 });

@@ -10,6 +10,8 @@ import type {
   PastView
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
+import { floorGapText } from './floor-gap';
+
 export interface PastConditions {
   readonly period: AwardPointPeriod;
   /** 고른 하한율이다. 하한율을 아는 공고가 하나도 없으면 null이라 하한율로 거르지 않는다. */
@@ -45,9 +47,17 @@ export function medianGap(rows: readonly PastRow[]): string | null {
   return medianOf(rows.flatMap(({ gapPp }) => (gapPp === null ? [] : [gapPp])));
 }
 
-/** 글로 적는 낙찰 값 가운데다. 공고마다 적힌 차이의 가운데라, 공고가 홀수면 그 공고에 적힌 차이와 같다. */
-export function shownMedianGap(rows: readonly PastRow[]): string | null {
-  return medianOf(rows.flatMap(({ shownGapPp }) => (shownGapPp === null ? [] : [shownGapPp])));
+/**
+ * 글로 적는 낙찰 값 가운데다. 공고마다 적힌 차이의 가운데라, 공고가 홀수면 그 공고에 적힌 차이와 같다. 끝자리까지 잰 가운데가 0이 아니면 `0.000%p`로
+ * 적지 않는다.
+ */
+export function medianGapText(rows: readonly PastRow[]): string | null {
+  return floorGapText({
+    gapPp: medianGap(rows),
+    shownGapPp: medianOf(
+      rows.flatMap(({ shownGapPp }) => (shownGapPp === null ? [] : [shownGapPp]))
+    )
+  });
 }
 
 /** 조건 단추 글 `1년 · 하한율 90%`다. */
