@@ -21,6 +21,7 @@ import {
   toggleOf
 } from './support/result-board/page';
 import { inSpan, recountSpan } from './support/result-board/recount';
+import { fetchRoute } from './support/fetch-route';
 
 /** 시험 브라우저는 스크롤 막대를 숨긴다. PC의 크롬처럼 보이게 해야 막대가 생기며 아래가 밀리는 것을 잡는다. */
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -113,7 +114,7 @@ for (const viewport of WINDOWS)
         await openResults(page);
         const { promise: held, resolve: release } = Promise.withResolvers<void>();
         await page.route('**/api/v1/me/value-method-wins*', async (route) => {
-          const response = await route.fetch();
+          const response = await fetchRoute(route);
           const body = await response.text();
           await held;
           await route

@@ -35,6 +35,7 @@ import { HOME_TODAY } from './support/home/source';
 import type { PickedRegion } from './support/national/regions';
 import { USUAL_THROUGH } from './support/national/scene';
 import { NOTICE_SOURCE, RESULT_SOURCE, type NoticeSource } from './support/national/source';
+import { fetchRoute } from './support/fetch-route';
 
 const OPEN = '?open=national';
 
@@ -71,7 +72,7 @@ const pastDay = (page: Page) => sheet(page).getByRole('heading', { name: '12월 
 async function serveTodayOnceTurned(page: Page): Promise<() => void> {
   let isTurned = false;
   await page.route('**/api/v1/intake/status*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const status = await response.json();
     if (isTurned) {
       status.visible.openAuctionBuildId = '7002';
@@ -80,7 +81,7 @@ async function serveTodayOnceTurned(page: Page): Promise<() => void> {
     await route.fulfill({ response, json: status });
   });
   await page.route('**/api/v1/intake/feed*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const feed = await response.json();
     if (isTurned) {
       const first = feed.groups.find(
@@ -216,7 +217,7 @@ test.describe('목록', () => {
         asked.push(before);
         return route.continue();
       }
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const feed = await response.json();
       const instants = feed.groups.map(
         ({ arrivedAt }: { readonly arrivedAt: string }) => arrivedAt
@@ -382,13 +383,13 @@ test.describe('새 소식이 들어올 때', () => {
     const ids = latestNotices.map(({ auctionAttemptId }) => auctionAttemptId);
     let [build, gone] = [null as string | null, new Set<string>()];
     await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const status = await response.json();
       if (build !== null) status.visible.openAuctionBuildId = build;
       await route.fulfill({ response, json: status });
     });
     await page.route('**/api/v1/intake/feed*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const feed = await response.json();
       if (build !== null) feed.meta.lineage.notices.buildId = build;
       for (const group of feed.groups) {
@@ -487,7 +488,7 @@ test.describe('새 소식이 들어올 때', () => {
   }) => {
     let noticeBuild: string | null = null;
     await page.route('**/api/v1/intake/status*', async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoute(route);
       const status = await response.json();
       if (noticeBuild !== null) status.visible.openAuctionBuildId = noticeBuild;
       await route.fulfill({ response, json: status });
@@ -525,7 +526,7 @@ test.describe('새 소식이 들어올 때', () => {
       let isKnown = false;
       await page.route('**/api/v1/intake/status*', async (route) => {
         const isRenewed = isKnown;
-        const response = await route.fetch();
+        const response = await fetchRoute(route);
         const status = await response.json();
         if (isRenewed) {
           status.asOf = '2026-12-23T02:24:40Z';
@@ -536,7 +537,7 @@ test.describe('새 소식이 들어올 때', () => {
       });
       await page.route('**/api/v1/intake/regions*', async (route) => {
         const isRenewed = isKnown;
-        const response = await route.fetch();
+        const response = await fetchRoute(route);
         const regions: IntakeRegionsV1Response = await response.json();
         const json = {
           ...regions,
@@ -554,7 +555,7 @@ test.describe('새 소식이 들어올 때', () => {
         await route.fulfill({ response, json: isRenewed ? json : regions });
       });
       await page.route(isFeedOf(picked), async (route) => {
-        const response = await route.fetch();
+        const response = await fetchRoute(route);
         const feed = await response.json();
         feed.meta.asOf = '2026-12-23T02:24:30Z';
         feed.meta.lineage.results.buildId = renewed.build;

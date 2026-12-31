@@ -20,6 +20,7 @@ import {
   WORK_TILES,
   workReady
 } from './support/work/work-page';
+import { fetchRoute } from './support/fetch-route';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -43,7 +44,7 @@ async function blankLeadingValues(
 ): Promise<{ readonly firstValued: Promise<string> }> {
   const firstValued = Promise.withResolvers<string>();
   await page.route('**/api/v1/me/notice-values*', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const body = (await response.json()) as { rows: ValueRow[] };
     for (const row of body.rows.slice(0, count)) {
       row.national = { state };

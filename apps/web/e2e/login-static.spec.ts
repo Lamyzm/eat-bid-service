@@ -2,6 +2,7 @@
  * @module 책임: 배포판의 로그인 화면이 첫 HTML만으로 로그인 칸과 첫 그림을 제자리에 세우고, 따로 받는 그림 코드가 끝내 오지 않아도 단추가 답하는지 검사한다(#1428). dev는 요청마다 화면을 다시 만들고 그림 코드를 받는 길을 첫 묶음에 넣어 두 가지 모두 배포판과 다르다.
  */
 import { expect, test } from '@playwright/test';
+import { fetchRoute } from './support/fetch-route';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -23,7 +24,7 @@ test('그림 코드를 끝내 받지 못해도 단추가 답하고, 막대는 �
   // 배포판의 파일 이름은 뜻이 없어 내용으로 찾는다. 캔버스를 지우는 코드는 그림과 오류 수집 도구에만 있다.
   let refused = 0;
   await page.route('**/_next/static/chunks/*.js', async (route) => {
-    const response = await route.fetch();
+    const response = await fetchRoute(route);
     const code = await response.text();
     if (!code.includes('clearRect') || code.includes('sentry')) return route.fulfill({ response });
     refused += 1;
