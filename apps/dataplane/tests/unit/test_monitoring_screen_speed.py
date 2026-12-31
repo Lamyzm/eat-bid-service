@@ -12,8 +12,7 @@ from eatbid.monitoring.screen_speed import evaluate_screen_speed, judge_screen_s
 
 # 재는 쪽의 시험이 이 파일을 자기 판정 결과와 비교한다. 한쪽만 꼴을 바꾸면 둘 중 하나가 실패한다.
 _예시 = (
-    Path(__file__).parents[4]
-    / "infra/base/workflows/speed-probe/history.example.json"
+    Path(__file__).parents[4] / "infra/base/workflows/speed-probe/history.example.json"
 )
 
 
@@ -30,9 +29,42 @@ def test_두_번_다_느렸던_화면만_위반이고_화면마다_key가_다르
         {**느린_화면, "kind": "tile"},
     ]
 
+    기록["rounds"][-1]["unmeasured"] = []
+
     위반 = judge_screen_speed(기록)
 
-    assert [v.key for v in 위반] == ["screen-speed:home-first", "screen-speed:home-tile"]
+    assert [v.key for v in 위반] == [
+        "screen-speed:home-first",
+        "screen-speed:home-tile",
+    ]
+
+
+def test_재지_못한_화면은_느린_화면과_다른_key와_문구로_알린다() -> None:
+    기록 = _기록()
+    기록["rounds"][-1]["measures"] = []
+    [공고_상세] = 기록["rounds"][-1]["unmeasured"]
+    기록["rounds"][-1]["unmeasured"] += [
+        {"screen": "home", "label": "홈", "reason": "no-tile"},
+        {"screen": "work", "label": "넣을 공고", "reason": "no-recheck"},
+    ]
+
+    위반 = judge_screen_speed(기록)
+
+    assert 공고_상세 == {
+        "screen": "auction",
+        "label": "공고 상세",
+        "reason": "no-sample",
+    }
+    assert [v.key for v in 위반] == [
+        "screen-speed:unmeasured-auction",
+        "screen-speed:unmeasured-home",
+        "screen-speed:unmeasured-work",
+    ]
+    문구 = format_message("prod", 위반)
+    assert "새 버전의 공고 상세 화면 속도를 재지 못했습니다" in 문구
+    assert "새 버전의 홈 화면에서 칸을 펼치는 속도를 재지 못했습니다" in 문구
+    assert "고객 화면이 느리다는 뜻은 아닙니다" in 문구
+    assert "걸립니다" not in 문구
 
 
 def test_알림에는_화면과_이번_값과_기준과_느린_API와_두_버전이_있다() -> None:
@@ -48,6 +80,7 @@ def test_알림에는_화면과_이번_값과_기준과_느린_API와_두_버전
 def test_비교할_기준이_없어도_예산을_넘은_화면은_알린다() -> None:
     기록 = _기록()
     기록["rounds"][-1]["measures"][0]["baselineMilliseconds"] = None
+    기록["rounds"][-1]["unmeasured"] = []
 
     [위반] = judge_screen_speed(기록)
 
@@ -55,17 +88,18 @@ def test_비교할_기준이_없어도_예산을_넘은_화면은_알린다() ->
     assert "앞선 다섯 버전" not in 위반.explanation.what
 
 
-def test_기록만_하는_회차는_느려도_알리지_않는다() -> None:
+def test_기록만_하는_회차는_느리거나_재지_못했어도_알리지_않는다() -> None:
     기록 = _기록()
     기록["rounds"][-1]["recordOnly"] = True
 
     assert judge_screen_speed(기록) == []
 
 
-def test_다음_버전이_느리지_않으면_위반이_사라진다() -> None:
+def test_다음_버전이_느리지_않고_모두_쟀으면_위반이_사라진다() -> None:
     기록 = _기록()
     다음 = copy.deepcopy(기록["rounds"][-1])
     다음["measures"][0]["verdict"] = "steady"
+    다음["unmeasured"] = []
     기록["rounds"].append(다음)
 
     assert judge_screen_speed(기록) == []

@@ -17,13 +17,20 @@ const ROW_CHANGE_RATIO = 0.3;
 
 export const EMPTY_HISTORY = Object.freeze({ schemaVersion: 1, rounds: [] });
 
+/** 이 스크립트가 쓴 결과 파일인가. 아니면 읽는 쪽이 빈 기록으로 새로 시작한다. */
+export const isHistory = (value) =>
+  value?.schemaVersion === EMPTY_HISTORY.schemaVersion &&
+  Array.isArray(value.rounds) &&
+  value.rounds.every(({ build, measures, unmeasured }) => typeof build === "string" && Array.isArray(measures) && Array.isArray(unmeasured));
+
 export function median(values) {
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 }
 
-const isSame = (left) => (right) => left.screen === right.screen && left.kind === right.kind;
+/** 홈의 칸 구성이 바뀌어 첫 칸이 달라졌으면 앞선 회차와 비교할 수 없다. */
+const isSame = (left) => (right) => left.screen === right.screen && left.kind === right.kind && left.tile === right.tile;
 
 /** 느리다고 볼 까닭의 목록이다. 비어 있으면 느리지 않다. */
 function slowReasons({ kind, milliseconds }, baselineMilliseconds) {
@@ -60,13 +67,16 @@ function judge(measure, rounds) {
   };
 }
 
-/** 새 버전을 잰 회차를 더한다. 한 번 느린 것은 아직 `suspect`이고 알리지 않는다. */
-export function addRound(history, { build, measuredAt, measures }) {
+const onePerScreen = (unmeasured) => [...new Map(unmeasured.toReversed().map((item) => [item.screen, item])).values()].toReversed();
+
+/** 새 버전을 잰 회차를 더한다. 한 번 느린 것은 아직 `suspect`이고 알리지 않는다. 재지 못한 화면은 느린 화면과 섞지 않고 `unmeasured`에 적는다. */
+export function addRound(history, { build, measuredAt, measures, unmeasured }) {
   const round = {
     build,
     measuredAt,
     recordOnly: history.rounds.length < RECORD_ONLY_ROUNDS,
     measures: measures.map((measure) => judge(measure, history.rounds)),
+    unmeasured: onePerScreen(unmeasured),
   };
   return { ...history, rounds: [...history.rounds, round].slice(-KEPT_ROUNDS) };
 }
@@ -90,7 +100,12 @@ export function addRecheck(history, measures) {
       verdict: measure.verdict === "suspect" ? (isStillSlow ? "slow" : "steady") : measure.verdict,
     };
   });
-  return { ...history, rounds: [...history.rounds.slice(0, -1), { ...last, measures: checked }] };
+  // 의심한 화면을 다시 재지 못하면 느려졌는지 모른 채 끝난다. 재지 못한 화면으로 알린다.
+  const unchecked = checked
+    .filter(({ verdict, recheck }) => verdict === "suspect" && recheck === null)
+    .map(({ screen, label }) => ({ screen, label, reason: "no-recheck" }));
+  const unmeasured = onePerScreen([...last.unmeasured, ...unchecked]);
+  return { ...history, rounds: [...history.rounds.slice(0, -1), { ...last, measures: checked, unmeasured }] };
 }
 
 /**
@@ -113,6 +128,11 @@ const VERDICT_LABELS = {
   suspect: "느려짐 의심",
   slow: "느려짐",
 };
+const UNMEASURED_LABELS = {
+  "no-sample": "열린 공고가 없음",
+  "no-tile": "펼칠 칸을 찾지 못함",
+  "no-recheck": "느려짐 의심을 다시 재지 못함",
+};
 const shown = (milliseconds) => (milliseconds === null || milliseconds === undefined ? "–" : `${milliseconds}ms`);
 const shortBuild = (build) => build.slice(0, 7);
 
@@ -134,5 +154,6 @@ export function roundTable(history) {
   return [
     `버전 ${previous ? shortBuild(previous.build) : "(처음)"} → ${shortBuild(last.build)}, ${last.measuredAt}${last.recordOnly ? ", 기록만 함" : ""}`,
     ...[heads, heads.map(() => "---"), ...lines].map((cells) => `| ${cells.join(" | ")} |`),
+    ...last.unmeasured.map(({ label, reason }) => `재지 못함: ${label}(${UNMEASURED_LABELS[reason]})`),
   ].join("\n");
 }

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 
-import { collect, cookieOf, pathShape, pathsOf, pickSamples, SCREENS } from "./probe.mjs";
+import { EMPTY_HISTORY } from "./judge.mjs";
+import { authorizationOf, collect, cookieOf, errorLine, pathShape, pathsOf, pickSamples, readHistory, SCREENS } from "./probe.mjs";
 
 const WORKSPACE = new URL("../../../../apps/web/src/app/(workspace)/", import.meta.url);
 const NOW = Date.parse("2027-01-02T03:00:00Z");
@@ -34,13 +37,23 @@ test("표본은 마감이 가장 많이 남은 공고와 열린 공고가 가장
   assert.deepEqual(picked, { auctionId: "5", organizationId: "71" });
 });
 
-test("열린 공고가 없으면 공고 상세와 학교를 빼고 나머지 화면만 잰다", () => {
-  const samples = pickSamples([], NOW);
-  assert.deepEqual(pathsOf(SCREENS, samples).map(({ screen }) => screen), ["home", "results", "work"]);
-  assert.deepEqual(
-    pathsOf(SCREENS, { auctionId: "5", organizationId: "71" }).map(({ path }) => path).slice(-2),
-    ["/auctions/5", "/organizations/71"],
-  );
+test("열린 공고가 없으면 공고 상세와 학교는 재지 못했다고 적고 나머지 화면만 잰다", () => {
+  const without = pathsOf(SCREENS, pickSamples([], NOW));
+  assert.deepEqual(without.paths.map(({ screen }) => screen), ["home", "results", "work"]);
+  assert.deepEqual(without.unmeasured, [
+    { screen: "auction", label: "공고 상세", reason: "no-sample" },
+    { screen: "organization", label: "학교", reason: "no-sample" },
+  ]);
+  const withSamples = pathsOf(SCREENS, { auctionId: "5", organizationId: "71" });
+  assert.deepEqual(withSamples.paths.map((screen) => screen.path).slice(-2), ["/auctions/5", "/organizations/71"]);
+  assert.deepEqual(withSamples.unmeasured, []);
+});
+
+test("칸을 찾지 못한 바퀴가 하나라도 있거나 바퀴마다 다른 칸이 열리면 시간을 적지 않고 재지 못했다고 적는다", () => {
+  const opened = (bodyMilliseconds, tile) => ({ screen: "home", label: "홈", kind: "tile", tile, bodyMilliseconds, rows: 3, reads: [] });
+  for (const laps of [[opened(200, "clock"), opened(null, undefined)], [opened(200, "clock"), opened(210, "results")], [opened(null, undefined)]])
+    assert.deepEqual(collect(laps), { measures: [], unmeasured: [{ screen: "home", label: "홈", reason: "no-tile" }] });
+  assert.equal(collect([opened(200, "clock"), opened(210, "clock")]).measures[0].tile, "clock");
 });
 
 test("첫 바퀴는 따로 적고, 가장 느린 API 셋을 번호 없이 남긴다", () => {
@@ -57,8 +70,10 @@ test("첫 바퀴는 따로 적고, 가장 느린 API 셋을 번호 없이 남긴
       { path: "/api/v1/intake/status", milliseconds: 20 },
     ],
   });
-  const [measure, ...rest] = collect([visit(9_000, 1), visit(1_000, 1), visit(1_200, 2), visit(1_100, 3)]);
-  assert.equal(rest.length, 0);
+  const { measures, unmeasured } = collect([visit(9_000, 1), visit(1_000, 1), visit(1_200, 2), visit(1_100, 3)]);
+  assert.equal(measures.length, 1);
+  assert.deepEqual(unmeasured, []);
+  const [measure] = measures;
   assert.equal(measure.warmupMilliseconds, 9_000);
   assert.deepEqual(measure.milliseconds, [1_000, 1_200, 1_100]);
   assert.deepEqual(measure.slowestReads.map(({ path }) => path), ["/api/v1/auctions/{id}", "/api/v1/me/areas", "/api/v1/me/home"]);
@@ -71,10 +86,44 @@ test("세션 쿠키는 부호화된 값 그대로 공개 주소에 넣는다", (
   assert.equal(cookie.url, "https://eatbid.net");
 });
 
-test("재는 화면과 눌러 보는 칸이 web에 있다", () => {
-  for (const { path, label } of SCREENS)
-    assert.ok(existsSync(new URL(`.${path.replaceAll("{", "[").replaceAll("}", "]")}/page.tsx`, WORKSPACE)), label);
-  const { tile } = SCREENS.find(({ screen }) => screen === "home");
-  const tiles = readFileSync(new URL("./home/_results/utils/tile.ts", WORKSPACE), "utf8");
-  assert.ok(tiles.includes(`id: '${tile}'`), "홈에서 눌러 보는 칸의 이름이 바뀌었다");
+test("재는 화면이 web에 있고, 칸을 찾는 속성을 펼침판이 붙인다", () => {
+  for (const screen of SCREENS)
+    assert.ok(existsSync(new URL(`.${screen.path.replaceAll("{", "[").replaceAll("}", "]")}/page.tsx`, WORKSPACE)), screen.label);
+  const script = readFileSync(new URL("./body-done.js", import.meta.url), "utf8");
+  const tile = readFileSync(new URL("../../shared/ui/expand-board/board-tile.tsx", WORKSPACE), "utf8");
+  for (const [used, given] of [
+    ['[data-slot="board-tile"]', "data-slot='board-tile'"],
+    ['[data-slot="tile-toggle"][aria-expanded="false"]', "data-slot='tile-toggle'"],
+    ['"data-expanded"', "data-expanded={"],
+    ["dataset.tile", "data-tile={id}"],
+  ]) {
+    assert.ok(script.includes(used), used);
+    assert.ok(tile.includes(given), given);
+  }
+  assert.ok(tile.includes("aria-expanded={isOpen}"));
+});
+
+test("결과 파일이 없으면 처음이고, 깨졌거나 꼴이 다르면 빈 기록으로 새로 시작했다고 알린다", () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "speed-probe-"));
+  try {
+    const file = path.join(folder, "history.json");
+    assert.deepEqual(readHistory(file), { history: EMPTY_HISTORY, isReset: false });
+    assert.deepEqual(readHistory(folder), { history: EMPTY_HISTORY, isReset: false });
+    for (const broken of ["", '{"schemaVersion":1,"rou', '{"schemaVersion":2,"rounds":[]}', '{"schemaVersion":1}']) {
+      writeFileSync(file, broken);
+      assert.deepEqual(readHistory(file), { history: EMPTY_HISTORY, isReset: true });
+    }
+    writeFileSync(file, JSON.stringify(EMPTY_HISTORY));
+    assert.deepEqual(readHistory(file), { history: EMPTY_HISTORY, isReset: false });
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+test("로그에 남는 오류에는 공고 번호도 토큰도 없다", () => {
+  const failure = new Error("page.goto: Timeout 60000ms exceeded at https://eatbid.net/auctions/4821?from=1\nCall log:\n  - /auctions/4821");
+  assert.equal(errorLine(failure), "page.goto: Timeout 60000ms exceeded at https://eatbid.net/auctions/{id}?from=1");
+  assert.equal(errorLine(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } })), "fetch failed (ECONNREFUSED)");
+  assert.equal(authorizationOf("abc"), "Bearer abc");
+  assert.throws(() => authorizationOf("secret\nvalue"), (error) => !error.message.includes("secret"));
 });

@@ -50,26 +50,33 @@ window.eatbidSpeed = (() => {
     };
   }
 
-  /** 펼침판의 칸을 누르고 펼친 내용이 다 보일 때까지의 시간을 잰다. 뼈대가 사라진 뒤 `settleMilliseconds` 동안 다시 나타나지 않아야 다 보인 것이다. */
-  function openTile({ tile, settleMilliseconds, timeoutMilliseconds }) {
-    const place = document.querySelector(`[data-tile="${tile}"]`);
-    const toggle = place?.querySelector('[data-slot="tile-toggle"]');
-    if (!toggle) return Promise.resolve(null);
+  /**
+   * 펼침판에서 펼칠 수 있는 첫 칸을 누르고 펼친 내용이 다 보일 때까지의 시간을 잰다. 칸의 제목과 순서는 화면을 고칠 때마다 바뀌므로
+   * `shared/ui/expand-board`가 붙이는 속성만 본다. 그런 칸이 없거나 눌러도 펼쳐지지 않으면 느린 것이 아니라 재지 못한 것이라 `null`이다.
+   * 뼈대가 사라진 뒤 `settleMilliseconds` 동안 다시 나타나지 않아야 다 보인 것이다.
+   */
+  function openFirstTile({ settleMilliseconds, timeoutMilliseconds }) {
+    const toggle = document.querySelector('[data-slot="board-tile"] [data-slot="tile-toggle"][aria-expanded="false"]');
+    if (toggle === null) return Promise.resolve(null);
+    const place = toggle.closest('[data-slot="board-tile"]');
     const start = performance.now();
     toggle.click();
     return new Promise((resolve) => {
       let readySince = null;
       const tick = () => {
         const now = performance.now();
-        const isReady = place.hasAttribute("data-expanded") && place.querySelector('[data-slot="skeleton"]') === null;
+        const isExpanded = place.hasAttribute("data-expanded");
+        const isReady = isExpanded && place.querySelector('[data-slot="skeleton"]') === null;
         readySince = isReady ? (readySince ?? now) : null;
         const isTimedOut = now - start > timeoutMilliseconds;
         if (!isTimedOut && (readySince === null || now - readySince < settleMilliseconds)) {
           requestAnimationFrame(tick);
           return;
         }
+        if (!isExpanded) return resolve(null);
         const done = readySince ?? now;
         resolve({
+          tile: place.dataset.tile,
           bodyMilliseconds: Math.round(done - start),
           rows: place.querySelectorAll(":is(li, tr, [role=row])").length,
           reads: performance
@@ -82,5 +89,5 @@ window.eatbidSpeed = (() => {
     });
   }
 
-  return { readBody, openTile };
+  return { readBody, openFirstTile };
 })();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { addRecheck, addRound, EMPTY_HISTORY, median, nextWork, roundTable } from "./judge.mjs";
+import { addRecheck, addRound, EMPTY_HISTORY, isHistory, median, nextWork, roundTable } from "./judge.mjs";
 
 const steady = (milliseconds) => Array.from({ length: 7 }, () => milliseconds);
 const home = (milliseconds, extra = {}) => ({
@@ -15,7 +15,8 @@ const home = (milliseconds, extra = {}) => ({
   slowestReads: [{ path: "/api/v1/me/home", milliseconds: 420 }],
   ...extra,
 });
-const round = (build, ...measures) => ({ build, measuredAt: "2027-01-02T03:37:00.000Z", measures });
+const round = (build, ...measures) => ({ build, measuredAt: "2027-01-02T03:37:00.000Z", measures, unmeasured: [] });
+const noSample = { screen: "auction", label: "공고 상세", reason: "no-sample" };
 
 /** 같은 값으로 `count`회를 채운 기록이다. */
 function recorded(count, milliseconds = 1_000, extra = {}) {
@@ -95,12 +96,40 @@ test("처음 열 회차는 기록만 하는 회차로 표시하고, 느리지 �
   assert.deepEqual(nextWork(history, "build-10"), { kind: "none" });
 });
 
-test("다시 재지 못한 화면은 빈 값으로 적어 끝없이 다시 재지 않는다", () => {
-  const history = addRound(recorded(10), round("new", home(steady(1_800))));
-  const missed = addRecheck(history, []);
+test("의심한 화면을 다시 재지 못하면 느려진 것이 아니라 재지 못한 것으로 적고, 끝없이 다시 재지 않는다", () => {
+  const both = round("new", home(steady(1_800)), home(steady(1_800), { kind: "again" }));
+  let history = EMPTY_HISTORY;
+  for (let index = 0; index < 10; index += 1)
+    history = addRound(history, round(`build-${index}`, home(steady(1_000)), home(steady(1_000), { kind: "again" })));
+  const missed = addRecheck(addRound(history, both), []);
   assert.equal(lastMeasure(missed).recheck, null);
   assert.equal(lastMeasure(missed).verdict, "suspect");
+  assert.deepEqual(missed.rounds.at(-1).unmeasured, [{ screen: "home", label: "홈", reason: "no-recheck" }]);
   assert.deepEqual(nextWork(missed, "new"), { kind: "none" });
+});
+
+test("재지 못한 화면은 판정에 넣지 않고 화면마다 한 번만 적는다", () => {
+  const noTile = { screen: "home", label: "홈", reason: "no-tile" };
+  const history = addRound(recorded(10), { ...round("new", home(steady(1_000))), unmeasured: [noSample, noTile, noTile] });
+  assert.deepEqual(history.rounds.at(-1).measures.map(({ verdict }) => verdict), ["steady"]);
+  assert.deepEqual(history.rounds.at(-1).unmeasured, [noSample, noTile]);
+  assert.deepEqual(nextWork(history, "new"), { kind: "none" });
+  assert.match(roundTable(history), /재지 못함: 공고 상세\(열린 공고가 없음\)\n재지 못함: 홈\(펼칠 칸을 찾지 못함\)$/u);
+});
+
+test("홈의 첫 칸이 다른 칸으로 바뀌면 앞선 회차와 비교하지 않는다", () => {
+  const history = recorded(10, 200, { kind: "tile", tile: "clock" });
+  const same = addRound(history, round("new", home(steady(900), { kind: "tile", tile: "clock" })));
+  const changed = addRound(history, round("new", home(steady(900), { kind: "tile", tile: "results" })));
+  assert.equal(lastMeasure(same).verdict, "suspect");
+  assert.equal(lastMeasure(changed).verdict, "no-baseline");
+});
+
+test("이 판정이 만든 기록만 결과 파일로 받는다", () => {
+  assert.equal(isHistory(EMPTY_HISTORY), true);
+  assert.equal(isHistory(recorded(3)), true);
+  for (const broken of [null, [], {}, { schemaVersion: 2, rounds: [] }, { schemaVersion: 1 }, { schemaVersion: 1, rounds: [{ build: "a" }] }])
+    assert.equal(isHistory(broken), false);
 });
 
 test("아직 재지 않은 버전이면 처음부터 잰다", () => {
@@ -124,6 +153,6 @@ test("표에는 두 버전과 화면마다 이번 값, 직전 버전의 값, 판
 test("dataplane의 알림 시험이 읽는 예시 파일은 이 판정이 만드는 결과와 같다", () => {
   const example = JSON.parse(readFileSync(new URL("./history.example.json", import.meta.url), "utf8"));
   let history = recorded(10);
-  history = addRecheck(addRound(history, round("feedbee", home(steady(1_800)))), [home(steady(1_750))]);
+  history = addRecheck(addRound(history, { ...round("feedbee", home(steady(1_800))), unmeasured: [noSample] }), [home(steady(1_750))]);
   assert.deepEqual({ ...history, rounds: history.rounds.slice(-2) }, example);
 });

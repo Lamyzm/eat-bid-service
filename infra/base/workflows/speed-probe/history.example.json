@@ -33,7 +33,8 @@
           "reasons": [],
           "verdict": "steady"
         }
-      ]
+      ],
+      "unmeasured": []
     },
     {
       "build": "feedbee",
@@ -80,6 +81,13 @@
             ],
             "medianMilliseconds": 1750
           }
+        }
+      ],
+      "unmeasured": [
+        {
+          "screen": "auction",
+          "label": "공고 상세",
+          "reason": "no-sample"
         }
       ]
     }

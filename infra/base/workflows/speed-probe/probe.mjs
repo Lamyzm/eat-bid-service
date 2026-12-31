@@ -2,17 +2,17 @@
  * @module 책임: 배포된 버전이 새것이면 점검 계정의 세션으로 화면을 열어 속도를 재고 결과 파일을 쓴다(ADR 0151). 버전과 세션과 표본은 클러스터 안의
  * 서버에서 받고, 화면은 고객과 같은 공개 주소로 연다. 느려졌는지는 `judge.mjs`가 정하고 알림은 dataplane의 감시가 보낸다.
  *
- * 로그와 결과 파일에는 화면 종류, 밀리초, 줄 수, API 경로의 꼴만 적는다. 공고·기관·업체 번호와 이름, 쿠키, 토큰은 어디에도 적지 않는다.
+ * 로그와 결과 파일에는 화면 종류, 칸의 코드 이름, 밀리초, 줄 수, API 경로의 꼴만 적는다. 공고·기관·업체 번호와 이름, 쿠키, 토큰은 어디에도 적지 않는다.
  */
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { addRecheck, addRound, EMPTY_HISTORY, median, nextWork, roundTable } from "./judge.mjs";
+import { addRecheck, addRound, EMPTY_HISTORY, isHistory, median, nextWork, roundTable } from "./judge.mjs";
 
-/** 재는 화면이다. `{auctionId}`와 `{organizationId}`는 회차마다 같은 규칙으로 고른 표본으로 채운다. `tile`은 눌러 볼 펼침판 칸의 이름이다. */
+/** 재는 화면이다. `{auctionId}`와 `{organizationId}`는 회차마다 같은 규칙으로 고른 표본으로 채운다. `opensTile`이면 펼침판의 첫 칸도 눌러 본다. */
 export const SCREENS = [
-  { screen: "home", label: "홈", path: "/home", tile: "results" },
+  { screen: "home", label: "홈", path: "/home", opensTile: true },
   { screen: "results", label: "결과", path: "/results" },
   { screen: "work", label: "넣을 공고", path: "/work" },
   { screen: "auction", label: "공고 상세", path: "/auctions/{auctionId}" },
@@ -56,17 +56,26 @@ export function pickSamples(auctions, nowMilliseconds) {
   return { auctionId: open.at(-1)?.auctionAttemptId ?? null, organizationId: mostOpen?.[0] ?? null };
 }
 
-/** 고를 표본이 없는 화면은 이번 회차에 재지 않는다. */
+const unmeasuredOf = ({ screen, label }, reason) => ({ screen, label, reason });
+
+/** 화면마다 열 주소를 정한다. 고를 표본이 없는 화면은 빼지 않고 재지 못했다고 적는다. */
 export function pathsOf(screens, samples) {
-  return screens
-    .filter(({ path }) => !Object.entries(samples).some(([name, id]) => id === null && path.includes(`{${name}}`)))
-    .map((screen) => ({ ...screen, path: screen.path.replace(/\{(\w+)\}/gu, (_, name) => samples[name]) }));
+  const hasSample = ({ path }) => !Object.entries(samples).some(([name, id]) => id === null && path.includes(`{${name}}`));
+  return {
+    paths: screens
+      .filter(hasSample)
+      .map((screen) => ({ ...screen, path: screen.path.replace(/\{(\w+)\}/gu, (_, name) => samples[name]) })),
+    unmeasured: screens.filter((screen) => !hasSample(screen)).map((screen) => unmeasuredOf(screen, "no-sample")),
+  };
 }
+
+/** 모든 바퀴에서 같은 것을 쟀는가. 바퀴마다 다른 칸이 열렸으면 한 값으로 모을 수 없다. */
+const isMeasured = (group) => group.every(({ tile, bodyMilliseconds }) => bodyMilliseconds !== null && tile === group[0].tile);
 
 /** 바퀴마다 잰 값을 화면과 구분(`first`, `again`, `tile`)마다 하나로 모은다. */
 export function collect(visits) {
-  const groups = Map.groupBy(visits, ({ screen, kind }) => `${screen}:${kind}`);
-  return [...groups.values()].map((group) => {
+  const groups = [...Map.groupBy(visits, ({ screen, kind }) => `${screen}:${kind}`).values()];
+  const measures = groups.filter(isMeasured).map((group) => {
     const [warmup, ...samples] = group;
     const reads = Map.groupBy(
       samples.flatMap((sample) => sample.reads),
@@ -76,6 +85,7 @@ export function collect(visits) {
       screen: warmup.screen,
       label: warmup.label,
       kind: warmup.kind,
+      ...(warmup.tile === undefined ? {} : { tile: warmup.tile }),
       milliseconds: samples.map(({ bodyMilliseconds }) => bodyMilliseconds),
       warmupMilliseconds: warmup.bodyMilliseconds,
       rows: median(samples.map(({ rows }) => rows)),
@@ -85,6 +95,7 @@ export function collect(visits) {
         .slice(0, 3),
     };
   });
+  return { measures, unmeasured: groups.filter((group) => !isMeasured(group)).map(([visit]) => unmeasuredOf(visit, "no-tile")) };
 }
 
 /** `Set-Cookie` 한 줄에서 브라우저에 넣을 이름과 값만 꺼낸다. 값은 이미 부호화된 글자라 그대로 옮긴다. */
@@ -94,12 +105,30 @@ export function cookieOf(line, origin) {
   return { name: pair.slice(0, separator).trim(), value: pair.slice(separator + 1).trim(), url: origin, httpOnly: true, sameSite: "Lax" };
 }
 
-function readHistory(file) {
+/** 읽지 못하거나 깨진 결과 파일은 빈 기록으로 바꾼다. 그 사실은 `isReset`으로 알려 로그에 남긴다. */
+export function readHistory(file) {
   // 처음 도는 회차에는 결과 파일이 없다. Argo는 없는 입력 파일의 자리를 빈 폴더로 만들어 두므로 파일일 때만 읽는다.
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return EMPTY_HISTORY;
-  const history = JSON.parse(readFileSync(file, "utf8"));
-  if (history.schemaVersion !== EMPTY_HISTORY.schemaVersion) throw new Error("결과 파일의 판이 이 스크립트와 다르다");
-  return history;
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return { history: EMPTY_HISTORY, isReset: false };
+  try {
+    const history = JSON.parse(readFileSync(file, "utf8"));
+    if (isHistory(history)) return { history, isReset: false };
+  } catch {
+    // 아래에서 빈 기록으로 시작한다.
+  }
+  return { history: EMPTY_HISTORY, isReset: true };
+}
+
+/** 요청 머리에 넣지 못하는 글자가 있으면 fetch의 오류 문장에 토큰이 그대로 실린다. 보내기 전에 값을 적지 않고 멈춘다. */
+export function authorizationOf(token) {
+  if (/[^\x21-\x7e]/u.test(token)) throw new Error("점검 토큰에 쓸 수 없는 글자가 있다");
+  return `Bearer ${token}`;
+}
+
+/** 오류는 첫 줄만 남기고 주소에 든 번호를 지운다. Playwright의 오류에는 연 주소와 그 뒤의 기록이 함께 들어 있다. */
+export function errorLine(error) {
+  const [line] = error.message.split("\n", 1);
+  const code = error.cause?.code;
+  return `${line.replace(/\/\d[^\s/?#]*/gu, "/{id}")}${code === undefined ? "" : ` (${code})`}`;
 }
 
 async function servedBuild(server) {
@@ -113,7 +142,7 @@ async function servedBuild(server) {
 async function openSession({ server, web, token }) {
   const response = await fetch(`${server}/internal/speed-probe/session`, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: authorizationOf(token) },
     signal: AbortSignal.timeout(10_000),
   });
   if (response.status !== 204) throw new Error(`점검 세션을 받지 못했다: ${response.status}`);
@@ -152,17 +181,23 @@ async function measureScreen(browser, { web }, cookies, screen) {
   try {
     await context.addCookies(cookies);
     await context.addInitScript({ path: BODY_SCRIPT });
-    const row = (kind, { bodyMilliseconds, rows, reads }) => ({ screen: screen.screen, label: screen.label, kind, bodyMilliseconds, rows, reads });
+    const row = (kind, { tile, bodyMilliseconds, rows, reads }) => ({
+      screen: screen.screen,
+      label: screen.label,
+      kind,
+      tile,
+      bodyMilliseconds,
+      rows,
+      reads,
+    });
     const first = await visit(context, web, screen);
     const visits = [row("first", first.body)];
-    if (screen.tile !== undefined) {
-      const opened = await first.page.evaluate((options) => window.eatbidSpeed.openTile(options), {
-        tile: screen.tile,
+    if (screen.opensTile) {
+      const opened = await first.page.evaluate((options) => window.eatbidSpeed.openFirstTile(options), {
         settleMilliseconds: SETTLE_MILLISECONDS,
         timeoutMilliseconds: BODY_TIMEOUT_MILLISECONDS,
       });
-      if (opened === null) console.log(`${screen.label}: 펼칠 수 있는 칸이 없어 칸 펼치기는 재지 않는다`);
-      else visits.push(row("tile", opened));
+      visits.push(row("tile", opened ?? { bodyMilliseconds: null, rows: 0, reads: [] }));
     }
     await first.page.close();
     visits.push(row("again", (await visit(context, web, screen)).body));
@@ -178,16 +213,20 @@ async function measure(settings, screens) {
   const browser = await chromium.launch();
   const visits = [];
   try {
-    let paths = null;
+    let targets = null;
     for (let lap = 0; lap < settings.laps; lap += 1) {
+      const startedAt = performance.now();
       const cookies = await openSession(settings);
-      paths ??= pathsOf(screens, await readSamples(settings, cookies));
-      for (const screen of paths) visits.push(...(await measureScreen(browser, settings, cookies, screen)));
+      targets ??= pathsOf(screens, await readSamples(settings, cookies));
+      for (const screen of targets.paths) visits.push(...(await measureScreen(browser, settings, cookies, screen)));
+      // 예약의 시한에 걸려 끝난 회차에서 화면이 느린지 재는 일이 느린지 여기서 안다.
+      console.log(`바퀴 ${lap + 1}/${settings.laps}: ${Math.round((performance.now() - startedAt) / 1000)}초`);
     }
+    const { measures, unmeasured } = collect(visits);
+    return { measures, unmeasured: [...targets.unmeasured, ...unmeasured] };
   } finally {
     await browser.close();
   }
-  return collect(visits);
 }
 
 function required(name) {
@@ -198,12 +237,13 @@ function required(name) {
 
 async function main([command, historyFile, resultFile]) {
   const server = required("SPEED_PROBE_SERVER_ORIGIN");
-  const history = readHistory(historyFile);
+  const { history, isReset } = readHistory(historyFile);
   const build = await servedBuild(server);
   const work = nextWork(history, build);
   // Playwright를 내려받기 전에 할 일이 있는지만 묻는다. 대부분의 회차는 여기서 끝난다.
   if (command === "next") return console.log(work.kind);
   if (work.kind === "none") return undefined;
+  if (isReset) console.log(JSON.stringify({ event: "speed_probe_history_reset", message: "결과 파일을 읽지 못해 빈 기록으로 새로 시작한다" }));
 
   const settings = {
     server,
@@ -212,7 +252,7 @@ async function main([command, historyFile, resultFile]) {
     laps: LAPS,
   };
   if (work.kind === "measure") await sleep(ROLLOUT_SETTLE_MILLISECONDS);
-  const measures = await measure(
+  const { measures, unmeasured } = await measure(
     settings,
     work.kind === "recheck" ? SCREENS.filter(({ screen }) => work.screens.includes(screen)) : SCREENS,
   );
@@ -221,10 +261,14 @@ async function main([command, historyFile, resultFile]) {
   const next =
     work.kind === "recheck"
       ? addRecheck(history, measures)
-      : addRound(history, { build, measuredAt: new Date().toISOString(), measures });
+      : addRound(history, { build, measuredAt: new Date().toISOString(), measures, unmeasured });
   writeFileSync(resultFile, `${JSON.stringify(next, null, 2)}\n`);
   console.log(roundTable(next));
   return console.log(JSON.stringify({ event: "speed_probe_round", ...next.rounds.at(-1) }));
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main(process.argv.slice(2)).catch((error) => {
+    console.error(`재지 못함: ${errorLine(error)}`);
+    process.exitCode = 1;
+  });

@@ -1,4 +1,4 @@
-"""모듈 책임: 배포 뒤 화면 속도 점검이 R2에 남긴 결과 파일을 읽어, 두 번 재서 두 번 다 느렸던 화면만 위반으로 옮긴다.
+"""모듈 책임: 배포 뒤 화면 속도 점검이 R2에 남긴 결과 파일을 읽어, 두 번 재서 두 번 다 느렸던 화면과 재지 못한 화면을 서로 다른 위반으로 옮긴다.
 
 왜 여기서 다시 판정하지 않는가: 의심이 나면 같은 화면을 다시 재야 하므로 느려졌는지는 재는 쪽
 (`infra/base/workflows/speed-probe/judge.mjs`)이 정한다. 두 곳에서 정하면 다시 잰 화면과 알리는 화면이 달라질 수 있다.
@@ -19,6 +19,7 @@ __all__ = ["evaluate_screen_speed", "judge_screen_speed", "screen_speed_key"]
 
 EXPECTATION = "screen-speed"
 TITLE = "배포한 버전의 화면이 앞 버전보다 느리지 않다"
+UNMEASURED_TITLE = "배포한 버전의 화면 속도를 모두 쟀다"
 RUNBOOK = "docs/operations/speed-probe.md"
 SCHEMA_VERSION = 1
 
@@ -28,6 +29,13 @@ _ACTIONS: Mapping[str, str] = {
     "first": "화면을 처음 여는 데",
     "again": "화면을 다시 여는 데",
     "tile": "화면에서 칸을 펼치는 데",
+}
+
+# 재는 쪽의 `reason`이다. 느린 것이 아니라 확인하지 못한 것이라 화면이 느리다는 말을 쓰지 않는다.
+_UNMEASURED: Mapping[str, str] = {
+    "no-sample": "화면 속도를 재지 못했습니다. 열어 볼 마감 전 공고가 없었습니다",
+    "no-tile": "화면에서 칸을 펼치는 속도를 재지 못했습니다. 펼칠 수 있는 칸을 찾지 못했습니다",
+    "no-recheck": "화면이 한 번 느렸는데 다시 재지 못했습니다. 느려졌는지 아직 모릅니다",
 }
 
 
@@ -44,7 +52,11 @@ def _explanation(measure: Mapping[str, Any]) -> Explanation:
     action = f"{measure['label']} {_ACTIONS[measure['kind']]}"
     now = _seconds(measure["recheck"]["medianMilliseconds"])
     baseline = measure["baselineMilliseconds"]
-    usual = f", 앞선 다섯 버전은 {_seconds(baseline)}였습니다" if baseline is not None else ""
+    usual = (
+        f", 앞선 다섯 버전은 {_seconds(baseline)}였습니다"
+        if baseline is not None
+        else ""
+    )
     return explain(
         f"새 버전에서 {action} {now} 걸립니다{usual}",
         "고객도 이 화면을 그만큼 기다립니다. 자동으로 롤백하지 않으므로 고칠지 앞 버전으로 롤백할지 정해야 합니다",
@@ -52,7 +64,7 @@ def _explanation(measure: Mapping[str, Any]) -> Explanation:
 
 
 def judge_screen_speed(history: Mapping[str, Any]) -> list[Violation]:
-    """마지막 회차만 본다. 다음 버전이 빨라지면 위반이 사라져 풀림으로 알린다. 기록만 하는 회차는 알리지 않는다."""
+    """마지막 회차만 본다. 다음 버전이 빨라지거나 다시 재면 위반이 사라져 풀림으로 알린다. 기록만 하는 회차는 알리지 않는다."""
     if history["schemaVersion"] != SCHEMA_VERSION:
         raise ValueError(f"결과 파일의 판이 다르다: {history['schemaVersion']}")
     rounds = history["rounds"]
@@ -64,7 +76,8 @@ def judge_screen_speed(history: Mapping[str, Any]) -> list[Violation]:
         if measure["verdict"] != "slow":
             continue
         reads = ", ".join(
-            f"{read['path']} {read['milliseconds']}ms" for read in measure["slowestReads"]
+            f"{read['path']} {read['milliseconds']}ms"
+            for read in measure["slowestReads"]
         )
         violations.append(
             Violation(
@@ -79,6 +92,19 @@ def judge_screen_speed(history: Mapping[str, Any]) -> list[Violation]:
                 explanation=_explanation(measure),
             )
         )
+    violations += [
+        Violation(
+            key=f"{EXPECTATION}:unmeasured-{missed['screen']}",
+            title=f"{UNMEASURED_TITLE} — {missed['label']}",
+            runbook=RUNBOOK,
+            detail=f"버전 {builds}, 까닭={missed['reason']}",
+            explanation=explain(
+                f"새 버전의 {missed['label']} {_UNMEASURED[missed['reason']]}",
+                "고객 화면이 느리다는 뜻은 아닙니다. 이 버전에서 느려졌어도 알림이 오지 않습니다",
+            ),
+        )
+        for missed in rounds[-1]["unmeasured"]
+    ]
     return violations
 
 

@@ -1,5 +1,15 @@
 # 새 버전이 나온 뒤 점검 계정으로 로그인한 화면의 속도를 잰다(ADR 0152, #1562). 재는 방법과 판정은 `speed-probe/`의 스크립트가 갖고,
 # 두 번 이어서 느렸을 때의 알림은 `eatbid-expectation-check`가 결과 파일을 읽어 보낸다. 대응은 docs/operations/speed-probe.md에 있다.
+#
+# 우선순위를 적지 않은 고객용 파드는 0이다. 노드에 자리가 모자라면 이보다 낮은 이 파드가 먼저 나가고, 자리를 얻으려고 다른 파드를 내보내지 않는다.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: eatbid-speed-probe
+value: -10
+preemptionPolicy: Never
+description: 화면 속도 점검은 노드에 자리가 모자라면 고객용 파드보다 먼저 멈춘다
+---
 apiVersion: argoproj.io/v1alpha1
 kind: CronWorkflow
 metadata:
@@ -19,6 +29,7 @@ spec:
   workflowSpec:
     serviceAccountName: eatbid-dataplane
     entrypoint: measure
+    podPriorityClassName: eatbid-speed-probe
     # 실행 시간 상한이다(ADR 0069). 배포가 끝나기를 2분 기다리고 다섯 화면을 여덟 바퀴 연다. 넘기면 결과를 쓰지 않으므로 다음 회차가 처음부터 잰다.
     activeDeadlineSeconds: 1200
     podGC:
@@ -76,9 +87,14 @@ spec:
               mountPath: /scripts
               readOnly: true
           resources:
+            # 요청을 일부러 작게 적는다. 노드의 메모리가 바닥나면 커널은 요청이 작고 많이 쓰는 프로세스부터 끝낸다. 요청을 빼면 상한과 같은 값이
+            # 요청이 되어 고객용 파드보다 늦게 끝난다.
             requests:
-              memory: 256Mi
+              cpu: 10m
+              memory: 16Mi
+            # 고객 화면을 내는 서버와 DB가 같은 노드에 있다. 브라우저가 이보다 더 쓰지 못한다.
             limits:
+              cpu: "2"
               memory: 1Gi
           env:
             - name: HOME

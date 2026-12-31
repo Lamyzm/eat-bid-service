@@ -903,7 +903,7 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 | 노드와 Argo Application이 정상이고 cron의 최근 회차가 끝까지 갔다 | Kubernetes API | 있음(EAT-196, `monitoring/cluster.py`). Application의 Healthy↔Degraded·Synced 이탈은 이 기대의 열림·해소로 텔레그램에 간다 |
 | 원격 `main`의 최신 CI가 초록이다 | GitHub | 있음(EAT-196, `monitoring/github.py`; 2026-09-16 `ci-main-green` 실측) |
 | 운영에 도는 image digest가 `deploy/prod`가 가리키는 것과 같다 | Kubernetes API·저장소 | 있음 — 별도 질의가 아니라 Argo CD의 `Synced` 판정을 그대로 받는다(위 Application 기대) |
-| 배포한 버전의 화면이 앞 버전보다 느리지 않다 | R2 `monitoring/prod/speed-probe.json` | 있음(ADR 0152, `monitoring/screen_speed.py`). 재는 예약 `eatbid-speed-probe`를 켜기 전에는 파일이 없어 위반도 없다 |
+| 배포한 버전의 화면이 앞 버전보다 느리지 않다 | R2 `monitoring/prod/speed-probe.json` | 있음(ADR 0152, `monitoring/screen_speed.py`). 재지 못한 화면은 느린 화면과 다른 위반으로 알린다. 재는 예약 `eatbid-speed-probe`를 켜기 전에는 파일이 없어 위반도 없다. 이 예약의 파드는 상한이 CPU 2코어·메모리 1GiB이고 우선순위가 가장 낮다 |
 
 배포 image를 보는 줄은 ADR 0046 결정 5의 목록에 없던 것을 더한 것이다. 2026-09-11에 기대 검사 CronWorkflow가 15분마다
 실패했는데 원인이 "배포된 image가 그 명령을 모르는 옛 것"이었고, 그 사실을 알아챈 경로가 사람의 조회였다.

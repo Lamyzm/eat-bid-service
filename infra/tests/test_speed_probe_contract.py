@@ -100,6 +100,34 @@ def test_재는_예약은_멈춘_채_들어오고_겹쳐_돌지_않으며_시한
     assert spec["workflowSpec"]["activeDeadlineSeconds"] == 1200
 
 
+def test_재는_파드는_자원_상한이_있고_자리가_모자라면_고객용_파드보다_먼저_나간다(
+    rendered: ManifestSet,
+) -> None:
+    spec: dict[str, Any] = rendered.named("CronWorkflow", "eatbid-speed-probe")["spec"]
+    priority: dict[str, Any] = rendered.named("PriorityClass", spec["workflowSpec"]["podPriorityClassName"])
+    # 고객용 파드는 우선순위를 적지 않아 0이다. 이 등급이 기본값이 되면 고객용 파드도 같이 낮아진다.
+    assert priority["value"] < 0
+    assert "globalDefault" not in priority
+    assert priority["preemptionPolicy"] == "Never"
+    assert not [
+        document["metadata"]["name"]
+        for document in rendered.of_kind("Deployment")
+        if "priorityClassName" in document["spec"]["template"]["spec"]
+    ]
+    assert _measure(rendered)["container"]["resources"] == {
+        "requests": {"cpu": "10m", "memory": "16Mi"},
+        "limits": {"cpu": "2", "memory": "1Gi"},
+    }
+
+
+def test_설치_스크립트를_돌리지_않고_커밋한_lock으로만_받는다(rendered: ManifestSet) -> None:
+    [script] = _measure(rendered)["container"]["args"]
+    installs = [line for line in script.splitlines() if "npm" in line]
+    assert len(installs) == 1
+    assert installs[0].startswith("npm ci ")
+    assert "--ignore-scripts" in installs[0]
+
+
 def test_브라우저_이미지는_digest로_고정되고_스크립트의_Playwright와_버전이_같다(
     rendered: ManifestSet,
 ) -> None:
@@ -131,6 +159,8 @@ def test_결과_파일은_감시가_읽는_자리에_쓰고_없어도_시작한�
     [read], [written] = (template[side]["artifacts"] for side in ("inputs", "outputs"))
     for artifact in (read, written):
         assert artifact["s3"] == {"key": screen_speed_key("prod")}
+        # 원본과 백업과 Workflow 로그의 자리에 쓰면 지워지거나 원본으로 읽힌다.
+        assert not artifact["s3"]["key"].startswith(("raw/", "backup/", "workflow-logs/"))
         # 압축해 두면 감시가 JSON으로 읽지 못한다.
         assert artifact["archive"] == {"none": {}}
         assert artifact["optional"] is True
