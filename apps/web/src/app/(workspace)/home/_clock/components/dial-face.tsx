@@ -20,7 +20,6 @@ import {
 } from '../utils/dial-geometry';
 import type { HourSlot, HourState } from '../utils/day-board';
 import { hourShare, hoursIn } from '../utils/hour-line';
-import './dial-face.css';
 
 /** 마감한 시각은 바탕 쪽으로 물러나고 마감 전은 희다. 고른 시각만 호박색이다. */
 const AHEAD = 'bg-tile-mark text-tile-ground';

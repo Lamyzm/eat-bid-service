@@ -23,6 +23,18 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number, dy:
   await client.detach();
 }
 
+/** 손을 뗀 뒤에도 미끄러지는 스크롤이 멎을 때까지 기다린다. 느린 기계에서는 다음 손짓까지 남아 있다. */
+async function untilStill(read: () => Promise<number>) {
+  let before = Number.NaN;
+  await expect
+    .poll(async () => {
+      const last = before;
+      before = await read();
+      return before - last;
+    })
+    .toBe(0);
+}
+
 test('시계의 다이얼 위를 위로 밀면 칸이 스크롤되고, 옆으로 끌거나 누르면 시각을 고른다', async ({
   page
 }) => {
@@ -34,8 +46,11 @@ test('시계의 다이얼 위를 위로 밀면 칸이 스크롤되고, 옆으로
   const first = await hour.textContent();
   await swipe(page, { x: x + width * 0.3, y: y + height * 0.75 }, 0, -200);
   await expect.poll(scrolled).toBeGreaterThan(100);
+  await untilStill(scrolled);
   await expect(hour).toHaveText(first!);
   await body.evaluate((node) => node.scrollTo(0, 0));
+  await untilStill(scrolled);
+  expect(await scrolled()).toBe(0);
   await swipe(page, { x: x + width * 0.2, y: y + height * 0.3 }, 220, 0);
   await expect(hour).not.toHaveText(first!);
   expect(await scrolled()).toBe(0);

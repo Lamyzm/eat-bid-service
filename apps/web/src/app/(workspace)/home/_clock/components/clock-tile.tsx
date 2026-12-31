@@ -14,6 +14,9 @@ import { useClockBoard } from '../hooks/use-clock-board';
 import { CLOCK_TILE, REGISTER_TITLE } from '../utils/tile';
 import { DayStrip, DayStripSkeleton } from './day-strip';
 import { RegisterStrip } from './register-strip';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './dial-face.css';
+import './value-grid.css';
 
 const ClockFull = lazyFull(() => import('./clock-full'));
 

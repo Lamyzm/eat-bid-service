@@ -108,7 +108,8 @@ export function homeNoticeResponse(
   const { listOpen, summarizeOpen } = auctionV1Operations;
   const { scene } = account;
   const notices = () => noticesOf(account, source);
-  if (pathname === listOpen.openApiPath)
+  // 학교 하나를 묻는 목록은 공고 상세의 `다른 공고` 창이 읽는다. 그 학교의 공고는 상세 시험의 자료가 답한다.
+  if (pathname === listOpen.openApiPath && !searchParams.has('organization'))
     return scene === 'nolist'
       ? problem(503, 'DEPENDENCY_UNAVAILABLE')
       : Response.json(

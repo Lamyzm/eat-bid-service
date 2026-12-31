@@ -68,6 +68,11 @@ export function DayStripSkeleton() {
   return (
     <>
       <NumberSkeleton asideOnly className='w-16' />
+      <div data-slot='strip-aside'>
+        <div className='flex min-h-lh items-center'>
+          <Skeleton className='h-[0.8em] w-28 bg-tile-line' />
+        </div>
+      </div>
       <TileFigure>
         <div data-slot='day-strip'>
           <div data-slot='strip-next'>

@@ -5,7 +5,6 @@
 import { formatCount, withoutPercent } from '@/shared/lib/number-format';
 
 import type { BusinessValue, NoticeValues } from '../utils/day-values';
-import './value-grid.css';
 
 export function ValueGrid({
   values: { values, unopened },
