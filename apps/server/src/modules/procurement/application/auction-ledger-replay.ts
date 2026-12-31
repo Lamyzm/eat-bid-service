@@ -46,7 +46,8 @@ export type LedgerReplay =
   | {
     readonly state: "value";
     readonly value: LedgerValue;
-    readonly modelId: SelectableValueModel;
+    /** 값을 낸 방식이다. `national`은 재생 성적이 아니라 전국 규칙으로 받은 번호표의 값이다(ADR 0148 결정 9). */
+    readonly modelId: SelectableValueModel | "national";
     readonly won: boolean;
     readonly inSample: boolean;
   }
@@ -123,29 +124,33 @@ export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): st
 export const REPLAY_NOT_COMPUTED: LedgerReplay = { state: "none", reason: "not-computed" };
 
 /**
- * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 계정의 사업장끼리 나눈 `AccountReplayValues`에서 받는다. 다시 계산한 값은
+ * 줄 묶음의 다시 계산한 값을 읽어 고른다. 화면이 쓰는 값은 이 함수가 아니라 번호표 규칙까지 거친 `AccountReplayValues`에서 받는다. 다시 계산한 값은
  * 이용권과 상관없이 지난 줄에 싣는다(12-14·12-19 사장님 결정) — 장부는 이미 개찰한 회차만 담으므로 이용권이 가리는 앞으로 넣을 값은 여기 오지 않는다.
  * reader를 비운 채 물었거나 읽기가 실패하면 503이다 — `계산 전`으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
  */
 export async function readReplayValues(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
-  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 같은 계정의 형제 업체가 쓴다. */
+  /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 묶음의 다른 업체가 쓴다. */
   withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
 ): Promise<{
   readonly build: ReplayValuesRecord["build"];
   readonly values: ReadonlyMap<string, LedgerReplay>;
   readonly read: ReplayValuesRecord;
-  /** 값을 묻지 않은 업체의 줄도 같은 선정으로 고른다. 형제 업체의 칸만 필요한 계산이 금액까지 만들지 않게 한다. */
-  readonly selected: SelectedRoundOf;
 }> {
+  const read = await readReplayRecord(reader, facts, withMonths);
+  return { build: read.build, values: replayValues(facts, selectedRoundsOf(read)), read };
+}
+
+/** 값을 고르지 않고 재료만 읽는다. 번호표를 켠 서버는 그 달 선정이 아니라 K2 줄로 값을 정한다(ADR 0148 결정 9). */
+export async function readReplayRecord(
+  reader: ReplayValueReader | null,
+  facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
+  withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] },
+): Promise<ReplayValuesRecord> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
   const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
   const supplierPartyIds = [...new Set([...withMonths.supplierPartyIds, ...offered.map((fact) => fact.supplierPartyId)])];
   const auctionAttemptIds = [...new Set([...withMonths.auctionAttemptIds, ...offered.map((fact) => fact.auctionAttemptId)])];
-  const read: ReplayValuesRecord = supplierPartyIds.length === 0
-    ? { build: null, byParty: new Map() }
-    : await reader.read({ supplierPartyIds, auctionAttemptIds });
-  const selected = selectedRoundsOf(read);
-  return { build: read.build, values: replayValues(facts, selected), read, selected };
+  return supplierPartyIds.length === 0 ? { build: null, byParty: new Map() } : reader.read({ supplierPartyIds, auctionAttemptIds });
 }

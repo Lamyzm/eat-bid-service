@@ -210,8 +210,16 @@ function statementHead(statement: ObservedStatement): string {
 
 const explainable = (text: string): boolean => /^\s*(\(?\s*select|with)\b/i.test(text);
 
+/** 대표 요청이 쓰는 계정과 표본이다. DB 하나에 한 번만 만든다. */
+export async function prepareOperationContext(database: DisposableDatabase, now: Temporal.Instant): Promise<OperationSampleContext> {
+  return sampleContext(database, await prepareAccount(database, now), now);
+}
+
 export async function runOperationCheck(input: {
   readonly database: DisposableDatabase;
+  readonly context: OperationSampleContext;
+  /** 번호표 스위치(`EATBID_VALUE_SPLIT`)다. 켠 서버는 지난 값과 넣을 공고의 값을 정하느라 SQL을 더 보낸다(ADR 0148). */
+  readonly valueSplit: "on" | "off";
   readonly capture: PlanCapture;
   readonly relationRows: ReadonlyMap<string, number>;
   /** 합성 자료의 "지금"이다. 수집 스냅숏이 2026-12-06 0시에 끝나므로 그 직전 낮으로 둔다. */
@@ -224,7 +232,7 @@ export async function runOperationCheck(input: {
   // 운영 완료 로그의 `sqlStatements`가 이 검사가 센 수와 같은지 맞댄다. 같은 정의라야 운영 숫자로 대표 요청을 고칠 수 있다(ADR 0125 결정 4).
   const loggedStatements = new Map<string, number>();
   const runtime = await createApp({
-    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl }),
+    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl, EATBID_VALUE_SPLIT: input.valueSplit }),
     clock: fixedClock(input.now),
     logWriter: (line) => {
       if (line.includes('"level":"error"')) errorLines.push(line.slice(0, 600));
@@ -245,8 +253,6 @@ export async function runOperationCheck(input: {
   const measurements: OperationMeasurement[] = [];
   const failures: string[] = [];
   try {
-    const account = await prepareAccount(input.database, input.now);
-    const context = await sampleContext(input.database, account, input.now);
     let sequence = 0;
     for (const operation of publicHttpOperationRegistry) {
       if (!isMeasuredRead(operation)) continue;
@@ -255,7 +261,7 @@ export async function runOperationCheck(input: {
         failures.push(`${operation.operationId}: 대표 요청이 없다 — operation-samples.ts에 더한다`);
         continue;
       }
-      const shape = sample(context);
+      const shape = sample(input.context);
       let url: string;
       try {
         // registry 원소의 path 타입이 operation마다 달라 합집합에서는 인자 타입이 never로 줄어든다. 검증은 buildPath 안의 schema가 한다.

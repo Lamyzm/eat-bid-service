@@ -5,7 +5,7 @@ import { kstDate } from "../domain/kst-day";
 import { kstMonth } from "../domain/kst-month";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../domain/market-position-pick";
 import type { SelectableValueModel } from "../domain/value-model-selection";
-import { cellValueOf } from "../shared/value-split/application/received-cells";
+import { cellValueOf } from "../shared/value-split/application/cell-value";
 import { pastWinnerOf } from "../shared/value-split/domain/past-value-split";
 import { REPLAY_NOT_COMPUTED, type LedgerReplay } from "./auction-ledger-replay";
 import type { LedgerValue } from "./auction-ledger-row";

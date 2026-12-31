@@ -59,18 +59,20 @@ export interface NoticeFit {
  */
 export function noticeFitOf(notice: TicketNotice): (bids: readonly FirmBidMonth[], operatorAreaIds: readonly bigint[]) => NoticeFit {
   const months = countingMonthsOf(notice.postedAt);
-  const sameItem = (entry: FirmBidMonth) =>
-    notice.itemIds.length === 0 || entry.itemIds === null || shares(entry.itemIds, notice.itemIds);
+  const bidCountOf = bidCountIn(notice, months);
   return (bids, operatorAreaIds) => {
     const recent = months === null ? [] : bids.filter((entry) => entry.openedMonth >= months.from);
-    return {
-      // 지역을 모르는 공고는 견줄 수 없어 아무도 세지 않는다.
-      bidCount: months === null || notice.areaIds.length === 0 ? 0 : recent
-        .filter((entry) => entry.openedMonth < months.before && shares(entry.areaIds ?? [], notice.areaIds) && sameItem(entry))
-        .reduce((sum, entry) => sum + entry.auctionCount, 0),
-      inAreaSince: inAreaSinceOf(notice, recent, operatorAreaIds),
-    };
+    return { bidCount: bidCountOf(recent), inAreaSince: inAreaSinceOf(notice, recent, operatorAreaIds) };
   };
+}
+
+/** 세는 달(`countingMonthsOf`) 안에서 이 공고와 지역·품목이 겹치는 공고에 넣은 수를 세는 함수를 낸다. 지역을 모르는 공고는 견줄 수 없어 아무도 세지 않는다. */
+export function bidCountIn({ areaIds, itemIds }: Omit<TicketNotice, "postedAt">, months: CountingMonths | null): (bids: readonly FirmBidMonth[]) => number {
+  if (months === null || areaIds.length === 0) return () => 0;
+  const sameItem = (entry: FirmBidMonth) => itemIds.length === 0 || entry.itemIds === null || shares(entry.itemIds, itemIds);
+  return (bids) => bids
+    .filter((entry) => entry.openedMonth >= months.from && entry.openedMonth < months.before && shares(entry.areaIds ?? [], areaIds) && sameItem(entry))
+    .reduce((sum, entry) => sum + entry.auctionCount, 0);
 }
 
 function inAreaSinceOf({ postedAt, areaIds }: TicketNotice, bids: readonly FirmBidMonth[], operatorAreaIds: readonly bigint[]): NoticeFit["inAreaSince"] {

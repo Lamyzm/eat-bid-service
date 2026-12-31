@@ -37,6 +37,9 @@ patches:
   - path: patches/server-secret-env.patch.yaml
   - path: patches/web-secret-env.patch.yaml
   - path: patches/sync-waves.patch.yaml
+  - path: patches/workflow-sync-wave.patch.yaml
+    target:
+      kind: CronWorkflow|WorkflowTemplate
 
   # 비밀값은 Infisical의 dev 환경에서 온다. 일곱 개를 하나하나 적지 않고 kind로 한 번에 건다 —
   # base에 InfisicalSecret이 늘어도 이 overlay를 고치지 않아야 두 곳이 갈라지지 않는다.

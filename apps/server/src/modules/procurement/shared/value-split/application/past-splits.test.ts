@@ -1,61 +1,82 @@
 import { describe, expect, test } from "bun:test";
-import { Temporal } from "@eatbid/domain";
 
-import { directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
-import type { PastSplitFirm } from "../domain/past-value-split";
-import { ComputedPastSplits, type PastSplitTarget } from "./past-splits";
+import {
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastGroupOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, type PastAuction,
+} from "../../../../../../fixtures/past-splits.fixture";
+import { bidsOf, MemoryTicketStore } from "../../../../../../fixtures/ticket-values.fixture";
+import type { PastSplitTarget } from "./past-rounds";
+import { ComputedPastSplits, type PastSplitQuery } from "./past-splits";
 
 const PARTIES = [71n, 72n, 73n];
-const firm = (supplierPartyId: bigint, overrides: Partial<PastSplitFirm> = {}): PastSplitFirm => ({
-  supplierPartyId, registeredBusinessId: supplierPartyId - 60n, ownCell: 9985, recorded: null, carriedCell: null, elsewhereCell: null, ...overrides,
-});
-const targetOf = (auction: PastAuction, firms: readonly PastSplitFirm[] = PARTIES.map((party) => firm(party))): PastSplitTarget =>
-  ({ auctionAttemptId: auction.id, openedAt: auction.openedAt, baseAmount: PAST_BASE, firms, reservedCells: [] });
-/** 2026-01부터 여섯 달, 달마다 30건이다. 석 달 창이면 90건이라 최소 공고 수(70)를 넘는다. */
-const history = () => [...pastAuctionsFrom("2026-01", 6, 30, PARTIES)];
-const inJune = (auctions: readonly PastAuction[]) => auctions.filter((auction) => auction.openedAt.toString().startsWith("2026-06"));
+const GROUPS = [pastGroupOf(PARTIES)];
+const targetOf = (auction: PastAuction, scored: readonly bigint[] = auction.entered): PastSplitTarget =>
+  ({ auctionAttemptId: auction.id, baseAmount: PAST_BASE, own: new Map(scored.map((party) => [party, { cell: PAST_OWN_CELL, won: true }])) });
 
-describe("지난 공고들의 나눈 값 계산", () => {
-  test("공고 수와 상관없이 투찰 시각 한 번과 공고 사실 한 번만 읽고 앞 석 달부터 읽는다", async () => {
-    const reader = new MemoryPastNoticeReader(history());
-    const targets = inJune(reader.auctions).map((auction) => targetOf(auction));
-    const splits = await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets });
-    expect(reader.calls).toEqual({ submissions: 1, notices: 1 });
-    expect(reader.windows).toEqual([{ openedFrom: "2026-02-28T15:00:00Z", openedBefore: "2026-06-30T15:00:00Z" }]);
-    expect(splits.size).toBe(30);
-    for (const split of splits.values()) {
-      expect(new Set([...split!.values()].map((value) => value.cell)).size).toBe(3);
-      expect([...split!.values()].filter((value) => value.won).length).toBeLessThanOrEqual(1);
-    }
+function harness(auctions: PastAuction[] = pastAuctionsFrom("2026-06", 1, 30, PARTIES)) {
+  const reader = new MemoryPastNoticeReader(auctions);
+  const store = new MemoryTicketStore([]);
+  // 72가 이 지역에 가장 많이 넣었다.
+  store.bidMonths.push(bidsOf(71n, 10), bidsOf(72n, 100), bidsOf(73n, 30));
+  const splits = new ComputedPastSplits(directSnapshot, reader, store);
+  const resolve = (overrides: Partial<PastSplitQuery> = {}) =>
+    splits.resolve({ groups: GROUPS, scoreBuildId: 811n, targets: auctions.map((auction) => targetOf(auction)), ...overrides });
+  return { auctions, reader, store, resolve };
+}
+
+describe("지난 공고들의 값 계산", () => {
+  test("공고 수와 상관없이 번호, 공고 사실, 목록, 차례 재료를 한 번씩만 읽는다", async () => {
+    const { resolve, reader, store, auctions } = harness();
+    const splits = await resolve();
+    expect(splits.size).toBe(auctions.length);
+    // 목록과 차례 재료가 저마다의 공고에 이어졌다.
+    for (const split of splits.values()) expect([split!.size, split!.get(72n)!.cell]).toEqual([3, PAST_OWN_CELL]);
+    expect(reader.calls).toEqual({ notices: 1, lists: 1 });
+    expect(store.pastCalls.tickets).toBe(1);
+    expect(store.calls).toMatchObject({ notices: 1, bidMonths: 1 });
   });
 
-  test("투찰한 뒤에 개찰한 회차를 더해도 지난 값이 바뀌지 않는다", async () => {
-    const before = history();
-    const targets = inJune(before).map((auction) => targetOf(auction));
-    const later = pastAuctionsFrom("2026-06", 3, 200, PARTIES).map((auction) => ({ ...auction, id: auction.id + 9_000n }));
-    const resolve = (auctions: PastAuction[]) =>
-      new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions)).resolve({ supplierPartyIds: PARTIES, targets });
-    expect(await resolve([...before, ...later])).toEqual(await resolve(before));
+  test("번호가 모두 있는 공고는 목록과 차례 재료를 읽지 않는다", async () => {
+    const { resolve, reader, store, auctions } = harness(pastAuctionsFrom("2026-06", 1, 1, PARTIES));
+    store.tickets.push(...PARTIES.map((party, index) => pastTicketOf(auctions[0]!.id, party, 9961 + index * 15, index + 1)));
+    const split = (await resolve()).get(auctions[0]!.id)!;
+    expect([...split.values()].map((value) => value.cell)).toEqual([9961, 9976, 9991]);
+    expect(reader.calls).toEqual({ notices: 1, lists: 0 });
+    expect(store.calls).toMatchObject({ notices: 0, bidMonths: 0 });
   });
 
-  test("달을 넘겨 개찰한 공고는 넣은 달보다 앞선 회차만 쓴다", async () => {
-    const straddling: PastAuction = { id: 7_777n, openedAt: Temporal.Instant.from("2026-06-01T02:00:00Z"), entered: PARTIES };
-    const reader = new MemoryPastNoticeReader([...history(), straddling]);
-    await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets: [targetOf(straddling)] });
-    // 5월에 넣었으므로 창은 2월부터다. 6월에 넣은 공고면 3월부터다.
-    expect(reader.windows[0]!.openedFrom).toBe("2026-01-31T15:00:00Z");
+  test("값이 한 곳뿐인 공고만 물으면 번호만 읽는다", async () => {
+    const { resolve, reader, auctions } = harness(pastAuctionsFrom("2026-06", 1, 5, [72n]));
+    const splits = await resolve();
+    expect([...splits.values()].map((split) => split!.get(72n)!.won)).toEqual(auctions.map(() => true));
+    expect(reader.calls).toEqual({ notices: 0, lists: 0 });
+  });
+
+  test("목록이 아직 없는 업체가 섞여 있어도 한 곳만 넣은 공고는 값을 내고, 겹치는 공고만 답이 없다", async () => {
+    const together = pastAuctionsFrom("2026-06", 1, 2, PARTIES);
+    const alone: PastAuction = { ...together[0]!, id: 5_000n, entered: [72n] };
+    const { resolve, reader } = harness([...together, alone]);
+    reader.withoutList.add(72n);
+    const splits = await resolve();
+    for (const { id } of together) expect(splits.get(id)).toBeNull();
+    expect(splits.get(alone.id)?.size).toBe(1);
+  });
+
+  test("읽은 재생 성적이 없으면 목록을 묻지 않는다", async () => {
+    const { resolve, reader } = harness();
+    const splits = await resolve({ scoreBuildId: null });
+    expect(reader.calls.lists).toBe(0);
+    expect([...splits.values()].every((split) => split === null)).toBe(true);
   });
 
   test("공고 사실을 찾지 못한 공고는 값을 지어내지 않는다", async () => {
-    const missing: PastAuction = { id: 8_888n, openedAt: Temporal.Instant.from("2026-06-10T02:00:00Z"), entered: PARTIES };
-    const splits = await new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(history()))
-      .resolve({ supplierPartyIds: PARTIES, targets: [targetOf(missing)] });
+    const { resolve } = harness();
+    const [missing] = pastAuctionsFrom("2026-07", 1, 1, PARTIES);
+    const splits = await resolve({ targets: [targetOf({ ...missing!, id: 8_888n })] });
     expect(splits.get(8_888n)).toBeNull();
   });
 
   test("공고마다 밀린 다른 요청에 차례를 준다", async () => {
-    const reader = new MemoryPastNoticeReader(history());
-    const targets = inJune(reader.auctions).map((auction) => targetOf(auction));
+    const { resolve, auctions } = harness();
     let resolved = false;
     let turns = 0;
     const otherRequest = () => {
@@ -64,14 +85,14 @@ describe("지난 공고들의 나눈 값 계산", () => {
       setImmediate(otherRequest);
     };
     setImmediate(otherRequest);
-    await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets });
+    await resolve();
     resolved = true;
-    expect(turns).toBeGreaterThanOrEqual(targets.length - 1);
+    expect(turns).toBeGreaterThanOrEqual(auctions.length - 1);
   });
 
   test("물을 공고가 없으면 읽지 않는다", async () => {
-    const reader = new MemoryPastNoticeReader(history());
-    expect((await new ComputedPastSplits(directSnapshot, reader).resolve({ supplierPartyIds: PARTIES, targets: [] })).size).toBe(0);
-    expect(reader.calls).toEqual({ submissions: 0, notices: 0 });
+    const { resolve, reader, store } = harness();
+    expect((await resolve({ targets: [] })).size).toBe(0);
+    expect([reader.calls, store.pastCalls]).toEqual([{ notices: 0, lists: 0 }, { tickets: 0, first: 0 }]);
   });
 });

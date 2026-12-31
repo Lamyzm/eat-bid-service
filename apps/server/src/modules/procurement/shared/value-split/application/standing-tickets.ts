@@ -7,7 +7,7 @@ import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 import { positionAmount, scaled, type BidPositionResult } from "../../../domain/bid-position-rule";
 import { multipleText } from "../../../domain/market-position-pick";
 import { fixedCellOf } from "../domain/ticket-fixing";
-import { amountKey } from "./account-values";
+import { basisSupplierOf, isAtBase, latestByNumber, ticketsOfGroup } from "./given-tickets";
 import type { TicketGroup } from "./ticket-group";
 import type { NewTicket, ShownValue, StoredTicket, TicketState } from "./ticket-store";
 
@@ -47,13 +47,14 @@ export function standingOf({ group, target, state }: {
   readonly state: TicketState;
 }): Standing {
   const members = new Set(group.members.map((member) => member.businessNumber));
-  const relevant = state.tickets.filter((ticket) => ticket.auctionAttemptId === target.auctionAttemptId
-    && (ticket.workspaceId === group.workspaceId || members.has(ticket.businessNumber)));
+  const relevant = ticketsOfGroup(
+    state.tickets.filter((ticket) => ticket.auctionAttemptId === target.auctionAttemptId), group.workspaceId, members,
+  );
   const inGroup = (ticket: StoredTicket) => ticket.workspaceId === group.workspaceId;
-  const atBase = (ticket: StoredTicket) => amountKey(ticket.baseAmount) === amountKey(target.baseAmount);
-  const current = new Map(relevant.filter(atBase).map((ticket) => [ticket.businessNumber, ticket]));
-  // 저장한 순서로 읽으므로 뒤 줄이 앞 줄을 덮어, 두 번 정정된 공고에서도 마지막 배수가 남는다.
-  const earlier = new Map(relevant.filter((ticket) => !current.has(ticket.businessNumber)).map((ticket) => [ticket.businessNumber, ticket]));
+  // 두 번 정정된 공고에서도 마지막 배수가 남는다.
+  const latest = [...latestByNumber(relevant, target.baseAmount)];
+  const current = new Map(latest.filter(([, ticket]) => isAtBase(ticket, target.baseAmount)));
+  const earlier = new Map(latest.filter(([, ticket]) => !isAtBase(ticket, target.baseAmount)));
   const settled = new Map([...current].filter(([, ticket]) => !inGroup(ticket) || fixedCellOf(ticket) !== null));
   const waiting = [...current.values(), ...earlier.values()].filter((ticket) => !settled.has(ticket.businessNumber));
   const byParty = new Map(state.shown
@@ -65,7 +66,6 @@ export function standingOf({ group, target, state }: {
     return value === undefined ? [] : [[member.businessNumber, value] as const];
   }));
   const own = relevant.filter(inGroup);
-  const first = own.filter((ticket) => ticket.basisSupplierPartyId !== null).sort((left, right) => left.sequence - right.sequence)[0];
   return {
     settled,
     moved: waiting.filter((ticket) => !inGroup(ticket)).map((ticket) => recarried(ticket, target)),
@@ -81,7 +81,7 @@ export function standingOf({ group, target, state }: {
       ...[...settled.values(), ...waiting].filter((ticket) => !inGroup(ticket)).map((ticket) => ticket.cell),
       ...[...shown.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
     ],
-    basisSupplierPartyId: first?.basisSupplierPartyId ?? null,
+    basisSupplierPartyId: basisSupplierOf(relevant, group.workspaceId),
   };
 }
 

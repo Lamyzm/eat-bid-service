@@ -88,8 +88,11 @@ export const auctionLedgerReplaySchema = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("value"),
     value: auctionLedgerValueSchema,
-    /** 값을 낸 모델이다. 모델 목록의 권위는 값 모델 장부다(ADR 0090 결정 4). */
-    modelId: z.enum(["k2", "v6", "b0"]),
+    /**
+     * 값을 낸 모델이다. 모델 목록의 권위는 값 모델 장부다(ADR 0090 결정 4). `national`은 K2가 있는 사업장이 없어 전국 규칙으로 받은 번호표의
+     * 값이고, 번호표를 켠 서버만 낸다(ADR 0148 결정 9).
+     */
+    modelId: z.enum(["k2", "v6", "b0", "national"]),
     won: z.boolean(),
     inSample: z.boolean(),
   }),

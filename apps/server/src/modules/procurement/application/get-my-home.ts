@@ -17,7 +17,7 @@ import { type AccountReplayValues, splitCalculationVersion } from "../shared/val
 import type { AuctionLedgerReader } from "./auction-ledger-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { RESULT_PERIODS_CALCULATION_VERSION } from "./get-my-result-periods";
-import { partiesOf, selectMyLedgerBusinesses, type MyLedgerBusiness } from "./my-auction-ledger";
+import { partiesOf, selectMyLedgerBusinesses } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import type { MyHomeReader } from "./my-home-reader";
 import { closingAskedOf, closingTodayOf, type MyHomeClosingRowRecord } from "../home/application/home-closing-today";
@@ -32,7 +32,7 @@ import {
   type MyHomeOpeningDayRecord,
   type MyHomeSituationRecord,
 } from "./my-home-sections";
-import type { MyResultTallyReader } from "./my-result-tallies";
+import type { MyResultTallyReader, MyResultTallyRecord } from "./my-result-tallies";
 import { replayComparisonOf, type ResultReplayComparison } from "./replay-comparison";
 import type { ResultSpan } from "./result-period-tally";
 
@@ -147,7 +147,7 @@ export class GetMyHome {
     const selectedIds = tally.selected.map((business) => business.registeredBusinessId);
     // 줄·커서·확장 연결은 서로 기다릴 까닭이 없다. 셋이 다른 연결을 쓰므로 요청 하나가 풀을 셋까지 쓴다.
     const [lines, cursor, readiness] = await Promise.all([
-      this.readRows(input, tally.selected, spans, asOf),
+      this.readRows(input, tally, spans, asOf),
       this.cursors.readCursor({ workspaceId: input.workspaceId, principalId: input.principalId }),
       this.readiness.read(input.workspaceId),
     ]);
@@ -200,7 +200,7 @@ export class GetMyHome {
    */
   private async readRows(
     input: GetMyHomeInput,
-    selected: readonly MyLedgerBusiness[],
+    { selected, ticketGroups }: Pick<MyResultTallyRecord, "selected" | "ticketGroups">,
     spans: ReturnType<typeof homeSpans>,
     asOf: Temporal.Instant,
   ): Promise<{
@@ -241,6 +241,7 @@ export class GetMyHome {
     const replay = await this.replay.read({
       workspaceId: input.workspaceId,
       facts: candidates.flatMap((candidate) => candidate.partyFact === null ? [] : [candidate.partyFact]),
+      ticketGroups,
     });
     return {
       rows: [...withReplay(candidates, replay.values), ...upcomingRowsOf(upcoming)],
