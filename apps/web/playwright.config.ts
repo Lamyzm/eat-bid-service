@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 import { signedInStorageState } from './e2e/support/session-fixture';
+import { BUN_WITH_TEST_CLOCK, nodeWithTestClock } from './e2e/support/test-clock';
 
 const HOST = '127.0.0.1';
 // 기본 포트는 CI와 저장소 문서가 쓰는 값이다. 운영체제가 특정 대역을 예약해 둔 개발 기기에서도 같은
@@ -52,7 +53,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'bun e2e/support/auction-contract-fixture-server.ts',
+      command: `${BUN_WITH_TEST_CLOCK} e2e/support/auction-contract-fixture-server.ts`,
       url: `${FIXTURE_ORIGIN}/health`,
       env: { EATBID_FIXTURE_PORT: FIXTURE_PORT },
       reuseExistingServer: false,
@@ -62,6 +63,7 @@ export default defineConfig({
       command: `pnpm exec next dev --hostname ${HOST} --port ${WEB_PORT}`,
       url: WEB_ORIGIN,
       env: {
+        ...nodeWithTestClock,
         API_URL: FIXTURE_ORIGIN,
         NEXT_PUBLIC_SENTRY_DISABLED: 'true',
         // 업체 화면(#1005)을 연 web이다. 닫힌 web(운영 기본)은 프로덕션 build 스위트(playwright.cache.config.ts)가 본다.

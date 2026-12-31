@@ -87,7 +87,7 @@ export type TicketList =
   | { readonly kind: "pending" }
   /** 아직 한 번도 계산하지 않은 업체다. 막 등록한 업체가 그렇다. */
   | { readonly kind: "waiting" }
-  /** 석 달 기록이 모자라 K2를 정의할 수 없다. */
+  /** 석 달 기록이 모자라 이 공고의 K2를 만들 수 없다. 기록이 넉넉하던 때 만든 목록이 있으면 `ready`다. */
   | { readonly kind: "too-few-records" };
 
 /** 공고마다, 업체마다의 K2 상태다. 물은 업체는 모두 있고, 최신 개정본을 찾지 못한 공고는 빠진다. */

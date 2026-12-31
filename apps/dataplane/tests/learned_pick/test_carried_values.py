@@ -102,12 +102,12 @@ def test_옮긴_줄은_다시_계산하지_않고_적힌_그대로_쓴다() -> N
     assert _compute([marked]).rows[0] == marked
 
 
-def test_기억이_모자라게_된_업체의_옛_줄은_옮기지_않는다() -> None:
-    # 업체 9는 기억이 70건에 못 미친다. 앞 build에 줄이 있었더라도 지금 기준으로 값을 내지 않는다.
-    stale = replace(_whole().rows[0], supplier_party_id=9)
+def test_기억이_모자라게_된_업체는_앞서_만든_줄만_남기고_새로_만들지_않는다() -> None:
+    # 업체 9는 기억이 70건에 못 미친다. 앞 달에는 넉넉해 공고 하나의 줄이 있었다.
+    earlier = replace(_whole().rows[0], supplier_party_id=9)
 
-    result = _compute([stale])
+    result = _compute([earlier])
 
     assert result.firms_below_memory_minimum == (9,)
-    assert all(row.supplier_party_id != 9 for row in result.rows)
-    assert result.carried_count == 0
+    assert [row for row in result.rows if row.supplier_party_id == 9] == [earlier]
+    assert result.carried_count == 1

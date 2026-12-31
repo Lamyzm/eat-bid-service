@@ -1,6 +1,6 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 학습 맞춤 모형·값 build(#254 표)를 얹는다.
 // 여기서만 확인되는 것은 SQL과 권한이다 — 값 줄이 쓴 개정본과 관측 번호 순 최신 개정본의 입력 열 비교, 활성 값 build만 읽기,
-// 개찰 달 모형 유무, API 역할의 값 읽기·스위치 쓰기, 그리고 화면 장부의 `learned` 줄.
+// 활성 모형 유무, 모형이 다른 줄이 섞인 build, API 역할의 값 읽기·스위치 쓰기, 그리고 화면 장부의 `learned` 줄.
 import { describe, expect, test } from "bun:test";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -23,6 +23,8 @@ const KIMHAE = 4901n;
 const MODEL_BUILD = 701n;
 const OLD_VALUE_BUILD = 711n;
 const VALUE_BUILD = 712n;
+const NEXT_MODEL_BUILD = 702n;
+const CARRIED_VALUE_BUILD = 713n;
 // 시드 가중치 바이트 'npz'의 sha256이다. 장부 판은 연구 동결본이든 운영 학습본이든 저장된 weights의 sha256 앞 12자리다 — 연구 동결
 // 파일의 sha(`research_freeze_sha256`)는 일부러 다른 값으로 둬 판이 그쪽을 쓰지 않는지 함께 가른다.
 const modelSha256 = "207040fa141238a4f7268fe56968eb205c799bd18b71ff34169713e15f1a00c2";
@@ -64,7 +66,7 @@ const revisionSeed = `
   values (9101, ${KIMHAE}, 'eligibility_area'), (9111, ${KIMHAE}, 'eligibility_area'), (9118, ${KIMHAE}, 'eligibility_area');
 `;
 
-/** 2026-09 개찰 달 모형 하나와 값 build 둘이다. 옛 값 build(711)가 먼저 활성이고 712는 아직 쓰는 중이다. */
+/** 2026-09 모형 하나와 값 build 둘이다. 옛 값 build(711)가 먼저 활성이고 712는 아직 쓰는 중이다. */
 const learnedSeed = `
   insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
   overriding system value
@@ -103,6 +105,31 @@ async function activateNewValueBuild(owner: ReturnType<typeof postgres>): Promis
     update mart.build set status = 'verified', computed_at = '2026-09-07T01:00:00Z', row_count = 4 where build_id = ${VALUE_BUILD};
     update mart.build set status = 'superseded', superseded_at = '2026-09-07T01:00:00Z' where build_id = ${OLD_VALUE_BUILD};
     update mart.build set status = 'active', activated_at = '2026-09-07T01:00:00Z' where build_id = ${VALUE_BUILD};
+  `);
+}
+
+/** 2026-10 모형을 물리고, 8101의 줄은 앞 모형의 것을 그대로 옮기고 8109만 새 모형으로 계산한 값 build로 갈아 끼운다(ADR 0148 결정 2). */
+async function activateNextModel(owner: ReturnType<typeof postgres>): Promise<void> {
+  await owner.unsafe(`
+    insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
+    overriding system value
+    select next.build_id, base.mart_name, base.source_release_id, base.calc_version || '-next', base.builder_version, 'building', '2026-09-08T00:00:00Z', '2026-09-08T00:00:00Z'
+      from mart.build base join (values (${MODEL_BUILD}, ${NEXT_MODEL_BUILD}), (${VALUE_BUILD}, ${CARRIED_VALUE_BUILD})) next (base_id, build_id) on next.base_id = base.build_id;
+    insert into mart.learned_pick_model
+      (build_id, award_month_kst, weights, weights_format, model_sha256, trained_by, research_freeze_sha256, research_code_hash,
+       train_from_month_kst, train_to_month_kst, validation_month_kst, validation_b0_ratio, lambda_value, chosen_step, train_unit_count, past_round_count,
+       memory_window_months, memory_minimum_rounds, torch_version, torch_seed, numpy_seed)
+    select ${NEXT_MODEL_BUILD}, '2026-10-01', '\\x6e707a32'::bytea, weights_format, encode(sha256('\\x6e707a32'::bytea), 'hex'), trained_by, research_freeze_sha256, research_code_hash,
+           '2023-09-01', '2026-08-01', '2026-09-01', validation_b0_ratio, lambda_value, chosen_step, train_unit_count, past_round_count,
+           memory_window_months, memory_minimum_rounds, torch_version, torch_seed, numpy_seed
+      from mart.learned_pick_model where build_id = ${MODEL_BUILD};
+    insert into mart.learned_pick_value
+      (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths, expected_position_wins, memory_round_count, model_build_id)
+    values (${CARRIED_VALUE_BUILD}, ${MY_SUPPLIER_PARTY_ID}, 8101, 9101, 9956, 0.53, 412, ${MODEL_BUILD}),
+      (${CARRIED_VALUE_BUILD}, ${MY_SUPPLIER_PARTY_ID}, 8109, 9109, 9870, 0.5, 71, ${NEXT_MODEL_BUILD});
+    update mart.build set status = 'verified', computed_at = '2026-09-08T01:00:00Z', row_count = 1 where build_id in (${NEXT_MODEL_BUILD}, ${CARRIED_VALUE_BUILD});
+    update mart.build set status = 'superseded', superseded_at = '2026-09-08T01:00:00Z' where build_id in (${MODEL_BUILD}, ${VALUE_BUILD});
+    update mart.build set status = 'active', activated_at = '2026-09-08T01:00:00Z' where build_id in (${NEXT_MODEL_BUILD}, ${CARRIED_VALUE_BUILD});
   `);
 }
 
@@ -149,9 +176,8 @@ describe("학습 맞춤 값 PostgreSQL 읽기", () => {
         "8101": { kind: "value", multipleTenThousandths: 9956, memoryRounds: 412, model },
         // 최신 9112의 기초금액이 바뀌었다.
         "8102": { kind: "auction-inputs-changed" },
-        // 개찰 시각이 없어 개찰 달 모형을 정할 수 없다.
-        "8103": { kind: "no-value", modelAvailable: false },
-        // 값 줄이 없지만 그 공고의 개찰 달(2026-09) 모형은 있다.
+        // 값 줄은 없지만 활성 모형은 있다. 8103처럼 개찰 시각을 모르는 공고도 같다.
+        "8103": { kind: "no-value", modelAvailable: true },
         "8104": { kind: "no-value", modelAvailable: true },
         // 최신 9118에만 참가제한지역 코드가 붙었다.
         "8108": { kind: "auction-inputs-changed" },
@@ -183,6 +209,18 @@ describe("학습 맞춤 값 PostgreSQL 읽기", () => {
       }
       expect(await reader.readFirms({ supplierPartyIds: [RIVAL], auctionAttemptIds: [] }))
         .toEqual(new Map([[RIVAL, { valueBuild: after.valueBuild, byAuction: new Map() }]]));
+
+      // 모형이 바뀐 뒤 옮긴 줄은 처음 계산한 모형을, 새로 계산한 줄은 새 모형을 근거로 낸다.
+      await activateNextModel(owner);
+      const carried = (await reader.read({ supplierPartyId: MY_SUPPLIER_PARTY_ID, auctionAttemptIds: [8101n, 8109n, 8104n] })).byAuction;
+      expect(carried.get(8101n)).toEqual({ kind: "value", multipleTenThousandths: 9956, memoryRounds: 412, model });
+      expect(carried.get(8109n)).toMatchObject({ kind: "value", multipleTenThousandths: 9870, model: { modelBuildId: NEXT_MODEL_BUILD, openedMonth: "2026-10" } });
+      expect(carried.get(8104n)).toEqual({ kind: "no-value", modelAvailable: true });
+
+      // 활성 모형이 없으면 값 작업이 새 공고를 계산하지 못한다.
+      await owner`update mart.build set status = 'superseded', superseded_at = '2026-09-09T00:00:00Z' where build_id = ${NEXT_MODEL_BUILD.toString()}`;
+      expect((await reader.read({ supplierPartyId: MY_SUPPLIER_PARTY_ID, auctionAttemptIds: [8104n] })).byAuction.get(8104n))
+        .toEqual({ kind: "no-value", modelAvailable: false });
     });
   }, 240_000);
 });

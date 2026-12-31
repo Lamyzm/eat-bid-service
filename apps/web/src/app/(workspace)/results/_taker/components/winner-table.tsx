@@ -14,6 +14,7 @@ import { SubjectLine } from '@/app/(workspace)/results/_components/subject-line'
 import { useBoardBusinesses } from '@/app/(workspace)/results/_hooks/use-board-businesses';
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
 import { useGrowingRows } from '@/app/(workspace)/results/_hooks/use-growing-rows';
+import { useOtherYears } from '@/app/(workspace)/results/_hooks/use-other-years';
 import { gapBetween } from '@/app/(workspace)/results/_utils/gap';
 import { openingDay, shortDay } from '@/app/(workspace)/results/_utils/kst-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
@@ -25,13 +26,14 @@ type Auctions = NonNullable<MyWinnerRankingV1Response['winner']>['auctions'];
 export function WinnerTable({ auctions }: { readonly auctions: Auctions }) {
   const { thisMonth } = useBoardScope();
   const { nameOf } = useBoardBusinesses();
+  const otherYears = useOtherYears(auctions);
   const { drawn, end } = useGrowingRows(auctions);
   return (
     <>
       <BoardTable>
         <TableHeader>
           <TableRow>
-            <TableHead scope='col' className='w-14 @md/table:w-16'>
+            <TableHead scope='col' className={otherYears ? 'w-20' : 'w-14 @md/table:w-16'}>
               개찰일
             </TableHead>
             <TableHead scope='col' className='text-left'>

@@ -8,7 +8,7 @@ import type { CanonicalDecimal, Temporal } from "@eatbid/domain";
 
 import type { KstMonth } from "../domain/kst-month";
 
-/** 개찰 달 하나에 쓸 모형 한 벌의 근거다. 가중치는 서버가 읽지 않는다 — 값은 dataplane이 계산했다. */
+/** 값을 계산한 모형 한 벌의 근거다. 가중치는 서버가 읽지 않는다 — 값은 dataplane이 계산했다. */
 export interface LearnedPickModelRecord {
   readonly modelBuildId: bigint;
   /** 모형 가중치의 sha256(소문자 16진수 64자)이다. 판은 앞 12자리다. */
@@ -26,7 +26,8 @@ export interface LearnedPickModelRecord {
 
 /**
  * 공고 하나의 읽기 결과다. 값 줄이 있어도 그 줄이 쓴 개정본과 지금 최신 개정본(관측 번호 순)의 입력 열이 다르면
- * `auction-inputs-changed`다. 값 줄이 없으면 그 공고의 개찰 달 모형이 있는지를 함께 알려 물러선 까닭을 가를 수 있게 한다.
+ * `auction-inputs-changed`다. 값 줄이 없으면 계산에 쓸 활성 모형이 있는지를 함께 알려 물러선 까닭을 구분할 수 있게 한다. 값 작업은 다음 달에 개찰하는
+ * 공고도 활성 모형으로 계산하므로 공고의 개찰 달은 묻지 않는다(ADR 0148 결정 2).
  */
 export type LearnedPickLookup =
   | {
