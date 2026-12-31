@@ -111,7 +111,7 @@ VALUE_TARGET_DRIFT_SQL = f"""
 # - build의 입력 시각(`as_of`) 뒤에 대상이 된 사업장은 다음 build의 몫이라 보지 않는다(ADR 0118 Consequences: 그 사이는 B0).
 #   build가 물린 지 유예가 안 된 동안도 보지 않는다.
 # - build의 업체 기록(`mart.learned_pick_value_firm`)에 업체가 없으면 `not-in-build` — 12-10~11 사건의 꼴이다.
-# - `below-memory-minimum`은 명시된 결과다(서버가 계산식 값을 낸다).
+# - `below-memory-minimum`은 명시된 결과다. 서버는 앞서 만든 목록이 옮겨져 있으면 그 값을, 없으면 전국 규칙이나 계산식 값을 낸다.
 # - `computed`인데 값 줄이 build가 다룬 공고 수보다 적으면 `missing-values`. 값 계산은 `computed` 업체마다 대상 공고 전부에 한 줄씩
 #   내므로(`values_job.compute_values`, 앞 build에서 옮긴 줄도 센다) build가 다룬 공고 수는 업체별 줄 수의 최댓값과 같다. 그래서 build 행을 한 번만 업체별로 묶어
 #   (PK 앞머리 `(build_id, supplier_party_id)`) 두 수를 함께 얻는다 — 공고 수를 `count(distinct)`로 다시 세면 build 행을 두 번 훑는다.

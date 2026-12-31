@@ -332,7 +332,7 @@ export function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPic
 }
 
 /**
- * 이용권 밖 공고의 이용권 전 값이다(#394). eatbid 값과 같은 길(하한율 90, 개찰 달 모형의 값 줄, 공고 입력이 그대로)로 고르고, 모형의
+ * 이용권 밖 공고의 이용권 전 값이다(#394). eatbid 값과 같은 길(하한율 90, 활성 값 build의 값 줄, 공고 입력이 그대로)로 고르고, 모형의
  * 학습 끝 달이 개찰 달보다 앞설 때만 낸다 — 그래야 "그 달이 오기 전에 미리 계산해 둔 값"이다. 학습 기간이 개찰 달에 닿은 모형의 값은
  * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이다(`LedgerShare`).
  */

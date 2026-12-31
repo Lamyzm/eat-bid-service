@@ -424,72 +424,93 @@ def test_계산_중에_실패하면_활성_build와_그_줄이_그대로이고_�
     }
 
 
-def test_모형이_바뀌면_앞_build의_줄을_옮기지_않고_모두_다시_계산한다(
+def test_다음_달_공고를_앞_달_모형으로_계산하고_모형이_바뀐_뒤에도_이미_만든_목록을_그대로_둔다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
     engine: FakeEngine,
     frozen: int,
 ) -> None:
     services = pipeline_services
-    notice, _ = _notice(services, base_amount=1_000_071)
-    firm = _party(services)
-    first = _build(services, store)
-    engine.asked.clear()
-    # 같은 달 모형을 새 발행에서 다시 올리면 모형 build가 바뀐다.
-    _publish(services)
-    model_build_id = _import_model(services, store)
-    assert model_build_id != frozen
-
-    second = _build(services, store)
-
-    assert (second.model_build_id, second.carried_count) == (model_build_id, 0)
-    assert engine.take_asked({notice}) == {(firm, notice)}
-    assert _rows(services, first.build_id, {notice})[firm, notice][-2] == frozen
-    assert (
-        _rows(services, second.build_id, {notice})[firm, notice][-2] == model_build_id
+    december, _ = _notice(services, base_amount=1_000_071)
+    kept, _ = _notice(services, base_amount=1_000_072, opened_at=JANUARY_OPENING)
+    changed, changed_no = _notice(
+        services, base_amount=1_000_073, opened_at=JANUARY_OPENING
     )
+    mine = {december, kept, changed}
+    firm, thin_firm = sorted((_party(services), _party(services)))
+    both = (firm, thin_firm)
 
+    first = _build(services, store)
 
-@pytest.mark.parametrize("deployed_first", [True, False])
-def test_첫_자동_월_학습이_배포보다_앞이어도_뒤여도_새_달_값을_모두_새_모형으로_만든다(
-    pipeline_services: PipelineServices,
-    store: PsycopgLearnedPickStore,
-    engine: FakeEngine,
-    frozen: int,
-    deployed_first: bool,
-) -> None:
-    services = pipeline_services
-    december, _ = _notice(services, base_amount=1_000_081)
-    january, _ = _notice(services, base_amount=1_000_082, opened_at=JANUARY_OPENING)
-    mine = {december, january}
-    firm = _party(services)
-    if deployed_first:
-        _build(services, store)
-        # 다음 달에 여는 공고는 아직 계산하지 않는다. 지금과 같다.
-        assert engine.take_asked(mine) == {(firm, december)}
-    else:
-        _build_with_old_code(services, store, {(firm, december)}, frozen)
+    assert (first.model_build_id, first.award_month) == (frozen, "2026-12")
+    assert engine.take_asked(mine) == {(f, attempt) for f in both for attempt in mine}
+    before = _rows(services, first.build_id, mine)
 
+    # 달이 바뀌어 새 모형이 활성이 된다. 한 업체는 새 달의 기억이 모자라고, 공고 하나는 정정되고 하나는 새로 올라온다.
     trained = _train(services, store, FakeTrainer(), "2027-01")
     assert (trained.status, trained.reason) == ("active", None)
-    if not deployed_first:
-        # 옛 코드가 새 모형으로 값을 한 번 만든 뒤에 이 변경이 배포된다.
-        _build_with_old_code(services, store, {(firm, january)}, trained.build_id)
-
-    after = _build(services, store, as_of=JANUARY)
-
-    assert (after.model_build_id, after.award_month) == (trained.build_id, "2027-01")
-    assert after.carried_count == 0
-    assert engine.take_asked(mine) == {(firm, january)}
-    rows = _rows(services, after.build_id, mine)
-    assert set(rows) == {(firm, january)}
-    assert len(rows[firm, january][-1]) == TICKET_COUNT
-
-    # 그 뒤로는 새 모형의 줄을 옮긴다.
     _publish(services)
-    later = _build(services, store, as_of=JANUARY)
+    _notice(
+        services,
+        base_amount=1_000_074,
+        external_bid_id=changed_no,
+        opened_at=JANUARY_OPENING,
+    )
+    added, _ = _notice(services, base_amount=1_000_075, opened_at=JANUARY_OPENING)
+    mine.add(added)
+    engine.below_memory.add(thin_firm)
+
+    second = _build(services, store, as_of=JANUARY)
+
+    assert (second.model_build_id, second.award_month) == (trained.build_id, "2027-01")
+    assert engine.take_asked(mine) == {(firm, changed), (firm, added)}
+    rows = _rows(services, second.build_id, mine)
+    # 기억이 모자란 업체도 앞서 만든 목록은 남는다. 정정된 공고와 새 공고의 값만 없다. 12월 공고는 마감이 지나 대상이 아니다.
+    assert set(rows) == {
+        (firm, kept),
+        (firm, changed),
+        (firm, added),
+        (thin_firm, kept),
+    }
+    for f in both:
+        assert rows[f, kept] == before[f, kept]
+        assert _computed_in(services, second.build_id, {kept})[f, kept] == (
+            first.build_id
+        )
+    assert {rows[firm, attempt][-2] for attempt in (changed, added)} == {
+        trained.build_id
+    }
+    assert second.firms_below_memory_minimum == (thin_firm,)
+
+    # 그 뒤 회차에서도 앞 달 모형의 목록과 새 모형의 목록이 함께 남는다.
+    _publish(services)
+    third = _build(services, store, as_of=JANUARY)
     assert engine.take_asked(mine) == set()
-    assert _rows(services, later.build_id, mine) == rows
+    assert _rows(services, third.build_id, mine) == rows
+
+
+def test_모형만_바뀌고_발행이_그대로여도_새_build를_만들고_줄을_모두_옮긴다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    engine: FakeEngine,
+    frozen: int,
+) -> None:
+    services = pipeline_services
+    notice, _ = _notice(services, base_amount=1_000_081, opened_at=JANUARY_OPENING)
+    _party(services)
+    first = _build(services, store, as_of=JANUARY)
+    trained = _train(services, store, FakeTrainer(), "2027-01")
+    engine.asked.clear()
+
+    second = _build(services, store, as_of=JANUARY)
+
+    # 운영 기대 `learned-pick-value-lag`가 값 build를 모형보다 뒤에 만들었는지 본다. 옮길 것뿐이어도 build는 새로 만든다.
+    assert second.build_id != first.build_id
+    assert second.model_build_id == trained.build_id
+    assert engine.asked == []
+    assert _rows(services, second.build_id, {notice}) == _rows(
+        services, first.build_id, {notice}
+    )
 
 
 def test_줄을_옮겨도_공고의_값이_처음_만들어진_시각은_밀리지_않는다(

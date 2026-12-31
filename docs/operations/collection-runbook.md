@@ -743,9 +743,9 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
   ```
 
-- 다시 돌려도 이미 있는 값은 다시 계산하지 않는다(ADR 0148 결정 2). 활성 build가 같은 규칙과 같은 모형의 것이면 공고의 관측 입력이 바뀐 줄만 계산하고 나머지는 옮겨 적는다.
-  지난 회차의 원본이나 파서를 고쳐 그달 값을 모두 다시 만들어야 하면 `learned_pick/tickets.py`의 `TICKET_RULE_VERSION`을 올려 배포한다. 고른 배수의 규칙까지 바꿨으면
-  `values_job.py`의 `VALUE_RULE_VERSION`을 올린다. 모형이 바뀌면 저절로 모두 다시 계산한다. 줄을 어느 build가 계산했는지는 `mart.learned_pick_value.computed_in_build_id`에 있다.
+- 다시 돌려도 이미 있는 값은 다시 계산하지 않는다(ADR 0148 결정 2). 활성 build가 같은 규칙의 것이면 공고의 관측 입력이 바뀐 줄만 계산하고 나머지는 옮겨 적는다. 모형이 바뀌어도 같다.
+  지난 회차의 원본, 파서, 모형을 고쳐 열린 공고의 값을 모두 다시 만들어야 하면 `learned_pick/tickets.py`의 `TICKET_RULE_VERSION`을 올려 배포한다. 그때 이번 모형의 기억이 최소 건수보다 적은 업체는 앞서 만든 목록을 잃고 전국 규칙을 받는다. 고른 배수의 규칙까지 바꿨으면
+  `values_job.py`의 `VALUE_RULE_VERSION`을 올린다. 줄을 어느 build가 계산했는지는 `mart.learned_pick_value.computed_in_build_id`에 있다.
 
 - 2026-12에는 운영 학습이 없다(ADR 0076 2026-12 한시 보완). 그달 모형은 이미지에 실린 연구 동결본을 운영자가 한 번 올린다.
   활성 모형이 없으면 값 회차는 `no-active-model`로 건너뛰고 이 기대도 울리지 않는다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
@@ -761,7 +761,7 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
 `eatbid-learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 배운다. 2025-06부터 M−2달까지의 (업체, 달) 학습 단위로
 배우고 M−1달로 걸음과 λ를 고른 뒤 `mart.learned_pick_model` build로 물리고, 같은 workflow가 값 계산을 이어서 돈다. 인자는 연구
 동결본(`FREEZE.json`) 그대로이고 CPU 4스레드다. 이 기대는 4일 09:00 KST가 지났는데 활성 모형 build의 개찰 달이 이번 달이 아닐 때
-열린다(2027-01부터). 모형이 없어도 서버는 지금 계산식 값으로 물러서므로 화면은 비지 않는다.
+열린다(2027-01부터). 그달 모형이 없는 동안 올라온 공고는 앞 달 모형으로 계산하므로 화면은 비지 않는다. 그 공고들은 모형이 생긴 뒤에도 앞 달 모형의 값을 마감까지 쓴다(ADR 0148 결정 2).
 
 - 먼저 그 회차가 돌았는지 본다. `argo list -n eatbid --prefix eatbid-learned-pick-train`. 실패면 학습 단계 로그의 마지막 JSON
   한 줄(`status`·`reason`·`validation_ratio`·`chosen_step`·`peak_memory_mib`)과 오류를 본다. `[learned-pick-train]`으로 시작하는
@@ -1053,9 +1053,8 @@ ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 
 아래는 정상이라 세지 않는다.
 
 - 값을 받는 업체가 모두 석 달 기록이 모자란 때. 그 업체들은 `mart.learned_pick_value_firm`에 `below-memory-minimum`으로 남아 있다.
-- 활성 모형의 달이 아닌 달에 개찰하는 공고.
 - 직전 정규 회차가 시작한 뒤에 발행이 끝난 공고. 22:54 뒤에 올라온 공고는 다음 날 07:54 회차가 처음 다루므로 08:24부터 센다.
-- 하한 90%가 아니거나 기초금액이 없거나 취소된 공고. 값 계산과 같은 조건(`learned_pick/target_notice.py`)을 쓴다.
+- 하한 90%가 아니거나 기초금액이 없거나 취소된 공고. 값 계산과 같은 조건(`learned_pick/target_notice.py`)을 쓴다. 다음 달에 개찰하는 공고도 값 계산의 대상이라 센다.
 
 업체에서 시작하는 일은 세지 않는다. 활성 값 build가 없는 일, build가 다뤘어야 하는데 빠뜨린 업체, 업체 사이에 값 수가 다른 일은 `value-coverage`다. 막 등록한 업체는 5분 회차가 못 다뤄도 다음 정규 회차가 받는다.
 

@@ -68,8 +68,8 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
 업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
-물린 build의 키와 겹치지 않게 한다. 새 build를 만들 때 활성 build가 같은 규칙과 같은 모형의 것이면 관측 입력이 같은 공고의 줄은 옮겨 적고 새 공고·입력이 바뀐 공고·새
-업체만 계산하며, 모형이 바뀌면 모두 다시 계산한다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 2). 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
+물린 build의 키와 겹치지 않게 한다. 새 build를 만들 때 활성 build가 같은 규칙의 것이면 관측 입력이 같은 공고의 줄은 옮겨 적고 새 공고·입력이 바뀐 공고·새
+업체만 활성 모형으로 계산한다. 개찰 달은 묻지 않아 다음 달에 개찰하는 공고도 계산하고, 모형이 바뀌어도 이미 만든 줄은 그대로 둔다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 2). 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
 읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
 돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 

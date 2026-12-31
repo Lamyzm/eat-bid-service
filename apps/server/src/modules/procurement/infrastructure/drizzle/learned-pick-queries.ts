@@ -1,5 +1,5 @@
 /**
- * @module 책임: 활성 학습 맞춤 값 build에서 (업체, 공고 목록)의 값·모형 근거·입력 열 일치·개찰 달 모형 유무를 한 문장으로 읽는 SQL과,
+ * @module 책임: 활성 학습 맞춤 값 build에서 (업체, 공고 목록)의 값·모형 근거·입력 열 일치·활성 모형 유무를 한 문장으로 읽는 SQL과,
  * 값이 쓴 개정본과 최신 개정본의 K2 입력 열을 견주는 비교식 표를 소유한다(ADR 0076 결정 6).
  *
  * 한 문장으로 읽는 이유는 값 build가 요청 사이에 바뀔 수 있어서다. 값 줄·build 계산 시각·모형 근거를 따로 읽으면 다른 build를 섞어 판과
@@ -13,6 +13,7 @@ import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { LearnedPickObservableInput } from "../../domain/learned-pick-table";
 
 export const LEARNED_PICK_VALUE_MART = "learned_pick_value";
+const LEARNED_PICK_MODEL_MART = "learned_pick_model";
 
 type Comparison = (used: SQL, latest: SQL) => SQL;
 
@@ -139,11 +140,7 @@ export function learnedPickValuesQuery(input: {
              else ${inputsEqual(used, latest)}
            end as inputs_same,
            exists (
-             select 1
-               from mart.learned_pick_model month_model
-               join mart.build month_build on month_build.build_id = month_model.build_id
-              where month_model.award_month_kst = (date_trunc('month', latest.opened_at at time zone 'Asia/Seoul'))::date
-                and month_build.status in ('active', 'superseded')
+             select 1 from mart.build usable where usable.mart_name = ${LEARNED_PICK_MODEL_MART} and usable.status = 'active'
            ) as model_available
       from latest_revision latest
      cross join firm
