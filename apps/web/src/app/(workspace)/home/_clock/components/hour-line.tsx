@@ -4,15 +4,15 @@
  */
 'use client';
 
-import { Fragment, useRef, type CSSProperties } from 'react';
+import { Fragment, useState, type CSSProperties } from 'react';
 
 import { RowFill } from '@/shared/ui/grow-bar';
 
-import { pinOnChange } from '../utils/bead-pin';
 import type { ClockBoard } from '../utils/clock-board';
 import { slotNote } from '../utils/slot-note';
 import { hourGap, hourOfNow, hourRange, hourShare, hoursIn, noteRoom } from '../utils/hour-line';
-import { HourBead } from './hour-bead';
+import { shownOnChange, type ShownHour } from '../utils/shown-hour';
+import { HourBead, type BeadChange } from './hour-bead';
 import { MoreNotices } from './more-notices';
 import './hour-line.css';
 
@@ -26,14 +26,14 @@ export function HourLine({
   const hours = hoursIn(range);
   const slotOf = new Map(slots.map((slot) => [slot.hour, slot]));
   const taken = [...slotOf.keys()];
-  const pin = useRef<number | null>(null);
-  /** 판이 여닫히려 할 때 고정을 옮기고, 이번 여닫힘을 막을지 돌려준다. */
-  const isStopped = (hour: number, isOpening: boolean, reason: string) => {
-    // 고정한 시각이 줄에서 사라지면 판도 함께 없어진다. 고정만 남아 다른 시각을 막지 않게 한다.
-    const pinned = pin.current !== null && slotOf.has(pin.current) ? pin.current : null;
-    const next = pinOnChange({ pinned, hour, isOpening, reason });
-    pin.current = next.pinned;
-    return next.isStopped;
+  const [shown, setShown] = useState<ShownHour | null>(null);
+  // 새로 읽은 공고에 그 시각이 없으면 목록도 사라진다. 고정만 남아 다른 시각을 막지 않게 한다.
+  if (shown !== null && !slotOf.has(shown.hour)) setShown(null);
+  const changeShown = (hour: number, isOpening: boolean, details: BeadChange) => {
+    const change = { hour, isOpening, reason: details.reason };
+    // 고정한 동안 지나간 마우스는 Base UI에도 알리지 않는다. 알리면 목록을 가리켜 뜬 것으로 여겨 Tab이 목록 안으로 들어가지 않는다.
+    if (shownOnChange(shown, change) === shown) details.cancel();
+    setShown((now) => shownOnChange(now, change));
   };
   return (
     <div
@@ -72,7 +72,8 @@ export function HourLine({
               note={slotNote(slot, { day, today, now })}
               more={<MoreNotices slot={slot} day={day} picked={picked} />}
               isMany={businessIds.length > 1}
-              isStopped={isStopped}
+              isShown={shown?.hour === hour}
+              onShownChange={(isOpening, details) => changeShown(hour, isOpening, details)}
               style={place}
             />
             {slot.note === null ? null : (

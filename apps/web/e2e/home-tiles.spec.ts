@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { lookAgain, stopRewriting, watchBuild } from './support/home/home-intake';
 import { looksDuring } from './support/home/home-motion';
 import {
+  drawRows,
   frame,
   homeReady,
   openHome,
@@ -393,6 +394,34 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(list).toHaveCount(1);
   });
 
+  test('가리켜 뜬 목록을 누른 뒤 Tab을 누르면 목록 안의 공고로 가고, 목록을 지나면 그 목록은 닫히고 다음 시각만 뜬다', async ({
+    page
+  }) => {
+    await openHome(page, { account: '3' });
+    const line = page.getByRole('group', { name: '마감 시각마다 공고 수' });
+    // 바로 다음 구슬이 공고 하나뿐인 시각이라 초점만 가도 카드가 뜨는 자리다.
+    const single = line.getByRole('link').nth(1);
+    const bead = line.getByRole('button').first();
+    const list = page.getByRole('dialog');
+    const shown = page.locator(
+      '[data-slot=popover-content]:visible, [data-slot=hover-card-content]:visible'
+    );
+    await bead.hover();
+    await expect(list).toHaveCount(1);
+    await page.waitForTimeout(800);
+    await bead.click();
+    await page.mouse.move(8, 700);
+    const links = list.getByRole('link');
+    const count = await links.count();
+    await expect(links.first()).toBeFocused();
+    for (let step = 1; step < count; step += 1) await page.keyboard.press('Tab');
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(single).toBeFocused();
+    await expect(list).toHaveCount(0);
+    await expect(shown).toHaveCount(1);
+  });
+
   test('목록을 내린 뒤 다른 시각을 고르면 그 시각의 첫 공고부터 보인다', async ({ page }) => {
     await openHome(page, { search: '?open=clock' });
     await hourSections(page).last().scrollIntoViewIfNeeded();
@@ -604,6 +633,17 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await expect(notice(3)).toBeFocused();
     await expect(notice(3)).toHaveAttribute('aria-pressed', 'true');
     await expect(heading).toHaveText(schools[1]!);
+  });
+
+  test('eatbid 값이었다면 낙찰 표를 내린 뒤 사업장을 바꾸면 그 사업장의 첫 공고부터 보인다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=missed' });
+    await drawRows(page, 120);
+    expect(await scrolled(page)).toBeGreaterThan(0);
+    await pickBusiness(page, /^해오름푸드/);
+    await expect.poll(() => scrolled(page)).toBe(0);
+    await expect(sheet(page).getByRole('row').nth(1)).toBeInViewport({ ratio: 1 });
   });
 
   test('옆으로 비킨 칸은 맨 아래 끝을 눌러도 판이 닫히지 않고 그 칸이 열린다', async ({ page }) => {

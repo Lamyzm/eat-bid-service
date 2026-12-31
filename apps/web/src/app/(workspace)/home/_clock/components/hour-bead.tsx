@@ -24,12 +24,16 @@ const BEAD =
   'grid h-(--hour-hit) w-(--hour-hit-wide) place-items-center rounded-full border-0 p-0 outline-none hover:bg-transparent focus-visible:ring-0 aria-expanded:bg-transparent';
 const PANEL = 'max-h-[min(30rem,var(--available-height))] w-84 rounded-summary p-2';
 
+/** 목록이 여닫히려 할 때 Base UI가 주는 것 가운데 줄이 쓰는 둘이다. */
+export type BeadChange = { readonly reason: string; readonly cancel: () => void };
+
 export function HourBead({
   slot,
   note,
   more,
   isMany,
-  isStopped,
+  isShown,
+  onShownChange,
   style
 }: {
   readonly slot: HourSlot;
@@ -37,8 +41,9 @@ export function HourBead({
   /** 목록 끝에 설, 읽지 않은 나머지 공고로 가는 줄이다. */
   readonly more: ReactNode;
   readonly isMany: boolean;
-  /** 이 시각의 판이 여닫히려 할 때 막을지 묻는다. 답은 줄이 고정한 시각을 보고 정한다. */
-  readonly isStopped: (hour: number, isOpening: boolean, reason: string) => boolean;
+  /** 이 시각의 목록이 떠 있는지다. 한 번에 한 시각만 뜨게 줄이 정한다. */
+  readonly isShown: boolean;
+  readonly onShownChange: (isOpening: boolean, details: BeadChange) => void;
   readonly style: CSSProperties;
 }) {
   const [only, another] = slot.notices;
@@ -56,11 +61,7 @@ export function HourBead({
   );
   if (only !== undefined && another === undefined && slot.count === 1)
     return (
-      <HoverCard
-        onOpenChange={(isOpening, details) => {
-          if (isOpening && isStopped(slot.hour, isOpening, details.reason)) details.cancel();
-        }}
-      >
+      <HoverCard open={isShown} onOpenChange={onShownChange}>
         <HoverCardTrigger
           {...beadHover}
           render={
@@ -87,11 +88,7 @@ export function HourBead({
       </HoverCard>
     );
   return (
-    <Popover
-      onOpenChange={(isOpening, details) => {
-        if (isStopped(slot.hour, isOpening, details.reason)) details.cancel();
-      }}
-    >
+    <Popover open={isShown} onOpenChange={onShownChange}>
       <PopoverTrigger
         appearance='plain'
         openOnHover
