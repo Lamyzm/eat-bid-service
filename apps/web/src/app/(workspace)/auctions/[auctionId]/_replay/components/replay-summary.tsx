@@ -1,5 +1,4 @@
-/** @module 책임: 실제로 넣은 값과 방식마다 낙찰, 하한 이상, 하한미달이 몇 건인지와 낙찰값과의 차이를 칸 색 위의 표로 견준다. */
-import { MergedName } from '@/entities/value-method/components/merged-name';
+/** @module 책임: 실제로 넣은 값과 `eatbid 추천`이 낙찰, 하한 이상, 하한미달이 몇 건인지와 낙찰값과의 차이를 칸 색 위의 표로 견준다. */
 import { formatPercentPointDelta, groupDigits } from '@/shared/lib/number-format';
 
 import type { ReplayLine } from '../utils/replay-rows';
@@ -22,18 +21,18 @@ export function ReplaySummary({ lines }: { readonly lines: readonly ReplayLine[]
           ))}
         </tr>
       </thead>
-      {lines.map(({ key, name, method, note, mine, won, above, below, gap }) => (
+      {lines.map(({ key, name, mine, won, above, below, gap }) => (
         <tbody key={key} className='border-t border-tile-line'>
           <tr>
             <th
               scope='row'
-              className='max-w-0 pt-2 pr-1 text-left font-normal [@media(height<43.75rem)]:pt-1'
+              className='max-w-0 py-2 pr-1 text-left font-normal [@media(height<43.75rem)]:py-1'
             >
               <b
                 data-tile-tone={mine ? 'sky' : undefined}
                 className='block truncate text-control leading-snug font-bold text-tile-ink'
               >
-                <MergedName name={name} sole={method} />
+                {name}
               </b>
             </th>
             <td className='text-section leading-none font-bold'>{groupDigits(won)}</td>
@@ -41,14 +40,6 @@ export function ReplaySummary({ lines }: { readonly lines: readonly ReplayLine[]
             <td>{groupDigits(below)}</td>
             <td className='whitespace-nowrap'>
               {gap === null ? '–' : formatPercentPointDelta(gap.text)}
-            </td>
-          </tr>
-          <tr>
-            <td
-              colSpan={HEADS.length + 1}
-              className='pb-2 text-left text-table leading-snug text-tile-sub [@media(height<43.75rem)]:pb-1'
-            >
-              {note}
             </td>
           </tr>
         </tbody>

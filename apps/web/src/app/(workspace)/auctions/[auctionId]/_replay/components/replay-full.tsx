@@ -1,4 +1,4 @@
-/** @module 책임: 펼친 `eatbid 값이었다면` 칸을 잇는다. 기준 사업장이 넣은 공고가 있으면 실제 값과 방식마다의 값을, 없으면 전국 값과 실제 낙찰을 견준다. */
+/** @module 책임: 펼친 `eatbid 값이었다면` 칸을 잇는다. 기준 사업장이 넣은 공고가 있으면 실제 값과 `eatbid 추천`을, 없으면 전국 값과 실제 낙찰을 견준다. */
 'use client';
 
 import { useMemo } from 'react';
@@ -40,7 +40,6 @@ export default function ReplayFull() {
           <NationalBoard
             item={item}
             name={standing?.name ?? null}
-            modelIds={values.modelIds}
             rows={nationalRows(rounds, values)}
           />
         ) : (

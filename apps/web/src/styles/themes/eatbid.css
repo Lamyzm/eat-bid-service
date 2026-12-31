@@ -139,6 +139,11 @@
   --eb-tile-blue-halo: rgb(255 255 255 / 0.45);
   --eb-tile-blue-action: #0e3f96;
   --eb-tile-blue-action-hover: #0b3580;
+  /* 파란 칸 위의 추천 숫자와, 고른 사업장의 흰 칸에 서는 보조 글·추천·낙찰 글이다(#1547). 흰 칸은 어두운 바탕에서도 희므로 넷 다 두 바탕의 값이 같다. */
+  --eb-tile-blue-offer: #b5fbe3;
+  --eb-tile-blue-picked-sub: #3c5f9e;
+  --eb-tile-blue-picked-offer: #056b64;
+  --eb-tile-blue-picked-won: #8a5a00;
   --eb-tile-teal-picked: rgb(189 238 235 / 0.4);
   --eb-tile-teal-month: rgb(255 255 255 / 0.45);
   --eb-tile-amber-line-other: #a87000;
@@ -298,6 +303,10 @@
   --eb-tile-blue-halo: rgb(255 255 255 / 0.4);
   --eb-tile-blue-action: #0f3675;
   --eb-tile-blue-action-hover: #0c2d63;
+  --eb-tile-blue-offer: #b5fbe3;
+  --eb-tile-blue-picked-sub: #3c5f9e;
+  --eb-tile-blue-picked-offer: #056b64;
+  --eb-tile-blue-picked-won: #8a5a00;
   --eb-tile-teal-picked: rgb(20 58 56 / 0.4);
   --eb-tile-teal-month: rgb(255 255 255 / 0.08);
   --eb-tile-amber-line-other: #fabf49;

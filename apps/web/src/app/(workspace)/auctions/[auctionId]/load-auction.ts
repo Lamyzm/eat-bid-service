@@ -9,9 +9,7 @@ import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 import type {
   MyAuctionModelValuesRead,
   MyAuctionOutcomeRead,
-  MyValueMethodWinsRead,
-  PrivateWorkspaceScope,
-  ResultScope
+  PrivateWorkspaceScope
 } from '@/api/account';
 import type { CurrentSessionRead, MyBusinessesRead } from '@/api/account/server';
 import type { AnalysisDistributionQueryInput } from '@/api/analysis';
@@ -21,7 +19,6 @@ import type { OrganizationBiddersRead, OrganizationRoundsRead } from '@/api/orga
 
 import {
   auctionReads,
-  sourceScope,
   valuedAuctionIds,
   type AuctionReads,
   type BiddersQuery,
@@ -41,7 +38,6 @@ export interface AuctionFirstReads {
   readonly market: AnalysisDistributionV1Response | null;
   readonly roster: AuctionRostersV1Response | null;
   readonly values: MyAuctionModelValuesRead | null;
-  readonly source: MyValueMethodWinsRead | null;
 }
 
 export type AuctionLoad =
@@ -55,8 +51,6 @@ export type AuctionLoad =
         readonly businessIds: readonly string[];
         readonly auctionIds: readonly string[];
       };
-      /** 추천의 방식을 물은 구간이다. 물을 값이 없으면 null이다. */
-      readonly sourced: ResultScope | null;
       readonly first: AuctionFirstReads;
     }
   | { readonly kind: 'not-found' }
@@ -89,7 +83,6 @@ export interface AuctionDependencies {
     readonly businessIds: readonly string[];
     readonly auctionIds: readonly string[];
   }) => Promise<MyAuctionModelValuesRead>;
-  readonly readSource: (scope: ResultScope) => Promise<MyValueMethodWinsRead>;
 }
 
 function scopeOf(session: CurrentSessionRead | null): PrivateWorkspaceScope | null {
@@ -144,21 +137,16 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       rounds?.kind === 'rounds' ? rounds.response.rounds.map((round) => round.auctionId) : []
     )
   };
-  const sourced =
-    standing === null || valued.auctionIds.length === 0
-      ? null
-      : sourceScope(standing.businessId, notice, dependencies.asOf);
-  const [values, source] = await Promise.all([
-    settle(sourced === null ? null : valued, dependencies.readValues),
-    settle(sourced, dependencies.readSource)
-  ]);
+  const values = await settle(
+    standing === null || valued.auctionIds.length === 0 ? null : valued,
+    dependencies.readValues
+  );
   return {
     kind: 'ready',
     scope,
     notice,
     reads,
     valued,
-    sourced,
     first: {
       outcome,
       businesses,
@@ -166,8 +154,7 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       bidders,
       market: market?.kind === 'distribution' ? market.response : null,
       roster,
-      values,
-      source
+      values
     }
   };
 }

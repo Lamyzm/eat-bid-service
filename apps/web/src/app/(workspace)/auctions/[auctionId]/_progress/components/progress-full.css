@@ -1,8 +1,108 @@
-/* 명단이 나오기 전 첫 칸의 펼침이다. 휴대폰에서 시간, 참여 업체 수, 단계 셋이 겹치지 않고 서는 높이를 준다. 자료 판은 남은 높이에서 스크롤한다. */
+/* 명단이 나오기 전 첫 칸의 펼침이다(#1547). 왼쪽은 시간과 단계, 값, 그림이 위아래로 서고 그림이 남은 높이를 갖는다. 표의 줄은 사업장 수만큼 높이를 나눠, 열 곳까지는 판을
+   내리지 않는다. */
+@reference '../../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
 @layer components {
+  [data-slot='full-time'] {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 1.25rem;
+    border-bottom: 1px solid var(--tile-line);
+    padding-bottom: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    > [data-slot='notice-number'] {
+      --number: clamp(2.75rem, 15cqw, 5rem);
+      min-width: 7rem;
+      &[data-long] {
+        font-size: clamp(1.75rem, 9cqw, 3rem);
+      }
+    }
+    > [data-slot='progress-steps'] {
+      flex: 1;
+    }
+  }
+  [data-slot='tile-side'] > [data-slot='notice-value'] {
+    --value-size: clamp(2.75rem, 12.5cqw, 5rem);
+    display: flex;
+    width: 100%;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.25rem;
+    padding-top: 0.75rem;
+    > [data-slot='value-head'],
+    > [data-slot='value-below'] {
+      width: 100%;
+    }
+  }
+  [data-slot='place-plot'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 0.75rem;
+  }
+  /* 노트북을 확대한 폭과 가로로 든 휴대폰이다. 단계 줄이 숫자 아래로 내려가고, 높이까지 모자라면 그림을 뺀다. */
+  @container tile-side (width < 25rem) {
+    [data-slot='full-time'] {
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      > [data-slot='notice-number'] {
+        height: 3rem;
+        font-size: 2.5rem;
+        line-height: 1.2;
+        &[data-long] {
+          font-size: 2rem;
+          line-height: 1.5;
+        }
+      }
+      > [data-slot='progress-steps'] {
+        width: 100%;
+        flex: none;
+      }
+    }
+  }
+  @container tile-side (height < 23rem) {
+    [data-slot='place-plot'] {
+      display: none;
+    }
+  }
+  [data-slot='value-sheet'] {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+  }
+  [data-slot='value-table'] tbody {
+    --spacing-row: max(2.75rem, min(4.75rem, calc((100cqh - 8.5rem) / var(--rows))));
+  }
+  /* 사업장이 적으면 지난 낙찰이 아래에 이어 선다. 그 줄들이 남은 높이를 나눠 갖는다. */
+  [data-slot='value-table'][data-few] tbody {
+    --spacing-row: 3.25rem;
+  }
+  @variant lg {
+    [data-slot='past-wins'] tbody {
+      --spacing-row: clamp(
+        1.625rem,
+        calc((100cqh - 13.25rem - var(--firms) * 3.25rem) / var(--rounds)),
+        2.75rem
+      );
+    }
+  }
+  [data-slot='value-table'] tr[data-picked] > * {
+    background: var(--eb-brand-weak);
+  }
+  /* 휴대폰에서는 칸이 한 번에 스크롤한다(`expand-board.css`의 `data-phone-flow`). 왼쪽에 서던 것들이 제 높이대로 쌓이고 그림은 공고 수만큼 높다. */
   @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
-    [data-slot='tile-full']:has(> [data-slot='tile-side'] [data-slot='progress-steps']) {
-      grid-template-rows: min(26rem, 64%) minmax(0, 1fr);
+    [data-phone-flow][data-expanded] [data-slot='tile-side']:has(> [data-slot='full-time']) {
+      height: auto;
+      /* 높이까지 묶는 칸은 내용으로 늘어나지 않는다. 안의 글자 크기는 폭만 본다. */
+      container-type: inline-size;
+    }
+    [data-slot='place-plot'] {
+      height: calc(var(--rounds) * 1.625rem + 5rem);
+      flex: none;
     }
   }
 }

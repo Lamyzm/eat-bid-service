@@ -31,18 +31,18 @@ export function AuctionSkeleton({ children }: { readonly children: ReactNode }) 
 
 export function AuctionTileSkeleton({
   title,
-  tone
+  tone,
+  face = <FaceSkeleton />
 }: {
   readonly title: string;
   readonly tone: TileTone;
+  readonly face?: ReactNode;
 }) {
   return (
     <div data-slot='board-tile' data-tile-tone={tone} className='rounded-[24px]'>
       <div data-slot='tile-body'>
         <p data-slot='tile-title'>{title}</p>
-        <div data-slot='tile-face'>
-          <FaceSkeleton />
-        </div>
+        <div data-slot='tile-face'>{face}</div>
       </div>
     </div>
   );
