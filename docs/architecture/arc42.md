@@ -43,6 +43,7 @@ PostgreSQL에 기록한다. 인증 제공자는 사용자 신원을 증명하지
 
 사용자 크롬의 eatbid 확장은 eaT 화면 옆 사이드 패널에서 우리 값을 띄우고, 사용자 본인 세션으로 넣은 금액과 eaT
 판정을 읽어 Server public API로 보낸다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md)).
+사이트와 확장 사이에는 확장이 있는지 묻기와 eaT에서 공고 열기 두 가지 말만 오간다([ADR 0143](../adr/0143-site-asks-extension-to-open-notice-in-eat.md)).
 
 NeaT 실제 제출, eaT 원본 시스템, 인증 제공자, R2, GitHub/GHCR은 외부다. 자세한 관계는
 [c4.md](c4.md)의 System Context를 따른다.

@@ -28,7 +28,14 @@ export function fitCanvas(element: HTMLCanvasElement): Canvas | null {
 export function watchCanvas(element: HTMLCanvasElement, onChange: () => void): () => void {
   const resized = new ResizeObserver(onChange);
   resized.observe(element);
-  const themed = new MutationObserver(onChange);
+  const { classList } = document.documentElement;
+  // 화면을 옮길 때마다 같은 class가 다시 쓰인다. 밝기가 정말 바뀐 때만 알린다.
+  let dark = classList.contains('dark');
+  const themed = new MutationObserver(() => {
+    if (classList.contains('dark') === dark) return;
+    dark = !dark;
+    onChange();
+  });
   themed.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   // 배율이 다른 모니터로 창을 옮기면 자리 크기는 그대로라 따로 듣는다. 조건이 지금 배율이라 바뀔 때마다 다시 건다.
   let density: MediaQueryList | null = null;

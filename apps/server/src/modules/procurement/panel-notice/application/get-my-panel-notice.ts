@@ -26,8 +26,9 @@ import type { OpenAuctionReader } from "../../application/open-auction-reader";
 import { auctionId } from "../../domain/auction-id";
 import { latestPublishedOpening } from "../../shared/roster-publication/application/roster-publication";
 import type { ClosedNoticeReader } from "./closed-notice-reader";
-import { canReadGiven, eatbidOf, openedEatbid, type OpenedEatbidPorts } from "./opened-eatbid";
+import { canReadGiven, eatbidOf, givenEatbidFor, openedEatbid, type OpenedEatbidPorts } from "./opened-eatbid";
 import { belowFloorCountOf, ownBelowFloor, placeOf, runnerUpOf, type OpenedRoster } from "./opened-roster";
+import { myBusinessesOnNotice, NO_PANEL_NOTICE_INCLUDES, recentYearOf, type PanelNoticeExtraPorts, type PanelNoticeIncludes } from "./panel-notice-extras";
 import type { MyPanelNoticeRecord, OpenedOutcome, OpenedPanelNotice, PanelNoticeBase } from "./panel-notice-record";
 import { pastAwardsOf } from "./past-awards";
 
@@ -45,6 +46,8 @@ export interface GetMyPanelNoticeInput {
   readonly registeredBusinessId: bigint;
   /** eaT 화면에서 읽은 공고번호-차수다. 계약 schema가 꼴을 이미 확인했다. */
   readonly bidNo: string;
+  /** 보내지 않으면 아무것도 덧붙이지 않는다. */
+  readonly include?: PanelNoticeIncludes;
 }
 
 export type GetMyPanelNoticeFailure = RegisteredBusinessForbidden | ProcurementDependencyUnavailable | AuctionRosterIntegrityError;
@@ -60,7 +63,7 @@ interface NoticeRead {
 }
 
 export class GetMyPanelNotice {
-  constructor(private readonly ports: OpenedEatbidPorts & {
+  constructor(private readonly ports: OpenedEatbidPorts & PanelNoticeExtraPorts & {
     readonly access: Pick<CheckAuctionAmountAccess, "holdsPass">;
     readonly openAuctions: OpenAuctionReader;
     readonly closedNotices: ClosedNoticeReader;
@@ -71,7 +74,15 @@ export class GetMyPanelNotice {
     readonly clock: Clock;
   }) {}
 
+  /** 최근 1년은 공고와 상관없는 숫자라 공고 기록과 나란히 읽는다. 소유 판정은 두 읽기가 저마다 한다. */
   execute(input: GetMyPanelNoticeInput): Effect.Effect<MyPanelNoticeRecord, GetMyPanelNoticeFailure> {
+    const record = this.recordOf(input);
+    if (input.include?.recentYear !== true) return record;
+    return Effect.all([record, recentYearOf(this.ports, input)], { concurrency: "unbounded" })
+      .pipe(Effect.map(([found, recentYear]) => "auction" in found ? { ...found, recentYear } : found));
+  }
+
+  private recordOf(input: GetMyPanelNoticeInput): Effect.Effect<MyPanelNoticeRecord, GetMyPanelNoticeFailure> {
     const { ports } = this;
     const self = this;
     return Effect.gen(function* () {
@@ -97,20 +108,43 @@ export class GetMyPanelNotice {
       failure instanceof AuctionNotFound ? Effect.succeed({ state: "auction-not-found" }) : Effect.fail(failure)));
   }
 
-  /** 순서가 권한 경계다. 등록 소유를 먼저, 이용권을 그다음에 보고, 공고가 있는지는 둘을 지난 뒤에만 답한다. */
+  /**
+   * 순서가 권한 경계다. 등록 소유를 먼저, 이용권을 그다음에 보고, 공고가 있는지는 둘을 지난 뒤에만 답한다. 이용권이 없는 계정에 공고 사실을 내는 것은
+   * `without-pass`로 물은 요청뿐이고, 마감 전에 준 값은
+   * 여기서 뺀다. 그 값을 읽는 조회는 마감 뒤에 장부를 그대로 내고 이용권을 보지 않는다(`givenEatbidFor`·`openedEatbid`).
+   */
   private async readNotice(
     input: GetMyPanelNoticeInput,
     asOf: Temporal.Instant,
   ): Promise<NoticeRead | Extract<MyPanelNoticeRecord, { state: "no-pass" | "auction-not-found" }>> {
     const { ports } = this;
+    const include = input.include ?? NO_PANEL_NOTICE_INCLUDES;
     const [business] = await ports.snapshot.run((handle) =>
       selectMyLedgerBusinesses(ports.businesses, handle, input.workspaceId, [input.registeredBusinessId]));
     if (business === undefined) throw new RegisteredBusinessForbidden();
-    if (!await ports.access.holdsPass(input.workspaceId)) return { state: "no-pass" };
+    const pass = await ports.access.holdsPass(input.workspaceId) ? "active" as const : "none" as const;
+    if (pass === "none" && !include.withoutPass) return { state: "no-pass" };
     const located = await this.locate(input, business, asOf);
     const auction = located === null ? null : await ports.auctions.findById(auctionId(located.auctionAttemptId));
     if (located === null || auction === null) return { state: "auction-not-found" };
-    return { input, business, listedOpen: located.listedOpen, ...await this.roundsOf(auction, asOf) };
+    const [{ base, round }, myBusinesses] = await Promise.all([
+      this.roundsOf(auction, asOf),
+      include.myBusinesses
+        ? myBusinessesOnNotice(ports, { workspaceId: input.workspaceId, auctionAttemptId: located.auctionAttemptId })
+        : undefined,
+    ]);
+    return {
+      input,
+      business,
+      listedOpen: located.listedOpen,
+      round,
+      base: {
+        ...base,
+        ...(include.withoutPass ? { pass } : {}),
+        ...(myBusinesses === undefined ? {} : { myBusinesses }),
+        ...(include.itemLabel ? { itemLabel: auction.classification?.itemLabel ?? null } : {}),
+      },
+    };
   }
 
   private async locate(input: GetMyPanelNoticeInput, business: MyLedgerBusiness, asOf: Temporal.Instant) {
@@ -159,7 +193,7 @@ export class GetMyPanelNotice {
     const { ports } = this;
     return Effect.gen(function* () {
       const eatbid = yield* openedEatbid(ports, {
-        workspaceId: input.workspaceId, business, auction: base.auction, asOf: base.asOf, round, roster,
+        workspaceId: input.workspaceId, pass: base.pass, business, auction: base.auction, asOf: base.asOf, round, roster,
       });
       const row = outcome.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
       const winner = round === undefined ? null : roundWinnerOf(round, roundOutcomeOf(round)) ?? null;
@@ -194,7 +228,13 @@ function fromPromise<Value>(run: () => Promise<Value>): Effect.Effect<Value, Reg
 
 function waitingOf({ input, base }: NoticeRead, outcome: Exclude<MyAuctionOutcomeRecord, OpenedOutcome>): MyPanelNoticeRecord {
   const row = outcome.beforeOpening?.rows.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
-  return { state: "waiting", ...base, rosterExpectedAt: outcome.rosterExpectedAt ?? null, bid: row?.bid ?? null, eatbid: eatbidOf(row?.eatbid) };
+  return {
+    state: "waiting",
+    ...base,
+    rosterExpectedAt: outcome.rosterExpectedAt ?? null,
+    bid: row?.bid ?? null,
+    eatbid: givenEatbidFor(base.pass, eatbidOf(row?.eatbid)),
+  };
 }
 
 /** 마감했는가다. 마감 시각을 모르면 개찰 시각으로 본다. 둘 다 모르면 끝났다고 할 근거가 없다. */

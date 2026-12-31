@@ -12,7 +12,8 @@ pnpm-lock.yaml
 /coverage
 
 # next.js
-/.next/
+/.next*/
+/storybook-static/
 /out/
 
 # production

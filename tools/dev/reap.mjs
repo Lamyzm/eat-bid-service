@@ -55,11 +55,14 @@ export function ownerLabels(repoRoot) {
   ];
 }
 
+/** 데몬이 응답하지 않으면 `docker ps`는 끝없이 기다린다. 그러면 회수 작업자가 남고 뒤의 일이 돌지 않는다(#1563). */
+const LIST_TIMEOUT_MS = 30_000;
+
 export function listDevContainers() {
   const output = docker([
     "ps", "--all", "--filter", `label=${DEV_DATABASE_LABEL}`,
     "--format", `{{.Names}}\t{{.State}}\t{{.Label "${WORKTREE_LABEL_KEY}"}}\t{{.Label "${REPOSITORY_LABEL_KEY}"}}`,
-  ]).stdout.trim();
+  ], { timeout: LIST_TIMEOUT_MS }).stdout.trim();
   if (!output) return [];
   return output.split(/\r?\n/u).map((line) => {
     const [name, state, worktree, repository] = line.split("\t");
@@ -149,7 +152,7 @@ export function judgeTestContainers(names, startedAtOf, { exists = processExists
 
 /** 주인이 죽은 시험 DB를 버린다. 다른 저장소의 컨테이너는 이 label이 없어 목록에 오르지 않는다. */
 export function reapAbandonedTestContainers(startedAtOf, { say, apply }) {
-  const output = docker(["ps", "--all", "--filter", `label=${TEST_DATABASE_LABEL}`, "--format", "{{.Names}}"]).stdout.trim();
+  const output = docker(["ps", "--all", "--filter", `label=${TEST_DATABASE_LABEL}`, "--format", "{{.Names}}"], { timeout: LIST_TIMEOUT_MS }).stdout.trim();
   const verdicts = judgeTestContainers(output ? output.split(/\r?\n/u) : [], startedAtOf);
   for (const { name, action, reason } of verdicts) {
     if (action === "remove" && apply) removeContainer(name);

@@ -1,15 +1,17 @@
 /**
  * @module 책임: 우리 Server가 돌려준 HTTP 결과(상태 번호와 본문)를 공개 계약 schema로 확인해 패널이 쓸 사실(로그인 상태, 맞춘 등록
- * 사업장, 공고 값, 이용권 기간, 지난 낙찰과 개찰 결과, 실패의 참조 번호)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
+ * 사업장, 공고 값, 이용권 기간, 공고 기록, 오늘 넣을 공고, 실패의 참조 번호)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
  */
 import { extensionV1Operations } from '@eatbid/contracts/api/v1/extension';
 import {
   businessBidValueV1ResponseSchema,
   meV1Operations,
   myPanelNoticeV1ResponseSchema,
+  myPanelTodayV1Operations,
   myReadinessV1Operations,
   type BusinessBidValueV1Response,
   type MyPanelNoticeV1Response,
+  type MyPanelTodayV1Response,
   type MyReadinessV1Response,
 } from '@eatbid/contracts/api/v1/me';
 import { problemDetailsSchema } from '@eatbid/contracts/api';
@@ -79,9 +81,15 @@ export function sessionFact(result: ServerResult): SessionFact {
   return { kind: 'signed-in', account: accountLabel(session.account) };
 }
 
-/** eaT 로그인 업체를 등록 사업장 목록과 맞춘 결과다. */
+/** 이 계정에 등록한 사업장 하나다. 사업자번호는 싣지 않는다. */
+export interface AccountBusiness {
+  readonly businessId: string;
+  readonly label: string | null;
+}
+
+/** eaT 로그인 업체를 등록 사업장 목록과 맞춘 결과다. `businesses`는 계정의 사업장 전부이고 등록 순서다. */
 export type BusinessMatch =
-  | { readonly kind: 'matched'; readonly businessId: string; readonly label: string | null }
+  | { readonly kind: 'matched'; readonly businessId: string; readonly label: string | null; readonly businesses: readonly AccountBusiness[] }
   | { readonly kind: 'unregistered' }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'forbidden' }
@@ -100,7 +108,12 @@ export function matchBusiness(result: ServerResult, businessNumber: string): Bus
   const found = parsed.data.businesses.find((business) => business.businessNumber === businessNumber);
   return found === undefined
     ? { kind: 'unregistered' }
-    : { kind: 'matched', businessId: found.businessId, label: found.supplierLabel ?? null };
+    : {
+      kind: 'matched',
+      businessId: found.businessId,
+      label: found.supplierLabel ?? null,
+      businesses: parsed.data.businesses.map((business) => ({ businessId: business.businessId, label: business.supplierLabel ?? null })),
+    };
 }
 
 export type BidValueFact =
@@ -150,5 +163,21 @@ export function panelNoticeFact(result: ServerResult): PanelNoticeFact {
   if (result.status === 404) return { kind: 'unsupported' };
   if (result.status !== 200) return unavailable(result);
   const parsed = myPanelNoticeV1ResponseSchema.safeParse(result.body);
+  return parsed.success ? { kind: 'answered', response: parsed.data } : unavailable(null);
+}
+
+/** 계정의 사업장 전부로 센 오늘 넣을 공고다(#1556). */
+export type PanelTodayFact =
+  | { readonly kind: 'answered'; readonly response: MyPanelTodayV1Response }
+  /** 이 주소가 없는 옛 서버다. */
+  | { readonly kind: 'unsupported' }
+  | Unavailable;
+
+const todaySchema = myPanelTodayV1Operations.listMyPanelTodayNotices.successResponses[200].schema;
+
+export function panelTodayFact(result: ServerResult): PanelTodayFact {
+  if (result.status === 404) return { kind: 'unsupported' };
+  if (result.status !== 200) return unavailable(result);
+  const parsed = todaySchema.safeParse(result.body);
   return parsed.success ? { kind: 'answered', response: parsed.data } : unavailable(null);
 }

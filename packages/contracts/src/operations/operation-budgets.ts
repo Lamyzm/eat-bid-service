@@ -244,6 +244,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyBusinessBidValue: tier("extension"),
   // 학교의 두 해 회차와 명단을 읽는다. 패널은 값을 먼저 그리고 이 답을 기다리지 않는다(#1389).
   getMyPanelNotice: tier("analysis"),
+  // 최근 넣은 지역과 품목을 먼저 센다(`summarizeMyBidHistory`와 같은 까닭).
+  listMyPanelTodayNotices: tier("analysis"),
   recordMyBusinessEatObservation: tier("write"),
   // 경로는 `me`지만 운영자 전용
   getMyBidReview: tier("operator"),

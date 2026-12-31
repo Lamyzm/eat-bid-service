@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
@@ -81,6 +81,33 @@ describe("끝난 세션이 남긴 것 치우기", { skip: process.platform === "
     assert.match(result.stdout, /컨테이너는 보지 못했습니다/u);
     assert.equal(processExists(server), true);
     assert.equal(spawnSync(process.execPath, [path.join(root, "tools/dev/leftovers.mjs"), "--aply"], { cwd: root, env: environment({}) }).status, 1);
+  });
+
+  test("hook이 부르면 오래된 빌드 결과물을 지워 기록하고 하루 안에는 다시 보지 않는다", () => {
+    const output = path.join(root, ".claude/worktrees/old-tree/apps/web/.next");
+    writeFileSync(path.join(root, ".git/info/exclude"), ".claude/\n");
+    const leave = () => {
+      mkdirSync(output, { recursive: true });
+      writeFileSync(path.join(output, "a.js"), "x");
+      const before = new Date(Date.now() - 10 * 86_400_000);
+      for (const entry of [path.join(output, "a.js"), output]) utimesSync(entry, before, before);
+    };
+    // 60초 간격 표시는 지워, 프로세스 정리가 아니라 빌드 결과물의 하루 간격만 본다.
+    const hook = () => {
+      rmSync(path.join(root, ".git/eatbid/reap.last"), { force: true });
+      const result = spawnSync(process.execPath, [path.join(root, "tools/dev/leftovers.mjs"), "--from-hook", "--apply"], { cwd: root, env: environment({}), encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    rmSync(path.join(root, ".git/eatbid/reap.builds.last"), { force: true });
+
+    leave();
+    hook();
+    assert.equal(existsSync(output), false);
+    assert.match(readFileSync(log, "utf8"), /빌드 결과물을 지웠습니다: old-tree — \.next 1MB/u);
+
+    leave();
+    hook();
+    assert.equal(existsSync(output), true);
   });
 
   test("claude를 부를 수 없으면 산 세션을 모른다고 답한다", async () => {

@@ -138,7 +138,7 @@ async function withSeededDatabase(
     await work(client);
   } finally {
     if (client) await client.end({ timeout: 1 }).catch(() => undefined);
-    await docker("rm", "--force", name).catch(() => undefined);
+    await docker("rm", "--force", "--volumes", name).catch(() => undefined);
   }
 }
 

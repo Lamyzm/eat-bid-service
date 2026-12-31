@@ -11,25 +11,19 @@ import { fillOutcomeOf } from '../judge/eat-page-messages';
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
 import type { FillOrder } from '../judge/panel-body';
-import { nextRequest, updateProgressOf, type CopyAttempt, type PanelFacts, type UpdateProgress } from '../judge/panel-facts';
+import { updateProgressOf, type CopyAttempt, type PanelFacts, type UpdateProgress } from '../judge/panel-facts';
 import { panelView, waitsForSite } from '../judge/panel-view';
-import { bidValueFact, compatibilityFact, matchBusiness, panelNoticeFact, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
+import { compatibilityFact, type ServerResult } from '../judge/server-facts';
+import { createFactCollector, type FactPorts } from './collect-facts';
 import { dropValueFocus, giveFocusBack } from './focus';
 import type { PanelActions } from './panel-actions';
 import { renderPanel } from './render';
 
-export interface PanelPorts {
+export interface PanelPorts extends FactPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
   readEatPage(): Promise<unknown>;
   /** 서버가 이 확장 버전을 아직 받는지다(#488). */
   compatibility(): Promise<ServerResult>;
-  session(): Promise<ServerResult>;
-  businesses(): Promise<ServerResult>;
-  bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
-  /** 보는 공고의 지난 낙찰과 개찰 결과다(`getMyPanelNotice`). */
-  panelNotice(businessId: string, bidNo: string): Promise<ServerResult>;
-  /** 계정 이용권의 기간이다(`getMyReadiness`). */
-  readiness(): Promise<ServerResult>;
   /** 등록 사업장의 eaT 관측을 남긴다(#272). 결과는 화면에 그리지 않는다. */
   recordEatObservation(businessId: string, observation: RecordBusinessEatObservationCommand): Promise<ServerResult>;
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 답(`FillReply`)은 넣었는지만 말하고, 같게 들어갔는지는 다시 읽은 칸으로 판정한다. */
@@ -54,7 +48,7 @@ export interface PanelPorts {
 }
 
 /**
- * 한 번 모으기는 judge의 `nextRequest`가 "없음"을 낼 때까지 한 단계씩 묻는다. 앞 단계가 막히면 뒤 요청을 보내지 않는다.
+ * 한 번 모으기는 judge가 정한 순서(collect-facts)가 "없음"을 낼 때까지 한 단계씩 묻는다. 앞 단계가 막히면 뒤 요청을 보내지 않는다.
  *
  * 모으는 사이에 다시 모으기가 시작되면 앞의 결과는 버린다. 늦게 끝난 옛 요청이 새 업체·새 공고 화면을 덮으면 다른 업체의 값이 보인다.
  *
@@ -90,6 +84,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   /** 모으는 사이에 칸이 바뀌었다는 신호가 왔다. 그 모으기는 바뀌기 전 칸을 읽었을 수 있어 끝나면 한 번 다시 읽는다. */
   let rereadAfterCollect = false;
   const recorded = new Set<string>();
+  const collector = createFactCollector(ports, () => performance.now());
 
   /** 마지막으로 그린 화면이다. 조용히 모은 결과가 이것과 같으면 다시 그리지 않는다. */
   let drawnView = '';
@@ -176,22 +171,18 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     facts = { ...facts, compatibility: compatibilityFact(await ports.compatibility()) };
     if (!current()) return;
     for (;;) {
-      const next = nextRequest(facts);
-      if (next.kind === 'none') break;
-      if (next.kind === 'panel-notice' && panelView(facts).body.kind !== 'checking') {
-        // 공고 기록을 기다리지 않고 값부터 보인다. 기다리는 동안 사장님이 넣기를 누르거나 칸이 바뀌어도 이어진다.
+      const step = collector.next(facts);
+      facts = step.facts;
+      if (step.request.kind === 'none') break;
+      if ((step.request.kind === 'panel-notice' || step.request.kind === 'panel-today') && panelView(facts).body.kind !== 'checking') {
+        // 공고 기록이나 목록을 기다리지 않고 값과 안내부터 보인다. 기다리는 동안 사장님이 넣기를 누르거나 칸이 바뀌어도 이어진다.
         clearTimeout(giveUp);
         await settle(facts, quiet);
         if (!current()) return;
       }
-      if (next.kind === 'session') facts = { ...facts, session: sessionFact(await ports.session()) };
-      else if (next.kind === 'businesses') facts = { ...facts, match: matchBusiness(await ports.businesses(), next.businessNumber) };
-      else if (next.kind === 'bid-value') facts = { ...facts, value: bidValueFact(await ports.bidValue(next.businessId, next.bidNo)) };
-      else if (next.kind === 'panel-notice') {
-        const record = panelNoticeFact(await ports.panelNotice(next.businessId, next.bidNo));
-        // 묻는 사이 금액 칸을 다시 읽었으면 그 읽기 위에 얹는다.
-        facts = { ...(current() ? complete ?? facts : facts), record };
-      } else facts = { ...facts, pass: passFact(await ports.readiness()) };
+      const answer = await collector.ask(step.request, facts);
+      // 묻는 사이 금액 칸을 다시 읽었으면 그 읽기 위에 얹는다.
+      facts = { ...(current() ? complete ?? facts : facts), ...answer };
       if (!current()) {
         clearTimeout(giveUp);
         return;
