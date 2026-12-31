@@ -1,5 +1,5 @@
 /**
- * @module 책임: 시각 줄의 구슬 하나를 그린다. 짚거나 누르면 그 시각의 학교가 뜬다. 공고가 하나뿐인 시각은 누르면 바로 그 공고로 간다.
+ * @module 책임: 시각 줄의 구슬 하나를 그린다. 짚으면 그 시각의 학교가 뜨고 누르면 열린 채 고정된다. 공고가 하나뿐인 시각은 누르면 바로 그 공고로 간다.
  */
 'use client';
 
@@ -29,6 +29,7 @@ export function HourBead({
   note,
   more,
   isMany,
+  isStopped,
   style
 }: {
   readonly slot: HourSlot;
@@ -36,6 +37,8 @@ export function HourBead({
   /** 목록 끝에 설, 읽지 않은 나머지 공고로 가는 줄이다. */
   readonly more: ReactNode;
   readonly isMany: boolean;
+  /** 이 시각의 판이 여닫히려 할 때 막을지 묻는다. 답은 줄이 고정한 시각을 보고 정한다. */
+  readonly isStopped: (hour: number, isOpening: boolean, reason: string) => boolean;
   readonly style: CSSProperties;
 }) {
   const [only, another] = slot.notices;
@@ -53,7 +56,11 @@ export function HourBead({
   );
   if (only !== undefined && another === undefined && slot.count === 1)
     return (
-      <HoverCard>
+      <HoverCard
+        onOpenChange={(isOpening, details) => {
+          if (isOpening && isStopped(slot.hour, isOpening, details.reason)) details.cancel();
+        }}
+      >
         <HoverCardTrigger
           {...beadHover}
           render={
@@ -80,7 +87,11 @@ export function HourBead({
       </HoverCard>
     );
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(isOpening, details) => {
+        if (isStopped(slot.hour, isOpening, details.reason)) details.cancel();
+      }}
+    >
       <PopoverTrigger
         appearance='plain'
         openOnHover

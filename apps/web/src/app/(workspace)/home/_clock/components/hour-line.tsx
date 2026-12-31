@@ -4,10 +4,11 @@
  */
 'use client';
 
-import { Fragment, type CSSProperties } from 'react';
+import { Fragment, useRef, type CSSProperties } from 'react';
 
 import { RowFill } from '@/shared/ui/grow-bar';
 
+import { pinOnChange } from '../utils/bead-pin';
 import type { ClockBoard } from '../utils/clock-board';
 import { slotNote } from '../utils/slot-note';
 import { hourGap, hourOfNow, hourRange, hourShare, hoursIn, noteRoom } from '../utils/hour-line';
@@ -25,6 +26,15 @@ export function HourLine({
   const hours = hoursIn(range);
   const slotOf = new Map(slots.map((slot) => [slot.hour, slot]));
   const taken = [...slotOf.keys()];
+  const pin = useRef<number | null>(null);
+  /** 판이 여닫히려 할 때 고정을 옮기고, 이번 여닫힘을 막을지 돌려준다. */
+  const isStopped = (hour: number, isOpening: boolean, reason: string) => {
+    // 고정한 시각이 줄에서 사라지면 판도 함께 없어진다. 고정만 남아 다른 시각을 막지 않게 한다.
+    const pinned = pin.current !== null && slotOf.has(pin.current) ? pin.current : null;
+    const next = pinOnChange({ pinned, hour, isOpening, reason });
+    pin.current = next.pinned;
+    return next.isStopped;
+  };
   return (
     <div
       role='group'
@@ -62,6 +72,7 @@ export function HourLine({
               note={slotNote(slot, { day, today, now })}
               more={<MoreNotices slot={slot} day={day} picked={picked} />}
               isMany={businessIds.length > 1}
+              isStopped={isStopped}
               style={place}
             />
             {slot.note === null ? null : (

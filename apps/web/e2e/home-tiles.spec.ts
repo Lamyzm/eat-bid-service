@@ -346,6 +346,53 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await page.waitForURL(/\/auctions\/\d+/);
   });
 
+  test('시각을 가리켜 뜬 목록은 눌러도 그대로 열려 있고 다시 누르기, Esc, 바깥 누르기로만 닫힌다', async ({
+    page
+  }) => {
+    const { nextHour, at } = recountDay(10);
+    await openHome(page);
+    const line = page.getByRole('group', { name: '마감 시각마다 공고 수' });
+    const bead = line.getByRole('button', { name: new RegExp(`^${nextHour}시 `) });
+    const other = line.getByRole('button').first();
+    const list = page.getByRole('dialog');
+    const away = () => page.mouse.move(8, 700);
+    // 가리키기만 하면 손이 떠날 때 닫힌다.
+    await bead.hover();
+    await expect(list.getByRole('link')).toHaveCount(at(nextHour!));
+    await away();
+    await expect(list).toHaveCount(0);
+
+    const closings = [
+      () => bead.click(),
+      () => page.keyboard.press('Escape'),
+      () => page.mouse.click(8, 700)
+    ];
+    for (const close of closings) {
+      await bead.hover();
+      await expect(list).toHaveCount(1);
+      // Base UI는 뜬 지 500ms가 지난 판을 누르면 닫는다. 목록을 읽고 나서 누르는 사람이 그렇다.
+      await page.waitForTimeout(800);
+      await bead.click();
+      await away();
+      await page.waitForTimeout(600);
+      await expect(bead).toHaveAttribute('aria-expanded', 'true');
+      await expect(list.getByRole('link')).toHaveCount(at(nextHour!));
+      // 고정한 동안 다른 시각을 가리켜도 목록이 겹쳐 뜨지 않는다.
+      await other.hover();
+      await page.waitForTimeout(400);
+      await expect(list).toHaveCount(1);
+      await expect(other).toHaveAttribute('aria-expanded', 'false');
+      await close();
+      await expect(list).toHaveCount(0);
+      await away();
+    }
+    // 다른 시각을 누르면 한 번에 그 시각으로 옮는다.
+    await bead.click();
+    await other.click();
+    await expect(other).toHaveAttribute('aria-expanded', 'true');
+    await expect(list).toHaveCount(1);
+  });
+
   test('목록을 내린 뒤 다른 시각을 고르면 그 시각의 첫 공고부터 보인다', async ({ page }) => {
     await openHome(page, { search: '?open=clock' });
     await hourSections(page).last().scrollIntoViewIfNeeded();
