@@ -274,8 +274,8 @@ export async function runPostDeployCheck({
 }
 
 function gh(args, { input } = {}) {
-  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true });
-  return { ok: result.status === 0, stdout: (result.stdout ?? "").trim(), stderr: (result.stderr ?? "").trim() };
+  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  return { ok: result.status === 0, stdout: (result.stdout ?? "").trim(), stderr: (result.error?.message ?? result.stderr ?? "").trim() };
 }
 
 /** 열린 실패 issue가 있으면 댓글로 쌓고, 없으면 연다. 실패가 이어지는 동안 issue가 늘지 않게 한다. */

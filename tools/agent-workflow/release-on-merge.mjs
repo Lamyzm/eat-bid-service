@@ -90,9 +90,9 @@ export function composeHoldNote({ sha, latestTag, reasons, runUrl }) {
   ].join("\n");
 }
 
-function run(command, args, { input } = {}) {
-  const result = spawnSync(command, args, { encoding: "utf8", input, shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error(`${command} ${args.slice(0, 3).join(" ")} 실패: ${(result.stderr || "").trim()}`);
+export function run(command, args, { input } = {}) {
+  const result = spawnSync(command, args, { encoding: "utf8", input, shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) throw new Error(`${command} ${args.slice(0, 3).join(" ")} 실패: ${(result.error?.message ?? result.stderr ?? "").trim()}`);
   return result.stdout.trim();
 }
 

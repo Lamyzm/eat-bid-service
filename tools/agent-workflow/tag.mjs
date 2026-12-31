@@ -57,8 +57,8 @@ export function planTag({ version, sha, message, tagger }) {
 }
 
 function gh(args, { input } = {}) {
-  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error(`gh ${args.slice(0, 3).join(" ")} 실패: ${(result.stderr || "").trim()}`);
+  const result = spawnSync("gh", args, { encoding: "utf8", input, shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) throw new Error(`gh ${args.slice(0, 3).join(" ")} 실패: ${(result.error?.message ?? result.stderr ?? "").trim()}`);
   return result.stdout.trim();
 }
 
