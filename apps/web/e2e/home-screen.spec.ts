@@ -281,8 +281,12 @@ test('홈을 처음 읽는 동안 다섯 칸에 모두 뼈대가 보인다', asy
   await signInHome(page, '10-slow');
   await page.goto('/home', { waitUntil: 'commit' });
   for (const { id } of HOME_TILES)
+    // 칸이 옆으로 비킬 때만 서는 숨은 뼈대가 함께 있다. 보이는 것이 하나라도 있는지 본다.
     await expect(
-      page.locator(`[aria-busy="true"] [data-tile="${id}"] [data-slot="skeleton"]`).first(),
+      page
+        .locator(`[aria-busy="true"] [data-tile="${id}"] [data-slot="skeleton"]`)
+        .filter({ visible: true })
+        .first(),
       id
     ).toBeVisible();
 });
