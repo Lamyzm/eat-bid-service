@@ -17,7 +17,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstDateOf, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
 import { SELECTABLE_VALUE_MODELS, type SelectableValueModel } from "../domain/value-model-selection";
-import type { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
+import type { AccountReplayValues, AccountTicketGroups } from "../shared/value-split/application/account-replay-values";
 import {
   REPLAY_NOT_COMPUTED,
   replayKey,
@@ -56,6 +56,8 @@ export interface MyResultTallyRecord {
   readonly replayBuild: ReplayValuesRecord["build"];
   /** 사업장끼리 나눈 값이 들었으면 그 규칙의 판이다(ADR 0142). 없으면 null이다. */
   readonly splitRule: string | null;
+  /** 값을 정한 묶음이다. 같은 응답에서 지난 값을 한 번 더 묻는 화면(홈)이 이어 쓴다. */
+  readonly ticketGroups: AccountTicketGroups | null;
 }
 
 /** 창은 구간 첫 달 시작부터 끝 달의 장부 달 창(`monthWindow`, 지금에서 자름) 끝까지다 — 결과 장부와 경계를 한 곳에서 정한다. */
@@ -191,7 +193,7 @@ export class MyResultTallyReader {
         ...(options.withModels === true && row.partyFact !== null ? { models: valued ? modelsOf(row.partyFact, replay.unsplit) : NO_MODELS } : {}),
       });
     }
-    return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule };
+    return { selected: read.selected, tallies, roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule, ticketGroups: replay.ticketGroups };
   }
 
   private async readSnapshot(handle: TransactionHandle, input: MyResultTallyInput): Promise<SnapshotRead> {

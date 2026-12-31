@@ -6,7 +6,7 @@ import postgres from "postgres";
 import { disposableDatabase, type DisposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { createPlanCapture, productionPlannerSettings, type PlanCapture } from "../../fixtures/read-plan/plan-capture";
 import { describeReport, relationRows, repositoryRoot, runPlanCheck, type PlanCheckReport } from "../../fixtures/read-plan/plan-check";
-import { describeOperationReport, runOperationCheck } from "../../fixtures/read-plan/operation-check";
+import { describeOperationReport, prepareOperationContext, runOperationCheck } from "../../fixtures/read-plan/operation-check";
 import { Temporal } from "@eatbid/domain";
 import { findingKey } from "../../fixtures/read-plan/plan-findings";
 import { planScenarios } from "../../fixtures/read-plan/plan-scenarios";
@@ -78,19 +78,18 @@ describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
     const database = await databaseReady();
     const capture = createPlanCapture(database.apiUrl, productionPlannerSettings());
     const sampler = postgres(database.apiUrl, { max: 1, onnotice: () => undefined });
+    const now = Temporal.Instant.from("2026-12-05T03:00:00Z");
     try {
-      const report = await runOperationCheck({
-        database,
-        capture,
-        relationRows: await relationRows(sampler),
-        now: Temporal.Instant.from("2026-12-05T03:00:00Z"),
-      });
-      console.log(describeOperationReport(report));
-      expect(report.measurements.length).toBeGreaterThan(80);
-      expect(
-        { violations: report.violations, staleExceedances: report.staleExceedances, failures: report.failures },
-        describeOperationReport(report),
-      ).toEqual({ violations: [], staleExceedances: [], failures: [] });
+      const context = await prepareOperationContext(database, now);
+      // 번호표를 켠 서버도 같은 기준을 지켜야 한다. 끈 서버만 재면 스위치를 켜는 날에야 넘친 것을 안다(#1571).
+      for (const valueSplit of ["off", "on"] as const) {
+        const report = await runOperationCheck({ database, context, valueSplit, capture, relationRows: await relationRows(sampler), now });
+        const described = `번호표 ${valueSplit}: ${describeOperationReport(report)}`;
+        console.log(described);
+        expect(report.measurements.length).toBeGreaterThan(80);
+        expect({ violations: report.violations, staleExceedances: report.staleExceedances, failures: report.failures }, described)
+          .toEqual({ violations: [], staleExceedances: [], failures: [] });
+      }
     } finally {
       await Promise.all([capture.close(), sampler.end()]);
     }

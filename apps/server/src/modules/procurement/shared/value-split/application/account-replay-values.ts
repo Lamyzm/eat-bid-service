@@ -30,6 +30,12 @@ import type { TicketStore } from "./ticket-store";
 
 export type PartyReplayFacts = ReplayFacts & { readonly supplierPartyId: bigint };
 
+/** 계정의 묶음과, 번호를 처음 저장한 시각이다. 그 시각 앞에 개찰한 공고에는 번호가 없다. */
+export interface AccountTicketGroups {
+  readonly groups: readonly PastGroup[];
+  readonly firstTicketAt: Temporal.Instant | null;
+}
+
 export interface AccountReplayRecord {
   /** 읽은 재생 성적 활성 build다. */
   readonly build: ReplayValuesRecord["build"];
@@ -39,6 +45,8 @@ export interface AccountReplayRecord {
   readonly unsplit: ReplayValuesRecord;
   /** 번호표로 값을 정했으면 그 규칙의 판이다. 스위치가 꺼져 있거나 값을 내는 공고가 없으면 null이다. */
   readonly splitRule: string | null;
+  /** 값을 정한 묶음이다. 묶음을 읽지 않았으면 null이다. */
+  readonly ticketGroups: AccountTicketGroups | null;
 }
 
 /** 번호표로 정한 값이 든 숫자의 계산 판이다. 같은 이름의 판이 스위치에 따라 다른 숫자를 내지 않게 한다(AGENTS 7). */
@@ -63,18 +71,21 @@ export class AccountReplayValues {
   /**
    * `facts`는 부르는 쪽이 이미 소유를 판정한 사업장의 줄이다. 사업장을 일부만 골라 물어도 값은 묶음의 사업장 전부로 정한다 — 고른 사업장에 따라 같은
    * 공고의 값이 달라지면 화면끼리 맞지 않는다. `withMonths`는 하한 90% 공고가 없어도 달 성적까지 읽을 업체와 공고다(공고 상세의 방식 고르기).
+   * 한 응답에서 두 번 부르면 앞 읽기의 `ticketGroups`를 넘긴다. 사이에 이용권이나 등록이 바뀌어도 한 화면의 값이 같은 묶음으로 정해진다.
    */
   async read(input: {
     readonly workspaceId: bigint;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths?: WithMonths;
+    readonly ticketGroups?: AccountTicketGroups | null;
   }): Promise<AccountReplayRecord> {
     const { workspaceId, facts, withMonths } = input;
     if (this.split === null || !facts.some(isOffered)) {
       const { build, values, read } = await readReplayValues(this.replay, facts, withMonths);
-      return { build, values, unsplit: read, splitRule: null };
+      return { build, values, unsplit: read, splitRule: null, ticketGroups: input.ticketGroups ?? null };
     }
-    return this.ticketed(this.split, { workspaceId, facts, withMonths });
+    const ticketGroups = input.ticketGroups ?? await this.groupsOf(this.split, workspaceId);
+    return this.ticketed(this.split, { ticketGroups, facts, withMonths });
   }
 
   /**
@@ -82,12 +93,12 @@ export class AccountReplayValues {
    * K2 줄이 곧 답이라 묻지 않는다. 결과 화면의 공고 대부분이 그렇다.
    */
   private async ticketed(split: PastSplitSources, input: {
-    readonly workspaceId: bigint;
+    readonly ticketGroups: AccountTicketGroups;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths: WithMonths | undefined;
   }): Promise<AccountReplayRecord> {
-    const { facts, withMonths } = input;
-    const { groups, firstTicketAt } = await this.groupsOf(split, input.workspaceId);
+    const { facts, withMonths, ticketGroups } = input;
+    const { groups, firstTicketAt } = ticketGroups;
     const parties = groups.flatMap((group) => group.firms.map((firm) => firm.supplierPartyId));
     const record = await readReplayRecord(this.replay, facts, {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
@@ -116,11 +127,12 @@ export class AccountReplayValues {
       })),
       unsplit: record,
       splitRule: PAST_SPLIT_RULE_VERSION,
+      ticketGroups,
     };
   }
 
   /** 이 계정의 사업장이 든 묶음 전부다. 묶음의 다른 사업장은 다른 계정에 등록된 것일 수 있다. */
-  private groupsOf(split: PastSplitSources, workspaceId: bigint): Promise<{ readonly groups: readonly PastGroup[]; readonly firstTicketAt: Temporal.Instant | null }> {
+  private groupsOf(split: PastSplitSources, workspaceId: bigint): Promise<AccountTicketGroups> {
     return split.snapshot.run(async (handle) => {
       const businesses = await split.businesses.list(handle, workspaceId);
       const businessNumbers = businesses.map((business) => business.businessNumber);

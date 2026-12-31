@@ -77,7 +77,7 @@ describe("번호표 스위치가 꺼진 서버의 지난 값", () => {
     const { off, replay, june } = harness();
     const facts = [...all(june), factOf(june[0]!, 71n, { auctionAttemptId: 9n, floorRate: EIGHTY_EIGHT })];
     const { build, values, read } = await readReplayValues(replay, facts);
-    expect(await off.read({ workspaceId: PAST_WORKSPACE, facts })).toEqual({ build, values, unsplit: read, splitRule: null });
+    expect(await off.read({ workspaceId: PAST_WORKSPACE, facts })).toEqual({ build, values, unsplit: read, splitRule: null, ticketGroups: null });
   });
 
   test("K2가 없는 달은 지금처럼 B0 값이다", async () => {
@@ -141,6 +141,18 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     expect(shown(0).map((value) => value.state === "value" && value.modelId)).toEqual(["k2", "k2", "national"]);
     expect(shown(0).filter((value) => value.state === "value" && value.won).length).toBeLessThanOrEqual(1);
     expect(shown(1).slice(1)).toEqual([NOT_COMPUTED, NOT_COMPUTED]);
+  });
+
+  test("앞 읽기의 묶음을 넘기면 그 사이 사업장이 빠져도 같은 값을 낸다", async () => {
+    const { on, read, june, store } = harness();
+    const facts = all(june, [71n]);
+    const before = await read(facts);
+    store.profiles = store.profiles.slice(0, 1);
+    const afterRevoke = on([71n]);
+    const again = await afterRevoke.read({ workspaceId: PAST_WORKSPACE, facts, ticketGroups: before.ticketGroups });
+    expect(again.values).toEqual(before.values);
+    // 넘기지 않으면 혼자 남은 묶음으로 다시 정해 모든 공고에서 자기 K2다.
+    expect((await read(facts, afterRevoke)).values).not.toEqual(before.values);
   });
 
   test("방식 줄(K2·V6·B0)은 업체를 따로 본 성적 그대로다", async () => {
