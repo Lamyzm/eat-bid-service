@@ -9,15 +9,16 @@ const repoRoot = process.env.EXTENSION_BOUNDARIES_ROOT
   : fileURLToPath(new URL("../../", import.meta.url));
 
 /**
- * 칸마다 import할 수 있는 다른 칸이다. 의존 방향은 화면 → 판단 ← 어댑터, 백그라운드 → 계약이다(ADR 0078).
- * `judge`는 순수 규칙이라 누구도 부르지 않고, `background`는 우리 Server 통신만 맡아 계약 패키지만 쓴다.
+ * 칸마다 import할 수 있는 다른 칸이다. 의존 방향은 화면·어댑터·백그라운드 → 판단이다(ADR 0078 결정 3, ADR 0143 결정 6).
+ * `judge`는 순수 규칙이라 누구도 부르지 않는다. `background`는 우리 Server 통신과 사이트의 공고 열기를 맡고, eaT 탭과 주고받는 주문의
+ * 모양과 탭 고르기 규칙만 `judge`에서 읽는다.
  * eaT를 아는 칸은 `eat-adapter` 하나뿐이어야 eaT 화면이 바뀔 때 고칠 곳이 하나로 남는다.
  */
 export const CELL_IMPORTS = Object.freeze({
   "eat-adapter": Object.freeze(["judge"]),
   judge: Object.freeze([]),
   panel: Object.freeze(["judge"]),
-  background: Object.freeze([]),
+  background: Object.freeze(["judge"]),
 });
 
 /** 크롬·WXT 런타임을 아는 패키지다. 순수 규칙 칸이 이것을 부르면 시험에서 브라우저 없이 돌릴 수 없게 된다. */
@@ -121,7 +122,7 @@ export function inspectExtensionBoundaries({ repoRoot: root, sourceRoot = "apps/
         continue;
       }
       if (!CELL_IMPORTS[ownCell].includes(target.cell)) {
-        report(file, sourceFile, node, "cell-direction", `${ownCell}은(는) ${target.cell}을(를) 부를 수 없다. 의존 방향은 화면 → 판단 ← 어댑터, 백그라운드 → 계약이다(ADR 0078 결정 3).`);
+        report(file, sourceFile, node, "cell-direction", `${ownCell}은(는) ${target.cell}을(를) 부를 수 없다. 의존 방향은 화면·어댑터·백그라운드 → 판단이다(ADR 0078 결정 3, ADR 0143 결정 6).`);
       }
     }
   }
