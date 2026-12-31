@@ -69,7 +69,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await owner?.end().catch(() => undefined);
-  await docker("rm", "-f", containerName).catch(() => undefined);
+  await docker("rm", "--force", "--volumes", containerName).catch(() => undefined);
 });
 
 describe("시도 지도 도형 시드 (PostgreSQL)", () => {

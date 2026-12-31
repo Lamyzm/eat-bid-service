@@ -4,9 +4,14 @@
  * 이 글은 모든 세션의 문맥에 들어간다. 그래서 15줄을 넘기지 않고, 읽지 못한 것은 빼고, 저장소 밖 사람이 쓸 수 있는 제목은
  * 옮기지 않는다 — 제목에 적힌 지시를 세션이 따를 수 있다.
  */
+import { statfsSync } from 'node:fs';
+import path from 'node:path';
+
 import { BOARD, graphql } from '../agent-workflow/board.mjs';
 
 const MAX_LINES = 15;
+/** 드라이브에 남은 공간이 이보다 적으면 새 worktree를 만들거나 빌드하다 실패하기 전에 알린다(#1563). */
+const LOW_DISK_BYTES = 30 * 1024 ** 3;
 /** GitHub은 병합 가능 여부를 물은 뒤에야 계산한다. 이유가 아니라 "아직 모름"이라 맨 뒤에 적는다. */
 const UNKNOWN_STATE = '병합 가능 여부를 아직 모름';
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -43,6 +48,24 @@ export async function readBoard(options) {
 export async function readPullRequests(options) {
   const { totalCount, nodes } = (await graphql(PULLS_QUERY, {}, options)).repository.pullRequests;
   return { total: totalCount, pulls: nodes };
+}
+
+/** 폴더가 있는 드라이브마다 남은 공간이다. 읽지 못한 드라이브는 뺀다 — 모르는 것을 모자라다고 적지 않는다. */
+export function readDisks(folders, { statfs = statfsSync } = {}) {
+  const disks = new Map();
+  for (const folder of folders) {
+    const name = path.parse(path.resolve(folder)).root.replace(/(?<=.)[\\/]$/u, '').toUpperCase();
+    try {
+      const { bavail, bsize } = statfs(folder);
+      disks.set(name, { name, freeBytes: bavail * bsize });
+    } catch {}
+  }
+  return [...disks.values()];
+}
+
+function diskLines(disks) {
+  const low = disks.filter(({ freeBytes }) => freeBytes < LOW_DISK_BYTES).map(({ name, freeBytes }) => `${name} ${Math.floor(freeBytes / 1024 ** 3)}GB`);
+  return low.length > 0 ? [`- 디스크 여유가 30GB 아래입니다: ${low.join(', ')} (빌드 결과물 목록: pnpm dev:reap)`] : [];
 }
 
 /** PR이 아직 병합되지 않은 이유다. 먼저 풀어야 하는 것부터 하나만 말한다. */
@@ -116,12 +139,13 @@ function closedCardLines(closedCards) {
 /**
  * 현황 글을 만든다. 읽지 못한 값(undefined·null)은 줄째 뺀다. 아무것도 읽지 못했으면 빈 글이다. `closedCards`만은 null이면
  * 옮기는 일을 마치지 못했다고 말한다 — 읽기가 아니라 하려던 일이라 조용히 빠지면 안 된다. 우선순위를 낮추지 못한 것도 그렇다.
- * @param {{ branch?: string, board?: object, closedCards?: { moved: number[], reopened: number[] } | null, pullRequests?: object, lock?: string, processes?: object[], priorityLowered?: boolean }} facts
+ * @param {{ branch?: string, disks?: { name: string, freeBytes: number }[], board?: object, closedCards?: { moved: number[], reopened: number[] } | null, pullRequests?: object, lock?: string, processes?: object[], priorityLowered?: boolean }} facts
  */
-export function sessionBrief({ branch, board, closedCards, pullRequests, lock, processes, priorityLowered }) {
+export function sessionBrief({ branch, disks, board, closedCards, pullRequests, lock, processes, priorityLowered }) {
   const leftovers = (processes ?? []).filter(({ action }) => action === 'stop').length;
   const lines = [
     ...(priorityLowered === false ? ['- 이 세션의 CPU 우선순위를 낮추지 못했습니다. 오래 도는 계산은 사용자의 프로그램을 느리게 할 수 있습니다'] : []),
+    ...diskLines(disks ?? []),
     ...(board ? [cardLine(BOARD.status.doing, board.doing, 5), cardLine(BOARD.status.review, board.review, 3)] : []),
     ...(closedCards === undefined ? [] : closedCardLines(closedCards)),
     ...(pullRequests ? pullLines(pullRequests, branch) : []),

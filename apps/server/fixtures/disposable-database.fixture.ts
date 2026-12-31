@@ -168,7 +168,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
     } finally {
       if (api) await api.end({ timeout: 1 }).catch(() => undefined);
       if (owner) await owner.end({ timeout: 1 }).catch(() => undefined);
-      await docker("rm", "--force", name).catch(() => undefined);
+      await docker("rm", "--force", "--volumes", name).catch(() => undefined);
     }
   }
 
