@@ -1,146 +1,158 @@
 /**
- * @module 책임: 이미 넣은 공고 하나에서 계정의 업체마다 나눈 값의 칸과, 그 값들을 함께 넣었을 때 누가 낙찰인지를 정하는 규칙을 소유한다(ADR 0142,
- * #1416). 앞으로 넣을 공고와 같은 배정 규칙(`planValueSplit`)을 부르고 순서만 실제로 넣은 시각으로 정한다. 읽기와 보관은 모른다.
+ * @module 책임: 개찰이 끝난 공고 하나에서 함께 넣은 사업장마다 `eatbid 추천`의 칸과, 그 값들을 함께 넣었을 때 누가 낙찰인지를 정하는 순수 규칙을
+ * 소유한다(ADR 0148 결정 9). 번호를 받았으면 그 칸이고, 받지 않았으면 재생 성적의 K2 목록으로 앞으로 넣을 공고와 같은 규칙(`planTickets`)을 부른다.
+ * 읽기와 보관은 모른다.
  */
-import { Temporal, type BidRate, type Money } from "@eatbid/domain";
+import type { BidRate, Money } from "@eatbid/domain";
 
 import { positionAmount, scaled } from "../../../domain/bid-position-rule";
-import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { FLOOR_RELATIVE_RATIO_SCALE, multipleText, type FloorRelativeRatio } from "../../../domain/market-position-pick";
-import { planValueSplit, turnOf, VALUE_SPLIT_RULE_VERSION } from "./plan-value-split";
-import type { SplitGain } from "./split-gain";
+import { planTickets, TICKET_RULE_VERSION } from "./plan-tickets";
+import { byBidCount, byNumber } from "./ticket-order";
 
 /**
- * 지난 공고를 나눈 규칙의 판이다. 배정 규칙이 바뀌면 함께 바뀌고, 순서나 낙찰 판정처럼 지난 공고에만 있는 규칙을 바꾸면 앞 이름을 올린다(AGENTS 7).
+ * 지난 공고의 값을 정한 규칙의 판이다. 번호표 규칙이 바뀌면 함께 바뀌고, 낙찰 판정처럼 지난 공고에만 있는 규칙을 바꾸면 앞 이름을 올린다(AGENTS 7).
  */
-export const PAST_SPLIT_RULE_VERSION = `past-${VALUE_SPLIT_RULE_VERSION}`;
+export const PAST_SPLIT_RULE_VERSION = `past-${TICKET_RULE_VERSION}`;
 
-/** 계정의 업체 하나가 이 공고에서 값을 정할 때 쓰는 재료다. */
-export interface PastSplitFirm {
-  readonly supplierPartyId: bigint;
-  /** 등록 순을 정하는 사업장 번호다. 업체 하나에 사업장이 둘이면 먼저 등록한 쪽이다. */
-  readonly registeredBusinessId: bigint;
-  /** 재생 성적이 고른 이 업체 모델 값의 칸이다. 성적이 없으면 null이다. */
-  readonly ownCell: number | null;
-  /** 이 공고·기초금액에 남은 배정 기록의 칸과 순번이다. */
-  readonly recorded: { readonly cell: number; readonly sequence: number } | null;
-  /** 이 공고에 기초금액이 다른 배정 기록만 있을 때 그 마지막 칸이다. */
-  readonly carriedCell: number | null;
-  /** 같은 사업자번호가 다른 계정에서 받은 칸이다. */
-  readonly elsewhereCell: number | null;
+/** 재생 성적이 업체 하나에 이 공고에서 낸 K2다. 업체가 실제로 넣은 공고에만 있다. */
+export interface PastOwnValue {
+  readonly cell: number;
+  /** 다른 사업장은 실제로 넣은 값 그대로 두고 이 값만 넣었을 때의 낙찰 여부다. */
+  readonly won: boolean;
 }
 
-/** 이 공고에 실제로 넣은 계정 업체다. 투찰 시각을 모르면 null이다. */
-export interface PastSubmission {
+/** 이 공고에서 받은 번호다. */
+export interface PastTicket {
+  readonly cell: number;
+  /** 번호의 값을 낸 방식이다. 묶음에 K2가 있는 업체가 없던 공고는 전국 규칙이다. */
+  readonly modelId: "k2" | "national";
+}
+
+/** 묶음의 업체 하나가 이 공고에서 값을 정할 때 쓰는 재료다. */
+export interface PastFirm {
   readonly supplierPartyId: bigint;
-  readonly submittedAt: Temporal.Instant | null;
+  readonly businessNumber: string;
+  readonly ticket: PastTicket | null;
+  readonly own: PastOwnValue | null;
+  /** 첫 칸이 자기 K2인 값 목록이다. 재생 작업이 아직 만들지 않았으면 null이다. */
+  readonly cells: readonly number[] | null;
+}
+
+/** 이 공고에서 서로 다른 값을 받아야 하는 업체들이다(ADR 0148 결정 4). */
+export interface PastGroupRound {
+  readonly firms: readonly PastFirm[];
+  /** 이 공고에서 이미 나간 칸이다. 묶음에서 빠진 사업장과 넣지 않은 사업장이 받은 칸도 든다. */
+  readonly givenCells: readonly number[];
+  /** 이 공고에서 처음 나간 번호의 목록을 낸 업체다. 번호가 없거나 전국 규칙이면 null이다. */
+  readonly basisSupplierPartyId: bigint | null;
 }
 
 export interface PastBid {
   /** 하한 기준 배수다(투찰률 ÷ 하한율 × 예정가격 ÷ 기초금액). */
   readonly ratio: FloorRelativeRatio;
-  /** 계정 업체의 투찰이면 그 업체다. 다른 업체면 null이다. */
+  /** 물은 업체의 투찰이면 그 업체다. 다른 업체면 null이다. */
   readonly supplierPartyId: bigint | null;
 }
 
 /** 개찰이 끝난 하한 90% 공고 하나의 사실이다. 마지막 개정본의 것이다. */
 export interface PastNotice {
   readonly auctionAttemptId: bigint;
-  readonly openedMonth: KstMonth;
   readonly baseAmount: Money;
   readonly plannedAmount: Money;
-  /** 계정 업체 가운데 이 개정본에 투찰 줄이 있는 업체다. */
-  readonly accountParties: readonly bigint[];
+  /** 물은 업체 가운데 이 개정본에 투찰 줄이 있는 업체다. */
+  readonly enteredParties: readonly bigint[];
   /** 견줄 수 있는 투찰 전부다(투찰률 순). */
   readonly bids: readonly PastBid[];
 }
 
-export interface PastSplitValue {
-  readonly cell: number;
+export interface PastSplitValue extends PastTicket {
   readonly won: boolean;
+  /** 개찰 전에 받은 번호의 값인가. 아니면 재생 성적의 K2로 다시 정한 값이다. */
+  readonly ticketed: boolean;
+}
+
+export interface PastRoundValues {
+  /** 값이 있는 업체만 든다. 없는 업체는 `계산 전`이고, 낙찰을 견줄 때는 실제로 넣은 값이 경쟁으로 남는다. */
+  readonly values: ReadonlyMap<bigint, PastSplitValue>;
+  /** 값 목록을 아직 만들지 않아 `계산 전`으로 둔 업체가 있으면 false다. 목록이 생기면 답이 바뀐다. */
+  readonly settled: boolean;
 }
 
 /**
- * 이 공고의 번호 순서다. 실제로 넣은 시각이 이른 업체가 앞이다. 시각이 같거나 모르면 등록 순을 공고 번호로 돌린 순서(`turnOf`)로 정하고, 시각을 모르는
- * 업체는 아는 업체 뒤에 선다.
+ * 공고 하나의 값이다. 묶음마다 칸을 정하고, 낙찰은 물은 업체 모두의 값을 함께 넣은 것으로 한 번만 정한다. 한 계정의 사업장이 두 묶음에 나뉘어 있어도
+ * 같은 공고에서 두 곳이 낙찰로 보이지 않는다.
  */
-export function submissionTurn(auctionAttemptId: bigint, firms: readonly PastSplitFirm[], submissions: readonly PastSubmission[]): readonly bigint[] {
-  const submitted = new Map(submissions.map((entry) => [entry.supplierPartyId, entry.submittedAt]));
-  const byBusiness = new Map(firms.flatMap((firm) => submitted.has(firm.supplierPartyId) ? [[firm.registeredBusinessId, firm] as const] : []));
-  const ids = [...byBusiness.keys()].sort((left, right) => left < right ? -1 : 1);
-  const rank = new Map(turnOf(auctionAttemptId, ids, new Set()).map((id, index) => [id, index]));
-  const timeOf = (id: bigint) => submitted.get(byBusiness.get(id)!.supplierPartyId) ?? null;
-  return ids.sort((left, right) => {
-    const [leftAt, rightAt] = [timeOf(left), timeOf(right)];
-    if (leftAt !== null && rightAt !== null) return Temporal.Instant.compare(leftAt, rightAt) || rank.get(left)! - rank.get(right)!;
-    if (leftAt === null && rightAt === null) return rank.get(left)! - rank.get(right)!;
-    return leftAt === null ? 1 : -1;
-  });
-}
-
-/**
- * 값을 정한 때로 보는 시각이다. 값을 받는 업체가 처음 넣은 시각이고, 시각을 모르면 개찰 시각이다. 회차는 이 시각의 한국 달보다 앞선 달에 개찰한 것만 쓴다 —
- * 개찰 달로 정하면 달을 넘겨 개찰한 공고가 투찰한 뒤에 나온 회차를 쓴다. 원본의 투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 시각을 넘지 않는다. 넘으면 이 공고의
- * 결과까지 회차로 센다.
- */
-export function splitDecidedAt(openedAt: Temporal.Instant, submissions: readonly PastSubmission[]): Temporal.Instant {
-  return submissions.flatMap((entry) => entry.submittedAt === null ? [] : [entry.submittedAt]).reduce(earlierInstant, openedAt);
-}
-
-export function earlierInstant(left: Temporal.Instant, right: Temporal.Instant): Temporal.Instant {
-  return Temporal.Instant.compare(left, right) <= 0 ? left : right;
-}
-
-/**
- * 공고 하나의 나눈 값이다. 기록이 있는 업체는 기록한 칸을 그대로 받고, 나머지는 넣은 순서대로 같은 배정 규칙을 따른다. 자기 모델 값이 없는 업체는 앞으로
- * 넣을 공고처럼 형제의 회차로 값을 만들어 주지 않는다 — 결과에 없고, 낙찰을 견줄 때는 실제로 넣은 값이 경쟁으로 남는다.
- */
-export function pastSplitOf(input: {
+export function pastValuesOf(input: {
   readonly notice: PastNotice;
-  readonly firms: readonly PastSplitFirm[];
-  readonly submissions: readonly PastSubmission[];
-  /** 지금은 이 계정의 활성 업체가 아닌 사업장이 이 공고에서 받은 칸이다. 그 값으로 이미 넣었을 수 있어 다시 주지 않는다. */
-  readonly reservedCells: readonly number[];
-  readonly gainOf: (supplierPartyId: bigint) => SplitGain | null;
-}): ReadonlyMap<bigint, PastSplitValue> {
-  const { notice, firms, submissions } = input;
-  const bidders = new Set(notice.accountParties);
-  const entered = firms.filter((firm) => bidders.has(firm.supplierPartyId));
-  const parties = new Map(entered.map((firm) => [firm.registeredBusinessId, firm.supplierPartyId]));
+  readonly groups: readonly PastGroupRound[];
+  /** 공고가 올라온 달 앞 1년에 이 공고의 지역·품목에 넣은 횟수다. */
+  readonly bidCountOf: (supplierPartyId: bigint) => number;
+}): PastRoundValues {
+  const { notice, groups, bidCountOf } = input;
+  const entered = new Set(notice.enteredParties);
   const amountOf = (cell: number) => positionAmount(notice.baseAmount, LEARNED_PICK_FLOOR_RATE as BidRate, multipleText(cell)).amount;
-  const planned = planValueSplit({
-    turn: submissionTurn(notice.auctionAttemptId, entered, notice.accountParties.map((supplierPartyId) => ({
-      supplierPartyId,
-      submittedAt: submissions.find((entry) => entry.supplierPartyId === supplierPartyId)?.submittedAt ?? null,
-    }))),
-    unassigned: entered.flatMap((firm) => firm.recorded === null && (firm.ownCell !== null || firm.carriedCell !== null) ? [firm] : []),
-    firstBusinessId: entered.find((firm) => firm.recorded?.sequence === 1)?.registeredBusinessId ?? null,
-    // 넣지 않은 업체의 기록도 이 계정이 이미 받은 값이다. 앞으로 넣을 공고처럼 비워 둔다.
-    takenCells: [
-      ...firms.flatMap((firm) => {
-        const cell = firm.recorded?.cell ?? (bidders.has(firm.supplierPartyId) ? null : firm.carriedCell);
-        return cell === null ? [] : [cell];
-      }),
-      ...input.reservedCells,
-    ],
-    // 전국 규칙은 마감 전 참여 수로 정한다. 지난 공고에서는 그때 보인 참여 수를 알 수 없어 쓰지 않는다.
-    ruleCells: [],
-    amountOf,
-    gainOf: (registeredBusinessId) => {
-      const party = parties.get(registeredBusinessId);
-      return party === undefined ? null : input.gainOf(party);
-    },
-  });
-  const cells = new Map<bigint, number>(entered.flatMap((firm) => firm.recorded === null ? [] : [[firm.supplierPartyId, firm.recorded.cell]]));
-  for (const plan of planned) cells.set(parties.get(plan.registeredBusinessId)!, plan.cell);
-  const winner = pastWinnerOf(notice, new Map([...cells].map(([party, cell]) => [party, amountOf(cell)])));
-  return new Map([...cells].map(([party, cell]) => [party, { cell, won: party === winner }]));
+  const given = groups.map((group) => cellsOf({ auctionAttemptId: notice.auctionAttemptId, group, entered, bidCountOf, amountOf }));
+  const cells = new Map(given.flatMap((round) => [...round.cells]));
+  // 두 묶음의 값이 같은 금액이면 앞선 업체가 낙찰이다. 어느 계정에서 물어도 같은 업체가 앞서게 사업자번호로 세운다.
+  const valued = groups.flatMap((group) => group.firms).filter((firm) => cells.has(firm.supplierPartyId)).sort(byNumber);
+  const winner = pastWinnerOf(notice, new Map(valued.map(({ supplierPartyId }) => [supplierPartyId, amountOf(cells.get(supplierPartyId)!)])));
+  return {
+    values: new Map(valued.map(({ supplierPartyId, ticket }) => [supplierPartyId, {
+      cell: cells.get(supplierPartyId)!, modelId: ticket?.modelId ?? "k2", won: supplierPartyId === winner, ticketed: ticket !== null,
+    }])),
+    settled: given.every((round) => round.settled),
+  };
 }
 
 /**
- * 나눈 값을 함께 넣었을 때 낙찰인 계정 업체다. 없으면 null이다. `amounts`에 있는 업체의 실제 투찰은 빼고 그 금액으로 바꿔 견준다. 재생 성적의 식(하한 위 값
- * 가운데 가장 낮으면 낙찰, 다른 업체와 같은 값이면 낙찰로 셈)과 같고, 나눗셈 없이 정수로 견준다. 나눈 금액은 서로 달라 낙찰은 많아야 한 곳이다.
+ * 묶음 하나에서 실제로 넣은 업체마다의 칸이다.
+ * 1. 번호를 받았으면 그 칸이다.
+ * 2. 받지 않았으면 K2가 있는 업체끼리 많이 넣은 순서대로 받는다. 앞으로 넣을 공고의 차례(결정 5)에서 등록과 이용권 시각만 뺀 것이다. 지난 공고는 대부분
+ *    등록하기 전에 올라와, 그 시각까지 쓰면 먼저 등록한 사업장이 모든 공고에서 첫 값을 받는다.
+ * 3. 첫 업체는 자기 K2, 다음 업체는 첫 업체의 목록에서 금액이 겹치지 않는 값이다. 이미 나간 번호가 있으면 그 번호의 목록에서 이어 받는다.
+ *
+ * K2가 없는 업체에는 형제의 목록에서 값을 만들어 주지 않는다. 지난 공고의 값은 그 업체의 K2가 있는 달에만 낸다(결정 9).
+ */
+function cellsOf(input: {
+  readonly auctionAttemptId: bigint;
+  readonly group: PastGroupRound;
+  readonly entered: ReadonlySet<bigint>;
+  readonly bidCountOf: (supplierPartyId: bigint) => number;
+  readonly amountOf: (cell: number) => string;
+}): { readonly cells: ReadonlyMap<bigint, number>; readonly settled: boolean } {
+  const { group, amountOf } = input;
+  const entrants = group.firms.filter((firm) => input.entered.has(firm.supplierPartyId));
+  const ticketed = entrants.flatMap((firm) => firm.ticket === null ? [] : [[firm.supplierPartyId, firm.ticket.cell] as const]);
+  const open = byBidCount(entrants.flatMap((firm) => firm.ticket !== null || firm.own === null
+    ? []
+    : [{ ...firm, own: firm.own, bidCount: input.bidCountOf(firm.supplierPartyId) }]), input.auctionAttemptId);
+  const [first] = open;
+  if (first === undefined) return { cells: new Map(ticketed), settled: true };
+  const basis = entrants.find((firm) => firm.supplierPartyId === group.basisSupplierPartyId);
+  const source = basis?.own != null ? { ...basis, own: basis.own } : first;
+  const planned = planTickets({
+    seats: open.map(({ businessNumber }) => ({ businessNumber, fixedCell: null })),
+    source: { kind: "list", cells: source.cells ?? [source.own.cell], ownerNumber: source.businessNumber },
+    takenCells: group.givenCells,
+    amountOf,
+  });
+  // 목록이 없어도 첫 업체의 K2는 안다. 그 밖의 칸은 목록이 있어야 정해지므로, 빈 곳에 임시 값을 놓지 않고 계산 전으로 둔다.
+  if (source.cells === null && (open.length > 1 || planned[0]?.cell !== source.own.cell)) return { cells: new Map(ticketed), settled: false };
+  const byBusinessNumber = new Map(planned.map((ticket) => [ticket.businessNumber, ticket.cell]));
+  return {
+    cells: new Map([...ticketed, ...open.flatMap((firm) => {
+      const cell = byBusinessNumber.get(firm.businessNumber);
+      return cell === undefined ? [] : [[firm.supplierPartyId, cell] as const];
+    })]),
+    settled: true,
+  };
+}
+
+/**
+ * 값들을 함께 넣었을 때 낙찰인 업체다. 없으면 null이다. `amounts`에 있는 업체의 실제 투찰은 빼고 그 금액으로 바꿔 견준다. 재생 성적의 식(하한 위 값
+ * 가운데 가장 낮으면 낙찰, 다른 업체와 같은 값이면 낙찰로 셈)과 같고, 나눗셈 없이 정수로 견준다. 금액이 같으면 앞에 있는 업체 하나만 낙찰이다.
  */
 export function pastWinnerOf(notice: Pick<PastNotice, "baseAmount" | "plannedAmount" | "bids">, amounts: ReadonlyMap<bigint, string>): bigint | null {
   const base = scaled(notice.baseAmount.amount, 2);

@@ -9,7 +9,7 @@ import type { WorkspaceLearnedPick } from "../src/modules/procurement/applicatio
 import type { AccountValueAuction, DecideAccountValuesInput } from "../src/modules/procurement/shared/value-split/application/account-value-request";
 import { DecideTicketValues } from "../src/modules/procurement/shared/value-split/application/decide-ticket-values";
 import type {
-  NewTicket, NumberProfile, ShownValue, StoredTicket, TicketList, TicketLists, TicketState, TicketStateQuery, TicketStore,
+  NewTicket, NumberProfile, ShownValue, StoredTicket, TicketList, TicketLists, TicketQuery, TicketState, TicketStateQuery, TicketStore,
 } from "../src/modules/procurement/shared/value-split/application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../src/modules/procurement/shared/value-split/domain/ticket-notice-fit";
 import type { TransactionHandle } from "../src/platform/database/unit-of-work";
@@ -71,6 +71,10 @@ export class MemoryTicketStore implements TicketStore {
   listFor: (auctionAttemptId: bigint, supplierPartyId: bigint) => TicketList = (_auction, firm) => this.lists.get(firm) ?? { kind: "waiting" };
   readonly bidMonths: FirmBidMonth[] = [];
   readonly calls = { numbers: 0, state: 0, lists: 0, notices: 0, bidMonths: 0, lock: 0, append: 0 };
+  /** 지난 값이 부르는 읽기의 횟수다. */
+  readonly pastCalls = { tickets: 0, first: 0 };
+  /** 번호가 한 장이라도 있을 때 그 첫 시각이다. */
+  firstAt = Temporal.Instant.from("2026-01-01T00:00:00Z");
   failing: Partial<Record<keyof MemoryTicketStore["calls"], boolean>> = {};
   /** 잠그는 순간에 다른 요청이 먼저 한 일을 흉내 낸다. */
   beforeLock: (() => Promise<void>) | null = null;
@@ -85,10 +89,19 @@ export class MemoryTicketStore implements TicketStore {
   async readState(_transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState> {
     this.count("state");
     return {
-      tickets: this.tickets.filter((ticket) => query.auctionAttemptIds.includes(ticket.auctionAttemptId)
-        && (query.groupWorkspaceIds.includes(ticket.workspaceId) || query.businessNumbers.includes(ticket.businessNumber))),
+      tickets: this.ticketsOf(query),
       shown: this.shown.filter((value) => query.auctionAttemptIds.includes(value.auctionAttemptId) && query.supplierPartyIds.includes(value.supplierPartyId)),
     };
+  }
+
+  async readTickets(_transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]> {
+    this.pastCalls.tickets += 1;
+    return this.ticketsOf(query);
+  }
+
+  async firstTicketAt(): Promise<Temporal.Instant | null> {
+    this.pastCalls.first += 1;
+    return this.tickets.length === 0 ? null : this.firstAt;
   }
 
   async readLists(_transaction: TransactionHandle, query: Parameters<TicketStore["readLists"]>[1]): Promise<TicketLists> {
@@ -119,6 +132,11 @@ export class MemoryTicketStore implements TicketStore {
   async append(_transaction: TransactionHandle, input: Parameters<TicketStore["append"]>[1]): Promise<void> {
     this.count("append");
     for (const ticket of input.tickets) this.insert(ticket);
+  }
+
+  private ticketsOf(query: TicketQuery): readonly StoredTicket[] {
+    return this.tickets.filter((ticket) => query.auctionAttemptIds.includes(ticket.auctionAttemptId)
+      && (query.groupWorkspaceIds.includes(ticket.workspaceId) || query.businessNumbers.includes(ticket.businessNumber)));
   }
 
   private insert(ticket: NewTicket): void {

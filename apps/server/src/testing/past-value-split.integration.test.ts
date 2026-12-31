@@ -1,5 +1,5 @@
-// docker PostgreSQL이 필요한 통합 테스트다. 지어낸 업체 셋의 지난 공고(`past-value-split.fixture.ts`) 위에 실제 서버를 스위치를 켜고 끄며 띄운다(#1416).
-// 여기서만 확인되는 것은 SQL과 화면 사이의 일치다 — 투찰 시각과 회차를 읽는 두 문장, 배정 기록 읽기, 그리고 홈·결과·장부·공고 상세·개찰 하루가 같은 공고에
+// docker PostgreSQL이 필요한 통합 테스트다. 지어낸 업체 셋의 지난 공고(`past-value-split.fixture.ts`) 위에 실제 서버를 스위치를 켜고 끄며 띄운다(#1416, #1571).
+// 여기서만 확인되는 것은 SQL과 화면 사이의 일치다 — 저장한 번호, K2 값 목록, 차례를 정할 투찰을 읽는 문장과, 홈·결과·장부·공고 상세·개찰 하루가 같은 공고에
 // 같은 값과 같은 낙찰 여부를 내는지.
 import { describe, expect, test } from "bun:test";
 import request from "supertest";
@@ -23,8 +23,8 @@ import { createBareAccount } from "../../fixtures/auth-session.fixture";
 import type { DisposableDatabase, TestSql } from "../../fixtures/disposable-database.fixture";
 import {
   addSeptemberRound,
+  fillMissingLists,
   PAST_SPLIT_BUSINESS_NUMBERS,
-  PAST_SPLIT_MODEL_CELL,
   PAST_SPLIT_NOW,
   pastSplitNotices,
   pastValueSplitDatabase,
@@ -75,40 +75,55 @@ async function registerAll(server: Server, database: DisposableDatabase): Promis
   return ids;
 }
 
-/** 배정 기록이다. 둘째 사업장이 먼저 열어 앞 번호를 받았다. */
-async function recordAssignments(owner: TestSql, ids: readonly string[]): Promise<void> {
-  await owner.unsafe(`
-    insert into app.value_split_assignment (workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate,
-      multiple_ten_thousandths, amount, reason, method, method_version, rule_version, assigned_at)
-    select workspace_id, registered_business_id, 204, 10000000.00, line.sequence, 90.000, line.cell, line.cell * 900.00, line.reason, 'learned', 'k2-1', 'split-1',
-           '2026-09-10T00:00:00Z'
-      from app.registered_business
-      join (values (${ids[1]}, 1, 9951, 'own'), (${ids[0]}, 2, 9970, 'next')) line (id, sequence, cell, reason) on line.id = registered_business_id`);
+type TicketLine = { readonly workspaceId: string; readonly businessId: string; readonly businessNumber: string | null; readonly auction: number; readonly sequence: number; readonly cell: number; readonly method?: string };
+
+/** 개찰 전에 저장한 번호다. 사업자번호가 비어 있으면 번호표 앞의 규칙이 남긴 기록이다. */
+async function recordTickets(owner: TestSql, lines: readonly TicketLine[], assignedAt: string): Promise<void> {
+  await owner`insert into app.value_split_assignment ${owner(lines.map((line) => ({
+    workspace_id: line.workspaceId, registered_business_id: line.businessId, business_number: line.businessNumber, auction_attempt_id: line.auction,
+    base_amount: "10000000.00", assignment_sequence: line.sequence, floor_rate: "90.000", multiple_ten_thousandths: line.cell,
+    amount: (line.cell * 900).toFixed(2), reason: line.sequence === 1 ? "own" : "next", method: line.method ?? "learned", method_version: "k2-1",
+    rule_version: line.businessNumber === null ? "split-1" : "split-2", assigned_at: assignedAt,
+  })))}`;
+}
+
+const workspaceOf = async (owner: TestSql, businessId: string): Promise<string> =>
+  (await owner<{ id: string }[]>`select workspace_id::text as id from app.registered_business where registered_business_id = ${businessId}`)[0]!.id;
+
+/** 204에서 둘째 사업장이 첫 번호를 받았고, 208에서는 K2가 없어 전국 규칙의 번호를 받았다. 205의 기록은 앞 규칙의 것이라 읽지 않아야 한다. */
+async function recordOwnTickets(owner: TestSql, ids: readonly string[]): Promise<void> {
+  const workspaceId = await workspaceOf(owner, ids[0]!);
+  const line = (business: number, rest: Pick<TicketLine, "auction" | "sequence" | "cell" | "method">) =>
+    ({ workspaceId, businessId: ids[business]!, businessNumber: PAST_SPLIT_BUSINESS_NUMBERS[business]!, ...rest });
+  await recordTickets(owner, [
+    line(1, { auction: 204, sequence: 1, cell: 9951 }),
+    line(0, { auction: 204, sequence: 2, cell: 9970 }),
+    line(2, { auction: 208, sequence: 1, cell: 10050, method: "national-rule" }),
+    { ...line(0, { auction: 205, sequence: 1, cell: 9960 }), businessNumber: null },
+  ], "2026-09-08T00:00:00Z");
 }
 
 /**
- * 셋째 사업장은 202에서 지금 모델의 칸(0.9925)을 받은 뒤 해지했다. 다른 계정은 202에서 첫째와 같은 사업자번호로 0.9990을, 203에서 우리에게 없는
+ * 셋째 사업장은 202에서 모델의 칸(0.9925)을 받은 뒤 해지했다. 다른 계정은 202에서 첫째와 같은 사업자번호로 0.9990을, 203에서 우리에게 없는
  * 사업자번호로 모델의 칸을 받았다.
  */
 async function revokeThirdAndRecordElsewhere(owner: TestSql, ids: readonly string[]): Promise<void> {
-  await owner.unsafe(`
-    with other as (insert into app.workspace (name) values ('다른 계정') returning workspace_id),
-    member as (
-      insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
-      select other.workspace_id, number, (select min(principal_id) from app.principal)
-        from other cross join (values ('${PAST_SPLIT_BUSINESS_NUMBERS[0]}'), ('9000000040')) line (number)
-      returning workspace_id, registered_business_id, business_number
-    ), given as (
-      select workspace_id, registered_business_id, 202 as auction, 9925 as cell from app.registered_business where registered_business_id = ${ids[2]}
-      union all
-      select workspace_id, registered_business_id, case business_number when '9000000040' then 203 else 202 end,
-             case business_number when '9000000040' then 9925 else 9990 end
-        from member
-    )
-    insert into app.value_split_assignment (workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate,
-      multiple_ten_thousandths, amount, reason, method, method_version, rule_version, assigned_at)
-    select workspace_id, registered_business_id, auction, 10000000.00, 1, 90.000, cell, cell * 900.00, 'own', 'learned', 'k2-1', 'split-1', '2026-09-08T00:00:00Z'
-      from given`);
+  const [first, unknown] = [PAST_SPLIT_BUSINESS_NUMBERS[0], "9000000040"];
+  const members = await owner<{ workspace: string; business: string; number: string }[]>`
+    with other as (insert into app.workspace (name) values ('다른 계정') returning workspace_id)
+    insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+    select other.workspace_id, number, (select min(principal_id) from app.principal)
+      from other cross join (values (${first}), (${unknown})) line (number)
+    returning workspace_id::text as workspace, registered_business_id::text as business, business_number as number`;
+  const memberOf = (number: string) => {
+    const { workspace, business } = members.find((member) => member.number === number)!;
+    return { workspaceId: workspace, businessId: business, businessNumber: number, sequence: 1 };
+  };
+  await recordTickets(owner, [
+    { workspaceId: await workspaceOf(owner, ids[2]!), businessId: ids[2]!, businessNumber: PAST_SPLIT_BUSINESS_NUMBERS[2], auction: 202, sequence: 1, cell: 9925 },
+    { ...memberOf(first), auction: 202, cell: 9990 },
+    { ...memberOf(unknown), auction: 203, cell: 9925 },
+  ], "2026-09-08T00:00:00Z");
   await owner`update app.registered_business set revoked_at = '2026-09-29T00:00:00Z' where registered_business_id = ${ids[2]!}`;
 }
 
@@ -175,73 +190,74 @@ async function septemberOf(server: Server) {
   };
 }
 
+/** `공고마다 [첫째, 둘째, 셋째]`의 기대값이다. 값이 없는 자리는 null이다. */
+const expected = (ids: readonly string[], byAuction: Readonly<Record<number, readonly (string | null)[]>>): Record<string, string> =>
+  Object.fromEntries(Object.entries(byAuction).flatMap(([auction, values]) => values.flatMap((value, index) => value === null ? [] : [[`${auction}:${ids[index]}`, value]])));
+
 describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
-  test("스위치를 켜면 모든 화면이 나눈 값을 똑같이 내고, 꺼져 있으면 재생 성적의 값을 그대로 낸다", async () => {
+  test("스위치를 켜면 모든 화면이 받은 번호와 번호표 규칙의 값을 똑같이 내고, 꺼져 있으면 재생 성적의 값을 그대로 낸다", async () => {
     await pastValueSplitDatabase.withDatabase(async (database) => {
       let ids: readonly string[] = [];
       await serve(database, "off", async (server) => {
         ids = await registerAll(server, database);
-        await recordAssignments(database.owner, ids);
-        const shown = await agreedValues(server, ids);
-        // 0.9937 × 90% = 89.4330%다. 배정 기록이 있어도 읽지 않는다.
-        expect([...shown.values()]).toEqual(Array.from({ length: 12 }, () => `${((PAST_SPLIT_MODEL_CELL * 90) / 10_000).toFixed(4)} true`));
+        await recordOwnTickets(database.owner, ids);
+        // 저장한 번호가 있어도 읽지 않는다. K2(0.9937 × 90%)가 없는 206과 208은 B0(0.9941 × 90%)다.
+        const [k2, b0] = ["89.4330 true", "89.4690 true"];
+        expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, {
+          201: [k2, k2, k2], 202: [k2, k2, k2], 203: [null, k2], 204: [k2, k2], 205: [k2, k2, k2], 206: [null, b0], 207: [k2, k2], 208: [null, null, b0],
+        }));
         const september = await septemberOf(server);
-        expect(september.selectedSource).toEqual({ method: "k2", months: [{ month: "2026-09", method: "k2" }] });
-        expect(september.selected).toEqual(september.k2);
+        expect(september.selected).toMatchObject({ compared: 8, replayWon: 8, won: 0 });
         expect(september.versions.some((version) => version.includes("split"))).toBe(false);
       });
 
-      let split: Shown = new Map();
+      // 201과 205는 첫째가, 202는 둘째가 먼저다. 셋째는 많이 넣지 않아 늘 마지막이다. 다음 값은 앞선 업체의 목록에서 차례로 받는다.
+      const [own, next, third] = ["89.4330 true", "91.6380 false", "91.6470 false"];
+      const settled = {
+        201: [own, next, third], 202: [next, own, third], 203: [null, own], 204: ["89.7300 false", "89.5590 true"], 205: [own, next, third], 208: [null, null, "90.4500 false"],
+      };
       await serve(database, "on", async (server) => {
-        split = await agreedValues(server, ids);
-        // 넣은 자리 열두 곳 모두에 값이 있다. 값이 빠지면 아래의 "서로 다르다"가 거저 맞는다.
-        expect(split.size).toBe(12);
-        const rateOf = (auction: number, business: number) => split.get(`${auction}:${ids[business]}`)?.split(" ")[0];
-        for (const auction of [201, 202, 205]) expect(new Set([0, 1, 2].map((business) => rateOf(auction, business))).size).toBe(3);
-        // 먼저 넣은 업체가 자기 모델 값을 받는다. 201은 셋째, 205도 셋째 사업장이 먼저 넣었다.
-        for (const auction of [201, 205]) expect(rateOf(auction, 2)).toBe("89.4330");
-        // 한 곳만 넣은 공고는 그대로이고, 기록이 있는 공고는 기록한 칸(0.9970·0.9951)이다.
-        expect([rateOf(203, 0), rateOf(203, 1)]).toEqual([undefined, "89.4330"]);
-        expect([rateOf(204, 0), rateOf(204, 1)]).toEqual(["89.7300", "89.5590"]);
-        // 공고마다 낙찰은 한 곳이다.
-        expect([...wonAuctions(split)].sort()).toEqual(["201", "202", "203", "204", "205"]);
+        // K2가 없는 206과 목록이 아직 없는 207은 계산 전이고, 다른 공고의 값은 그대로 나온다.
+        expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, settled));
+        const waiting = await septemberOf(server);
+        expect(waiting.selected).toMatchObject({ compared: 6, replayWon: 5, won: 0 });
+        expect(waiting.selectedSource).toEqual({ method: null, months: [{ month: "2026-09", method: null }] });
+        expect(waiting.versions.every((version) => version.endsWith("+past-split-2"))).toBe(true);
 
-        const september = await septemberOf(server);
-        expect(september.selected).toMatchObject({ compared: 5, replayWon: 5, won: 0 });
-        expect(september.selectedSource).toEqual({ method: null, months: [{ month: "2026-09", method: null }] });
-        expect(september.versions.every((version) => version.endsWith("+past-split-1"))).toBe(true);
+        // 재생 작업이 목록을 채우면 서버를 다시 띄우지 않아도 값이 나온다.
+        await fillMissingLists(database.owner);
+        const filled = await agreedValues(server, ids);
+        expect(Object.fromEntries(filled)).toEqual(expected(ids, { ...settled, 207: [own, next] }));
+        expect((await septemberOf(server)).selected).toMatchObject({ compared: 7, replayWon: 6, won: 0 });
         // 사업장 하나만 골라도 값은 계정 전부로 나눈 값이다.
         const only = await read(server, myResultAuctionsV1Operations.listMyResultAuctions, {
           path: undefined, query: { businessId: [ids[0]!], fromMonth: "2026-09", throughMonth: "2026-09" },
         });
         const alone = shownOf(only.rows.flatMap((row) => row.mine.map((mine) => [row.auctionId, mine.businessId, mine.methods.selected] as const)));
-        expect(Object.fromEntries(alone)).toEqual(Object.fromEntries([...split].filter(([key]) => key.endsWith(`:${ids[0]}`))));
+        expect(Object.fromEntries(alone)).toEqual(Object.fromEntries([...filled].filter(([key]) => key.endsWith(`:${ids[0]}`))));
       });
 
-      // 투찰한 뒤에 개찰한 회차가 늘어도 값이 그대로다. 보관한 답이 없는 새 서버로 다시 계산한다.
+      // 공고가 올라온 달 뒤에 개찰한 회차가 늘어도 값이 그대로다. 보관한 답이 없는 새 서버로 다시 계산한다.
       await addSeptemberRound(database.owner, 301);
       await serve(database, "on", async (server) => {
-        expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(Object.fromEntries(split));
+        expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, { ...settled, 207: [own, next] }));
       });
 
-      // 모델을 다시 계산해 칸이 모두 바뀌어도 기록한 공고는 받은 값 그대로다.
+      // 모델을 다시 계산해 K2가 모두 바뀌어도 번호를 받은 공고는 받은 값 그대로다.
       await publishNextScores(database.owner, 9925);
       await serve(database, "on", async (server) => {
-        const next = await agreedValues(server, ids);
-        for (const business of [0, 1]) expect(next.get(`204:${ids[business]}`)).toBe(split.get(`204:${ids[business]}`)!);
-        expect(next.get(`203:${ids[1]}`)?.split(" ")[0]).toBe("89.3250");
+        const now = "89.3250 true";
+        expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, {
+          ...settled, 201: [now, next, third], 202: [next, now, third], 203: [null, now], 205: [now, next, third],
+        }));
       });
 
-      // 해지한 사업장이 받은 칸은 남은 사업장에 다시 주지 않는다. 다른 계정의 기록은 같은 사업자번호일 때만 이어받는다.
+      // 해지한 사업장이 받은 칸은 남은 사업장에 다시 주지 않는다. 다른 계정에서 받은 번호는 사업자번호가 같을 때만 이어받는다.
       await revokeThirdAndRecordElsewhere(database.owner, ids);
       await serve(database, "on", async (server) => {
-        const left = ids.slice(0, 2);
-        const next = await agreedValues(server, left);
-        const rateOf = (auction: number, business: number) => next.get(`${auction}:${ids[business]}`)?.split(" ")[0];
-        expect(rateOf(202, 0)).toBe("89.9100");
-        expect(rateOf(202, 1)).toMatch(/^\d+\.\d{4}$/);
-        expect(["89.3250", "89.9100"]).not.toContain(rateOf(202, 1)!);
-        expect(rateOf(203, 1)).toBe("89.3250");
+        const values = await agreedValues(server, ids.slice(0, 2));
+        expect([0, 1].map((business) => values.get(`202:${ids[business]}`))).toEqual(["89.9100 false", "91.6380 false"]);
+        expect(values.get(`203:${ids[1]}`)).toBe("89.3250 true");
       });
     });
     await pastValueSplitDatabase.expectOwnedContainersCleanedUp();

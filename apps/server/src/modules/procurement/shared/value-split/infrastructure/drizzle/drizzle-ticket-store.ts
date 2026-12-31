@@ -11,7 +11,7 @@ import { learnedPickVersion } from "../../../../domain/learned-pick-table";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import type {
-  NumberProfile, ShownValue, StoredTicket, TicketList, TicketLists, TicketState, TicketStateQuery, TicketStore,
+  NumberProfile, ShownValue, StoredTicket, TicketList, TicketLists, TicketQuery, TicketState, TicketStateQuery, TicketStore,
 } from "../../application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../../domain/ticket-notice-fit";
 import { numberGroupFactsOf } from "./drizzle-number-group-reader";
@@ -19,8 +19,8 @@ import {
   firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, type FirmBidMonthsRow, type TicketListRow, type TicketNoticeRow,
 } from "./ticket-fact-queries";
 import {
-  numberProfilesQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
-  type NumberProfileRow, type ShownValueRow, type StoredTicketRow,
+  firstTicketQuery, numberProfilesQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
+  type FirstTicketRow, type NumberProfileRow, type ShownValueRow, type StoredTicketRow,
 } from "./ticket-queries";
 
 /** 한 문장에 넣을 번호 수다. 줄마다 값이 19개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
@@ -49,8 +49,16 @@ export class DrizzleTicketStore implements TicketStore {
 
   async readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState> {
     const shown = await rowsOf<ShownValueRow>(transaction, shownValuesQuery(query));
-    const tickets = await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query));
-    return { shown: shown.map(shownValueOf), tickets: tickets.map(ticketOf) };
+    return { shown: shown.map(shownValueOf), tickets: await this.readTickets(transaction, query) };
+  }
+
+  async readTickets(transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]> {
+    return (await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query))).map(ticketOf);
+  }
+
+  async firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null> {
+    const [first] = await rowsOf<FirstTicketRow>(transaction, firstTicketQuery());
+    return optionalInstant(first?.assigned_at ?? null);
   }
 
   async readLists(transaction: TransactionHandle, query: Parameters<TicketStore["readLists"]>[1]): Promise<TicketLists> {

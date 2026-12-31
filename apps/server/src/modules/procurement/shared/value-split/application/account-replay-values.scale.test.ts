@@ -1,22 +1,21 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
 
-import { directSnapshot, MemoryPastNoticeReader, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
+import { directSnapshot, MemoryPastNoticeReader, pastNumberOf, pastTicketOf, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
+import { AREA, bidsOf, MemoryTicketStore, profileOf, TICKET_NOW } from "../../../../../../fixtures/ticket-values.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import type { FirmReplayRecord, ReplayValueReader } from "../../../application/auction-ledger-replay";
 import { kstMonthOf } from "../../../domain/kst-month";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
 import { AccountReplayValues, type PartyReplayFacts } from "./account-replay-values";
-import { ComputedPastSplits, type PastSplits } from "./past-splits";
-import type { StoredValueSplitAssignment } from "./value-split-store";
+import { ComputedPastSplits } from "./past-splits";
 
 // 서버는 스레드가 하나라 이 계산이 길면 모든 고객의 화면이 그동안 멈춘다. 사업장 10곳이 여러 해를 본 화면이 가장 큰 경우다.
 const NINETY = bidRate(canonicalDecimal("90.000", 3));
 const PARTIES = Array.from({ length: 10 }, (_, index) => BigInt(71 + index));
 const MODELS: readonly SelectableValueModel[] = ["k2", "b0", "v6"];
-const numberOf = (party: bigint) => `90000000${party}`;
 const BUSINESSES = PARTIES.map((party): RegisteredBusinessRecord => ({
-  registeredBusinessId: party, businessNumber: numberOf(party), registeredAt: Temporal.Instant.from("2026-01-10T02:25:00Z"),
+  registeredBusinessId: party, businessNumber: pastNumberOf(party), registeredAt: Temporal.Instant.from("2026-01-10T02:25:00Z"),
   supplier: { kind: "linked", supplierPartyId: party }, location: null,
 }));
 
@@ -39,24 +38,19 @@ function readerOf(auctions: readonly PastAuction[]): ReplayValueReader {
   return { read: async () => ({ build: { buildId: 1n, computedAt: Temporal.Instant.from("2026-07-01T00:00:00Z") }, byParty }) };
 }
 
-/** 공고 절반에 업체 열 곳의 배정 기록이 있다. */
-function recordsOf(auctions: readonly PastAuction[]): readonly StoredValueSplitAssignment[] {
-  return auctions.filter((_, index) => index % 2 === 1).flatMap((auction) => PARTIES.map((party, index) => ({
-    assignmentId: auction.id * 10n + BigInt(index), workspaceId: 4n, businessNumber: numberOf(party), auctionAttemptId: auction.id, registeredBusinessId: party,
-    baseAmount: PAST_BASE, sequence: index + 1, floorRate: NINETY, cell: 9907 + index * 7, amount: krw(canonicalDecimal(`${900 * (9907 + index * 7)}.00`, 2)),
-    reason: "next" as const, method: "learned" as const, methodVersion: "k2-1", basisPeriod: null, basisObservedThrough: null, basisCount: null,
-    basisSupplierPartyId: null, expectation: { winRatio: null, firstCell: null, firstWinRatio: null, roundCount: null },
-  })));
-}
-
-function valuesOf(auctions: PastAuction[], past: PastSplits = new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions))): AccountReplayValues {
-  const assignments = recordsOf(auctions);
-  return new AccountReplayValues(readerOf(auctions), {
-    snapshot: directSnapshot,
-    businesses: { list: async () => BUSINESSES },
-    store: { read: async () => ({ assignments, elsewhere: [], shownAuctionIds: new Set(auctions.map((auction) => auction.id)) }) },
-    past,
-  });
+/** 공고 절반에서 업체 열 곳이 번호를 받았다. */
+function valuesOf(auctions: PastAuction[]): { readonly values: AccountReplayValues; readonly store: MemoryTicketStore } {
+  const store = new MemoryTicketStore(PARTIES.map((party) => profileOf([{ id: party, number: pastNumberOf(party), firm: party }])));
+  store.tickets.push(...auctions.filter((_, index) => index % 2 === 1)
+    .flatMap((auction) => PARTIES.map((party, index) => pastTicketOf(auction.id, party, 9907 + index * 7, index + 1))));
+  store.bidMonths.push(...PARTIES.map((party, index) => bidsOf(party, 10 + index * 20)));
+  const past = new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions), store);
+  return {
+    store,
+    values: new AccountReplayValues(readerOf(auctions), {
+      snapshot: directSnapshot, businesses: { list: async () => BUSINESSES }, tickets: store, past, clock: fixedClock(TICKET_NOW),
+    }),
+  };
 }
 
 const factsOf = (auctions: readonly PastAuction[]): readonly PartyReplayFacts[] => auctions.flatMap((auction) =>
@@ -89,30 +83,42 @@ describe("사업장이 많고 기간이 긴 계정의 지난 값", () => {
     expect(months.count()).toBe(1);
   });
 
-  test("업체가 몇 곳이든 개찰 달은 공고마다 한 번만 계산한다", async () => {
-    // 나눈 값의 계산은 빈 대역으로 두고 뺀다.
+  test("업체가 몇 곳이든 올라온 달은 차례를 정할 공고마다 한 번만 계산한다", async () => {
     for (const count of [100, 200]) {
       const auctions = auctionsOf(count);
-      const values = valuesOf(auctions, { resolve: async () => new Map() });
+      const { values } = valuesOf(auctions);
       months.reset();
       await values.read({ workspaceId: 4n, facts: factsOf(auctions) });
-      expect(months.count()).toBe(count);
+      // 번호가 없고 둘 이상 넣은 공고다.
+      expect(months.count()).toBe(auctions.filter((auction, index) => index % 2 === 0 && auction.entered.length > 1).length);
     }
   });
 
-  test("재생 성적이 없는 옛 공고에는 업체마다의 달을 계산하지 않는다", async () => {
+  test("지역과 품목이 같은 공고가 수백 건이어도 지난 투찰은 업체마다 한 번만 훑는다", async () => {
+    const auctions = auctionsOf(300);
+    const { values, store } = valuesOf(auctions);
+    let scanned = 0;
+    const read = store.readBidMonths.bind(store);
+    store.readBidMonths = async (transaction, query) => (await read(transaction, query)).map((entry) =>
+      Object.defineProperty({ ...entry }, "areaIds", { enumerable: true, get: () => { scanned += 1; return [AREA]; } }));
+    await values.read({ workspaceId: 4n, facts: factsOf(auctions) });
+    expect(scanned).toBeGreaterThan(0);
+    expect(scanned).toBeLessThanOrEqual(PARTIES.length);
+  });
+
+  test("재생 성적이 없는 옛 공고에는 달을 계산하지 않고 번호도 묻지 않는다", async () => {
     const old = auctionsOf(300).map((auction) => ({ ...auction, id: auction.id + 100_000n }));
-    const values = valuesOf([]);
+    const { values, store } = valuesOf([]);
     months.reset();
     const { values: shown } = await values.read({ workspaceId: 4n, facts: factsOf(old) });
-    expect(months.count()).toBe(0);
+    expect([months.count(), store.pastCalls.tickets]).toEqual([0, 0]);
     expect(new Set([...shown.values()].map((value) => value.state))).toEqual(new Set(["none"]));
   });
 
   test("물은 사업장의 값만 만든다", async () => {
     const auctions = auctionsOf(60);
     const facts = factsOf(auctions);
-    const { values } = await valuesOf(auctions).read({ workspaceId: 4n, facts });
+    const { values } = await valuesOf(auctions).values.read({ workspaceId: 4n, facts });
     expect(values.size).toBe(facts.length);
   });
 });

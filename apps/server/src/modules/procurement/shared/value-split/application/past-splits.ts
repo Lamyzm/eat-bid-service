@@ -1,111 +1,147 @@
 /**
- * @module 책임: 이미 넣은 공고들의 나눈 값과 낙찰 여부를 정하는 port와, 공고 사실을 한 번 읽어 모두 계산하는 구현을 소유한다(ADR 0142, #1416). 어느
- * 공고를 물을지와 화면 값으로 바꾸는 일은 모른다.
+ * @module 책임: 이미 개찰한 공고들의 `eatbid 추천` 값과 낙찰 여부를 정하는 port와, 재료를 한 번에 읽어 모두 계산하는 구현을 소유한다(ADR 0148 결정 9).
+ * 어느 공고를 물을지와 화면 값으로 바꾸는 일은 모른다.
  */
-import { Temporal, type Money } from "@eatbid/domain";
-
 import type { TransactionHandle, UnitOfWork } from "../../../../../platform/database/unit-of-work";
-import { marketPickOpenedRange, marketPickWindowOf } from "../../../application/decide-market-pick";
-import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../../../domain/kst-month";
-import { earlierInstant, pastSplitOf, splitDecidedAt, type PastNotice, type PastSplitFirm, type PastSplitValue, type PastSubmission } from "../domain/past-value-split";
-import { splitGainOf, type SplitGain } from "../domain/split-gain";
+import { kstMonthStart } from "../../../domain/kst-month";
+import { pastValuesOf, type PastNotice, type PastRoundValues } from "../domain/past-value-split";
+import { bidCountIn, countingMonthsOf, type CountingMonths, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
+import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastGroup, type PastRound, type PastSplitTarget } from "./past-rounds";
+import type { TicketStore } from "./ticket-store";
 
-/** 나눈 값을 물을 공고 하나와, 이 공고에서 값이나 기록이 있는 계정 업체 전부다. */
-export interface PastSplitTarget {
-  readonly auctionAttemptId: bigint;
-  readonly openedAt: Temporal.Instant;
-  readonly baseAmount: Money;
-  readonly firms: readonly PastSplitFirm[];
-  /** 지금은 이 계정의 활성 업체가 아닌 사업장이 이 공고에서 받은 칸이다. */
-  readonly reservedCells: readonly number[];
+export interface PastSplitQuery {
+  /** 묻는 계정의 사업장이 든 묶음 전부다. 어느 계정에서 물어도 같은 값이 나오게 계정이 아니라 묶음으로 정한다. */
+  readonly groups: readonly PastGroup[];
+  /** 공고마다의 K2를 읽은 재생 성적 build다. 값 목록도 이 build에서 읽는다. */
+  readonly scoreBuildId: bigint | null;
+  readonly targets: readonly PastSplitTarget[];
 }
 
-/** 업체마다의 나눈 값이다. 견줄 공고 사실이 core에 없으면 null이다. */
-export type PastSplit = ReadonlyMap<bigint, PastSplitValue> | null;
+/** 공고 하나의 답이다. 견줄 공고 사실이 core에 없으면 null이다. */
+export type PastSplit = PastRoundValues | null;
 
 export interface PastSplits {
-  /** `supplierPartyIds`는 계정의 활성 업체 전부다. 다음 값의 회차와 형제 투찰을 이 업체들로 읽는다. 답의 열쇠는 물은 공고 전부다. */
-  resolve(input: { readonly supplierPartyIds: readonly bigint[]; readonly targets: readonly PastSplitTarget[] }): Promise<ReadonlyMap<bigint, PastSplit>>;
+  /** 답의 열쇠는 물은 공고 전부다. */
+  resolve(query: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>>;
 }
 
 export interface PastNoticeReader {
-  /** 물은 공고에 투찰한 업체와 투찰 시각이다. 투찰이 없는 공고는 열쇠가 없다. */
-  submissions(snapshot: TransactionHandle, query: {
-    readonly supplierPartyIds: readonly bigint[];
-    readonly auctionAttemptIds: readonly bigint[];
-  }): Promise<ReadonlyMap<bigint, readonly PastSubmission[]>>;
-  /** 창 `[openedFrom, openedBefore)`에 개찰했고 물은 업체가 하나라도 넣은 하한 90% 공고다. 다음 값 계산의 회차와 같은 정의다. */
+  /** 물은 공고 가운데 예정가격이 정해진 하한 90% 공고의 투찰이다. `supplierPartyIds`의 투찰에는 누구의 것인지 적는다. */
   notices(snapshot: TransactionHandle, query: {
     readonly supplierPartyIds: readonly bigint[];
-    readonly openedFrom: Temporal.Instant;
-    readonly openedBefore: Temporal.Instant;
+    readonly auctionAttemptIds: readonly bigint[];
   }): Promise<readonly PastNotice[]>;
+  /** 재생 성적의 K2 값 목록이다. 공고, 업체 순서의 열쇠다. 목록을 아직 만들지 않은 줄은 없다. */
+  lists(snapshot: TransactionHandle, query: {
+    readonly scoreBuildId: bigint;
+    readonly supplierPartyIds: readonly bigint[];
+    readonly auctionAttemptIds: readonly bigint[];
+  }): Promise<ReadonlyMap<bigint, ReadonlyMap<bigint, readonly number[]>>>;
 }
 
-export class ComputedPastSplits implements PastSplits {
-  constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader) {}
+type OrderingStore = Pick<TicketStore, "readTickets" | "readNotices" | "readBidMonths">;
+/** 공고 하나에서 업체마다의 횟수를 내는 함수를 만든다. */
+type BidCountsOf = (auctionAttemptId: bigint) => (supplierPartyId: bigint) => number;
 
-  async resolve(input: Parameters<PastSplits["resolve"]>[0]): Promise<ReadonlyMap<bigint, PastSplit>> {
-    const { supplierPartyIds, targets } = input;
+export class ComputedPastSplits implements PastSplits {
+  constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader, private readonly store: OrderingStore) {}
+
+  async resolve({ groups, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
     if (targets.length === 0) return new Map();
-    const { submissions, notices } = await this.snapshot.run(async (handle) => {
-      const found = await this.reader.submissions(handle, { supplierPartyIds, auctionAttemptIds: targets.map((target) => target.auctionAttemptId) });
-      const known = new Map(targets.map((target) => [target.auctionAttemptId, submissionsOf(target, found)]));
-      // 읽을 기간에는 양 끝의 달만 필요하다. 공고 수천 건을 모두 달로 바꾸지 않고 양 끝 시각만 바꾼다.
-      const firstDecided = targets.map((target) => splitDecidedAt(target.openedAt, known.get(target.auctionAttemptId)!)).reduce(earlierInstant);
-      const lastOpened = targets.map((target) => target.openedAt).reduce(laterInstant);
+    const supplierPartyIds = groups.flatMap((group) => group.firms.map((firm) => firm.supplierPartyId));
+    const known = new Map<bigint, PastSplit>();
+    const { waiting, notices, lists, bidCountsOf } = await this.snapshot.run(async (handle) => {
+      const tickets = groupedBy(await this.store.readTickets(handle, {
+        auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
+        groupWorkspaceIds: groups.map((group) => group.workspaceId),
+        businessNumbers: groups.flatMap((group) => group.firms.flatMap((firm) => firm.businessNumbers)),
+      }), (ticket) => ticket.auctionAttemptId);
+      const rounds: PastRound[] = [];
+      for (const target of targets) {
+        const round = pastRoundOf(groups, target, tickets.get(target.auctionAttemptId) ?? []);
+        const answer = valuesWithoutNotice(round);
+        if (answer === null) rounds.push(round);
+        else known.set(target.auctionAttemptId, answer);
+      }
+      const listed = rounds.filter(needsLists).map(auctionOf);
       return {
-        submissions: known,
-        notices: await this.reader.notices(handle, {
-          supplierPartyIds,
-          openedFrom: marketPickOpenedRange(marketPickWindowOf(kstMonthOf(firstDecided))).openedFrom,
-          openedBefore: kstMonthStart(shiftKstMonth(kstMonthOf(lastOpened), 1)),
-        }),
+        waiting: rounds,
+        notices: rounds.length === 0 ? [] : await this.reader.notices(handle, { supplierPartyIds, auctionAttemptIds: rounds.map(auctionOf) }),
+        lists: scoreBuildId === null || listed.length === 0
+          ? new Map<bigint, ReadonlyMap<bigint, readonly number[]>>()
+          : await this.reader.lists(handle, { scoreBuildId, supplierPartyIds, auctionAttemptIds: listed }),
+        bidCountsOf: await this.bidCounts(handle, supplierPartyIds, rounds.filter(needsOrder).map(auctionOf)),
       };
     });
-    const byAuction = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
-    const gains = gainsIn(notices);
-    const out = new Map<bigint, PastSplit>();
-    for (const target of targets) {
-      // 공고마다 밀린 다른 요청에 차례를 준다. 한 건은 1ms 안팎이지만 업체·달의 첫 공고는 지난 회차를 훑어 수십 ms가 걸린다.
+    const byId = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
+    for (const { target, groups: grouped } of waiting) {
+      // 공고마다 밀린 다른 요청에 차례를 준다. 수천 건을 이어서 계산하면 그동안 모든 고객의 화면이 멈춘다.
       await new Promise((resolve) => setImmediate(resolve));
-      const notice = byAuction.get(target.auctionAttemptId);
-      const entries = submissions.get(target.auctionAttemptId)!;
-      const month = kstMonthOf(splitDecidedAt(target.openedAt, entries));
-      out.set(target.auctionAttemptId, notice === undefined
-        ? null
-        : pastSplitOf({
-          notice, firms: target.firms, submissions: entries, reservedCells: target.reservedCells, gainOf: (party) => gains(party, month),
-        }));
+      const { auctionAttemptId } = target;
+      const notice = byId.get(auctionAttemptId);
+      const cellsOf = lists.get(auctionAttemptId);
+      known.set(auctionAttemptId, notice === undefined ? null : pastValuesOf({
+        notice,
+        groups: grouped.map((group) => ({ ...group, firms: group.firms.map((firm) => ({ ...firm, cells: cellsOf?.get(firm.supplierPartyId) ?? null })) })),
+        bidCountOf: bidCountsOf(auctionAttemptId),
+      }));
     }
-    return out;
+    return known;
+  }
+
+  /** 차례를 정할 공고마다, 올라온 달 앞 1년에 그 공고의 지역·품목에 넣은 횟수를 센다(결정 5). */
+  private async bidCounts(handle: TransactionHandle, supplierPartyIds: readonly bigint[], auctionAttemptIds: readonly bigint[]): Promise<BidCountsOf> {
+    const notices = auctionAttemptIds.length === 0 ? [] : [...await this.store.readNotices(handle, auctionAttemptIds)];
+    // 달을 정하는 KST 계산은 느려서 공고마다 한 번만 한다.
+    const counted = notices.flatMap(([auctionAttemptId, { postedAt, ...notice }]) => {
+      const months = countingMonthsOf(postedAt);
+      return months === null ? [] : [{ auctionAttemptId, ...notice, months }];
+    });
+    if (counted.length === 0) return () => () => 0;
+    const bids = await this.store.readBidMonths(handle, {
+      supplierPartyIds,
+      openedFrom: kstMonthStart(counted.map((notice) => notice.months.from).reduce((first, month) => month < first ? month : first)),
+      openedBefore: kstMonthStart(counted.map((notice) => notice.months.before).reduce((last, month) => month > last ? month : last)),
+      areaIds: distinct(counted.flatMap((notice) => notice.areaIds)),
+      itemIds: distinct(counted.flatMap((notice) => notice.itemIds)),
+    });
+    return bidCountsIn(counted, bids);
   }
 }
 
-/** 값이나 기록이 있는 업체의 투찰 시각만 쓴다. 값을 받지 않는 업체가 먼저 넣은 시각은 값이 정해진 때가 아니다. */
-function submissionsOf(target: PastSplitTarget, found: ReadonlyMap<bigint, readonly PastSubmission[]>): readonly PastSubmission[] {
-  const firms = new Set(target.firms.map((firm) => firm.supplierPartyId));
-  return (found.get(target.auctionAttemptId) ?? []).filter((entry) => firms.has(entry.supplierPartyId));
+type CountedNotice = Omit<TicketNotice, "postedAt"> & { readonly auctionAttemptId: bigint; readonly months: CountingMonths };
+
+/** 같은 달에 올라온, 지역과 품목이 같은 공고끼리는 횟수도 같다. 공고 수천 건이 저마다 한 해 기록을 훑지 않게 그런 공고는 한 번만 센다. */
+function bidCountsIn(notices: readonly CountedNotice[], bids: readonly FirmBidMonth[]): BidCountsOf {
+  const byFirm = groupedBy(bids, (entry) => entry.supplierPartyId);
+  const byId = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
+  const counts = new Map<string, number>();
+  return (auctionAttemptId) => {
+    const notice = byId.get(auctionAttemptId);
+    if (notice === undefined) return () => 0;
+    const alike = `${notice.months.before}|${notice.areaIds.join(",")}|${notice.itemIds.join(",")}`;
+    const countOf = bidCountIn(notice, notice.months);
+    return (supplierPartyId) => {
+      const key = `${supplierPartyId}|${alike}`;
+      const count = counts.get(key) ?? countOf(byFirm.get(supplierPartyId) ?? []);
+      counts.set(key, count);
+      return count;
+    };
+  };
 }
 
-const laterInstant = (left: Temporal.Instant, right: Temporal.Instant) => Temporal.Instant.compare(left, right) >= 0 ? left : right;
+function groupedBy<Item>(items: readonly Item[], keyOf: (item: Item) => bigint): ReadonlyMap<bigint, readonly Item[]> {
+  const found = new Map<bigint, Item[]>();
+  for (const item of items) {
+    const known = found.get(keyOf(item));
+    if (known === undefined) found.set(keyOf(item), [item]);
+    else known.push(item);
+  }
+  return found;
+}
 
-/** 업체와 기준 달마다의 다음 값 계산이다. 앞으로 넣을 공고와 같은 앞 석 달 창을 쓴다. 그 업체의 투찰만 빼고 형제의 투찰은 경쟁으로 남긴다. */
-function gainsIn(notices: readonly PastNotice[]): (supplierPartyId: bigint, month: KstMonth) => SplitGain | null {
-  const known = new Map<string, SplitGain | null>();
-  return (supplierPartyId, month) => {
-    const key = `${supplierPartyId}:${month}`;
-    const existing = known.get(key);
-    if (existing !== undefined) return existing;
-    const window = marketPickWindowOf(month);
-    const gain = splitGainOf(notices
-      .filter((notice) => notice.openedMonth >= window.fromMonth && notice.openedMonth <= window.throughMonth && notice.accountParties.includes(supplierPartyId))
-      .map((notice) => ({
-        auctionAttemptId: notice.auctionAttemptId,
-        openedMonthKst: notice.openedMonth,
-        competitorRatios: notice.bids.flatMap((bid) => bid.supplierPartyId === supplierPartyId ? [] : [bid.ratio]),
-      })));
-    known.set(key, gain);
-    return gain;
-  };
+const auctionOf = (round: PastRound): bigint => round.target.auctionAttemptId;
+
+function distinct(values: readonly bigint[]): readonly bigint[] {
+  return [...new Set(values)];
 }

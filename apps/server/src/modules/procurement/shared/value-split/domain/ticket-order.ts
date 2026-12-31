@@ -50,7 +50,7 @@ export function ticketOrder<Contender extends TicketContender>(
  * 가장 많이 넣은 곳의 절반 이상 넣은 사업장끼리는 공고마다 돌아가며 앞에 서고, 남은 사업장에서 같은 일을 되풀이한다. 많이 넣은 순서로만 세우면
  * 한 건 차이로 늘 같은 사업장이 1번을 받는다.
  */
-function byBidCount<Contender extends TicketContender>(contenders: readonly Contender[], auctionAttemptId: bigint): readonly Contender[] {
+export function byBidCount<Contender extends Pick<TicketContender, "businessNumber" | "bidCount">>(contenders: readonly Contender[], auctionAttemptId: bigint): readonly Contender[] {
   let waiting = [...contenders].sort(byNumber);
   const ordered: Contender[] = [];
   while (waiting.length > 0) {

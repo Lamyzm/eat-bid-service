@@ -7,23 +7,16 @@
  * 쓰는 법: `bun fixtures/load/measure-ticket-values.ts <결과 JSON 경로>` (apps/server에서).
  */
 import { writeFileSync } from "node:fs";
-import type { AddressInfo } from "node:net";
 
 import { meV1Operations, myNoticeValuesV1Operations } from "@eatbid/contracts";
-import { fixedClock, Temporal } from "@eatbid/domain";
 
-import { createApp } from "../../src/bootstrap/create-app";
-import { parseEnvironment } from "../../src/platform/config/environment";
-import { createBareAccount } from "../auth-session.fixture";
-import { disposableDatabase, type DisposableDatabase, type TestSql } from "../disposable-database.fixture";
-import { withBusinessNumberCheckDigit } from "../read-plan/operation-check";
-import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
+import { disposableDatabase, type TestSql } from "../disposable-database.fixture";
+import { createAccount, registerShops, serve, summary, type Sample } from "./measured-account";
 import { advanceAppIdentities, seedSyntheticVolume } from "./synthetic-seed";
 
 const [resultPath] = process.argv.slice(2);
 if (resultPath === undefined) throw new Error("쓰는 법: bun fixtures/load/measure-ticket-values.ts <결과 JSON 경로>");
 
-const NOW = Temporal.Instant.from("2026-11-30T00:00:00Z");
 const RUNS = 15;
 const PAGES = [40, 100] as const;
 const SHOP_COUNTS = [1, 4, 10] as const;
@@ -62,66 +55,9 @@ const ticketSeed = `
   set session_replication_role = origin;
 `;
 
-interface Account { readonly principal: string; readonly workspace: string }
-
-async function createAccount({ owner, api }: DisposableDatabase): Promise<Account> {
-  await createBareAccount(api, testSubject.subject);
-  const [account] = await owner<Account[]>`
-    select principal_id::text as principal, workspace_id::text as workspace from app.workspace_membership order by workspace_id desc limit 1`;
-  if (account === undefined) throw new Error("작업공간이 없다");
-  await owner`insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
-    values (${account.workspace}::bigint, '2026-10-01T00:00:00Z', '2027-10-01T00:00:00Z', 'payment', ${account.principal}::bigint, '2026-10-01T00:00:00Z')`;
-  return account;
-}
-
-/** 계정의 사업장을 업체 1번부터 `count`곳으로 바꾼다. 합성 번호는 검증번호가 맞지 않아 등록할 번호로 고쳐 적는다. */
-async function useShops(owner: TestSql, account: Account, count: number): Promise<void> {
-  await forget(owner);
-  await owner`delete from app.registered_business where workspace_id = ${account.workspace}::bigint`;
-  for (let party = 1; party <= count; party += 1) {
-    const number = withBusinessNumberCheckDigit((1_000_000_000 + party * 37).toString());
-    await owner`update core.code_value set code = ${number} where code_value_id = ${50_000 + party}`;
-    await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
-      values (${account.workspace}::bigint, ${number}, '2026-10-01T00:00:00Z', ${account.principal}::bigint)`;
-  }
-}
-
 /** 저장한 번호와 화면 장부를 비워 다음 요청을 처음 읽는 요청으로 만든다. 배정 표는 추가 전용이라 트리거를 끄고 지운다. */
 const forget = (owner: TestSql) => owner.unsafe(`
   set session_replication_role = replica; truncate app.value_split_assignment; delete from app.bid_display_record; set session_replication_role = origin;`);
-
-async function serve<A>(database: DisposableDatabase, split: "on" | "off", work: (request: (path: string) => Promise<Sample>) => Promise<A>): Promise<A> {
-  let statements = 0;
-  const runtime = await createApp({
-    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: database.apiUrl, EATBID_VALUE_SPLIT: split }),
-    clock: fixedClock(NOW),
-    logWriter: (line) => { if (line.includes('"level":"error"')) console.error(line.slice(0, 500)); },
-    sessionAuthenticator: signedInSessionAuthenticator,
-    testOnlyStatementObserver: () => { statements += 1; },
-  });
-  const server = await runtime.listen(0, "127.0.0.1");
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  try {
-    return await work(async (path) => {
-      statements = 0;
-      const started = performance.now();
-      const response = await fetch(base + path, { headers: { origin: "http://localhost:3000" } });
-      const body = await response.text();
-      if (!response.ok) throw new Error(`${path.slice(0, 80)}: ${response.status} ${body.slice(0, 300)}`);
-      return { milliseconds: performance.now() - started, statements, body };
-    });
-  } finally {
-    await runtime.shutdown();
-  }
-}
-
-interface Sample { readonly milliseconds: number; readonly statements: number; readonly body: string }
-
-function summary(samples: readonly Sample[]) {
-  const sorted = samples.map((sample) => sample.milliseconds).sort((left, right) => left - right);
-  const at = (ratio: number) => Math.round(sorted[Math.ceil(sorted.length * ratio) - 1]!);
-  return { runs: sorted.length, p50: at(0.5), p95: at(0.95), statements: Math.max(...samples.map((sample) => sample.statements)) };
-}
 
 const results: Record<string, unknown>[] = [];
 await disposableDatabase({
@@ -141,7 +77,8 @@ await disposableDatabase({
     await serve(database, split, async (request) => {
       await request(meV1Operations.listMyBusinesses.buildPath({ path: undefined }));
       for (const shops of SHOP_COUNTS) {
-        await useShops(owner, account, shops);
+        await forget(owner);
+        await registerShops(owner, account, shops);
         for (const page of PAGES) {
           const path = myNoticeValuesV1Operations.getMyNoticeValues.buildPath({ path: undefined, query: { ids: auctions.slice(0, page).map((row) => row.id) } });
           // 첫 요청은 연결과 질의 준비를 함께 재므로 버린다.

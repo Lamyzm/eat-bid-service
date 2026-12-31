@@ -1,164 +1,145 @@
 import { describe, expect, test } from "bun:test";
-import { canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { canonicalDecimal, krw } from "@eatbid/domain";
 
-import { kstMonth, kstMonthOf } from "../../../domain/kst-month";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../../../domain/market-position-pick";
-import { PLANNED_RATIO_DISTRIBUTION } from "../../../domain/planned-ratio-distribution-table";
-import { pastSplitOf, pastWinnerOf, splitDecidedAt, submissionTurn, type PastBid, type PastNotice, type PastSplitFirm, type PastSubmission } from "./past-value-split";
-import { turnOf } from "./plan-value-split";
-import { SplitGain } from "./split-gain";
+import { pastValuesOf, pastWinnerOf, type PastBid, type PastFirm, type PastGroupRound, type PastNotice, type PastRoundValues } from "./past-value-split";
 
 const won = (amount: string) => krw(canonicalDecimal(amount, 2));
-const at = (text: string) => Temporal.Instant.from(text);
 const bid = (ratio: string, supplierPartyId: bigint | null = null): PastBid =>
   ({ ratio: floorRelativeRatio(canonicalDecimal(ratio, FLOOR_RELATIVE_RATIO_SCALE)), supplierPartyId });
 
-/** 업체 번호가 71·72·73이면 사업장 번호는 11·12·13이다. */
-const firm = (supplierPartyId: bigint, overrides: Partial<PastSplitFirm> = {}): PastSplitFirm => ({
-  supplierPartyId, registeredBusinessId: supplierPartyId - 60n, ownCell: 9985, recorded: null, carriedCell: null, elsewhereCell: null, ...overrides,
+const K2 = 9985;
+const listFrom = (cell: number) => Array.from({ length: 20 }, (_, index) => cell + index * 15);
+/** 업체 번호가 71이면 사업자번호는 9000000071이다. K2와 목록이 있고 번호는 없다. */
+const firm = (supplierPartyId: bigint, overrides: Partial<PastFirm> = {}): PastFirm => ({
+  supplierPartyId, businessNumber: `90000000${supplierPartyId}`, ticket: null, own: { cell: K2, won: true }, cells: listFrom(K2), ...overrides,
 });
-const submitted = (supplierPartyId: bigint, text: string | null): PastSubmission => ({ supplierPartyId, submittedAt: text === null ? null : at(text) });
+const ticket = (cell: number, modelId: "k2" | "national" = "k2") => ({ cell, modelId });
+const group = (firms: readonly PastFirm[], overrides: Partial<PastGroupRound> = {}): PastGroupRound => ({
+  firms, givenCells: firms.flatMap((entry) => entry.ticket === null ? [] : [entry.ticket.cell]), basisSupplierPartyId: null, ...overrides,
+});
 
 /** 기초금액 1,000만 원, 예정가격이 기초금액과 같은 공고다. 하한 기준 배수 1이 하한선이다. */
 const notice = (overrides: Partial<PastNotice> = {}): PastNotice => ({
   auctionAttemptId: 900n,
-  openedMonth: kstMonth("2026-04"),
   baseAmount: won("10000000.00"),
   plannedAmount: won("10000000.00"),
-  accountParties: [71n, 72n, 73n],
+  enteredParties: [71n, 72n, 73n],
   bids: [bid("0.99900000"), bid("1.00400000")],
   ...overrides,
 });
+/** 73이 이 지역에 가장 많이 넣었고, 나머지는 그 절반도 넣지 않았다. */
+const COUNTS = new Map([[71n, 10], [72n, 30], [73n, 100]]);
 
-const rounds = Array.from({ length: 80 }, (_, index) => ({
-  competitorRatios: [0.99 + (index % 9) / 1000, 0.996 + (index % 11) / 1000, 1.002 + (index % 4) / 1000]
-    .map((ratio) => floorRelativeRatio(canonicalDecimal(ratio.toFixed(FLOOR_RELATIVE_RATIO_SCALE), FLOOR_RELATIVE_RATIO_SCALE))),
-}));
-const gain = new SplitGain(rounds, PLANNED_RATIO_DISTRIBUTION);
+const valuesOf = (groups: readonly PastGroupRound[], overrides: Partial<Parameters<typeof pastValuesOf>[0]> = {}): PastRoundValues =>
+  pastValuesOf({ notice: notice(), groups, bidCountOf: (party) => COUNTS.get(party) ?? 0, ...overrides });
+const cellsIn = ({ values }: PastRoundValues) => Object.fromEntries([...values].map(([party, value]) => [String(party), value.cell]));
 
-describe("실제로 넣은 순서", () => {
-  const firms = [firm(71n), firm(72n), firm(73n)];
+describe("번호를 받지 않은 지난 공고의 값", () => {
+  const three = group([firm(71n), firm(72n), firm(73n)]);
 
-  test("먼저 넣은 업체가 앞 번호를 받는다", () => {
-    expect(submissionTurn(900n, firms, [
-      submitted(71n, "2026-04-02T03:00:00Z"), submitted(72n, "2026-04-02T01:00:00Z"), submitted(73n, "2026-04-02T02:00:00Z"),
-    ])).toEqual([12n, 13n, 11n]);
+  test("이 지역·품목에 많이 넣은 업체가 자기 K2를 받고, 다음 업체는 그 업체의 목록에서 차례로 받는다", () => {
+    const given = valuesOf([group([firm(71n), firm(72n), firm(73n, { own: { cell: 10010, won: false }, cells: listFrom(10010) })])]);
+    expect(cellsIn(given)).toEqual({ 73: 10010, 72: 10025, 71: 10040 });
+    expect(given.settled).toBe(true);
   });
 
-  test("시각이 같으면 앞으로 넣을 공고와 같은 번호 순서를 쓴다", () => {
-    const same = [submitted(71n, "2026-04-02T01:00:00Z"), submitted(72n, "2026-04-02T01:00:00Z"), submitted(73n, "2026-04-02T01:00:00Z")];
-    for (const auction of [900n, 901n, 902n, 903n]) {
-      expect(submissionTurn(auction, firms, same)).toEqual(turnOf(auction, [11n, 12n, 13n], new Set()));
-    }
+  test("넣은 횟수가 비슷하면 공고마다 돌아가며 첫 값을 받는다", () => {
+    const first = new Set(Array.from({ length: 30 }, (_, index) => {
+      const { values } = valuesOf([three], { notice: notice({ auctionAttemptId: 900n + BigInt(index) }), bidCountOf: () => 40 });
+      return [...values].find(([, value]) => value.cell === K2)![0];
+    }));
+    expect(first).toEqual(new Set([71n, 72n, 73n]));
   });
 
-  test("시각을 모르는 업체는 아는 업체 뒤에 선다", () => {
-    expect(submissionTurn(900n, firms, [submitted(71n, null), submitted(72n, "2026-04-02T01:00:00Z"), submitted(73n, "2026-04-02T00:00:00Z")]))
-      .toEqual([13n, 12n, 11n]);
+  test("넣지 않은 업체와 K2가 없는 업체는 값이 없고, K2가 없는 업체의 실제 투찰은 경쟁으로 남는다", () => {
+    const rivals = { plannedAmount: won("9980000.00"), bids: [bid("0.99840000", 72n), bid("1.00400000")] };
+    const { values } = valuesOf([group([firm(71n), firm(72n, { own: null, cells: null }), firm(73n)])], {
+      notice: notice({ ...rivals, enteredParties: [71n, 72n] }),
+    });
+    expect([...values]).toEqual([[71n, { cell: K2, modelId: "k2", won: false, ticketed: false }]]);
+    // 같은 업체가 값을 받으면 실제 투찰은 빠지고 받은 값끼리 견준다.
+    const everyone = valuesOf([three], { notice: notice(rivals) });
+    expect([...everyone.values.values()].filter((value) => value.won)).toHaveLength(1);
   });
 
-  test("이 공고에 넣지 않은 업체는 번호를 받지 않는다", () => {
-    expect(submissionTurn(900n, firms, [submitted(73n, "2026-04-02T01:00:00Z")])).toEqual([13n]);
-  });
-});
-
-describe("값을 정할 때 알 수 있던 회차의 기준 달", () => {
-  const monthOf = (submissions: readonly PastSubmission[]) => kstMonthOf(splitDecidedAt(at("2026-04-10T02:00:00Z"), submissions));
-
-  test("처음 넣은 시각의 한국 달이다", () => {
-    // 2026-03-31 23:30 KST에 넣고 4월에 개찰한 공고다.
-    expect(monthOf([submitted(71n, "2026-03-31T14:30:00Z"), submitted(72n, "2026-04-01T02:00:00Z")])).toBe(kstMonth("2026-03"));
-  });
-
-  test("시각을 하나도 모르면 개찰 달이다", () => {
-    expect(monthOf([submitted(71n, null)])).toBe(kstMonth("2026-04"));
-    expect(monthOf([])).toBe(kstMonth("2026-04"));
-  });
-
-  test("투찰 시각이 개찰 뒤로 잘못 적혀 있어도 개찰 달을 넘지 않는다", () => {
-    expect(monthOf([submitted(71n, "2026-05-20T01:00:00Z")])).toBe(kstMonth("2026-04"));
-  });
-});
-
-describe("지난 공고의 나눈 값", () => {
-  const order = [submitted(71n, "2026-04-02T01:00:00Z"), submitted(72n, "2026-04-02T02:00:00Z"), submitted(73n, "2026-04-02T03:00:00Z")];
-  const split = (overrides: Partial<Parameters<typeof pastSplitOf>[0]> = {}) => pastSplitOf({
-    notice: notice(), firms: [firm(71n), firm(72n), firm(73n)], submissions: order, reservedCells: [], gainOf: () => gain, ...overrides,
-  });
-
-  test("셋이 같은 모델 값이면 처음 넣은 업체가 그 값을 받고 나머지는 다른 값을 받는다", () => {
-    const cells = split();
-    expect(cells.get(71n)!.cell).toBe(9985);
-    expect(new Set([...cells.values()].map((value) => value.cell)).size).toBe(3);
-  });
-
-  test("넣은 순서를 뒤집으면 자기 값을 받는 업체도 바뀐다", () => {
-    const cells = split({ submissions: [submitted(71n, "2026-04-02T05:00:00Z"), ...order.slice(1)] });
-    expect(cells.get(72n)!.cell).toBe(9985);
-    expect(cells.get(71n)!.cell).not.toBe(9985);
-  });
-
-  test("예정가격과 경쟁을 바꿔 가며 500번 나눠도 낙찰은 공고마다 많아야 한 곳이다", () => {
+  test("예정가격과 경쟁을 바꿔 가며 500번 정해도 값은 모두 다르고 낙찰은 많아야 한 곳이다", () => {
     let wins = 0;
     for (let index = 0; index < 500; index += 1) {
-      const planned = 9_800_000 + (index * 7_919) % 400_000;
       const rivals = [0.982 + ((index * 13) % 40) / 1000, 0.99 + ((index * 29) % 30) / 1000];
-      const cells = split({
+      const { values } = valuesOf([three], {
         notice: notice({
           auctionAttemptId: 900n + BigInt(index),
-          plannedAmount: won(`${planned}.00`),
+          plannedAmount: won(`${9_800_000 + (index * 7_919) % 400_000}.00`),
           bids: rivals.map((ratio) => bid(ratio.toFixed(FLOOR_RELATIVE_RATIO_SCALE))),
         }),
       });
-      const winners = [...cells.values()].filter((value) => value.won).length;
+      expect(new Set([...values.values()].map((value) => value.cell)).size).toBe(3);
+      const winners = [...values.values()].filter((value) => value.won).length;
       expect(winners).toBeLessThanOrEqual(1);
       wins += winners;
     }
     expect(wins).toBeGreaterThan(50);
   });
 
-  test("기록이 있는 업체는 기록한 칸을 그대로 받고 나머지는 그 값을 피한다", () => {
-    const cells = split({ firms: [firm(71n), firm(72n, { recorded: { cell: 9970, sequence: 1 } }), firm(73n, { recorded: { cell: 9991, sequence: 2 } })] });
-    expect(cells.get(72n)!.cell).toBe(9970);
-    expect(cells.get(73n)!.cell).toBe(9991);
-    expect([9970, 9991]).not.toContain(cells.get(71n)!.cell);
-  });
-
-  test("넣지 않은 업체가 받아 둔 값도 비워 둔다", () => {
-    const cells = split({
-      notice: notice({ accountParties: [71n, 72n] }),
-      firms: [firm(71n), firm(72n), firm(73n, { ownCell: null, recorded: { cell: 9985, sequence: 1 } })],
-    });
-    expect(cells.has(73n)).toBe(false);
-    expect(cells.get(71n)!.cell).not.toBe(9985);
-  });
-
-  test("넣지 않은 업체가 기초금액이 바뀌기 전에 받은 칸과 해지한 사업장이 받은 칸도 비워 둔다", () => {
-    const entered = notice({ accountParties: [71n, 72n] });
-    const carried = split({ notice: entered, firms: [firm(71n), firm(72n), firm(73n, { ownCell: null, carriedCell: 9985 })] });
-    const reserved = split({ notice: entered, firms: [firm(71n), firm(72n)], reservedCells: [9985] });
-    for (const cells of [carried, reserved]) expect([...cells.values()].map((value) => value.cell)).not.toContain(9985);
-  });
-
-  test("모델 값도 기록도 없는 업체는 값을 받지 않고 실제로 넣은 값이 경쟁으로 남는다", () => {
-    const real = bid("0.99840000", 73n);
-    const rivals = { plannedAmount: won("9980000.00"), bids: [real, bid("1.00400000")] };
-    const firms = [firm(71n), firm(72n), firm(73n, { ownCell: null })];
-    const cells = split({ notice: notice(rivals), firms });
-    expect(cells.has(73n)).toBe(false);
-    expect(cells.get(71n)).toEqual({ cell: 9985, won: false });
-    // 같은 업체가 값을 받으면 실제 투찰은 빠지고 나눈 값끼리 견준다.
-    const everyone = split({ notice: notice(rivals), firms: [firm(71n), firm(72n), firm(73n)] });
-    expect([...everyone.values()].filter((value) => value.won)).toHaveLength(1);
-  });
-
-  test("지난 회차가 모자라도 서로 다른 값을 받는다", () => {
-    const cells = split({ gainOf: () => null });
-    expect(new Set([...cells.values()].map((value) => value.cell)).size).toBe(3);
+  test("재생 작업이 목록을 아직 만들지 않았으면 겹칠 수 있는 업체를 모두 계산 전으로 두고, 정해지지 않은 답이라고 알린다", () => {
+    const given = valuesOf([group([firm(71n), firm(72n), firm(73n, { cells: null })])]);
+    expect([given.values.size, given.settled]).toEqual([0, false]);
+    // 첫 업체의 목록만 있으면 정할 수 있다. 다른 업체의 목록은 쓰지 않는다.
+    expect(valuesOf([group([firm(71n, { cells: null }), firm(72n, { cells: null }), firm(73n)])])).toMatchObject({ settled: true, values: { size: 3 } });
+    // 한 곳만 넣었으면 목록이 없어도 자기 K2다.
+    expect(cellsIn(valuesOf([group([firm(71n, { cells: null }), firm(72n), firm(73n)])], { notice: notice({ enteredParties: [71n] }) }))).toEqual({ 71: K2 });
   });
 });
 
-describe("나눈 값을 함께 넣었을 때의 낙찰", () => {
+describe("번호를 받은 지난 공고의 값", () => {
+  test("받은 번호의 칸 그대로이고, 재생 성적이 없거나 그 뒤 K2가 바뀌었어도 같다", () => {
+    const given = valuesOf([group([
+      firm(71n, { ticket: ticket(9961), own: { cell: 10010, won: true } }),
+      firm(72n, { ticket: ticket(9976), own: null, cells: null }),
+      firm(73n, { ticket: ticket(9991, "national"), own: null, cells: null }),
+    ])]);
+    expect(cellsIn(given)).toEqual({ 71: 9961, 72: 9976, 73: 9991 });
+    expect([...given.values.values()].map((value) => [value.modelId, value.ticketed])).toEqual([["k2", true], ["k2", true], ["national", true]]);
+  });
+
+  test("번호를 받았어도 넣지 않은 공고에는 값이 없다", () => {
+    const given = valuesOf([group([firm(71n, { ticket: ticket(9961) }), firm(72n, { ticket: ticket(9976) })])], { notice: notice({ enteredParties: [72n] }) });
+    expect(cellsIn(given)).toEqual({ 72: 9976 });
+  });
+
+  test("번호 없이 넣은 업체는 이미 나간 칸을 비켜, 처음 나간 번호의 목록에서 이어 받는다", () => {
+    const ticketed = firm(71n, { ticket: ticket(10010), own: { cell: 10010, won: true }, cells: listFrom(10010) });
+    const given = valuesOf([group([ticketed, firm(72n), firm(73n)], { givenCells: [10010, 10025], basisSupplierPartyId: 71n })]);
+    expect(cellsIn(given)).toEqual({ 71: 10010, 73: 10040, 72: 10055 });
+  });
+
+  test("목록을 낸 업체가 이 공고에 넣지 않았으면 남은 업체 가운데 첫 업체의 목록을 쓴다", () => {
+    const given = valuesOf([group([firm(71n, { ticket: ticket(K2) }), firm(72n), firm(73n)], { basisSupplierPartyId: 71n })], {
+      notice: notice({ enteredParties: [72n, 73n] }),
+    });
+    expect(cellsIn(given)).toEqual({ 73: K2 + 15, 72: K2 + 30 });
+  });
+
+  test("목록이 아직 없어도 번호를 받은 업체의 값은 낸다", () => {
+    const given = valuesOf([group([firm(71n, { ticket: ticket(K2) }), firm(72n, { cells: null })])]);
+    expect([cellsIn(given), given.settled]).toEqual([{ 71: K2 }, false]);
+  });
+});
+
+describe("한 계정의 사업장이 두 묶음에 있을 때", () => {
+  const groups = [group([firm(71n)]), group([firm(72n), firm(73n)])];
+
+  test("묶음끼리는 같은 값을 받을 수 있어도 낙찰은 한 곳이고, 묻는 순서가 바뀌어도 같은 곳이다", () => {
+    const wide = { notice: notice({ plannedAmount: won("9900000.00"), bids: [bid("1.00400000")] }) };
+    const given = valuesOf(groups, wide);
+    expect(cellsIn(given)).toEqual({ 71: K2, 73: K2, 72: K2 + 15 });
+    expect([...given.values].filter(([, value]) => value.won).map(([party]) => party)).toEqual([71n]);
+    expect(new Map(valuesOf([...groups].reverse(), wide).values)).toEqual(new Map(given.values));
+  });
+});
+
+describe("값들을 함께 넣었을 때의 낙찰", () => {
   const amounts = (...entries: readonly (readonly [bigint, string])[]) => new Map(entries);
 
   test("하한 위 값 가운데 가장 낮은 값이 낙찰이다", () => {
