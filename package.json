@@ -46,6 +46,7 @@
     "workflow:test": "node --test tools/agent-workflow/*.test.mjs",
     "ops:status": "uv run --project apps/dataplane python -m eatbid.cli.ops_status",
     "ops:status:sql": "node tools/ops/status.mjs",
+    "ops:speed": "bun tools/ops/speed.mjs",
     "workflow:pr": "node tools/agent-workflow/cli.mjs pr",
     "workflow:argo-smoke": "node tools/agent-workflow/cli.mjs argo-smoke",
     "workflow:load-test": "node tools/agent-workflow/cli.mjs load-test",

@@ -1,0 +1,12 @@
+# Argo의 `WorkflowTemplate`·`CronWorkflow`도 server·web과 같은 sync-wave 3에 둔다(ADR 0150). wave가 없으면 0이라
+# 마이그레이션(1)이 잠금을 기다리는 동안 예약 작업이 새 이미지로 돌아 아직 없는 열을 읽는다. 이름이 아니라 kind로
+# 골라 새 템플릿도 따로 적지 않고 같은 순서를 받는다. 대상은 kustomization.yaml의 `target`이 정한다.
+#
+# 마이그레이션이 기다리는 백업 예약도 함께 옮긴다. 도는 백업은 만들 때 spec을 복사해 가져서 영향이 없고, 빈
+# 클러스터에서는 schema가 서기 전에 덤프할 데이터가 없다.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: any
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"

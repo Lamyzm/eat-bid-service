@@ -45,4 +45,6 @@ export interface MyHomeReader {
   findTopSido(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<MyHomeSidoTally | null>;
+  /** 공고마다 최신 개정본의 마감 시각이다. 마감 시각을 관측하지 못한 공고는 없다(#1546). */
+  findClosings(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, Temporal.Instant>>;
 }

@@ -5,11 +5,17 @@ import type {
   IntakeRegionsV1Response,
   IntakeStatusV1Response
 } from '@eatbid/contracts/api/v1/intake';
+import {
+  auctionV1Operations,
+  type OpenAuctionListV1Response,
+  type OpenAuctionSummaryV1Response
+} from '@eatbid/contracts/api/v1/auctions';
 import type { MyWinnerRankingV1Response } from '@eatbid/contracts/api/v1/me';
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { NATIONAL_ARRIVAL_PATH } from '../cache-observability';
 import { USUAL_THROUGH } from '../national/scene';
+import { HOME_NOTICE_BUILD, HOME_TODAY } from './source';
 
 /**
  * 수집 표지와 홈 응답이 가리키는 build와, 담은 마지막 결과 수집의 시각을 시험이 정한다. 홈은 앞 응답보다 낙찰을 한 건 더 세고, `failing`이면 다시 묻지 않는 실패를
@@ -96,17 +102,73 @@ export async function watchAnswers(page: Page) {
   };
 }
 
-/** 이번 달 낙찰이 `more`건 늘어난 답이다. */
+/**
+ * 결과는 그대로인데 오늘 마감하는 새 공고 한 건이 들어온다. 수집 표지, 공고 요약, 공고 목록이 같은 새 공고 build를 답한다. `listFails`면 돌려준 함수를 부를 때까지 목록만 다시
+ * 묻지 않는 실패를 답한다. `readMarks`는 화면이 수집 표지를 다시 읽게 하는 방법이다.
+ */
+export async function noticeArrives(
+  page: Page,
+  {
+    listFails = false,
+    readMarks = () => lookAgain(page)
+  }: { readonly listFails?: boolean; readonly readMarks?: () => Promise<void> } = {}
+): Promise<() => void> {
+  const { listOpen, summarizeOpen } = auctionV1Operations;
+  const buildId = String(Number(HOME_NOTICE_BUILD) + 1);
+  let isFailing = listFails;
+  await answerStatus(page, ({ visible }) => ({
+    visible: { ...visible, openAuctionBuildId: buildId }
+  }));
+  await page.route(`**${summarizeOpen.openApiPath}*`, async (route) => {
+    const response = await route.fetch();
+    const summary = (await response.json()) as OpenAuctionSummaryV1Response;
+    const build = { ...summary.meta.openAuctionSnapshotBuild, buildId };
+    const meta = { ...summary.meta, openAuctionSnapshotBuild: build };
+    await route.fulfill({ response, json: { ...summary, meta } });
+  });
+  await page.route(
+    ({ pathname, searchParams }) =>
+      pathname === listOpen.openApiPath && searchParams.get('closesOn') === HOME_TODAY,
+    async (route) => {
+      if (isFailing) return await route.fulfill({ status: 400 });
+      const response = await route.fetch();
+      const list = (await response.json()) as OpenAuctionListV1Response;
+      const [first] = list.auctions;
+      if (first === undefined) throw new Error('오늘 마감하는 공고가 없다');
+      const added = { ...first, auctionAttemptId: '999001' };
+      const build = { ...list.meta.openAuctionSnapshotBuild, buildId };
+      const meta = { ...list.meta, openAuctionSnapshotBuild: build };
+      const auctions = [...list.auctions, added];
+      await route.fulfill({ response, json: { ...list, meta, auctions } });
+    }
+  );
+  await readMarks();
+  return () => {
+    isFailing = false;
+  };
+}
+
+/** 이번 달 낙찰이 `more`건 늘어난 답이다. 늘어난 것은 모두 이번 달의 마지막 개찰일에 든다. */
 export const moreWon =
   (more: number) =>
   (home: MyHomeV2Response): MyHomeV2Response => {
     if (home.thisMonth.kind !== 'rows') throw new Error('이번 달 숫자가 없다');
-    const { figures } = home.thisMonth;
+    const { figures, days } = home.thisMonth;
+    const last = days.findLastIndex((day) => day.figures.entered > 0);
+    if (last < 0) throw new Error('이번 달에 개찰한 날이 없다');
+    const grown = (counts: typeof figures) => ({
+      ...counts,
+      entered: counts.entered + more,
+      won: counts.won + more
+    });
     return {
       ...home,
       thisMonth: {
         ...home.thisMonth,
-        figures: { ...figures, entered: figures.entered + more, won: figures.won + more }
+        figures: grown(figures),
+        days: days.map((day, index) =>
+          index === last ? { ...day, figures: grown(day.figures) } : day
+        )
       }
     };
   };

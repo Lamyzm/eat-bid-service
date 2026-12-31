@@ -44,10 +44,22 @@ describe('홈 조회', () => {
     expect(sent[1]?.query).toMatchObject({ businessId: ['9007199254740993', '3'] });
   });
 
-  test('넣은 공고가 가장 많은 시도와 담은 결과 수집의 시각을 늘 함께 묻는다', async () => {
+  test('넣은 공고가 가장 많은 시도, 담은 결과 수집의 시각, 오늘 마감하는 내 공고를 늘 함께 묻는다', async () => {
     const sent: Sent[] = [];
     await getMyHomeWith(requestDouble(sent, [{}]), { businessIds: [] });
-    expect(sent[0]?.query).toMatchObject({ include: ['region', 'collected'] });
+    expect(sent.map(({ query }) => query)).toEqual([
+      { include: ['region', 'collected', 'closing-today'] }
+    ]);
+  });
+
+  test('오늘 마감하는 내 공고를 모르는 옛 서버의 400이면 그것만 빼고 다시 묻는다', async () => {
+    const sent: Sent[] = [];
+    const read = await getMyHomeWith(requestDouble(sent, [400, { today: '2026-11-23' }]), {
+      businessIds: ['3']
+    });
+    expect(read).toMatchObject({ kind: 'home', response: { today: '2026-11-23' } });
+    expect(sent[1]?.query).toEqual({ businessId: ['3'], include: ['region', 'collected'] });
+    expect(getMyHomeWith(requestDouble([], [500]), { businessIds: [] })).rejects.toThrow();
   });
 
   test('남의 사업장(403)은 결과 값으로, 그 밖의 실패는 예외로 돌려준다', async () => {

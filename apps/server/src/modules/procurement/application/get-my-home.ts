@@ -20,6 +20,7 @@ import { RESULT_PERIODS_CALCULATION_VERSION } from "./get-my-result-periods";
 import { partiesOf, selectMyLedgerBusinesses } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import type { MyHomeReader } from "./my-home-reader";
+import { closingAskedOf, closingTodayOf, type MyHomeClosingRowRecord } from "../home/application/home-closing-today";
 import type { MyHomeRegionRecord } from "../home/application/home-region";
 import { openedCandidatesOf, upcomingRowsOf, withReplay, type MyHomeRowRecord } from "./my-home-rows";
 import {
@@ -73,6 +74,8 @@ export interface MyHomeRecord {
   };
   /** `includeRegion`을 준 요청에만 있다. 넣은 공고의 시도를 하나도 읽지 못했으면 null이다. */
   readonly region?: MyHomeRegionRecord | null;
+  /** `includeClosingToday`를 준 요청에만 있다. 오늘 마감하는 공고에 내가 넣은 줄이다. */
+  readonly closingToday?: readonly MyHomeClosingRowRecord[];
   /** 숫자가 읽은 회차 요약의 기준이다. 활성 build가 없으면 null이다. */
   readonly roundSummary: RoundSummaryBasis | null;
   readonly replayBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
@@ -88,6 +91,8 @@ export interface GetMyHomeInput {
   readonly businessIds: readonly bigint[] | null;
   /** 참이면 최근 1년에 넣은 공고가 가장 많은 공고지역 시도를 함께 낸다(계약 `include=region`). */
   readonly includeRegion?: boolean;
+  /** 참이면 오늘 마감하는 공고에 내가 넣은 줄과 그 마감 시각을 함께 낸다(계약 `include=closing-today`). */
+  readonly includeClosingToday?: boolean;
 }
 
 /**
@@ -176,6 +181,7 @@ export class GetMyHome {
           .map((each) => ({ month: each, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: each, throughMonth: each }), "selected") })),
       },
       ...(input.includeRegion ? { region: lines.region } : {}),
+      ...(input.includeClosingToday ? { closingToday: closingTodayOf(rows, lines.closings, today) } : {}),
       roundSummary: tally.roundSummary,
       // 숫자가 지표라 숫자의 기준을 싣는다. 숫자 쪽이 재생 값을 물을 공고가 없어 build를 읽지 않았으면 줄 쪽 build다.
       replayBuild: tally.replayBuild ?? lines.replayBuild,
@@ -200,6 +206,7 @@ export class GetMyHome {
   ): Promise<{
     readonly rows: readonly MyHomeRowRecord[];
     readonly region: MyHomeRegionRecord | null;
+    readonly closings: ReadonlyMap<bigint, Temporal.Instant>;
     readonly roundSummary: RoundSummaryBasis | null;
     readonly replayBuild: MyHomeRecord["replayBuild"];
     readonly splitRule: string | null;
@@ -208,7 +215,7 @@ export class GetMyHome {
     const read = await this.snapshot.run(async (handle) => {
       const roundSummary = await this.ledger.roundSummaryBasis(handle);
       const all = input.businessIds === null ? selected : await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
-      if (roundSummary === null || all.length === 0) return { roundSummary, all, region: null, roster: [], observed: [] };
+      if (roundSummary === null || all.length === 0) return { roundSummary, all, region: null, closings: new Map(), roster: [], observed: [] };
       const supplierPartyIds = partiesOf(all);
       const roster = supplierPartyIds.length === 0 ? [] : await this.rows.findRosterFacts(handle, { openedFrom, openedBefore: asOf, supplierPartyIds });
       // 홈의 다른 최근 1년 칸(놓쳤지만 eatbid면 낙찰)과 같은 기간·같은 고른 사업장이다.
@@ -223,7 +230,10 @@ export class GetMyHome {
         registeredBusinessIds: all.map((business) => business.registeredBusinessId),
         withListedBidCount: true,
       });
-      return { roundSummary, all, region, roster, observed };
+      const closings = input.includeClosingToday
+        ? await this.rows.findClosings(handle, closingAskedOf([...roster, ...observed.map(({ round }) => round)], kstDateOf(asOf)))
+        : new Map();
+      return { roundSummary, all, region, closings, roster, observed };
     });
     const opened = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) < 0);
     const upcoming = read.observed.filter((record) => Temporal.Instant.compare(record.round.openedAt, asOf) >= 0);
@@ -236,6 +246,7 @@ export class GetMyHome {
     return {
       rows: [...withReplay(candidates, replay.values), ...upcomingRowsOf(upcoming)],
       region: read.region,
+      closings: read.closings,
       roundSummary: read.roundSummary,
       replayBuild: replay.build,
       splitRule: replay.splitRule,

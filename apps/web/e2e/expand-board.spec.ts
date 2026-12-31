@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { BREAKPOINT_PX } from '../src/shared/lib/breakpoints';
 import { hydrated } from './support/hydrated';
+import { watchShifts } from './support/layout-shifts';
 import { expectWindowFit, measureWindowFit, WINDOW_SIZES } from './support/window-fit';
 
 const HOME = '/preview/parts/expand-board';
@@ -55,23 +56,6 @@ async function boardReady(page: Page): Promise<void> {
 async function openBoard(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await boardReady(page);
-}
-
-/** 이 뒤로 생긴 흔들림을 모은다. 사용자가 누른 직후의 것(`hadRecentInput`)은 CLS 정의대로 뺀다. */
-async function watchShifts(page: Page): Promise<() => Promise<number>> {
-  await page.evaluate(() => {
-    const seen = { value: 0 };
-    Object.assign(window, { boardShift: seen });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & {
-        value: number;
-        hadRecentInput: boolean;
-      })[])
-        if (!entry.hadRecentInput) seen.value += entry.value;
-    }).observe({ type: 'layout-shift' });
-  });
-  return () =>
-    page.evaluate(() => (window as unknown as { boardShift: { value: number } }).boardShift.value);
 }
 
 const documentHeight = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight);

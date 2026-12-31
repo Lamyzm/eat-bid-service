@@ -11,9 +11,9 @@ import { useMemo } from 'react';
 import { myNoticeQueries } from '@/api/account';
 import { noticeQueries } from '@/api/auctions';
 
-import { presentFilter } from '../_utils/notice-filter';
-import { catalogInputOf } from '../_utils/notice-input';
-import type { NoticeFilterRead } from '../_utils/notice-summary';
+import { presentFilter } from '@/entities/open-notice/utils/notice-filter';
+import { catalogInputOf } from '@/entities/open-notice/utils/notice-input';
+import type { NoticeFilterRead } from '@/entities/open-notice/utils/notice-summary';
 import type { ReadState } from '../_utils/read-state';
 import { useNoticeScope } from './use-notice-scope';
 import { useNoticeSearch } from './use-notice-search';

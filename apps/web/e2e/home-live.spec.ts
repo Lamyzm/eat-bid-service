@@ -16,13 +16,20 @@ import {
   still,
   watchShifts
 } from './support/home/home-motion';
-import { homeReady, openHome, settled, toggle } from './support/home/home-page';
+import {
+  homeReady,
+  openHome,
+  pressTile,
+  settled,
+  TILE_CORNER,
+  toggle
+} from './support/home/home-page';
 
 const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
 const SECOND = 1_000;
 const BIG_DIGITS = `[data-slot="tile-number"] ${DIGITS}`;
-const LINES = '[data-tile="rank"] [data-slot="rank-lines"]';
+const LINES = '[data-tile="rank"] [data-slot="home-rank-lines"]';
 /** 결과 화면의 숫자도 같은 방식으로 구르므로 홈의 판 안에서만 본다. */
 const HOME_ROLL = {
   ...FIRST_ROLL,
@@ -37,8 +44,6 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-const oneMoreWon = moreWon(1);
-
 /** `rank`위와 바로 아래 업체가 자리를 바꾼 순위다. */
 const passedAt =
   (rank: number) =>
@@ -50,44 +55,50 @@ const passedAt =
     return { ...answer, top: answer.top.toSpliced(rank - 1, 2, ...pair) };
   };
 
-test('새 낙찰이 들어오면 늘어난 네모만 제 색으로 채워지고 다른 칸은 그대로다', async ({ page }) => {
+const DAY_BARS = '[data-tile="results"] [data-slot="day-bars"] [data-slot="column-fill"]';
+
+test('새 낙찰이 들어오면 그날의 막대와 낙찰 수만 이어 바뀌고 다른 칸은 그대로다', async ({
+  page
+}) => {
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   await still(page);
+  const lastDay = page.locator('[data-slot="day-bars"] > li').last();
+  // 낙찰이 없던 날에는 막대 위에 수를 쓰지 않는다.
+  const [wonText = '0'] = await lastDay.locator('[data-slot="day-count"]').allTextContents();
   const seen = await movementOf(
     page,
     {
-      '늘어난 네모': { selector: '[data-tile="results"] [data-filling]', read: 'scale' },
+      막대: { selector: DAY_BARS, read: 'translate' },
       낙찰: { selector: `[data-tile="results"] ${BIG_DIGITS}`, read: 'digits' }
     },
-    () => answers.arrive({ home: oneMoreWon })
+    () => answers.arrive({ home: moreWon(1) })
   );
-  expect(seen['늘어난 네모']).toBeGreaterThanOrEqual(MOVING);
+  expect(seen.막대).toBeGreaterThanOrEqual(MOVING);
   expect(seen.낙찰).toBeGreaterThanOrEqual(MOVING);
+  await expect(lastDay.locator('[data-slot="day-count"]')).toHaveText(String(Number(wonText) + 1));
   await expect(page.locator('[data-tile="missed"]').locator(DIGITS)).toHaveCount(0);
-  await expect(page.locator('[data-filling]')).toHaveCount(0);
 });
 
-test('줄이 다 차 네모를 모두 다시 놓을 때는 그림이 서서히 바뀌고 화면은 밀리지 않는다', async ({
+test('하루에 낙찰이 몰려 가장 높은 날이 바뀌면 나머지 막대가 이어 줄고 화면은 밀리지 않는다', async ({
   page
 }) => {
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   await still(page);
   const shifted = await watchShifts(page);
-  const waffle = '[data-tile="results"] [data-slot="waffle"]';
-  const columns = () =>
-    page.locator(`${waffle} > *`).evaluateAll((dots) => {
-      const [first] = dots.map((dot) => dot.getBoundingClientRect().y);
-      return dots.filter((dot) => dot.getBoundingClientRect().y === first).length;
-    });
-  const before = await columns();
-  const seen = await movementOf(page, { 그림: { selector: waffle, read: 'opacity' } }, () =>
+  const others = page.locator('[data-slot="day-bars"] > li:not(:last-child)');
+  const heights = () =>
+    others
+      .locator('[data-slot="column-fill"]')
+      .evaluateAll((bars) => bars.map((bar) => getComputedStyle(bar).translate));
+  const before = await heights();
+  const seen = await movementOf(page, { 막대: { selector: DAY_BARS, read: 'translate' } }, () =>
     answers.arrive({ home: moreWon(60) })
   );
   await still(page);
-  expect(await columns()).not.toBe(before);
-  expect(seen.그림).toBeGreaterThanOrEqual(MOVING);
+  expect(await heights()).not.toEqual(before);
+  expect(seen.막대).toBeGreaterThanOrEqual(MOVING);
   expect(await shifted()).toBe(0);
 });
 
@@ -102,7 +113,7 @@ test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대
     {
       '바뀐 줄': {
         selector:
-          '[data-tile="rank"] [data-slot="rank-lines"] > li:nth-child(-n + 2) > :last-child',
+          '[data-tile="rank"] [data-slot="home-rank-lines"] > li:nth-child(-n + 2) > :last-child',
         read: 'translate'
       }
     },
@@ -116,7 +127,7 @@ test('순위가 바뀌면 두 줄이 자리를 바꾸고 나머지 줄은 그대
 
 for (const [which, ranksOf] of [
   ['보이는 두 줄이 엇갈려도', () => [2]],
-  ['맨 아래 줄이 가려져 있던 줄에 밀려나도', (shownLines: number) => [shownLines + 1]],
+  ['맨 아래 줄이 보이지 않던 업체에 밀려나도', (shownLines: number) => [shownLines + 1]],
   ['옮기는 도중에 순위가 또 바뀌어도', () => [2, 3]]
 ] as const)
   test(`순위가 바뀌는 동안 ${which} 빈 줄이 보이지 않는다`, async ({ page }) => {
@@ -222,7 +233,7 @@ test('뒤로 가기로 돌아온 홈과 칸을 닫은 홈에서는 큰 숫자가
   await openHome(page, { account: ACCOUNT });
   await still(page);
 
-  await toggle(page, 'results').click();
+  await pressTile(page, 'results');
   await homeReady(page);
   const closed = await looksDuring(page, { 숫자: FIRST_ROLL }, async () => {
     await page.keyboard.press('Escape');
@@ -273,7 +284,7 @@ test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와
     page,
     {
       숫자: FIRST_ROLL,
-      '시계 고리': { selector: '[data-slot="dial-fill"]', read: 'stroke-dashoffset' },
+      '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
       막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {
@@ -287,19 +298,20 @@ test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와
   const opened = await movementOf(
     page,
     { '펼친 숫자': { selector: '[data-expanded] [data-digit]::before', read: 'transform' } },
-    () => toggle(page, 'results').click()
+    () => pressTile(page, 'results')
   );
   expect(opened['펼친 숫자']).toBeGreaterThanOrEqual(MOVING);
   await page.keyboard.press('Escape');
   await still(page);
 
   // 마우스를 올려 미리 받은 내용은 칸이 열리는 것과 같은 때에 붙는다.
-  await toggle(page, 'clock').hover();
+  // 칸의 가운데에는 시각 구슬이 있다.
+  await toggle(page, 'clock').hover(TILE_CORNER);
   await page.waitForTimeout(SECOND);
   const clock = await movementOf(
     page,
     { '펼친 바늘': { selector: '[data-expanded] [data-slot="dial-hand"]', read: 'rotate' } },
-    () => toggle(page, 'clock').click()
+    () => pressTile(page, 'clock')
   );
   expect(clock['펼친 바늘']).toBeGreaterThanOrEqual(MOVING);
 });

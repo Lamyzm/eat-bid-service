@@ -37,7 +37,12 @@ export const areas = ids.map((registeredBusinessId) => ({ registeredBusinessId, 
 export type Shown = ReadonlyMap<bigint, string>;
 const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 
-export function surfaces(accountValues: AccountValueGate, ledger: BidDisplayLedger = NO_BID_DISPLAY_LEDGER): Readonly<Record<string, () => Promise<Shown>>> {
+export function surfaces(
+  accountValues: AccountValueGate,
+  ledger: BidDisplayLedger = NO_BID_DISPLAY_LEDGER,
+  /** `states`는 값이 있는지만 묻는 조회(`listMyNoticeValueStates`)다. 보이는 쪽 값과 같은 use case를 쓴다. */
+  asked: "values" | "states" = "values",
+): Readonly<Record<string, () => Promise<Shown>>> {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const registrations: RegisteredBusinessReader = {
@@ -87,7 +92,7 @@ export function surfaces(accountValues: AccountValueGate, ledger: BidDisplayLedg
       return shown;
     },
     "넣을 공고 보이는 쪽": async () => {
-      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false }));
+      const record = await runner.run(notices.execute({ principal, auctionAttemptIds: [1n], businessIds: null, includeValueModels: false, shown: asked }));
       return new Map(record.rows[0]!.businesses.map((entry) =>
         [entry.registeredBusinessId, entry.cell.kind === "value" ? amountOf(entry.cell.value) : entry.cell.kind]));
     },

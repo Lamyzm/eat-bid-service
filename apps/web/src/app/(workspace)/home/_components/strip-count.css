@@ -1,0 +1,82 @@
+/* 맨 위 띠에 서는 제목, 큰 숫자, 이름 붙은 줄이다(#1546). 띠의 배치는 `_clock/components/day-strip.css`가 정한다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='strip-title'] {
+    font-size: 1rem;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  [data-slot='strip-number'] {
+    font-size: clamp(2.75rem, 33cqh, 5rem);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+    &[data-words] {
+      font-size: clamp(2rem, 24cqh, 3.5rem);
+      line-height: 1.2;
+    }
+    > small,
+    small {
+      margin-left: 0.05em;
+      font-size: 0.5em;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    /* `9분 59초`는 숫자가 둘이다. 한 단 작게 써서 왼쪽 자리가 넓어지지 않게 한다. */
+    &:has([data-by-second]) {
+      font-size: clamp(2rem, 24cqh, 3.5rem);
+    }
+  }
+  /* 오른쪽 위의 `+`를 비킨다. */
+  [data-slot='strip-count'] {
+    padding-right: 2.5rem;
+    [data-slot='strip-number'] {
+      font-size: clamp(2.125rem, 25cqh, 3.75rem);
+    }
+    /* 이름 붙은 줄은 세 줄까지다. 결과가 들어와 줄 수가 달라져도 위의 숫자가 움직이지 않게 늘 세 줄만큼 자리를 둔다. */
+    [data-slot='strip-lines'] {
+      display: grid;
+      min-height: calc(3 * 0.875rem * 1.5 + 2 * 0.25rem);
+      align-content: start;
+      gap: 0.25rem;
+      margin-top: 0.25rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      font-weight: 600;
+      > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1.25rem;
+        white-space: nowrap;
+      }
+    }
+    dt {
+      color: var(--tile-sub);
+    }
+    dd {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      &[data-won] {
+        color: var(--eb-tile-blue-won);
+      }
+    }
+  }
+  @variant lg {
+    [data-slot='strip-count'] [data-slot='strip-lines'] > div[data-stacked] {
+      display: block;
+    }
+  }
+  @variant max-lg {
+    [data-slot='strip-count'] {
+      padding-right: 0;
+      [data-slot='strip-number'] {
+        font-size: 3.75rem;
+      }
+    }
+  }
+}

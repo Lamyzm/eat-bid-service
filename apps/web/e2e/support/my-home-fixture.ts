@@ -28,6 +28,7 @@ import {
   linkedBusinesses,
   type SourceAuction
 } from './home/source';
+import { homeNoticeResponse } from './home/notice-responses';
 import type { NameOf } from './home/tally';
 import {
   COLLECTED_THROUGH,
@@ -128,6 +129,11 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
   const account = homeAccountOf(request);
   if (account === undefined) return undefined;
   const { pathname, searchParams } = new URL(request.url);
+  const notices = homeNoticeResponse(request, account, homeAccountSource(account));
+  if (notices !== undefined) {
+    if (account.scene === 'slow') await Bun.sleep(SLOW_MILLISECONDS);
+    return notices;
+  }
   const operation = [
     myHomeV2Operations.getMyHome,
     myWinnerRankingV1Operations.getMyWinnerRanking,
@@ -159,6 +165,7 @@ export async function myHomeResponse(request: Request): Promise<Response | undef
         connected: account.scene !== 'off',
         seenThrough: seen.get(account.key) ?? firstSeen(account.scene),
         withRegion: include.includes('region'),
+        withClosing: include.includes('closing-today'),
         resultsThrough: include.includes('collected')
           ? (COLLECTED_THROUGH[nationalSceneOf(account)] ?? USUAL_THROUGH)
           : null

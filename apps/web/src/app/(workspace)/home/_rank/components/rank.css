@@ -1,72 +1,42 @@
-/* `낙찰 1위 업체` 기본 칸의 줄 수와 높이를 그림 자리에 맞춘다(#1179). 자리 높이에 들어갈 줄 수를 먼저 고르고 높이를 그 수로 나눠 맨 아래에 반 줄짜리
-   빈틈이 남지 않는다. 가리는 것은 아래 줄부터이고, 내 사업장 줄(`data-pinned`)이 가려질 차례면 그 바로 위 줄을 대신 가려 순위 차례를 지킨다. */
+/* `낙찰 1위 업체` 기본 칸의 막대가 그림 자리 아래에 붙어 서는 높이다(#1546). 자리가 낮으면 막대가 먼저 얇아지고, 그래도 모자라면 아래 순위부터 가린다.
+   결과 화면의 순위 줄(`rank-lines`)과 이름이 같으면 두 화면을 오갈 때 규칙이 섞이므로 따로 부른다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
 @layer components {
-  [data-slot='rank-lines'] > li {
-    /* 1px은 나눗셈의 끝수가 모여 자리를 넘지 않게 하는 여유다. */
-    height: min(3rem, (100cqh - 1px) / var(--lines));
-    padding-bottom: 0.3125rem;
-  }
-  @container figure (height < 5.4rem) {
-    [data-slot='rank-lines'] {
-      --lines: 2;
+  /* 이름이 두 줄 자리를 쓰지 않는 칸이라 막대가 이름 줄보다 아래에서 시작한다. */
+  [data-tile='rank'] [data-slot='tile-beside'] > [data-slot='tile-figure'] {
+    margin-top: 1.025rem;
+    /* 노트북 브라우저의 창(1366×633)에서도 막대가 둘은 서도록 펼치기 단추 바로 아래까지 올린다. */
+    @media (width >= 1024px) and (height <= 700px) {
+      margin-top: 0.625rem;
     }
-    [data-slot='rank-lines'] > li:nth-child(n + 3):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 3)) > li:nth-child(2) {
+  }
+  [data-slot='home-rank-lines'] {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    > li {
+      min-height: 1.3125rem;
+      flex: 0 1 2rem;
+    }
+  }
+  @container figure (height < 4.4375rem) {
+    [data-slot='home-rank-lines'] > li:nth-child(n + 3) {
       display: none;
     }
   }
-  @container figure (5.4rem <= height < 7.2rem) {
-    [data-slot='rank-lines'] {
-      --lines: 3;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 4):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 4)) > li:nth-child(3) {
+  @container figure (height < 2.875rem) {
+    [data-slot='home-rank-lines'] > li:nth-child(n + 2) {
       display: none;
     }
   }
-  @container figure (7.2rem <= height < 9.5rem) {
-    [data-slot='rank-lines'] {
-      --lines: 4;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 5):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 5)) > li:nth-child(4) {
-      display: none;
-    }
-  }
-  @container figure (9.5rem <= height < 12.5rem) {
-    [data-slot='rank-lines'] {
-      --lines: 5;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 6):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 6)) > li:nth-child(5) {
-      display: none;
-    }
-  }
-  @container figure (12.5rem <= height < 16rem) {
-    [data-slot='rank-lines'] {
-      --lines: 6;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 7):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 7)) > li:nth-child(6) {
-      display: none;
-    }
-  }
-  @container figure (16rem <= height < 20rem) {
-    [data-slot='rank-lines'] {
-      --lines: 7;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 8):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 8)) > li:nth-child(7) {
-      display: none;
-    }
-  }
-  @container figure (height >= 20rem) {
-    [data-slot='rank-lines'] {
-      --lines: 8;
-    }
-    [data-slot='rank-lines'] > li:nth-child(n + 9):not([data-pinned]),
-    [data-slot='rank-lines']:has(> [data-pinned]:nth-child(n + 9)) > li:nth-child(8) {
-      display: none;
+  /* 휴대폰에서는 막대 하나가 손가락으로 누르는 자리다. */
+  @variant max-lg {
+    [data-slot='home-rank-lines'] > li {
+      flex-basis: 2.75rem;
     }
   }
 }

@@ -1,0 +1,105 @@
+/* 접은 `eatbid 값이었다면 낙찰` 칸의 흰 판에 서는 공고 줄의 배치다(#1546). 큰 창에서는 판에 남은 높이를 줄 수로 나눠 마지막 줄이 반만 걸치지 않게 한다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='compare-tabs'] {
+    padding: 0.75rem 0.875rem 0.375rem;
+  }
+  [data-slot='compare-list'] {
+    --compare-row: 3.25rem;
+    --track-edge: 0.5rem;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding-inline: 0.625rem;
+    overscroll-behavior: contain;
+  }
+  :is([data-slot='compare-head'], [data-slot='compare-row']) {
+    display: grid;
+    align-items: center;
+    padding-inline: 0.625rem;
+  }
+  [data-slot='compare-head'] {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    height: 2rem;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-3);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  [data-slot='compare-row'] {
+    height: var(--compare-row);
+    border-top: 1px solid var(--eb-line);
+    transition: background-color var(--motion-duration-state) var(--motion-easing-standard);
+    &:focus-visible {
+      outline: 2px solid var(--eb-brand);
+      outline-offset: -2px;
+    }
+  }
+  @media (hover: hover) {
+    a[data-slot='compare-row']:hover {
+      background-color: var(--eb-press);
+    }
+  }
+  [data-slot='compare-track'] {
+    position: relative;
+    height: 100%;
+    margin-left: 0.5rem;
+    > [data-beyond='below'] {
+      clip-path: polygon(0 50%, 90% 0, 90% 100%);
+    }
+    > [data-beyond='above'] {
+      clip-path: polygon(100% 50%, 10% 0, 10% 100%);
+    }
+  }
+  @variant lg {
+    :is([data-slot='compare-head'], [data-slot='compare-row']) {
+      grid-template-columns: minmax(8.25rem, 1.1fr) minmax(5.5rem, 1.6fr) repeat(3, 4.25rem);
+    }
+    [data-slot='compare-list'] {
+      margin-bottom: 0.375rem;
+      container: compare-list / size;
+    }
+    @supports (height: round(down, 1px, 1px)) {
+      [data-slot='compare-list'] > ul {
+        --compare-row: calc((100cqh - 2rem) / round(down, (100cqh - 2rem) / 3.125rem, 1));
+      }
+    }
+    /* 자가 설 폭이 없으면(폭 1024 언저리의 노트북) 숫자 셋만 남긴다. */
+    @container compare-list (width < 27.5rem) {
+      [data-slot='compare-track'] {
+        display: none;
+      }
+      :is([data-slot='compare-head'], [data-slot='compare-row']) {
+        grid-template-columns: minmax(0, 1fr) repeat(3, 3.75rem);
+      }
+    }
+  }
+  /* 휴대폰과 좁은 창: 숫자 줄 아래에 자가 한 줄로 선다. 칸의 높이가 정해져 있어 줄 수도 여섯으로 묶는다. */
+  @variant max-lg {
+    :is([data-slot='compare-head'], [data-slot='compare-row']) {
+      grid-template-columns: minmax(0, 1fr) repeat(3, 3.375rem);
+      column-gap: 0.75rem;
+      padding-inline: 0.25rem;
+    }
+    [data-slot='compare-row'] {
+      height: 5.1875rem;
+      grid-template-rows: minmax(0, 1fr) 1.75rem;
+      padding-block: 0.625rem 0.375rem;
+      > [data-slot='compare-track'] {
+        height: 1.75rem;
+        grid-row: 2;
+        grid-column: 1 / -1;
+        margin-left: 0;
+      }
+    }
+    [data-slot='compare-head'] > [data-slot='compare-track'],
+    [data-slot='compare-list'] li:nth-child(n + 7) {
+      display: none;
+    }
+  }
+}

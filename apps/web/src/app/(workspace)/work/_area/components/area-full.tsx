@@ -13,8 +13,8 @@ import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-fa
 import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
-import type { NoticeSummary } from '@/app/(workspace)/work/_utils/notice-summary';
-import { toggleArea, type Area } from '@/app/(workspace)/work/_utils/areas';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
+import { toggleArea, type Area } from '@/entities/open-notice/utils/areas';
 import { areaChange } from '@/app/(workspace)/work/_utils/notice-change';
 import {
   areaButtons,

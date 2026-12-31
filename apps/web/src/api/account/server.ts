@@ -9,7 +9,6 @@ import type {
   MyFilterCombinationCountsV1Response,
   MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
-import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import { cache } from 'react';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
@@ -232,7 +231,11 @@ export const { getMyHomeFromServer, getMyWinnerRankingFromServer } =
   homeServerReadsWith(privateServerHeavyRequest);
 export { myHomeQueryKeys } from './home-queries';
 /** 넣을 공고의 목록과 건수가 이 답(최근 넣은 지역)을 기다려 첫 화면에서 가장 먼저 읽는다. */
-export const { summarizeMyBidHistoryFromServer } = noticeServerReadsWith(privateServerRequest);
+export const {
+  summarizeMyBidHistoryFromServer,
+  listMyEnteredAmountsFromServer,
+  listMyNoticeValueStatesFromServer
+} = noticeServerReadsWith(privateServerRequest);
 export { myNoticeQueryKeys } from './notice-queries';
 /** 전국 개찰의 날짜 화살표와 내 시도가 첫 화면부터 쓰는, 내가 넣은 개찰일 목록이다. */
 export async function listMyOpeningDaysFromServer(

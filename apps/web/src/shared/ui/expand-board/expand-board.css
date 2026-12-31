@@ -140,7 +140,7 @@
   [data-slot='tile-number'][data-size='fact'] {
     font-size: clamp(2rem, min(14cqh, 14cqw), 3.5rem);
   }
-  /* 그림이 숫자를 품은 칸(개찰 다이얼)은 옆으로 밀려나 그림이 사라질 때만 숫자가 선다. */
+  /* 그림이 숫자를 품은 칸(시계 다이얼)은 옆으로 밀려나 그림이 사라질 때만 숫자가 선다. */
   [data-slot='tile-number'][data-aside-only] {
     display: none;
   }
@@ -156,6 +156,12 @@
     font-size: 0.875rem;
     line-height: 1.5;
     font-weight: 500;
+  }
+  /* 표지는 칸 바탕에 대고 서서 제목과 숫자의 자리를 바꾸지 않는다. */
+  [data-slot='tile-corner'] {
+    position: absolute;
+    top: 0.875rem;
+    right: 3.25rem;
   }
   [data-slot='tile-figure'] {
     display: flex;
@@ -201,6 +207,122 @@
       top: 1.125rem;
       right: 4rem;
       margin: 0;
+    }
+  }
+
+  /* 이름을 단 숫자다. 칸 색 위의 이름은 숫자보다 옅고, 숫자는 옆으로 밀려난 칸에서도 이름과 함께 남는다. */
+  [data-slot='tile-facts'] {
+    display: flex;
+    flex: none;
+    gap: 1.5rem;
+    margin-top: 0.375rem;
+    > div {
+      min-width: 0;
+    }
+    dt {
+      color: var(--tile-sub);
+      font-size: 0.84375rem;
+      line-height: 1.5;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    dd {
+      font-size: clamp(2rem, min(17cqh, 12cqw), 4.5rem);
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      white-space: nowrap;
+      > small {
+        margin-left: 0.05em;
+        font-size: max(0.5em, 0.8125rem);
+        font-weight: 700;
+      }
+      /* 가장 긴 글을 보이지 않게 한 벌 더 깔아 그 폭만큼 자리를 둔다. 단위까지 큰 글자로 재므로 실제보다 조금 넓다. */
+      &[data-widest]::after {
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        content: attr(data-widest);
+      }
+    }
+  }
+
+  /* ── 넓고 낮은 칸: 왼쪽에 숫자와 설명, 오른쪽에 그림이다. 그림은 제목 옆까지 올라가되 `+`는 덮지 않는다. ── */
+  [data-slot='tile-beside'] {
+    display: grid;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 0.75rem;
+    > div:first-child {
+      min-width: 0;
+    }
+    > [data-slot='tile-figure'] {
+      margin-top: 0.65rem;
+      padding-top: 0;
+    }
+    [data-slot='tile-number'] {
+      font-size: clamp(1.75rem, min(19cqh, 13cqw), 3.5rem);
+    }
+    [data-slot='tile-number'][data-size='name'] {
+      font-size: clamp(1.5rem, min(19cqh, 7.6cqw), 2.75rem);
+    }
+    [data-slot='tile-facts'] {
+      gap: 1.25rem;
+      margin-top: 0.25rem;
+      dt {
+        font-size: 0.875rem;
+      }
+      dd {
+        font-size: clamp(1.75rem, 20cqh, 3.25rem);
+      }
+    }
+  }
+  /* 휴대폰에서는 칸 높이가 정해져 있으므로 숫자는 폭만 따라 커진다. */
+  @variant max-lg {
+    [data-slot='tile-beside'] [data-slot='tile-number']:not([data-size='name']) {
+      font-size: clamp(1.75rem, 13cqw, 3.5rem);
+    }
+  }
+
+  /* ── 접힌 모습부터 흰 자료 판이 서는 칸: 판의 안쪽 여백과 반경은 펼친 칸의 판과 같다. 판은 누름을 지나 보내고 그 안의 단추와 링크만 받는다. ── */
+  [data-slot='tile-split'] {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+  }
+  [data-slot='tile-split-side'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+  [data-slot='tile-split-sheet'] {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 18px;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-1);
+    pointer-events: none;
+    :is(a, button) {
+      pointer-events: auto;
+    }
+    /* 글과 숫자를 판의 자리에 견줘 놓고, 판 안의 초점 테두리는 판 바탕에서 보이는 색이다. */
+    > [data-slot='tile-mark'] {
+      background-color: var(--eb-tile-close);
+    }
+  }
+  @media (hover: hover) {
+    [data-slot='tile-toggle'][aria-expanded='false']:hover
+      ~ [data-slot='tile-face']
+      [data-slot='tile-split-sheet']
+      > [data-slot='tile-mark'] {
+      background-color: var(--eb-tile-close-hover);
+      rotate: 90deg;
     }
   }
 
@@ -345,11 +467,11 @@
   }
   /* 누르는 동안만 내려앉아 줄어든다. 놓을 때 바로 돌아와야 Motion이 재는 처음 크기가 어긋나지 않아 크기의 전환은 `:active`에만 둔다. `:active`를 `:has()`
      안에 두면 누르고 놓을 때마다 화면 전체의 스타일을 다시 계산해, 칸이 커지기 전에 멈춘다. 그래서 칸의 `:active`를 읽고, 안에 따로 누를 것이 있는 칸은
-     뺀다. */
+     뺀다(`data-press-inside`는 눌러도 칸이 열리지 않는 자리가 있다는 표시다). */
   [data-slot='expand-board']
     [data-slot='board-cell']
     > [data-slot='board-tile']:has(> * > [data-slot='tile-toggle'][aria-expanded='false']):not(
-      :has([data-slot='tile-actions'], [data-failed])
+      :has([data-slot='tile-actions'], [data-press-inside], [data-failed])
     ):active {
     translate: 0 0;
     scale: 0.985;
@@ -370,8 +492,8 @@
     z-index: 2;
     margin-top: 0.75rem;
   }
-  /* 좁은 칸(휴대폰 반 폭)에서는 흰 판 없이 칸 색 위에 바로 써서, 두 줄 제목 아래에도 안내와 단추가 다 든다. */
-  @container tile (width < 15rem) {
+  /* 좁은 칸(휴대폰 반 폭)과 낮은 칸에서는 흰 판 없이 칸 색 위에 바로 써서, 두 줄 제목 아래에도 안내와 단추가 다 든다. */
+  @container tile ((width < 15rem) or (height < 10.25rem)) {
     [data-slot='tile-face'] > [data-slot='section-boundary'] > [data-failed] {
       margin-top: 0.5rem;
       color: inherit;
@@ -379,6 +501,18 @@
     [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-state'] {
       background: none !important;
       padding: 0 !important;
+    }
+  }
+  /* 낮은 칸은 제목 아래에 두 줄이 설 높이가 없어 안내와 단추를 한 줄에 세운다. 배치가 utility라 !important로 이긴다. */
+  @container tile ((width >= 15rem) and (height < 10.25rem)) {
+    [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-state'] {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 1rem !important;
+    }
+    [data-slot='tile-face'] > [data-slot='section-boundary'] [data-slot='empty-content'] {
+      width: auto !important;
+      margin-top: 0 !important;
     }
   }
   [data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed] {
@@ -448,6 +582,10 @@
     border-radius: 1.375rem 1.375rem 0 0;
     background-color: var(--eb-panel);
     color: var(--eb-ink-1);
+  }
+  /* `✕`와 한 줄에 서는 단추 줄이다. 아래 제목은 `✕`를 비킬 일이 없다. */
+  [data-slot='tile-sheet-lead'] {
+    padding: 1rem 0.75rem 0.25rem 1rem;
   }
   [data-slot='tile-sheet-head'] {
     padding: 1.125rem 1.375rem 0.75rem;
@@ -551,21 +689,13 @@
       :is(
         [data-slot='tile-figure'],
         [data-slot='tile-caption'],
+        [data-slot='tile-corner'],
         [data-slot='tile-legend'],
-        [data-slot='tile-actions']
+        [data-slot='tile-actions'],
+        [data-slot='tile-split-sheet']
       ) {
       animation: tile-appear 200ms 60ms var(--motion-easing-enter) backwards;
     }
-  }
-
-  /* ── 점이 나는 동안: 떠난 그림과 내려앉을 그림을 함께 감추고 맨 위의 canvas 한 장이 점을 그린다(`tile-dots.tsx`). 자리는 그대로 남는다. ── */
-  [data-slot='board-tile'][data-dots-flying] [data-dots] {
-    visibility: hidden;
-  }
-  [data-slot='dot-flight'] {
-    position: fixed;
-    z-index: 51;
-    pointer-events: none;
   }
 
   /* ── 휴대폰·좁은 창: 두 칸 폭 목록. 칸은 제 자리(`board-cell`) 위에 떠 있어, 화면을 다 덮어도 자리와 문서 높이가 남는다. ── */
@@ -575,7 +705,7 @@
   [data-slot='expand-board'] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 13.25rem;
+    grid-auto-rows: minmax(13.25rem, auto);
     gap: 0.625rem;
   }
   [data-slot='board-column'],
@@ -593,6 +723,14 @@
     grid-column: 1 / -1;
     grid-row: span 2;
   }
+  [data-slot='board-cell'][data-phone='long'] {
+    height: var(--phone-height);
+    grid-column: 1 / -1;
+  }
+  /* 칸마다 높이를 정한 판은 줄이 칸보다 높아지지 않는다. 높아지면 칸 사이가 벌어진다. */
+  [data-slot='expand-board']:has([data-phone='long']) {
+    grid-auto-rows: auto;
+  }
   @variant max-lg {
     [data-slot='tile-body'] {
       padding: 1rem 1.125rem;
@@ -604,6 +742,20 @@
     /* 휴대폰에서는 화면 키보드가 아래 절반을 덮으므로 적는 자리를 제목 바로 아래에 둔다. */
     [data-slot='tile-actions'][data-layout='form'] {
       margin-block: 0.5rem 0;
+    }
+    [data-slot='tile-split-side'] {
+      height: 17.375rem;
+      flex: none;
+    }
+    [data-slot='tile-split-sheet'] {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      margin: 1.625rem -0.5rem -0.375rem;
+    }
+    /* 휴대폰에서는 판이 `+`를 가리지 않는다. */
+    [data-slot='tile-split-sheet'] > [data-slot='tile-mark'] {
+      display: none;
     }
     /* 설명 높이를 글에 맡기지 않고 정해 둔다. 그래야 받는 동안의 뼈대와 받은 내용의 자료 판이 같은 자리에 선다. */
     [data-wide-sheet] [data-slot='tile-full'] {
@@ -619,6 +771,31 @@
     /* 화면을 덮은 동안 뒤 화면이 함께 스크롤되지 않게 문서도 멈춘다. 뒤의 칸과 머리가 초점을 받지 않게 하는 일은 `use-cover-focus`가 한다. */
     :root:has([data-window-scale='on'] [data-slot='board-tile'][data-expanded]:not([data-base])) {
       overflow: hidden;
+    }
+  }
+
+  /* 설명과 자료가 위아래로 서는 창에서만이다. 아래의 좌우로 서는 창은 자료 판이 따로 스크롤한다. */
+  @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+    /* 한 번에 스크롤하는 칸이다. 칸의 안쪽 층이 스크롤하므로 그 안의 제목도 함께 올라가고, `✕`만 오른쪽 위에 남는다. */
+    [data-phone-flow][data-expanded] > [data-slot='tile-body'] {
+      display: block;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    [data-phone-flow][data-expanded] :is([data-slot='tile-stage'], [data-slot='tile-full']) {
+      position: static;
+      display: block;
+    }
+    [data-phone-flow][data-expanded] [data-slot='tile-side'] {
+      height: 29rem;
+    }
+    [data-phone-flow][data-expanded] [data-slot='tile-sheet'] {
+      min-height: calc(100% - 29rem - 0.625rem);
+      margin: 0 0.625rem 0.625rem;
+      border-radius: 18px;
+    }
+    [data-phone-flow][data-expanded] [data-slot='tile-sheet-scroll'] {
+      overflow: visible;
     }
   }
 
@@ -648,6 +825,13 @@
     [data-slot='tile-sheet-head'] {
       min-height: 4rem;
       padding-right: 4rem;
+    }
+    [data-slot='tile-sheet-lead'] {
+      padding-right: 4rem;
+    }
+    [data-slot='tile-sheet-lead'] + [data-slot='tile-sheet-head'] {
+      min-height: 0;
+      padding: 0.25rem 1.25rem 0.5rem;
     }
   }
   /* 그 가운데 낮은 창이다. 설명의 여백과 제목을 줄여 그림에 높이를 준다. 제목은 왼쪽 설명의 폭 안에 선다. */
@@ -701,6 +885,36 @@
       min-width: 0;
       min-height: 0;
       flex: var(--share) 1 0;
+    }
+    [data-slot='board-cell'][data-phone='long'] {
+      height: auto;
+    }
+    /* 맨 위를 가로지르는 칸이다. 글 두세 줄보다 낮아지지 않고, 큰 창에서도 아래 칸들의 높이를 빼앗지 않는다. */
+    [data-slot='board-cell'][data-strip] {
+      min-height: 13.5rem;
+      max-height: 16rem;
+    }
+    /* 왼쪽 숫자와 오른쪽 판이 안쪽 여백을 뺀 나머지를 39 대 61로 나눈다. */
+    [data-slot='tile-body']:has([data-slot='tile-split']) {
+      --split-side: calc(39% + 1.35rem);
+      padding: 1.125rem 1.625rem;
+    }
+    [data-slot='tile-split-side'] {
+      width: calc(39% - 0.39rem);
+    }
+    [data-slot='tile-split-sheet'] {
+      position: absolute;
+      z-index: 2;
+      inset: 0.625rem 0.625rem 0.625rem calc(var(--split-side) + 0.625rem);
+      > [data-slot='tile-mark'] {
+        top: 0.5rem;
+        right: 0.5rem;
+      }
+    }
+    /* 접힌 제목은 판 왼쪽에 선다. */
+    [data-slot='tile-body']:has([data-slot='tile-split']) > [data-slot='tile-title'] {
+      max-width: calc(39% - 0.39rem);
+      padding-right: 0;
     }
     /* 펼친 제목은 왼쪽 설명의 폭 안에 선다. */
     [data-slot='board-tile'][data-expanded] [data-slot='tile-title'] {
@@ -763,6 +977,37 @@
       [data-slot='tile-number'][data-size='name'] {
       font-size: 1.5rem;
     }
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='tile-face']
+      [data-slot='tile-facts'] {
+      gap: 1rem;
+      margin-top: 0.125rem;
+      dt {
+        font-size: 0.8125rem;
+        > [data-slot='legend-mark'] > [aria-hidden] {
+          display: none;
+        }
+      }
+      dd {
+        font-size: 1.5rem;
+        line-height: 1.15;
+        > small {
+          display: none;
+        }
+      }
+    }
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='tile-face']
+      :is([data-slot='tile-beside'], [data-slot='tile-split'], [data-slot='tile-split-side']) {
+      display: block;
+      width: auto;
+      height: auto;
+    }
+    [data-slot='expand-board']:has([data-expanded])
+      [data-slot='tile-body']:has([data-slot='tile-split'])
+      > [data-slot='tile-title'] {
+      max-width: none;
+    }
     /* 숫자 줄(1.875rem × 1.1)과 같은 높이다. 뼈대가 이름으로, 남은 시간이 숫자에서 이름 크기로 바뀌어도 제목이 움직이지 않는다. 바탕 칸이 있는 판은 내용을
        위에서부터 놓아 제목이 밀리지 않으므로, 줄을 높여 그림 자리만 줄이지 않게 뺀다. */
     [data-slot='expand-board']:not([data-has-base]):has([data-expanded])
@@ -775,8 +1020,10 @@
       :is(
         [data-slot='tile-figure'],
         [data-slot='tile-caption'],
+        [data-slot='tile-corner'],
         [data-slot='tile-legend'],
-        [data-slot='tile-actions']
+        [data-slot='tile-actions'],
+        [data-slot='tile-split-sheet']
       ),
     [data-slot='tile-toggle'][aria-expanded='false']:is(
         [data-slot='expand-board']:has([data-expanded]) *
@@ -818,13 +1065,32 @@
       [data-slot='tile-body'] {
         padding: 1rem 1.125rem;
       }
+      [data-slot='board-cell'][data-strip] {
+        min-height: 11.5rem;
+      }
+      @media (height <= 700px) {
+        [data-slot='board-cell'][data-strip] {
+          min-height: 10.5rem;
+          max-height: 10.5rem;
+        }
+      }
       [data-slot='tile-mark'] {
         top: 0.75rem;
         right: 0.75rem;
       }
+      /* 칸이 좁아져도 설명이 한 줄에 서도록 칸 폭을 따라 줄인다. */
       [data-slot='tile-caption'] {
-        font-size: 0.84375rem;
+        font-size: clamp(0.75rem, 4cqw, 0.84375rem);
         line-height: 1.4;
+      }
+      /* 아주 낮은 창에서 자리만 채우는 그림은 긴 안내에 자리를 내준다. */
+      @media (height <= 620px) {
+        [data-slot='tile-beside']:has(> [data-slot='tile-figure'] > [data-ghost]) {
+          grid-template-columns: minmax(0, 1fr);
+          > [data-slot='tile-figure'] {
+            display: none;
+          }
+        }
       }
     }
   }
@@ -899,5 +1165,21 @@
 @keyframes tile-ring-wait {
   from {
     outline-color: transparent;
+  }
+}
+
+/* 한 번에 스크롤하는 칸의 `✕`다. 칸을 끝까지 내려도 다른 칸과 같은 자리에 남는다. 단추의 자리 클래스(`absolute top-4.5 right-4.5`)를 이겨야 해서 같은 층에 둔다. 자리를
+   차지하지 않게 단추의 높이와 위 여백만큼 아래를 당긴다. 흰 자료 판 위를 지날 때도 단추로 보이게 그림자를 둔다. */
+@layer utilities {
+  @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+    [data-phone-flow][data-expanded] [data-slot='tile-toggle'][aria-expanded='true'] {
+      position: sticky;
+      right: auto;
+      display: grid;
+      margin: 1.125rem 1.125rem -3.875rem auto;
+      > [data-slot='tile-mark'] {
+        box-shadow: var(--eb-shadow-float);
+      }
+    }
   }
 }

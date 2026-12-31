@@ -1,56 +1,77 @@
-/** @module 책임: `다음 개찰까지` 칸을 판에 놓는다 — 갈래에 맞는 제목, 펼칠 것이 있는지, 펼친 내용을 미리 받기. */
+/** @module 책임: `오늘 넣을 공고` 칸을 판에 놓는다 — 사업장이 있는 계정의 시각 줄과 없는 계정의 번호 적기를 고르고, 펼칠 것이 있는지와 펼친 제목을 정한다. */
 'use client';
 
-import { instantMilliseconds } from '@/shared/lib/instant-clock';
+import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
+import type { ReactNode } from 'react';
+
+import { formatCount } from '@/shared/lib/number-format';
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
-import { useUnread } from '@/app/(workspace)/home/_hooks/use-unread';
-import { lastCollected } from '@/app/(workspace)/home/_utils/last-collected';
-import { homeBuilt } from '@/app/(workspace)/home/_utils/refresh-mark';
-import { clockFullTitle, clockTitle, clockView } from '../utils/opening-clock';
-import { CLOCK_TILE } from '../utils/tile';
-import { ClockFace } from './clock-face';
+import { useClockBoard } from '../hooks/use-clock-board';
+import { CLOCK_TILE, REGISTER_TITLE } from '../utils/tile';
+import { DayStrip, DayStripSkeleton } from './day-strip';
+import { RegisterStrip } from './register-strip';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './dial-face.css';
+import './value-grid.css';
 
 const ClockFull = lazyFull(() => import('./clock-full'));
 
-export function ClockTile() {
+export function ClockTile({
+  openings
+}: {
+  /** 사업장이 없는 계정이 보는 오늘 전국 개찰 수다. */
+  readonly openings: ReactNode;
+}) {
   const state = useHome();
-  const home = state.kind === 'ready' ? state.value : null;
-  const unread = useUnread(home === null ? null : homeBuilt(home));
-  const [resultsSince = null] = lastCollected(unread.counted.marks, ['results']);
-  const view = home === null ? null : clockView(home);
+  if (state.kind !== 'ready')
+    return (
+      <BoardTile {...CLOCK_TILE} skeleton={<DayStripSkeleton />}>
+        <ReadFace state={state} skeleton={<DayStripSkeleton />}>
+          {() => null}
+        </ReadFace>
+      </BoardTile>
+    );
+  return state.value.businesses.length === 0 ? (
+    <BoardTile {...CLOCK_TILE} title={REGISTER_TITLE} skeleton={<DayStripSkeleton />}>
+      <RegisterStrip openings={openings} />
+    </BoardTile>
+  ) : (
+    <DayTile home={state.value} homeRefreshing={state.refreshing} />
+  );
+}
+
+function DayTile({
+  home,
+  homeRefreshing
+}: {
+  readonly home: MyHomeV2Response;
+  readonly homeRefreshing: boolean;
+}) {
+  const state = useClockBoard(home, !homeRefreshing);
+  const board = state.kind === 'ready' ? state.value : null;
   const refreshing = state.kind === 'ready' && state.refreshing;
-  const openingDay = view !== null && 'openingDay' in view ? view.openingDay : null;
+  const { asOf } = home.basis;
+  const { title, count } = board?.total ?? { title: CLOCK_TILE.title, count: null };
   return (
     <BoardTile
       {...CLOCK_TILE}
-      title={view === null ? CLOCK_TILE.title : clockTitle(view)}
-      fullTitle={
-        home === null || view === null
-          ? undefined
-          : clockFullTitle(view, instantMilliseconds(home.basis.asOf), !refreshing)
-      }
+      title={title}
+      fullTitle={count === null || refreshing ? title : `${title} ${formatCount(count)}`}
+      phoneFlow
+      skeleton={<DayStripSkeleton />}
       onIntent={ClockFull.preload}
       full={
-        home === null || openingDay === null ? null : (
-          <ClockFull
-            openingDay={openingDay}
-            businessIds={home.businesses.map(({ businessId }) => businessId)}
-            connected={view?.kind === 'opening-day'}
-            asOf={home.basis.asOf}
-            unreadLanes={unread.lanes}
-            refreshing={refreshing}
-          />
+        board === null || board.slots.length === 0 ? null : (
+          <ClockFull board={board} refreshing={refreshing} />
         )
       }
     >
-      <ReadFace state={state}>
-        {(value) => (
-          <ClockFace home={value} unreadLanes={unread.lanes} resultsSince={resultsSince} />
-        )}
+      <ReadFace state={state} skeleton={<DayStripSkeleton />}>
+        {(value) => <DayStrip board={value} asOf={asOf} />}
       </ReadFace>
     </BoardTile>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { myHomeV2ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
+import { maxMyHomeMonthRows, myHomeV2ResponseSchema, myResultPeriodsV1ResponseSchema } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -20,6 +20,7 @@ import type { MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auct
 import type { MyHomeReader, MyHomeRosterFactRecord } from "./my-home-reader";
 import { MyResultTallyReader } from "./my-result-tallies";
 import type { ResultPeriodReader } from "./result-period-reader";
+import { HOME_CLOSING_TODAY_ROWS } from "../home/application/home-closing-today";
 import { AccountReplayValues } from "../shared/value-split/application/account-replay-values";
 
 const WORKSPACE = 4n;
@@ -137,6 +138,20 @@ const REPLAY: ReplayValueReader = {
   },
 };
 
+const at = (text: string) => Temporal.Instant.from(text);
+/**
+ * 공고마다의 마감 시각이다. 8110·8120은 오늘 마감해 오늘 개찰하고, 8112는 어제 마감해 오늘 개찰했으며, 8122는 오늘 마감해 내일 개찰한다. 8111은 한국 날짜로 오늘이 시작하는
+ * 0시, 8123은 내일이 시작하는 0시에 마감한다(두 시각의 UTC 날짜는 하루씩 앞이다). 8121은 마감 시각을 관측하지 못했다.
+ */
+const CLOSINGS = new Map([
+  [8110n, at("2026-12-03T00:00:00Z")],
+  [8111n, at("2026-12-02T15:00:00Z")],
+  [8112n, at("2026-12-02T09:00:00Z")],
+  [8120n, at("2026-12-03T04:00:00Z")],
+  [8122n, at("2026-12-03T08:00:00Z")],
+  [8123n, at("2026-12-03T15:00:00Z")],
+]);
+
 interface Options {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly roundBuild?: bigint | null;
@@ -186,7 +201,12 @@ function harness(options: Options = {}) {
   };
   const results: ResultPeriodReader = { findRosterResultFacts: async (_snapshot, input) => rosterIn(input) };
   const topSidoCalls: Parameters<MyHomeReader["findTopSido"]>[1][] = [];
+  const closingCalls: (readonly bigint[])[] = [];
   const homeRows: MyHomeReader = {
+    findClosings: async (_snapshot, ids) => {
+      closingCalls.push(ids);
+      return new Map([...CLOSINGS].filter(([id]) => ids.includes(id)));
+    },
     findTopSido: async (_snapshot, input) => {
       topSidoCalls.push(input);
       return options.topSido === undefined ? TOP_SIDO : options.topSido;
@@ -213,7 +233,7 @@ function harness(options: Options = {}) {
   };
   const home = new GetMyHome(snapshot, tallies, registered, ledger, homeRows, ledgerRows, new AccountReplayValues(replay), cursors, readiness, clock);
   const periods = new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock);
-  return { home, periods, basisCalls, topSidoCalls };
+  return { home, periods, basisCalls, topSidoCalls, closingCalls };
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.match(effect, {
@@ -518,6 +538,37 @@ describe("홈 집계 getMyHome", () => {
     expect(record.situation.kind === "new-results" && record.situation.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[8110n, 3n]]);
     expect(record.openingDay?.rows.every((row) => row.registeredBusinessId === 5n)).toBe(true);
     expect(record.thisMonth?.rows.some((row) => row.auctionAttemptId === 8110n)).toBe(false);
+  });
+
+  test("오늘 마감하는 공고에 내가 넣은 줄을 마감이 이른 차례로 싣고, 어제 마감한 공고와 마감 시각을 모르는 공고는 뺀다", async () => {
+    const { home, closingCalls } = harness();
+    const result = await run(home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null, includeClosingToday: true }));
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    const response = myHomeV2ResponseSchema.parse(toMyHomeResponse(result.right));
+
+    // 오늘보다 앞서 개찰한 공고(8109)의 마감 시각은 묻지 않고, 사업장 둘이 넣은 공고(8120)도 한 번만 묻는다.
+    expect(closingCalls.map((ids) => [...ids].sort())).toEqual([[8110n, 8111n, 8112n, 8120n, 8121n, 8122n, 8123n]]);
+    expect(response.closingToday?.map(({ auctionId, businessId, closesAt, state }) => [auctionId, businessId, closesAt, state.kind])).toEqual([
+      ["8111", "5", "2026-12-02T15:00:00Z", "opened"],
+      ["8110", "3", "2026-12-03T00:00:00Z", "opened"],
+      ["8120", "3", "2026-12-03T04:00:00Z", "before-opening"],
+      ["8120", "5", "2026-12-03T04:00:00Z", "before-opening"],
+      ["8122", "3", "2026-12-03T08:00:00Z", "before-opening"],
+    ]);
+    expect(HOME_CLOSING_TODAY_ROWS).toBe(maxMyHomeMonthRows);
+  });
+
+  test("오늘 마감하는 내 공고는 고른 사업장의 줄만 싣고, 묻지 않은 요청에는 칸도 읽기도 없다", async () => {
+    const picked = harness();
+    const one = await run(picked.home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: [5n], includeClosingToday: true }));
+    if (one._tag !== "Right") throw new Error("성공해야 한다");
+    expect(one.right.closingToday?.map(({ row }) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[8111n, 5n], [8120n, 5n]]);
+
+    const plain = harness();
+    const none = await run(plain.home.execute({ workspaceId: WORKSPACE, principalId: PRINCIPAL, businessIds: null }));
+    if (none._tag !== "Right") throw new Error("성공해야 한다");
+    expect(toMyHomeResponse(none.right)).not.toHaveProperty("closingToday");
+    expect(plain.closingCalls).toEqual([]);
   });
 
   test("이용권 없는 계정도 지난 결과와 다시 계산한 값의 숫자를 싣는다", async () => {

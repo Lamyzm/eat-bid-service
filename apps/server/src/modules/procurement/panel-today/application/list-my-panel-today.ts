@@ -45,7 +45,7 @@ export interface PanelTodayPorts {
   };
   readonly entered: {
     execute(input: AccountInput): Effect.Effect<{
-      readonly auctions: readonly { readonly auctionAttemptId: bigint; readonly registeredBusinessIds: readonly bigint[] }[];
+      readonly auctions: readonly { readonly auctionAttemptId: bigint; readonly bids: readonly { readonly registeredBusinessId: bigint }[] }[];
     }, AccountFailure>;
   };
   readonly areas: Pick<EligibilityAreaReader, "listAreas">;
@@ -99,7 +99,7 @@ export class ListMyPanelToday {
         closesOnKst: day,
         limit: maxPanelTodayNotices,
       });
-      const enteredBy = new Map(entered.auctions.map((auction) => [auction.auctionAttemptId, auction.registeredBusinessIds]));
+      const enteredBy = new Map(entered.auctions.map((auction) => [auction.auctionAttemptId, auction.bids.map((bid) => bid.registeredBusinessId)]));
       return {
         asOf: query.asOf,
         day,

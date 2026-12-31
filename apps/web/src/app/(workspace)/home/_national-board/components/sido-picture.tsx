@@ -18,11 +18,11 @@ export function SidoPicture({
     <SidoFrame sidos={sidos} counted={counted}>
       <SidoCanvas aria-hidden>
         {unusedShapeKeys(sidos.flatMap(({ shapeKeys }) => shapeKeys)).map((key) => (
-          <SidoShape key={key} shapeKey={key} {...shapeFill({ heat: 0 })} />
+          <SidoShape key={key} shapeKey={key} {...shapeFill({ step: 0 })} />
         ))}
-        {sidos.flatMap(({ shapeKeys, heat }) =>
+        {sidos.flatMap(({ shapeKeys, step }) =>
           drawableShapeKeys(shapeKeys).map((key) => (
-            <SidoShape key={key} shapeKey={key} {...shapeFill({ heat })} />
+            <SidoShape key={key} shapeKey={key} {...shapeFill({ step })} />
           ))
         )}
       </SidoCanvas>

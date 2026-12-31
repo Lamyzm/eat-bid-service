@@ -115,7 +115,7 @@ postgres는 Infisical `prod:/runtime/postgres`(`POSTGRES_USER`·`POSTGRES_PASSWO
 
 권한은 더 이상 사람이 psql로 넣지 않는다. `eatbid-db-provisioning` hook Job이 sync-wave 2에서
 `infra/product/db-provisioning.sql`을 실행해 `eatbid_api`·`eatbid_dataplane`의 권한을 매 sync마다
-같은 상태로 세운다(wave 0 postgres·Secret·ConfigMap → 1 migration → 2 provisioning → 3 server·web).
+같은 상태로 세운다(wave 0 postgres·Secret·ConfigMap → 1 migration → 2 provisioning → 3 server·web·Argo 템플릿과 예약).
 사람이 하는 일은 **역할 셋을 만드는 것 하나**뿐이다. 빈 데이터베이스로 시작한다면 4절의 덤프 복원
 대신 superuser로 `eatbid_migrator`·`eatbid_api`·`eatbid_dataplane`을
 `CREATE ROLE ... LOGIN PASSWORD '...' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`으로 만들고

@@ -1,149 +1,120 @@
-/* 펼친 `놓쳤지만` 칸의 왼쪽 설명이 남은 자리에 맞춰 크기를 바꾼다(#1179). 설명 자리는 스크롤하지 않으므로 큰 숫자와 아래 한 줄을 뺀 나머지 높이를 막대가
-   다 쓴다. 높은 창(모니터)에서는 막대와 아래 한 줄 사이에 값 방식 표가 선다. */
+/* 펼친 `eatbid 값이었다면 낙찰` 칸의 크기다(#1546). 왼쪽은 스크롤하지 않으므로 숫자와 단추를 뺀 나머지 높이를 막대가 다 쓰고, 오른쪽 표는 판 높이에 여덟 줄이
+   들게 줄 높이를 정한다. 그림이 스스로 정하는 것은 `year-pairs.css`, 접은 칸의 목록은 `compare-list.css`가 갖는다. */
 @layer components {
-  [data-slot='missed-total'] {
-    gap: 1.125rem;
-    font-size: 0.9375rem;
-    line-height: 1.35;
-    [data-slot='tile-number'] {
-      margin-top: -0.25rem;
-      font-size: clamp(2.125rem, min(20cqh, 20.5cqw), 7rem);
-      line-height: 1;
-      > small {
-        margin-left: 0.15em;
-        font-size: 0.4em;
-      }
-      /* 달을 골라 자릿수가 줄어도 옆의 금액이 움직이지 않게, 1년의 숫자를 보이지 않게 한 벌 더 깔아 그 폭만큼 자리를 둔다. 뒤의 여백은 `건`의
-         폭(0.4em)보다 조금 넓다. 같으면 글자 폭을 반올림하는 방법이 다른 브라우저에서 1년 숫자의 실제 폭이 더 넓어져 자리가 움직인다. */
-      &::after {
-        display: block;
-        height: 0;
-        padding-right: 0.41em;
-        overflow: hidden;
-        visibility: hidden;
-        content: var(--widest);
+  [data-tile='missed'] [data-slot='tile-side'] {
+    gap: 0;
+    [data-slot='tile-facts'] {
+      margin-top: 0.375rem;
+      dd {
+        font-size: clamp(2.25rem, 13cqw, 4.5rem);
       }
     }
-    > p {
-      padding-bottom: 0.375rem;
-    }
-    b {
-      font-size: 1.5rem;
-      line-height: 1.35;
+    [data-slot='year-chart'] {
+      margin-block: 0.75rem;
     }
   }
-  [data-slot='pair-bars'] {
-    /* 막대 바로 위 숫자의 높이다. 숫자가 없으면 0이라 막대가 그 자리까지 자란다. */
-    --pair-over: 0rem;
+  [data-slot='missed-amount'] {
     display: flex;
-    min-height: 0;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.625rem;
+    flex: none;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
     margin-top: 0.75rem;
-    > [data-slot='tile-legend'] {
-      align-items: baseline;
-      column-gap: 1.25rem;
-      margin-top: 0;
-      font-size: 1rem;
-      b {
-        font-size: 1.25rem;
-        letter-spacing: -0.02em;
-        font-variant-numeric: tabular-nums;
-      }
-    }
-  }
-  /* `최근 1년`이 `9월`로 바뀌어도 줄이 꺾이거나 옆이 밀리지 않게 폭을 정해 둔다. */
-  [data-slot='pair-period'] {
-    min-width: 3.75rem;
-    margin-left: auto;
+    border-top: 1px solid var(--tile-line);
+    padding-top: 0.625rem;
     color: var(--tile-sub);
-    text-align: right;
-  }
-  [data-slot='pair-over'] {
-    display: none;
-    height: var(--pair-over);
-    justify-content: center;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  /* 막대 위 숫자는 두 막대의 숫자가 서로 닿지 않는 폭(두 자리 33rem, 세 자리 44rem)과, 막대가 충분히 자라는 높이에서만 선다. */
-  @container tile-side (height >= 36rem) and (width >= 33rem) {
-    [data-slot='pair-bars']:not([data-digits='3']) {
-      --pair-over: 1.25rem;
-      [data-slot='pair-over'] {
-        display: flex;
-      }
+    font-size: 0.875rem;
+    font-weight: 600;
+    b {
+      color: var(--tile-ink);
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
     }
   }
-  @container tile-side (height >= 36rem) and (width >= 44rem) {
-    [data-slot='pair-bars'] {
-      --pair-over: 1.25rem;
-      [data-slot='pair-over'] {
-        display: flex;
-      }
+  /* 펼친 판의 머리가 이미 여백을 갖는다. */
+  [data-slot='tile-sheet-lead'] > [data-slot='compare-tabs'] {
+    padding: 0;
+  }
+  [data-slot='value-gauge'] {
+    --band-top: 2.75rem;
+    --band: 1.75rem;
+    height: 7.25rem;
+  }
+  [data-slot='tile-sheet-scroll'] {
+    --compared-row: 3.25rem;
+  }
+  /* 표의 열 폭이다. 노트북에서는 학교 이름에 폭을 몰아주고, 표가 넓어지면 늘어난 폭을 모든 열이 나눠 가져 줄 가운데가 비지 않는다(이웃한 두 글 사이는 판
+     폭의 1/4까지, screen-system §4). */
+  [data-slot='compared-table'] th[scope='col'] {
+    --spare: max(0rem, 100cqi - 33.5rem);
+    &:nth-child(2) {
+      width: calc(6.75rem + 0.12 * var(--spare));
+    }
+    &:nth-child(3),
+    &:nth-child(4) {
+      width: calc(4.375rem + 0.27 * var(--spare));
+    }
+    &:nth-child(5) {
+      width: calc(7rem + 0.18 * var(--spare));
     }
   }
-  /* 노트북에서는 표가 서면 막대가 낮아져 달끼리 견주기 어렵다. 표의 내용은 `자세히 보기`로 간 화면에서 본다. */
-  [data-slot='missed-methods'] {
-    display: none;
-    flex-shrink: 0;
-    --method-head: 1.5625rem;
-    --method-row: 2.75rem;
-    /* 다섯 줄의 자리다. 방식을 읽고 나서 합친 방식의 줄이 빠져도 위의 막대가 움직이지 않는다. */
-    min-height: calc(var(--method-head) + 5 * var(--method-row));
-    margin-block: 0.75rem 0.375rem;
-  }
-  @container tile-side (height >= 44rem) and (width >= 28rem) {
-    [data-slot='missed-methods'] {
-      display: block;
+  /* 휴대폰에서는 칸이 통째로 스크롤해 판의 높이를 표가 정한다. 높이를 재는 상자는 큰 창에서만 세운다. */
+  @media (width >= 1024px) {
+    [data-slot='tile-sheet']:has([data-slot='compared-table']) {
+      container: compared-sheet / size;
+    }
+    [data-slot='tile-sheet-scroll']:has([data-slot='compared-table']) {
+      --compared-row: max(2.5rem, min(4.75rem, (100cqh - 7.5rem) / 8));
     }
   }
-  /* 휴대폰과 크롬을 크게 확대한 노트북이다. 글을 줄여 한 줄에 세우고 막대에 높이를 준다. */
-  @container tile-side (width < 24rem) {
-    [data-slot='missed-total'] {
-      gap: 0.75rem;
-      font-size: 0.8125rem;
-      b {
-        font-size: 1.125rem;
-      }
-      > p {
-        padding-bottom: 0.125rem;
-      }
+  @media (width >= 1024px) and (height <= 700px) {
+    [data-slot='value-gauge'] {
+      --band-top: 2.375rem;
+      height: 6.5rem;
     }
-    [data-slot='pair-bars'] {
-      gap: 0.375rem;
-      margin-top: 0.125rem;
-      > [data-slot='tile-legend'] {
-        column-gap: 0.875rem;
-        font-size: 0.8125rem;
-        b {
-          font-size: 0.9375rem;
-        }
-      }
-    }
-    /* `10월11월12월`이 붙어 읽히지 않게 마지막 달부터 한 달 걸러 적는다. */
-    [data-slot='toggle-group-item']:nth-last-child(even) > [data-slot='pair-month'],
-    [data-faded] > [data-slot='pair-month'] {
-      visibility: hidden;
-    }
-    [data-shown] > [data-slot='pair-month'] {
-      visibility: visible !important;
+    [data-slot='missed-amount'] {
+      margin-top: 0.375rem;
+      padding-top: 0.375rem;
     }
   }
-  /* 범례와 기간이 한 줄에 서지 못하는 폭이다. 아래 한 줄이 `최근 1년`을 말하고, 고른 달은 그 막대 아래에 이름이 남는다. */
-  @container tile-side (width < 20.5rem) {
-    [data-slot='pair-period'] {
-      display: none;
+
+  /* 노트북을 두 배로 확대한 창이다. 금액 줄이 두 줄로 꺾인 만큼 막대가 낮아지므로 위아래 여백을 막대에 준다. */
+  @media (height <= 400px) {
+    [data-tile='missed'] [data-slot='tile-side'] [data-slot='year-chart'] {
+      margin-block: 0.25rem;
     }
   }
-  /* 아주 낮은 창에서는 고른 공고의 날짜와 참여 수를 빼 아래 표에서 공고 한 줄이 온전히 보이게 한다. */
-  [data-slot='picked-facts'] {
+
+  /* 아직 견줄 것이 없는 칸이다. 숫자 자리에 언제 나오는지 한 문장을 크게 쓴다. */
+  [data-slot='missed-empty'] {
     display: flex;
+    height: 100%;
+    flex-direction: column;
   }
-  @media (width >= 640px) and (height < 352px) {
-    [data-slot='picked-facts'] {
-      display: none;
+  [data-slot='missed-empty-text'] {
+    max-width: 17em;
+    margin-top: 0.5rem;
+    font-size: clamp(1.25rem, 1.6vw, 1.5rem);
+    line-height: 1.35;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+  @media (width >= 1024px) {
+    [data-slot='expand-board']:has([data-expanded]) [data-slot='missed-empty'] {
+      display: block;
+      height: auto;
+      > [data-slot='missed-empty-text'] {
+        display: none;
+      }
+    }
+  }
+  /* 판이 없는 만큼 휴대폰에서 자리를 줄인다. 자리의 높이는 `page.tsx`가 인라인 변수로 주므로 여기서는 높이로 이긴다. */
+  @media (width < 1024px) {
+    [data-slot='board-cell'][data-phone='long']:has([data-slot='missed-empty']) {
+      height: 17rem;
     }
   }
 }

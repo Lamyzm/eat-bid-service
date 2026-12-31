@@ -21,7 +21,7 @@ type Marks = {
   >;
 };
 
-/** 홈 응답이 나온 build와 담은 결과 수집의 시각이다. 홈은 결과 갈래만 읽는다. */
+/** 홈 집계가 나온 build와 담은 결과 수집의 시각이다. 집계는 결과 갈래만 읽는다. */
 export function homeBuilt({ basis }: Pick<MyHomeV2Response, 'basis'>): BuiltRead {
   return {
     asOf: basis.asOf,

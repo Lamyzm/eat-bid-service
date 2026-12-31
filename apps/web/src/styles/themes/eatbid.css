@@ -116,6 +116,7 @@
   --eb-tile-teal-mark: #07978d;
   --eb-tile-teal-track: #9fe0dc;
   --eb-tile-teal-line: #9ddcd8;
+  --eb-tile-teal-eatbid: #056b64;
   --eb-tile-amber: #ffe2a3;
   --eb-tile-amber-ink: #4a3100;
   --eb-tile-amber-sub: #6b4a10;
@@ -133,7 +134,13 @@
   --eb-tile-blue-past: #adc7f2;
   --eb-tile-blue-on-past: #0e326d;
   --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  /* 파란 칸 위의 낙찰 글, 짚은 구슬의 테, 사업장을 넣는 단추와 그 hover다(#1546). 낙찰 글은 호박 칸 바탕(#ffe2a3)보다 옅어야 4.5:1을 넘는다. */
+  --eb-tile-blue-won: #fff0cf;
+  --eb-tile-blue-halo: rgb(255 255 255 / 0.45);
+  --eb-tile-blue-action: #0e3f96;
+  --eb-tile-blue-action-hover: #0b3580;
   --eb-tile-teal-picked: rgb(189 238 235 / 0.4);
+  --eb-tile-teal-month: rgb(255 255 255 / 0.45);
   --eb-tile-amber-line-other: #a87000;
   /* 칸을 여는 `+`의 바탕(다섯 칸 색 위에 비친다)과, 닫는 `✕`가 흰 판 위에 설 때의 바탕·hover다. 까닭은 바로 위와 같다: 109에서 `color-mix`를 쓰면 바탕이
      글자색 그대로 칠해져 `✕`가 검은 동그라미로 보인다. */
@@ -271,6 +278,7 @@
   --eb-tile-teal-mark: #3cc8c0;
   --eb-tile-teal-track: #1f5452;
   --eb-tile-teal-line: #235a57;
+  --eb-tile-teal-eatbid: #3cc8c0;
   --eb-tile-amber: #40300f;
   --eb-tile-amber-ink: #ffe2a3;
   --eb-tile-amber-sub: #d9b872;
@@ -286,7 +294,12 @@
   --eb-tile-blue-past: #adc3e5;
   --eb-tile-blue-on-past: #0e2c5c;
   --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  --eb-tile-blue-won: #ffe9bd;
+  --eb-tile-blue-halo: rgb(255 255 255 / 0.4);
+  --eb-tile-blue-action: #0f3675;
+  --eb-tile-blue-action-hover: #0c2d63;
   --eb-tile-teal-picked: rgb(20 58 56 / 0.4);
+  --eb-tile-teal-month: rgb(255 255 255 / 0.08);
   --eb-tile-amber-line-other: #fabf49;
   --eb-tile-open: rgb(28 31 37 / 0.6);
   --eb-tile-close: #2d3035;

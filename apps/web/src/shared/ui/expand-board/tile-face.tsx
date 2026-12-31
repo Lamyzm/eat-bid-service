@@ -1,8 +1,10 @@
 /**
- * @module 책임: 칸의 기본 모습을 이루는 조각 — 큰 숫자와 단위, 설명 한 줄, 그림 자리, 범례, 들어가는 만큼만 보이는 목록, 따로 누르거나 적는 자리 — 를 그린다. 크기는 창이
- * 아니라 칸을 따르고(container query), 옆으로 밀려난 칸에서는 숫자만 남는다(`expand-board.css`).
+ * @module 책임: 칸의 기본 모습을 이루는 조각 — 큰 숫자와 단위, 설명 한 줄, 그림 자리, 범례, 이름 단 숫자, 오른쪽 위 표지, 그림이나 흰 자료 판을 옆에
+ * 세우는 배치, 들어가는 만큼만 보이는 목록, 따로 누르거나 적는 자리 — 를 그린다. 크기는 창이 아니라 칸을 따르고(container query), 옆으로 밀려난 칸에서는 숫자만 남는다(`expand-board.css`).
  */
 import type { ReactNode } from 'react';
+
+import { Icons } from '@/shared/ui/icons';
 
 import type { TileTone } from './board-tile';
 import { EntryNumber } from './entry-number';
@@ -15,7 +17,7 @@ export interface TileNumberProps {
   readonly size?: 'hero' | 'lead' | 'fact' | 'name';
   /** 숫자 뒤 작은 단위다(`건`, `등`). `%`는 값의 일부라 숫자와 같은 크기로 `children`에 함께 쓴다. */
   readonly unit?: string;
-  /** 그림이 숫자를 이미 품은 칸(개찰 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
+  /** 그림이 숫자를 이미 품은 칸(시계 다이얼)에서 쓴다. 옆으로 밀려나 그림이 사라질 때만 보인다. */
   readonly asideOnly?: boolean;
   /** 줄을 맞춰 견주지 않고 혼자 서는 수에 쓴다. 숫자 폭을 고정하지 않아 `1`로 시작하는 수도 제목과 왼쪽이 맞는다. */
   readonly still?: boolean;
@@ -46,6 +48,11 @@ export function TileNumber({
       {unit === undefined ? null : <small>{unit}</small>}
     </p>
   );
+}
+
+/** 칸 오른쪽 위, `+` 왼쪽에 서는 짧은 표지의 자리다. 나타나고 사라져도 아래가 움직이지 않고, 옆으로 밀려난 칸에서는 보이지 않는다. */
+export function TileCorner({ children }: { readonly children: ReactNode }) {
+  return <div data-slot='tile-corner'>{children}</div>;
 }
 
 export function TileCaption({ children }: { readonly children: ReactNode }) {
@@ -91,6 +98,70 @@ export function LegendMark({
       <span aria-hidden data-tile-tone={tone} className={className} />
       {children}
     </span>
+  );
+}
+
+export interface TileFact {
+  readonly key: string;
+  /** 숫자의 이름이다. 그림과 색으로 이어지면 `LegendMark`로 준다. */
+  readonly name: ReactNode;
+  readonly value: ReactNode;
+  /** 짚는 동안 숫자가 바뀌는 자리에 준다. 가장 긴 글의 폭만큼 자리를 두어 옆 숫자가 움직이지 않는다. */
+  readonly widest?: string;
+}
+
+/** 이름을 단 숫자를 나란히 세운다. 옆으로 밀려난 칸에서도 이름과 함께 남는다. */
+export function TileFacts({ facts }: { readonly facts: readonly TileFact[] }) {
+  return (
+    <dl data-slot='tile-facts' className='tabular-nums'>
+      {facts.map(({ key, name, value, widest }) => (
+        <div key={key}>
+          <dt>{name}</dt>
+          <dd data-widest={widest}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 폭이 넓고 낮은 칸이다. 숫자와 설명은 왼쪽, 그림은 오른쪽에 나란히 선다. 옆으로 밀려나면 숫자만 남는다. */
+export function TileBeside({
+  figure,
+  children
+}: {
+  /** 오른쪽의 `TileFigure`다. */
+  readonly figure: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-slot='tile-beside'>
+      <div>{children}</div>
+      {figure}
+    </div>
+  );
+}
+
+/**
+ * 접힌 모습부터 오른쪽에 흰 자료 판이 서는 칸이다. 판의 단추와 링크만 따로 눌리고, 나머지 자리를 누르면 칸이 펼쳐진다. 칸 전체를 덮은 누름 단추의 `+`가 판에
+ * 가리므로 판 위에 같은 표지를 그린다. 옆으로 밀려나면 판은 사라지고 왼쪽 숫자만 남는다. 휴대폰에서는 판이 숫자와 그림 아래로 내려간다.
+ */
+export function TileSplit({
+  sheet,
+  children
+}: {
+  readonly sheet: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-slot='tile-split'>
+      <div data-slot='tile-split-side'>{children}</div>
+      <div data-slot='tile-split-sheet'>
+        {sheet}
+        <span aria-hidden data-slot='tile-mark'>
+          <Icons.add className='size-4.5' strokeWidth={2.4} />
+        </span>
+      </div>
+    </div>
   );
 }
 
