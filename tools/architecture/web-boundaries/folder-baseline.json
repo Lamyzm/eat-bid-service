@@ -13,8 +13,6 @@
   "frame-bypass": [],
   "hand-made-button": [
     "apps/web/src/app/(admin)/admin/_notes/components/follow-up-field.tsx",
-    "apps/web/src/app/(admin)/admin/customers/[workspaceId]/_customer/components/pass-form.tsx",
-    "apps/web/src/app/(admin)/admin/customers/_list/components/customer-filters.tsx",
     "apps/web/src/app/(landing)/_components/landing-motion.tsx",
     "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
     "apps/web/src/app/(workspace)/firms/[supplierPartyId]/_bids/components/firm-bids-table.tsx",

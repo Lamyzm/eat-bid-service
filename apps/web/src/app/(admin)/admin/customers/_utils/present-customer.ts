@@ -1,24 +1,33 @@
 /**
- * @module 책임: 운영 고객 화면이 같은 말로 쓰는 고객 이름·이용권 상태·만료일·사유·거절 이유·사업장 상태의 화면 글을 소유한다.
+ * @module 책임: 운영 고객 화면이 같은 말로 쓰는 고객 이름·만료일과 남은 날·사유·거절 이유의 화면 글을 소유한다.
  *
  * 말의 정본은 admin-area §3·§6.4와 state-words §3.2다. 목록과 고객 한 명이 같은 함수를 써야 같은 상태가 같은 말로 보인다.
  */
 import { Temporal } from '@eatbid/domain';
 
 import type {
+  AccountPassCommandResult,
   AccountPassGrantReason,
   AccountPassRejection,
   AccountPassTerminationReason,
-  OperatorBusinessStatus,
-  OperatorCustomerName,
-  OperatorCustomerPassState
+  OperatorCustomerName
 } from '@/api/operator';
-import type { Tone } from '@/shared/ui/tone-tag';
 import { expiresOnOf, kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 export function expiryText(endsAt: string, today: Temporal.PlainDate): string {
   return dateText(expiresOnOf(endsAt), today);
+}
+
+/** 오늘부터 만료일까지 남은 날이다. 만료일 당일은 0이고 지났으면 음수다. */
+export function daysLeftOf(endsAt: string, today: Temporal.PlainDate): number {
+  return today.until(expiresOnOf(endsAt), { largestUnit: 'day' }).days;
+}
+
+/** 만료일 곁의 글이다. 오늘 끈 계정도 만료일이 오늘이라 `오늘 만료`다. */
+export function expiryNoteText(daysLeft: number): string {
+  if (daysLeft === 0) return '오늘 만료';
+  return daysLeft > 0 ? `${daysLeft}일 남음` : `${-daysLeft}일 지남`;
 }
 
 export function joinedDateText(createdAt: string, today: Temporal.PlainDate): string {
@@ -43,23 +52,6 @@ export function customerNameText(
   }
 }
 
-export function passStateLabel(
-  state: OperatorCustomerPassState,
-  isNew: boolean
-): { readonly text: string; readonly tone: Tone } {
-  if (isNew) return { text: '새 고객', tone: 'caution' };
-  switch (state) {
-    case 'none':
-      return { text: '이용권 없음', tone: 'neutral' };
-    case 'active':
-      return { text: '이용 중', tone: 'brand' };
-    case 'ending':
-      return { text: '만료 7일 전', tone: 'caution' };
-    case 'expired':
-      return { text: '이용권 만료', tone: 'neutral' };
-  }
-}
-
 export const GRANT_REASON_TEXT: Readonly<Record<AccountPassGrantReason, string>> = {
   payment: '입금',
   pilot: '시범',
@@ -73,34 +65,12 @@ export const TERMINATION_REASON_TEXT: Readonly<Record<AccountPassTerminationReas
   other: '기타'
 };
 
-/** 로그인 메일은 목록에서만 가린다. 고객 한 명 화면은 남의 번호로 가입한 것을 가리려고 그대로 보인다(admin-area §6.1). */
-export function maskedEmail(email: string): string {
-  const at = email.indexOf('@');
-  if (at <= 0) return '***';
-  return `${email.slice(0, 1)}***${email.slice(at)}`;
-}
-
-/** 사업장 줄의 지금 상태다(admin-area §6.4). 같은 번호인 고객 번호는 줄이 따로 붙인다. */
-export function businessStatusLabel(status: OperatorBusinessStatus): {
-  readonly text: string;
-  readonly tone: Tone;
-} {
-  switch (status) {
-    case 'same-number':
-      return { text: '같은 사업자번호', tone: 'caution' };
-    case 'conflict':
-      return { text: 'eaT 업체가 둘', tone: 'danger' };
-    case 'unobserved':
-      return { text: '투찰 기록에서 아직 못 찾음', tone: 'caution' };
-    case 'no-pass':
-      return { text: '입금 확인 전', tone: 'neutral' };
-    case 'expired':
-      return { text: '이용권 만료', tone: 'neutral' };
-    case 'learned':
-      return { text: '학습 값', tone: 'brand' };
-    case 'formula':
-      return { text: '계산식 값', tone: 'neutral' };
-  }
+/** 명령 결과에서 누른 자리가 말할 거절 이유다. 저장했거나 아직 답이 없으면 null이다. */
+export function rejectedTextOf(
+  result: AccountPassCommandResult | undefined,
+  today: Temporal.PlainDate
+): string | null {
+  return result?.kind === 'rejected' ? rejectionText(result.rejection, today) : null;
 }
 
 /** 저장하지 못한 이유를 운영자 말로 옮긴다. 결과 union은 계약 그대로 두고 글만 바꾼다. */
@@ -113,19 +83,19 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
     case 'pass-ended':
       return '그사이 만료됐어요';
     case 'not-latest':
-      return '가장 나중 줄만 취소할 수 있어요';
+      return '가장 나중 기간부터 취소해 주세요';
     case 'cancel-deadline-passed':
       return '취소 기한이 지났어요';
     case 'not-cancelable':
-      return '취소할 수 없는 줄이에요';
+      return '취소할 수 없는 기간이에요';
     case 'no-active-pass':
-      return '해지할 이용권이 없어요';
+      return '만료된 계정이에요';
     case 'confirmation-mismatch':
       return '고객 번호가 달라요';
     case 'termination-in-past':
-      return '해지일은 오늘 이후여야 해요';
+      return '끄는 날은 오늘부터 고를 수 있어요';
     case 'termination-after-pass-end':
-      return `해지일이 만료일 ${expiryText(rejection.endsAt, today)} 뒤예요`;
+      return `끄는 날은 만료일(${expiryText(rejection.endsAt, today)})까지 고를 수 있어요`;
     case 'memo-required':
       return '기타 사유는 메모를 적어 주세요';
   }

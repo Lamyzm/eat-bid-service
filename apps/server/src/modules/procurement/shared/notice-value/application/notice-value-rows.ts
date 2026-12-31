@@ -20,7 +20,7 @@ import { positionBids, type BidPositionResult } from "../../../domain/bid-positi
 import type { KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import type { AccountValuePurpose } from "../../value-split/application/account-value-request";
-import type { DecideAccountValues } from "../../value-split/application/decide-account-values";
+import type { AccountValueGate } from "../../value-split/application/account-value-gate";
 import {
   floorRateExcluded,
   nationalValueFor,
@@ -95,7 +95,7 @@ export class ComputeNoticeValueRows {
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
     private readonly itemHistory: BidBoardItemHistoryReader,
-    private readonly accountValues: DecideAccountValues,
+    private readonly accountValues: AccountValueGate,
   ) {}
 
   /**

@@ -15,12 +15,11 @@ export function accountLearnedFirm(options: {
   return {
     readForValues: async () => {
       options.reads?.push(1);
-      if (options.unreadable === true) throw new Error("등록·번호 연결 표에 닿지 못했다");
+      if (options.unreadable === true) throw new Error("등록 표에 닿지 못했다");
       const businesses = options.businesses.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
         businessNumber: business.businessNumber,
         supplierPartyId: business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null,
-        holds: true,
       }));
       return { businesses, designation: null, learnedFirm: null };
     },

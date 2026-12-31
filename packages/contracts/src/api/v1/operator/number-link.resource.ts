@@ -1,8 +1,7 @@
 /**
  * @module 책임: 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정·바꾸·무를 때 주고받는 결정·결과·다른 계정에 생길 일의 공개 표현을 소유한다(ADR 0089 결정 3·4).
  *
- * 학습 지정과 연결 계정을 한 파일에 두는 이유: 연결 계정 결정의 결과 상자가 "학습 업체가 바뀌어요"를 같은 업체 표현으로 말해야 하고,
- * 둘의 거절 이유가 같은 규칙(그 번호의 값을 어느 계정이 받는가)에서 나온다.
+ * 학습 지정과 연결 계정을 한 파일에 두는 이유: 둘 다 운영자가 고객 계정의 등록 사업장을 두고 내리는 결정이고, 이력 줄의 모양과 업체 표현이 같다.
  */
 import { z } from "zod";
 
@@ -54,23 +53,36 @@ export const numberLinkDecisionSchema = z.strictObject({
   cancelledAt: instantTextSchema.nullable(),
 }).meta({ id: "NumberLinkDecision" });
 
-/** 이 번호를 등록한 계정 하나에 생기는 일이다. 단추 위에 굵게 적을 사실(값이 멈춤·학습 업체가 바뀜)을 화면이 여기서 만든다. */
+/**
+ * 번호를 어느 계정의 묶음으로 정할지다. 묶음은 한 공고에서 서로 다른 값을 받아야 하는 사업자번호들이고, 번호 하나는 한 묶음에만 든다(ADR 0148 결정 4).
+ * 그 번호를 등록하지 않은 계정도 고를 수 있다.
+ */
+export const linkBusinessNumberCommandSchema = z.strictObject({ workspaceId: positiveBigintTextSchema }).meta({ id: "LinkBusinessNumberCommand" });
+
+/** 미리 보기도 정하기와 같은 계정을 받는다. 두 입력이 갈리면 미리 본 일과 실제로 생기는 일이 다른 계정의 것이 된다. */
+export const numberLinkPreviewQuerySchema = z.strictObject({ workspaceId: positiveBigintTextSchema }).meta({ id: "NumberLinkPreviewQuery" });
+
+/** 계정 하나에 생기는 일이다. 단추 위에 굵게 적을 사실(번호가 어느 묶음에서 어느 묶음으로 옮겨 가는가)을 화면이 여기서 만든다. */
 export const numberLinkEffectSchema = z.strictObject({
   workspace: z.strictObject({ workspaceId: positiveBigintTextSchema, name: z.string().min(1).max(200) }),
-  registeredBusinessId: positiveBigintTextSchema,
+  // 이 계정이 이 번호를 지금 등록해 둔 등록이다. 등록하지 않은 계정의 묶음으로 옮겼으면 null이다.
+  registeredBusinessId: positiveBigintTextSchema.nullable(),
   // 이 번호의 업체다. 서버 대조로 아직 이어지지 않았으면 null이다.
   firm: supplierFirmSchema.nullable(),
+  // 이 번호가 이 계정의 묶음에 드는가다. 값을 받는지와는 다르다. 이용권이 있으면 묶음이 다른 계정이어도 등록한 번호의 값을 본다.
   holdsBefore: z.boolean(),
   holdsAfter: z.boolean(),
-  learnedFirmBefore: supplierFirmSchema.nullable(),
-  learnedFirmAfter: supplierFirmSchema.nullable(),
+  // 연결이 학습 업체를 바꾸던 때의 key다. 이제 보내지 않는다. 필수 key를 한 번에 지우면 배포 중 옛 server의 응답을 strict schema가 거부하므로
+  // 선택으로만 바꾸고, 지우는 일은 이 버전이 배포된 뒤의 변경이 한다(time-and-value-contracts §7).
+  learnedFirmBefore: supplierFirmSchema.nullable().optional(),
+  learnedFirmAfter: supplierFirmSchema.nullable().optional(),
 }).meta({ id: "NumberLinkEffect" });
 
 export const numberLinkSituationSchema = z.strictObject({
   businessNumber: businessNumberTextSchema,
-  // 지금(결과 응답이면 쓰기 뒤) 연결 계정 결정이다. 없으면 먼저 등록한 계정이 받는다.
+  // 지금(결과 응답이면 쓰기 뒤) 연결 계정 결정이다. 없으면 이용권이 있는 계정 가운데 먼저 등록한 계정의 묶음이다.
   currentDecision: numberLinkDecisionSchema.nullable(),
-  // 이 번호를 등록한 계정마다 한 줄이다. 등록 순서대로다.
+  // 이 번호를 등록한 계정이 등록 순서대로 오고, 등록하지 않았지만 앞이나 뒤의 묶음인 계정이 그다음이다.
   effects: z.array(numberLinkEffectSchema).max(50),
 }).meta({ id: "NumberLinkSituation" });
 
@@ -80,8 +92,6 @@ export const numberLinkCommandResultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("rejected"),
     rejection: z.discriminatedUnion("reason", [
-      // 이 번호를 등록한 계정이 하나뿐이다.
-      z.strictObject({ reason: z.literal("number-not-shared") }),
       // 이미 연결 계정이 있다. 옮기려면 연결 바꾸기다.
       z.strictObject({ reason: z.literal("already-decided"), decidedWorkspaceId: positiveBigintTextSchema }),
       // 아직 연결 계정이 없다. 바꾸기 전에 정하기다.
@@ -99,6 +109,8 @@ export const numberLinkCommandResultSchema = z.discriminatedUnion("kind", [
 export type DesignateLearnedFirmCommand = z.infer<typeof designateLearnedFirmCommandSchema>;
 export type LearnedFirmDesignation = z.infer<typeof learnedFirmDesignationSchema>;
 export type LearnedFirmDesignationResult = z.infer<typeof learnedFirmDesignationResultSchema>;
+export type LinkBusinessNumberCommand = z.infer<typeof linkBusinessNumberCommandSchema>;
+export type NumberLinkPreviewQuery = z.infer<typeof numberLinkPreviewQuerySchema>;
 export type NumberLinkDecision = z.infer<typeof numberLinkDecisionSchema>;
 export type NumberLinkEffect = z.infer<typeof numberLinkEffectSchema>;
 export type NumberLinkSituation = z.infer<typeof numberLinkSituationSchema>;

@@ -11,4 +11,9 @@ describe('고객 목록 주소', () => {
       '/admin/customers'
     );
   });
+
+  test('칸 초과로 거른 목록은 주소로 다시 열 수 있다', () => {
+    const search = { state: 'over', changed: 'all', sort: 'ends', page: 1 } as const;
+    expect(customerListHref(search, 1)).toBe('/admin/customers?state=over');
+  });
 });

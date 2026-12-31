@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { publicHttpOperationRegistry } from "../../registry";
 import { operatorCustomerV1Operations } from "./customer.operations";
-import { operatorCustomerListQuerySchema, operatorCustomerNameSchema, renameOperatorCustomerCommandSchema } from "./customer.resource";
+import {
+  operatorCustomerBusinessSchema,
+  operatorCustomerListQuerySchema,
+  operatorCustomerNameSchema,
+  operatorCustomerListCountsSchema,
+  renameOperatorCustomerCommandSchema,
+} from "./customer.resource";
 import { operatorCustomerChangeSchema, operatorNewCustomerSchema } from "./customer-change.resource";
 
 describe("운영자 고객 공개 계약", () => {
@@ -14,6 +20,29 @@ describe("운영자 고객 공개 계약", () => {
     expect(operatorCustomerListQuerySchema.safeParse({ page: "0" }).success).toBe(false);
     expect(operatorCustomerListQuerySchema.safeParse({ q: "" }).success).toBe(false);
     expect(operatorCustomerListQuerySchema.safeParse({ workspaceId: "1" }).success).toBe(false);
+  });
+
+  test("칸 수는 물은 요청에만 싣고, 묻지 않은 응답은 지금 화면이 아는 key만 갖는다", () => {
+    expect(operatorCustomerListQuerySchema.parse({ include: "business-slots", state: "over" }))
+      .toEqual({ state: "over", changed: "all", sort: "ends", page: 1, include: "business-slots" });
+    expect(operatorCustomerListQuerySchema.safeParse({ include: "phone" }).success).toBe(false);
+    const counts = { all: 1, new: 0, active: 1, ending: 0, expired: 0, noValue: 0 };
+    expect(operatorCustomerListCountsSchema.parse(counts)).toEqual(counts);
+    expect(operatorCustomerListCountsSchema.parse({ ...counts, over: 1, unobserved: 2 })).toEqual({ ...counts, over: 1, unobserved: 2 });
+  });
+
+  test("같은 번호를 등록한 고객의 이름은 물었을 때만 고객 한 명 응답에 온다", () => {
+    const { querySchema } = operatorCustomerV1Operations.getOperatorCustomer;
+    expect(querySchema.parse(undefined)).toEqual({});
+    expect(querySchema.parse({ include: "same-number-customers" })).toEqual({ include: "same-number-customers" });
+    expect(querySchema.safeParse({ include: "contact-name" }).success).toBe(false);
+    const business = {
+      registeredBusinessId: "31", businessNumber: "9000000016", registeredAt: "2026-12-08T00:10:00Z", label: "가나푸드", supplierPartyId: "77",
+      learned: true, sameNumberWorkspaceIds: ["9"], monthBidCount: 0, status: "learned",
+    };
+    expect(operatorCustomerBusinessSchema.parse(business)).toEqual(business as never);
+    const named = { ...business, sameNumberCustomers: [{ workspaceId: "9", operatorName: "홍길동" }] };
+    expect(operatorCustomerBusinessSchema.parse(named)).toEqual(named as never);
   });
 
   test("고객 이름은 운영자 이름·상호·이름 없음 셋 가운데 하나이고 이름 바꾸기는 null로 지운다", () => {

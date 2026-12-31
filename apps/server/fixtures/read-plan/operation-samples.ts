@@ -269,8 +269,12 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { fromMonth: context.monthYearAgo, throughMonth: context.month },
   }),
   getOperatorContactSetting: () => ({}),
-  previewNumberLink: (context) => ({ path: { registeredBusinessId: id(context.businessIds[0] ?? 0n) } }),
+  previewNumberLink: (context) => ({
+    path: { registeredBusinessId: id(context.businessIds[0] ?? 0n) },
+    query: { workspaceId: id(context.workspaceId) },
+  }),
   getOperatorAccountPass: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  getOperatorBusinessSlots: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   listOperatorCustomers: () => ({}),
   getOperatorCustomer: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   getOperatorCustomerContactPhone: (context) => ({ path: { workspaceId: id(context.workspaceId) }, query: { include: "contact-name" } }),

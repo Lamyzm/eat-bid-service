@@ -2,7 +2,7 @@
  * @module 책임: 요청자 워크스페이스의 관심 지역이나 등록 사업장의 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
  * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
- * 요청하면 사업장마다(둘러보기면 그 업체 하나에, #963) 값 칸 하나를 확장과 같은 판정(`DecideAccountValues`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
+ * 요청하면 사업장마다(둘러보기면 그 업체 하나에, #963) 값 칸 하나를 확장과 같은 판정(`AccountValueGate`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
  * 소유 확인·바뀐 줄 다시 읽기·쪽 나눔을 같은 읽기에서 받는다(#919) — 값 칸이 화면 장부를 거치는 길은 이 읽기 하나다.
  */
 import { Temporal, type Clock } from "@eatbid/domain";
@@ -48,7 +48,7 @@ import { BidBoardCursorNotFound, emptyListing, listOpenBoard, type BoardListing 
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { firmMarketWindowOf, OperatorFirmNotFound } from "./operator-firms";
-import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 
 /**
  * 사업장 지역을 정할 지난 투찰을 거슬러 세는 달 수다. 방학(1~2월)과 성수기를 한 번씩 넘어야 그 사업장이 실제로 넣는 지역이 다 드러난다.
@@ -178,7 +178,7 @@ export class GetMyBidBoard {
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
     private readonly businessAreas: BusinessAreaReader,
     private readonly itemHistory: BidBoardItemHistoryReader,
-    private readonly accountValues: DecideAccountValues,
+    private readonly accountValues: AccountValueGate,
   ) {}
 
   execute(input: GetMyBidBoardInput): Effect.Effect<
@@ -227,14 +227,14 @@ export class GetMyBidBoard {
       }),
     ]);
     // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
-    // 값을 나누는 계정에서는 이 칸을 끈다. 첫 사업장의 나누기 전 값이 나가고 장부에도 남아, 그 공고가 켜기 전에 본 공고로 읽힌다(ADR 0142).
-    const splits = this.accountValues.enabled && (valued?.businesses.length ?? 0) > 1;
+    // 배정이 값을 정하는 계정에서는 이 칸을 끈다. 첫 사업장의 배정하지 않은 값이 나가고 장부에도 남아, 그 공고가 켜기 전에 본 공고로 읽힌다(ADR 0142).
+    const splits = this.accountValues.replacesOwnValues(valued?.businesses.length ?? 0);
     const learned = !input.includeLearnedPick ? null : splits ? { kind: "off" as const } : firstDecision(valued);
     const ledgerEntries: BidDisplayEntry[] = [];
     const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
     // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.
     const rowAccessOf = (auction: OpenAuctionRecord) => auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
-    // 사업장 값 칸과 모델 목록은 계정의 사업장 전부로 한 번 정한 값을 함께 쓴다(ADR 0142). 목록은 공고를 연 것이 아니라 배정하지 않는다.
+    // 사업장 값 칸과 모델 목록은 계정의 사업장 전부로 한 번 정한 값을 함께 쓴다(ADR 0142). 목록은 공고를 연 것이 아니다.
     const values = valued !== null && (input.includeBusinessValues || input.includeBusinessCells || wantsModels)
       ? await this.accountValues.decide({
         workspaceId,

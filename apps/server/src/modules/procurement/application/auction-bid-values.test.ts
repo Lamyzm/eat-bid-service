@@ -19,8 +19,9 @@ import { DecideMarketPick } from "./decide-market-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 import { valueReads } from "../../../../fixtures/value-reads.fixture";
-import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 import { unsplitAccountValues } from "../../../../fixtures/account-values.fixture";
+import { listOf, MemoryTicketStore, profileOf, ticketAccountValues } from "../../../../fixtures/ticket-values.fixture";
 
 const GIMHAE = area(15653n, "경남/김해시");
 const YANGSAN = area(15660n, "경남/양산시");
@@ -36,7 +37,7 @@ function subject(options: {
   readonly areas: readonly BusinessAreaRecord[];
   readonly access?: AmountAccessGate;
   readonly ledger?: BidDisplayLedger;
-  readonly accountValues?: DecideAccountValues;
+  readonly accountValues?: AccountValueGate;
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
@@ -176,6 +177,19 @@ describe("공고 상세 사업장별 값 칸(getMyAuctionBidValues, #931)", () =
     }));
     expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method, entry.supplierPartyId]))
       .toEqual([[1n, "learned", 101n], [1n, "learned", 102n]]);
+  });
+
+  test("번호표를 켜면 계산 시각은 활성 값 build가 아니라 그 목록을 실제로 계산한 build의 것이다(ADR 0148)", async () => {
+    const computedAt = Temporal.Instant.from("2026-10-11T04:10:00Z");
+    const store = new MemoryTicketStore([profileOf([{ id: 101n, number: linked(101n).businessNumber, firm: 101n }])]);
+    store.lists.set(101n, listOf(101n, 9940, { computedAt }));
+    const record = await run(subject({
+      auctions: [gimhaeAuction()], businesses: [linked(101n)], areas: tenAreas.slice(0, 1), accountValues: ticketAccountValues(store),
+    }));
+    if (record.state !== "open") throw new Error("열린 공고여야 한다");
+    expect(kinds(record)).toEqual([[101n, "learned"]]);
+    // Temporal 값은 `toEqual`로 견주면 늘 같다고 나와 글자로 견준다.
+    expect(record.computedAt?.toString()).toBe(computedAt.toString());
   });
 
   test("열린 공고 목록에 없는 공고(마감 뒤·없는 id)는 값을 내지 않고 열리지 않음으로 답한다", async () => {

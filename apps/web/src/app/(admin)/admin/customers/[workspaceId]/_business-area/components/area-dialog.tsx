@@ -63,6 +63,8 @@ export function AreaDialog({
       variant='long'
       open={open}
       onOpenChange={(next) => {
+        // 보내는 동안은 닫지 않는다. 닫으면 저장하지 못한 것을 말할 자리가 없다.
+        if (save.isPending) return;
         setOpen(next);
         if (!next) return;
         setQuery('');
@@ -73,7 +75,7 @@ export function AreaDialog({
         <Button
           variant='ghost'
           size='sm'
-          className='text-brand-strong'
+          className='-ml-4 justify-self-start text-brand-strong'
           aria-label={`${businessName} ${trigger}`}
         >
           {trigger}
@@ -107,6 +109,8 @@ export function AreaDialog({
               {(field) => {
                 const chosen = field.state.value;
                 const toggle = (area: EligibilityArea, checked: boolean) => {
+                  // 저장되면 창이 닫힌다. 보내는 중에 고른 지역은 저장되지 않은 채 창과 함께 사라지므로 받지 않는다.
+                  if (save.isPending) return;
                   save.reset();
                   field.handleChange(toggleArea(chosen, area, checked));
                 };
