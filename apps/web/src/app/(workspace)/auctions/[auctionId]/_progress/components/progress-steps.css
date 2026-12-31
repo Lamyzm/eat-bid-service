@@ -1,0 +1,87 @@
+/* 공고가 지나는 단계의 가로줄이다. 점은 줄 위에 서고 이름과 시각이 그 아래에 선다. 지나온 구간만 줄이 희다. */
+@reference '../../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='progress-steps'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    > li {
+      position: relative;
+      min-width: 0;
+      padding-top: 2.25rem;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      > span {
+        display: block;
+        color: var(--tile-sub);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      &:not(:last-child)::before {
+        position: absolute;
+        top: 0.75rem;
+        right: -0.75rem;
+        left: 0.75rem;
+        height: 2px;
+        background: var(--tile-line);
+        content: '';
+      }
+      &[data-state='done']::before {
+        background: var(--tile-ink);
+      }
+      > i {
+        position: absolute;
+        top: 0.3125rem;
+        left: 0;
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid var(--tile-ink);
+        border-radius: 50%;
+        background: var(--tile-ground);
+      }
+      &[data-state='done'] > i {
+        background: var(--tile-ink);
+      }
+      &[data-state='now'] > i {
+        top: 0;
+        left: -0.25rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border: 3px solid var(--tile-ground);
+        background: var(--eb-plot-won);
+        box-shadow: 0 0 0 2px var(--tile-line);
+      }
+    }
+    &[data-failed] > [data-state='now'] > i {
+      background: var(--eb-line-2);
+    }
+  }
+  /* 접힌 칸에서는 오른쪽 위의 펼침 표지를 비켜 선다. */
+  [data-slot='notice-side'] > [data-slot='progress-steps'] {
+    padding-right: 2.5rem;
+  }
+  [data-slot='tile-side'] [data-slot='progress-steps'] > li {
+    padding-top: 1.75rem;
+    font-size: 0.875rem;
+    > span {
+      font-size: 0.8125rem;
+      white-space: nowrap;
+    }
+  }
+  @variant lg {
+    @media (height <= 700px) {
+      [data-slot='progress-steps'] > li {
+        padding-top: 1.875rem;
+      }
+    }
+  }
+  @variant max-lg {
+    [data-slot='notice-side'] > [data-slot='progress-steps'] {
+      padding-right: 0;
+    }
+  }
+}

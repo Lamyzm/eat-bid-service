@@ -14,7 +14,7 @@ const line = (key: string, on: boolean, added?: string) =>
 const LINES = [
   line('mine', true),
   line('own-20', false),
-  line('model-k2', true),
+  line('eatbid', true),
   line('added-30', true, '30')
 ];
 
@@ -53,8 +53,8 @@ describe('명단에서 누른 업체의 줄', () => {
 
   test('eatbid 값의 줄은 줄 이름으로 켜고 끈다', () => {
     const { calls, actions } = recorded();
-    namePick(LINES, '10', actions).flip({ party: null, line: 'model-k2', name: 'eatbid K2' });
-    expect(calls).toEqual([['줄', 'model-k2', false]]);
+    namePick(LINES, '10', actions).flip({ party: null, line: 'eatbid', name: '추천' });
+    expect(calls).toEqual([['줄', 'eatbid', false]]);
   });
 
   test('켜진 줄만 표지 색을 갖고 꺼졌거나 없는 줄은 갖지 않는다', () => {

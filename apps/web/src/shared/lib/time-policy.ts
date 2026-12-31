@@ -117,6 +117,8 @@ export const arrivedItemTime = elapsedSeconds(0.44);
 export const arrivedFlashTime = elapsedSeconds(0.5);
 /** 바뀐 이름이 서서히 서는 시간이다. */
 export const changedTextTime = elapsedSeconds(0.24);
+/** 복사했다는 표시가 남는 시간이다. eaT로 옮겨 가기 전에 읽을 만큼이고, 돌아왔을 때 앞 표시를 새 복사로 읽지 않을 만큼 짧다. */
+export const copiedMarkTime = elapsedSeconds(1.8);
 
 /** 적거나 줄을 옮기는 손이 멈췄다고 보는 시간이다. 그동안에는 새로 묻지 않는다(넣을 공고, #1249). */
 export const settleWait = Object.freeze({

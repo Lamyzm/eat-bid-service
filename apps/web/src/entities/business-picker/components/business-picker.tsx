@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사업장 고르기 칸(40·선 1px·반경 8)과 떠 있는 목록의 열림·고름을 맡는다. 값 받는 곳은 라디오 줄, 값 안 받는 곳은 접은 목록이다.
+ * @module 책임: 사업장 고르기 칸(40·선 1px·반경 8)과 떠 있는 라디오 목록의 열림·고름을 맡는다.
  */
 'use client';
 
@@ -8,11 +8,10 @@ import { type ReactNode, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { RadioGroup, RadioGroupChip } from '@/shared/ui/radio-group';
 
-import type { BusinessOptionsView } from '../utils/present-business-options';
-import { NotReceivingList } from './not-receiving-list';
+import type { BusinessOptionView } from '../utils/business-options';
 
 interface BusinessPickerProps {
-  readonly options: BusinessOptionsView;
+  readonly options: readonly BusinessOptionView[];
   readonly value: string;
   readonly onChange: (businessId: string) => void;
   /**
@@ -23,11 +22,10 @@ interface BusinessPickerProps {
   readonly trailing?: (businessId: string) => ReactNode;
 }
 
-// 목록이 Select·Combobox가 아닌 까닭: listbox 안에 `값 안 받는 곳` 접는 단추를 두면 방향키·낭독이 깨진다. 그래서 고를 수 있는 줄만
-// 라디오 묶음이고, 고를 수 없는 줄은 그 아래 접은 목록이다(09 §9.2). 사업장은 10곳 안팎이라 입력 거름을 두지 않는다.
+// 사업장은 10곳 안팎이라 입력 거름을 두지 않는다.
 export function BusinessPicker({ options, value, onChange, trailing }: BusinessPickerProps) {
   const [open, setOpen] = useState(false);
-  const selected = options.receiving.find((business) => business.businessId === value);
+  const selected = options.find((business) => business.businessId === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -53,7 +51,7 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
           // 누름(클릭·Space)이나 Enter로만 닫는다.
           onValueChange={(next) => onChange(String(next))}
         >
-          {options.receiving.map((business) => (
+          {options.map((business) => (
             <RadioGroupChip
               key={business.businessId}
               value={business.businessId}
@@ -68,9 +66,6 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
             </RadioGroupChip>
           ))}
         </RadioGroup>
-        {options.foldLabel === null ? null : (
-          <NotReceivingList label={options.foldLabel} businesses={options.notReceiving} />
-        )}
       </PopoverContent>
     </Popover>
   );

@@ -1,19 +1,13 @@
 /**
  * @module 책임: 명단 줄과 eatbid 값을 돋보기와 점 띠에 세울 점으로 바꾼다. 낙찰, 기준 사업장, eatbid 값, 다른 내 사업장, 그 밖의 차례로 이름표를 먼저 갖는다.
  */
-import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
-
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
 import {
   NATIONAL_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import {
-  LOOKS,
-  recommendedLook,
-  type PlotLook
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 
@@ -33,8 +27,6 @@ export interface Spot {
 export interface Reference {
   readonly source: 'eatbid' | 'national';
   readonly name: string;
-  /** 이 공고의 달에 추천과 같은 방식이다. */
-  readonly method: SelectableValueMethod | null;
   readonly rate: Rate;
   readonly look: PlotLook;
   /** 전국 값은 서버가 원 금액을 주지 않는다. */
@@ -46,16 +38,14 @@ export function referenceOf(values: NoticeValues): Reference | null {
     return {
       source: 'eatbid',
       name: RECOMMENDED_NAME,
-      method: values.picked.same,
       rate: values.picked.rate,
-      look: recommendedLook(values.picked.same),
+      look: LOOKS.eatbid,
       amount: values.picked.amount
     };
   if (values.national !== null)
     return {
       source: 'national',
       name: NATIONAL_NAME,
-      method: null,
       rate: values.national,
       look: LOOKS.national,
       amount: null

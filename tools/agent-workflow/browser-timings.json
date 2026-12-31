@@ -12,6 +12,7 @@
     "admin-route-failure.spec.ts": 13,
     "area-detail.spec.ts": 54,
     "auction-back.spec.ts": 100,
+    "auction-businesses.spec.ts": 45,
     "auction-detail-fit.spec.ts": 213,
     "auction-detail.spec.ts": 123,
     "auction-recommended.spec.ts": 27,

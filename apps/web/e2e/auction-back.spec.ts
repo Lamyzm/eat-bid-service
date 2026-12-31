@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { toggle } from './support/auction-board/board-page';
+import { pickedCell, toggle } from './support/auction-board/board-page';
 import { openHome, pickBusiness, signInHome } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
@@ -29,10 +29,6 @@ test.beforeAll(async ({ request }) => {
 
 const chevron = (page: Page) => page.getByRole('link', { name: '돌아가기', exact: true });
 const scrollTop = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
-
-/** 상세가 기준으로 삼은 사업장이다. */
-const standing = (page: Page) =>
-  page.getByRole('banner').getByRole('button', { name: /해오름푸드|들꽃축산/ });
 
 /** 서버가 그린 링크는 붙기 전에도 눌려 `/work`로 간다. 판정을 검사하려면 React가 붙은 뒤에 눌러야 한다. */
 async function clickChevron(page: Page) {
@@ -110,7 +106,7 @@ test.describe('결과에서 사업장을 고르고 연 공고', () => {
     await expect(link).toHaveAttribute('href', /\?biz=302$/);
     await link.click();
     await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
-    await expect(standing(page)).toContainText('들꽃축산');
+    await expect(pickedCell(page)).toContainText('들꽃축산');
 
     await clickChevron(page);
     await expect(page).toHaveURL(from);
@@ -126,7 +122,7 @@ test.describe('결과에서 사업장을 고르고 연 공고', () => {
       .getByRole('region', { name: '고른 공고' });
     await card.getByRole('link', { name: '공고 상세 보기' }).click();
     await expect(page).toHaveURL(/\/auctions\/\d+\?biz=302/, { timeout: 60_000 });
-    await expect(standing(page)).toContainText('들꽃축산');
+    await expect(pickedCell(page)).toContainText('들꽃축산');
   });
 
   test('내 사업장이 아닌 번호로 열면 주소에 사업장이 없을 때와 같은 사업장이 선다', async ({
@@ -134,9 +130,9 @@ test.describe('결과에서 사업장을 고르고 연 공고', () => {
   }) => {
     await signInHome(page, '10');
     await page.goto('/auctions/9301');
-    const first = (await standing(page).textContent())!;
+    const first = (await pickedCell(page).textContent())!;
     await page.goto('/auctions/9301?biz=999');
-    await expect(standing(page)).toHaveText(first);
+    await expect(pickedCell(page)).toHaveText(first);
   });
 });
 

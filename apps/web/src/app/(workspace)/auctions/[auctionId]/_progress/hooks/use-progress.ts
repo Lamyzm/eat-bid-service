@@ -1,4 +1,4 @@
-/** @module 책임: 명단이 나오기 전 첫 칸이 쓰는 재료 — 단계와 시간, 사업장마다의 값, 예상 참여 업체 수 — 를 모은다. */
+/** @module 책임: 명단이 나오기 전 첫 칸이 쓰는 재료 — 단계와 시간, 사업장마다의 값과 칸, 예상 참여 업체 수, 재공고 — 를 모은다. */
 'use client';
 
 import { useMemo } from 'react';
@@ -11,42 +11,65 @@ import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rou
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
 import { crowdGuess } from '../utils/crowd';
 import { valuesAfter, valuesBefore } from '../utils/own-values';
-import { presentFailed, presentProgress } from '../utils/progress';
+import { leadLines, presentFailed, presentProgress } from '../utils/progress';
+import { stripValues } from '../utils/strip-values';
+import { useRebid } from './use-rebid';
 
 export function useProgress(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
-  const { businesses, standing, registered } = useStanding();
+  const { businesses, standing, registered, pick } = useStanding();
   const rounds = useRounds();
   const now = useNow(outcome.asOf);
-  const values = useMemo(
+  const rebid = useRebid(outcome.state === 'opened');
+  const progress =
+    outcome.state === 'opened'
+      ? presentFailed({
+          now,
+          openedAt: outcome.openedAt,
+          hasRebid: notice.rebid !== null
+        })
+      : presentProgress({
+          now,
+          deadlineAt: notice.deadlineAt,
+          openedAt: notice.openedAt,
+          rosterExpectedAt: outcome.rosterExpectedAt ?? null
+        });
+  /** 개찰한 뒤에는 참여 업체 수를 예상할 까닭이 없다. */
+  const crowd =
+    outcome.state === 'not-opened' && rounds.kind === 'ready' ? crowdGuess(rounds.value) : null;
+  const lines = leadLines({
+    progress,
+    crowd: crowd?.middle ?? null,
+    bidderCount: outcome.state === 'opened' ? outcome.bidderCount : null,
+    isMany: businesses.length > 1
+  });
+  const { biddable } = progress;
+  const standingId = standing?.businessId ?? null;
+  const { floorRate } = notice;
+  const strip = useMemo(
     () =>
-      outcome.state === 'opened'
-        ? valuesAfter(outcome, businesses)
-        : valuesBefore(outcome.beforeOpening, businesses),
-    [outcome, businesses]
+      stripValues({
+        values:
+          outcome.state === 'opened'
+            ? valuesAfter(outcome, businesses)
+            : valuesBefore(outcome.beforeOpening, businesses),
+        businesses,
+        standingId,
+        biddable,
+        floorRate
+      }),
+    [outcome, businesses, standingId, biddable, floorRate]
   );
   return {
-    progress:
-      outcome.state === 'opened'
-        ? presentFailed({
-            now,
-            openedAt: outcome.openedAt,
-            rebidId: notice.rebid?.auctionId ?? null
-          })
-        : presentProgress({
-            now,
-            deadlineAt: notice.deadlineAt,
-            openedAt: notice.openedAt,
-            rosterExpectedAt: outcome.rosterExpectedAt ?? null
-          }),
-    values,
+    progress,
+    strip,
+    lines,
     /** 사업장 목록을 못 읽은 것을 값이 없는 것과 나눈다. */
     registered,
     standing,
+    pick,
     rounds,
-    /** 개찰한 뒤에는 참여 업체 수를 예상할 까닭이 없다. */
-    crowd:
-      outcome.state === 'not-opened' && rounds.kind === 'ready' ? crowdGuess(rounds.value) : null,
-    bidderCount: outcome.state === 'opened' ? outcome.bidderCount : null
+    rebid,
+    crowd
   };
 }

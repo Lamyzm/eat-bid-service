@@ -1,17 +1,15 @@
 /**
- * @module 책임: 공고 하나에서 상세 화면의 첫 읽기 조건 — 이 학교 지난 회차, 자주 넣는 업체, 지역의 지난 1년 낙찰 분포, 방식별 값과 추천의 방식 — 을 만든다. 조건을 만들
+ * @module 책임: 공고 하나에서 상세 화면의 첫 읽기 조건 — 이 학교 지난 회차, 자주 넣는 업체, 지역의 지난 1년 낙찰 분포, 방식별 값 — 을 만든다. 조건을 만들
  * 재료가 없으면 null이고 그 칸은 읽지 않는다.
  */
 import { CODE_SCHEME_NAMES } from '@eatbid/contracts/atoms/code-scheme-names';
 
-import type { ResultScope } from '@/api/account';
 import type { AnalysisDistributionQueryInput } from '@/api/analysis';
 import {
   instantMilliseconds,
   kstDateDays,
   kstDateTextOf,
-  kstDateTextOfDays,
-  kstMonthTextOf
+  kstDateTextOfDays
 } from '@/shared/lib/instant-clock';
 
 import type { Notice } from './notice';
@@ -103,22 +101,6 @@ function marketRead(notice: Notice, asOf: string): AnalysisDistributionQueryInpu
     rateBasis: 'base',
     include: 'summary'
   };
-}
-
-/**
- * 기준 사업장의 추천이 달마다 어느 방식과 같은지를 물을 구간이다. 지난 회차는 이 공고의 앞 24달이므로 이 공고의 달에서 두 해 앞 같은 달까지 담는다. 아직 오지 않은
- * 달은 물을 것이 없다.
- */
-export function sourceScope(
-  businessId: string,
-  { openedAt }: Pick<Notice, 'openedAt'>,
-  asOf: string
-): ResultScope {
-  const now = instantMilliseconds(asOf);
-  const last = openedAt === null ? now : Math.min(now, instantMilliseconds(openedAt));
-  const throughMonth = kstMonthTextOf(last);
-  const [year, month] = throughMonth.split('-');
-  return { businessIds: [businessId], fromMonth: `${Number(year) - 2}-${month}`, throughMonth };
 }
 
 /** 방식별 값을 물을 공고다. 개찰 전 공고는 재생할 명단이 없어 뺀다. */

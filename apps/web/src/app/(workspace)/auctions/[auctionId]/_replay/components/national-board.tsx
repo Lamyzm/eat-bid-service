@@ -10,10 +10,7 @@ import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-ful
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
-import {
-  modelNameOf,
-  NATIONAL_NAME
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import { NATIONAL_NAME } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { NationalRow } from '../utils/national-rows';
 import { NationalPlot } from './national-plot';
@@ -25,14 +22,12 @@ const DRAWN = 24;
 export function NationalBoard({
   item,
   name,
-  modelIds,
   rows
 }: {
   /** 품목을 모르면 null이다. */
   readonly item: string | null;
   /** 등록한 사업장이 없으면 null이다. */
   readonly name: string | null;
-  readonly modelIds: readonly string[];
   readonly rows: readonly NationalRow[];
 }) {
   const target = item === null ? '이 학교에' : `이 학교 ${item}에`;
@@ -46,11 +41,8 @@ export function NationalBoard({
             : `${withJosa(name, '이/가')} ${target} 넣은 공고가 없어요`}
         </p>
         <p className='text-label text-tile-sub'>
-          {modelIds.length === 0
-            ? 'eatbid 값은'
-            : `eatbid ${withJosa(modelIds.map(modelNameOf).join(', '), '은/는')}`}{' '}
-          사업장이 넣은 공고에서 계산해요. 넣지 않은 공고에는 참여 업체 수로만 정한 전국 값이
-          나오고, 낙찰 건수에는 들어가지 않아요.
+          eatbid 추천은 사업장이 넣은 공고에서 계산해요. 넣지 않은 공고에는 참여 업체 수로만 정한
+          전국 값이 나오고, 낙찰 건수에는 들어가지 않아요.
         </p>
         {rows.length === 0 ? null : <NationalPlot rows={rows.slice(-DRAWN)} />}
       </TileSide>
