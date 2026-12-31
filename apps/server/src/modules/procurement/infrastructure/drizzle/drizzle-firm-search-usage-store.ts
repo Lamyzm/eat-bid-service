@@ -2,7 +2,7 @@
  * @module 책임: 업체 검색 하루 횟수 port를 `app.firm_search_usage`의 원자적 upsert로 구현한다(#936).
  *
  * 판정과 증가가 한 문장이다. 상한에 닿은 줄은 `do update … where`가 고치지 않아 `returning`이 비고, 그것이 "다 씀"이다 — 읽고 나서 쓰면 동시
- * 요청 둘이 같은 수를 읽고 함께 상한을 넘는다.
+ * 요청 둘이 같은 수를 읽고 함께 상한을 넘는다. 화면 속도를 재는 점검 계정의 찾기는 세지 않고 늘 0번으로 답한다(ADR 0151).
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -22,12 +22,20 @@ export class DrizzleFirmSearchUsageStore implements FirmSearchUsageStore {
   async consume(input: { readonly principalId: bigint; readonly dayKst: string; readonly limit: number }): Promise<number | null> {
     if (input.limit < 1) return null;
     const [row] = rows<{ count: number | string }>(await this.database.execute(sql`
-      insert into app.firm_search_usage as usage (principal_id, day_kst, count)
-      values (${input.principalId}, ${input.dayKst}::date, 1)
-      on conflict (principal_id, day_kst) do update
-        set count = usage.count + 1
-        where usage.count < ${input.limit}
-      returning usage.count`));
+      with probe as (
+        select 0 as count
+          from app.principal_default_workspace home
+          join app.workspace workspace on workspace.workspace_id = home.workspace_id
+         where home.principal_id = ${input.principalId}::bigint and workspace.kind = 'probe'
+      ), counted as (
+        insert into app.firm_search_usage as usage (principal_id, day_kst, count)
+        select ${input.principalId}::bigint, ${input.dayKst}::date, 1 where not exists (select 1 from probe)
+        on conflict (principal_id, day_kst) do update
+          set count = usage.count + 1
+          where usage.count < ${input.limit}
+        returning usage.count
+      )
+      select count from counted union all select count from probe`));
     return row === undefined ? null : Number(row.count);
   }
 

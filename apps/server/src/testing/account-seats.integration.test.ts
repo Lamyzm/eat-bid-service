@@ -176,6 +176,11 @@ describe("계정 자리 PostgreSQL 저장", () => {
       }
       expect(await failure(seats.add({ ...input, workspaceId: 999_999n }))).toBeInstanceOf(AccountSeatNotFound);
       expect(await failure(seats.get(999_999n))).toBeInstanceOf(AccountSeatNotFound);
+      // 속도 점검 계정은 고객이 아니라 자리에 넣을 수 없다(ADR 0151).
+      const probe = await customer(api, "seats-probe");
+      await owner`update app.workspace set kind = 'probe' where workspace_id = ${probe.workspaceId.toString()}`;
+      expect(await failure(seats.add({ ...input, workspaceId: probe.workspaceId }))).toBeInstanceOf(AccountSeatNotFound);
+      expect(await failure(seats.get(probe.workspaceId))).toBeInstanceOf(AccountSeatNotFound);
       // 시드에 넣지 않은 품목이다. 있는 품목만 넣고 성공으로 끝나면 안 된다.
       expect(await failure(seats.add({ ...input, items: ["육류", "수산물"] }))).toMatchObject({ code: "DEPENDENCY_UNAVAILABLE" });
       expect(await owner`select 1 from app.account_seat`).toHaveLength(0);

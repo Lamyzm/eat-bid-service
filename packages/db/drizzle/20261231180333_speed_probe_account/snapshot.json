@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "a246c1b3-d8b4-472b-8d5c-da37956fd4ce",
+  "id": "f24ac190-8a4c-46ab-82b1-c281d0d4f4c6",
   "prevIds": [
     "19e74032-81bb-4992-b34e-a0cb4c785d52"
   ],
@@ -281,12 +281,6 @@
     {
       "isRlsEnabled": false,
       "name": "account_pass_event",
-      "entityType": "tables",
-      "schema": "app"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "account_seat",
       "entityType": "tables",
       "schema": "app"
     },
@@ -5281,119 +5275,6 @@
       "generated": null,
       "identity": {
         "type": "always",
-        "name": "account_seat_id_seq",
-        "increment": "1",
-        "startWith": "1",
-        "minValue": "1",
-        "maxValue": "9223372036854775807",
-        "cache": 1,
-        "cycle": false
-      },
-      "name": "account_seat_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "workspace_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "region_code_value_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_code_value_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "added_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "added_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "removed_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "removed_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": {
-        "type": "always",
         "name": "auction_amount_assignment_auction_amount_assignment_id_seq",
         "increment": "1",
         "startWith": "1",
@@ -5871,6 +5752,19 @@
       "generated": null,
       "identity": null,
       "name": "userId",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "auth_session"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "readOnly",
       "entityType": "columns",
       "schema": "app",
       "table": "auth_session"
@@ -9180,6 +9074,19 @@
       "generated": null,
       "identity": null,
       "name": "name",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'customer'",
+      "generated": null,
+      "identity": null,
+      "name": "kind",
       "entityType": "columns",
       "schema": "app",
       "table": "workspace"
@@ -13563,69 +13470,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "region_code_value_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "item_code_value_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "workspace_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"removed_at\" is null",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "account_seat_current_key",
-      "entityType": "indexes",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "workspace_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "account_seat_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "account_seat_workspace_idx",
-      "entityType": "indexes",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "auction_attempt_id",
           "isExpression": false,
           "asc": true,
@@ -14587,6 +14431,27 @@
       "entityType": "indexes",
       "schema": "app",
       "table": "value_split_assignment"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"kind\" = 'probe'",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "workspace_single_probe_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "workspace"
     },
     {
       "nameExplicit": true,
@@ -16786,91 +16651,6 @@
       "entityType": "fks",
       "schema": "app",
       "table": "account_pass_event"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "workspace_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "workspace",
-      "columnsTo": [
-        "workspace_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "account_seat_workspace_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "region_code_value_id"
-      ],
-      "schemaTo": "core",
-      "tableTo": "code_value",
-      "columnsTo": [
-        "code_value_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "account_seat_region_code_value_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "item_code_value_id"
-      ],
-      "schemaTo": "core",
-      "tableTo": "code_value",
-      "columnsTo": [
-        "code_value_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "account_seat_item_code_value_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "added_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "account_seat_added_by_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "removed_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "account_seat_removed_by_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "account_seat"
     },
     {
       "nameExplicit": true,
@@ -19738,16 +19518,6 @@
     },
     {
       "columns": [
-        "account_seat_id"
-      ],
-      "nameExplicit": false,
-      "name": "account_seat_pkey",
-      "schema": "app",
-      "table": "account_seat",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
         "auction_amount_assignment_id"
       ],
       "nameExplicit": false,
@@ -21217,13 +20987,6 @@
       "table": "account_pass_event"
     },
     {
-      "value": "(\"removed_at\" is null) = (\"removed_by_principal_id\" is null)\n        and (\"removed_at\" is null or \"removed_at\" >= \"added_at\")",
-      "name": "account_seat_removal_whole",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "account_seat"
-    },
-    {
       "value": "\"kind\" in ('took', 'handed_over', 'confirmed', 'corrected')",
       "name": "auction_amount_assignment_kind_known",
       "entityType": "checks",
@@ -21702,6 +21465,13 @@
     {
       "value": "(\"new_customer_dismissed_at\" is null) = (\"new_customer_dismissed_by_principal_id\" is null)",
       "name": "workspace_new_customer_dismissal_pair",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "value": "\"kind\" in ('customer', 'probe')",
+      "name": "workspace_kind_known",
       "entityType": "checks",
       "schema": "app",
       "table": "workspace"

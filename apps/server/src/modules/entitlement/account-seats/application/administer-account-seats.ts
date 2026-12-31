@@ -42,7 +42,7 @@ export interface OccupiedSeat {
   readonly accounts: readonly SeatAccount[];
 }
 
-/** 자리 지역마다 최근 12달 공고 수다. 고를 수 있는 지역을 모두 담고, 공고가 없던 지역은 0이다. */
+/** 자리 지역마다 최근 12달 공고 수다. 고를 수 있는 지역을 모두 담는다. 0은 그 시군구를 적은 공고가 없었다는 뜻이고, 도 `전체`로 열린 공고는 있을 수 있다. */
 export interface SeatAuctionCounts extends Omit<EligibilityAreaYearCountsRecord, "areas"> {
   readonly areas: readonly { readonly areaCodeValueId: bigint; readonly auctionCount: number }[];
 }
@@ -50,7 +50,7 @@ export interface SeatAuctionCounts extends Omit<EligibilityAreaYearCountsRecord,
 export interface SeatsView {
   readonly areaGroups: readonly { readonly sido: CodeReferenceRecord; readonly areas: readonly CodeReferenceRecord[] }[];
   readonly occupied: readonly OccupiedSeat[];
-  /** mart의 활성 build가 없으면 null이다. */
+  /** mart의 활성 build가 없거나 그 build에 12달 줄이 하나도 없으면 null이다. */
   readonly auctionCounts: SeatAuctionCounts | null;
   readonly asOf: Temporal.Instant;
 }
@@ -118,7 +118,7 @@ export class AdministerAccountSeats {
   get(workspaceId: bigint): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound> {
     return this.found(async () => {
       const stored = await this.snapshot.run(async (transaction) =>
-        await this.store.workspaceExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null);
+        await this.store.customerExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null);
       return stored === null ? null : await this.view(workspaceId, stored);
     });
   }
@@ -182,7 +182,7 @@ export class AdministerAccountSeats {
   private changed(workspaceId: bigint, change: (transaction: TransactionHandle) => Promise<boolean>) {
     return this.found(async () => {
       const changed = await this.unitOfWork.run(async (transaction) =>
-        await this.store.workspaceExists(transaction, workspaceId) && await change(transaction));
+        await this.store.customerExists(transaction, workspaceId) && await change(transaction));
       if (!changed) return null;
       return await this.view(workspaceId, await this.snapshot.run((transaction) => this.stored(transaction, workspaceId)));
     });

@@ -6,6 +6,7 @@ import type { Request } from "express";
 import { webHeadersOf } from "../../../../platform/auth/request-headers";
 import { AuthDependencyUnavailable } from "../../../../platform/auth/session-authenticator";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { markProbeRequest } from "../../../../platform/http/request-completion-log";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
@@ -39,9 +40,10 @@ export class SessionController {
     try {
       // use case는 판정 record를 돌려주고 표시 라벨·wire 직렬화는 presenter가 한다(ADR 0045 결정 1).
       const includeOperator = query.include === "operator";
-      return toCurrentSessionResponse(
-        await this.effectRunner.run(this.getCurrentSession.execute(webHeadersOf(request), { includeOperator })),
-      );
+      const record = await this.effectRunner.run(this.getCurrentSession.execute(webHeadersOf(request), { includeOperator }));
+      // guard가 없는 조회라 점검 요청 표시를 여기서 붙인다.
+      if (record.state !== "unauthenticated" && record.subject.readOnly) markProbeRequest(request);
+      return toCurrentSessionResponse(record);
     } catch (error) {
       if (error instanceof AuthDependencyUnavailable || error instanceof AccountDependencyUnavailable) {
         throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });

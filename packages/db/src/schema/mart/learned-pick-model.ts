@@ -1,5 +1,5 @@
 /**
- * @module 책임: 개찰 달 하나에 쓸 학습 맞춤 모형 한 벌(`mart.learned_pick_model`)의 가중치와 학습 메타를 소유한다.
+ * @module 책임: 개찰 달을 기준으로 배운 학습 맞춤 모형 한 벌(`mart.learned_pick_model`)의 가중치와 학습 메타를 소유한다.
  *
  * 가중치가 bytea 한 덩어리라 이 표의 열들이 "그 바이트를 무엇으로 어떻게 배웠는가"의 전부다. 모형 build는 회수하지
  * 않으므로(ADR 0076 결정 2) 화면 장부가 가리킨 판은 이 표에서 언제든 다시 읽힌다 — 다시 학습해도 같은 바이트가
@@ -24,7 +24,7 @@ export const learnedPickModel = martSchema.table(
       .notNull()
       .primaryKey()
       .references(() => martBuild.buildId),
-    // 이 모형을 쓸 개찰 달의 1일이다. 달을 날짜 열로 두는 것은 `win_rate_distribution_monthly.month_kst`와 같다.
+    // 학습 기간과 기억 창을 정한 기준 개찰 달의 1일이다. 다음 모형이 나오기 전까지는 그다음 달에 개찰하는 공고도 이 모형으로 계산한다(ADR 0148 결정 2). 달을 날짜 열로 두는 것은 `win_rate_distribution_monthly.month_kst`와 같다.
     awardMonthKst: date("award_month_kst").notNull(),
     weights: bytea("weights").notNull(),
     /**

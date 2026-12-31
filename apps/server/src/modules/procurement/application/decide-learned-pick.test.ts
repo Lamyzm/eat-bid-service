@@ -152,7 +152,7 @@ describe("학습 맞춤 결정", () => {
     });
   });
 
-  test("값 줄이 없고 그 달 모형이 있으면 값 없음으로 그 업체 혼자의 이번 달 맞춤 한 장으로 물러선다", async () => {
+  test("값 줄이 없고 활성 모형이 있으면 값 없음으로 그 업체 혼자의 이번 달 맞춤 한 장으로 물러선다", async () => {
     const decision = on(await decide(harness({ values: values([[1n, { kind: "no-value", modelAvailable: true }]]) })));
     const cell = learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety });
     if (cell?.firm.state !== "fallback") throw new Error("물러선 칸이어야 한다");
@@ -168,7 +168,7 @@ describe("학습 맞춤 결정", () => {
     expect(cell?.firm).toMatchObject({ state: "fallback", reason: "no-value" });
   });
 
-  test("그 공고의 개찰 달 모형이 없으면 모형 없음으로 물러선다", async () => {
+  test("활성 모형이 없으면 모형 없음으로 물러선다", async () => {
     const decision = await decide(harness({ values: values([[1n, { kind: "no-value", modelAvailable: false }]]) }));
     expect(learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety })?.firm).toMatchObject({ state: "fallback", reason: "model-missing" });
   });

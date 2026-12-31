@@ -5,6 +5,7 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../../../platform/database/supplier-party-of-number";
 import { eligibilityAreaCodeCte } from "../../../../infrastructure/drizzle/eligibility-area-sql";
@@ -20,14 +21,15 @@ export type NumberProfileRow = NumberFactRow & Readonly<{
 
 /**
  * 물은 번호를 등록했거나 운영자가 정해 둔 계정들의 번호 전부를, (번호, 등록 줄)마다 한 줄로 읽는다. 묶음의 다른 사업장은 로그인한 계정이 등록하지 않은
- * 번호일 수 있어 계정의 사업장 목록으로는 찾지 못한다. 운영자가 다른 계정의 번호를 옮겨 넣은 묶음이 그렇다.
+ * 번호일 수 있어 계정의 사업장 목록으로는 찾지 못한다. 운영자가 다른 계정의 번호를 옮겨 넣은 묶음이 그렇다. 점검 계정의 등록은 묶음 조회와 같이 읽지 않는다.
  */
 export function numberProfilesQuery(query: { readonly businessNumbers: readonly string[]; readonly at: Temporal.Instant }): SQL {
   const asked = sql`${textArrayLiteral([...new Set(query.businessNumbers)])}::char(10)[]`;
   return sql`
     with ${eligibilityAreaCodeCte()},
     account as materialized (
-      select registration.workspace_id from app.registered_business registration where registration.business_number = any(${asked})
+      select registration.workspace_id from app.registered_business registration
+       where registration.business_number = any(${asked}) and ${notProbeWorkspace(sql`registration.workspace_id`)}
       union
       select link.workspace_id from app.business_number_link link where link.business_number = any(${asked}) and link.cancelled_at is null
     ), known as materialized (
@@ -59,7 +61,8 @@ export function numberProfilesQuery(query: { readonly businessNumbers: readonly 
               join eligibility_area_code code on code.code_value_id = chosen.eligibility_area_code_value_id
              where chosen.registered_business_id = registration.registered_business_id) as operator_area_ids
       from number
-      left join app.registered_business registration on registration.business_number = number.business_number
+      left join app.registered_business registration
+        on registration.business_number = number.business_number and ${notProbeWorkspace(sql`registration.workspace_id`)}
      order by number.business_number, registration.registered_at, registration.registered_business_id`;
 }
 

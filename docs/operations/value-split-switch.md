@@ -26,7 +26,7 @@ review_trigger: value-split-switch-or-assignment-table-change
 
 - [ ] 앞으로 넣을 공고에서 `값 보기`를 없앤 web이 운영에 배포됐다(ADR 0148 결정 8).
 - [ ] 지난 공고의 `eatbid 추천`과 낙찰을 K2와 번호표로 내는 server와, 그 응답을 읽는 web이 운영에 배포됐다(결정 9). 그 전에 켜면 앞으로 받을 값과 지난 공고의 추천이 서로 다른 규칙에서 나온다.
-- [ ] 다음 달에 개찰하는 공고를 계산하고 모형이 바뀌어도 목록을 유지하는 dataplane이 운영에 배포됐다(결정 2). 그 전에 켜면 다음 달에 개찰하는 공고는 달이 바뀔 때까지 `계산 전`이다.
+- [ ] 다음 달에 개찰하는 공고를 계산하고 모형이 바뀌어도 목록을 유지하는 변경(#1572, 결정 2)이 켜는 날 병합될 준비가 됐다. 이 변경만은 미리 병합하지 않는다. 2절의 첫 단계다.
 - [ ] 활성 값 build의 K2 줄에 모두 목록이 있다. 아래 수가 0이어야 한다. 목록이 없는 줄이 있으면 그 공고는 묶음 전체가 `계산 전`이다.
 
       ```sql
@@ -72,15 +72,28 @@ review_trigger: value-split-switch-or-assignment-table-change
 
 ## 2. 켜기
 
-1. `infra/envs/prod/patches/server-secret-env.patch.yaml`의 `server` 컨테이너 `env`에 한 줄을 더하는 pull request를 연다. 값은 정확히 `on`이다. `true`나 `1`은 꺼진 것으로 읽는다.
+1. #1572의 pull request를 병합하고 릴리스를 낸다. 스위치와 같은 날에 한다. 병합하면 스위치가 꺼져 있어도 다음 달에 개찰하는 공고의 고객 값이 K2로 바뀐다. 배포한 뒤 값 작업의 정규 회차가 한 번 끝나기를 기다렸다가
+   아래로 다음 달 공고에 값이 생겼는지 본다. 이 회차는 다음 달 공고를 한꺼번에 계산하므로 평소보다 오래 걸린다. 값이 생기기 전에 스위치를 켜면 그 공고들은 회차가 끝날 때까지 `계산 전`이다.
+   마감이 12시간 안으로 남은 다음 달 공고가 있으면 그동안 `value-pending-near-deadline` 경보가 한 번 열릴 수 있고, 회차가 끝나면 닫힌다.
+
+   ```sql
+   select to_char(revision.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as opening_month,
+          count(distinct value.auction_attempt_id) as notices_with_value
+   from mart.learned_pick_value value
+   join mart.build build on build.build_id = value.build_id and build.mart_name = 'learned_pick_value' and build.status = 'active'
+   join core.auction_revision revision on revision.auction_revision_id = value.auction_revision_id
+   group by 1 order by 1;
+   ```
+
+2. `infra/envs/prod/patches/server-secret-env.patch.yaml`의 `server` 컨테이너 `env`에 한 줄을 더하는 pull request를 연다. 값은 정확히 `on`이다. `true`나 `1`은 꺼진 것으로 읽는다.
 
    ```yaml
    - name: EATBID_VALUE_SPLIT
      value: "on"
    ```
 
-2. 병합한 뒤 릴리스를 낸다. 운영은 릴리스가 `deploy/prod`를 옮길 때만 바뀐다. `kubectl set env`로 켜지 않는다. Argo CD가 되돌리고, 누가 언제 켰는지도 남지 않는다.
-3. 공고 마감이 몰리는 오전은 피한다. 켜기 전에 업체 값을 본 공고는 마감될 때까지 본 값을 그대로 보이고 번호를 주지 않는다. 그래서 켠 날에는 번호를 받은 공고와 받지 않은 공고가 섞여 있다.
+3. 병합한 뒤 릴리스를 낸다. 운영은 릴리스가 `deploy/prod`를 옮길 때만 바뀐다. `kubectl set env`로 켜지 않는다. Argo CD가 되돌리고, 누가 언제 켰는지도 남지 않는다.
+4. 공고 마감이 몰리는 오전은 피한다. 켜기 전에 업체 값을 본 공고는 마감될 때까지 본 값을 그대로 보이고 번호를 주지 않는다. 그래서 켠 날에는 번호를 받은 공고와 받지 않은 공고가 섞여 있다.
    전국 규칙 값만 본 공고는 번호를 받으므로 그 공고의 값은 한 번 바뀔 수 있다.
 
 ## 3. 켠 뒤 확인하기
@@ -112,7 +125,7 @@ review_trigger: value-split-switch-or-assignment-table-change
 
 ## 4. 끄기
 
-2절에서 더한 줄을 지우는 pull request를 열어 병합하고 릴리스를 낸다. 급하면 켜기 전 릴리스로 롤백한다. 그 릴리스의 배포 설정에는 켜는 줄이 없어 함께 꺼진다.
+2절 2단계에서 더한 줄을 지우는 pull request를 열어 병합하고 릴리스를 낸다. 급하면 켜기 전 릴리스로 롤백한다. 그 릴리스의 배포 설정에는 켜는 줄이 없어 함께 꺼진다.
 
 - 끄면 모든 화면과 확장이 나누기 전 값으로 돌아간다. 고객 값의 순서도 업체마다 달마다 고른 모델로 돌아간다. 지난 공고의 `eatbid 추천`과 낙찰 수도 나누기 전 숫자가 된다. **이미 배정받은 값을 보고 넣은 사용자에게는 화면의 값이 넣은 값과 달라 보인다.** 끄기 전에 이 사실을 알릴지 정한다.
 - 배정 기록은 지우지 않는다. 다시 켜면 남아 있는 배정을 읽어 전에 받은 값이 그대로 나온다.

@@ -55,9 +55,9 @@ const seatCodes = sql`
 const itemOrder = sql`array_position(array[${sql.join(AUCTION_ITEM_ATOMS.map((atom) => sql`${atom}`), sql`, `)}]::text[], item.code::text)`;
 
 export class DrizzleAccountSeatStore implements AccountSeatStore {
-  async workspaceExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
+  async customerExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
     return rows(await database(transaction).execute(sql`
-      select 1 from app.workspace where workspace_id = ${workspaceId}::bigint
+      select 1 from app.workspace where workspace_id = ${workspaceId}::bigint and kind = 'customer'
     `)).length > 0;
   }
 

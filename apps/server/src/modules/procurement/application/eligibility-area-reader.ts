@@ -70,7 +70,7 @@ export interface EligibilityAreaYearCountsRecord {
 
 export interface EligibilityAreaReader {
   listAreas(): Promise<EligibilityAreaCatalog>;
-  /** mart가 미리 센 값이라 회차를 다시 세지 않는다. 활성 build가 없으면 null이다. */
+  /** mart가 미리 센 값이라 회차를 다시 세지 않는다. 활성 build가 없거나 그 build에 12달 줄이 하나도 없으면 null이다. */
   yearCounts(): Promise<EligibilityAreaYearCountsRecord | null>;
   previewCoverage(query: RegionCoverageQuery): Promise<RegionCoverageRecord>;
 }
