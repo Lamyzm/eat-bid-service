@@ -102,9 +102,11 @@ export async function cumulativeRanking(work: LongComputation, input: {
   const running = new Map<bigint, number>();
   const snapshots: { readonly month: KstMonth; readonly counts: ReadonlyMap<bigint, number> }[] = [];
   for (const month of input.months) {
+    if (work.due()) await work.turn();
     for (const winner of byMonth.get(month) ?? []) running.set(winner, (running.get(winner) ?? 0) + 1);
     snapshots.push({ month, counts: new Map(running) });
   }
+  if (work.due()) await work.turn();
   const order = labelOrder(running.keys(), input.labels);
   const shown = await work.map(snapshots.slice(-WINNER_RANKING_CUMULATIVE_MONTHS), ({ month, counts }) => {
     const ranked = rankedBy(counts, order);

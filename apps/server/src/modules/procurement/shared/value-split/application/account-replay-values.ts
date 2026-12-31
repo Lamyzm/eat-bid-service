@@ -103,9 +103,13 @@ export class AccountReplayValues {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
     }, work);
     const own = await ownValuesOf(work, record, parties);
-    const offered = await work.filter(facts, isOffered);
+    const offered = new Map<bigint, PartyReplayFacts>();
+    for (const fact of facts) {
+      if (work.due()) await work.turn();
+      if (isOffered(fact)) offered.set(fact.auctionAttemptId, fact);
+    }
     const targets: PastSplitTarget[] = [];
-    for (const { auctionAttemptId, baseAmount, openedAt } of new Map(offered.map((fact) => [fact.auctionAttemptId, fact])).values()) {
+    for (const { auctionAttemptId, baseAmount, openedAt } of offered.values()) {
       if (work.due()) await work.turn();
       const values = own.get(auctionAttemptId) ?? new Map<bigint, OwnRound>();
       const mayHaveTicket = firstTicketAt !== null && Temporal.Instant.compare(openedAt, firstTicketAt) > 0;

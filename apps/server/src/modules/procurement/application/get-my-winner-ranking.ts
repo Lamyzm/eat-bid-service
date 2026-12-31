@@ -149,6 +149,8 @@ export class GetMyWinnerRanking {
     const ranked = rankedWinners(counts, read.labels);
     const labeled = labelerOf(read.labels, read.account);
     const rankOf = new Map(ranked.map((rank) => [rank.supplierPartyId, rank]));
+    // 한글 이름을 견주는 정렬은 나눌 수 없다. 누적 순위가 같은 정렬을 한 번 더 하므로 둘을 잇지 않는다.
+    if (work.due()) await work.turn();
     const cumulative = input.includeCumulative
       ? await cumulativeRanking(work, { months: kstMonthsBetween(span.fromMonth, span.throughMonth), auctions, labels: read.labels, alsoParties: selectedParties })
       : null;

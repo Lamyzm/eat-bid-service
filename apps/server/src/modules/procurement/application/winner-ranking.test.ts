@@ -61,6 +61,19 @@ describe("낙찰 업체 순위 규칙", () => {
     expect(cumulative.series).toEqual([{ supplierPartyId: 1n, counts: [...Array(23).fill(1), 2], ranks: Array(24).fill(1) }]);
   });
 
+  test("오래 걸리는 달마다 다른 요청에 차례를 주고, 이름 순서를 매기는 정렬도 달마다 세는 일과 잇지 않는다", async () => {
+    let turns = 0;
+    /** 줄마다 조각이 끝난 것으로 본다. */
+    const slow = new class extends LongComputation {
+      override due() { return true; }
+      override async turn() { turns += 1; }
+    }();
+    const months = ["2026-08", "2026-09", "2026-10"].map(kstMonth);
+    await cumulativeRanking(slow, { months, auctions: months.map((month) => won(month, 1n)), labels, alsoParties: [] });
+    // 달마다 세기, 정렬 앞, 달마다 순위 내기다.
+    expect(turns).toBe(months.length + 1 + months.length);
+  });
+
   test("상위 10 밖에 있는 내 사업장도 달마다 그 달까지 낙찰한 업체 전체 가운데의 순위를 싣는다", async () => {
     // 업체 101~112가 9월에 2건씩, 내 업체 5가 10월에 1건이다. 10월 순위는 12곳 뒤 13위다.
     const auctions = [

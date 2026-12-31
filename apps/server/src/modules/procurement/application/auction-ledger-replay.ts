@@ -156,8 +156,14 @@ export async function readReplayRecord(
   work: LongComputation,
 ): Promise<ReplayValuesRecord> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
-  const offered = await work.filter(facts, (fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
-  const supplierPartyIds = [...new Set([...withMonths.supplierPartyIds, ...offered.map((fact) => fact.supplierPartyId)])];
-  const auctionAttemptIds = [...new Set([...withMonths.auctionAttemptIds, ...offered.map((fact) => fact.auctionAttemptId)])];
-  return supplierPartyIds.length === 0 ? { build: null, byParty: new Map() } : reader.read({ supplierPartyIds, auctionAttemptIds }, work);
+  const supplierPartyIds = new Set(withMonths.supplierPartyIds);
+  const auctionAttemptIds = new Set(withMonths.auctionAttemptIds);
+  for (const fact of facts) {
+    if (work.due()) await work.turn();
+    if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
+    supplierPartyIds.add(fact.supplierPartyId);
+    auctionAttemptIds.add(fact.auctionAttemptId);
+  }
+  if (supplierPartyIds.size === 0) return { build: null, byParty: new Map() };
+  return reader.read({ supplierPartyIds: [...supplierPartyIds], auctionAttemptIds: [...auctionAttemptIds] }, work);
 }
