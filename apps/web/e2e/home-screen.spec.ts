@@ -260,6 +260,32 @@ test.describe('화면 숫자', () => {
     }
   });
 
+  test('eatbid 값이었다면 낙찰 칸이 가만히 있는 마우스 아래에서 펼쳐져도 달이 짚이지 않고, 마우스를 움직이거나 키보드로 누르면 그달이 된다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=missed' });
+    const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+    const period = side.locator('[data-slot="tile-side-note"]');
+    const bar = side.getByRole('button', { name: /^10월 / });
+    const { x, y, width, height } = (await bar.boundingBox())!;
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-expanded]')).toHaveCount(0);
+    await settled(page);
+    // 마우스를 10월 막대가 설 자리에 두고 키보드로 편다. 펼치며 막대가 그 아래로 들어와도 사람은 아무것도 짚지 않았다(#1577).
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await toggle(page, 'missed').press('Enter');
+    await expect(bar).toBeVisible();
+    await settled(page);
+    await expect(period).toContainText('최근 1년');
+    await page.mouse.move(x + width / 2 + 2, y + height / 2);
+    await expect(period).toContainText('2026년 10월');
+    await page.mouse.move(0, 0);
+    await expect(period).toContainText('최근 1년');
+    await bar.press('Enter');
+    await expect(bar).toHaveAttribute('aria-pressed', 'true');
+    await expect(period).toContainText('2026년 10월');
+  });
+
   test('한 곳만 고르면 네 칸이 모두 그 사업장의 숫자로 바뀐다', async ({ page }) => {
     const auctions = enteredBy(sourceOf(10), ['304']);
     await openHome(page, { search: '?biz=304' });
@@ -306,6 +332,25 @@ test('홈을 처음 읽는 동안 다섯 칸에 모두 뼈대가 보인다', asy
         .first(),
       id
     ).toBeVisible();
+});
+
+test.describe('손가락', () => {
+  test.use({ hasTouch: true });
+
+  test('eatbid 값이었다면 낙찰 칸의 달 막대를 손가락으로 누르면 그달이 골라지고 다시 누르면 풀린다', async ({
+    page
+  }) => {
+    await openHome(page, { search: '?open=missed' });
+    const side = frame(page, 'missed').locator('[data-slot="tile-side"]');
+    const period = side.locator('[data-slot="tile-side-note"]');
+    const bar = side.getByRole('button', { name: /^10월 / });
+    await bar.tap();
+    await expect(bar).toHaveAttribute('aria-pressed', 'true');
+    await expect(period).toContainText('2026년 10월');
+    await bar.tap();
+    await expect(bar).toHaveAttribute('aria-pressed', 'false');
+    await expect(period).toContainText('최근 1년');
+  });
 });
 
 test.describe('여닫기', () => {

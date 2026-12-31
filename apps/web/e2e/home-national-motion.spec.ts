@@ -45,7 +45,11 @@ test.beforeEach(async ({ page }) => {
 /** 켜 둔 현황판이다. 처음 구르는 숫자까지 다 멈춘 뒤에 돌려준다. */
 async function openBoard(page: Page, search = ''): Promise<void> {
   await openHome(page, { account: ownAccount(), search });
-  if (search !== '') await expect(rows(page).first()).toBeVisible();
+  if (search !== '') {
+    await expect(rows(page).first()).toBeVisible();
+    // 목록은 몇 줄씩 나눠 붙는다. 다 붙기 전에 묶음을 세면 새 소식이 없어도 수가 늘어난다(#1577).
+    await expect(sheet(page).locator('[data-live-region]')).toHaveAttribute('aria-busy', 'false');
+  }
   await page.mouse.move(2, 2);
   await still(page);
 }

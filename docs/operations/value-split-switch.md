@@ -36,6 +36,15 @@ review_trigger: value-split-switch-or-assignment-table-change
       where value.ticket_multiples is null;
       ```
 
+- [ ] 활성 재생 성적의 K2 줄에도 모두 목록이 있다. 아래 수가 0이어야 한다. 목록을 만드는 재생 작업을 배포하면 5분 예약이 업체를 하나씩 다시 계산해 채운다.
+
+      ```sql
+      select count(*) as without_list, count(distinct round.supplier_party_id) as suppliers
+      from mart.value_model_score_round round
+      join mart.build build on build.build_id = round.build_id and build.mart_name = 'value_model_score' and build.status = 'active'
+      where round.model_id = 'k2' and round.ticket_multiples is null;
+      ```
+
 - [ ] 값을 고정하는 때를 옮길지 정했다(#1540). 켠 뒤에 옮기면 그 전에 정한 공고와 뒤에 정한 공고의 규칙이 다르다.
 - [ ] 여러 계정에 등록된 번호의 묶음을 운영자 화면에서 봤다. 켠 뒤에 옮기면 그 뒤에 처음 정하는 공고부터 바뀐다.
 - [ ] 사업장이 많은 계정으로 넣을 공고 한 쪽을 처음 읽을 때와 다시 읽을 때의 시간을 운영 자료로 쟀다. 처음 읽을 때는 번호를 정할 재료를 읽고 묶음 전원의 번호를 저장하므로 더 걸린다.

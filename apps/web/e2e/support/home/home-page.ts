@@ -2,6 +2,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { hydrated } from '../hydrated';
+import { watchShifts } from '../layout-shifts';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './account';
 
@@ -108,22 +109,7 @@ export async function signInHome(page: Page, account: string): Promise<void> {
   ]);
 }
 
-/** 이 뒤로 생긴 흔들림을 모은다. 사용자가 누른 직후의 것(`hadRecentInput`)은 CLS 정의대로 뺀다. */
-export async function watchShifts(page: Page): Promise<() => Promise<number>> {
-  await page.evaluate(() => {
-    const seen = { value: 0 };
-    Object.assign(window, { homeShift: seen });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & {
-        value: number;
-        hadRecentInput: boolean;
-      })[])
-        if (!entry.hadRecentInput) seen.value += entry.value;
-    }).observe({ type: 'layout-shift' });
-  });
-  return () =>
-    page.evaluate(() => (window as unknown as { homeShift: { value: number } }).homeShift.value);
-}
+export { watchShifts };
 
 export const documentHeight = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollHeight);

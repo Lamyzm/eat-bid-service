@@ -1,7 +1,8 @@
 """모듈 책임: 업체 재생 성적의 대기 줄 판정(이번 회차에 계산할 업체, 옮길 줄, 뺄 줄, 실패 뒤 다시 할지)을 순수 규칙으로 소유한다.
 
 서버의 상태 판정(`administer-value-check.ts`)과 같은 규칙이다: 활성 성적의 끝 달이 지난 달이고 K2 모형이 없던 달에 모형이 새로 생기지
-않았으면 끝이고, 그 밖(한 번도 안 집음, 달이 넘어감, 보관 모형이 뒤에 들어옴, 계산하다 죽은 build)은 대기다.
+않았으면 끝이고, 그 밖(한 번도 안 집음, 달이 넘어감, 보관 모형이 뒤에 들어옴, 계산하다 죽은 build)은 대기다. 재생 규칙 판이 다르거나 값 목록이
+빠진 성적을 다시 계산하는 것은 여기서만 정한다. 다시 계산하는 동안에도 앞 성적이 그대로 보이므로 화면의 상태로는 끝이다.
 계산하다 죽은 build를 대기로 보는 까닭은 이 예약이 mart mutex를 잡고 돌기 때문이다 — 회차가 시작할 때 `building`인 성적 build는 앞
 회차가 끝내지 못하고 죽은 것뿐이다.
 
@@ -64,6 +65,9 @@ class CheckState:
     last_runs: dict[int, LastRun]
     # 업체마다 활성 성적에서 K2 모형이 없던 달 가운데 지금은 모형이 있는 달이다. 비어 있지 않으면 그 업체를 다시 매긴다.
     newly_modeled: dict[int, frozenset[date]] = field(default_factory=dict)
+    # 활성 성적에 값 목록이 없는 K2 공고 줄이 있는 업체다. 판만 보고는 모두 찾지 못한다. 앞 버전으로 롤백한 동안 다른 업체를 계산한 회차가 이 업체의
+    # 줄을 목록 없이 옮기면, 계산한 build의 판은 지금 판인데 목록만 빠진다.
+    without_tickets: frozenset[int] = frozenset()
     # 활성 build 뒤에 실패한 성적 build 가운데 가장 늦은 것이다. 새 build의 키에 실어 실패한 build와 같은 키가 다시 나오지 않게 한다.
     last_failed_build_id: int | None = None
     # 활성 build 뒤에 실패한, 새로 계산할 업체 없이 빼기만 하던 build들의 실패 분류다. 성적이 새로 활성화되면 비워진다.
@@ -99,7 +103,8 @@ def _covers(
 
 def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
     """이 업체를 이번 회차에 계산해야 하나. 성적이 없거나 끝 달이 지난 달보다 앞서면(달이 넘어감), 또는 지금과 다른 재생 규칙 판으로
-    계산했으면(#1061) 계산한다 — 판이 다른 성적을 같은 판인 양 남기지 않는다(AGENTS 7).
+    계산했으면(#1061) 계산한다 — 판이 다른 성적을 같은 판인 양 남기지 않는다(AGENTS 7). 판이 같아도 K2 줄에 값 목록이 빠져 있으면
+    다시 계산한다(#1571).
 
     운영자가 더 긴 기간을 고르면(첫 달이 활성 성적의 첫 달보다 앞서면) 그 기간으로 다시 계산한다(#1041). 짧은 기간을 고른 것은 다시
     계산하지 않는다 — 긴 성적이 짧은 기간을 이미 담고 있다.
@@ -122,6 +127,7 @@ def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
         and _covers(current.from_month, current.to_month, last_month, first_month)
         and current.rule_version == REPLAY_RULE_VERSION
         and not state.newly_modeled.get(target.supplier_party_id)
+        and target.supplier_party_id not in state.without_tickets
     ):
         return False
     last = state.last_runs.get(target.supplier_party_id)
