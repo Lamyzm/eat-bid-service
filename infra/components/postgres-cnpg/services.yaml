@@ -1,0 +1,10 @@
+# 옛 postgres Deployment를 가리키는 이름이다. CNPG import가 이 이름으로 원본을 읽고, 되돌리기 때 옛 DB가 살아
+# 있는지를 이 이름으로 확인한다. `postgres`라는 이름은 아래 patch가 CNPG primary로 넘긴다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-legacy
+  namespace: eatbid
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]

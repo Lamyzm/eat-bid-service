@@ -16,7 +16,8 @@ R2 `eatbid-lake` 버킷의 `backup/postgres/`에 둔다. 손실 허용치(RPO)�
 `mart`·`ingest`의 현재 상태 사본이다. 원본에서 다시 만들 수 없는 것은 `app`(사용자 상태)뿐이므로 백업의
 진짜 목적은 `app` 보존이고, 나머지는 복구 시간을 줄이는 용도다.
 
-WAL 기반 지속 백업(wal-g)은 postgres 이미지 교체가 필요해 다중 노드·CloudNativePG 전환과 함께 다룬다.
+WAL 기반 지속 백업은 CloudNativePG 전환과 함께 들어온다(ADR 0085). 전환 절차와 리허설 실측은
+[`postgres-cnpg-cutover.md`](postgres-cnpg-cutover.md)가 소유하며, 전환 전까지 이 문서의 pg_dump 백업이 유일한 백업이다.
 
 ## 2. R2 배치와 보존
 

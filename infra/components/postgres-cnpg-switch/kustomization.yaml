@@ -1,0 +1,23 @@
+# 전환 2단계: 접속 이름 `postgres`를 CNPG primary로 넘기고 옛 Deployment를 0으로 둔다(ADR 0085 결정 8).
+# `postgres-cnpg`(1단계)의 import가 끝나고 행 수·역할·권한 대조가 통과한 뒤에만 적용한다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  # 접속 이름 `postgres:5432`는 그대로 두고 그 뒤의 파드만 CNPG primary로 바꾼다(결정 8). server·web·dataplane·
+  # Grafana·provisioning·백업이 모두 이 이름을 쓰므로 앱 설정과 Infisical의 DATABASE_URL은 바뀌지 않는다.
+  # selector를 통째로 바꾼다. strategic merge는 map을 합쳐 `app: postgres`가 남는다.
+  - target: { kind: Service, name: postgres }
+    patch: |-
+      - op: replace
+        path: /spec/selector
+        value:
+          cnpg.io/cluster: eatbid-pg
+          cnpg.io/instanceRole: primary
+  # 옛 Deployment는 지우지 않고 0으로 둔다. pgdata PVC가 남아 있어야 1로 되돌리는 되돌리기가 된다.
+  # PV의 reclaimPolicy는 Retain이어야 한다(runbook §4 사전 준비).
+  - target: { kind: Deployment, name: postgres }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0

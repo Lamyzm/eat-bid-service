@@ -1,0 +1,23 @@
+# WAL 연속 보관과 base backup을 R2로 보내는 CNPG-I plugin이다(ADR 0085 결정 2). operator와 같은
+# namespace(cnpg-system)에 있어야 operator가 Service로 찾는다. cert-manager가 둘 사이 인증서를 발급한다.
+#
+# plugin이 각 PostgreSQL 파드에 sidecar를 넣는다. sidecar 이미지 태그는 chart appVersion을 따르므로 chart를
+# 올리면 PostgreSQL 파드가 재시작된다(단일 인스턴스라 수십 초 중단). 올리는 시각은 밤으로 둔다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plugin-barman-cloud
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: plugin-barman-cloud
+    targetRevision: 0.9.0
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

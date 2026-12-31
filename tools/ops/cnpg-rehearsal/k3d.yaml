@@ -1,0 +1,15 @@
+# CNPG 전환 리허설용 일회용 클러스터다. 운영과 같은 k3s 버전(infra/k3d.yaml)을 쓰고, 운영 데이터는 담지 않는다.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: cnpg-rehearsal
+servers: 1
+agents: 0
+image: docker.io/rancher/k3s:v1.35.5-k3s1
+options:
+  k3d:
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
