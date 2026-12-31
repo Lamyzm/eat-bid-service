@@ -4,10 +4,12 @@
  * 운영 실측(2026-12-20): 넣을 공고의 `전체 N곳`(Popover)을 열 때마다 메인 스레드가 345ms 멈췄다 — 같은 단추 183개를 가진 목록 전체가
  * 다시 그려졌다. 100ms는 누른 뒤 반응이 "바로"로 느껴지는 한계(RAIL 응답 기준)이고, 그보다 긴 long task가 하나라도 생기면 실패다.
  * fixture는 사업장 10곳 계정과 긴 목록이라(playwright.guards.config.ts) 운영과 같은 무게로 잰다.
+ * 한도를 넘은 시험만 새 화면에서 한 번 더 재고, 같은 회차가 두 번 다 넘어야 위반이다 — 실행기에서 한 번 튄 값으로 실패하지 않는다(#1577).
  */
 import { expect, test, type Page } from '@playwright/test';
 
 import { TILE_CORNER } from './support/home/home-page';
+import { exceedsTwice, measureOpens } from './support/long-tasks';
 import {
   pressResultTile,
   RESULT_TILES,
@@ -31,32 +33,6 @@ test.beforeEach(async ({ context }) => {
 const LONG_TASK_LIMIT_MILLISECONDS = 100;
 /** 같은 단추를 몇 번 열어 보는지다. 첫 열기만 무겁고 나머지가 가벼운 부품도, 매번 무거운 부품도 잡는다. */
 const OPEN_TIMES = 3;
-
-async function armLongTasks(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const target = window as unknown as { eatbidGuardLong: { start: number; duration: number }[] };
-    target.eatbidGuardLong = [];
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        target.eatbidGuardLong.push({ start: entry.startTime, duration: entry.duration });
-    }).observe({ type: 'longtask', buffered: false });
-  });
-}
-
-async function longestSince(page: Page, since: number): Promise<number> {
-  return page.evaluate(
-    (from) =>
-      Math.max(
-        0,
-        ...(
-          window as unknown as { eatbidGuardLong: { start: number; duration: number }[] }
-        ).eatbidGuardLong
-          .filter((task) => task.start >= from)
-          .map((task) => task.duration)
-      ),
-    since
-  );
-}
 
 type Interaction = {
   readonly key: string;
@@ -113,27 +89,34 @@ const INTERACTIONS: readonly Interaction[] = [
   )
 ];
 
+/** 화면을 처음부터 열고 `OPEN_TIMES`번 여닫으며 잰다. */
+async function measureScreen(page: Page, interaction: Interaction): Promise<readonly number[]> {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await openGuardScreen(page, interaction.path);
+  return measureOpens(page, interaction.open, OPEN_TIMES);
+}
+
 for (const interaction of INTERACTIONS) {
-  test(`${interaction.key}: 한 번 누를 때 100ms 넘게 멈추지 않는다`, async ({ page }) => {
+  test(`${interaction.key}: 한 번 누를 때 100ms 넘게 멈추지 않는다`, async ({ page, browser }) => {
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 1366, height: 900 });
-    await openGuardScreen(page, interaction.path);
-    await armLongTasks(page);
-    const durations: number[] = [];
-    for (let attempt = 0; attempt < OPEN_TIMES; attempt += 1) {
-      const since = await page.evaluate(() => performance.now());
-      await interaction.open(page, attempt);
-      // 연 뒤 그림이 다 그려질 때까지 두 프레임을 기다려 그 사이 작업까지 센다.
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      );
-      await page.waitForTimeout(200);
-      durations.push(Math.round(await longestSince(page, since)));
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(200);
+    const first = await measureScreen(page, interaction);
+    const passes = [first];
+    if (first.some((duration) => duration > LONG_TASK_LIMIT_MILLISECONDS)) {
+      // 새 컨텍스트는 첫 번째처럼 캐시가 비어 있다. 새로 고치기만 하면 캐시가 남아 첫 열기의 무게가 덜 나올 수 있다.
+      const context = await browser.newContext();
+      await forwardApi(context, String(test.info().config.metadata.fixtureOrigin));
+      passes.push(await measureScreen(await context.newPage(), interaction));
+      await context.close();
     }
-    const worst = Math.max(...durations);
-    const found = worst > LONG_TASK_LIMIT_MILLISECONDS ? [interaction.key] : [];
+    const [, second] = passes;
+    const found =
+      second !== undefined && exceedsTwice(first, second, LONG_TASK_LIMIT_MILLISECONDS)
+        ? [interaction.key]
+        : [];
+    const measured = `열 때마다 가장 긴 작업: ${passes.map((pass) => `${pass.join(', ')}ms`).join(' / 새로 열어 다시 ')} (한도 ${LONG_TASK_LIMIT_MILLISECONDS}ms)`;
+    // 다시 재서 넘어간 값도 작업 로그에 남긴다. 자주 보이는 칸은 한도 언저리라는 뜻이다.
+    if (second !== undefined && found.length === 0)
+      console.warn(`[long-task] ${interaction.key} ${measured}`);
     const comparison = compareWithBaseline(
       found,
       baseline['interaction-long-task'] ?? [],
@@ -141,9 +124,6 @@ for (const interaction of INTERACTIONS) {
     );
     recordFound('interaction-long-task', found);
     const failure = describeComparison('interaction-long-task', comparison);
-    expect(
-      failure === '',
-      `${failure}\n열 때마다 가장 긴 작업: ${durations.join(', ')}ms (한도 ${LONG_TASK_LIMIT_MILLISECONDS}ms)`
-    ).toBe(true);
+    expect(failure === '', `${failure}\n${measured}`).toBe(true);
   });
 }

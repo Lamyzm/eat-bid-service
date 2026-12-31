@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BUILD_HEADER,
   MAX_LISTED_URLS,
   SMOKE_CHECKS,
   composeFailureNote,
@@ -13,10 +12,18 @@ import {
   judgeTimeout,
   runPostDeployCheck,
 } from "./post-deploy-check.mjs";
+import { BUILD_HEADER } from "./rollout-gaps.mjs";
 
 const RELEASE = "a".repeat(40);
 const OLD = "b".repeat(40);
 const NEWER = "c".repeat(40);
+const ROLLOUT_PATH = "/api/v1/extension/compatibility";
+
+/** 기다림이 곧 시각이 되는 시계다. 몇 분짜리 배포를 실제로 기다리지 않고 1초 간격까지 그대로 본다. */
+function fakeClock() {
+  let at = 0;
+  return { now: () => at, sleep: async (ms) => { at += ms; } };
+}
 
 function response({ status = 200, build, location, body = "" } = {}) {
   const headers = new Headers();
@@ -38,7 +45,7 @@ const LOGIN = `<head><meta property="og:image" content="${ORIGIN}/opengraph-imag
 function healthy(build = RELEASE) {
   return async (url) => {
     const path = new URL(url).pathname;
-    if (path === "/api/auth/get-session") return response({ build });
+    if (path === "/api/auth/get-session" || path === ROLLOUT_PATH) return response({ build });
     if (path === "/login") return response({ body: LOGIN });
     if (path === "/") return response({ body: "<main>랜딩</main>" });
     if (path === "/sitemap.xml") return response({ body: SITEMAP });
@@ -89,24 +96,68 @@ test("마감까지 반영을 못 보면 자동 릴리스는 실패, 사람이 �
 test("옛 서버가 답하는 동안 기다렸다가 새 커밋이 보이면 화면을 잰다", async () => {
   let polls = 0;
   const fetchImpl = async (url, init) => {
-    if (new URL(url).pathname === "/api/auth/get-session" && polls < 2) {
+    if (new URL(url).pathname === ROLLOUT_PATH && polls < 2) {
       polls += 1;
       return response({ build: OLD });
     }
     return healthy()(url, init);
   };
   const result = await runPostDeployCheck({
-    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, pollMs: 1,
+    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, settleMs: 0,
     fetchImpl, compare: () => "behind", sleep: async () => {},
   });
   assert.equal(polls, 2);
   assert.equal(result.outcome, "ok");
 });
 
+test("새 버전이 보인 뒤에도 정한 시간만큼 더 재고, 그 사이의 끊김을 기록하되 결과는 실패로 만들지 않는다", async () => {
+  const clock = fakeClock();
+  const fetchImpl = async (url, init) => {
+    const { pathname } = new URL(url);
+    if (pathname === ROLLOUT_PATH) return response({ build: clock.now() < 5_000 ? OLD : RELEASE });
+    // 화면 서버는 API 서버보다 늦게 바뀐다. 새 커밋을 보자마자 멈추면 이 끊김을 놓친다.
+    if (pathname === "/work" && clock.now() >= 8_000 && clock.now() < 12_000) return response({ status: 502 });
+    return healthy()(url, init);
+  };
+  const result = await runPostDeployCheck({
+    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, settleMs: 20_000,
+    fetchImpl, compare: () => "behind", ...clock,
+  });
+  assert.equal(result.outcome, "ok");
+  assert.deepEqual(result.gaps, [
+    "화면 서버: 26번 불러 1번 끊김, 가장 긴 끊김 약 4초(502 4번)",
+    "API 서버: 26번 불러 끊김 없음",
+  ]);
+});
+
+test("1초마다 불러도 같은 커밋의 앞뒤 관계는 한 번만 묻고, 답을 못 받았으면 15초 뒤에 다시 묻는다", async () => {
+  const run = async (answers) => {
+    const clock = fakeClock();
+    const asked = [];
+    await runPostDeployCheck({
+      origin: ORIGIN, releaseSha: RELEASE, event: "push", deadlineMs: 40_000, settleMs: 0, fetchImpl: healthy(OLD),
+      compare: () => { asked.push(clock.now()); return answers[asked.length - 1]; }, ...clock,
+    });
+    return asked;
+  };
+  assert.deepEqual(await run(["behind"]), [0]);
+  assert.deepEqual(await run([undefined, "behind"]), [0, 15_000]);
+});
+
+test("마감에서 멈춰도 그때까지 잰 끊김을 남긴다", async () => {
+  const clock = fakeClock();
+  const result = await runPostDeployCheck({
+    origin: ORIGIN, releaseSha: RELEASE, event: "push", deadlineMs: 3_000, settleMs: 0,
+    fetchImpl: async () => response({ status: 503 }), compare: () => undefined, ...clock,
+  });
+  assert.equal(result.outcome, "warn");
+  assert.match(result.gaps[1], /^API 서버: .*1번 끊김, 가장 긴 끊김 약 \d+초\(503 \d+번\), 재기를 마칠 때까지 이어짐$/u);
+});
+
 test("반영 뒤 화면이 깨졌으면 실패와 그 이유를 낸다", async () => {
   const fetchImpl = async (url, init) => (new URL(url).pathname === "/login" ? response({ status: 500 }) : healthy()(url, init));
   const result = await runPostDeployCheck({
-    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, settleMs: 0,
     fetchImpl, compare: () => undefined, sleep: async () => {},
   });
   assert.equal(result.outcome, "fail");
@@ -179,7 +230,7 @@ test("사이트맵이 리다이렉트로 답하면 그 코드와 행선지를 �
   const fetchImpl = async (url, init) =>
     new URL(url).pathname === "/sitemap.xml" ? response({ status: 308, location: "/sitemap" }) : healthy()(url, init);
   const result = await runPostDeployCheck({
-    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, settleMs: 0,
     fetchImpl, compare: () => undefined, sleep: async () => {},
   });
   assert.equal(result.outcome, "fail");
@@ -192,7 +243,7 @@ test("반영 뒤 사이트맵이 다른 호스트를 가리키면 배포 후 확
   const fetchImpl = async (url, init) =>
     new URL(url).pathname === "/sitemap.xml" ? response({ body: SITEMAP.replaceAll(ORIGIN, "https://staging.test") }) : healthy()(url, init);
   const result = await runPostDeployCheck({
-    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000, settleMs: 0,
     fetchImpl, compare: () => undefined, sleep: async () => {},
   });
   assert.equal(result.outcome, "fail");
