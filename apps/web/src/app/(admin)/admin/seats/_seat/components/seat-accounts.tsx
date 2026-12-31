@@ -4,7 +4,7 @@ import { seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
-import { accountHint, addedText } from '../utils/present-seat';
+import { accountHint, addedText, customerNo } from '../utils/present-seat';
 
 export function SeatAccounts({
   accounts,
@@ -33,16 +33,21 @@ export function SeatAccounts({
     >
       {accounts.map((account) => {
         const name = seatCustomerName(account.name);
-        const hint = accountHint(account.name, account.workspaceId);
+        const hint = accountHint(account.name);
         return (
           <li key={account.accountSeatId} className='flex min-h-14 items-center gap-3 py-2'>
-            <span className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2'>
-              <span className='text-body font-bold wrap-anywhere'>{name}</span>
-              {hint === null ? null : (
-                <span className='text-label text-ink-3 tabular-nums'>{hint}</span>
-              )}
-              <span className='text-label text-ink-2'>
-                {account.active ? '이용 중' : '이용권 없음'}
+            <span className='min-w-0 flex-1'>
+              <span className='flex flex-wrap items-baseline gap-x-2'>
+                <span className='text-body font-bold wrap-anywhere'>{name}</span>
+                {hint === null ? null : (
+                  <span className='text-label text-ink-3 tabular-nums'>{hint}</span>
+                )}
+                <span className='text-label text-ink-2'>
+                  {account.active ? '이용 중' : '이용권 없음'}
+                </span>
+              </span>
+              <span className='block text-table leading-4 text-ink-3 tabular-nums'>
+                {customerNo(account.workspaceId)}
               </span>
             </span>
             <span className='shrink-0 text-label text-ink-3 tabular-nums'>
@@ -51,7 +56,7 @@ export function SeatAccounts({
             <Button
               variant='ghost'
               size='sm'
-              aria-label={`${name} 빼기`}
+              aria-label={`${name}, ${customerNo(account.workspaceId)} 빼기`}
               aria-haspopup='dialog'
               onClick={() => onRemove(account)}
               className='-me-2 px-2 text-ink-2 underline underline-offset-4'

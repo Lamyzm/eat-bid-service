@@ -3,20 +3,19 @@ import { customerStateCopy } from '@eatbid/state-words';
 
 import { Button } from '@/shared/ui/button';
 
-import type { SeatView } from '../utils/present-seats';
-
 const NO_MATCH = customerStateCopy('block.empty.area-search').title;
 
 export function SeatsEmpty({
-  view,
+  searching,
   sidoName,
+  showEmpty,
   onShowEmpty
 }: {
-  readonly view: SeatView;
+  readonly searching: boolean;
   readonly sidoName: string | null;
+  readonly showEmpty: boolean;
   readonly onShowEmpty: () => void;
 }) {
-  const searching = view.q.trim() !== '';
   return (
     <div className='grid h-70 content-center justify-items-center gap-3 rounded-panel bg-panel text-center'>
       <p className='text-body font-bold text-ink-1'>
@@ -24,7 +23,7 @@ export function SeatsEmpty({
           ? NO_MATCH
           : `${sidoName === null ? '아직' : `${sidoName}에는`} 고객이 있는 지역이 없어요`}
       </p>
-      {searching || view.showEmpty ? null : (
+      {searching || showEmpty ? null : (
         <Button variant='outline' size='sm' onClick={onShowEmpty}>
           빈 지역도 보기
         </Button>

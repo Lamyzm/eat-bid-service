@@ -1,8 +1,9 @@
-/** @module 책임: 자리 창 아래쪽에서 이름이나 업체명으로 고객을 찾고 `넣기`로 고르게 한다. 이미 들어 있는 고객은 `이미 넣음`이라고 적는다(#1600). */
+/** @module 책임: 자리 창 아래쪽에서 이름, 상호, 사업자번호로 고객을 찾고 `넣기`로 고르게 한다. 이미 들어 있는 고객은 `이미 넣음`이라고 적는다(#1600). */
 'use client';
 
 import { useState, type RefObject } from 'react';
 
+import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
 import { seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
 import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
@@ -11,12 +12,8 @@ import { Input } from '@/shared/ui/input';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import {
-  customerQueryMaxLength,
-  useCustomerSearch,
-  type CustomerSearchState
-} from '../hooks/use-customer-search';
-import { customerHint } from '../utils/present-seat';
+import { useCustomerSearch, type CustomerSearchState } from '../hooks/use-customer-search';
+import { customerHint, customerNo } from '../utils/present-seat';
 
 interface CustomerFinderProps {
   /** 찾는 칸이다. 찾기를 열거나 고객을 넣은 뒤 창이 초점을 이리로 보낸다. */
@@ -29,7 +26,7 @@ interface CustomerFinderProps {
 
 export function CustomerFinder({ inputRef, seated, sendingId, onAdd }: CustomerFinderProps) {
   const [q, setQ] = useState('');
-  const search = useCustomerSearch(q, true);
+  const search = useCustomerSearch(q);
   return (
     <section
       aria-label='고객 찾기'
@@ -46,8 +43,8 @@ export function CustomerFinder({ inputRef, seated, sendingId, onAdd }: CustomerF
           value={q}
           maxLength={customerQueryMaxLength}
           onChange={(event) => setQ(event.target.value)}
-          placeholder='이름이나 업체명으로 찾기'
-          aria-label='이름이나 업체명으로 찾기'
+          placeholder='이름, 상호, 사업자번호로 찾기'
+          aria-label='이름, 상호, 사업자번호로 찾기'
           autoComplete='off'
           spellCheck={false}
           className='h-11 ps-11 text-control'
@@ -89,10 +86,15 @@ function FoundCustomers({
               const name = seatCustomerName(customer.name);
               return (
                 <li key={customer.workspaceId} className='flex min-h-14 items-center gap-3 py-2'>
-                  <span className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2'>
-                    <span className='text-body font-bold wrap-anywhere'>{name}</span>
-                    <span className='text-label text-ink-3 tabular-nums'>
-                      {customerHint(customer, search.q)}
+                  <span className='min-w-0 flex-1'>
+                    <span className='flex flex-wrap items-baseline gap-x-2'>
+                      <span className='text-body font-bold wrap-anywhere'>{name}</span>
+                      <span className='text-label text-ink-3 tabular-nums'>
+                        {customerHint(customer, search.q)}
+                      </span>
+                    </span>
+                    <span className='block text-table leading-4 text-ink-3 tabular-nums'>
+                      {customerNo(customer.workspaceId)}
                     </span>
                   </span>
                   {seated.has(customer.workspaceId) ? (
@@ -101,7 +103,7 @@ function FoundCustomers({
                     <LoadingButton
                       size='sm'
                       variant='outline'
-                      aria-label={`${name} 넣기`}
+                      aria-label={`${name}, ${customerNo(customer.workspaceId)} 넣기`}
                       loading={sendingId === customer.workspaceId}
                       disabled={sendingId !== null}
                       onClick={() => onAdd(customer.workspaceId)}
@@ -115,8 +117,8 @@ function FoundCustomers({
           </ul>
           {search.total > search.customers.length ? (
             <p className='py-2 text-label text-ink-3 tabular-nums'>
-              고객 {formatCount(search.total, '명')} 가운데 {search.customers.length}명이에요.
-              이름을 더 적어 찾으세요.
+              고객 {formatCount(search.total, '명')} 가운데 {search.customers.length}명만 보여요.
+              이름을 더 자세히 적어 주세요.
             </p>
           ) : null}
         </>

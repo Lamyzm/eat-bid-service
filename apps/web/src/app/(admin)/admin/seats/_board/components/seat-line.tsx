@@ -61,7 +61,9 @@ export const SeatLine = memo(function SeatLine({
         </span>
         {row.auctionCount === null ? null : (
           <span className='block text-table leading-4 font-normal text-ink-3 tabular-nums'>
-            {row.auctionCount === 0 ? '공고 없음' : `공고 ${formatCount(row.auctionCount)}`}
+            {row.auctionCount === 0
+              ? '따로 나온 공고 없음'
+              : `공고 ${formatCount(row.auctionCount)}`}
           </span>
         )}
       </TableHead>

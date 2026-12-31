@@ -12,7 +12,7 @@ const SCREENS = [
   { path: '/admin', heading: '할 일', failure: '할 일을 불러오지 못했어요' },
   { path: '/admin/customers', heading: '고객', failure: '고객 목록을 불러오지 못했어요' },
   { path: '/admin/customers/1', heading: '고객', failure: '고객을 불러오지 못했어요' },
-  { path: '/admin/seats', heading: '자리', failure: '자리를 불러오지 못했어요' },
+  { path: '/admin/seats', heading: '자리', failure: '자리 목록을 불러오지 못했어요' },
   { path: '/admin/settings', heading: '설정', failure: '설정을 불러오지 못했어요' }
 ] as const;
 

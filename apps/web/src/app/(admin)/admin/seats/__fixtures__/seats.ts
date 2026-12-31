@@ -32,14 +32,14 @@ export const seatAccount = (
   ...over
 });
 
-/** 부산 전체와 경남 네 곳이다. 김해시 육류에 홍길동만 있고, 의령군은 최근 1년 공고가 없다. */
+/** 부산 전체와 경남 네 곳이다. 김해시 육류에 홍길동만 있고, 의령군은 최근 1년 공고가 없다. 서버처럼 코드 차례로 둔다. */
 export function seatsResponse(
   over: Partial<OperatorSeatsV1Response> = {}
 ): OperatorSeatsV1Response {
   return {
     areaGroups: [
       { sido: BUSAN, areas: [BUSAN] },
-      { sido: GYEONGNAM, areas: [GIMHAE, NAMHAE, UIRYEONG, CHANGWON] }
+      { sido: GYEONGNAM, areas: [GIMHAE, CHANGWON, NAMHAE, UIRYEONG] }
     ],
     occupied: [
       { areaCodeValueId: GIMHAE.codeValueId, item: '육류', accounts: [seatAccount('12', '홍길동')] }

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 화면의 `맡은 지역` 판을 그린다 — 지역마다 품목, 그 지역으로 가는 줄, `지역 정하기`(#1600). 넣고 빼는 일은 자리 화면 한 곳에서만 한다.
+ * @module 책임: 고객 화면의 `맡은 지역` 판을 그린다 — 지역마다 품목, 그 지역으로 가는 줄, `맡은 지역 정하기`(#1600). 넣고 빼는 일은 자리 화면 한 곳에서만 한다.
  */
 'use client';
 
@@ -9,6 +9,7 @@ import type { OperatorAccountSeatsV1Response } from '@/api/operator';
 import { buildSeatRoute } from '@/routing/admin';
 import { formatCount } from '@/shared/lib/number-format';
 import { buttonVariants } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
 
 import { useCustomerSeats } from '../hooks/use-customer-seats';
 import { assignedAreas } from '../utils/present-areas';
@@ -34,16 +35,12 @@ export function AreaBoard({
         <h2 id={HEADING_ID} className='text-section font-bold tabular-nums'>
           맡은 지역{areas.length === 0 ? null : ` ${formatCount(areas.length, '곳')}`}
         </h2>
-        {/* 사업장 칸에도 `지역 정하기`(넣을 지역)가 있어 낭독 이름으로 가려 준다. */}
+        {/* 사업장 칸의 `지역 정하기`는 넣을 지역을 고른다. 하는 일이 달라 이름을 다 적는다. */}
         <Link
           href={buildSeatRoute({ workspaceId })}
-          aria-label='맡은 지역 정하기'
-          className={buttonVariants({
-            variant: areas.length === 0 ? 'default' : 'outline',
-            size: 'sm'
-          })}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
-          지역 정하기
+          맡은 지역 정하기
         </Link>
       </div>
       {areas.length === 0 ? (
@@ -54,10 +51,11 @@ export function AreaBoard({
             <li key={area.areaCodeValueId} className='border-t border-line'>
               <Link
                 href={buildSeatRoute({ workspaceId, areaCodeValueId: area.areaCodeValueId })}
-                className='-mx-2 grid min-h-11 grid-cols-[--spacing(34)_minmax(0,1fr)] items-center gap-x-3 rounded-row px-2 py-2 text-body hover:bg-surface'
+                className='-mx-2 grid min-h-11 grid-cols-[--spacing(34)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-2 py-2 text-body hover:bg-surface'
               >
                 <b className='font-bold break-keep'>{area.name}</b>
                 <span className='break-keep text-ink-2'>{area.items}</span>
+                <Icons.chevronRight aria-hidden className='size-4 text-ink-3' />
               </Link>
             </li>
           ))}

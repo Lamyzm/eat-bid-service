@@ -26,7 +26,7 @@ import {
 import { SeatDialog } from '../_seat/components/seat-dialog';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
-export const SEATS_TITLE_ID = 'seats-title';
+const SEATS_TITLE_ID = 'seats-title';
 
 interface SeatsScreenProps {
   readonly initial: OperatorSeatsRead;
@@ -98,15 +98,18 @@ function SeatBoard({
       {failed ? (
         <Alert variant='destructive'>
           <Icons.alertCircle aria-hidden />
-          <AlertDescription>자리를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</AlertDescription>
+          <AlertDescription>
+            자리 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.
+          </AlertDescription>
         </Alert>
       ) : null}
       {/* 격자가 아니라 세로 줄이다. 격자 칸 안에서는 표의 품목 제목이 자기 칸을 벗어나 위에 붙지 못한다. */}
       <div className='@container/seats flex min-w-0 flex-col gap-3'>
         {board.sections.length === 0 && board.quiet.length === 0 ? (
           <SeatsEmpty
-            view={drawnView}
+            searching={board.searching}
             sidoName={sidos.find((sido) => sido.id === drawnView.sidoId)?.name ?? null}
+            showEmpty={drawnView.showEmpty}
             onShowEmpty={() => change({ showEmpty: true })}
           />
         ) : (

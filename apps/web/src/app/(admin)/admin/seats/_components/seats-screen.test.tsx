@@ -12,6 +12,7 @@ import type {
 import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
 
 import { CHANGWON, GIMHAE, seatAccount, seatsResponse } from '../__fixtures__/seats';
+import { doubleClickMs } from '../_seat/hooks/use-click-guard';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
 type Added = OperatorSeatPlace & { readonly workspaceId: string };
@@ -68,6 +69,7 @@ mock.module('@/api/operator', () => ({
       const accounts = seat.accounts.filter((it) => it.accountSeatId !== input.accountSeatId);
       return accounts.length === 0 ? [] : [{ ...seat, accounts }];
     });
+    if (losesAnswer) throw new Error('답을 잃음');
   }
 }));
 
@@ -102,51 +104,82 @@ function open(customer: PickedCustomer | null = null, initialQuery = '') {
     </QueryClientProvider>
   );
   const cell = (name: string) => screen.getByRole('button', { name });
-  return { user, screen, cell };
+  /** 창이 막 바뀐 뒤의 누름은 두 번 누르기로 보고 버린다. 사람처럼 그 시간이 지난 뒤에 누른다. */
+  const press = async (button: HTMLElement) => {
+    await Bun.sleep(doubleClickMs);
+    await user.click(button);
+  };
+  return { user, screen, cell, press };
 }
 
 describe('자리 화면', () => {
   test('칸을 누르면 그 자리의 고객이 보이고, 고객을 찾아 넣으면 창과 표에 함께 나온다', async () => {
-    const { user, screen, cell } = open();
+    const { user, screen, cell, press } = open();
     await user.click(cell('경남 김해시 육류, 홍길동'));
     const seat = screen.getByRole('dialog', { name: '경남 김해시 육류' });
     expect(within(seat).getByRole('list', { name: '들어 있는 고객' }).textContent).toContain(
       '홍길동'
     );
 
-    await user.click(within(seat).getByRole('button', { name: '고객 넣기' }));
-    const finder = within(seat).getByRole('searchbox', { name: '이름이나 업체명으로 찾기' });
+    await press(within(seat).getByRole('button', { name: '고객 넣기' }));
+    const finder = within(seat).getByRole('searchbox', { name: '이름, 상호, 사업자번호로 찾기' });
     expect(document.activeElement).toBe(finder);
     await user.type(finder, '김가람');
-    await user.dblClick(await within(seat).findByRole('button', { name: '김가람 넣기' }));
+    await Bun.sleep(doubleClickMs);
+    await user.dblClick(await within(seat).findByRole('button', { name: '김가람, 고객 13 넣기' }));
 
-    await within(seat).findByRole('button', { name: '김가람 빼기' });
+    await within(seat).findByRole('button', { name: '김가람, 고객 13 빼기' });
     expect(added).toEqual([
       { workspaceId: '13', areaCodeValueId: GIMHAE.codeValueId, item: '육류' }
     ]);
-    expect(within(seat).queryByRole('button', { name: '김가람 넣기' })).toBeNull();
+    expect(within(seat).queryByRole('button', { name: '김가람, 고객 13 넣기' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(finder));
 
-    await user.click(within(seat).getByRole('button', { name: '닫기' }));
+    await press(within(seat).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(cell('경남 김해시 육류, 홍길동, 김가람')).toBeTruthy());
   });
 
+  test('칸이나 빼기를 두 번 눌러도 둘째 누름이 막 열린 창의 단추에 닿지 않는다', async () => {
+    const { user, screen, cell, press } = open(null, '김해');
+    await user.click(cell('경남 김해시 가금류, 고객 없음'));
+    await user.click(await screen.findByRole('button', { name: '김가람, 고객 13 넣기' }));
+    expect(added).toEqual([]);
+    await press(screen.getByRole('button', { name: '김가람, 고객 13 넣기' }));
+    await screen.findByRole('button', { name: '김가람, 고객 13 빼기' });
+
+    // 넣은 고객이 위 목록에 붙으면 아래 고객들이 한 줄씩 밀린다.
+    await user.click(screen.getByRole('button', { name: '이든, 고객 14 넣기' }));
+    expect(added).toHaveLength(1);
+
+    await press(screen.getByRole('button', { name: '김가람, 고객 13 빼기' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '빼기' }));
+    expect(removed).toEqual([]);
+  });
+
+  test('시도를 고른 채 이름을 적으면 모든 시도에서 찾는다', async () => {
+    const { user, screen } = open();
+    await user.click(screen.getByRole('button', { name: '부산' }));
+    await user.type(screen.getByRole('searchbox', { name: '지역 이름 찾기' }), '김해');
+    await waitFor(() => expect(screen.getByRole('rowheader', { name: /김해시/u })).toBeTruthy());
+    expect(screen.getByRole('button', { name: '전체' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   test('빈 자리는 찾는 칸부터 열리고 이미 든 고객은 다시 넣을 수 없다', async () => {
-    const { user, screen, cell } = open(null, '김해');
+    const { user, screen, cell, press } = open(null, '김해');
     await user.click(cell('경남 김해시 가금류, 고객 없음'));
     const seat = screen.getByRole('dialog', { name: '경남 김해시 가금류' });
     expect(seat.textContent).toContain('아직 고객이 없어요');
     expect(within(seat).queryByRole('button', { name: '고객 넣기' })).toBeNull();
-    await user.click(await within(seat).findByRole('button', { name: '홍길동 넣기' }));
+    await press(await within(seat).findByRole('button', { name: '홍길동, 고객 12 넣기' }));
     await within(seat).findByText('이미 넣음');
   });
 
   test('고객을 고르고 들어오면 이름을 다시 찾지 않고 그 고객을 넣고 창이 닫힌다', async () => {
-    const { user, screen, cell } = open(KIM);
-    expect(screen.getByText(/김가람 고객이 맡을 지역과 품목/u)).toBeTruthy();
+    const { user, screen, cell, press } = open(KIM);
+    expect(screen.getByText(/김가람 고객을 넣을 지역과 품목/u)).toBeTruthy();
     await user.click(cell('경남 창원시 육류, 고객 없음'));
-    expect(screen.queryByRole('searchbox', { name: '이름이나 업체명으로 찾기' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '김가람 고객 넣기' }));
+    expect(screen.queryByRole('searchbox', { name: '이름, 상호, 사업자번호로 찾기' })).toBeNull();
+    await press(screen.getByRole('button', { name: '김가람 고객 넣기' }));
     await waitFor(() => expect(cell('경남 창원시 육류, 김가람')).toBeTruthy());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(added).toEqual([
@@ -155,18 +188,18 @@ describe('자리 화면', () => {
   });
 
   test('빼기는 어느 자리에서 누구를 빼는지 한 번 더 확인한 뒤에만 보낸다', async () => {
-    const { user, screen, cell } = open(null, '김해');
+    const { user, screen, cell, press } = open(null, '김해');
     await user.click(cell('경남 김해시 육류, 홍길동'));
-    await user.click(screen.getByRole('button', { name: '홍길동 빼기' }));
+    await press(screen.getByRole('button', { name: '홍길동, 고객 12 빼기' }));
     const confirm = screen.getByRole('alertdialog', {
-      name: '경남 김해시 육류에서 홍길동 고객 빼기'
+      name: '경남 김해시 육류 자리에서 홍길동 고객 빼기'
     });
-    await user.click(within(confirm).getByRole('button', { name: '닫기' }));
+    await press(within(confirm).getByRole('button', { name: '닫기' }));
     expect(removed).toEqual([]);
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    await user.click(screen.getByRole('button', { name: '홍길동 빼기' }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '빼기' }));
+    await press(screen.getByRole('button', { name: '홍길동, 고객 12 빼기' }));
+    await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: '빼기' }));
     await screen.findByText('아직 고객이 없어요');
     expect(removed).toEqual(['712']);
     await waitFor(() => expect(document.activeElement?.textContent).toBe('경남 김해시 육류'));
@@ -174,29 +207,37 @@ describe('자리 화면', () => {
 
   test('저장하지 못하면 창에서 말하고, 창을 닫았다 열면 그 말이 남지 않는다', async () => {
     refuses = true;
-    const { user, screen, cell } = open(KIM);
+    const { user, screen, cell, press } = open(KIM);
     await user.click(cell('경남 창원시 육류, 고객 없음'));
-    await user.click(screen.getByRole('button', { name: '김가람 고객 넣기' }));
+    await press(screen.getByRole('button', { name: '김가람 고객 넣기' }));
     expect((await screen.findByRole('alert')).textContent).toBe('저장하지 못했어요');
-    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await press(screen.getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(cell('경남 창원시 육류, 고객 없음'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  test('답만 잃고 저장된 고객은 실패라고 하지 않는다', async () => {
+  test('넣거나 뺀 뒤 답만 잃었으면 실패라고 하지 않는다', async () => {
     losesAnswer = true;
-    const { user, screen, cell } = open(null, '김해');
+    const { user, screen, cell, press } = open(null, '김해');
     await user.click(cell('경남 김해시 가금류, 고객 없음'));
-    await user.click(await screen.findByRole('button', { name: '김가람 넣기' }));
-    await screen.findByRole('button', { name: '김가람 빼기' });
+    await press(await screen.findByRole('button', { name: '김가람, 고객 13 넣기' }));
+    await screen.findByRole('button', { name: '김가람, 고객 13 빼기' });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await press(screen.getByRole('button', { name: '김가람, 고객 13 빼기' }));
+    await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: '빼기' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(removed).toHaveLength(1);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('빈 지역도 보면 공고 없는 지역은 접혀 있고 펼치면 나온다', async () => {
     const { user, screen } = open();
     await user.click(screen.getByRole('switch', { name: '빈 지역도 보기' }));
-    const quiet = await screen.findByRole('button', { name: '최근 1년 공고가 없는 지역 1곳' });
+    const quiet = await screen.findByRole('button', {
+      name: '최근 1년간 따로 나온 공고가 없는 지역 1곳'
+    });
     expect(screen.queryByText('의령군')).toBeNull();
     await user.click(quiet);
     expect(screen.getByText('의령군')).toBeTruthy();

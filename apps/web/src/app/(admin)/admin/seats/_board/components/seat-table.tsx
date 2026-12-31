@@ -117,7 +117,7 @@ export const SeatTable = memo(function SeatTable({ board, pickedId, onOpen }: Se
                     onClick={() => setQuietOpen(!quietOpen)}
                     className='-ms-2 gap-1 px-2 text-label font-semibold text-ink-2 aria-expanded:bg-transparent'
                   >
-                    최근 1년 공고가 없는 지역 {formatCount(board.quiet.length, '곳')}
+                    최근 1년간 따로 나온 공고가 없는 지역 {formatCount(board.quiet.length, '곳')}
                     <Icons.chevronDown
                       aria-hidden
                       className={cn('transition-transform', quietOpen && 'rotate-180')}

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { customerRow, listBusiness } from '@/app/(admin)/admin/customers/__fixtures__/customers';
 
-import { accountHint, addedText, customerHint } from './present-seat';
+import { accountHint, addedText, customerHint, customerNo } from './present-seat';
 
 const HONG = { kind: 'operator', text: '홍길동' } as const;
 const customer = (...labels: readonly string[]) =>
@@ -31,15 +31,13 @@ describe('찾은 고객 옆의 글', () => {
 });
 
 describe('들어 있는 고객 옆의 글', () => {
-  test('이름이 없는 고객은 번호로, 상호로 부르는 고객은 사업장 수로 가려낸다', () => {
-    expect(accountHint(HONG, '12')).toBeNull();
-    expect(accountHint({ kind: 'unnamed' }, '12')).toBe('고객 12');
-    expect(accountHint({ kind: 'business', label: '가나푸드', otherBusinessCount: 2 }, '12')).toBe(
-      '사업장 3곳'
-    );
-    expect(
-      accountHint({ kind: 'business', label: '가나푸드', otherBusinessCount: 0 }, '12')
-    ).toBeNull();
+  test('고객마다 번호를 적고, 상호로 부르는 고객은 사업장이 더 있으면 수를 적는다', () => {
+    const firm = { kind: 'business', label: '가나푸드' } as const;
+    expect(customerNo('12')).toBe('고객 12');
+    expect(accountHint(HONG)).toBeNull();
+    expect(accountHint({ kind: 'unnamed' })).toBeNull();
+    expect(accountHint({ ...firm, otherBusinessCount: 2 })).toBe('사업장 3곳');
+    expect(accountHint({ ...firm, otherBusinessCount: 0 })).toBeNull();
   });
 
   test('넣은 날은 한국 날짜이고 해가 다르면 해까지 적는다', () => {

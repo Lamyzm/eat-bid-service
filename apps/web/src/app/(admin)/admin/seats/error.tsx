@@ -15,7 +15,7 @@ export default function SeatsError({ retry }: { readonly retry: () => void }) {
       className='gap-5 pt-6 lg:pt-6'
     >
       <PageHeader id={TITLE_ID} title='자리' />
-      <RouteFailure subject='자리' retry={retry} />
+      <RouteFailure subject='자리 목록' retry={retry} />
     </PageFrame>
   );
 }

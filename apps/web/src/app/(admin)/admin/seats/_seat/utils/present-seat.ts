@@ -1,5 +1,10 @@
-/** @module 책임: 자리 창에서 고객 한 명을 설명하는 짧은 글(어느 사업장의 고객인지, 언제 넣었는지)을 만든다(#1600). */
-import type { OperatorCustomerName, OperatorCustomerSummary } from '@/api/operator';
+/** @module 책임: 자리 창에서 고객 한 명을 설명하는 짧은 글(어느 사업장의 고객인지, 언제 넣었는지)과, 다시 읽은 자리에 그 고객이 있는지 답한다(#1600). */
+import type {
+  OperatorCustomerName,
+  OperatorCustomerSummary,
+  OperatorSeatPlace,
+  OperatorSeatsV1Response
+} from '@/api/operator';
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 
@@ -17,16 +22,36 @@ export function customerHint(customer: OperatorCustomerSummary, q: string): stri
   return businessCount === 1 ? label : `${label} 외 ${businessCount - 1}곳`;
 }
 
-/** 들어 있는 고객 이름 옆의 글이다. 자리 응답은 이름만 주므로, 이름이 없으면 고객 번호로 가려낸다. */
-export function accountHint(name: OperatorCustomerName, workspaceId: string): string | null {
-  switch (name.kind) {
-    case 'operator':
-      return null;
-    case 'business':
-      return name.otherBusinessCount > 0 ? `사업장 ${name.otherBusinessCount + 1}곳` : null;
-    case 'unnamed':
-      return `고객 ${workspaceId}`;
-  }
+/** 들어 있는 고객 이름 옆의 글이다. 상호로 부르는 고객의 사업장이 더 있으면 모두 몇 곳인지 적는다. */
+export function accountHint(name: OperatorCustomerName): string | null {
+  return name.kind === 'business' && name.otherBusinessCount > 0
+    ? `사업장 ${name.otherBusinessCount + 1}곳`
+    : null;
+}
+
+/** 이름이 같은 고객이 둘일 수 있어 자리 창은 고객마다 번호를 함께 적는다. 고객 목록과 같은 꼴이다. */
+export function customerNo(workspaceId: string): string {
+  return `고객 ${workspaceId}`;
+}
+
+export type OccupiedSeats = OperatorSeatsV1Response['occupied'];
+
+export function hasCustomer(
+  seats: OccupiedSeats,
+  { areaCodeValueId, item, workspaceId }: OperatorSeatPlace & { readonly workspaceId: string }
+): boolean {
+  return seats.some(
+    (seat) =>
+      seat.areaCodeValueId === areaCodeValueId &&
+      seat.item === item &&
+      seat.accounts.some((account) => account.workspaceId === workspaceId)
+  );
+}
+
+export function hasAccountSeat(seats: OccupiedSeats, accountSeatId: string): boolean {
+  return seats.some((seat) =>
+    seat.accounts.some((account) => account.accountSeatId === accountSeatId)
+  );
 }
 
 export function addedText(addedAt: string, asOf: string): string {

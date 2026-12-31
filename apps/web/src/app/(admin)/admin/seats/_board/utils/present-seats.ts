@@ -62,7 +62,7 @@ export function seatRows(
   );
   const sidos = sidoOptions(seats.areaGroups);
   return seats.areaGroups.flatMap((group, index) =>
-    group.areas.map((area) => {
+    byName(group.areas).map((area) => {
       const cells = SEAT_ITEMS.map((item) => ({
         item,
         accounts: pickedFirst(accountsAt.get(`${area.codeValueId}/${item}`) ?? [], picked)
@@ -78,6 +78,13 @@ export function seatRows(
         pastBidBusinessCount: pastBids.get(area.codeValueId) ?? 0
       };
     })
+  );
+}
+
+/** 구가 있는 시(창원시, 고양시)는 코드가 뒤 번호라 코드 순서로는 맨 끝에 온다. 사람은 이름으로 찾는다. */
+function byName(areas: OperatorSeatsV1Response['areaGroups'][number]['areas']) {
+  return areas.toSorted((left, right) =>
+    seatAreaParts(left).name.localeCompare(seatAreaParts(right).name, 'ko')
   );
 }
 
@@ -105,8 +112,10 @@ export interface SeatSection {
 }
 
 export interface SeatBoardView {
+  /** 이름으로 찾은 결과다. 빈칸만 적었으면 찾는 것이 아니다. */
+  readonly searching: boolean;
   readonly sections: readonly SeatSection[];
-  /** 빈 지역 가운데 최근 1년에 공고가 없던 지역이다. 표 맨 아래에 접어 둔다. */
+  /** 빈 지역 가운데 최근 1년에 그 지역을 적은 공고가 없던 지역이다. 표 맨 아래에 접어 둔다. */
   readonly quiet: readonly SeatRow[];
   /** 지금 거른 범위에서 고객이 있는 지역 수다. */
   readonly occupiedCount: number;
@@ -124,6 +133,7 @@ export function arrangeSeats(rows: readonly SeatRow[], view: SeatView): SeatBoar
   if (needle !== '') {
     const found = inSido.filter((row) => compact(`${row.sido}${row.name}`).includes(needle));
     return {
+      searching: true,
       sections: found.length === 0 ? [] : [{ key: 'areas', title: null, rows: found }],
       quiet: [],
       occupiedCount: occupiedIn(found)
@@ -143,10 +153,10 @@ export function arrangeSeats(rows: readonly SeatRow[], view: SeatView): SeatBoar
     const title = view.showEmpty ? '다른 지역' : '고객이 있는 다른 지역';
     sections.push({ key: 'areas', title: pastBids.length > 0 ? title : null, rows: shown });
   }
-  return { sections, quiet, occupiedCount: occupiedIn(inSido) };
+  return { searching: false, sections, quiet, occupiedCount: occupiedIn(inSido) };
 }
 
-/** 공고 수를 모르면 공고가 없다고 보지 않는다. */
+/** 공고 수를 모르면 공고가 없다고 보지 않는다. 0건이어도 그 도 전체로 나온 공고에는 넣을 수 있다. 서버는 그 지역을 적은 공고만 센다. */
 const isQuiet = (row: SeatRow) => !row.occupied && row.auctionCount === 0;
 const occupiedIn = (rows: readonly SeatRow[]) => rows.filter((row) => row.occupied).length;
 
@@ -158,28 +168,35 @@ export function sidoSpanAt(rows: readonly SeatRow[], index: number): number {
   return (next < 0 ? rows.length : next) - index;
 }
 
-export interface SeatCellText {
-  readonly first: string;
-  readonly second: { readonly text: string; readonly tone: 'name' | 'note' } | null;
+export interface SeatCellLine {
+  readonly text: string;
+  /** `idle`은 이용권이 없는 고객의 이름이다. 이용 중인 이름보다 흐리게 그린다. */
+  readonly tone: 'name' | 'idle' | 'note';
 }
 
-/** 두 명까지 이름을 다 적고 세 명부터 첫 이름과 `외 2명`으로 줄인다. 한 명뿐이고 이용 중이 아니면 그 말을 아래에 적는다. 시작 전, 만료, 꺼짐이 모두 들어가 `이용권 없음`이라 쓴다. */
-export function seatCellText(accounts: readonly OperatorSeatAccount[]): SeatCellText | null {
-  const [first, second, ...rest] = accounts;
-  if (first === undefined) return null;
-  const name = seatCustomerName(first.name);
+const NO_PASS = '이용권 없음';
+
+/**
+ * 칸에 적는 글이다. 두 줄이 다라서 두 명까지 이름을 다 적고 세 명부터 첫 이름과 `외 2명`으로 줄인다. 한 명뿐이면 `이용권 없음`을 아래에 적을
+ * 자리가 있다. 시작 전, 만료, 꺼짐이 모두 그 말에 들어간다.
+ */
+export function seatCellLines(accounts: readonly OperatorSeatAccount[]): readonly SeatCellLine[] {
+  const [first, second, ...rest] = accounts.map(({ name, active }) => ({
+    text: seatCustomerName(name),
+    tone: active ? ('name' as const) : ('idle' as const)
+  }));
+  if (first === undefined) return [];
   if (second === undefined) {
-    return { first: name, second: first.active ? null : { text: '이용권 없음', tone: 'note' } };
+    return first.tone === 'name' ? [first] : [first, { text: NO_PASS, tone: 'note' }];
   }
-  if (rest.length === 0) {
-    return { first: name, second: { text: seatCustomerName(second.name), tone: 'name' } };
-  }
-  return { first: name, second: { text: `외 ${accounts.length - 1}명`, tone: 'note' } };
+  return [first, rest.length === 0 ? second : { text: `외 ${rest.length + 1}명`, tone: 'note' }];
 }
 
-/** 낭독기가 읽는 칸 이름이다. 줄인 이름까지 모두 읽는다. */
+/** 낭독기가 읽는 칸 이름이다. 줄인 이름까지 모두 읽고, 흐린 이름은 까닭을 말한다. */
 export function seatCellLabel(row: SeatRow, cell: SeatCell): string {
-  const names = cell.accounts.map((account) => seatCustomerName(account.name));
+  const names = cell.accounts.map(({ name, active }) =>
+    active ? seatCustomerName(name) : `${seatCustomerName(name)} ${NO_PASS}`
+  );
   return `${seatTitle(row, cell.item)}, ${names.length === 0 ? '고객 없음' : names.join(', ')}`;
 }
 

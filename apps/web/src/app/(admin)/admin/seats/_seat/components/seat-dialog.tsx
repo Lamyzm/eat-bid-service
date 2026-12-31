@@ -6,7 +6,7 @@
 'use client';
 
 import { customerStateCopy } from '@eatbid/state-words';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { OperatorSeatAccount, OperatorSeatItem } from '@/api/operator';
@@ -24,6 +24,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
+import { useClickGuard, type ClickGuard } from '../hooks/use-click-guard';
 import { useSeatCommands, type SeatCommands } from '../hooks/use-seat-commands';
 import { CustomerFinder } from './customer-finder';
 import { RemoveConfirm } from './remove-confirm';
@@ -53,6 +54,7 @@ const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 /** 창의 틀은 닫혀 있을 때도 둔다. 틀은 닫힘에서 열림으로 바뀌는 순간 폭을 보고 가운데 창과 아래 시트 가운데 하나를 고른다. */
 export function SeatDialog({ open, seat, turn, picked, asOf, onClose }: SeatDialogProps) {
   const commands = useSeatCommands();
+  const guard = useClickGuard();
   const { add } = commands;
   const close = () => {
     add.reset();
@@ -62,20 +64,28 @@ export function SeatDialog({ open, seat, turn, picked, asOf, onClose }: SeatDial
     <AppDialog
       variant='long'
       open={open}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
+        // 창 밖에 있는 칸을 두 번 누르면 둘째 누름이 창을 연 순간 다시 닫는다.
+        if (details?.reason === 'outside-press' && details.event && guard.covers(details.event)) {
+          return;
+        }
         // 보내는 동안은 닫지 않는다. 닫으면 저장하지 못한 것을 말할 자리가 없다.
         if (!next && !add.isPending) close();
       }}
     >
       {seat === null ? null : (
-        <SeatPanel
-          key={turn}
-          seat={seat}
-          picked={picked}
-          asOf={asOf}
-          commands={commands}
-          onDone={close}
-        />
+        // 안쪽에서 여는 확인 창의 누름도 React 트리를 따라 이 칸을 지난다.
+        <div className='contents' onClickCapture={guard.swallow}>
+          <SeatPanel
+            key={turn}
+            seat={seat}
+            picked={picked}
+            asOf={asOf}
+            commands={commands}
+            guard={guard}
+            onDone={close}
+          />
+        </div>
       )}
     </AppDialog>
   );
@@ -86,30 +96,47 @@ interface SeatPanelProps {
   readonly picked: PickedCustomer | null;
   readonly asOf: string;
   readonly commands: SeatCommands;
+  /** 누른 자리에 다른 단추가 들어설 때마다 다시 켠다. */
+  readonly guard: ClickGuard;
   readonly onDone: () => void;
 }
 
-function SeatPanel({ seat, picked, asOf, commands: { add, remove }, onDone }: SeatPanelProps) {
+function SeatPanel({
+  seat,
+  picked,
+  asOf,
+  commands: { add, remove },
+  guard,
+  onDone
+}: SeatPanelProps) {
   // 빈 자리는 할 일이 넣기 하나라 찾는 칸부터 연다.
   const [finding, setFinding] = useState(picked === null && seat.accounts.length === 0);
   const [removing, setRemoving] = useState<OperatorSeatAccount | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const finder = useRef<HTMLInputElement>(null);
+  // 칸을 열 때마다 새로 붙는다. 붙는 때가 창이 열린 때다.
+  useEffect(() => guard.start(), [guard]);
   const seated = new Set(seat.accounts.map((account) => account.workspaceId));
 
   const put = (workspaceId: string) =>
     add.mutate(
       { workspaceId, areaCodeValueId: seat.areaCodeValueId, item: seat.item },
-      // 누른 `넣기`는 `이미 넣음`으로 바뀌어 사라진다. 다음 고객을 바로 찾도록 초점을 찾는 칸으로 보낸다.
-      { onSuccess: picked === null ? () => finder.current?.focus() : onDone }
+      {
+        onSuccess: () => {
+          if (picked !== null) return onDone();
+          // 누른 `넣기`는 `이미 넣음`으로 바뀌어 사라지고, 위 목록이 늘어 다른 고객의 `넣기`가 그 자리로 온다. 다음 고객을 바로 찾도록 초점을 찾는
+          // 칸으로 보낸다.
+          guard.start();
+          finder.current?.focus();
+        }
+      }
     );
-  // 누른 `고객 넣기`가 사라지고 찾는 칸이 나온다. 칸이 그려진 뒤에야 초점을 옮길 수 있다.
+  // 누른 `고객 넣기`가 사라지고 그 자리까지 `닫기`가 넓어진다. 찾는 칸이 그려진 뒤에야 초점을 옮길 수 있다.
   const openFinder = () => {
+    guard.start();
     flushSync(() => setFinding(true));
     finder.current?.focus();
   };
-  // 답만 잃고 저장된 고객은 다시 읽은 목록에 들어 있다. 그때는 실패라고 하지 않는다.
-  const addFailed = add.isError && !seated.has(add.variables.workspaceId);
 
   return (
     <>
@@ -120,13 +147,18 @@ function SeatPanel({ seat, picked, asOf, commands: { add, remove }, onDone }: Se
       </AppDialogHeader>
       {/* 실패 한 줄(32px)이 바닥에 나올 때 본문이 그만큼 줄어 창의 크기와 자리가 그대로다. */}
       <AppDialogBody
-        className={cn('flex-initial gap-0 py-0', addFailed ? 'basis-92' : 'basis-100')}
+        className={cn('flex-initial gap-0 py-0', add.isError ? 'basis-92' : 'basis-100')}
       >
         <SeatAccounts
           accounts={seat.accounts}
           asOf={asOf}
           compact={finding}
-          onRemove={setRemoving}
+          onRemove={(account) => {
+            // 앞서 넣지 못한 말이 빼기를 마친 뒤까지 남지 않게 한다.
+            add.reset();
+            guard.start();
+            setRemoving(account);
+          }}
         />
         {finding ? (
           <CustomerFinder
@@ -137,7 +169,7 @@ function SeatPanel({ seat, picked, asOf, commands: { add, remove }, onDone }: Se
           />
         ) : null}
       </AppDialogBody>
-      <AppDialogFooter message={addFailed ? <FailedLine /> : null}>
+      <AppDialogFooter message={add.isError ? <FailedLine /> : null}>
         <AppDialogClose />
         {picked !== null && !seated.has(picked.workspaceId) ? (
           <LoadingButton loading={add.isPending} onClick={() => put(picked.workspaceId)}>
@@ -153,6 +185,7 @@ function SeatPanel({ seat, picked, asOf, commands: { add, remove }, onDone }: Se
         failure={<FailedLine />}
         onClose={() => {
           setRemoving(null);
+          guard.start();
           // 뺀 고객의 `빼기` 단추는 사라졌다. 초점이 창 밖으로 떨어지지 않게 창의 제목으로 보낸다.
           title.current?.focus();
         }}

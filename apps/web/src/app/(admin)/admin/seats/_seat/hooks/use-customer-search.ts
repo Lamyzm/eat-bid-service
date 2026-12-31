@@ -8,9 +8,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue } from 'react';
 
 import { operatorQueries, type OperatorCustomerSummary } from '@/api/operator';
-
-/** 검색어 상한은 고객 목록 계약(1~100자)이 정한다. */
-export const customerQueryMaxLength = 100;
+import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
 
 export type CustomerSearchState =
   | { readonly kind: 'reading' }
@@ -24,12 +22,11 @@ export type CustomerSearchState =
     };
 
 /** 글을 바꾸는 동안에는 앞 결과를 그대로 두어 목록이 비었다 차지 않게 한다. */
-export function useCustomerSearch(typed: string, enabled: boolean): CustomerSearchState {
+export function useCustomerSearch(typed: string): CustomerSearchState {
   const q = useDeferredValue(typed.trim().slice(0, customerQueryMaxLength));
   const query = useQuery({
     ...operatorQueries.customerList({ sort: 'name', ...(q === '' ? {} : { q }) }),
-    placeholderData: keepPreviousData,
-    enabled
+    placeholderData: keepPreviousData
   });
   if (query.isError || query.data?.kind === 'forbidden') {
     return { kind: 'failed', retry: () => void query.refetch() };

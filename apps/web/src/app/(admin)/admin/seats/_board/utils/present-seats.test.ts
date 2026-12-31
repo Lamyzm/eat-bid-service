@@ -12,7 +12,7 @@ import {
 import {
   arrangeSeats,
   seatCellLabel,
-  seatCellText,
+  seatCellLines,
   seatRows,
   seatTitle,
   sidoOptions,
@@ -93,23 +93,27 @@ describe('자리 표의 칸', () => {
   ];
 
   test('두 명까지 이름을 다 적고 세 명부터 외 몇 명으로 줄인다', () => {
-    expect(seatCellText([])).toBeNull();
-    expect(seatCellText([hong!])).toEqual({ first: '홍길동', second: null });
-    expect(seatCellText([hong!, kim!])).toEqual({
-      first: '홍길동',
-      second: { text: '김가람', tone: 'name' }
-    });
-    expect(seatCellText([hong!, kim!, lee!])).toEqual({
-      first: '홍길동',
-      second: { text: '외 2명', tone: 'note' }
-    });
+    const first = { text: '홍길동', tone: 'name' } as const;
+    expect(seatCellLines([])).toEqual([]);
+    expect(seatCellLines([hong!])).toEqual([first]);
+    expect(seatCellLines([hong!, kim!])).toEqual([first, { text: '김가람', tone: 'name' }]);
+    expect(seatCellLines([hong!, kim!, lee!])).toEqual([first, { text: '외 2명', tone: 'note' }]);
   });
 
-  test('한 명뿐인 고객의 이용이 끝났으면 칸에서 말한다', () => {
-    expect(seatCellText([seatAccount('12', '홍길동', { active: false })])?.second).toEqual({
-      text: '이용권 없음',
-      tone: 'note'
-    });
+  test('이용권이 없는 고객은 한 명이면 그 말을 적고, 둘이면 이름을 흐리게 하고 낭독 이름이 까닭을 말한다', () => {
+    const ended = seatAccount('12', '홍길동', { active: false });
+    expect(seatCellLines([ended])).toEqual([
+      { text: '홍길동', tone: 'idle' },
+      { text: '이용권 없음', tone: 'note' }
+    ]);
+    expect(seatCellLines([kim!, ended])).toEqual([
+      { text: '김가람', tone: 'name' },
+      { text: '홍길동', tone: 'idle' }
+    ]);
+    const row = seatRows(seatsResponse(), null)[1]!;
+    expect(seatCellLabel(row, { item: '육류', accounts: [kim!, ended] })).toBe(
+      '경남 김해시 육류, 김가람, 홍길동 이용권 없음'
+    );
   });
 
   test('고른 고객이 든 칸은 그 이름을 먼저 적고, 낭독 이름은 줄인 고객까지 모두 읽는다', () => {
@@ -123,7 +127,7 @@ describe('자리 표의 칸', () => {
     );
     const row = rows.find((candidate) => candidate.areaCodeValueId === GIMHAE.codeValueId)!;
     const [meat, poultry] = row.cells;
-    expect(seatCellText(meat!.accounts)?.first).toBe('홍길동');
+    expect(seatCellLines(meat!.accounts)[0]?.text).toBe('홍길동');
     expect(seatCellLabel(row, meat!)).toBe('경남 김해시 육류, 홍길동, 김가람, 이든');
     expect(seatCellLabel(row, poultry!)).toBe('경남 김해시 가금류, 고객 없음');
     expect(seatTitle(row, '육류')).toBe('경남 김해시 육류');

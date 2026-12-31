@@ -8,6 +8,7 @@ import { seatCustomerNoun } from '@/app/(admin)/admin/_utils/seat-names';
 import {
   AppDialog,
   AppDialogClose,
+  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle
@@ -15,6 +16,7 @@ import {
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { SeatCommands } from '../hooks/use-seat-commands';
+import { customerNo } from '../utils/present-seat';
 
 interface RemoveConfirmProps {
   /** `경남 김해시 육류` */
@@ -48,8 +50,11 @@ export function RemoveConfirm({
     >
       <AppDialogHeader>
         <AppDialogTitle className='leading-snug'>
-          {seatTitle}에서 {shown === null ? null : seatCustomerNoun(shown.name)} 빼기
+          {seatTitle} 자리에서 {shown === null ? null : seatCustomerNoun(shown.name)} 빼기
         </AppDialogTitle>
+        <AppDialogDescription className='tabular-nums'>
+          {shown === null ? null : customerNo(shown.workspaceId)}
+        </AppDialogDescription>
       </AppDialogHeader>
       <AppDialogFooter message={remove.isError ? failure : null}>
         <AppDialogClose />
