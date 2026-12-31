@@ -1,5 +1,5 @@
 /**
- * @module 책임: 자리 하나에 고객을 넣고 빼는 명령을 보내고, 끝나면 자리 목록과 고객 화면의 `맡은 지역`을 다시 읽게 한다(#1600).
+ * @module 책임: 자리 하나에 고객을 넣고 빼는 명령을 보내고, 끝나면 자리 목록과 고객 화면·고객 목록의 맡은 지역을 다시 읽게 한다(#1600).
  *
  * 서버는 자리를 저장한 뒤 답을 만들다 실패할 수 있다(ADR 0152). 그래서 답을 받지 못하면 다시 읽은 자리로 판정한다. 바란 대로 되어 있으면 성공이고,
  * 아닐 때만 실패다.
@@ -22,7 +22,11 @@ import { hasAccountSeat, hasCustomer, type OccupiedSeats } from '../utils/presen
 
 export function useSeatCommands() {
   const client = useQueryClient();
-  const reread = () => client.invalidateQueries({ queryKey: operatorQueryKeys.seats() });
+  const reread = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: operatorQueryKeys.seats() }),
+      client.invalidateQueries({ queryKey: operatorQueryKeys.customers() })
+    ]);
   const settle = async (send: () => Promise<unknown>, done: (seats: OccupiedSeats) => boolean) => {
     try {
       await send();

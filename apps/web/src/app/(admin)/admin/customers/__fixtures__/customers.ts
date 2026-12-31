@@ -23,6 +23,7 @@ export function customerRow(
     businessCount: 1,
     businessSlots: 3,
     businesses: [listBusiness()],
+    seatAreas: [seatArea('경남/김해시')],
     sameNumberBusinessCount: 0,
     noValueBusinessCount: 0,
     isNew: false,
@@ -36,6 +37,14 @@ export function customerRow(
     },
     ...rest
   };
+}
+
+/** 고객이 맡은 지역 한 곳이다. 이름은 eaT가 주는 `시도/시군구` 꼴이다. */
+export function seatArea(
+  label: string,
+  codeValueId = '4825'
+): NonNullable<OperatorCustomerSummary['seatAreas']>[number] {
+  return { codeValueId, scheme: 'eat:eligibility-area', code: codeValueId, label };
 }
 
 export function listBusiness(

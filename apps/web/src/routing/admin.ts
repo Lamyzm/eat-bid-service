@@ -20,7 +20,7 @@ export const ACTIVE_CUSTOMERS_ROUTE: CustomerListRoute = '/admin/customers?state
 export type SeatRoute = '/admin/seats' | `/admin/seats?${string}`;
 
 /**
- * 고객을 고른 채로 여는 `자리` 화면이다. 고객 화면의 `지역 정하기`와 고객 목록의 `지역 없음`이 쓴다(#1600). `area`를 주면 그 지역만 찾은 채로 연다.
+ * 고객을 고른 채로 여는 `자리` 화면이다. 고객 화면의 `맡은 지역 정하기`와 고객 목록의 `지역 없음`이 쓴다(#1600). `area`를 주면 그 지역만 찾은 채로 연다.
  * 주소 이름(`customer`, `area`)은 자리 화면의 주소 parser와 같아야 한다.
  */
 export function buildSeatRoute(input: {

@@ -23723,6 +23723,13 @@
           "new": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "noArea": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "noValue": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
@@ -24032,7 +24039,8 @@
           "expired",
           "no-value",
           "over",
-          "unobserved"
+          "unobserved",
+          "no-area"
         ],
         "type": "string"
       },
@@ -24090,6 +24098,13 @@
           },
           "sameNumberBusinessCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "seatAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "type": "array"
           },
           "workspaceId": {
             "$ref": "#/components/schemas/PositiveBigintText"
@@ -42347,7 +42362,8 @@
             "name": "include",
             "schema": {
               "enum": [
-                "business-slots"
+                "business-slots",
+                "seat-areas"
               ],
               "type": "string"
             }

@@ -53,20 +53,20 @@ export async function listOperatorCustomersWith(
 ): Promise<OperatorCustomerListRead> {
   const { signal, ...query } = input;
   const operation = operations.listOperatorCustomers;
-  const read = (include: 'business-slots' | undefined) =>
+  const read = (include: OperatorCustomerListQuery['include']) =>
     request({
       operation,
       path: undefined,
       query: operation.querySchema.parse({ ...query, include }),
       signal
     });
-  // 칸 수와 칸에 든 사업장은 물은 요청에만 실린다. 배포가 겹치는 1~2분은 이 물음을 모르는 옛 서버가 400으로 거절하므로 그때만 묻지 않고 한 번
-  // 더 읽는다. 화면은 칸 수를 정하지 않은 고객처럼 그린다.
+  // 칸 수, 칸에 든 사업장, 맡은 지역은 물은 요청에만 실린다. 배포가 겹치는 1~2분은 맡은 지역을 모르는 옛 서버가 400으로 거절하므로 그때만 칸 수까지만
+  // 물어 한 번 더 읽는다. 화면은 맡은 지역 칸을 비운다.
   const response = async () => {
     try {
-      return await read('business-slots');
+      return await read('seat-areas');
     } catch (error) {
-      if (request.isProblem(error) && error.status === 400) return await read(undefined);
+      if (request.isProblem(error) && error.status === 400) return await read('business-slots');
       throw error;
     }
   };

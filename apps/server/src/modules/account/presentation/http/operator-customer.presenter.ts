@@ -3,12 +3,13 @@ import {
   operatorCustomerPageSize,
   type OperatorCustomerChangesV1Response,
   type OperatorCustomerListBusiness,
+  type OperatorCustomerListQuery,
   type OperatorCustomerListV1Response,
   type OperatorCustomerV1Response,
 } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
-import { bigintText, instantText } from "../../../../platform/http/wire";
+import { bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
 import type {
   OperatorCustomerListBusinessView,
   OperatorCustomerPageView,
@@ -54,7 +55,9 @@ function listBusiness(business: OperatorCustomerListBusinessView): OperatorCusto
   };
 }
 
-function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCustomerListV1Response["items"][number] {
+type ListInclude = OperatorCustomerListQuery["include"];
+
+function item(view: OperatorCustomerSummaryView, include: ListInclude): OperatorCustomerListV1Response["items"][number] {
   return {
     workspaceId: bigintText(view.workspaceId),
     name: view.name,
@@ -62,7 +65,8 @@ function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCu
     loginEmails: [...view.loginEmails],
     payerName: view.pass.payerName,
     businessCount: view.businessCount,
-    ...(withSlots ? { businessSlots: view.businessSlots, businesses: view.businesses.map(listBusiness) } : {}),
+    ...(include === undefined ? {} : { businessSlots: view.businessSlots, businesses: view.businesses.map(listBusiness) }),
+    ...(include === "seat-areas" ? { seatAreas: view.seatAreas.map((area) => codeReferenceWire(area)) } : {}),
     sameNumberBusinessCount: view.sameNumberBusinessCount,
     noValueBusinessCount: view.noValueBusinessCount,
     isNew: view.isNew,
@@ -71,15 +75,19 @@ function item(view: OperatorCustomerSummaryView, withSlots: boolean): OperatorCu
   };
 }
 
-/** 칸 수·사업장 목록과 새 칩 수는 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
-export function toOperatorCustomerListResponse(view: OperatorCustomerPageView, withSlots: boolean): OperatorCustomerListV1Response {
-  const { over, unobserved, ...counts } = view.counts;
+/** 칸 수·사업장 목록·맡은 지역과 그 칩 수는 물은 요청에만 싣는다. 배포 사이의 옛 화면은 모르는 key가 있는 응답을 거절한다. */
+export function toOperatorCustomerListResponse(view: OperatorCustomerPageView, include: ListInclude): OperatorCustomerListV1Response {
+  const { over, unobserved, noArea, ...counts } = view.counts;
   return {
-    items: view.items.map((row) => item(row, withSlots)),
+    items: view.items.map((row) => item(row, include)),
     total: view.total,
     page: view.page,
     pageSize: operatorCustomerPageSize,
-    counts: withSlots ? { ...counts, over, unobserved } : counts,
+    counts: {
+      ...counts,
+      ...(include === undefined ? {} : { over, unobserved }),
+      ...(include === "seat-areas" ? { noArea } : {}),
+    },
     asOf: instantText(view.asOf),
   };
 }

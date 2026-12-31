@@ -8,6 +8,7 @@ import { businessNumberTextSchema } from "../../../atoms/business-number";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { accountPassEventKindSchema, accountPassGrantReasonSchema, maxAccountPassMonths } from "./account-pass.resource";
 import { businessSlotCountSchema } from "./business-slots.resource";
 
@@ -22,10 +23,10 @@ export const operatorCustomerEndingWindowDays = 7;
  * 목록 상태 칩이다. 칩이 곧 거르기다(admin-area §7). `no-value`는 이용권이 있는데 값을 못 받는 사업장이 있는 고객이다.
  * 업체를 못 찾은 사업장에도 전국 규칙 값이 나가면서 지금 화면은 그 칩을 쓰지 않는다. 배포 사이의 옛 화면 때문에 남긴다.
  * `over`는 정한 사업장 칸 수보다 많이 등록한 고객이고, 칸 수를 정하지 않은 고객은 들지 않는다(ADR 0146). `unobserved`는 그 번호의 투찰 기록을
- * 찾지 못한 사업장이 있는 고객이고 이용권과 상관없다.
- * 화면 말은 `전체 · 새 고객 · 이용 중 · 만료 7일 전 · 만료 · 칸 초과 · 투찰 기록 못 찾음`이다.
+ * 찾지 못한 사업장이 있는 고객이고 이용권과 상관없다. `no-area`는 이용 중인데 어느 자리에도 들지 않은 고객이다(ADR 0152).
+ * 화면 말은 `전체 · 새 고객 · 이용 중 · 만료 7일 전 · 만료 · 칸 초과 · 지역 없음 · 투찰 기록 못 찾음`이다.
  */
-export const operatorCustomerStateFilterSchema = z.enum(["all", "new", "active", "ending", "expired", "no-value", "over", "unobserved"])
+export const operatorCustomerStateFilterSchema = z.enum(["all", "new", "active", "ending", "expired", "no-value", "over", "unobserved", "no-area"])
   .meta({ id: "OperatorCustomerStateFilter" });
 /** 최근 변경(이용권 기록) 거르기다. 기본은 전체다 — 칩과 겹쳐 고객을 놓치지 않게 한다. */
 export const operatorCustomerChangedFilterSchema = z.enum(["all", "today", "week"]).meta({ id: "OperatorCustomerChangedFilter" });
@@ -42,8 +43,11 @@ export const operatorCustomerListQuerySchema = z.strictObject({
   changed: operatorCustomerChangedFilterSchema.default("all"),
   sort: operatorCustomerSortSchema.default("ends"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
-  /** `business-slots`면 줄마다 `businessSlots`와 `businesses`, 칩 수에 `over`와 `unobserved`를 더 싣는다. 보내지 않은 요청의 응답은 그대로다 — 배포 사이의 옛 화면이 모르는 key를 거절한다. */
-  include: z.literal("business-slots").optional(),
+  /**
+   * `business-slots`면 줄마다 `businessSlots`와 `businesses`, 칩 수에 `over`와 `unobserved`를 더 싣는다. `seat-areas`는 거기에 줄마다 `seatAreas`, 칩 수에
+   * `noArea`를 더한다. 보내지 않은 요청의 응답은 그대로다 — 배포 사이의 옛 화면이 모르는 key를 거절한다.
+   */
+  include: z.enum(["business-slots", "seat-areas"]).optional(),
 }).meta({ id: "OperatorCustomerListQuery" });
 
 /**
@@ -168,10 +172,12 @@ export const operatorCustomerSummarySchema = z.strictObject({
   // 가장 최근 이용권 줄의 입금자다. 비어 있으면 화면이 `입금자 적기`를 보인다.
   payerName: z.string().max(100).nullable(),
   businessCount: nonNegativeCountSchema,
-  // `include=business-slots`로 물은 요청에만 있다. null이면 칸 수를 정하지 않은 고객이다. `businessCount`가 더 크면 칸 초과다.
+  // `include`를 보낸 요청에만 있다. null이면 칸 수를 정하지 않은 고객이다. `businessCount`가 더 크면 칸 초과다.
   businessSlots: businessSlotCountSchema.nullable().optional(),
-  // `include=business-slots`로 물은 요청에만 있다. 등록 차례이고 `businessCount`와 수가 같다.
+  // `include`를 보낸 요청에만 있다. 등록 차례이고 `businessCount`와 수가 같다.
   businesses: z.array(operatorCustomerListBusinessSchema).optional(),
+  // `include=seat-areas`로 물은 요청에만 있다. 지금 든 자리의 지역이고 품목이 여럿이어도 한 번이다. 지역 코드 순이며, 비어 있으면 맡은 지역이 없다.
+  seatAreas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection).optional(),
   // 같은 사업자번호가 다른 고객에도 살아 있게 등록된 사업장 수다.
   sameNumberBusinessCount: nonNegativeCountSchema,
   // 이용권이 있는데 값을 못 받는 사업장 수다. 이용권이 없거나 끝난 고객은 0이다 — 그 원인은 이용권 상태가 말한다.
@@ -193,10 +199,11 @@ export const operatorCustomerStateCountsSchema = z.strictObject({
   noValue: nonNegativeCountSchema,
 }).meta({ id: "OperatorCustomerStateCounts" });
 
-/** 목록 응답의 칩 수다. `over`와 `unobserved`는 `include=business-slots`로 물은 요청에만 있어, 늘 있는 칩 수와 자료형을 나눈다. */
+/** 목록 응답의 칩 수다. `over`와 `unobserved`는 `include`를 보낸 요청에만, `noArea`는 `include=seat-areas`에만 있어 늘 있는 칩 수와 자료형을 나눈다. */
 export const operatorCustomerListCountsSchema = operatorCustomerStateCountsSchema.safeExtend({
   over: nonNegativeCountSchema.optional(),
   unobserved: nonNegativeCountSchema.optional(),
+  noArea: nonNegativeCountSchema.optional(),
 }).meta({ id: "OperatorCustomerListCounts" });
 
 export const operatorCustomerMemberSchema = z.strictObject({
