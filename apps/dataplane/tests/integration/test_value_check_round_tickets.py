@@ -1,4 +1,4 @@
-"""재생 성적의 K2 공고 줄에 실은 값 목록이 저장되고, 다음 build로 그대로 옮겨지고, 꼴이 틀리면 막히는지 실제 PostgreSQL로 본다
+"""재생 성적의 K2 공고 줄에 실은 값 목록이 저장되고, 다음 build로 그대로 옮겨지고, 꼴이 틀리거나 빠지면 드러나는지 실제 PostgreSQL로 본다
 (#1571, ADR 0148 결정 9).
 
 목록을 만드는 계산은 `value_check/test_replay_tickets.py`가 본다. 여기서는 지어낸 업체와 공고 번호로 저장만 본다. mart 표는 core 번호에
@@ -16,7 +16,11 @@ import psycopg
 import pytest
 
 from eatbid.learned_pick.tickets import TICKET_COUNT
+from eatbid.value_check import store as store_module
+from eatbid.value_check.job import run_value_check_replay
+from eatbid.value_check.reader import read_check_state
 from eatbid.value_check.replay import REPLAY_RULE_VERSION
+from eatbid.value_check.results import ValueCheckReplayResult
 from eatbid.value_check.store import (
     ComputeTarget,
     PsycopgValueCheckStore,
@@ -198,32 +202,70 @@ def test_목록의_꼴이_틀리면_데이터베이스가_막고_열을_모르�
     store.fail_build(build_id, "CONFIGURATION")
 
 
-def test_마이그레이션보다_먼저_돈_회차는_실패_기록을_남기지_않고_열이_생기면_이어서_계산한다(
+def test_롤백한_동안_목록_없이_옮긴_업체는_다시_계산할_대상으로_드러난다(
+    pipeline_services: PipelineServices,
+    store: PsycopgValueCheckStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """왜: 앞 버전은 새 열을 빼고 옮긴다. 계산한 build의 판은 지금 판이라 판만 보면 끝난 업체로 보이고, 목록은 달이 바뀔 때까지 빈다."""
+    release = create_source_release(pipeline_services)
+    first = _build(store, _plan(release, "before-rollback"), FIRST_FIRM)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            store_module,
+            "_COPY_ROUNDS_SQL",
+            store_module._COPY_ROUNDS_SQL.replace(" ticket_multiples,", ""),
+        )
+        rolled_back = _build(
+            store,
+            _plan(release, "rolled-back"),
+            SECOND_FIRM,
+            previous=first,
+            keep=(FIRST_FIRM,),
+        )
+
+    state = read_check_state(pipeline_services.connection)
+    assert state.active_build_id == rolled_back
+    assert {row.rule_version for row in state.active_rows} == {REPLAY_RULE_VERSION}
+    assert state.without_tickets == {FIRST_FIRM}
+
+    _build(
+        store,
+        _plan(release, "redeployed"),
+        FIRST_FIRM,
+        previous=rolled_back,
+        keep=(SECOND_FIRM,),
+    )
+    assert read_check_state(pipeline_services.connection).without_tickets == frozenset()
+
+
+def test_마이그레이션보다_먼저_돈_회차는_원장에_아무것도_남기지_않는다(
     pipeline_services: PipelineServices, store: PsycopgValueCheckStore
 ) -> None:
     """왜: 배포에서 새 이미지는 마이그레이션보다 먼저 선다. 그 회차가 계산 오류로 남으면 그 업체는 다음 달까지 다시 계산되지 않는다."""
-    plan = _plan(create_source_release(pipeline_services), "early")
-    compute = ComputeTarget(
-        supplier_party_id=FIRST_FIRM, from_month=NOVEMBER, to_month=NOVEMBER
-    )
     rename = "alter table mart.value_model_score_round rename column {} to {}"
+    builds = "select build_id, status from mart.build order by build_id"
+    before = fetch_all(pipeline_services, builds)
+
+    def run() -> ValueCheckReplayResult:
+        return run_value_check_replay(
+            pipeline_services.connection,
+            store,
+            as_of=AT,
+            built_at=AT,
+            build_sha="e" * 40,
+        )
+
     with pipeline_services.connection.transaction():
         pipeline_services.connection.execute(rename.format("ticket_multiples", "later"))
     try:
         with pytest.raises(psycopg.errors.UndefinedColumn):
-            store.open_build(plan, compute)
-        assert (
-            fetch_all(
-                pipeline_services,
-                "select build_id from mart.build where calc_version = %s",
-                (plan.calc_version,),
-            )
-            == []
-        )
+            run()
+        assert fetch_all(pipeline_services, builds) == before
     finally:
         with pipeline_services.connection.transaction():
             pipeline_services.connection.execute(
                 rename.format("later", "ticket_multiples")
             )
 
-    assert store.open_build(plan, compute).status == "building"
+    run()

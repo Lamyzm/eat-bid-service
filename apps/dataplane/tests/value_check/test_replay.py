@@ -359,6 +359,16 @@ def test_다른_재생_규칙_판으로_계산한_업체는_이번_달_성적이
     assert [row.supplier_party_id for row in work.keep] == [1]
 
 
+def test_지금_판으로_계산했어도_값_목록이_빠진_K2_줄이_있는_업체는_다시_매긴다() -> (
+    None
+):
+    """왜: 앞 버전으로 롤백한 동안 다른 업체를 계산한 회차가 이 업체의 줄을 목록 없이 옮긴다. 계산한 build의 판은 지금 판 그대로다."""
+    state = _state([1, 2], active={1: NOVEMBER, 2: NOVEMBER}, last={})
+    work = pending_work(replace(state, without_tickets=frozenset({2})), NOVEMBER)
+    assert work.compute is not None and work.compute.supplier_party_id == 2
+    assert [row.supplier_party_id for row in work.keep] == [1]
+
+
 def test_앞_달에_실패한_업체는_달이_넘어가면_다시_집고_실패_뒤에_다시_넣어도_다시_집는다() -> (
     None
 ):

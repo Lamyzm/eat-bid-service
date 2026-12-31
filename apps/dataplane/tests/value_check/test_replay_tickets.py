@@ -156,3 +156,5 @@ def test_앞달의_투찰을_바꾸면_목록이_달라진다() -> None:
 def test_재생_규칙_판은_목록_규칙의_버전을_담는다() -> None:
     """왜: 목록 규칙만 올리고 재생 판을 그대로 두면 지난 공고의 목록이 옛 규칙으로 남는다."""
     assert REPLAY_RULE_VERSION.endswith(TICKET_RULE_VERSION)
+    # 활성 성적의 판은 `calc_version`에서 첫 `-` 앞만 읽는다. 판에 `-`가 들어가면 늘 다른 판으로 보여 회차마다 다시 계산한다.
+    assert "-" not in REPLAY_RULE_VERSION

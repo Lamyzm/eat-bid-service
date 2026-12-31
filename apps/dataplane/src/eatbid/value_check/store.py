@@ -29,11 +29,6 @@ from eatbid.transaction_scope import require_idle, rollback_leftover
 ScoreOutcome = Literal["computed", "below-memory-minimum", "no-model"]
 ModelId = Literal["b0", "k2", "v6"]
 
-# 채움이 쓰는 열 가운데 가장 늦게 생긴 것을 읽어 본다. 배포에서 이 이미지는 마이그레이션보다 먼저 선다.
-_REQUIRE_COLUMNS_SQL = (
-    "select ticket_multiples from mart.value_model_score_round limit 0"
-)
-
 _FIND_BUILD_SQL = """
 select build_id, status, row_count
   from mart.build
@@ -218,9 +213,6 @@ class PsycopgValueCheckStore:
         }
         self._require_idle("build open")
         with self._connection.transaction(), self._connection.cursor() as cursor:
-            # 열이 아직 없으면 원장에 아무것도 남기지 않고 여기서 멈춘다. 채움에서야 실패하면 그 업체의 계산 오류로 남아 같은 달에 다시
-            # 계산하지 않는다(`pending._due`).
-            cursor.execute(_REQUIRE_COLUMNS_SQL)
             cursor.execute(_FIND_BUILD_SQL, key)
             existing = cursor.fetchone()
             build_id: int | None = None

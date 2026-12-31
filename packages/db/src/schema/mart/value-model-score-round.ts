@@ -39,7 +39,8 @@ export const valueModelScoreRound = martSchema.table(
     /**
      * 그 공고를 개찰하기 전에 알 수 있던 자료로 만든 K2 값 목록이다. 규칙과 칸은 `mart.learned_pick_value.ticket_multiples`와 같다
      * (`learnedPickTickets`). K2 줄에만 있다. 비울 수 있게 둔 까닭은 이 열을 모르는 앞 버전 재생 작업이 열 이름을 적은 insert로 줄을
-     * 쓰기 때문이다. 목록이 없는 K2 줄은 목록을 만들기 전 규칙(`calc_version`이 `vcr4` 이하)으로 계산한 줄이다.
+     * 쓰기 때문이다. 목록이 없는 K2 줄은 목록을 만들기 전 규칙(`calc_version`이 `vcr4` 이하)으로 계산했거나, 앞 버전으로 롤백한 동안 목록 없이
+     * 옮긴 줄이다. 재생 작업은 그런 줄이 활성 성적에 있는 업체를 다시 계산한다.
      */
     ticketMultiples: smallint("ticket_multiples").array(),
     // 이 줄을 실제로 계산한 build와 그 계보다(달 성적과 같다).
