@@ -2,7 +2,7 @@
 id: OPERATION-BUDGET
 status: active
 canonical_for: operation-performance-budget-and-load-model
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-31
 review_trigger: tier-numbers-load-model-or-peak-season-measurement-change
 ---
 
@@ -19,7 +19,7 @@ PR 검사의 셈 규칙, 기준을 넘는 operation을 다루는 절차를 적�
 | 요청당 SQL 문장 수 | `apps/server/src/testing/read-plan.integration.test.ts`의 operation 검사 | PR마다 | 예(같은 코드면 같은 수) |
 | 요청당 추정 읽는 행 | 같은 시험(운영 통계 주입 + 운영 planner 설정 + `EXPLAIN`) | PR마다 | 예(같은 통계면 같은 계획) |
 | p95 서버 지연, 오류율 | 부하 시험(`tools/load/`, Argo `eatbid-load-test`) | 정기 | 아니오(기계·캐시에 따라 흔들림) |
-| 운영 실제 SQL 수 | 서버 `request_completed`의 `sqlStatements` | 항상 | 운영 사실 |
+| 운영 실제 p95, SQL 수 | 서버 `request_completed`의 `durationMs`·`sqlStatements`. `pnpm ops:speed`가 operation마다 등급과 견준다([진단 지도](diagnosis-map.md)) | 항상 | 운영 사실(요청이 20개보다 적으면 판정하지 않음) |
 
 ## 2. 등급표 읽는 법
 
