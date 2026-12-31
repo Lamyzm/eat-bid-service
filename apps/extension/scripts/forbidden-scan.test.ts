@@ -38,6 +38,16 @@ describe('확장 금지 검사(ADR 0077)', () => {
     expect(ruleIds([{ path: 'chunks/sidepanel.js', text: 'db.transaction("x")' }])).toEqual([]);
   });
 
+  test('eaT 창을 닫거나 다시 불러오는 코드를 잡는다', () => {
+    for (const closing of ['app.gv_cfMdi.form.gfn_closeMdiForm("win2310200")', 'frame.form.close()']) {
+      expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: closing }])).toEqual(['page-close-window']);
+    }
+    for (const reloading of ['work.reload()', 'location.reload()', 'frame.set_formurl("ep_tm::x.xfdl")', 'location.replace("/")', 'location.assign("/")']) {
+      expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: reloading }])).toEqual(['page-reload-window']);
+    }
+    expect(ruleIds([{ path: 'chunks/sidepanel.js', text: 'location.reload()' }])).toEqual([]);
+  });
+
   test('산출물 폴더에 금지 문자열이 있으면 실패하고 비어 있으면 통과가 아니라 오류다', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'eatbid-forbidden-'));
     try {

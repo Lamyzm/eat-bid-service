@@ -136,6 +136,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
       "/api/v1/me/organizations/{organizationId}/record",
+      // 확장 패널이 공고를 열지 않은 화면에 보이는 오늘 넣을 공고다(#1556).
+      "/api/v1/me/panel-today",
       "/api/v1/me/readiness",
       // 넣을 공고 `최근 넣은` 칩·`참가 제한 지역` 칸의 지역별 넣은 공고 수다(#1246).
       "/api/v1/me/recent-bid-areas",
@@ -340,6 +342,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listMyNoticeValueStates",
         "listMyOpeningDays",
+        "listMyPanelTodayNotices",
         "listMyRecentBidAreas",
         "listMyResultAuctions",
         "listNationalAwardPoints",

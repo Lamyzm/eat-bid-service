@@ -30,6 +30,7 @@ import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations"
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
 import { myPanelNoticeV1OperationRegistry } from "./v1/me/panel-notice.operations";
+import { myPanelTodayV1OperationRegistry } from "./v1/me/panel-today.operations";
 import { myBusinessEatObservationV1OperationRegistry } from "./v1/me/business-eat-observation.operations";
 import { myBidReviewV1OperationRegistry } from "./v1/me/bid-review.operations";
 import { myFloorBidV1OperationRegistry } from "./v1/me/floor-bids.operations";
@@ -126,6 +127,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...myBusinessBidValueV1OperationRegistry,
   // 같은 패널이 보는 공고의 지난 낙찰과 개찰 결과다. 값 조회를 넓히면 옛 확장의 strict 검증이 깨져 따로 둔다(#1389).
   ...myPanelNoticeV1OperationRegistry,
+  ...myPanelTodayV1OperationRegistry,
   // 확장이 사용자 eaT 세션에서 읽은 판정·넣은 금액을 그 사업장의 관측으로 남긴다(ADR 0078 결정 7, #272).
   ...myBusinessEatObservationV1OperationRegistry,
   // 결과·성적·공고 상세·학교·확장이 같은 공고를 같은 값으로 세는 공고 장부다(#307). 내 사업장 범위의 개인 응답이라 `me`에 산다.
