@@ -4,10 +4,10 @@
  */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
-import { formatBidValuePercent, withoutPercent } from '@/shared/lib/number-format';
 
 import type { BusinessCell } from '@/app/(workspace)/auctions/[auctionId]/_utils/business-cells';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { rateDigits, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { EatbidCell, MoneyRate, OwnValue } from './own-values';
 
@@ -34,7 +34,7 @@ const enteredIn = (rows: readonly OwnValue[]) => rows.filter(({ bid }) => bid !=
 /** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
 export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
   return (
-    formatBidValuePercent(bid.rate.text) === formatBidValuePercent(offer.rate.text) ||
+    ratePercent(bid.rate) === ratePercent(offer.rate) ||
     wonDigits(bid.amount) === wonDigits(offer.amount)
   );
 }
@@ -96,7 +96,7 @@ function belowOf(value: OwnValue, floorRate: string | null): OfferFace['below'] 
   if (other !== null)
     return {
       kind: 'offer',
-      percent: formatBidValuePercent(other.rate.text),
+      percent: ratePercent(other.rate),
       amount: wonText(other.amount)
     };
   switch (eatbid.kind) {
@@ -104,8 +104,10 @@ function belowOf(value: OwnValue, floorRate: string | null): OfferFace['below'] 
       return { kind: 'note', text: '추천과 같은 값' };
     case 'none':
       return eatbid.byFloorRate ? { kind: 'note', text: floorRateReason(floorRate) } : null;
-    default:
-      return { kind: 'note', text: `추천은 ${wordOf(eatbid)}` };
+    case 'locked':
+      return { kind: 'note', text: '이용권이 있으면 추천을 볼 수 있어요' };
+    case 'not-computed':
+      return { kind: 'note', text: '추천은 아직 계산 전이에요' };
   }
 }
 
@@ -127,7 +129,7 @@ export function offerFace(input: {
         ? shown
         : {
             kind: 'value',
-            text: formatBidValuePercent(shown.value.rate.text),
+            text: ratePercent(shown.value.rate),
             isOffer: bid === null && isMixed
           },
     amount: shown.kind === 'word' ? null : wonText(shown.value.amount),
@@ -147,9 +149,8 @@ function copyOf(eatbid: EatbidCell): BusinessCell['copy'] {
 }
 
 function mainOf(shown: Shown, eatbid: EatbidCell): BusinessCell['main'] {
-  if (shown.kind === 'value')
-    return { kind: 'value', text: withoutPercent(formatBidValuePercent(shown.value.rate.text)) };
-  return eatbid.kind === 'locked' ? { kind: 'locked' } : { kind: 'none' };
+  if (shown.kind === 'value') return { kind: 'value', text: rateDigits(shown.value.rate) };
+  return eatbid.kind === 'locked' ? { kind: 'locked' } : { kind: 'none', reason: shown.text };
 }
 
 export function valueCells(rows: readonly OwnValue[], biddable: boolean): readonly BusinessCell[] {
@@ -169,7 +170,7 @@ export function valueCells(rows: readonly OwnValue[], biddable: boolean): readon
           : isMixed && offered
             ? { text: '추천', tone: 'offer' }
             : null,
-      suggested: other === null ? null : withoutPercent(formatBidValuePercent(other.rate.text)),
+      suggested: other === null ? null : rateDigits(other.rate),
       amount: shown.kind === 'word' ? null : wonText(shown.value.amount),
       copy: biddable ? copyOf(eatbid) : null
     };

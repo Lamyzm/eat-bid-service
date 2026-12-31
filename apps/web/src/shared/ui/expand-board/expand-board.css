@@ -525,6 +525,26 @@
       margin-top: 0 !important;
     }
   }
+  /* 좁고 낮은 반칸은 제목도 안내도 두 줄이다. 글과 단추를 한 단 줄여 `다시 시도`가 칸 안에 다 선다. */
+  @container tile ((width < 15rem) and (height < 10.25rem)) {
+    [data-slot='tile-face'] > [data-slot='section-boundary'] > [data-failed] {
+      margin-top: 0.25rem;
+      [data-slot='empty-state'] {
+        gap: 0.375rem !important;
+      }
+      [data-slot='empty-title'] {
+        font-size: 0.875rem !important;
+        line-height: 1.35 !important;
+      }
+      [data-slot='empty-content'] {
+        margin-top: 0 !important;
+      }
+      [data-slot='button'] {
+        height: 2rem !important;
+        padding-inline: 0.75rem !important;
+      }
+    }
+  }
   [data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed] {
     position: absolute;
     inset: 0;
@@ -740,11 +760,12 @@
   /* 칸마다 높이를 정한 판은 줄이 칸보다 높아지지 않는다. 높아지면 칸 사이가 벌어진다. */
   [data-slot='expand-board']:has([data-phone='long']) {
     grid-auto-rows: auto;
-    [data-slot='board-cell']:is([data-phone='half'], [data-phone='full']) {
-      height: 13.25rem;
-    }
   }
   @variant max-lg {
+    [data-slot='expand-board']:has([data-phone='long'])
+      [data-slot='board-cell']:is([data-phone='half'], [data-phone='full']) {
+      height: 13.25rem;
+    }
     [data-slot='tile-body'] {
       padding: 1rem 1.125rem;
     }

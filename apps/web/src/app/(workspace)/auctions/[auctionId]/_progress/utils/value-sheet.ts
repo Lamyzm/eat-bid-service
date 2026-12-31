@@ -3,8 +3,9 @@
  * 없는 공고에서는 금액과 차이의 열을 두지 않는다.
  */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
-import { formatBidValuePercent, formatPercentPointDelta } from '@/shared/lib/number-format';
+import { formatPercentPointDelta } from '@/shared/lib/number-format';
 
+import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { EatbidCell, OwnValue } from './own-values';
 import type { PlaceMark } from './place-plot';
@@ -41,7 +42,7 @@ function offerCell(cell: EatbidCell, biddable: boolean): OfferCell {
     case 'value':
       return {
         kind: 'value',
-        percent: formatBidValuePercent(cell.value.rate.text),
+        percent: ratePercent(cell.value.rate),
         amount: wonText(cell.value.amount),
         digits: biddable ? wonDigits(cell.value.amount) : null
       };
@@ -66,7 +67,7 @@ export function valueSheet(values: readonly OwnValue[], biddable: boolean): Valu
       businessId: value.businessId,
       name: value.name,
       offer: offerCell(value.eatbid, biddable),
-      bid: value.bid === null ? null : formatBidValuePercent(value.bid.rate.text),
+      bid: value.bid === null ? null : ratePercent(value.bid.rate),
       gap: gapText(value)
     })),
     hasOffer,

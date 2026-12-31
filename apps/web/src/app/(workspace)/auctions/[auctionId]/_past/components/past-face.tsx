@@ -1,7 +1,6 @@
 /** @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림 — 을 그린다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다. */
 'use client';
 
-import { MergedName } from '@/entities/value-method/components/merged-name';
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import {
@@ -61,7 +60,7 @@ export function PastFace({
     );
   const recent = awarded.slice(-MOST);
   const series = faceSeries(recent, standing, values);
-  // 사업장을 바꾸면 이름의 길이와 추천 줄의 수가 달라진다. 늘 같은 이름을 앞에 세워 범례가 옆으로 밀리지 않게 한다.
+  // 사업장을 바꾸면 이름의 길이가 달라진다. 늘 같은 이름을 앞에 세워 범례가 옆으로 밀리지 않게 한다.
   const won = series.filter(({ key }) => key === 'won');
   const others = series.filter(({ key }) => key !== 'won');
   return (
@@ -93,9 +92,9 @@ export function PastFace({
 }
 
 function SeriesMarks({ series }: { readonly series: readonly PastSeries[] }) {
-  return series.map(({ key, name, method = null, look }) => (
+  return series.map(({ key, name, look }) => (
     <LegendMark key={key} className={cn(look.swatch, swatchShape(look))}>
-      <MergedName name={name} sole={method} />
+      {name}
     </LegendMark>
   ));
 }

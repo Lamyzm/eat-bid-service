@@ -28,7 +28,7 @@ export function CopyOffer({
         {isDone ? '복사됨' : isOther ? '추천 복사' : '복사'}
       </Button>
       <span role='status' className='sr-only'>
-        {isDone ? '복사됨' : ''}
+        {isDone ? `${name} 추천을 복사했어요` : ''}
       </span>
     </>
   );

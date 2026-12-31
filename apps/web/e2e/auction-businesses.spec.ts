@@ -28,6 +28,25 @@ const more = (page: Page) =>
       name: /나머지/
     });
 
+/** 칸마다 이름, 값, 금액이 칸 안에 들고 서로 겹치지 않는지 본다. 어긋난 것을 이름과 함께 돌려준다. */
+const spilled = (page: Page) =>
+  tile(page, 'roster')
+    .locator('[data-slot="business-cell"]')
+    .evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const frame = cell.getBoundingClientRect();
+        const boxes = [...cell.querySelectorAll('[data-slot^="cell-"]')]
+          .map((part) => ({
+            slot: part.getAttribute('data-slot'),
+            at: part.getBoundingClientRect()
+          }))
+          .filter(({ at }) => at.width > 1 && at.height > 1);
+        return boxes
+          .filter(({ at }) => at.right > frame.right + 1 || at.bottom > frame.bottom + 1)
+          .map(({ slot }) => `${cell.textContent} ${slot}`);
+      })
+    );
+
 async function close(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-slot="board-tile"][data-expanded]')).toHaveCount(0);
@@ -52,10 +71,73 @@ test('사업장이 열네 곳이면 마지막 칸이 나머지를 펴고, 표에
   await expect(page).toHaveURL(/biz=314/);
   await expect(table.getByRole('button', { pressed: true })).toHaveText('여울목수산');
   await expect(standingValue(page).filter({ visible: true })).toContainText('여울목수산');
-  expect(await shifts()).toBe(0);
+  // 글자가 바뀐 칸은 소수점 아래에서 움직일 수 있다. 눈에 보이는 밀림은 이보다 백 배 넘게 크다.
+  expect(await shifts()).toBeLessThan(0.001);
   await close(page);
   await expect(pickedCell(page)).toContainText('여울목수산');
   await expect(more(page)).toHaveText(/나머지\s*5곳/);
+});
+
+test('사업장이 세 곳에서 다섯 곳이면 칸이 한 줄에 서고 이름과 값, 금액이 칸을 넘지 않는다', async ({
+  page
+}) => {
+  for (const account of ['3', '5'])
+    for (const notice of [NOTICE.upcoming, NOTICE.opened]) {
+      await openNotice(page, notice, { account });
+      for (const size of [
+        { width: 1366, height: 768 },
+        { width: 1024, height: 768 },
+        { width: 2560, height: 1440 }
+      ]) {
+        const where = `${account}곳 ${notice} ${size.width}`;
+        await page.setViewportSize(size);
+        await settled(page);
+        const cells = tile(page, 'roster').locator('[data-slot="business-cell"]');
+        await expect(cells, where).toHaveCount(Number(account));
+        const tops = await cells.evaluateAll((all) =>
+          all.map((cell) => Math.round(cell.getBoundingClientRect().top))
+        );
+        expect(new Set(tops).size, where).toBe(1);
+        expect(await spilled(page), where).toEqual([]);
+      }
+    }
+});
+
+test('나머지 칸을 자판으로 펴면 초점이 닫기 단추로 가고, 닫으면 여는 단추로 돌아온다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.upcoming, { account: '14' });
+  await more(page).focus();
+  await page.keyboard.press('Enter');
+  await opened(page, 'roster');
+  await expect(toggle(page, 'roster')).toBeFocused();
+  await close(page);
+  await expect(toggle(page, 'roster')).toBeFocused();
+});
+
+test('결과가 나온 공고에서 어느 사업장을 골라도 등수와 그림, 사업장 칸의 자리가 그대로다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.opened);
+  const places = async () => {
+    await page.mouse.move(0, 0);
+    await settled(page);
+    return tile(page, 'roster').evaluate((area) =>
+      ['notice-number', 'notice-roster', 'cells-head', 'business-cells'].map((slot) => {
+        const { x, y, width } = area
+          .querySelector(`[data-slot="${slot}"]`)!
+          .getBoundingClientRect();
+        return `${slot} ${Math.round(x)},${Math.round(y)} ${Math.round(width)}`;
+      })
+    );
+  };
+  const before = await places();
+  const shifts = await watchShifts(page, { countAfterInput: true });
+  for (const name of ['들꽃축산', '맑은샘식품', '온누리미트', '해오름푸드']) {
+    await pickStanding(page, name);
+    expect(await places(), name).toEqual(before);
+  }
+  expect(await shifts()).toBe(0);
 });
 
 test('결과가 나온 공고에서는 펼친 명단의 내 사업장 줄을 누르면 기준 사업장이 바뀐다', async ({

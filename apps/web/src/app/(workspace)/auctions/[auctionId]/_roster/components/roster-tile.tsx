@@ -9,6 +9,7 @@ import { BusinessCells } from '@/app/(workspace)/auctions/[auctionId]/_component
 import { NoticeStripSkeleton } from '@/app/(workspace)/auctions/[auctionId]/_components/notice-strip';
 import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/read-face';
 import { useNoticeRoster } from '../hooks/use-notice-roster';
+import { useResultCells } from '../hooks/use-result-cells';
 import { resultTally } from '../utils/result-cells';
 import { ROSTER_TILE } from '../utils/tile';
 import { RosterFace } from './roster-face';
@@ -18,7 +19,8 @@ const RosterFull = lazyFull(() => import('./roster-full'));
 
 export function RosterTile() {
   const { openId, open } = useBoard();
-  const { roster, standing, pick, cells, floor, floorRate, absent } = useNoticeRoster();
+  const { roster, standing, pick, floor, floorRate, absent } = useNoticeRoster();
+  const cells = useResultCells();
   const title = standing?.name ?? ROSTER_TILE.title;
   const standingId = standing?.businessId ?? null;
   return (
@@ -44,6 +46,7 @@ export function RosterTile() {
                   <BusinessCells
                     cells={cells}
                     standingId={standingId}
+                    label='사업장마다 넣은 값과 등수'
                     words={<span>넣은 값</span>}
                     tally={resultTally(rows, floor !== null)}
                     onPick={pick}

@@ -36,7 +36,7 @@ describe('결과가 나온 공고의 첫 자리', () => {
     const mine = rowOf('우리', '88.4', { place: 2, won: true, amount: '7602400.00' });
     const words = wordsOf(first, mine, rowOf('다온', '88.5', { place: 3 }));
     expect(words.number).toEqual({ kind: 'word', text: '낙찰' });
-    expect(words.lines).toEqual(['낙찰 금액 7,602,400원', '3등 다온보다 0.100%p 낮은 값']);
+    expect(words.lines).toEqual(['낙찰 금액 7,602,400원', '3등보다 0.100%p 낮은 값']);
     expect(wordsOf(first, { ...mine, amount: null }).lines).toEqual(['낙찰 88.400%']);
   });
 

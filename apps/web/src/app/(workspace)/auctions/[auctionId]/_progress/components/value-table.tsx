@@ -14,10 +14,16 @@ import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/s
 import { useCopy } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-copy';
 import type { OfferCell, ValueSheet } from '../utils/value-sheet';
 
+type SheetRow = ValueSheet['rows'][number];
+const digitsOf = ({ offer }: SheetRow) => (offer.kind === 'value' ? offer.digits : null);
+const keyOf = (row: SheetRow) => `${row.businessId}:${digitsOf(row)}`;
+
 /** 판이 좁으면 셈으로 나오는 열부터 뺀다. 가장 좁으면 복사도 빼고, 고른 사업장의 큰 값 옆에서 복사한다. */
 const GAP = '@max-lg/table:hidden';
 const AMOUNT = '@max-md/table:hidden';
 const COPY = '@max-2xs/table:hidden';
+/** 여덟 글자 이름이 다 선다. 그보다 좁은 판에서 줄어든 이름은 마우스를 올리면 다 보이고, 고른 사업장의 이름은 왼쪽 큰 값 위에 있다. */
+const NAME = 'max-w-0 min-w-32 @max-2xl/table:w-full @max-lg/table:min-w-24 @max-md/table:min-w-21';
 
 export function ValueTable({
   sheet: { rows, hasOffer, hasCopy },
@@ -29,7 +35,7 @@ export function ValueTable({
   readonly onPick: (businessId: string) => void;
 }) {
   const { copied, copy } = useCopy();
-  const done = rows.find(({ businessId }) => businessId === copied) ?? null;
+  const done = rows.find((row) => keyOf(row) === copied) ?? null;
   return (
     <div
       data-slot='value-table'
@@ -62,13 +68,13 @@ export function ValueTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map(({ businessId, name, offer, bid, gap }) => {
+          {rows.map((row) => {
+            const { businessId, name, offer, bid, gap } = row;
             const isPicked = businessId === standingId;
-            const isDone = businessId === copied;
-            const digits = offer.kind === 'value' ? offer.digits : null;
+            const digits = digitsOf(row);
             return (
               <TableRow key={businessId} data-picked={isPicked || undefined} className='relative'>
-                <TableHead scope='row' className='max-w-0 min-w-24 max-sm:min-w-21 max-sm:pl-2'>
+                <TableHead scope='row' className={cn('max-sm:pl-2', NAME)}>
                   {/* 줄 어디를 눌러도 이 단추가 받는다. 복사만 그 위에 선다. */}
                   <Button
                     variant='ghost'
@@ -77,7 +83,9 @@ export function ValueTable({
                     className='h-auto max-w-full justify-start rounded-focus p-0 text-control font-bold text-ink-1 hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand'
                     onClick={() => onPick(businessId)}
                   >
-                    <span className='truncate'>{name}</span>
+                    <span className='truncate' title={name}>
+                      {name}
+                    </span>
                   </Button>
                 </TableHead>
                 <TableCell className='text-control font-bold text-plot-k2-ink'>
@@ -95,9 +103,9 @@ export function ValueTable({
                         variant='neutral'
                         className='relative h-7.5 min-w-13.5 rounded-chip px-2.5 text-table font-bold max-lg:h-11'
                         aria-label={`${name} 추천 복사`}
-                        onClick={() => copy(digits, businessId)}
+                        onClick={() => copy(digits, keyOf(row))}
                       >
-                        {isDone ? '복사됨' : '복사'}
+                        {row === done ? '복사됨' : '복사'}
                       </Button>
                     )}
                   </TableCell>
@@ -110,7 +118,7 @@ export function ValueTable({
         </TableBody>
       </SheetTable>
       <span role='status' className='sr-only'>
-        {done === null ? null : `${done.name} 추천 복사했어요`}
+        {done === null ? null : `${done.name} 추천을 복사했어요`}
       </span>
     </div>
   );

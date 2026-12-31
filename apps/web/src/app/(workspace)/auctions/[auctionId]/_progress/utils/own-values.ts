@@ -4,7 +4,7 @@
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { gapOf, rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { cutRateOf, gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 export interface MoneyRate {
   readonly rate: Rate;
@@ -14,8 +14,6 @@ export interface MoneyRate {
 export type EatbidCell =
   | {
       readonly kind: 'value';
-      /** 유찰 공고의 응답은 방식을 싣지 않아 null이다. */
-      readonly modelId: string | null;
       readonly value: MoneyRate;
     }
   | { readonly kind: 'locked' }
@@ -42,9 +40,8 @@ function beforeCell(cell: BeforeCell): EatbidCell {
     case 'value':
       return {
         kind: 'value',
-        modelId: cell.modelId,
         value: {
-          rate: rateOf(cell.position.baseRelativeRate.value),
+          rate: cutRateOf(cell.position.baseRelativeRate.value),
           amount: cell.position.amount.amount
         }
       };
@@ -65,7 +62,7 @@ interface LedgerValue {
 }
 
 function moneyRate(value: LedgerValue | null): MoneyRate | null {
-  return value === null ? null : { rate: rateOf(value.rate.value), amount: value.amount.amount };
+  return value === null ? null : { rate: cutRateOf(value.rate.value), amount: value.amount.amount };
 }
 
 function named(
@@ -103,8 +100,7 @@ function shownCell(shown: ShownValue, offered: boolean): EatbidCell {
   if (shown.state === 'value')
     return {
       kind: 'value',
-      modelId: null,
-      value: { rate: rateOf(shown.value.rate.value), amount: shown.value.amount.amount }
+      value: { rate: cutRateOf(shown.value.rate.value), amount: shown.value.amount.amount }
     };
   if (!offered) return { kind: 'none', byFloorRate: false };
   return { kind: shown.reason === 'outside-pass' ? 'locked' : 'not-computed' };

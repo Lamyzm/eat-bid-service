@@ -13,8 +13,8 @@
     padding-bottom: 0.75rem;
     font-variant-numeric: tabular-nums;
     > [data-slot='notice-number'] {
+      --number: clamp(2.75rem, 15cqw, 5rem);
       min-width: 7rem;
-      font-size: clamp(2.75rem, 15cqw, 5rem);
       &[data-long] {
         font-size: clamp(1.75rem, 9cqw, 3rem);
       }
@@ -50,6 +50,7 @@
       flex-wrap: wrap;
       gap: 0.5rem 1.25rem;
       > [data-slot='notice-number'] {
+        height: 3rem;
         font-size: 2.5rem;
         line-height: 1.2;
         &[data-long] {

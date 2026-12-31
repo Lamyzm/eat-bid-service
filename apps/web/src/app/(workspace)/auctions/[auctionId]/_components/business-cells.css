@@ -1,9 +1,10 @@
-/* 맨 위 칸의 사업장 격자다(#1547). 열 곳까지 두 줄로 서고, 다섯 곳까지는 칸이 커서 금액도 함께 선다. 칸 안의 크기는 칸 폭을 따른다. */
-@reference '../../../../../../styles/tokens/breakpoints.css';
+/* 맨 위 칸의 사업장 격자다(#1547). 열 곳까지 두 줄로 서고, 다섯 곳까지는 한 줄로 서서 금액도 함께 보인다. 칸 안의 크기는 칸 폭을 따른다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
 @layer components {
   [data-slot='cells-head'] {
+    position: relative;
     display: flex;
     align-items: baseline;
     gap: 0.625rem;
@@ -26,14 +27,29 @@
       color: var(--eb-tile-blue-offer);
     }
   }
-  /* 복사했다는 글은 수가 선 자리에 겹쳐 선다. 줄이 늘지 않아 아래의 칸이 밀리지 않는다. */
   [data-slot='cells-tally'] {
-    position: relative;
     margin-left: auto;
-    [role='status'] {
-      position: absolute;
-      top: 0;
-      right: 0;
+  }
+  /* 복사했다는 글은 머리에 겹쳐 서고 그동안 다른 말은 비운다. 줄이 늘지 않아 아래의 칸이 밀리지 않는다. 이름이 길면 이름만 줄인다. */
+  [data-slot='cells-said'] {
+    position: absolute;
+    top: 0;
+    right: 2.5rem;
+    display: flex;
+    max-width: calc(100% - 2.5rem);
+    color: var(--tile-ink);
+    white-space: pre;
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+  [data-slot='cells-head'][data-said] > :not(h3, [data-slot='cells-said']) {
+    opacity: 0;
+  }
+  @media (width < 1240px) {
+    [data-slot='cells-head'][data-said] > h3 {
+      opacity: 0;
     }
   }
   [data-slot='business-cells'] {
@@ -44,7 +60,9 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.375rem;
     &[data-few] {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      grid-template-columns: none;
       gap: 0.5rem;
     }
   }
@@ -83,7 +101,7 @@
   [data-slot='cell-name'] {
     display: flex;
     min-width: 0;
-    gap: 0.3125rem;
+    gap: 0.1875rem;
     color: var(--cell-sub);
     font-size: 0.8125rem;
     line-height: 1.4;
@@ -101,12 +119,16 @@
     flex: 1 1 0;
     flex-flow: row-reverse wrap;
     justify-content: flex-end;
-    column-gap: 0.1875rem;
+    align-items: baseline;
+    column-gap: 0.125rem;
     overflow: hidden;
     color: var(--cell-offer);
     letter-spacing: -0.03em;
     b {
       font-weight: 700;
+    }
+    span {
+      font-size: 0.75rem;
     }
   }
   [data-slot='cell-value'] {
@@ -157,16 +179,22 @@
     right: 0.25rem;
     translate: 0 -50%;
   }
-  /* 큰 창의 열 칸은 이름이 칸 폭을 다 쓰고, 복사는 값 옆 아래에 선다. */
+  /* 큰 창에서는 이름과 추천이 칸 폭을 다 쓰고, 복사는 값 옆 아래에 선다. 윗줄의 추천을 덮지 않을 만큼 작다. */
   @variant lg {
-    [data-slot='business-cells']:not([data-few]) {
+    [data-slot='business-cells'] {
       [data-slot='cell-copy'] {
+        --copy-size: 1.75rem;
         top: auto;
         bottom: 0.1875rem;
         translate: none;
       }
+    }
+    [data-slot='business-cells']:not([data-few]) {
+      [data-slot='cell-face'] {
+        padding-left: 0.5rem;
+      }
       [data-copyable] [data-slot='cell-name'] {
-        margin-right: -1.625rem;
+        margin-right: -1.875rem;
       }
     }
     @media (height > 800px) {
@@ -206,9 +234,12 @@
       --copy-size: 1.75rem;
       right: 0.125rem;
     }
+    [data-slot='business-cells']:not([data-few]) [data-copyable] [data-slot='cell-name'] {
+      margin-right: -1.5rem;
+    }
   }
-  /* 이보다 좁으면 값과 복사가 겹친다. 고른 사업장의 복사는 큰 값 옆에 늘 있다. `Button`의 `display`는 이 층보다 세서 `visibility`로 감춘다. */
-  @container business-cell (width <= 7.625rem) {
+  /* 이보다 좁으면 값 옆의 `넣음`이 복사에 밀려 잘린다. 고른 사업장의 복사는 큰 값 옆에 늘 있다. `Button`의 `display`는 이 층보다 세서 `visibility`로 감춘다. */
+  @container business-cell (width <= 7.75rem) {
     [data-slot='cell-copy'] {
       visibility: hidden;
     }
@@ -220,13 +251,19 @@
     [data-slot='business-cells']:not([data-few]) [data-copyable] [data-slot='cell-name'] {
       margin-right: 0;
     }
-  }
-  /* 노트북을 확대한 폭이다. 이름이 다 서도록 작은 추천을 빼고, 가장 좁으면 숫자 옆의 말도 뺀다. 넣은 값과 추천은 머리의 두 낱말처럼 글자색으로 나뉜다. */
-  @container business-cell (width <= 7.75rem) {
+    /* 이름이 다 서도록 작은 추천도 뺀다. */
     [data-slot='business-cells']:not([data-few]) [data-slot='cell-offer'] {
       display: none;
     }
+    /* 결과의 `하한미달`이 값 옆에 다 선다. */
+    [data-opened] [data-slot='cell-value'] {
+      gap: 0.125rem;
+      b {
+        letter-spacing: -0.03em;
+      }
+    }
   }
+  /* 노트북을 확대한 폭이다. 가장 좁으면 숫자 옆의 말도 뺀다. 넣은 값과 추천은 머리의 두 낱말처럼 글자색으로 나뉜다. */
   @container business-cell (width <= 6.5rem) {
     [data-slot='notice-strip']:not([data-opened]) [data-slot='cell-value'] > b ~ em {
       display: none;
@@ -256,10 +293,67 @@
     [data-slot='cell-amount'] {
       display: block;
     }
-    [data-slot='cell-copy'] {
-      top: 0.5rem;
-      right: 0.5rem;
-      translate: none;
+  }
+  @variant lg {
+    [data-slot='business-cells'][data-few] [data-slot='cell-copy'] {
+      right: 0.375rem;
+      bottom: 0.375rem;
+    }
+    /* 넷이나 다섯이 한 줄에 선 폭이다. 추천이 이름 아래로 내려서고, 이름은 위에 값과 금액은 아래에 맞춰 칸마다 줄이 어긋나지 않는다. */
+    @container business-cell (width <= 11.5rem) {
+      [data-slot='business-cells'][data-few] {
+        [data-slot='cell-face'] {
+          align-content: stretch;
+          grid-template-rows: minmax(0, 1fr) auto 1.1375rem;
+          gap: 0;
+          padding: 0.5rem 0.625rem;
+          @media (height <= 700px) {
+            padding-block: 0.3125rem;
+          }
+        }
+        [data-slot='cell-name'] {
+          display: block;
+          font-size: 0.875rem;
+          > :first-child {
+            display: block;
+          }
+        }
+        [data-slot='cell-value'] b {
+          font-size: clamp(1.0625rem, 16cqw, 1.5rem);
+        }
+        [data-slot='cell-value'] em {
+          font-size: 0.8125rem;
+        }
+        [data-slot='cell-amount'] {
+          font-size: 0.8125rem;
+        }
+        [data-slot='cell-copy'] {
+          right: 0.1875rem;
+          bottom: 0.1875rem;
+        }
+      }
+      /* 결과의 `하한미달`은 값 옆에 다 서지 못한다. 등수가 값 위에 선다. */
+      [data-opened] [data-slot='business-cells'][data-few] [data-slot='cell-value'] {
+        flex-direction: column-reverse;
+        align-items: flex-start;
+        gap: 0;
+      }
+    }
+    /* 노트북을 확대한 폭의 다섯 칸이다. 금액이 잘리므로 빼고 이름을 다 세운다. 금액은 고른 사업장의 큰 값 아래와 펼친 표에 있다. */
+    @container business-cell (width <= 6.5rem) {
+      [data-slot='business-cells'][data-few] {
+        [data-slot='cell-face'] {
+          grid-template-rows: minmax(0, 1fr) auto;
+          padding-inline: 0.4375rem;
+        }
+        [data-slot='cell-name'] {
+          font-size: 0.8125rem;
+          letter-spacing: -0.04em;
+        }
+        [data-slot='cell-amount'] {
+          display: none;
+        }
+      }
     }
   }
   /* 좁은 노트북 폭에서 결과가 나온 공고는 등수만 선다. 넣은 값은 고른 사업장의 그림과 펼친 명단에 있다. */
@@ -281,6 +375,11 @@
     }
   }
   @variant max-lg {
+    [data-slot='cells-said'] {
+      right: auto;
+      left: 0;
+      max-width: 100%;
+    }
     [data-slot='cells-head'] {
       padding-right: 0;
       @media (width < 360px) {
@@ -310,6 +409,7 @@
       }
     }
     [data-slot='business-cells'][data-few] {
+      grid-auto-flow: row;
       grid-auto-rows: 5.5rem;
       grid-template-columns: minmax(0, 1fr);
       [data-slot='cell-value'] b {

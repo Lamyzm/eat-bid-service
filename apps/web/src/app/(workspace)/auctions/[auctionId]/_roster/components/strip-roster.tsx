@@ -82,7 +82,12 @@ function Zoomed({
       ))}
       <g textAnchor='middle' className='fill-tile-ink text-label font-bold tabular-nums'>
         {tags.map(({ key, text, x, y: line }) => (
-          <text key={key} x={x} y={line}>
+          <text
+            key={key}
+            x={x}
+            y={line}
+            className={cn(key === 'won' && 'fill-(--eb-tile-blue-won)')}
+          >
             {text}
           </text>
         ))}

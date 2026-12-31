@@ -6,9 +6,9 @@ import { Icons } from '@/shared/ui/icons';
 
 import type { BusinessCell } from '../_utils/business-cells';
 
-/** `Button`의 크기와 배치를 칸으로 되돌린다. 안쪽 여백과 글자는 `business-cells.css`가 정한다. */
+/** `Button`의 크기와 배치를 칸으로 되돌린다. 안쪽 여백과 글자는 `business-cells.css`가 정한다. 올린 칸은 테두리만 밝힌다 — 바탕을 밝히면 작은 글자가 흐려진다. */
 export const CELL_BUTTON =
-  'absolute inset-0 block h-auto w-auto rounded-cta border-tile-line p-0 text-left text-inherit hover:bg-(--eb-tile-blue-hover) hover:text-inherit focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-tile-ink aria-pressed:border-tile-ink aria-pressed:bg-tile-ink aria-pressed:text-tile-ground aria-pressed:hover:bg-tile-ink aria-pressed:hover:text-tile-ground';
+  'absolute inset-0 block h-auto w-auto rounded-cta border-tile-line p-0 text-left text-inherit hover:border-tile-sub hover:bg-transparent hover:text-inherit focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-tile-ink aria-pressed:border-tile-ink aria-pressed:bg-tile-ink aria-pressed:text-tile-ground aria-pressed:hover:border-tile-ink aria-pressed:hover:bg-tile-ink aria-pressed:hover:text-tile-ground';
 
 /** 크기와 색은 칸(`--copy-*`)이 정한다. 고른 칸은 희므로 단추의 색이 뒤집힌다. */
 const COPY =
@@ -70,6 +70,7 @@ export function BusinessButton({
           data-done={isCopied || undefined}
           className={COPY}
           aria-label={`${name} 추천 복사`}
+          title='추천 복사'
           onClick={() => onCopy(copy.digits)}
         >
           {isCopied ? (
@@ -101,6 +102,11 @@ function CellMain({ cell: { main, note } }: { readonly cell: BusinessCell }) {
         </b>
       );
     case 'none':
-      return note === null ? <b>–</b> : null;
+      return note === null ? (
+        <b>
+          <span aria-hidden>–</span>
+          <span className='sr-only'>{main.reason}</span>
+        </b>
+      ) : null;
   }
 }

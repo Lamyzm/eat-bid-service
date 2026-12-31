@@ -13,18 +13,22 @@ import type { OfferFace } from '../utils/strip-values';
 import { CopyOffer } from './copy-offer';
 import { isLongTime, ProgressTime } from './progress-time';
 
+interface Offered {
+  readonly name: string;
+  readonly face: OfferFace;
+}
+
 export function ProgressFace({
   progress,
   lines,
-  name,
   offer,
   value,
   side
 }: {
   readonly progress: Progress;
   readonly lines: readonly string[];
-  readonly name: string | null;
-  readonly offer: OfferFace | null;
+  /** 비킨 칸에 남길 값이다. */
+  readonly offer: Offered | null;
   /** 둘째 자리다. 설 것이 없으면 자리를 두지 않는다. */
   readonly value: ReactNode;
   /** 셋째 자리다. */
@@ -38,9 +42,9 @@ export function ProgressFace({
         <TileNumber asideOnly>{time}</TileNumber>
       ) : (
         <>
-          <TileNumber asideOnly>{offer.main.text}</TileNumber>
+          <TileNumber asideOnly>{offer.face.main.text}</TileNumber>
           <StripAside>
-            <OfferAside name={name ?? ''} offer={offer} />
+            <OfferAside {...offer} />
             <p>
               {title} {time}
             </p>
@@ -58,8 +62,7 @@ export function ProgressFace({
   );
 }
 
-function OfferAside({ name, offer }: { readonly name: string; readonly offer: OfferFace }) {
-  const { amount, copy, below } = offer;
+function OfferAside({ name, face: { amount, copy, below } }: Offered) {
   return (
     <>
       {amount === null ? null : (

@@ -305,6 +305,15 @@ export function modelRate(target: Round, party: string, modelId: string): number
   );
 }
 
+/** 개찰 전 공고에 사업장마다 주는 값이다. 한 계정의 사업장은 한 공고에서 서로 다른 값을 받는다(ADR 0148). 값을 내지 않는 하한율이면 null이다. */
+export function offerRate(target: Round, party: string): number | null {
+  if (target.floorRate !== '90.000') return null;
+  return (
+    modelRate(target, party, 'k2') ??
+    fixed(target.floor + 0.04 + ((Number(party) * 37) % 23) * 0.041)
+  );
+}
+
 /** 이 값을 넣었다면의 등수다(하한 아래면 0). 자기 줄은 빼고 견준다. */
 export function replayRank(target: Round, party: string, rate: number): number {
   if (rate < target.floor) return 0;

@@ -2,8 +2,6 @@
  * @module 책임: 이번 값이 이 학교 지난 공고의 하한과 낙찰값 사이 어디에 서는지 그리는 그림의 자리를 셈한다. 줄 하나가 공고 하나이고 맨 아래 줄이 이번이다. 자릿수를
  * 빠뜨린 투찰처럼 멀리 떨어진 값은 끝에 세워, 그 하나 때문에 나머지가 한 점으로 뭉치지 않게 한다.
  */
-import { formatBidValuePercent, withoutPercent } from '@/shared/lib/number-format';
-
 import { rateDigits, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
@@ -146,8 +144,7 @@ export function placePlot(input: {
               width - RIGHT - VALUE_HALF,
               Math.max(VALUE_HALF, xOf(standing.rate.at))
             ),
-            // 개찰 전의 값이라 칸의 큰 숫자처럼 버린다.
-            text: withoutPercent(formatBidValuePercent(standing.rate.text)),
+            text: rateDigits(standing.rate),
             isOffer: standing.isOffer
           }
   };

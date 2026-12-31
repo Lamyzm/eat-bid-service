@@ -261,7 +261,7 @@ test.describe('계정', () => {
     });
     await openNotice(page, NOTICE.upcoming, { account: '3-nopass', open: 'roster' });
     const first = tile(page, 'roster');
-    await expect(first).toContainText('추천은 이용권 없음');
+    await expect(first).toContainText('이용권이 있으면 추천을 볼 수 있어요');
     await expect(first).toContainText('이용권이 있으면 개찰 전 공고에 eatbid 값이 나와요');
     await expect(first).toContainText('88.639%');
     await expect(
@@ -274,7 +274,7 @@ test.describe('계정', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
-    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('추천 K2');
+    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid 추천');
     await expect(page.locator('#main-content')).not.toContainText('이용권');
   });
 

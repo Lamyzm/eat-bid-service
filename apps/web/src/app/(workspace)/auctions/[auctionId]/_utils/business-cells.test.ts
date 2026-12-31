@@ -5,7 +5,7 @@ import { cellPage, isFew, type BusinessCell } from './business-cells';
 const cell = (index: number): BusinessCell => ({
   businessId: String(index),
   name: `${index}번 사업장`,
-  main: { kind: 'none' },
+  main: { kind: 'none', reason: '계산 전' },
   note: null,
   suggested: null,
   amount: null,

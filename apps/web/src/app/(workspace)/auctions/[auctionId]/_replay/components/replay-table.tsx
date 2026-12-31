@@ -1,6 +1,4 @@
-/** @module 책임: 공고마다 실제로 넣은 값과 방식마다의 값, 그 값이면 몇 등이었는지를 표로 그린다. 낙찰 자리는 바탕을 칠하고 하한미달은 흐린 글이다. */
-import { MergedName } from '@/entities/value-method/components/merged-name';
-import { SOURCE_NAME } from '@/entities/value-method/utils/selected-source';
+/** @module 책임: 공고마다 실제로 넣은 값과 `eatbid 추천`, 그 값이면 몇 등이었는지를 표로 그린다. 낙찰 자리는 바탕을 칠하고 하한미달은 흐린 글이다. */
 import { cn } from '@/shared/lib/cn';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -15,9 +13,9 @@ export function ReplayTable({ sheet: { lines, rows } }: { readonly sheet: Replay
       <TableHeader>
         <TableRow>
           <NoticeHeads />
-          {lines.map(({ key, head, method }) => (
+          {lines.map(({ key, name }) => (
             <TableHead key={key} scope='col' className='max-w-28 truncate'>
-              <MergedName name={head} sole={method} />
+              {name}
             </TableHead>
           ))}
         </TableRow>
@@ -38,7 +36,7 @@ export function ReplayTable({ sheet: { lines, rows } }: { readonly sheet: Replay
 
 function ValueCell({ cell, mine }: { readonly cell: ReplayCell | null; readonly mine: boolean }) {
   if (cell === null) return <TableCell className='text-ink-3'>–</TableCell>;
-  const { rate, won, low, place, method } = cell;
+  const { rate, won, low, place } = cell;
   return (
     <TableCell
       className={cn(
@@ -53,10 +51,7 @@ function ValueCell({ cell, mine }: { readonly cell: ReplayCell | null; readonly 
       )}
     >
       {rateDigits(rate)}
-      <Small className={won ? 'font-bold text-ink-1' : undefined}>
-        {method === null ? null : `${SOURCE_NAME[method]} `}
-        {place ?? '–'}
-      </Small>
+      <Small className={won ? 'font-bold text-ink-1' : undefined}>{place ?? '–'}</Small>
     </TableCell>
   );
 }

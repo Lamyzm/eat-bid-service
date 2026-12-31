@@ -30,7 +30,10 @@ export function resultCells(
     return {
       businessId,
       name,
-      main: rate === null ? { kind: 'none' } : { kind: 'value', text: rateDigits(rate) },
+      main:
+        rate === null
+          ? { kind: 'none', reason: '결과 모름' }
+          : { kind: 'value', text: rateDigits(rate) },
       note:
         own?.won === true
           ? { text: '낙찰', tone: 'won' }

@@ -2,16 +2,18 @@
  * @module 책임: 맨 위 칸의 사업장 칸 하나가 보일 것 — 이름, 값, 값 옆의 말, 다른 추천, 금액, 복사할 금액 — 의 꼴을 정하고, 열 곳을 넘으면 어느 사업장을 먼저 세울지 고른다.
  * 개찰 전의 값과 개찰 뒤의 등수가 같은 꼴로 선다.
  */
+import type { AuctionStage } from './stage';
+
 export type CellNoteTone = 'plain' | 'offer' | 'won';
 
 export interface BusinessCell {
   readonly businessId: string;
   readonly name: string;
-  /** 이용권이 없어 서버가 주지 않은 값은 잠금, 낼 값이 없으면 빈 값이다. */
+  /** 이용권이 없어 서버가 주지 않은 값은 잠금, 낼 값이 없으면 빈 값이다. 빈 값의 까닭은 읽기 도구에 들린다. */
   readonly main:
     | { readonly kind: 'value'; readonly text: string }
     | { readonly kind: 'locked' }
-    | { readonly kind: 'none' };
+    | { readonly kind: 'none'; readonly reason: string };
   /** 값 옆의 말(`넣음`, `추천`, `3등`)과 값의 색이다. 섞이지 않아 말할 것이 없으면 null이다. */
   readonly note: { readonly text: string; readonly tone: CellNoteTone } | null;
   /** 넣은 값과 다른 추천이다. */
@@ -23,13 +25,28 @@ export interface BusinessCell {
 }
 
 /** 두 줄에 서는 칸 수다. 넘으면 마지막 칸이 나머지를 편다. */
-const MOST = 10;
+export const MOST_CELLS = 10;
 /** 이 수까지는 칸이 커서 금액도 함께 선다. */
 const FEW = 5;
 
 export const isFew = (count: number) => count <= FEW;
 /** 칸에 다 서지 못하는 수다. */
-export const isPaged = (count: number) => count > MOST;
+export const isPaged = (count: number) => count > MOST_CELLS;
+
+/**
+ * 사업장 칸을 세우는가다. 개찰 전 한 곳의 값은 옆자리가 이미 크게 말하므로 칸을 두지 않는다. 결과가 나온 공고는 한 곳도 넣은 값을 칸에서 읽는다. 그리는 칸과 휴대폰 높이가 같은
+ * 답을 쓴다.
+ */
+export function standsInCells(input: {
+  readonly stage: AuctionStage | null;
+  readonly count: number;
+  /** 이 공고에 넣은 사업장 수다. */
+  readonly entered: number;
+}): boolean {
+  const { stage, count, entered } = input;
+  if (count > 1) return true;
+  return stage === 'opened' ? count > 0 : stage === 'failed' && entered > 0;
+}
 
 export interface CellPage {
   readonly shown: readonly BusinessCell[];
@@ -40,7 +57,7 @@ export interface CellPage {
 /** 고른 사업장은 늘 보인다. 뒤에 있으면 마지막 자리에 세운다. */
 export function cellPage(cells: readonly BusinessCell[], standingId: string | null): CellPage {
   if (!isPaged(cells.length)) return { shown: cells, rest: 0 };
-  const first = cells.slice(0, MOST - 1);
+  const first = cells.slice(0, MOST_CELLS - 1);
   const standing = cells.find(({ businessId }) => businessId === standingId);
   const shown =
     standing === undefined || first.includes(standing) ? first : [...first.slice(0, -1), standing];

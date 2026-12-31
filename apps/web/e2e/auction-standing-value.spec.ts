@@ -24,8 +24,7 @@ test.use({ viewport: { width: 1366, height: 768 } });
 const FIRST = `${NOTICE.upcoming}?biz=301`;
 const EXPANDED = '[data-slot="board-tile"][data-expanded]';
 
-const copyAmount = (page: Page) =>
-  standingValue(page).getByRole('button', { name: /추천 복사$/ });
+const copyAmount = (page: Page) => standingValue(page).getByRole('button', { name: /추천 복사$/ });
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 const sizeOf = (target: Locator) =>
   target.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
@@ -83,6 +82,16 @@ test('사업장을 어느 곳으로 바꿔도 시간과 값, 사업장 칸의 �
   }
 });
 
+test('모든 사업장이 같은 추천을 받은 공고에서도 칸마다 같은 값이 서고 사업장을 바꿔 고를 수 있다', async ({
+  page
+}) => {
+  await openNotice(page, FIRST, { account: '3-same' });
+  await pickStanding(page, '맑은샘식품');
+  await expect(standingValue(page)).toContainText('89.325%');
+  for (const name of ['들꽃축산', '맑은샘식품'])
+    await expect(businessCell(page, name)).toContainText('89.325');
+});
+
 test('큰 값 옆의 복사는 쉼표와 원을 뺀 숫자만 담고 칸은 펼쳐지지 않는다', async ({
   page,
   context
@@ -122,7 +131,7 @@ test('칸 안의 복사는 그 사업장의 추천 금액을 담고 기준 사�
     .click();
   await expect(
     tile(page, 'roster').getByRole('status').filter({ hasText: '온누리미트' })
-  ).toHaveText('온누리미트 추천 7,605,885원 복사했어요');
+  ).toHaveText('온누리미트 추천 7,605,885원을 복사했어요');
   expect(await clipboard(page)).toBe('7605885');
   await expect(pickedCell(page)).toContainText('해오름푸드');
   await expect(page.locator(EXPANDED)).toHaveCount(0);
@@ -142,7 +151,7 @@ test('이용권이 없는 계정은 넣지 않은 사업장에 이용권 없음�
 }) => {
   await openNotice(page, NOTICE.upcoming, { account: '10-nopass' });
   await expect(standingValue(page)).toContainText('88.639%');
-  await expect(standingValue(page)).toContainText('추천은 이용권 없음');
+  await expect(standingValue(page)).toContainText('이용권이 있으면 추천을 볼 수 있어요');
   await pickStanding(page, '맑은샘식품');
   await expect(standingValue(page)).toContainText('이용권 없음');
   await expect(standingValue(page)).not.toContainText('%');

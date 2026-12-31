@@ -1,8 +1,7 @@
-/** @module 책임: 명단이 나오기 전이거나 유찰된 공고의 첫 칸을 판에 놓고 세 자리에 무엇이 설지 고른다. 제목은 비킨 칸에서 남는 숫자의 이름이고, 펼치면 지금 단계의 이름이다. */
+/** @module 책임: 명단이 나오기 전이거나 유찰된 공고의 첫 칸을 판에 놓고 세 자리를 채운다. 제목은 비킨 칸에서 남는 숫자의 이름이고, 펼치면 지금 단계의 이름이다. */
 'use client';
 
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
-import { customerStateCopy } from '@eatbid/state-words';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
@@ -10,13 +9,17 @@ import { useBoard } from '@/shared/ui/expand-board/expand-board';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { BusinessCells } from '@/app/(workspace)/auctions/[auctionId]/_components/business-cells';
-import { isPaged } from '@/app/(workspace)/auctions/[auctionId]/_utils/business-cells';
+import {
+  isPaged,
+  standsInCells
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/business-cells';
+import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { useProgress } from '../hooks/use-progress';
 import { PROGRESS_TILE } from '../utils/tile';
-import { OfferValue } from './offer-value';
+import { valueSlot } from '../utils/value-slot';
 import { ProgressFace } from './progress-face';
 import { ProgressSteps } from './progress-steps';
-import { RebidValue } from './rebid-value';
+import { ValueSlotFace } from './value-slot-face';
 
 const ProgressFull = lazyFull(() => import('./progress-full'));
 
@@ -24,15 +27,18 @@ export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1
   const { open } = useBoard();
   const { progress, strip, lines, standing, registered, pick, rebid } = useProgress(outcome);
   const { title, steps, failed } = progress;
-  const { cells, words, entered } = strip;
-  // 유찰된 공고에는 이번에 넣을 값이 없다. 그 자리에는 재공고가 선다.
-  const offer = failed ? null : strip.offer;
-  const name = standing?.name ?? null;
-  const hasCells = cells.length > 1 || (failed && entered > 0);
+  const { cells, words, entered, offer } = strip;
+  const slot = valueSlot({
+    failed,
+    name: standing?.name ?? null,
+    offer,
+    rebid,
+    unread: registered.kind === 'failed'
+  });
   return (
     <BoardTile
       {...PROGRESS_TILE}
-      title={offer === null || name === null ? title : `${name} ${offer.head}`}
+      title={slot.kind === 'offer' ? `${slot.name} ${slot.face.head}` : title}
       fullTitle={title}
       phoneFlow
       onIntent={ProgressFull.preload}
@@ -42,24 +48,14 @@ export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1
       <ProgressFace
         progress={progress}
         lines={lines}
-        name={name}
-        offer={offer}
-        value={
-          offer !== null && name !== null ? (
-            <OfferValue name={name} face={offer} hasBelow={entered > 0} />
-          ) : rebid !== null ? (
-            <RebidValue rebid={rebid} />
-          ) : registered.kind === 'failed' ? (
-            <p data-slot='notice-value' className='text-control font-semibold'>
-              {customerStateCopy('block.read-failed', { subject: '사업장' }).title}
-            </p>
-          ) : null
-        }
+        offer={slot.kind === 'offer' ? slot : null}
+        value={<ValueSlotFace slot={slot} hasBelow={entered > 0} />}
         side={
-          hasCells ? (
+          standsInCells({ stage: stageOf(outcome), count: cells.length, entered }) ? (
             <BusinessCells
               cells={cells}
               standingId={standing?.businessId ?? null}
+              label={`사업장마다 ${words.map(({ text }) => text).join(', ')}`.trim()}
               words={words.map(({ text, isOffer }) => (
                 <span key={text} data-offer={isOffer || undefined}>
                   {text}

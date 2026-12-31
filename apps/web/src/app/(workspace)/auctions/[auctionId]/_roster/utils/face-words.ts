@@ -5,7 +5,6 @@
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
-import { clipName } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import { gapOf, gapSize, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
@@ -21,9 +20,6 @@ export interface Floor {
   readonly rate: Rate;
   readonly amount: string;
 }
-
-/** 첫 자리가 넓어지지 않게 남의 이름은 이 폭에서 줄인다. 전체 이름은 펼친 명단에 있다. */
-const NAME_WIDTH = 96;
 
 /** 두 금액의 차이다. 같으면 말하지 않는다. */
 function amountGap(left: string | null, right: string | null): string | null {
@@ -84,6 +80,7 @@ export function faceWords(input: {
   };
 }
 
+/** 바로 다음 업체의 이름은 펼친 명단에 있다. 이름까지 적으면 첫 자리가 사업장마다 넓어졌다 좁아진다. */
 function winnerLines(rows: readonly RosterRow[], mine: RosterRow): readonly string[] {
   const next = rows.find((row) => row.party !== mine.party && row.rate.at > mine.rate.at);
   return present([
@@ -92,10 +89,7 @@ function winnerLines(rows: readonly RosterRow[], mine: RosterRow): readonly stri
       : `낙찰 금액 ${wonText(mine.amount)}`,
     next === undefined
       ? null
-      : gapText(
-          `${next.place === null ? '' : `${next.place}등 `}${clipName(next.name, NAME_WIDTH)}`,
-          gapOf(mine.rate, next.rate)
-        )
+      : gapText(next.place === null ? '다음 업체' : `${next.place}등`, gapOf(mine.rate, next.rate))
   ]);
 }
 

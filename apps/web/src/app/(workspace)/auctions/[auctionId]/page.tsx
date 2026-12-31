@@ -13,11 +13,9 @@ import {
   getCurrentSessionFromServer,
   getMyAuctionModelValuesFromServer,
   getMyAuctionOutcomeFromServer,
-  getResultMethodsFromServer,
   listMyBusinessesFromServer,
   myAuctionQueryKeys,
-  myBusinessesCacheKey,
-  resultBoardQueryKeys
+  myBusinessesCacheKey
 } from '@/api/account/server';
 import { analysisQueryKeys, findAnalysisDistributionFromServer } from '@/api/analysis/server';
 import {
@@ -60,8 +58,7 @@ import { ReplayTile } from './_replay/components/replay-tile';
 import { REPLAY_TILE } from './_replay/utils/tile';
 import { ROSTER_TILE } from './_roster/utils/tile';
 import { auctionSearchParsers } from './_utils/auction-search';
-import { stageOf } from './_utils/stage';
-import { stripHeight } from './_utils/strip-height';
+import { stripFacts, stripHeight, UNREAD_STRIP } from './_utils/strip-height';
 import { loadAuction, type AuctionLoad } from './load-auction';
 
 export const metadata = constructMetadata({ title: '공고' });
@@ -71,7 +68,7 @@ const loadSearch = createLoader(auctionSearchParsers);
 
 /** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
 function AuctionTiles({
-  stripPhone = '39.875rem',
+  stripPhone = UNREAD_STRIP,
   roster,
   past,
   region,
@@ -118,7 +115,6 @@ function hydrationOf({
   notice,
   reads,
   valued,
-  sourced,
   first
 }: Extract<AuctionLoad, { kind: 'ready' }>) {
   const { auctionId } = notice;
@@ -129,14 +125,6 @@ function hydrationOf({
       { queryKey: auctionQueryKeys.rosters([auctionId]), data: first.roster },
       { queryKey: analysisQueryKeys.distribution(reads.market), data: first.market },
       { queryKey: myAuctionQueryKeys.modelValues(scope, valued), data: first.values },
-      ...(sourced === null
-        ? []
-        : [
-            {
-              queryKey: resultBoardQueryKeys.methods(scope, sourced, 'span'),
-              data: first.source
-            }
-          ]),
       ...(reads.rounds === null
         ? []
         : [
@@ -180,8 +168,7 @@ async function AuctionLoader({ params, searchParams }: Props) {
     readBidders: listOrganizationBiddersFromServer,
     readMarket: findAnalysisDistributionFromServer,
     readRosters: listAuctionRostersFromServer,
-    readValues: getMyAuctionModelValuesFromServer,
-    readSource: getResultMethodsFromServer
+    readValues: getMyAuctionModelValuesFromServer
   });
   switch (load.kind) {
     case 'not-found':
@@ -201,8 +188,11 @@ async function AuctionLoader({ params, searchParams }: Props) {
               <AuctionBoard>
                 <AuctionTiles
                   stripPhone={stripHeight(
-                    first.businesses?.businesses.length ?? 0,
-                    first.outcome?.kind === 'outcome' ? stageOf(first.outcome.response) : null
+                    stripFacts({
+                      outcome: first.outcome?.kind === 'outcome' ? first.outcome.response : null,
+                      count: first.businesses?.businesses.length ?? 0,
+                      hasRebid: notice.rebid !== null
+                    })
                   )}
                   roster={<NoticeTile />}
                   past={<PastTile />}

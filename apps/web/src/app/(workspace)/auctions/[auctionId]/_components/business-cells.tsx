@@ -6,7 +6,6 @@
 
 import type { ReactNode } from 'react';
 
-import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
@@ -19,6 +18,7 @@ import './business-cells.css';
 export function BusinessCells({
   cells,
   standingId,
+  label,
   words,
   tally,
   onPick,
@@ -26,6 +26,8 @@ export function BusinessCells({
 }: {
   readonly cells: readonly BusinessCell[];
   readonly standingId: string | null;
+  /** 칸 묶음의 이름이다. 칸마다 숫자만 들리므로 무엇의 숫자인지 여기서 말한다. */
+  readonly label: string;
   /** 칸의 숫자가 무엇인지다(`eatbid 추천`, `넣은 값`). */
   readonly words: ReactNode;
   /** 오른쪽 끝의 수다(`넣음 9곳`). */
@@ -39,19 +41,22 @@ export function BusinessCells({
   const done = cells.find((cell) => keyOf(cell) === copied) ?? null;
   return (
     <div data-slot='notice-side'>
-      <div data-slot='cells-head'>
+      <div data-slot='cells-head' data-said={done === null ? undefined : ''}>
         <h3>사업장 {formatCount(cells.length, '곳')}</h3>
         {words}
-        <span data-slot='cells-tally' className={cn(done !== null && 'text-transparent')}>
-          {tally}
-          <span role='status' className='text-tile-ink'>
-            {done === null ? null : `${done.name} 추천 ${done.copy?.text} 복사했어요`}
-          </span>
-        </span>
+        <span data-slot='cells-tally'>{tally}</span>
+        <p role='status' data-slot='cells-said'>
+          {done === null ? null : (
+            <>
+              <span>{done.name} </span>
+              추천 {done.copy?.text}을 복사했어요
+            </>
+          )}
+        </p>
       </div>
       <div
         role='group'
-        aria-label='사업장'
+        aria-label={label}
         data-slot='business-cells'
         data-few={isFew(cells.length) || undefined}
       >

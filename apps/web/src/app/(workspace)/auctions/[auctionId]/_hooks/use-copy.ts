@@ -5,6 +5,7 @@ import type { ElapsedMilliseconds } from '@eatbid/domain';
 import { useCallback, useEffect, useState } from 'react';
 
 import { copiedMarkTime } from '@/shared/lib/time-policy';
+import { notifyFailure } from '@/shared/ui/notify';
 
 const MARK: ElapsedMilliseconds = copiedMarkTime;
 
@@ -17,10 +18,13 @@ export interface Copying {
 export function useCopy(): Copying {
   const [mark, setMark] = useState<{ readonly key: string } | null>(null);
   const copy = useCallback((digits: string, key: string) => {
-    // 클립보드를 막은 브라우저에서는 복사했다고 말하지 않는다. 금액은 화면에 있어 손으로 옮길 수 있다.
+    // 클립보드를 막은 브라우저에서는 실패를 말한다. 말하지 않으면 앞서 복사한 금액을 새 금액으로 알고 붙여 넣는다.
     navigator.clipboard.writeText(digits).then(
       () => setMark({ key }),
-      () => setMark(null)
+      () => {
+        setMark(null);
+        notifyFailure('복사하지 못했어요', { id: 'copy' });
+      }
     );
   }, []);
   useEffect(() => {

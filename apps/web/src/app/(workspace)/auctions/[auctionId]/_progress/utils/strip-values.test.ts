@@ -1,18 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { cutRateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 import type { EatbidCell, MoneyRate, OwnValue } from './own-values';
 import { headWords, offerFace, stripValues, valueCells } from './strip-values';
 
 const money = (rate: string, amount: string): MoneyRate => ({
-  rate: rateOf(rate),
+  rate: cutRateOf(rate),
   amount: `${amount}.00`
 });
 const offered = (rate: string, amount: string): EatbidCell => ({
   kind: 'value',
-  modelId: 'k2',
   value: money(rate, amount)
 });
 const NONE: EatbidCell = { kind: 'none', byFloorRate: true };
@@ -82,7 +81,11 @@ describe('고른 사업장의 큰 값', () => {
     });
     expect(faceOf(own('1', { kind: 'locked' }, money('90.1', '1000'))).below).toEqual({
       kind: 'note',
-      text: '추천은 이용권 없음'
+      text: '이용권이 있으면 추천을 볼 수 있어요'
+    });
+    expect(faceOf(own('1', { kind: 'not-computed' }, money('90.1', '1000'))).below).toEqual({
+      kind: 'note',
+      text: '추천은 아직 계산 전이에요'
     });
   });
 

@@ -15,12 +15,11 @@ import {
   type OwnValue
 } from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
 import {
-  modelNameOf,
-  NATIONAL_MODEL,
   NATIONAL_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { rankedPlace, resultTextOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/standing';
@@ -39,7 +38,7 @@ type Opened = Extract<MyAuctionOutcomeV1Response, { state: 'opened' }>;
 
 const EMPTY = '–';
 
-function eatbidText(cell: EatbidCell, tagged: boolean): string {
+function eatbidText(cell: EatbidCell): string {
   switch (cell.kind) {
     case 'none':
       return EMPTY;
@@ -47,27 +46,16 @@ function eatbidText(cell: EatbidCell, tagged: boolean): string {
       return NO_VALUE_WORD['not-computed'];
     case 'locked':
       return '이용권 없음';
-    case 'value': {
-      const value = formatValuePercent(cell.value.rate.text);
-      return tagged && cell.modelId !== null ? `${modelNameOf(cell.modelId)} ${value}` : value;
-    }
+    case 'value':
+      return ratePercent(cell.value.rate);
   }
 }
 
 /** 보일 값이 하나도 없는 열은 두지 않는다. */
 function columnsOf(values: readonly OwnValue[]) {
-  const models = new Set(
-    values.flatMap(({ eatbid }) => (eatbid.kind === 'value' ? [eatbid.modelId] : []))
-  );
-  const [only] = models;
-  const single =
-    models.size === 1 && only != null && only !== NATIONAL_MODEL ? modelNameOf(only) : null;
   return {
     showBid: values.some(({ bid }) => bid !== null),
-    showEatbid: values.some(({ eatbid }) => eatbid.kind !== 'none'),
-    /** 사업장마다 방식이 다르면 머리는 `eatbid 값`이고 줄마다 방식을 적는다. */
-    eatbidHead: single === null ? 'eatbid 값' : `eatbid ${single}`,
-    tagged: single === null
+    showEatbid: values.some(({ eatbid }) => eatbid.kind !== 'none')
   };
 }
 
@@ -75,9 +63,9 @@ const bidOrder = ({ bid }: OwnValue) => bid?.rate.at ?? Number.MAX_SAFE_INTEGER;
 
 /** 명단이 나오기 전이거나 유찰된 공고다. 넣은 값이 낮은 사업장부터, 넣지 않은 사업장은 등록 차례로 뒤에 선다. */
 function valueRows(values: readonly OwnValue[]): OwnSheet {
-  const { showBid, showEatbid, eatbidHead, tagged } = columnsOf(values);
+  const { showBid, showEatbid } = columnsOf(values);
   return {
-    heads: [...(showBid ? ['넣은 값', '금액'] : []), ...(showEatbid ? [eatbidHead] : [])],
+    heads: [...(showBid ? ['넣은 값', '금액'] : []), ...(showEatbid ? [RECOMMENDED_NAME] : [])],
     rows: values
       .toSorted((left, right) => bidOrder(left) - bidOrder(right))
       .map(({ businessId, name, bid, eatbid }) => ({
@@ -87,18 +75,17 @@ function valueRows(values: readonly OwnValue[]): OwnSheet {
           ...(showBid
             ? bid === null
               ? [EMPTY, EMPTY]
-              : [formatValuePercent(bid.rate.text), wonText(bid.amount)]
+              : [ratePercent(bid.rate), wonText(bid.amount)]
             : []),
-          ...(showEatbid ? [eatbidText(eatbid, tagged)] : [])
+          ...(showEatbid ? [eatbidText(eatbid)] : [])
         ]
       }))
   };
 }
 
-/** 추천은 나눈 값일 수 있어 방식의 이름으로 부르지 않는다. */
 function replayText({ picked, national }: NoticeValues): string {
-  if (picked !== null) return formatValuePercent(picked.rate.text);
-  return national === null ? EMPTY : `${NATIONAL_NAME} ${formatValuePercent(national.text)}`;
+  if (picked !== null) return ratePercent(picked.rate);
+  return national === null ? EMPTY : `${NATIONAL_NAME} ${ratePercent(national)}`;
 }
 
 function orderOf(row: Opened['rows'][number], roster: readonly RosterRow[] | null): number {

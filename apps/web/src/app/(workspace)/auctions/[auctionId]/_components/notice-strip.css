@@ -50,6 +50,10 @@
   /* 등수와 명단 그림과 사업장이 차례로 선다. 가운데의 그림이 이름표 셋을 다 세울 만큼 넓다. */
   [data-slot='notice-strip'][data-opened] {
     grid-template-columns: auto minmax(15rem, 1.05fr) minmax(0, 2.05fr);
+    /* 사업장이 하나면 남는 폭을 그림이 갖는다. */
+    &:has([data-slot='business-cell']:only-child) {
+      grid-template-columns: auto minmax(0, 2.4fr) minmax(0, 1fr);
+    }
   }
   [data-slot='notice-title'] {
     overflow: hidden;
@@ -60,15 +64,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 큰 글이 숫자든 낱말이든 줄 높이가 같다. 사업장을 바꿀 때 이름과 아래 줄이 오르내리지 않는다. */
   [data-slot='notice-number'] {
-    font-size: clamp(2.75rem, 33cqh, 5rem);
-    line-height: 1.1;
+    --number: clamp(2.75rem, 33cqh, 5rem);
+    font-size: var(--number);
+    height: calc(var(--number) * 1.1);
+    line-height: calc(var(--number) * 1.1);
     font-weight: 800;
     letter-spacing: -0.045em;
     white-space: nowrap;
     &[data-long] {
       font-size: clamp(2rem, 24cqh, 3.5rem);
-      line-height: 1.2;
     }
     small {
       margin-left: 0.05em;
@@ -81,8 +87,9 @@
   [data-slot='notice-lead'] {
     min-width: 9.5rem;
   }
+  /* `낙찰값보다 0.123%p 높은 값`이 드는 폭이다. 사업장마다 줄 길이가 달라도 옆의 그림과 칸이 밀리지 않는다. */
   [data-slot='notice-strip'][data-opened] > [data-slot='notice-lead'] {
-    max-width: 15rem;
+    width: 10.75rem;
   }
   [data-slot='notice-lines'] {
     min-height: calc(2 * 0.875rem * 1.5);
@@ -168,7 +175,7 @@
     }
     @media (height <= 700px) {
       [data-slot='notice-number'] {
-        font-size: 2.375rem;
+        --number: 2.375rem;
       }
       [data-slot='expand-board']:has([data-expanded])
         [data-slot='board-tile']:not([data-expanded])
@@ -230,8 +237,8 @@
     [data-slot='notice-lead'],
     [data-slot='notice-strip'][data-opened] > [data-slot='notice-lead'] {
       display: grid;
+      width: auto;
       min-width: 0;
-      max-width: none;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
       column-gap: 0.875rem;
@@ -242,6 +249,7 @@
       [data-slot='notice-number'],
       [data-slot='notice-number'][data-long] {
         min-width: 7rem;
+        height: 3rem;
         font-size: 2.5rem;
         line-height: 1.2;
       }
