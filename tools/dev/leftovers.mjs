@@ -155,7 +155,9 @@ async function main(args) {
     if (!Number.isInteger(endingPid) || !(await waitForExit(endingPid))) return undefined;
   } else if (ranWithin("reap.last", SWEEP_INTERVAL_MS)) return undefined;
   const lines = [];
-  await sweep({ apply, say: (message) => { if (!message.includes("남김:")) lines.push(message); } });
+  const note = (message) => { if (!message.includes("남김:")) lines.push(message); };
+  // 프로세스 표를 못 읽어도 뒤의 빌드 결과물 회수는 돈다.
+  await sweep({ apply, say: note }).catch((error) => note(`[reap] 남은 프로세스를 정리하지 못했습니다: ${error.message}`));
   if (lines.length > 0) record(lines);
   // 끝까지 돌기 전에 작업자가 끊겨도 지운 것이 남게 한 줄씩 적는다.
   if (!ranWithin("reap.builds.last", BUILD_SWEEP_INTERVAL_MS)) {

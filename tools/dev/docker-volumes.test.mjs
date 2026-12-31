@@ -5,13 +5,12 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
- * 컨테이너를 강제로 지우면서 `--volumes`가 없으면 익명 volume이 남는다. 시험 DB가 그렇게 3천 개 넘게 쌓여 시스템 드라이브가
+ * 컨테이너를 지우면서 `--volumes`가 없으면 익명 volume이 남는다. 시험 DB가 그렇게 3천 개 넘게 쌓여 시스템 드라이브가
  * 찼다(#1563). 따옴표로 넘기는 인자(`docker("rm", …)`, `["docker", "rm", …]`)와 셸 명령(`docker rm …`)을 함께 본다.
  */
 const ARGUMENT_CALL = /docker[\w$]*["']?\s*[([,]\s*\[?\s*(?:["']container["']\s*,\s*)?["']rm["']/giu;
 const SHELL_CALL = /docker(?:\.exe)?[ \t]+(?:container[ \t]+)?rm(?![\w-])([^\n;|&`"']*(?:["'`][^\n;|&]*)?)/gu;
 
-const forces = (flag) => flag === "--force" || /^-[a-z]*f[a-z]*$/u.test(flag);
 const dropsVolumes = (flag) => flag === "--volumes" || /^-[a-z]*v[a-z]*$/u.test(flag);
 
 /** 여는 괄호 뒤부터 짝이 맞는 닫는 괄호 앞까지다. */
@@ -24,7 +23,7 @@ function restOfCall(source, from) {
   return source.slice(from);
 }
 
-/** 강제로 지우면서 volume을 남기는 자리의 줄 번호다. */
+/** volume을 남기며 지우는 자리의 줄 번호다. */
 export function leakingRemovals(source) {
   // 셸의 줄 이음(`\`)은 한 명령으로 읽되, 없앤 줄을 표시해 두어 줄 번호가 밀리지 않게 한다.
   const text = source.replace(/\\\r?\n/gu, "\u0001 ");
@@ -39,13 +38,13 @@ export function leakingRemovals(source) {
     })),
   ];
   return calls
-    .filter(({ flags }) => flags.some(forces) && !flags.some(dropsVolumes))
+    .filter(({ flags }) => !flags.some(dropsVolumes))
     .map(({ at }) => text.slice(0, at).split(/[\n\u0001]/u).length)
     .sort((a, b) => a - b);
 }
 
 describe("시험 컨테이너를 지우면 익명 volume도 지운다", () => {
-  test("volume을 남기는 강제 삭제를 언어별로 찾는다", () => {
+  test("volume을 남기는 삭제를 언어별로 찾는다", () => {
     for (const source of [
       'await docker("rm", "--force", name)',
       "await docker('rm', '-f', containerName)",
@@ -56,10 +55,11 @@ describe("시험 컨테이너를 지우면 익명 volume도 지운다", () => {
       '    docker rm -f "$NAME" >/dev/null 2>&1',
       "docker rm \\\n  --force \"$NAME\"",
       "execSync(`docker rm -f ${name}`)",
+      'docker("rm", name)',
     ]) assert.notDeepEqual(leakingRemovals(source), [], source);
   });
 
-  test("volume까지 지우거나 강제 삭제가 아닌 자리는 두고 본다", () => {
+  test("volume까지 지우거나 컨테이너 삭제가 아닌 자리는 두고 본다", () => {
     for (const source of [
       'await docker("rm", "--force", "--volumes", name)',
       'await docker("rm", "-fv", containerName)',
@@ -67,7 +67,6 @@ describe("시험 컨테이너를 지우면 익명 volume도 지운다", () => {
       '    docker rm --force --volumes "$NAME" >/dev/null 2>&1; rm -f "$DIR"/*.dump',
       'docker run --rm -v "$DIR:/dump" image',
       'fixture.git("rm", "-f", ".env")',
-      'docker("rm", name)',
     ]) assert.deepEqual(leakingRemovals(source), [], source);
   });
 
@@ -75,7 +74,7 @@ describe("시험 컨테이너를 지우면 익명 volume도 지운다", () => {
     assert.deepEqual(leakingRemovals('docker run --rm \\\n  image\ndocker rm -f "$NAME"\n'), [3]);
   });
 
-  test("추적하는 코드에 volume을 남기는 강제 삭제가 없다", () => {
+  test("추적하는 코드에 volume을 남기는 삭제가 없다", () => {
     const root = fileURLToPath(new URL("../../", import.meta.url));
     const self = "tools/dev/docker-volumes.test.mjs";
     const files = execFileSync("git", ["-C", root, "ls-files", "-z", "--", "*.ts", "*.mjs", "*.py", "*.sh"], { encoding: "utf8", windowsHide: true })

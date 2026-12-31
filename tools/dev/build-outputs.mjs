@@ -30,15 +30,22 @@ function isRealDirectory(folder) {
   }
 }
 
-/** 등록된 worktree와 `.claude/worktrees/*`다. 본 checkout과 링크로 만든 자리는 넣지 않는다. */
+/**
+ * 등록된 worktree와 `.claude/worktrees/*`다. 본 checkout과 링크로 만든 자리는 넣지 않는다. 같은 폴더를 다른 표기(8.3 이름, junction을
+ * 지나는 경로)로 두 번 받으면 하나로 모으고, 쓰는 프로세스를 찾을 때는 모든 표기를 본다 — 한 표기만 보면 도는 서버를 놓친다.
+ */
 export function worktreeFolders(main, registered) {
   const home = path.join(main, ".claude", "worktrees");
   const listed = isRealDirectory(home) ? readdirSync(home).map((name) => path.join(home, name)) : [];
   const skipped = normalizePath(realpathSync.native(main));
   const folders = new Map();
-  for (const folder of [...listed, ...registered]) {
-    if (!isRealDirectory(folder) || folders.has(normalizePath(folder))) continue;
-    if (normalizePath(realpathSync.native(folder)) !== skipped) folders.set(normalizePath(folder), folder);
+  for (const spelling of [...listed, ...registered]) {
+    if (!isRealDirectory(spelling)) continue;
+    const folder = realpathSync.native(spelling);
+    const key = normalizePath(folder);
+    if (key === skipped) continue;
+    if (!folders.has(key)) folders.set(key, { folder, spellings: new Set([folder]) });
+    folders.get(key).spellings.add(spelling);
   }
   return [...folders.values()];
 }
@@ -88,17 +95,29 @@ function gitFacts(worktree, relative) {
 
 const asSearchable = (command) => (process.platform === "win32" ? command.toLowerCase() : command).replaceAll("\\", "/");
 
-/** 그 worktree에서 서버나 빌드가 도는가. 작업 폴더가 그 안이거나 명령에 그 경로가 있는 것을 본다. */
-export function isInUse(rows, folder) {
-  const root = normalizePath(folder);
-  const mentioned = new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?=[/"'\\s]|$)`, "u");
-  return rows.some((row) => {
-    if (SHELL_IMAGES.has(imageName(row.name))) return false;
+/**
+ * 그 worktree에서 서버나 빌드가 도는가. `folders`는 같은 폴더의 표기들이다. 작업 폴더가 그 안이거나 명령에 그 경로가 있는 것을 본다.
+ * 서버인데 작업 폴더를 읽지 못해 어느 checkout의 것인지 모르면 null이다.
+ */
+export function isInUse(rows, ...folders) {
+  const roots = folders.map((folder) => normalizePath(folder));
+  const mentions = roots.map((root) => new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?=[/"'\\s]|$)`, "u"));
+  let unknown = false;
+  for (const row of rows) {
+    if (SHELL_IMAGES.has(imageName(row.name))) continue;
     const command = asSearchable(row.commandLine ?? "");
     const cwd = row.cwd ? normalizePath(row.cwd) : "";
-    if (cwd !== root && !cwd.startsWith(`${root}/`) && !mentioned.test(command)) return false;
-    return processKind(row) !== null || USES_BUILD_OUTPUT.test(command);
-  });
+    const isServer = processKind(row) !== null;
+    const worksInside = roots.some((root) => cwd === root || cwd.startsWith(`${root}/`));
+    if (!worksInside && !mentions.some((pattern) => pattern.test(command))) {
+      unknown ||= isServer && !cwd;
+      continue;
+    }
+    // standalone 서버처럼 빌드 결과물 안에서 도는 것은 명령에 폴더 이름이 없다.
+    const worksInOutput = roots.some((root) => [".next", "storybook-static"].some((name) => cwd.startsWith(`${root}/apps/web/${name}`)));
+    if (isServer || worksInOutput || USES_BUILD_OUTPUT.test(command)) return true;
+  }
+  return unknown ? null : false;
 }
 
 /** 지울지 남길지와 이유다. 넷이 모두 확인된 것만 지운다. null은 "모름"이라 남긴다. */
@@ -109,7 +128,7 @@ export function judgeBuildOutput({ newest, ignored, tracked, inUse, now }) {
   if (ignored === null || tracked === null) return keep("git으로 확인하지 못함");
   if (!ignored) return keep("git이 무시하지 않음");
   if (tracked) return keep("추적하는 파일이 있음");
-  if (inUse === null) return keep("프로세스를 읽지 못함");
+  if (inUse === null) return keep("쓰는 프로세스를 확인하지 못함");
   if (inUse) return keep("이 worktree에서 서버나 빌드가 도는 중");
   return { action: "remove", reason: "3일 넘게 바뀌지 않음" };
 }
@@ -168,7 +187,8 @@ export async function reclaimBuildOutputs({ main, worktrees, apply, say, readTab
   };
   const total = { count: 0, bytes: 0 };
   const kept = new Map();
-  for (const folder of worktreeFolders(main, worktrees)) {
+  let warned = false;
+  for (const { folder, spellings } of worktreeFolders(main, worktrees)) {
     const name = path.basename(folder);
     const chosen = [];
     for (const output of findBuildOutputs(folder)) {
@@ -179,7 +199,10 @@ export async function reclaimBuildOutputs({ main, worktrees, apply, say, readTab
       let verdict = judgeBuildOutput({ ...facts, inUse: false });
       if (verdict.action === "remove") {
         const rows = await processRows();
-        verdict = judgeBuildOutput({ ...facts, inUse: rows && isInUse(rows, folder) });
+        // 읽지 못하고 조용히 남기면 hook의 기록에는 아무것도 없이 하루를 쉰다.
+        if (!rows && !warned) say("[reap] 프로세스를 읽지 못해 빌드 결과물을 남겼습니다");
+        warned ||= !rows;
+        verdict = judgeBuildOutput({ ...facts, inUse: rows && isInUse(rows, ...spellings) });
       }
       if (verdict.action === "keep") {
         kept.set(verdict.reason, (kept.get(verdict.reason) ?? 0) + 1);

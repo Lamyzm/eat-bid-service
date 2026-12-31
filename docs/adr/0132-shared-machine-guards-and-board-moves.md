@@ -63,7 +63,7 @@
 - 컨테이너는 #857의 회수 규칙(만든 worktree나 시험 프로세스가 사라진 것)을 그대로 쓴다. 시험 프로세스가 끝났는지는 컨테이너 목록을 읽은 뒤에
   다시 확인한다.
 - `pnpm dev:reap`은 목록만 보여 주고, `--apply`를 붙여야 끈다.
-- 시험 컨테이너를 강제로 지우는 자리는 `--volumes`를 붙인다. 빠지면 `tools/dev/docker-volumes.test.mjs`가 실패한다. `docker volume prune`과
+- 시험 컨테이너를 지우는 자리는 `--volumes`를 붙인다. 빠지면 `tools/dev/docker-volumes.test.mjs`가 실패한다. `docker volume prune`과
   `docker system prune`은 쓰지 않는다 — 이 컴퓨터에는 다른 프로젝트의 것도 있다(#1563).
 - `pnpm dev:reap`은 등록된 worktree와 `.claude/worktrees/*`의 `apps/web/.next*`·`storybook-static`도 본다. 본 checkout은 보지 않는다.
   다음이 모두 맞을 때만 지운다: git이 무시함, 추적 파일 없음, 안에서 가장 최근에 바뀐 것이 3일보다 오래됨, 그 worktree에서 서버나

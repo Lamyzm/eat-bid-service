@@ -38,6 +38,11 @@ describe("worktree를 쓰는 프로세스", () => {
   const row = (name, commandLine, cwd = null) => ({ name, commandLine, cwd });
   const inUse = (...rows) => isInUse(rows, folder);
 
+  test("서버인데 작업 폴더를 읽지 못해 어디 것인지 모르면 모른다고 답한다", () => {
+    assert.equal(inUse(row("node", "node next dev")), null);
+    assert.equal(judgeBuildOutput({ newest: 0, ignored: true, tracked: false, inUse: null, now: NOW }).action, "keep");
+  });
+
   test("그 안에서 도는 서버와 그 경로를 부른 서버를 센다", () => {
     assert.equal(inUse(row("node", "node next dev", path.join(folder, "apps/web"))), true);
     assert.equal(inUse(row("node", `node ${folder}/node_modules/next/dist/bin/next start`)), true);
@@ -47,12 +52,13 @@ describe("worktree를 쓰는 프로세스", () => {
   test("빌드 중이거나 빌드 결과물을 내주는 명령도 센다", () => {
     assert.equal(inUse(row("node", "node pnpm.cjs --filter @eatbid/web build", folder)), true);
     assert.equal(inUse(row("node", "node .next/standalone/server.js", folder)), true);
+    assert.equal(inUse(row("node", "node server.js", path.join(folder, "apps/web/.next/standalone"))), true);
     assert.equal(inUse(row("python", "python -m http.server --directory storybook-static", folder)), true);
   });
 
   test("다른 worktree의 서버, 셸, 서버가 아닌 도우미는 세지 않는다", () => {
     assert.equal(inUse(row("node", "node next dev", `${folder}0`)), false);
-    assert.equal(inUse(row("node", `node ${folder}0/node_modules/next/dist/bin/next dev`)), false);
+    assert.equal(inUse(row("node", `node ${folder}0/node_modules/next/dist/bin/next dev`, `${folder}0`)), false);
     assert.equal(inUse(row("bash", "bash -c 'ls apps/web/.next'", folder)), false);
     assert.equal(inUse(row("node", "node mcp-server/build/index.js", folder)), false);
   });
@@ -106,7 +112,13 @@ describe("빌드 결과물 지우기", () => {
   for (const folder of [main, outside]) age(folder);
   write(output("fresh", ".next/new.js"));
 
-  const worktrees = git("worktree", "list", "--porcelain").split(/\r?\n/u).filter((line) => line.startsWith("worktree ")).map((line) => line.slice(9));
+  // 같은 worktree를 junction을 지나는 다른 표기로 한 번 더 넘긴다. 서버는 그 표기에서 돈다.
+  const alias = path.join(root, "alias");
+  symlinkSync(trees, alias, "junction");
+  const worktrees = [
+    ...git("worktree", "list", "--porcelain").split(/\r?\n/u).filter((line) => line.startsWith("worktree ")).map((line) => line.slice(9)),
+    path.join(alias, "served"),
+  ];
   const run = async (apply) => {
     const lines = [];
     const total = await reclaimBuildOutputs({
@@ -114,7 +126,7 @@ describe("빌드 결과물 지우기", () => {
       worktrees,
       apply,
       say: (line) => lines.push(line),
-      readTable: async () => [{ name: "node", commandLine: "node next dev", cwd: path.join(trees, "served/apps/web") }],
+      readTable: async () => [{ name: "node", commandLine: "node next dev", cwd: path.join(alias, "served/apps/web") }],
     });
     return { lines: lines.join("\n"), total };
   };
