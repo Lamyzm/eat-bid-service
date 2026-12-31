@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import {
   internalOperations,
   meV1Operations,
+  myBidBoardV1Operations,
   publicHttpOperationRegistry,
   sessionV1Operations,
   type PublicHttpOperation,
@@ -16,13 +17,14 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { SQL } from "drizzle-orm";
 import request from "supertest";
 
-import { createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, signInThroughAdapter, testAuthSecret } from "../../fixtures/auth-session.fixture";
 import { repositoryRoot, type DisposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
 import { withBusinessNumberCheckDigit } from "../../fixtures/read-plan/operation-check";
 import { operationSamples, sampleRequestPath, type OperationSampleContext } from "../../fixtures/read-plan/operation-samples";
 import { rewrite, TEN_SHOPS, ticketDatabase } from "../../fixtures/ticket-database.fixture";
 import { TICKET_NOW } from "../../fixtures/ticket-values.fixture";
 import { createApp } from "../bootstrap/create-app";
+import { DrizzleAccountRepository } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { splitWorkspacesQuery } from "../modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { numberProfilesQuery } from "../modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { parseEnvironment } from "../platform/config/environment";
@@ -37,13 +39,23 @@ const OPEN_BID_NO = "E261204-000001-0";
 /** 주소는 내 자료지만 운영자만 보는 읽기다. 고객도 403을 받는다. */
 const OPERATOR_ONLY_MINE = ["getMyBidReview", "findMyFloorBids", "findMyFloorRegion"];
 
-/** 운영자가 psql로 실행할 문장이다. 문서와 시험이 갈라지지 않게 문서에서 읽는다. */
-const createAccountSql = /<!-- speed-probe:create-account .*?-->\r?\n```sql\r?\n([\s\S]*?)```/
-  .exec(readFileSync(resolve(repositoryRoot, "docs/operations/speed-probe.md"), "utf8"))![1]!;
+/** 투찰 이력이 없어 운영자가 지역을 정해 줘야 하는 번호다. */
+const UNSEEN_NUMBER = withBusinessNumberCheckDigit("9200000010");
 
-/** 고객의 번호를 그대로, 고객보다 먼저 등록한 꼴로 만든다. 번호의 주인을 정하는 규칙이 점검 계정을 고를 수 있는 가장 나쁜 경우다. */
+const procedure = readFileSync(resolve(repositoryRoot, "docs/operations/speed-probe.md"), "utf8");
+/** 운영자가 psql로 실행할 문장이다. 문서와 시험이 갈라지지 않게 문서에서 읽는다. */
+function procedureSql(name: "create-account" | "add-numbers", numbers: readonly string[]): string {
+  const block = new RegExp(`<!-- speed-probe:${name} .*?-->\\r?\\n\`\`\`sql\\r?\\n([\\s\\S]*?)\`\`\``).exec(procedure);
+  return block![1]!.replaceAll(":'numbers'", `'${numbers.join(",")}'`);
+}
+
+/**
+ * 고객의 번호를 그대로, 고객보다 먼저 등록한 꼴로 만든다. 번호의 주인을 정하는 규칙이 점검 계정을 고를 수 있는 가장 나쁜 경우다. 투찰 이력이 없는
+ * 번호도 하나 더해, 지역을 정할 사업장 목록에 들 수 있게 한다.
+ */
 async function createProbeAccount(owner: TestSql): Promise<void> {
-  await owner.unsafe(createAccountSql.replaceAll(":'numbers'", `'${NUMBERS.join(",")}'`));
+  await owner.unsafe(procedureSql("create-account", NUMBERS));
+  await owner.unsafe(procedureSql("add-numbers", [UNSEEN_NUMBER]));
   await owner`update app.registered_business set registered_at = '2026-01-01T00:00:00Z'
                where workspace_id = (select workspace_id from app.workspace where kind = 'probe')`;
 }
@@ -165,6 +177,7 @@ async function customerSide({ server, api, owner, customer }: Running): Promise<
     customers: await operator("listOperatorCustomers"),
     customer: await operator("getOperatorCustomer"),
     tasks: await operator("listOperatorTasks"),
+    unsetAreas: await operator("listOperatorUnsetBusinesses"),
     seatCandidates: await operator("listOperatorWorkspaces"),
     warmedWorkspaces: await rows(splitWorkspacesQuery()),
     numberOwners: await rows(numberProfilesQuery({ businessNumbers: NUMBERS, at: TICKET_NOW })),
@@ -185,7 +198,26 @@ describe("점검 계정과 고객", () => {
       await rewrite(running.owner, "update app.workspace set kind = 'customer' where kind = 'probe'");
       const asCustomer = await customerSide(running);
       expect(Object.keys(before).filter((key) => !Bun.deepEquals(before[key], asCustomer[key])))
-        .toEqual(["customers", "customer", "tasks", "seatCandidates", "warmedWorkspaces", "numberOwners"]);
+        .toEqual(["customers", "customer", "tasks", "unsetAreas", "seatCandidates", "warmedWorkspaces", "numberOwners"]);
+    });
+  }, 180_000);
+
+  test("점검 계정과 같은 번호로 가입한 고객의 새 고객 사건에 점검 계정이 남지 않는다", async () => {
+    await withServer(async ({ owner, api }) => {
+      await createProbeAccount(owner);
+      await rewrite(owner, "delete from app.registered_business where workspace_id <> (select workspace_id from app.workspace where kind = 'probe')");
+      const register = async (subject: string) => {
+        const { principalId, workspace } = await createBareAccount(api, subject);
+        await new DrizzleAccountRepository(drizzle({ client: api })).registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: NUMBERS[0]! });
+        const [event] = await owner<{ same: string }[]>`
+          select same_number_workspace_ids::text as same from app.operator_event where workspace_id = ${workspace.workspaceId.toString()} and kind = 'customer_registered'`;
+        return { workspaceId: workspace.workspaceId, same: event!.same };
+      };
+
+      const first = await register("first-customer");
+      expect(first.same).toBe("{}");
+      // 같은 번호의 고객은 그대로 남는다.
+      expect((await register("second-customer")).same).toBe(`{${first.workspaceId}}`);
     });
   }, 180_000);
 
@@ -198,6 +230,10 @@ describe("점검 계정과 고객", () => {
       const [business] = await owner<{ id: string }[]>`
         select min(registered_business_id)::text as id from app.registered_business
          where workspace_id = (select workspace_id from app.workspace where kind = 'probe')`;
+      // 세션을 내준 뒤에 권한 줄이 잘못 붙은 경우다. 이래도 운영자만 보는 읽기는 열리지 않아야 한다.
+      await owner`insert into app.operator_grant (principal_id, granted_by_principal_id, reason)
+                    select principal_id, 1, '점검 계정 시험' from app.workspace_membership
+                     where workspace_id = (select workspace_id from app.workspace where kind = 'probe')`;
       const reads = publicHttpOperationRegistry.filter((operation) => operation.method === "get" && operation.implementationOwner === "server");
       const readAll = async (cookie: string, businessId: bigint) => {
         const statuses: Record<string, number> = {};
@@ -215,6 +251,14 @@ describe("점검 계정과 고객", () => {
       const different = reads.filter(({ operationId }) => probeStatuses[operationId] !== customerStatuses[operationId]);
       expect(different.map(({ operationId }) => probeStatuses[operationId])).toEqual(different.map(() => 403));
       expect(different.filter(({ openApiPath }) => !openApiPath.includes("/operator/")).map(({ operationId }) => operationId)).toEqual(OPERATOR_ONLY_MINE);
+
+      // 주소는 모두가 쓰지만 조건 하나가 운영자 권한을 묻는 두 읽기다.
+      const operatorSession = sessionV1Operations.getCurrentSession.buildPath({ path: undefined, query: { include: "operator" } });
+      const browsedFirm = myBidBoardV1Operations.getMyBidBoard.buildPath({ path: undefined, query: { firm: "501" } });
+      expect((await read(server, probe, operatorSession)).body).toMatchObject({ state: "active", operator: false });
+      expect((await read(server, customer, operatorSession)).body).toMatchObject({ state: "active", operator: true });
+      expect((await read(server, probe, browsedFirm)).status).toBe(403);
+      expect((await read(server, customer, browsedFirm)).status).toBe(200);
 
       // 이용권 안내가 아니라 값 화면이 열리고, 값 칸은 모두 계산 전이다. 고객의 같은 칸에는 값이 있다.
       const cellStates = async (cookie: string, businessId: bigint) => {
@@ -244,6 +288,11 @@ describe("점검 계정과 고객", () => {
           "update app.principal_default_workspace set workspace_id = (select workspace_id from app.workspace where kind = 'probe') where principal_id <> 1"],
         ["운영자 권한이 있다", `insert into app.operator_grant (principal_id, granted_by_principal_id, reason) values (${probePrincipal}, 1, '점검 계정 시험')`,
           `delete from app.operator_grant where principal_id = ${probePrincipal}`],
+        ["이용권이 있다", `update app.account_pass set workspace_id = ${probeWorkspace} where workspace_id = 1`,
+          `update app.account_pass set workspace_id = 1 where workspace_id = ${probeWorkspace}`],
+        ["Google 계정이 이어져 있다", `insert into app.auth_account (id, "accountId", "providerId", "userId", "createdAt", "updatedAt")
+            select 'probe-google', 'probe-google', 'google', id, now(), now() from app.auth_user where id = 'speed-probe'`,
+          "delete from app.auth_account where id = 'probe-google'"],
       ] as const;
       for (const [reason, breakIt, restore] of broken) {
         await rewrite(owner, breakIt);

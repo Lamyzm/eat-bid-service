@@ -59,6 +59,11 @@ describe("서버 소유 점검 세션 operation", () => {
     expect(probe.bodySchema.safeParse({ workspaceId: "1" }).success).toBe(false);
     expect(probe.querySchema.safeParse({ workspaceId: "1" }).success).toBe(false);
   });
+
+  test("성공은 본문 없는 204이고 실패는 401·404·409·503 Problem이다", () => {
+    expect(probe.successStatuses).toEqual([204]);
+    expect(probe.problemStatuses).toEqual([401, 404, 409, 503]);
+  });
 });
 
 describe("캐시 무효화 요청 본문", () => {

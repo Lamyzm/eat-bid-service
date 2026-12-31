@@ -68,7 +68,7 @@ export interface Environment {
    */
   readonly valueSplitEnabled: boolean;
   /**
-   * 화면 속도를 재는 점검 세션을 달라는 호출자가 내야 하는 토큰이다(ADR 0151). null이면 점검 세션을 내주지 않는다. 토큰은 선택 Secret이라, 만들지 않은
+   * 화면 속도를 재는 점검 세션을 달라는 호출자가 내야 하는 토큰이다(ADR 0151). null이면 세션을 내주는 경로가 없다. 토큰은 선택 Secret이라, 만들지 않은
    * 배포에서는 이 기능이 없는 것과 같다.
    */
   readonly speedProbeToken: string | null;

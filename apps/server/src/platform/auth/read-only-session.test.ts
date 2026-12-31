@@ -152,10 +152,10 @@ describe("점검 세션 내주기", () => {
     expect(sessions()).toEqual([]);
   });
 
-  test("토큰을 넣지 않은 배포는 어떤 토큰에도 503으로 답한다", async () => {
+  test("토큰을 넣지 않은 배포에는 이 경로가 없다", async () => {
     const response = await requestSession("/disabled");
 
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(404);
     expect(sessions()).toEqual([]);
   });
 
@@ -267,6 +267,42 @@ describe("읽기 전용 세션이 할 수 있는 일", () => {
     sessions()[0]!.createdAt = new Date(Date.now() - 11 * 60_000);
     expect(await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(headers)).toBeNull();
     expect((await call("POST", SESSION_READ, cookie)).status).toBe(403);
+  });
+
+  test("읽기 전용 표시는 provider의 어떤 HTTP 응답에도 나오지 않는다", async () => {
+    const customer = (await signInThroughAdapter(auth, { email: "customer@example.com" })).headers.get("cookie")!;
+    const probe = await issuedCookie();
+    const answers: { readonly from: string; readonly text: string }[] = [];
+    for (const { method, path } of providerRoutes()) {
+      // 로그아웃과 회수는 뒤의 요청이 쓸 세션을 없앤다. 세션을 돌려주지 않는 경로다.
+      if (/sign-out|revoke|delete-user/.test(path)) continue;
+      answers.push({ from: `${method} ${path}`, text: await (await call(method, path, customer)).text() });
+    }
+    answers.push({ from: "점검 세션", text: await (await call("GET", SESSION_READ, probe)).text() });
+
+    // 세션을 돌려준 응답이 하나도 없으면 아래 확인은 아무것도 보지 않은 것이다.
+    expect(answers.filter(({ text }) => text.includes("expiresAt")).map(({ from }) => from))
+      .toEqual(expect.arrayContaining([`GET ${SESSION_READ}`, `POST ${SESSION_READ}`, `GET ${AUTH_BASE_PATH}/list-sessions`, "점검 세션"]));
+    expect(answers.filter(({ text }) => text.includes("readOnly")).map(({ from }) => from)).toEqual([]);
+    // 서버 코드는 같은 세션에서 표시를 읽는다.
+    expect(await createBetterAuthSessionAuthenticator(auth, systemClock).authenticate(new Headers({ cookie: probe }))).toMatchObject({ readOnly: true });
+  });
+
+  test("세션을 확인하지 못하면 503이고, Google에서 돌아온 요청은 로그인 화면으로 보내고 실패로 센다", async () => {
+    const cookie = withoutCopy((await signInThroughAdapter(auth, { email: "customer@example.com" })).headers.get("cookie")!);
+    const stored = sessions();
+    // 표를 없애 저장소 조회가 실패하게 한다.
+    delete store[authTableNames.session];
+    try {
+      expect((await call("POST", `${AUTH_BASE_PATH}/sign-out`, cookie)).status).toBe(503);
+      expect(lines.join("")).not.toContain("sign_in_failed");
+
+      const returned = await call("GET", `${AUTH_BASE_PATH}/callback/google?code=code&state=state`, cookie);
+      expect([returned.status, returned.headers.get("location")]).toEqual([302, "/login?error=internal_server_error"]);
+      expect(lines.filter((line) => line.includes("sign_in_failed"))).toHaveLength(1);
+    } finally {
+      store[authTableNames.session] = stored;
+    }
   });
 
   test("고객 세션과 로그인 시작은 달라지지 않는다", async () => {

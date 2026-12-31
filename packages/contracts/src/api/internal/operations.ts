@@ -47,7 +47,8 @@ export const internalOperations = {
     problemResponses: {
       401: { description: "Bearer 토큰이 없거나 일치하지 않음", schema: problemDetailsSchema },
       409: { description: "점검 계정이 없거나 세션을 내줄 수 없는 상태임", schema: problemDetailsSchema },
-      503: { description: "점검 세션을 켜지 않았거나 저장소에 닿지 못함", schema: problemDetailsSchema },
+      404: { description: "점검 세션을 켜지 않은 배포임. 없는 경로와 구분되지 않음", schema: problemDetailsSchema },
+      503: { description: "저장소에 닿지 못함", schema: problemDetailsSchema },
     },
   }),
 } as const;

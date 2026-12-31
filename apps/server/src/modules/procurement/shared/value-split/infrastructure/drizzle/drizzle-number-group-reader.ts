@@ -74,6 +74,7 @@ export function currentNumberLinkQuery(businessNumber: SQL): SQL {
 
 /**
  * 등록 줄(`registration`)에서 묶음을 정하는 열이다. 이용권은 계정 이용권 판정(`holdsActivePass`)과 같은 반열림 `[시작, 끝)`이고 취소한 줄은 세지 않는다.
+ * 그 판정이 이용권 없이 통과시키는 점검 계정은 이 열을 읽는 조회가 뺀다(ADR 0151).
  * 번호표도 이 열로 묶음을 정한다. 둘이 다르면 운영자 화면이 말하는 묶음과 실제로 값을 나누는 묶음이 어긋난다.
  */
 export function registrationFactColumns(at: Temporal.Instant): SQL {

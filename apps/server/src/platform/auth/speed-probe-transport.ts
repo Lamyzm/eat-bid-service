@@ -16,7 +16,7 @@ const operation = internalOperations.issueSpeedProbeSession;
 
 export interface SpeedProbeTransport {
   readonly auth: AuthInstance | null;
-  /** 없으면 기능이 꺼진 배포다. */
+  /** 없으면 기능이 꺼진 배포다. 경로를 붙이지 않아 없는 주소와 똑같이 404로 답한다. */
   readonly token: string | null;
   readonly findSubject: () => Promise<string | null>;
   readonly logger: RedactingJsonLogger;
@@ -33,8 +33,9 @@ function bearerTokenOf(request: Request): string | null {
 }
 
 export function mountSpeedProbeTransport(application: Express, { auth, token, findSubject, logger }: SpeedProbeTransport): void {
-  const issue = async (request: Request): Promise<{ readonly status: 204; readonly cookies: readonly string[] } | { readonly status: 401 | 409 | 503 }> => {
-    if (auth === null || token === null) return { status: 503 };
+  if (auth === null || token === null) return;
+
+  const issue = async (request: Request): Promise<{ readonly status: 204; readonly cookies: readonly string[] } | { readonly status: 401 | 409 }> => {
     const presented = bearerTokenOf(request);
     if (presented === null || !tokenMatches(presented, token)) return { status: 401 };
     const userId = await findSubject();

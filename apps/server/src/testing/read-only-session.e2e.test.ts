@@ -1,8 +1,10 @@
 // 읽기 전용 세션이 공개 operation 전부에서 어떻게 막히고 어떻게 기록되는지를 실제 서버 조립 위에서 본다(ADR 0151). operation을 계약에서 돌리므로
 // 새 쓰기 operation이나 운영자 operation이 생겨도 이 시험이 저절로 함께 본다.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { publicHttpOperationRegistry, sessionV1Operations, type PublicHttpOperation } from "@eatbid/contracts";
+import { internalOperations, publicHttpOperationRegistry, sessionV1Operations, type PublicHttpOperation } from "@eatbid/contracts";
+import { connect, type AddressInfo } from "node:net";
 import request from "supertest";
+import { testAuthSecret } from "../../fixtures/auth-session.fixture";
 import { readOnlySessionAuthenticator, signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 import { createApp } from "../bootstrap/create-app";
 import type { AccountRepository } from "../modules/account/application/account-repository";
@@ -22,16 +24,17 @@ interface Running {
   readonly shutdown: () => Promise<unknown>;
 }
 
-async function serve(sessionAuthenticator: SessionAuthenticator): Promise<Running> {
+async function serve(sessionAuthenticator: SessionAuthenticator, variables: Record<string, string> = {}): Promise<Running> {
   const lines: string[] = [];
   const runtime = await createApp({
     environment: parseEnvironment({
       NODE_ENV: "test", PORT: "0", CORS_ORIGINS: origin, DATABASE_URL: "postgres://eatbid_api:test-only@127.0.0.1:1/eatbid_test",
+      ...variables,
     }),
     logWriter: (line) => { lines.push(line); },
     databaseReadiness: { isReady: () => true },
     accountRepository: { findPrincipalBySubject: async () => principal } as unknown as AccountRepository,
-    // 권한 줄이 붙어 있어도 막히는지 본다.
+    // 운영자가 보내도 막히는지 본다.
     operatorGrantReader: { hasActiveGrant: async () => true },
     sessionAuthenticator,
   });
@@ -53,7 +56,6 @@ afterAll(() => Promise.all([probe.shutdown(), customer.shutdown()]));
 
 const operations = publicHttpOperationRegistry.filter((operation) => operation.implementationOwner === "server");
 const writes = operations.filter((operation) => operation.method !== "get");
-const operatorReads = operations.filter((operation) => operation.method === "get" && operation.openApiPath.includes("/operator/"));
 
 const idsOf = (targets: readonly PublicHttpOperation[]): string[] => targets.map((operation) => operation.operationId);
 
@@ -76,12 +78,50 @@ describe("읽기 전용 세션의 공개 operation", () => {
     // 같은 요청이 고객에게는 막히지 않아야 위의 403이 이 규칙에서 나온 것이다.
     expect(await notForbidden(customer.server, writes)).toEqual(idsOf(writes));
   });
+});
 
-  test("운영자 operation은 권한이 붙어 있어도 읽기까지 403이다", async () => {
-    expect(operatorReads.length).toBeGreaterThan(5);
+describe("점검 세션을 내주는 경로", () => {
+  const TOKEN = "speed-probe-token-".padEnd(40, "x");
+  const { path } = internalOperations.issueSpeedProbeSession;
+  const login = { BETTER_AUTH_SECRET: testAuthSecret, BETTER_AUTH_URL: origin, GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "client-secret" };
 
-    // 같은 권한의 고객 세션이 통과하는 것은 guard 시험이 본다. 여기서 물으면 없는 DB의 연결 실패를 기다린다.
-    expect(await notForbidden(probe.server, operatorReads)).toEqual([]);
+  /** 주소를 적은 글자 그대로 보낸다. `fetch`·supertest와 bun의 `node:http`는 보내기 전에 `..`을 정리해 버린다. */
+  function rawStatus(server: Server, target: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const lines = [`POST ${target} HTTP/1.1`, "Host: 127.0.0.1", `Authorization: Bearer ${TOKEN}`, "Content-Length: 0", "Connection: close", "", ""];
+      const socket = connect((server.address() as AddressInfo).port, "127.0.0.1", () => { socket.write(lines.join("\r\n")); });
+      let received = "";
+      socket.setEncoding("utf8").on("error", reject).on("data", (chunk: string) => {
+        received += chunk;
+        const status = /^HTTP\/1\.1 (\d{3})/.exec(received)?.[1];
+        if (status === undefined) return;
+        socket.destroy();
+        resolve(Number(status));
+      });
+    });
+  }
+
+  test("적은 경로 하나로만 닿고, 정리하면 같아지는 다른 주소는 토큰이 맞아도 404다", async () => {
+    const running = await serve(signedInSessionAuthenticator, { ...login, EATBID_SPEED_PROBE_TOKEN: TOKEN });
+    try {
+      // DB가 없는 서버라 토큰을 통과한 요청은 503으로 끝난다. 404가 아니면 경로에 닿은 것이다.
+      expect(await rawStatus(running.server, path)).toBe(503);
+
+      const variants = [`/api/..%2f${path.slice(1)}`, `/api/..%2F${path.slice(1)}`, `/api/%2e%2e${path}`, `/api/..${path}`, `/${path}`, `/api${path}`, `/api/v1${path}`];
+      const statuses = await Promise.all(variants.map((target) => rawStatus(running.server, target)));
+      expect(variants.map((target, index) => [target, statuses[index]])).toEqual(variants.map((target) => [target, 404]));
+    } finally {
+      await running.shutdown();
+    }
+  });
+
+  test("토큰을 넣지 않은 서버에는 경로가 없다", async () => {
+    const running = await serve(signedInSessionAuthenticator, login);
+    try {
+      expect(await rawStatus(running.server, path)).toBe(404);
+    } finally {
+      await running.shutdown();
+    }
   });
 });
 

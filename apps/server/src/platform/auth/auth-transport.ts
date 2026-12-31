@@ -17,6 +17,9 @@ const authRoutePattern = `${AUTH_BASE_PATH}/*path`;
 
 const CALLBACK_PATH_PREFIX = `${AUTH_BASE_PATH}/callback/`;
 
+/** Google에서 돌아온 요청이 우리 쪽 장애로 끝났을 때 보내는 로그인 화면이다. */
+const SIGN_IN_ERROR_LOCATION = `${SIGN_IN_FAILURE_PATH}?error=internal_server_error`;
+
 // 상대 주소를 읽는 데만 쓰는 바탕이다. 실제 origin은 이 판정에 쓰이지 않는다.
 const LOCATION_BASE = "http://location.invalid";
 
@@ -43,7 +46,7 @@ function withSignInFailure(auth: AuthInstance, logger: RedactingJsonLogger) {
       logger.signInFailure("other");
       return new Response(null, {
         status: 302,
-        headers: { location: `${SIGN_IN_FAILURE_PATH}?error=internal_server_error` },
+        headers: { location: SIGN_IN_ERROR_LOCATION },
       });
     }
     const location = response.headers.get("location");
@@ -64,8 +67,9 @@ const SESSION_READ_PATH = `${AUTH_BASE_PATH}/get-session`;
  * 나머지를 모두 거절해, provider를 올려 경로가 늘어도 저절로 막힌다.
  *
  * 세션 쿠키가 없는 요청(로그인 시작)은 저장소를 읽지 않고 지나간다. 판정하지 못하면 503으로 닫는다. 세션의 나이와 관계없이 같은 규칙을 쓴다.
+ * Google에서 돌아온 요청만은 주소창으로 연 것이라 503 대신 `withSignInFailure`와 같은 안내로 보내고 실패로 센다.
  */
-function refuseReadOnlySession(auth: AuthInstance) {
+function refuseReadOnlySession(auth: AuthInstance, logger: RedactingJsonLogger) {
   return async (request: ExpressRequest, response: ExpressResponse, next: NextFunction): Promise<void> => {
     if (request.method === "GET" && request.path === SESSION_READ_PATH) return next();
     let status: 403 | 503;
@@ -75,6 +79,11 @@ function refuseReadOnlySession(auth: AuthInstance) {
       status = 403;
     } catch {
       // 원인은 provider가 `auth_provider`로 남긴다.
+      if (request.method === "GET" && request.path.startsWith(CALLBACK_PATH_PREFIX)) {
+        logger.signInFailure("other");
+        response.redirect(302, SIGN_IN_ERROR_LOCATION);
+        return;
+      }
       status = 503;
     }
     response.status(status).type("application/problem+json").send(problemForStatus(status, requestIdOf(request)));
@@ -95,6 +104,6 @@ export function createAuthTransportMount(
       });
       return;
     }
-    application.all([AUTH_BASE_PATH, authRoutePattern], refuseReadOnlySession(auth), toNodeHandler(withSignInFailure(auth, logger)));
+    application.all([AUTH_BASE_PATH, authRoutePattern], refuseReadOnlySession(auth, logger), toNodeHandler(withSignInFailure(auth, logger)));
   };
 }

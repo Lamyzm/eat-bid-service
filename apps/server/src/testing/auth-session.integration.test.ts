@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { authAdapterOptions, authProviderTables, authSchemaOptions, authTableNames } from "@eatbid/db";
 import { systemClock } from "@eatbid/domain";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { AuthDatabaseBinding } from "../platform/auth/auth-database";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
-import { createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
+import type { DisposableDatabase } from "../../fixtures/disposable-database.fixture";
 
 type Owner = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
 
@@ -16,6 +22,28 @@ function cookieHeader(value: string): Headers {
 function withBrokenSignature(cookie: string): string {
   const last = cookie.at(-1);
   return `${cookie.slice(0, -1)}${last === "A" ? "B" : "A"}`;
+}
+
+/** 읽기 전용 표시를 더하기 전의 서버가 아는 세션 표와 설정이다. 배포는 DB를 먼저 옮기므로 앞 버전 서버가 새 표에 한동안 쓴다. */
+function bindingBeforeReadOnlyMark(client: DisposableDatabase["api"]): AuthDatabaseBinding {
+  const instant = (name: string) => timestamp(name, { withTimezone: true });
+  const session = pgSchema("app").table("auth_session", {
+    id: text("id").primaryKey(),
+    expiresAt: instant("expiresAt").notNull(),
+    token: text("token").notNull(),
+    createdAt: instant("createdAt").notNull(),
+    updatedAt: instant("updatedAt").notNull(),
+    ipAddress: text("ipAddress"),
+    userAgent: text("userAgent"),
+    userId: text("userId").notNull(),
+  });
+  return {
+    adapter: drizzleAdapter(drizzle({ client }), {
+      ...authAdapterOptions,
+      schema: { ...authProviderTables, [authTableNames.session]: session },
+    }),
+    schemaOptions: { ...authSchemaOptions, session: { modelName: authTableNames.session } } as unknown as AuthDatabaseBinding["schemaOptions"],
+  };
 }
 
 async function sessionRow(owner: Owner, token: string) {
@@ -142,6 +170,32 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
 
       expect(response.headers.get("set-cookie")).toBeTruthy();
       expect(await sessionRow(owner, session.token)).not.toEqual(before);
+    });
+  }, 300_000);
+
+  test("새 열을 모르는 앞 버전 서버도 로그인·갱신·가입을 하고 그 행은 고객의 것이 된다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const { auth: previous } = createTestAuth(api, bindingBeforeReadOnlyMark(api));
+      const session = await signInThroughAdapter(previous, { email: "previous@example.com" });
+      await createBareAccount(api, session.userId);
+
+      const read = await previous.api.getSession({ headers: session.headers, method: "GET", query: { disableCookieCache: true } });
+      expect(read?.user.id).toBe(session.userId);
+      const refreshed = await previous.api.getSession({ headers: session.headers, method: "POST", asResponse: true });
+      expect(refreshed.status).toBe(200);
+
+      const [stored] = await owner.unsafe(`
+        select auth_session."readOnly" as read_only, workspace.kind
+        from app.auth_session
+        join app.identity_subject on identity_subject.subject = auth_session."userId"
+        join app.principal_default_workspace using (principal_id)
+        join app.workspace using (workspace_id)
+        where auth_session.token = '${sqlLiteral(session.token)}'
+      `);
+      expect(stored).toMatchObject({ read_only: false, kind: "customer" });
+      // 앞 버전이 만든 세션을 새 서버가 이어서 읽는다.
+      expect(await createBetterAuthSessionAuthenticator(createTestAuth(api).auth, systemClock).authenticate(session.headers))
+        .toMatchObject({ subject: session.userId, readOnly: false });
     });
   }, 300_000);
 

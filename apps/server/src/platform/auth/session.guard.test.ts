@@ -14,7 +14,6 @@ import {
 import type { PrincipalReader, ResolvedPrincipal } from "./principal-reader";
 import { AuthDependencyUnavailable, unavailableSessionAuthenticator } from "./session-authenticator";
 import {
-  OperatorGuard,
   PrincipalGuard,
   ProviderSessionGuard,
   readAuthenticatedSubject,
@@ -88,9 +87,6 @@ describe("세션 guard의 상태 구분", () => {
 });
 
 describe("읽기 전용 세션의 guard", () => {
-  const reader = readerOf(() => Promise.resolve(principal));
-  const granted = { hasActiveGrant: () => Promise.resolve(true) };
-
   test("읽는 요청은 통과하고 쓰는 요청은 principal을 찾기 전에 403이다", async () => {
     let resolved = 0;
     const counting = readerOf(() => { resolved += 1; return Promise.resolve(principal); });
@@ -106,13 +102,5 @@ describe("읽기 전용 세션의 guard", () => {
       }
     }
     expect(resolved).toBe(2);
-  });
-
-  test("운영자 권한이 붙어 있어도 운영자 요청은 읽기까지 403이다", async () => {
-    const probe = new OperatorGuard(readOnlySessionAuthenticator, reader, granted);
-    await expect(probe.canActivate(contextOf({ method: "GET", headers: {} }))).rejects.toBeInstanceOf(ForbiddenException);
-
-    const operator = new OperatorGuard(signedInSessionAuthenticator, reader, granted);
-    await expect(operator.canActivate(contextOf({ method: "GET", headers: {} }))).resolves.toBe(true);
   });
 });

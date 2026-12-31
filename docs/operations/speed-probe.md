@@ -8,7 +8,7 @@ review_trigger: workspace-kind-or-speed-probe-session-change
 
 # 화면 속도 점검 계정을 만들고 끄는 절차
 
-**점검 계정과 토큰을 둘 다 넣어야 서버가 점검 세션을 내준다.** 하나라도 없으면 서버는 세션을 내주지 않고 다른 기능은 그대로 동작한다. 규칙과 까닭은
+**점검 계정과 토큰을 둘 다 넣어야 서버가 점검 세션을 내준다.** 하나라도 없으면 서버는 세션을 내주지 않고, 다른 기능은 그대로 동작한다. 규칙과 까닭은
 [ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)이 소유하고, 이 문서는 만들고 확인하고 끄는 순서만 적는다.
 
 **운영에 만드는 일은 제품 책임자의 승인을 받은 뒤에만 한다.** 코드 병합이나 배포는 승인이 아니다.
@@ -19,7 +19,8 @@ review_trigger: workspace-kind-or-speed-probe-session-change
 
 - 최근 석 달 동안 매주 투찰했다.
 - 투찰한 지역과 품목이 한 곳에 몰려 있지 않다.
-- **고객이 등록한 번호가 아니다.** 아래 조회의 결과가 비어 있어야 한다. 나중에 고객이 되면 5절의 방법으로 다른 업체로 바꾼다.
+- **고객이 등록한 번호가 아니다.** 아래 조회의 결과가 비어 있어야 한다. 마감한 공고의 값은 사업자번호로 찾으므로, 번호가 같으면 그 고객이 받았던
+  값이 점검 화면에 보인다. 나중에 고객이 되면 5절의 방법으로 다른 업체로 바꾼다.
 
 ```sql
 select distinct registration.business_number
@@ -80,14 +81,17 @@ Google 계정을 잇지 않으므로 로그인 화면으로는 이 계정에 들
 |---|---|---|
 | 204 | 세션을 내줬다 | 없음 |
 | 401 | 토큰이 없거나 다르다 | 두 경로의 값을 다시 맞춘다 |
-| 409 | 점검 계정이 없거나 조건에 맞지 않는다 | 구성원이 정확히 하나인지, 그 사람의 기본 계정이 점검 계정인지, 운영자 권한이 없는지 본다 |
-| 503 | 토큰을 넣지 않았거나 DB에 연결하지 못했다 | 3절을 다시 확인한다. DB 문제면 같은 로그에 오류 분류가 있다 |
+| 409 | 점검 계정이 없거나 조건에 맞지 않는다 | 구성원이 정확히 하나인지, 그 사람의 기본 계정이 점검 계정인지 본다. 운영자 권한, 이용권, 연결된 Google 계정이 없어야 한다 |
+| 503 | DB에 연결하지 못했다 | 같은 로그의 오류 분류를 본다 |
+
+응답이 404이고 이 로그가 없으면 서버가 토큰 없이 시작한 것이다. 3절을 다시 확인한다.
 
 점검 계정의 요청은 완료 로그에 `probe_request_completed`로 남는다. 고객의 속도를 세는 `pnpm ops:speed`는 `request_completed`만 읽으므로 섞이지 않는다.
 
 ## 5. 업체 바꾸기와 끄기
 
-업체를 바꿀 때는 뺄 번호의 `revoked_at`을 채우고 새 번호를 등록한다. `business_number`를 고쳐 쓰지 않는다.
+업체를 바꿀 때는 뺄 번호의 `revoked_at`을 채우고 새 번호를 넣는다. `business_number`를 고쳐 쓰지 않는다. 점검 세션은 읽기 전용이라 화면에서는
+등록할 수 없다. 새 번호도 1절의 조회로 고객의 번호가 아닌지 먼저 확인한다.
 
 ```sql
 update app.registered_business registration
@@ -97,4 +101,17 @@ update app.registered_business registration
    and registration.revoked_at is null and registration.business_number = any (string_to_array(:'numbers', ','));
 ```
 
+<!-- speed-probe:add-numbers 시험이 이 블록을 그대로 실행한다. -->
+```sql
+insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+select membership.workspace_id, line.business_number, membership.principal_id
+  from app.workspace workspace
+  join app.workspace_membership membership on membership.workspace_id = workspace.workspace_id
+ cross join unnest(string_to_array(:'numbers', ',')) as line (business_number)
+ where workspace.kind = 'probe';
+```
+
 끌 때는 Infisical에서 `EATBID_SPEED_PROBE_TOKEN`을 지우고 서버를 다시 시작한다. 이미 내준 세션도 10분이 지나면 쓸 수 없다. 계정은 지우지 않아도 된다.
+
+**서버를 점검 계정이 생기기 전 버전으로 롤백할 때는 점검 계정의 번호를 먼저 모두 뺀다.** 이전 버전은 계정의 종류를 몰라 점검 계정을 고객으로
+읽는다. 위의 첫 문장으로 번호를 빼면 고객의 번호나 값에는 영향을 주지 않는다. 고객 목록에는 `화면 속도 점검` 계정이 한 줄 보인다.

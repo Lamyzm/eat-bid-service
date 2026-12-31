@@ -137,8 +137,6 @@ export class OperatorGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const principal = await resolvePrincipal(this.authenticator, this.reader, request);
-    // 읽기 전용 세션은 권한 줄이 있어도 운영자가 아니다. 점검 계정에 권한이 잘못 붙어도 고객 정보를 읽지 못한다.
-    if (readAuthenticatedSubject(request).readOnly) throw new ForbiddenException();
     let granted: boolean;
     try {
       granted = await this.grants.hasActiveGrant(principal.principalId);
