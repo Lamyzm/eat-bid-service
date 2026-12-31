@@ -42,10 +42,13 @@ const seed = `
 
 /** 활성 build 하나가 코드마다 미리 센 줄이다. 끝난 build의 줄은 어느 응답에도 나오면 안 된다. */
 const yearCounts = `
-  insert into mart.build (build_id, mart_name, calc_version, code_commit, source_release_id, as_of, region_scheme, status, claim_token)
+  insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
+  values ('0f8fad5b-d9cb-469f-a165-70867728950e', 'eat-900', 'release-900', 'planned', '2026-12-30T15:00:00Z'),
+         ('7c9e6679-7425-40de-944b-e07fc1f90ae7', 'eat-901', 'release-901', 'planned', '2026-12-31T15:00:00Z');
+  insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
   overriding system value
-  values (900, 'eligibility_round', 'v1', 'seed', '0f8fad5b-d9cb-469f-a165-70867728950e', '2026-12-30T15:00:00Z', 'eat:eligibility-area', 'building', '01900000-0000-7000-8000-000000000900'),
-         (901, 'eligibility_round', 'v1', 'seed', '7c9e6679-7425-40de-944b-e07fc1f90ae7', '2026-12-31T15:00:00Z', 'eat:eligibility-area', 'building', '01900000-0000-7000-8000-000000000901');
+  values (900, 'eligibility_round', '0f8fad5b-d9cb-469f-a165-70867728950e', 'v1', repeat('a', 40), 'eat:eligibility-area', 'building', '2026-12-30T15:00:00Z', '2026-12-30T15:00:00Z'),
+         (901, 'eligibility_round', '7c9e6679-7425-40de-944b-e07fc1f90ae7', 'v1', repeat('a', 40), 'eat:eligibility-area', 'building', '2026-12-31T15:00:00Z', '2026-12-31T15:00:00Z');
   insert into mart.eligibility_area_period_summary
     (build_id, eligibility_area_code_value_id, period, period_from_kst, period_through_kst, round_count, organization_count, awarded_round_count, bid_count, below_floor_bid_count)
   values (900, ${GIMHAE}, '12m', '2025-12-31', '2026-12-30', 999, 1, 0, 0, 0),
