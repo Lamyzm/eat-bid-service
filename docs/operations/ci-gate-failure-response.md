@@ -31,11 +31,15 @@ review_trigger: validate-yml-job-set-or-notification-mechanism-change
   TypeScript workspace 설치를 다시 해야 하므로, TypeScript workspace 설치가 이미 끝난 이 job 안에서 돈다.
 - `pnpm build`(TypeScript workspace)
 
-`frontend-browser-shard` matrix job 넷(ubuntu-latest, 기본 제공 Docker 사용)이 아래 묶음을 나눠 돌고, 집계 job
-`frontend-browser`가 필수 검사 이름 `프론트엔드 browser 기반 검증`으로 넷의 결과를 모은다(#1036). 화면 묶음
-`test:e2e:today`는 Playwright `--fully-parallel --shard=N/3`으로 1~3조각에 나뉜다. 1조각은 화면 묶음만, 2조각은
-foundation을, 3조각은 decision·cache·auth를 더 싣는다. 4조각은 홈(`test:e2e:home`)과 guards를 돈다(#1182). 실패를 볼 때는 집계 job이 아니라 빨간 조각 job과
-그 조각의 증거 artifact(`browser-failure-evidence-N`)를 연다. 조각 안의 순서는 이렇다:
+`frontend-browser-shard` matrix job 여덟(ubuntu-latest, 기본 제공 Docker 사용)이 아래 묶음을 나눠 돌고, 집계 job
+`frontend-browser`가 필수 검사 이름 `프론트엔드 browser 기반 검증`으로 결과를 모은다(#1036, #1560). 어느 시험 파일이 어느 조각에서
+도는지는 파일별 실측 시간으로 정한다. `node tools/agent-workflow/browser-shards.mjs plan 8`이 지금 계획을 보여 준다
+([ADR 0149](../adr/0149-browser-checks-skip-by-path-and-shard-by-time.md)). 바뀐 경로가 모두 문서·에이전트 도구·dataplane 소스인
+PR은 `delivery-paths` job의 판정으로 조각이 시작되지 않고 집계 job이 통과한다.
+
+실패를 볼 때는 집계 job이 아니라 빨간 조각 job과 그 조각의 증거 artifact(`browser-failure-evidence-N`)를 연다. 조각 로그는 묶음마다
+접힌 구역 `브라우저 검증 <묶음>`으로 나뉘고, 마지막 줄에 실패한 묶음 이름이 있다. 앞 묶음이 실패해도 뒤 묶음은 돈다. 내 컴퓨터에서
+같은 조각의 시험 목록을 보려면 `node tools/agent-workflow/browser-shards.mjs list 3/8`을 쓴다. 묶음은 이렇다:
 
 - `test:e2e:foundation`, `test:e2e:home`, `test:e2e:decision`
 - `test:e2e:today` — foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 전부
