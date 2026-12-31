@@ -1,8 +1,5 @@
-/** 추천과 방식의 값을 함께 쓰는 시험들의 자료다. 업체와 공고 번호는 지어낸 것이다. */
-import type {
-  MyAuctionModelValuesV1Response,
-  SelectableValueMethod
-} from '@eatbid/contracts/api/v1/me';
+/** `eatbid 추천`의 값을 함께 쓰는 시험들의 자료다. 업체와 공고 번호는 지어낸 것이다. */
+import type { MyAuctionModelValuesV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { presentEatbidValues, type EatbidValues } from '../_utils/eatbid-value';
 import type { OwnBusiness } from '../_utils/names';
@@ -17,25 +14,25 @@ export const STANDING = {
 
 interface NoticeInput {
   readonly auctionId: string;
-  readonly month: string;
   /** 서버가 추천으로 준 값이다. null이면 추천이 없다. */
   readonly replay: string | null;
   readonly won?: boolean;
-  readonly models?: Partial<Record<SelectableValueMethod, string>>;
+  /** 넣지 않은 공고에만 있는 전국 값이다. */
+  readonly national?: string;
 }
 
-const MODELS = ['k2', 'v6', 'b0'] as const;
+/** 서버는 방식마다의 값도 함께 준다. 화면은 그 값을 쓰지 않는다. */
+const MODELS = { k2: '88.111', v6: '88.222', b0: '88.333' } as const;
 
-/** 방식별 값 응답이다. 추천 값(`replay`)은 어느 방식과도 다를 수 있다. */
-export function responseOf(notices: readonly NoticeInput[]): MyAuctionModelValuesV1Response {
+function responseOf(notices: readonly NoticeInput[]): MyAuctionModelValuesV1Response {
   return {
-    modelIds: [...MODELS, 'national'],
+    modelIds: [...Object.keys(MODELS), 'national'],
     businesses: [
       {
         businessId: '1',
-        rows: notices.map(({ auctionId, month, replay, won = false, models = {} }) => ({
+        rows: notices.map(({ auctionId, replay, won = false, national }) => ({
           auctionId,
-          openedMonth: month,
+          openedMonth: '2026-12',
           replay:
             replay === null
               ? { state: 'none', reason: 'not-computed' }
@@ -45,28 +42,18 @@ export function responseOf(notices: readonly NoticeInput[]): MyAuctionModelValue
                   modelId: 'k2',
                   won
                 },
-          models: MODELS.map((modelId) => {
-            const value = models[modelId];
-            return value === undefined
-              ? { modelId, state: 'none', reason: 'not-computed' }
-              : { modelId, state: 'value', rate: { value }, won: false };
-          })
+          models: Object.entries({
+            ...MODELS,
+            ...(national === undefined ? {} : { national })
+          }).map(([modelId, value]) => ({ modelId, state: 'value', rate: { value }, won: false }))
         }))
       }
     ]
   } as unknown as MyAuctionModelValuesV1Response;
 }
 
-/** @param months 서버가 말한 달마다의 같은 방식이다. @param sole 물은 구간 전체의 같은 방식이다. */
-export function valuesOf(
-  notices: readonly NoticeInput[],
-  months: Readonly<Record<string, SelectableValueMethod | null>>,
-  sole: SelectableValueMethod | null = null
-): EatbidValues {
-  return presentEatbidValues(responseOf(notices), '1', {
-    sole,
-    months: Object.entries(months).map(([month, method]) => ({ month, method }))
-  });
+export function valuesOf(notices: readonly NoticeInput[]): EatbidValues {
+  return presentEatbidValues(responseOf(notices), '1');
 }
 
 export function roundOf(

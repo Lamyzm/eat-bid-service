@@ -1,21 +1,16 @@
-/** @module 책임: 명단 표를 그린다. 줄을 누르면 돋보기가 그 값으로 가고, 돋보기를 끌면 표가 그 값의 줄로 따라온다. 돋보기 안에 든 줄은 바탕이 다르다. */
+/** @module 책임: 명단 표를 그린다. 줄을 누르면 돋보기가 그 값으로 가고(내 사업장이면 기준 사업장도 바뀐다), 돋보기를 끌면 표가 그 값의 줄로 따라온다. 돋보기 안에 든 줄은 바탕이 다르다. */
 'use client';
 
 import { memo, useLayoutEffect, useRef } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatValuePercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
-import { RecommendedName } from '@/app/(workspace)/auctions/[auctionId]/_components/recommended-name';
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
-import {
-  LOOKS,
-  recommendedLook,
-  swatchShape
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { LensWindow } from '../utils/lens';
 import type { LineKind, RosterLine } from '../utils/roster-lines';
@@ -32,16 +27,10 @@ const INK = {
 const DOT = {
   won: `size-2.5 rounded-full ${LOOKS.won.swatch}`,
   mine: `size-2.5 rounded-full ${LOOKS.mine.swatch}`,
-  eatbid: LOOKS.eatbid.swatch,
+  eatbid: `size-2 rotate-45 ${LOOKS.eatbid.swatch}`,
   national: `size-2 rotate-45 ${LOOKS.national.swatch}`,
   other: `size-2 rounded-full ${LOOKS.crowd.swatch}`
 } as const satisfies Record<LineKind, string>;
-
-/** 돋보기에 선 추천의 점과 같은 모양이다. */
-function recommendedDot(method: RosterLine['method']) {
-  const look = recommendedLook(method);
-  return cn(look.shape === 'diamond' ? 'size-2' : 'size-2.5', swatchShape(look));
-}
 
 /** 휴대폰에서는 칸 사이를 좁혀 업체 이름에 자리를 준다. */
 const TIGHT = 'max-sm:*:px-1 max-sm:*:first:pl-2';
@@ -51,14 +40,16 @@ const SEEN = 'bg-brand-weak group-hover/row:bg-brand-weak';
 
 export function RosterTable({
   lines,
+  standingId,
   look,
   follow,
   onPick
 }: {
   readonly lines: readonly RosterLine[];
+  readonly standingId: string | null;
   readonly look: LensWindow;
   readonly follow: boolean;
-  readonly onPick: (center: number) => void;
+  readonly onPick: (line: RosterLine) => void;
 }) {
   const body = useRef<HTMLTableSectionElement>(null);
   const { center, span } = look;
@@ -100,6 +91,7 @@ export function RosterTable({
           <Line
             key={line.key}
             line={line}
+            isStanding={line.businessId !== null && line.businessId === standingId}
             seen={Math.abs(line.rate.at - center) <= span / 2}
             onPick={onPick}
           />
@@ -110,14 +102,17 @@ export function RosterTable({
 }
 
 const Line = memo(function Line({
-  line: { key, kind, place, won, name, method, party, rate, amount, gap },
+  line,
+  isStanding,
   seen,
   onPick
 }: {
   readonly line: RosterLine;
+  readonly isStanding: boolean;
   readonly seen: boolean;
-  readonly onPick: (center: number) => void;
+  readonly onPick: (line: RosterLine) => void;
 }) {
+  const { key, kind, place, won, name, party, businessId, rate, amount, gap } = line;
   const cell = seen ? SEEN : undefined;
   return (
     <TableRow className={cn('relative', TIGHT)}>
@@ -133,27 +128,20 @@ const Line = memo(function Line({
             'h-auto max-w-full justify-start gap-2 rounded-focus p-0 text-label font-semibold hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand',
             INK[kind === 'won' ? 'other' : kind]
           )}
-          onClick={() => onPick(rate.at)}
+          aria-pressed={businessId === null ? undefined : isStanding}
+          onClick={() => onPick(line)}
         >
           <span className='grid w-2.5 shrink-0 place-items-center'>
             <span
               aria-hidden
               data-flight={kind === 'eatbid' || kind === 'national' ? undefined : key}
-              className={cn(DOT[kind], kind === 'eatbid' && recommendedDot(method))}
+              className={DOT[kind]}
             />
           </span>
-          <span className='truncate'>
-            {kind === 'eatbid' ? (
-              <RecommendedName sole={method} brandClassName='max-sm:hidden' />
-            ) : (
-              name
-            )}
-          </span>
+          <span className='truncate'>{name}</span>
         </Button>
       </TableHead>
-      <TableCell className={cn('font-bold', INK[kind], cell)}>
-        {formatValuePercent(rate.text)}
-      </TableCell>
+      <TableCell className={cn('font-bold', INK[kind], cell)}>{ratePercent(rate)}</TableCell>
       <TableCell className={cn('hidden text-ink-2 @lg/table:table-cell', cell)}>
         {amount === null ? '–' : wonText(amount)}
       </TableCell>

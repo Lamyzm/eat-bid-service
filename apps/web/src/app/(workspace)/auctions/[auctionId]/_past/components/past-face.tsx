@@ -1,7 +1,6 @@
 /** @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림 — 을 그린다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다. */
 'use client';
 
-import { MergedName } from '@/entities/value-method/components/merged-name';
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import {
@@ -60,11 +59,10 @@ export function PastFace({
       </>
     );
   const recent = awarded.slice(-MOST);
-  // 옆으로 벌려 서는 차례와 달리 범례는 이 칸의 주인공인 낙찰이 먼저다.
   const series = faceSeries(recent, standing, values);
-  const legend = series.toSorted(
-    (left, right) => Number(right.key === 'won') - Number(left.key === 'won')
-  );
+  // 사업장을 바꾸면 이름의 길이가 달라진다. 늘 같은 이름을 앞에 세워 범례가 옆으로 밀리지 않게 한다.
+  const won = series.filter(({ key }) => key === 'won');
+  const others = series.filter(({ key }) => key !== 'won');
   return (
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
@@ -75,15 +73,12 @@ export function PastFace({
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
       </TileCaption>
       <TileLegend place='head'>
-        {legend.map(({ key, name, method = null, look }) => (
-          <LegendMark key={key} className={cn(look.swatch, swatchShape(look))}>
-            <MergedName name={name} sole={method} />
-          </LegendMark>
-        ))}
+        <SeriesMarks series={won} />
         <LegendMark className='bg-plot-room'>넣었으면 낙찰인 자리</LegendMark>
         <LegendMark className='rounded-full border-2 border-plot-floor bg-panel'>
           하한미달
         </LegendMark>
+        <SeriesMarks key={standing?.businessId} series={others} />
       </TileLegend>
       <TileFigure>
         <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
@@ -94,6 +89,14 @@ export function PastFace({
       </TileFigure>
     </>
   );
+}
+
+function SeriesMarks({ series }: { readonly series: readonly PastSeries[] }) {
+  return series.map(({ key, name, look }) => (
+    <LegendMark key={key} className={cn(look.swatch, swatchShape(look))}>
+      {name}
+    </LegendMark>
+  ));
 }
 
 function FacePlot({

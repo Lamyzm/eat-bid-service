@@ -1,18 +1,13 @@
 /**
- * @module 책임: 펼친 지난 낙찰 칸의 줄 — 실제 낙찰, 하한, 내 사업장, eatbid 추천과 방식들, 전국 값, 더한 업체, 참여 업체 전체, 지역 낙찰 — 을 한 차례로 세우고, 줄마다 값과
- * 등수를 찾는 법과 켜짐을 정한다. 다른 내 사업장이 많으면 한 줄로 묶는다. 추천과 같은 방식은 추천 줄이 함께 말한다.
+ * @module 책임: 펼친 지난 낙찰 칸의 줄 — 실제 낙찰, 하한, 내 사업장, eatbid 추천, 전국 값, 더한 업체, 참여 업체 전체, 지역 낙찰 — 을 한 차례로 세우고, 줄마다 값과
+ * 등수를 찾는 법과 켜짐을 정한다. 다른 내 사업장이 많으면 한 줄로 묶는다.
  */
 import {
-  modelNameOf,
   NATIONAL_NAME,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import {
-  ADDED_LOOKS,
-  LOOKS,
-  modelLook
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { ADDED_LOOKS, LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
@@ -28,7 +23,7 @@ export interface PastLine extends PastSeries {
   readonly on: boolean;
   /** 0이면 하한미달이다. 등수를 말할 수 없으면 null이다. 1등이라고 낙찰은 아니다. */
   readonly placeOf: (round: Round) => number | null;
-  /** 서버가 말한 낙찰이다. 업체는 낙찰 업체, 방식은 그 값이면 낙찰했을 공고다. */
+  /** 서버가 말한 낙찰이다. 업체는 낙찰 업체, 추천은 그 값이면 낙찰했을 공고다. */
   readonly wonIn: (round: Round) => boolean;
   /** `낙찰 1/12건`을 세는 줄이다. */
   readonly counted: boolean;
@@ -98,8 +93,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
   const grouped = others.length > OWN_LINES;
   const national = (round: Round) =>
     pointOf(round, party) === null ? values.of(round.auctionId).national : null;
-  const valued = rounds.some(({ auctionId }) => values.of(auctionId).models.length > 0);
-  const recommended = recommendedSeries(rounds, values);
+  const recommended = recommendedSeries(values);
   const picked = ({ auctionId }: Round) => values.of(auctionId).picked;
 
   return [
@@ -174,30 +168,6 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
           }
         ]
       : []),
-    ...(valued ? values.modelIds : []).flatMap((modelId): PastLine[] => {
-      if (modelId === recommended.method) return [];
-      const found = (round: Round) =>
-        values.of(round.auctionId).models.find((model) => model.modelId === modelId) ?? null;
-      const name = `eatbid ${modelNameOf(modelId)}`;
-      return [
-        {
-          key: `model-${modelId}`,
-          kind: 'value',
-          name,
-          look: modelLook(modelId),
-          on: isOn(`model-${modelId}`, false),
-          joined: true,
-          counted: true,
-          rateOf: (round) => found(round)?.rate ?? null,
-          tagOf: () => name,
-          placeOf: (round) => {
-            const value = found(round);
-            return value === null ? null : placeOf(value.rate, round, party);
-          },
-          wonIn: (round) => found(round)?.won === true
-        }
-      ];
-    }),
     ...(rounds.some((round) => national(round) !== null)
       ? [
           {

@@ -1,12 +1,16 @@
-/** @module 책임: 이 공고 칸을 판에 놓는다. 제목은 기준 사업장의 이름이고, 명단이 나온 공고면 등수와 돋보기를 보이며 펼치면 점이 명단의 업체 옆으로 옮겨 간다. */
+/** @module 책임: 명단이 나온 공고의 첫 칸을 판에 놓는다. 제목은 기준 사업장의 이름이고, 펼치면 점이 명단의 업체 옆으로 옮겨 간다. */
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { useBoard } from '@/shared/ui/expand-board/expand-board';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
+import { BusinessCells } from '@/app/(workspace)/auctions/[auctionId]/_components/business-cells';
+import { NoticeStripSkeleton } from '@/app/(workspace)/auctions/[auctionId]/_components/notice-strip';
 import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/read-face';
 import { useNoticeRoster } from '../hooks/use-notice-roster';
+import { useResultCells } from '../hooks/use-result-cells';
+import { resultTally } from '../utils/result-cells';
 import { ROSTER_TILE } from '../utils/tile';
 import { RosterFace } from './roster-face';
 import { RosterFlight } from './roster-flight';
@@ -14,26 +18,42 @@ import { RosterFlight } from './roster-flight';
 const RosterFull = lazyFull(() => import('./roster-full'));
 
 export function RosterTile() {
-  const { openId } = useBoard();
-  const { roster, standing, floor, floorRate, values, absent } = useNoticeRoster();
+  const { openId, open } = useBoard();
+  const { roster, standing, pick, floor, floorRate, absent } = useNoticeRoster();
+  const cells = useResultCells();
+  const title = standing?.name ?? ROSTER_TILE.title;
+  const standingId = standing?.businessId ?? null;
   return (
     <>
       <BoardTile
         {...ROSTER_TILE}
-        title={standing?.name ?? ROSTER_TILE.title}
+        title={title}
         fullTitle='명단 돋보기'
         onIntent={RosterFull.preload}
         full={roster.kind === 'ready' ? <RosterFull /> : null}
       >
-        <ReadFace state={roster}>
+        <ReadFace state={roster} skeleton={<NoticeStripSkeleton />}>
           {(rows) => (
             <RosterFace
+              title={title}
               rows={rows}
-              standingId={standing?.businessId ?? null}
+              standingId={standingId}
               floor={floor}
               floorRate={floorRate}
-              values={values}
               absent={absent}
+              side={
+                cells.length === 0 ? null : (
+                  <BusinessCells
+                    cells={cells}
+                    standingId={standingId}
+                    label='사업장마다 넣은 값과 등수'
+                    words={<span>넣은 값</span>}
+                    tally={resultTally(rows, floor !== null)}
+                    onPick={pick}
+                    onMore={() => open(ROSTER_TILE.id)}
+                  />
+                )
+              }
             />
           )}
         </ReadFace>

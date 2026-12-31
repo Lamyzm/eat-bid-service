@@ -4,7 +4,6 @@
  */
 import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import { faceTags } from './lens-face-tags';
 import { SPOT_ORDER, type Spot } from './spots';
 
 export interface LensPlace {
@@ -76,7 +75,7 @@ function tickStep(span: number): number {
   return span <= 0.3 ? 0.05 : 0.2;
 }
 
-/** 펼친 칸의 이름표가 차례로 찾아보는 줄이다. 음수가 줄 위다. */
+/** 이름표가 차례로 찾아보는 줄이다. 음수가 줄 위다. */
 const LEVELS = [-1, 1, -2, 2, -3, 3] as const;
 
 export function lensX({ cx, radius }: LensPlace, { center, span }: LensWindow, value: number) {
@@ -88,10 +87,8 @@ export function lensView(input: {
   readonly window: LensWindow;
   readonly spots: readonly Spot[];
   readonly floor: Rate | null;
-  /** 펼친 칸이다. 눈금 글과 여러 줄 이름표가 선다. */
-  readonly roomy: boolean;
 }): LensView {
-  const { place, window, spots, floor, roomy } = input;
+  const { place, window, spots, floor } = input;
   const { cx, cy, radius } = place;
   const xOf = (value: number) => lensX(place, window, value);
   const reach = (dy: number) => Math.sqrt(Math.max(0, radius * radius - dy * dy));
@@ -103,7 +100,7 @@ export function lensView(input: {
   const ticks = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
     const value = (first + index) * step;
     const x = xOf(value);
-    return { x, value, named: roomy && gap >= TICK_TEXT && Math.abs(x - cx) < radius * 0.42 };
+    return { x, value, named: gap >= TICK_TEXT && Math.abs(x - cx) < radius * 0.42 };
   }).filter(({ x }) => reach(x - cx) > radius * 0.45);
 
   const distance = (spot: Spot) => Math.abs(spot.rate.at - window.center);
@@ -146,7 +143,7 @@ export function lensView(input: {
     }
     return [];
   };
-  const tags = roomy ? shown.flatMap(stackedTag) : faceTags({ place, spots: shown, xOf });
+  const tags = shown.flatMap(stackedTag);
 
   const floorX = floor === null ? null : xOf(floor.at);
   const wordEnd = (floorX ?? 0) - FLOOR_WORD.gap;
@@ -170,28 +167,4 @@ export function lensView(input: {
       .map((spot) => ({ spot, x: xOf(spot.rate.at), radius: DOT_RADIUS[spot.kind] })),
     tags
   };
-}
-
-/** 유리 지름에 견줘 점들이 차지하는 폭이다. 이름표가 가장자리에서 잘리지 않게 남긴다. */
-const FILL = 1.7;
-const CLOSEST = 0.062;
-/** 내 값이 낙찰에서 이보다 멀면 확대할 까닭이 없어 넓게 본다. */
-const FAR = 0.05;
-
-function around(values: readonly number[], least: number): LensWindow {
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  return { center: (low + high) / 2, span: Math.max(least, (high - low) * FILL) };
-}
-
-/** 접힌 칸의 돋보기가 처음 보는 곳이다. 낙찰과 견줄 값이 함께 들어온다. eatbid 값이 멀면 낙찰과 내 값만 본다. */
-export function faceWindow(spots: readonly Spot[]): LensWindow {
-  const at = (kind: Spot['kind']) => spots.find((spot) => spot.kind === kind)?.rate.at;
-  const mine = at('mine');
-  const eatbid = at('eatbid');
-  const won = at('won') ?? mine ?? eatbid ?? spots[0]?.rate.at ?? 90;
-  if (mine === undefined) return around(eatbid === undefined ? [won] : [won, eatbid], 0.12);
-  if (Math.abs(mine - won) > FAR) return around([won, mine], 1);
-  const close = eatbid !== undefined && Math.abs(eatbid - won) <= FAR;
-  return around(close ? [won, mine, eatbid] : [won, mine], CLOSEST);
 }

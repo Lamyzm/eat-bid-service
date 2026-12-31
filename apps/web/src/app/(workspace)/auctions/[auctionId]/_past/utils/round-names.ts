@@ -1,12 +1,9 @@
 /**
  * @module 책임: 고른 공고의 명단을 누를 수 있는 줄로 만든다. 하한 이상을 값이 낮은 차례로 세우고 eatbid 값과 전국 값을 그 값의 자리에 끼운다. 하한미달은 뒤에 선다.
  */
-import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
-
 import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-name';
 
 import {
-  modelNameOf,
   NATIONAL_NAME,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -20,8 +17,6 @@ export interface NameRow {
   readonly kind: 'won' | 'own' | 'firm' | 'eatbid' | 'national';
   readonly place: string;
   readonly name: string;
-  /** 이 공고의 달에 `eatbid 추천`과 같은 방식이다. 그 방식의 줄은 따로 세우지 않는다. */
-  readonly method?: SelectableValueMethod | null;
   readonly rate: Rate;
   /** 업체의 줄이면 업체 번호, eatbid 값의 줄이면 null이다. */
   readonly party: string | null;
@@ -60,25 +55,11 @@ export function nameRows(input: {
             kind: 'eatbid',
             place: '',
             name: RECOMMENDED_SHORT,
-            method: picked.same,
             rate: picked.rate,
             party: null,
             line: 'eatbid'
           }
         ];
-  const models = values.models
-    .filter(({ modelId }) => modelId !== picked?.same)
-    .map(
-      ({ modelId, rate }): NameRow => ({
-        key: modelId,
-        kind: 'eatbid',
-        place: '',
-        name: `eatbid ${modelNameOf(modelId)}`,
-        rate,
-        party: null,
-        line: `model-${modelId}`
-      })
-    );
   const national: readonly NameRow[] =
     standingBid || values.national === null
       ? []
@@ -94,7 +75,7 @@ export function nameRows(input: {
           }
         ];
   const isLow = ({ rate }: NameRow) => Number(round.floor !== null && rate.at < round.floor.at);
-  return [...firms, ...recommended, ...models, ...national].toSorted(
+  return [...firms, ...recommended, ...national].toSorted(
     (left, right) =>
       isLow(left) - isLow(right) ||
       left.rate.at - right.rate.at ||

@@ -1,104 +1,92 @@
-/** @module 책임: 명단이 나온 공고 칸의 기본 모습 — 기준 사업장의 등수, 낙찰값과의 차이, 돋보기와 점 띠 — 을 그린다. */
+/** @module 책임: 명단이 나온 공고의 접힌 첫 칸 — 고른 사업장의 등수와 차이, 명단 그림, 사업장마다 넣은 값과 등수 — 을 세 자리에 놓고, 비킨 칸에 남길 줄을 정한다. */
 'use client';
 
-import { formatValuePercent, groupDigits } from '@/shared/lib/number-format';
-import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import type { ReactNode } from 'react';
+
+import { formatCount, formatValuePercent, groupDigits } from '@/shared/lib/number-format';
+import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
+import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
-import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
-import type { NoticeValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
-import { faceFigure } from '../utils/face-figure';
-import { faceWords } from '../utils/face-words';
-import { referenceOf, spotsOf, type Spot } from '../utils/spots';
-import { Beam } from './beam';
-import { Lens } from './lens';
+import {
+  NoticeStrip,
+  StripAside,
+  StripLead
+} from '@/app/(workspace)/auctions/[auctionId]/_components/notice-strip';
+import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
+import { faceWords, type Floor } from '../utils/face-words';
+import { spotsOf } from '../utils/spots';
+import { StripRoster } from './strip-roster';
 
 export function RosterFace({
+  title,
   rows,
   standingId,
   floor,
   floorRate,
-  values,
-  absent
+  absent,
+  side
 }: {
+  readonly title: string;
   readonly rows: readonly RosterRow[];
   readonly standingId: string | null;
-  readonly floor: Rate | null;
+  readonly floor: Floor | null;
   readonly floorRate: number;
-  readonly values: NoticeValues;
-  /** 기준 사업장이 이 공고에 넣지 않았다. */
+  /** 고른 사업장이 이 공고에 넣지 않았다. */
   readonly absent: boolean;
+  /** 셋째 자리다. 등록한 사업장이 없으면 자리를 두지 않는다. */
+  readonly side: ReactNode;
 }) {
-  const words = faceWords({ rows, standingId, floor, national: values.national, absent });
-  const spots = spotsOf(rows, standingId, referenceOf(values));
+  const { number, lines } = faceWords({ rows, standingId, floor, absent });
+  const winner = rows.find(({ won }) => won) ?? null;
+  const own = standingId === null ? null : ownRowIn(rows, standingId);
+  const spots = spotsOf(rows, standingId, null);
   return (
     <>
-      {words.number.kind === 'place' ? (
-        <TileNumber size='hero' unit='등'>
-          {groupDigits(words.number.place)}
+      {number.kind === 'place' ? (
+        <TileNumber asideOnly unit='등'>
+          {groupDigits(number.place)}
         </TileNumber>
       ) : (
-        <TileNumber size='lead'>{words.number.text}</TileNumber>
+        <TileNumber asideOnly>{number.text}</TileNumber>
       )}
-      <TileCaption>
-        {words.lines.map((line) => (
-          <span key={line} className='block'>
-            {line}
-          </span>
-        ))}
-      </TileCaption>
-      <TileFigure>
-        <BoardPlot label={`명단 ${rows.length}곳이 넣은 값`}>
-          {({ width, height }) => (
-            <FacePlot
-              width={width}
-              height={height}
-              spots={spots}
-              floor={floor}
-              floorRate={floorRate}
-            />
+      {own === null ? null : (
+        <StripAside>
+          <p>넣은 값 {formatValuePercent(own.rate.text)}</p>
+        </StripAside>
+      )}
+      <NoticeStrip isOpened>
+        <StripLead title={title} isLong={number.kind === 'word'} lines={lines}>
+          {number.kind === 'word' ? (
+            number.text
+          ) : (
+            <>
+              <EntryNumber followed>{groupDigits(number.place)}</EntryNumber>
+              <small>등</small>
+            </>
           )}
-        </BoardPlot>
-      </TileFigure>
-    </>
-  );
-}
-
-function AsideTag({ spot, x, y }: { readonly spot: Spot; readonly x: number; readonly y: number }) {
-  return (
-    <g className='fill-tile-ink text-label font-bold'>
-      <PlotMark look={spot.look} x={x + 8} y={y - 9} radius={7} />
-      <text x={x + 21} y={y - 4}>
-        {spot.name}
-      </text>
-      <text x={x + 21} y={y + 15} className='tabular-nums'>
-        {formatValuePercent(spot.rate.text)}
-      </text>
-    </g>
-  );
-}
-
-function FacePlot({
-  width,
-  height,
-  spots,
-  floor,
-  floorRate
-}: {
-  readonly width: number;
-  readonly height: number;
-  readonly spots: readonly Spot[];
-  readonly floor: Rate | null;
-  readonly floorRate: number;
-}) {
-  const { beam, beamY, lens, aside } = faceFigure({ width, height, spots, floor, floorRate });
-  return (
-    <>
-      <Beam view={beam} y={beamY} floor={floor} />
-      {lens === null ? null : <Lens {...lens} />}
-      {aside === null ? null : <AsideTag {...aside} />}
+        </StripLead>
+        <div data-slot='notice-roster'>
+          <h3>
+            명단 {formatCount(rows.length, '곳')}
+            {winner === null ? null : <span>{winner.name} 낙찰</span>}
+          </h3>
+          <div data-slot='notice-plot'>
+            <BoardPlot label={`명단 ${rows.length}곳과 하한, 낙찰값, 내 값의 자리`}>
+              {({ width, height }) => (
+                <StripRoster
+                  width={width}
+                  height={height}
+                  spots={spots}
+                  floor={floor?.rate ?? null}
+                  floorRate={floorRate}
+                />
+              )}
+            </BoardPlot>
+          </div>
+        </div>
+        {side}
+      </NoticeStrip>
     </>
   );
 }

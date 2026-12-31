@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
-import { faceWindow, lensView } from './lens';
+import { lensView } from './lens';
 import type { Spot, SpotKind } from './spots';
 
 const spot = (kind: SpotKind, rate: string, name = '가나푸드'): Spot => ({
@@ -19,8 +19,7 @@ const view = (radius: number, spots: readonly Spot[], span = 0.3) =>
     place: place(radius),
     window: { center: 90, span },
     spots,
-    floor: rateOf('89.99'),
-    roomy: true
+    floor: rateOf('89.99')
   });
 
 describe('돋보기의 자리', () => {
@@ -38,15 +37,5 @@ describe('돋보기의 자리', () => {
     expect(tags.length).toBeLessThan(14);
     expect(dots).toHaveLength(14);
     expect(dots.at(-1)?.spot.kind).toBe('won');
-  });
-
-  test('접힌 칸은 낙찰과 내 값을 함께 담고 멀리 있는 eatbid 값은 따라가지 않는다', () => {
-    const window = faceWindow([
-      spot('won', '90.010'),
-      spot('mine', '90.030'),
-      spot('eatbid', '91.500')
-    ]);
-    expect(window.center).toBeCloseTo(90.02, 6);
-    expect(window.span).toBeLessThan(0.1);
   });
 });

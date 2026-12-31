@@ -5,7 +5,6 @@ import { formatCount } from '@/shared/lib/number-format';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { sumOf } from '../utils/past-cells';
 import type { PastLine } from '../utils/past-lines';
-import { seriesTitle } from '../utils/past-series';
 
 export const PastSums = memo(function PastSums({
   lines,
@@ -33,7 +32,7 @@ export const PastSums = memo(function PastSums({
           >
             {sum === null ? null : (
               <>
-                <span className='sr-only'>{seriesTitle(line)}</span>
+                <span className='sr-only'>{line.name}</span>
                 {sum.label} <b className='text-ink-1'>{sum.value}</b>
                 {sum.of === null ? null : <span>/ {formatCount(sum.of)}</span>}
               </>
