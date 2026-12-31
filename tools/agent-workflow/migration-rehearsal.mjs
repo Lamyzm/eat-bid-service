@@ -210,8 +210,8 @@ export function committedRecord(git, commit, folder) {
 }
 
 function gitIn(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error(`git ${args.slice(0, 3).join(" ")} 실패: ${(result.stderr || "").trim()}`);
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) throw new Error(`git ${args.slice(0, 3).join(" ")} 실패: ${(result.error?.message ?? result.stderr ?? "").trim()}`);
   return result.stdout;
 }
 

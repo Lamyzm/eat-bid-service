@@ -7,7 +7,7 @@ import { LOCK_BUDGET_MS, waiveProvenFindings } from "./migration-proof.mjs";
 import { collectMigrationChanges } from "./migration-range.mjs";
 import { composeRecord, rehearsalPath, sqlDigest } from "./migration-rehearsal.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
-import { composeHoldNote, composeReleasedNote, HOLD_ISSUE_TITLE, isHoldIssue, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
+import { composeHoldNote, composeReleasedNote, HOLD_ISSUE_TITLE, isHoldIssue, judgeAutoRelease, nextPatchVersion, run } from "./release-on-merge.mjs";
 
 const GREEN = { ok: true, evidence: { runId: 1, event: "pull_request", headSha: "b".repeat(40) }, reasons: [] };
 
@@ -220,4 +220,12 @@ test("한 마이그레이션에 사람이 낼 문장이 섞이면 그 마이그�
   assert.deepEqual(migrationSafety.waived, []);
   assert.equal(migrationSafety.totalMs, 0);
   assert.match(verdict.reasons.join("\n"), /색인을 만든다.* — 같은 마이그레이션에 사람이 낼 문장이 있습니다/u);
+});
+
+test("릴리스 절차는 1MB를 넘는 명령 출력을 끝까지 읽는다", () => {
+  assert.equal(run(process.execPath, ["-e", 'process.stdout.write("x".repeat(2 * 1024 * 1024))']).length, 2 * 1024 * 1024);
+});
+
+test("명령을 실행하지 못하면 실패 글에 까닭을 적는다", () => {
+  assert.throws(() => run("eatbid-no-such-command", []), /실패: .*ENOENT/u);
 });

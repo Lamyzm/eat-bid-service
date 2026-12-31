@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { collectValidationEvidence, judgeValidationEvidence } from "./validation-evidence.mjs";
+import { collectValidationEvidence, ghApi, judgeValidationEvidence } from "./validation-evidence.mjs";
 
 const RELEASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
@@ -104,4 +104,14 @@ test("원격 수집은 릴리스 커밋과 병합된 PR head를 후보로 모으
 
   assert.deepEqual(verdict.evidence, { runId: 11, event: "pull_request", headSha: HEAD });
   assert.ok(!calls.some((path) => path.includes("e".repeat(40))), "병합되지 않은 PR head는 후보가 아니다");
+});
+
+// compare 답에는 바뀐 파일의 patch가 모두 실려, 큰 PR은 spawnSync 기본 한도(1MB)를 넘는다(#1590).
+test("1MB를 넘는 compare 답도 끝까지 읽는다", () => {
+  const script = 'process.stdout.write(JSON.stringify({ status: "ahead", patch: "x".repeat(2 * 1024 * 1024) }))';
+  assert.equal(ghApi("compare", { command: [process.execPath, "-e", script] }).status, "ahead");
+});
+
+test("gh를 실행하지 못하면 실패 글에 까닭을 적는다", () => {
+  assert.throws(() => ghApi("compare", { command: ["eatbid-no-such-command"] }), /compare 실패: .*ENOENT/u);
 });

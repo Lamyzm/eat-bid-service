@@ -57,9 +57,10 @@ export function describeEvidence(evidence) {
   return `${VALIDATE_WORKFLOW} #${evidence.runId} (${evidence.event}, ${evidence.headSha.slice(0, 8)})`;
 }
 
-function ghApi(path) {
-  const result = spawnSync("gh", ["api", path], { encoding: "utf8", shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error(`gh api ${path} 실패: ${(result.stderr || "").trim()}`);
+/** `command`는 시험이 gh 자리에 다른 실행 파일을 세우는 자리다. */
+export function ghApi(path, { command: [file, ...leading] = ["gh"] } = {}) {
+  const result = spawnSync(file, [...leading, "api", path], { encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) throw new Error(`gh api ${path} 실패: ${(result.error?.message ?? result.stderr ?? "").trim()}`);
   return JSON.parse(result.stdout);
 }
 
