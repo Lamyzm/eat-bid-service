@@ -93,10 +93,10 @@ select %(build_id)s, supplier_party_id, computed_in_build_id, from_month_kst, to
 _COPY_ROUNDS_SQL = """
 insert into mart.value_model_score_round
   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
-   calc_version, computed_at)
+   multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id,
+   publication_id, calc_version, computed_at)
 select %(build_id)s, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-       multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
+       multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id, publication_id,
        calc_version, computed_at
   from mart.value_model_score_round
  where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
@@ -105,9 +105,9 @@ select %(build_id)s, supplier_party_id, auction_attempt_id, auction_revision_id,
 _INSERT_ROUND_SQL = """
 insert into mart.value_model_score_round
   (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
-   multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, publication_id,
-   calc_version, computed_at)
-values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+   multiple_ten_thousandths, replay_awarded, in_sample, ticket_multiples, computed_in_build_id, source_release_id,
+   publication_id, calc_version, computed_at)
+values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s, %s, %s)
 """
 
 _INSERT_SCORE_SQL = """
@@ -185,6 +185,8 @@ class RoundRow:
     multiple_ten_thousandths: int
     replay_awarded: bool
     in_sample: bool
+    # K2 줄에만 있는 값 목록이다(ADR 0148 결정 9). 첫 값은 `multiple_ten_thousandths`다.
+    ticket_multiples: tuple[int, ...] | None
 
 
 class PsycopgValueCheckStore:
@@ -355,6 +357,9 @@ class PsycopgValueCheckStore:
                             item.multiple_ten_thousandths,
                             item.replay_awarded,
                             item.in_sample,
+                            None
+                            if item.ticket_multiples is None
+                            else list(item.ticket_multiples),
                             build_id,
                             plan.source_release_id,
                             plan.publication_id,
