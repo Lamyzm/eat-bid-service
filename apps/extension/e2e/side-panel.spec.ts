@@ -65,6 +65,8 @@ test('연습 화면은 확장 안의 가짜 eaT를 인터넷 없이 연다', asy
   await expect(practice.getByTestId('practice-banner')).toHaveText('연습 화면');
   await expect(practice.getByTestId('fake-bid-number')).toHaveValue('E000000-000001-0');
   await expect(practice.getByLabel('입찰금액(원)')).toHaveValue('0');
+  // 로그인과 창 여닫기 단추는 `/eat/start`에서만 보인다. 사용자가 여는 연습 화면에는 없다.
+  await expect(practice.getByTestId('fake-controls')).toBeHidden();
   expect(await practice.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
   await practice.close();
 });
