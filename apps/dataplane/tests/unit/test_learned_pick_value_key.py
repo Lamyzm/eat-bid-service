@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from uuid import uuid4
 
-from eatbid.learned_pick.store import ActiveValueBuild
+from eatbid.learned_pick.market import AuctionInput
+from eatbid.learned_pick.store import ActiveValueBuild, LearnedPickValueRow
 from eatbid.learned_pick.values_job import (
     can_carry_from,
-    has_waiting_firm,
     is_same_value_build,
     value_calc_version,
 )
+from eatbid.learned_pick.waiting import has_uncarried_notice, has_waiting_firm
 
 RELEASE = uuid4()
 PUBLICATION = uuid4()
@@ -25,6 +27,7 @@ def _active(
         source_release_id=RELEASE,
         publication_id=PUBLICATION,
         target_firms=tuple(sorted(firms)),
+        computed_firms=tuple(sorted(firms)),
     )
 
 
@@ -54,6 +57,7 @@ def test_대상_모형_발행_중_하나라도_다르면_새로_만든다() -> N
         source_release_id=RELEASE,
         publication_id=uuid4(),
         target_firms=(1,),
+        computed_firms=(1,),
     )
     assert not _same(other_publication, (1,))
 
@@ -100,8 +104,52 @@ def test_목록이_없던_때의_build는_같은_build로도_옮길_build로도_
         source_release_id=RELEASE,
         publication_id=PUBLICATION,
         target_firms=(1,),
+        computed_firms=(1,),
     )
 
     # 배포 뒤 첫 회차가 같은 발행이어도 모두 다시 계산해 목록을 채운다.
     assert not _same(before_tickets, (1,))
     assert not can_carry_from(before_tickets)
+
+
+def _target(attempt: int) -> AuctionInput:
+    return AuctionInput(
+        attempt_id=attempt,
+        revision_id=attempt,
+        month_index=0,
+        floor_rate_percent=90,
+        base_amount=Decimal(1_000_000),
+        purchaser_organization_id=1,
+        announced_kst=None,
+        deadline_kst=None,
+        opened_kst=None,
+        codes={},
+        has_category_label=False,
+    )
+
+
+def _carried(*pairs: tuple[int, int]) -> dict[tuple[int, int], LearnedPickValueRow]:
+    return {
+        (firm, attempt): LearnedPickValueRow(
+            supplier_party_id=firm,
+            auction_attempt_id=attempt,
+            auction_revision_id=attempt,
+            multiple_ten_thousandths=10_000,
+            expected_position_wins=Decimal("0.1"),
+            memory_round_count=80,
+            model_build_id=7,
+            ticket_multiples=(10_000,),
+            computed_in_build_id=40,
+        )
+        for firm, attempt in pairs
+    }
+
+
+def test_업체와_대상_공고의_짝_하나라도_옮길_줄이_없으면_기다리는_공고가_있다() -> None:
+    targets = (_target(10), _target(11))
+    full = _carried((1, 10), (1, 11), (2, 10), (2, 11))
+
+    assert not has_uncarried_notice((1, 2), targets, full)
+    assert has_uncarried_notice((1, 2), targets, _carried((1, 10), (1, 11), (2, 10)))
+    assert not has_uncarried_notice((1, 2), (), {})
+    assert not has_uncarried_notice((), targets, {})
