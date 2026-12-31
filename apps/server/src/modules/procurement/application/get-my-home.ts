@@ -147,7 +147,7 @@ export class GetMyHome {
     const opened = openedCandidatesOf({
       selected: facts.all, roster: facts.roster, observed: facts.observed.filter(({ round }) => Temporal.Instant.compare(round.openedAt, asOf) < 0),
     });
-    // 숫자와 줄이 물을 공고를 모아 다시 계산한 값을 한 번만 묻는다. 줄은 숫자가 세는 공고를 다시 보이는 것이라 따로 물으면 같은 답을 두 번 읽는다(#1586).
+    // 숫자와 줄이 물을 공고를 모아 다시 계산한 값을 한 번만 묻는다. 두 쪽의 공고는 대부분 겹쳐서 따로 물으면 같은 답을 두 번 읽는다(#1586).
     // 값·커서·확장 연결은 서로 기다릴 까닭이 없다. 셋이 다른 연결을 쓰므로 요청 하나가 풀을 셋까지 쓴다.
     const [replay, cursor, readiness] = await Promise.all([
       this.replay.read({

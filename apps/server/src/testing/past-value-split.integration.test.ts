@@ -192,9 +192,8 @@ const HOME_INCLUDE = ["region", "collected", "closing-today"] as const;
 /** 홈·결과 기간·값 방식 집계가 센 9월 숫자다. 셋이 같은 수를 내는지 함께 본다. */
 async function septemberOf(server: Server, ids: readonly string[]) {
   const home = await read(server, myHomeV2Operations.getMyHome, { path: undefined, query: { include: [...HOME_INCLUDE] } });
-  // 시·도 이름과 마감 시각까지 읽은 요청이라야 가장 많은 SQL 수를 잰 것이다. 사업장 하나를 고른 요청도 같은 상한 안이어야 한다(`read`).
+  // 시·도 이름과 마감 시각까지 읽은 요청이라야 가장 많은 SQL 수를 잰 것이다.
   expect([home.region?.sido.code, home.openingDay.kind === "rows" && home.openingDay.today]).toEqual(["48", true]);
-  await read(server, myHomeV2Operations.getMyHome, { path: undefined, query: { businessId: [ids[0]!], include: [...HOME_INCLUDE] } });
   const periods = await read(server, myResultPeriodsV1Operations.getMyResultPeriods, { path: undefined });
   const wins = await read(server, myValueMethodWinsV1Operations.getMyValueMethodWins, {
     path: undefined, query: { fromMonth: "2026-09", throughMonth: "2026-09", include: ["selected-source"] },
@@ -205,6 +204,12 @@ async function septemberOf(server: Server, ids: readonly string[]) {
   const { replayWins } = home;
   expect(replayWins.kind === "counted" && september(replayWins.months)?.figures).toEqual(selected);
   expect(september(periods.months)?.figures.replay).toMatchObject({ kind: "counted", compared: selected.compared, won: selected.replayWon });
+  // 사업장 하나를 고른 홈은 줄을 계정 전부로 읽지만, 숫자는 같은 사업장을 고른 결과 화면과 같아야 한다.
+  const businessId = [ids[0]!];
+  const homeOfOne = (await read(server, myHomeV2Operations.getMyHome, { path: undefined, query: { businessId, include: [...HOME_INCLUDE] } })).replayWins;
+  const periodsOfOne = await read(server, myResultPeriodsV1Operations.getMyResultPeriods, { path: undefined, query: { businessId } });
+  const figuresOfOne = homeOfOne.kind === "counted" ? september(homeOfOne.months)?.figures : undefined;
+  expect(september(periodsOfOne.months)?.figures.replay).toMatchObject({ kind: "counted", compared: figuresOfOne?.compared, won: figuresOfOne?.replayWon });
   return {
     selected, k2: methodOf("k2"), selectedSource: wins.selectedSource,
     versions: [home.basis.calculationVersion, periods.meta.calculationVersion, wins.basis.calculationVersion],
