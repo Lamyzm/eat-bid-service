@@ -504,11 +504,14 @@
     }
     [data-slot='notice-under'] {
       font-size: 0.9375rem;
-      > [data-wide] {
-        display: inline;
-      }
-      > [data-narrow] {
-        display: none;
+      /* 이보다 좁으면 품목 이름이나 제목이 몇 글자만 남는다. */
+      @media (width >= 2200px) {
+        > [data-wide] {
+          display: inline;
+        }
+        > [data-narrow] {
+          display: none;
+        }
       }
     }
     [data-slot='mark-cells'] {

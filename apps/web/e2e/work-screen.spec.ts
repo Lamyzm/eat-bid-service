@@ -5,7 +5,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { workArea } from './support/work/areas';
+import { WITHOUT_NOTICES, workArea } from './support/work/areas';
 import type { NoticeNarrowing } from './support/work/filter';
 import {
   card,
@@ -295,12 +295,25 @@ test('학교 이름으로 찾고, 지역 이름을 적으면 그 지역으로 �
   expect(await scroll.boundingBox()).toEqual(before);
 });
 
-test('품목이 적히지 않은 공고는 숨기지 않고 공고 제목을 보인다', async ({ page }) => {
+test('품목이 적히지 않은 공고도 목록에 서고, 고르면 제목과 기초금액, 하한율, 지역이 잘리지 않는다', async ({
+  page
+}) => {
   await openWork(page);
   const index = recount(RECENT).findIndex(({ items: all }) => all.length === 0);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(index).toBeLessThan(100);
-  await expect(rows(page).nth(index)).toContainText(recount(RECENT)[index]!.wire.title!);
+  const { wire } = recount(RECENT)[index]!;
+  const row = rows(page).nth(index);
+  await expect(row.getByText('품목 미표시,')).toBeVisible();
+  await row.locator('[data-notice]').click();
+  const facts = card(page).locator('[data-slot="card-facts"]');
+  await expect(facts).toContainText(wire.title!);
+  await expect(facts).toContainText(/, 기초금액 [\d,]+원, 하한율 \d+%, ./);
+  expect(
+    await facts
+      .locator('span')
+      .evaluateAll((all) => all.filter((node) => node.scrollWidth > node.clientWidth).length)
+  ).toBe(0);
 });
 
 test('끝까지 내리면 다음 100건을 이어 읽고, 값은 그 100건씩만 묻는다', async ({ page }) => {
@@ -361,6 +374,22 @@ test('고른 지역에 공고가 없으면 같은 품목의 공고가 있는 지
   await expect(places).toHaveCount(0);
   await expect(card(page).getByRole('heading').first()).toBeVisible();
   expect(await list.boundingBox()).toEqual(before);
+});
+
+test('고른 지역의 공고가 모두 마감돼도 칩과 지역 칸, 빈 목록이 그 지역의 이름을 말한다', async ({
+  page
+}) => {
+  // 이름을 알면 함께 켜지는 시도 전체는 뺀다.
+  const without = idOf('경북/전체');
+  await openWork(page, {
+    search: `?area=${WITHOUT_NOTICES.codeValueId}&without=${without}&item=육류`
+  });
+  await expect(chip(page, 'areas')).toHaveText('경북 청송군');
+  await expect(tile(page, 'area')).toContainText('경북 청송군');
+  await expect(tile(page, 'list')).toContainText(
+    '경북 청송군 육류 공고 가운데 마감 전인 것이 없어요'
+  );
+  await expect(page.locator('#main-content')).not.toContainText('고른 지역');
 });
 
 test('조건을 걸어도 초기화가 칩을 덮지 않아 칩마다 그 조건만 푼다', async ({ page }) => {

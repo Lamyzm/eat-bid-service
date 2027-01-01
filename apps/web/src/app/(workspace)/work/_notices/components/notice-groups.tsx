@@ -110,7 +110,7 @@ function LeftNote({ closesAt, asOf }: { readonly closesAt: string; readonly asOf
   return <span>{left <= 0 ? '마감 지남' : `${leftMinutesText(left)} 뒤`}</span>;
 }
 
-/** 끝이 가까워지면 다음 쪽을 부른다. 못 읽었으면 저절로 되풀이하지 않고 단추로 다시 시도한다. */
+/** 끝이 가까워지면 다음 쪽을 부른다. 다른 것을 읽는 사이 끝에 닿았으면 그 읽기가 끝난 뒤 부른다. 못 읽었으면 저절로 되풀이하지 않고 단추로 다시 시도한다. */
 function More({ more }: { readonly more: NonNullable<NoticeList['more']> }) {
   const mark = useRef<HTMLDivElement>(null);
   const load = useRef(more.load);
@@ -119,13 +119,13 @@ function More({ more }: { readonly more: NonNullable<NoticeList['more']> }) {
   });
   useEffect(() => {
     const element = mark.current;
-    if (element === null || more.failed || more.loading) return;
+    if (element === null || more.failed || more.isReading) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) load.current();
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [more.failed, more.loading]);
+  }, [more.failed, more.isReading]);
   return (
     <div data-slot='notice-more'>
       <div ref={mark} aria-hidden data-slot='notice-more-mark' />

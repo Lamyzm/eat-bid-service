@@ -19,8 +19,9 @@ describe('목록 줄(present-notices)', () => {
     });
   });
 
-  test('품목이 적히지 않은 공고는 숨기지 않고 공고 제목을 보인다', () => {
-    expect(presentNotice(notice('1', { itemLabel: null })).subject).toBe('1월 급식 식재료 구매');
+  test('품목이 적히지 않은 공고는 숨기지 않고 공고 제목을 보이며, 좁은 줄에는 품목 미표시라고 적는다', () => {
+    const line = presentNotice(notice('1', { itemLabel: null }));
+    expect([line.subject, line.brief]).toEqual(['1월 급식 식재료 구매', '품목 미표시']);
   });
 
   test('품목이 셋 넘으면 좁은 줄에는 첫 품목과 나머지 수를 적는다', () => {

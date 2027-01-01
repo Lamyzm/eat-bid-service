@@ -53,6 +53,22 @@
         flex: none;
       }
     }
+    /* 공고 제목은 세 사실 옆에 다 들어가지 않는다. 제목이 윗줄을 다 쓰고 사실은 아랫줄에 선다. 늘어난 줄은 아래 여백에 서므로 숫자는 그대로 있다. */
+    @media (1024px <= width < 2200px) {
+      &[data-titled] {
+        height: 1.3125rem;
+        flex-direction: column;
+        margin-top: 0.125rem;
+        line-height: 1.0625rem;
+        > span {
+          flex: none;
+          &:last-child {
+            max-width: none;
+            margin-left: -0.25em;
+          }
+        }
+      }
+    }
   }
   [data-slot='card-top'] {
     --number: clamp(2.25rem, 10.5cqw, 3.75rem);
@@ -61,7 +77,7 @@
     flex: none;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0 1.25rem;
-    margin-top: 0.875rem;
+    margin-top: 1.125rem;
     border-top: 1px solid var(--tile-line);
     padding-top: 0.75rem;
     > :last-child:not(:first-child) {
@@ -357,7 +373,7 @@
       [data-slot='card-top'] {
         --number: 2.125rem;
         --number-line: 2.375rem;
-        margin-top: 0.5rem;
+        margin-top: 1rem;
         padding-top: 0.5rem;
       }
       [data-slot='business-lines'] {
@@ -375,6 +391,7 @@
     [data-slot='card-top'] {
       --number: clamp(1.75rem, 8cqw, 2rem);
       --number-line: 2.25rem;
+      margin-top: 1.375rem;
       gap: 0 0.5rem;
       > :last-child:not(:first-child) {
         padding-left: 0.625rem;

@@ -1,4 +1,5 @@
 /** @module 책임: 고른 지역에 공고가 없을 때, 같은 조건의 공고가 있는 다른 지역과 그 건수를 많은 차례로 정한다. */
+import { isAreaAndItemOnly } from '@/app/(workspace)/work/_utils/condition-words';
 import { areaFullName, areaOf } from '@/entities/open-notice/utils/areas';
 import { itemsName } from '@/entities/open-notice/utils/items';
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
@@ -15,9 +16,7 @@ export interface OtherAreas {
 }
 
 function titleOf({ filter: { search, items } }: NoticeSummary): string {
-  const { day, q, fresh, rebid, floor } = search;
-  if (day !== null || q.trim() !== '' || fresh || rebid || floor !== null)
-    return '같은 조건의 공고가 있는 지역';
+  if (!isAreaAndItemOnly(search)) return '같은 조건의 공고가 있는 지역';
   const item = itemsName(items.picked);
   return `${item === null ? '' : `${item} `}공고가 있는 지역`;
 }

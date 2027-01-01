@@ -39,6 +39,8 @@ export function rowFacts(line: NoticeLine): RowFacts {
 export interface CardFacts {
   /** 자리가 모자라면 이 글만 줄인다. */
   readonly subject: string;
+  /** 품목이 없어 공고 제목을 적었다. 제목은 길어서 좁은 카드에서는 한 줄을 따로 쓴다. */
+  readonly isTitle: boolean;
   readonly rest: string;
 }
 
@@ -53,8 +55,10 @@ export function cardFacts(notice: OpenAuction): CardFacts {
       ? '참가제한지역 모름'
       : `${areas.slice(0, AREAS_SHOWN).join(', ')}${more > 0 ? ` 외 ${more}곳` : ''}`
   ];
+  const items = itemsOf(notice);
   return {
-    subject: itemsOf(notice) ?? notice.title ?? '품목 미표시',
+    subject: items ?? notice.title ?? '품목 미표시',
+    isTitle: items === null && notice.title !== null,
     rest: ` ${rest.join(', ')}`
   };
 }

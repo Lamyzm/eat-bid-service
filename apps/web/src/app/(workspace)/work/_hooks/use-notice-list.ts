@@ -24,8 +24,11 @@ export interface NoticeList {
   /** 다음 쪽이 없으면 null이다. */
   readonly more: {
     readonly load: () => void;
+    /** 다음 쪽을 읽거나, 못 읽은 뒤 다시 읽는 중이다. 뒤에서 혼자 다시 읽는 것은 아니다. */
     readonly loading: boolean;
     readonly failed: boolean;
+    /** 무엇이든 읽는 중이다. 이때의 `load`는 아무 일도 하지 않으므로, 끝난 뒤 다시 부른다. 서버와 브라우저의 첫 그림에서 값이 달라 화면에 그리지 않는다. */
+    readonly isReading: boolean;
   } | null;
 }
 
@@ -71,8 +74,9 @@ export function useNoticeList(): ReadState<NoticeList> {
               if (query.isFetching) return;
               void (failed ? query.refetch() : query.fetchNextPage());
             },
-            loading: query.isFetching,
-            failed
+            loading: query.isFetchingNextPage || (failed && query.isFetching),
+            failed,
+            isReading: query.isFetching
           }
         : null
     }
