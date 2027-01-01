@@ -127,9 +127,10 @@ export function presentOpen(
   const names = new Map(businesses.map((business) => [business.businessId, business.name]));
   const rows = board.rows.toSorted((a, b) => (a.closesAt ?? '').localeCompare(b.closesAt ?? ''));
   const shown = rows.slice(0, OPEN_SHOWN).map((row, index, list) => {
-    const cells = (row.businessCells ?? [])
-      // 지역 밖 칸은 이 공고에 넣지 못하는 사업장이라 줄에서 접고, 계정 사업장 목록에 없는 칸은 이름을 말할 수 없어 뺀다.
-      .filter((cell) => cell.cell.state !== 'out-of-area' && names.has(cell.registeredBusinessId))
+    // 계정 사업장 목록에 없는 칸은 이름을 말할 수 없어 뺀다.
+    const mine = (row.businessCells ?? []).filter((cell) => names.has(cell.registeredBusinessId));
+    const cells = mine
+      .filter((cell) => cell.cell.state !== 'out-of-area')
       .map((cell) => ({
         name: names.get(cell.registeredBusinessId) ?? '',
         receives: cell.cell.state !== 'not-receiving',
@@ -149,7 +150,8 @@ export function presentOpen(
         item: row.itemLabel === null ? null : row.itemLabel.split(/\s*,\s*/).join('·'),
         sameAsAbove,
         closes: sameAsAbove || row.closesAt === null ? null : closesText(row.closesAt),
-        businesses: businessesText(cells)
+        // 계약한 지역에 열리지 않은 공고라 값이 없을 뿐, 사업장이 넣을 수 있는지는 모른다(ADR 0156 결정 1).
+        businesses: mine.length > 0 && cells.length === 0 ? '값 없음' : businessesText(cells)
       },
       value: cells.find((cell) => cell.receives)?.view ?? null
     };

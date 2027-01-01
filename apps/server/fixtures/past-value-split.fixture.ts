@@ -32,7 +32,7 @@ export interface PastSplitNotice {
   readonly k2?: "none" | "without-list" | "not-scored";
 }
 
-/** 204와 208의 번호는 시험이 적는다. */
+/** 204, 206, 208의 번호는 시험이 적는다. */
 export const pastSplitNotices: readonly PastSplitNotice[] = [
   { auction: 201, openedAt: "2026-09-08T02:00:00Z", entered: [7001, 7002, 7003] },
   { auction: 202, openedAt: "2026-09-09T02:00:00Z", entered: [7001, 7002, 7003] },

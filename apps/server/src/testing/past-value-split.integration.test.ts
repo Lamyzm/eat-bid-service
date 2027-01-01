@@ -105,7 +105,10 @@ async function recordTickets(owner: TestSql, lines: readonly TicketLine[], assig
 const workspaceOf = async (owner: TestSql, businessId: string): Promise<string> =>
   (await owner<{ id: string }[]>`select workspace_id::text as id from app.registered_business where registered_business_id = ${businessId}`)[0]!.id;
 
-/** 204에서 둘째 사업장이 첫 번호를 받았고, 208에서는 K2가 없어 전국 규칙의 번호를 받았다. 205의 기록은 앞 규칙의 것이라 읽지 않아야 한다. */
+/**
+ * 204에서 둘째 사업장이 첫 번호를 받았다. K2가 없는 208과 206에서는 셋째와 둘째가 전국 규칙의 번호를 받았는데, 화면에서 본 것은 208뿐이다. 206의 번호는 다른
+ * 고객이 공고를 열어 정해진 것이라 값으로 나오면 안 된다(ADR 0156 결정 9). 205의 기록은 앞 규칙의 것이라 읽지 않아야 한다.
+ */
 async function recordOwnTickets(owner: TestSql, ids: readonly string[]): Promise<void> {
   const workspaceId = await workspaceOf(owner, ids[0]!);
   const line = (business: number, rest: Pick<TicketLine, "auction" | "sequence" | "cell" | "method">) =>
@@ -114,8 +117,12 @@ async function recordOwnTickets(owner: TestSql, ids: readonly string[]): Promise
     line(1, { auction: 204, sequence: 1, cell: 9951 }),
     line(0, { auction: 204, sequence: 2, cell: 9970 }),
     line(2, { auction: 208, sequence: 1, cell: 10050, method: "national-rule" }),
+    line(1, { auction: 206, sequence: 1, cell: 10050, method: "national-rule" }),
     { ...line(0, { auction: 205, sequence: 1, cell: 9960 }), businessNumber: null },
   ], "2026-09-08T00:00:00Z");
+  await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
+      first_base_relative_rate, first_served_at, last_served_at)
+    values (${workspaceId}, 208, null, 'national-rule', 'rule-1', 90.000, 90.4500, '2026-09-08T00:00:00Z', '2026-09-08T00:00:00Z')`;
 }
 
 /**
@@ -239,7 +246,7 @@ describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
         });
         expect(early?.replay).toMatchObject({ state: "none" });
         await moveRoster(database.owner, 208, "back");
-        // K2가 없는 206, 목록이 아직 없는 207, 오늘 개찰해 성적이 아직 없는 209는 계산 전이고, 다른 공고의 값은 그대로 나온다.
+        // K2가 없고 번호도 보지 않은 206, 목록이 아직 없는 207, 오늘 개찰해 성적이 아직 없는 209는 계산 전이고, 다른 공고의 값은 그대로 나온다.
         expect(Object.fromEntries(await agreedValues(server, ids))).toEqual(expected(ids, settled));
         const waiting = await septemberOf(server, ids);
         expect(waiting.selected).toMatchObject({ compared: 6, replayWon: 5, won: 0 });
