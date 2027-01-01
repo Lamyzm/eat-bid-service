@@ -1,14 +1,14 @@
-/** @module 책임: 운영자 업체 목록 port를 `app`의 기준 이력과 운영 기록, `core` 코드표로 구현한다(ADR 0157). */
+/** @module 책임: 업체 줄이 읽는 저장 port를 `app`의 기준 이력과 운영 기록, `core` 코드표로 구현한다(ADR 0157). */
 import { auctionItemAtomSchema, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { canonicalDecimal, ratio } from "@eatbid/domain";
 import { sql } from "drizzle-orm";
 
-import { bigintArrayLiteral, joinedBigints } from "../../../../../platform/database/sql-values";
-import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
-import type { CodeReferenceRecord } from "../../../../procurement/application/auction-reader";
-import { at, identifier, instantOf, rows, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
-import { businessNumberCandidates } from "../../../shared/registered-businesses/infrastructure/drizzle/customer-business-queries";
-import type { FirmListRuleRecord, FirmListStore } from "../../application/firm-list-store";
+import { bigintArrayLiteral, joinedBigints } from "../../../../../../platform/database/sql-values";
+import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
+import type { CodeReferenceRecord } from "../../../../../procurement/application/auction-reader";
+import { identifier, instantOf, rows, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../../infrastructure/drizzle/account-sql";
+import { businessNumberCandidates } from "../../../registered-businesses/infrastructure/drizzle/customer-business-queries";
+import type { FirmListRuleRecord, ListedFirmStore } from "../../application/listed-firm-store";
 
 interface RuleRow {
   readonly minimum_bid_count: number;
@@ -23,7 +23,7 @@ interface RuleRow {
 
 const database = (transaction: TransactionHandle) => transactionDatabase(transaction) as AccountDatabase;
 
-export class DrizzleFirmListStore implements FirmListStore {
+export class DrizzleListedFirmStore implements ListedFirmStore {
   async currentRule(transaction: TransactionHandle): Promise<FirmListRuleRecord | null> {
     const [row] = rows<RuleRow>(await database(transaction).execute(sql`
       select minimum_bid_count, minimum_average_award_count::text, award_share_below::text, active_within_days,
@@ -68,7 +68,7 @@ export class DrizzleFirmListStore implements FirmListStore {
     `)).map((row) => identifier(row.supplier_party_id)));
   }
 
-  async occupiedSeats(transaction: TransactionHandle): ReturnType<FirmListStore["occupiedSeats"]> {
+  async occupiedSeats(transaction: TransactionHandle): ReturnType<ListedFirmStore["occupiedSeats"]> {
     return rows<{ area_code_value_id: string; item: string }>(await database(transaction).execute(sql`
       select distinct seat.region_code_value_id::text as area_code_value_id, item.code::text as item
         from app.account_seat seat
@@ -89,19 +89,5 @@ export class DrizzleFirmListStore implements FirmListStore {
        where area.code_value_id = any(${bigintArrayLiteral(codeValueIds)}::bigint[])
        order by area.code
     `)).map((row) => ({ codeValueId: identifier(row.code_value_id), code: row.code, scheme: row.scheme, label: row.label }));
-  }
-
-  async addRule(transaction: TransactionHandle, input: Parameters<FirmListStore["addRule"]>[1]): Promise<void> {
-    const { rule } = input;
-    await database(transaction).execute(sql`
-      insert into app.operator_firm_list_rule_change (
-        minimum_bid_count, minimum_average_award_count, award_share_below, active_within_days,
-        high_bid_floor_multiplier, single_seat_share, excluded_area_code_value_ids, changed_by_principal_id, changed_at
-      ) values (
-        ${rule.minimumBidCount}, ${rule.minimumAverageAwardCount}::numeric, ${rule.awardShareBelow}::numeric, ${rule.activeWithinDays},
-        ${rule.highBidFloorMultiplier}::numeric, ${rule.singleSeatShare}::numeric,
-        ${bigintArrayLiteral(rule.excludedAreaCodeValueIds)}::bigint[], ${input.actorPrincipalId}::bigint, ${at(input.at)}
-      )
-    `);
   }
 }

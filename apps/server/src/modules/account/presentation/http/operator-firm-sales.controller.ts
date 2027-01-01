@@ -113,7 +113,11 @@ export class OperatorFirmSalesController {
     @Body(new StandardSchemaPipe(setPhone.bodySchema)) body: SetOperatorFirmPhoneCommand,
     @CurrentPrincipal() principal: ResolvedPrincipal,
   ): Promise<OperatorFirmV1Response> {
-    return this.respond(() => this.sales.setPhone(identifier(rawId), body.phoneNumber, principal.principalId));
+    return this.respond(() => this.sales.setPhone(
+      identifier(rawId),
+      { phoneNumber: body.phoneNumber, source: body.source ?? null },
+      principal.principalId,
+    ));
   }
 
   @Delete(clearPhone.handlerPath)

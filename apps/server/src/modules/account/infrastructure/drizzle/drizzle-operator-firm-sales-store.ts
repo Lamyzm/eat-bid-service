@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import type {
   OperatorFirmDeclineChangeRecord,
   OperatorFirmDeclineInput,
+  OperatorFirmPhoneInput,
   OperatorFirmSalesRow,
   OperatorFirmSalesStore,
 } from "../../application/operator-firm-sales";
@@ -36,6 +37,44 @@ function changeOf(row: ChangeRow): OperatorFirmDeclineChangeRecord {
 
 const firmExists = (supplierPartyId: bigint) =>
   sql`exists (select 1 from core.supplier_party where supplier_party_id = ${supplierPartyId})`;
+
+/**
+ * 업체를 `firmNoteLockKey`로 잠근 거래 안에서 지금 값과 다를 때만 한 줄을 남기고, 켜는 줄이면 다시 연락할 날을 비우고 연락할 목록에서 뺀다. 업체가 없으면
+ * false다. 통화 결과(ADR 0158)도 같은 거래에서 부른다.
+ */
+export async function writeFirmDecline(
+  transaction: Pick<AccountDatabase, "execute">,
+  supplierPartyId: bigint,
+  input: OperatorFirmDeclineInput,
+  actorPrincipalId: bigint,
+): Promise<boolean> {
+  // 잠근 뒤의 다음 문장에서 지금 값을 읽는다(같은 문장이면 잠금을 기다리기 전 snapshot을 본다).
+  const head = rows<{ found: boolean; declined: boolean | null; next_contact_on: string | null }>(await transaction.execute(sql`
+    select ${firmExists(supplierPartyId)} as found,
+           (select declined from app.sales_decline_change
+             where supplier_party_id = ${supplierPartyId} order by sales_decline_change_id desc limit 1) as declined,
+           (select next_contact_on::text from app.operator_follow_up_change
+             where supplier_party_id = ${supplierPartyId} order by operator_follow_up_change_id desc limit 1) as next_contact_on
+  `))[0];
+  if (head === undefined || !head.found) return false;
+  // 지금 값과 같으면 줄을 남기지 않는다. 켠 채 사유만 다시 보내는 것도 같다 — 사유를 고치려면 끄고 다시 켠다(이력이 그대로 남는다).
+  if ((head.declined ?? false) === input.declined) return true;
+  await transaction.execute(sql`
+    insert into app.sales_decline_change (supplier_party_id, declined, reason, changed_by_principal_id, changed_at)
+    values (${supplierPartyId}, ${input.declined}, ${input.declined ? input.reason.trim() : null}, ${actorPrincipalId}, now())
+  `);
+  if (!input.declined) return true;
+  // 전화하지 않을 업체가 연락할 목록에 남으면 누군가 그대로 전화한다.
+  await transaction.execute(sql`delete from app.operator_call_list_entry where supplier_party_id = ${supplierPartyId}`);
+  await transaction.execute(sql`delete from app.operator_firm_hold where supplier_party_id = ${supplierPartyId}`);
+  if (head.next_contact_on !== null) {
+    await transaction.execute(sql`
+      insert into app.operator_follow_up_change (supplier_party_id, next_contact_on, changed_by_principal_id, changed_at)
+      values (${supplierPartyId}, null, ${actorPrincipalId}, now())
+    `);
+  }
+  return true;
+}
 
 export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
   constructor(private readonly database: AccountDatabase) {}
@@ -102,39 +141,24 @@ export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
   async setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean> {
     return this.database.transaction(async (transaction) => {
       await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${firmNoteLockKey(supplierPartyId)}, 0))`);
-      // 잠근 뒤의 다음 문장에서 지금 값을 읽는다(같은 문장이면 잠금을 기다리기 전 snapshot을 본다).
-      const head = rows<{ found: boolean; declined: boolean | null; next_contact_on: string | null }>(await transaction.execute(sql`
-        select ${firmExists(supplierPartyId)} as found,
-               (select declined from app.sales_decline_change
-                 where supplier_party_id = ${supplierPartyId} order by sales_decline_change_id desc limit 1) as declined,
-               (select next_contact_on::text from app.operator_follow_up_change
-                 where supplier_party_id = ${supplierPartyId} order by operator_follow_up_change_id desc limit 1) as next_contact_on
-      `))[0];
-      if (head === undefined || !head.found) return false;
-      // 지금 값과 같으면 줄을 남기지 않는다. 켠 채 사유만 다시 보내는 것도 같다 — 사유를 고치려면 끄고 다시 켠다(이력이 그대로 남는다).
-      if ((head.declined ?? false) === input.declined) return true;
-      await transaction.execute(sql`
-        insert into app.sales_decline_change (supplier_party_id, declined, reason, changed_by_principal_id, changed_at)
-        values (${supplierPartyId}, ${input.declined}, ${input.declined ? input.reason.trim() : null}, ${actorPrincipalId}, now())
-      `);
-      if (input.declined && head.next_contact_on !== null) {
-        await transaction.execute(sql`
-          insert into app.operator_follow_up_change (supplier_party_id, next_contact_on, changed_by_principal_id, changed_at)
-          values (${supplierPartyId}, null, ${actorPrincipalId}, now())
-        `);
-      }
-      return true;
+      return writeFirmDecline(transaction, supplierPartyId, input, actorPrincipalId);
     });
   }
 
-  async setPhone(supplierPartyId: bigint, phoneNumber: string, actorPrincipalId: bigint): Promise<boolean> {
+  async setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint): Promise<boolean> {
     const written = rows<{ supplier_party_id: string }>(await this.database.execute(sql`
-      insert into app.operator_firm_phone (supplier_party_id, phone_number, updated_at, updated_by_principal_id)
-      select ${supplierPartyId}, ${phoneNumber}, now(), ${actorPrincipalId}
+      insert into app.operator_firm_phone (supplier_party_id, phone_number, source, source_text, confirmed_on, updated_at, updated_by_principal_id)
+      select ${supplierPartyId}, ${input.phoneNumber}, ${input.source?.kind ?? null}::varchar,
+             ${input.source?.kind === "other" ? input.source.text : null}::text, (now() at time zone 'Asia/Seoul')::date, now(), ${actorPrincipalId}
        where ${firmExists(supplierPartyId)}
       on conflict (supplier_party_id) do update
         set phone_number = excluded.phone_number,
-            updated_at = excluded.updated_at,
+            source = excluded.source,
+            source_text = excluded.source_text,
+            confirmed_on = excluded.confirmed_on,
+            -- 같은 번호를 다시 확인했거나 찾은 곳만 고쳤으면 번호를 적은 시각은 그대로다. 통화 결과가 시작할 때 있던 번호인지를 이 시각으로 가른다(ADR 0158).
+            updated_at = case when operator_firm_phone.phone_number = excluded.phone_number
+                              then operator_firm_phone.updated_at else excluded.updated_at end,
             updated_by_principal_id = excluded.updated_by_principal_id
       returning supplier_party_id::text
     `));

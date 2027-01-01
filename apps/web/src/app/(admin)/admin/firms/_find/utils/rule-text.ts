@@ -9,6 +9,7 @@ import type {
 } from '@/api/operator';
 import type { FirmGroup } from '@/app/(admin)/admin/firms/_utils/firm-list-search';
 import { ratioToPercent } from '@/entities/area-figure/utils/area-figure';
+import { withJosa } from '@/shared/lib/josa';
 import { dateText, kstDayOf, sinceText } from '@/shared/lib/kst-text';
 import { groupDigits } from '@/shared/lib/number-format';
 
@@ -98,8 +99,8 @@ export function setAsideText(
       return textOf(`${days}이 없는 업체`, `${days} 없음`);
     }
     case 'excluded-area': {
-      const areas = excludedAreaText(rule, names);
-      return textOf(`${areas} 공고에 넣는 업체`, `${areas} 공고에 넣음`);
+      const main = `${withJosa(excludedAreaText(rule, names), '이/가')} 주 지역`;
+      return textOf(`${main}인 업체`, main);
     }
     case 'occupied-seat':
       return textOf('고객이 있는 지역·품목에만 넣는 업체', '고객이 있는 지역·품목에만 넣음');
