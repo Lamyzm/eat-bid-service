@@ -54,7 +54,7 @@ const seat = (accountSeatId: bigint, workspaceId: bigint, item: AuctionItemAtom,
 });
 
 /** 저장소와 이웃 port를 흉내 낸다. SQL이 하는 일은 PostgreSQL 통합 시험이 본다. */
-function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean; readonly changes?: readonly AccountSeatChangeRecord[]; readonly noBuild?: boolean } = {}) {
+function setup(current: readonly AccountSeatRecord[], options: { readonly missing?: boolean; readonly broken?: boolean; readonly changes?: readonly AccountSeatChangeRecord[]; readonly noBuild?: boolean; readonly more?: EligibilityAreaYearCountsRecord["areas"] } = {}) {
   const added: Parameters<AccountSeatStore["add"]>[1][] = [];
   const described: (readonly bigint[])[] = [];
   const store: AccountSeatStore = {
@@ -80,11 +80,11 @@ function setup(current: readonly AccountSeatRecord[], options: { readonly missin
     unitOfWork("읽기"),
     unitOfWork("쓰기"),
     store,
-    { listAreas: async () => catalog, yearCounts: async () => options.noBuild === true ? null : yearCounts },
+    { listAreas: async () => catalog, yearCounts: async () => options.noBuild === true ? null : { ...yearCounts, areas: [...yearCounts.areas, ...options.more ?? []] } },
     {
       describeCustomers: async (ids) => {
         described.push(ids);
-        return new Map(ids.map((id) => [id, { name: { kind: "business", label: `가나푸드 ${id}`, otherBusinessCount: 0 } } as unknown as OperatorTaskCustomerRecord]));
+        return new Map(ids.map((id) => [id, { name: { kind: "business", label: `예시푸드 ${id}`, otherBusinessCount: 0 } } as unknown as OperatorTaskCustomerRecord]));
       },
     },
     { standing: async () => ({ active: [4n, 5n], recentlyEnded: [], endsAt: new Map() }) },
@@ -132,7 +132,7 @@ describe("운영자 계정 자리 use case", () => {
   test("지역마다 최근 12달 공고 수는 한 자리에 드는 코드를 더하지 않고 가장 많은 코드의 수를 쓴다", async () => {
     const { auctionCounts } = await run(setup([]).administer.list());
     // 부산은 전체와 구를, 광주는 구 다섯을 더하면 같은 공고를 여러 번 센다. 경남 전체로만 열린 70건은 김해에 더하지 않는다. 목포는 공고가 없어 0이다.
-    expect(auctionCounts?.areas).toEqual([
+    expect(auctionCounts?.areas.map(({ areaCodeValueId, auctionCount }) => ({ areaCodeValueId, auctionCount }))).toEqual([
       { areaCodeValueId: busan.codeValueId, auctionCount: 40 },
       { areaCodeValueId: gwangju.codeValueId, auctionCount: 30 },
       { areaCodeValueId: gimhae.codeValueId, auctionCount: 12 },
@@ -141,6 +141,22 @@ describe("운영자 계정 자리 use case", () => {
     expect([auctionCounts?.fromKst, auctionCounts?.throughKst].map(String)).toEqual(["2026-01-01", "2026-12-31"]);
     // 미리 센 값이 아직 없으면 모두 0건이라고 하지 않는다.
     expect((await run(setup([], { noBuild: true }).administer.list())).auctionCounts).toBeNull();
+  });
+
+  test("자리에도 열리는 시도 전체의 공고 수를 따로 싣고, 전체 코드 둘이 덮는 전남 자리는 공고가 많은 코드 하나만 쓴다", async () => {
+    const wholeOf = async (options: Parameters<typeof setup>[1]) =>
+      (await run(setup([], options).administer.list())).auctionCounts?.areas.map((area) => [area.areaCodeValueId, area.wholeSido]);
+    // 부산은 시도 전체가 곧 자기 자리다. 전남광주 전체는 공고가 없었어도 광주와 목포에 열리는 코드라 0건으로 싣는다.
+    expect(await wholeOf({})).toEqual([
+      [busan.codeValueId, null],
+      [gwangju.codeValueId, { area: jeonnamGwangju, auctionCount: 0 }],
+      [gimhae.codeValueId, { area: gyeongnam, auctionCount: 70 }],
+      [mokpo.codeValueId, { area: jeonnamGwangju, auctionCount: 0 }],
+    ]);
+    const mokpoOf = async (old: number, current: number) =>
+      (await wholeOf({ more: [{ code: "13000", auctionCount: old }, { code: "18000", auctionCount: current }] }))?.at(-1);
+    expect(await mokpoOf(22, 9)).toEqual([mokpo.codeValueId, { area: oldJeonnam, auctionCount: 22 }]);
+    expect(await mokpoOf(9, 9)).toEqual([mokpo.codeValueId, { area: jeonnamGwangju, auctionCount: 9 }]);
   });
 
   test("이미 다른 계정이 든 자리도 넣고, 고를 수 없는 지역이 하나라도 섞이면 아무것도 넣지 않는다", async () => {
@@ -171,7 +187,7 @@ describe("운영자 계정 자리 HTTP 오류 번역", () => {
     expect(await caught(setup(seats, { missing: true }).controller.readSeats("4"))).toBeInstanceOf(NotFoundException);
     // 1번 자리는 5번 계정 것이다.
     expect(await caught(setup(seats).controller.removeSeat(principal, "4", "1"))).toBeInstanceOf(NotFoundException);
-    const broken = await caught(setup(seats, { broken: true }).controller.listSeats());
+    const broken = await caught(setup(seats, { broken: true }).controller.listSeats({}));
     expect(broken).toBeInstanceOf(ServiceUnavailableException);
     // 오류 필터가 로그에 남기는 원인이다. 없으면 품목 코드가 빠진 것과 DB 장애가 똑같이 보인다.
     expect((broken as ServiceUnavailableException).cause).toMatchObject({ code: "DEPENDENCY_UNAVAILABLE", cause: { message: "연결이 끊김" } });
@@ -184,13 +200,25 @@ describe("운영자 계정 자리 HTTP 오류 번역", () => {
     expect<unknown>(operatorAccountSeatV1Operations.getOperatorAccountSeats.successResponses[200].schema.parse(response)).toEqual(response);
     expect(response).toMatchObject({
       workspaceId: "4",
-      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ accountSeatId: "2", workspaceId: "5", name: { kind: "business", label: "가나푸드 5" }, active: true }] }],
+      seats: [{ accountSeatId: "1", area: { codeValueId: "153", code: "15653" }, addedByPrincipalId: "11", otherAccounts: [{ accountSeatId: "2", workspaceId: "5", name: { kind: "business", label: "예시푸드 5" }, active: true }] }],
       changes: [],
     });
     expect(response.asOf.startsWith("2027-01-01T04:00:00")).toBe(true);
-    const all = await setup(rows).controller.listSeats();
+    const all = await setup(rows).controller.listSeats({ include: "whole-sido" });
     expect<unknown>(operatorAccountSeatV1Operations.listOperatorSeats.successResponses[200].schema.parse(all)).toEqual(all);
     expect(all.auctionCounts).toMatchObject({ period: { fromKst: "2026-01-01", throughKst: "2026-12-31" }, lineage: { buildId: "9" } });
     expect(all.occupied).toMatchObject([{ areaCodeValueId: "153", item: "육류", accounts: [{ accountSeatId: "1" }, { accountSeatId: "2" }] }]);
+  });
+
+  test("시도 전체의 공고 수는 물은 요청에만 싣고, 묻지 않으면 key째 뺀다", async () => {
+    const gimhaeRow = async (query: Parameters<ReturnType<typeof setup>["controller"]["listSeats"]>[0]) =>
+      (await setup([]).controller.listSeats(query)).auctionCounts?.areas.find((row) => row.areaCodeValueId === "153");
+    expect(await gimhaeRow({ include: "whole-sido" })).toEqual({
+      areaCodeValueId: "153",
+      auctionCount: 12,
+      wholeSido: { area: { codeValueId: "150", code: "15000", scheme, label: "경남/전체" }, auctionCount: 70 },
+    });
+    // 배포 사이의 옛 화면은 모르는 key가 하나라도 오면 응답 전체를 버린다.
+    expect(Object.keys((await gimhaeRow({}))!)).toEqual(["areaCodeValueId", "auctionCount"]);
   });
 });

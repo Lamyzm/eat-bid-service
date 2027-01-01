@@ -37,6 +37,7 @@ import { operatorCustomerResponse } from './operator-customer-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
+import { operatorSeatsResponse } from './operator-seats-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
@@ -360,6 +361,10 @@ Bun.serve({
     // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
     const firm = firmResponse(request);
     if (firm) return firm;
+
+    // 자리 화면(#1600)은 자기 세션 쿠키에만 답한다. 다른 운영자에게는 아래 끊김 응답기가 계속 503을 낸다.
+    const operatorSeats = operatorSeatsResponse(request);
+    if (operatorSeats) return operatorSeats;
 
     // 운영 고객 한 명(번호 7)은 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 성공으로 답한다(#1176). 다른 번호는
     // 아래 끊김 응답기가 계속 맡으므로 이 응답기를 그 앞에 둔다.

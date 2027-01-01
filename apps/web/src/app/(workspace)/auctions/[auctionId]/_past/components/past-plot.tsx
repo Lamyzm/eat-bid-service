@@ -18,7 +18,7 @@ export function PastPlotLayers({
   width,
   height,
   active,
-  band,
+  banded,
   under
 }: {
   readonly plot: PastPlot;
@@ -26,8 +26,8 @@ export function PastPlotLayers({
   readonly width: number;
   readonly height: number;
   readonly active: number;
-  /** 고른 공고의 띠 색이다. */
-  readonly band: 'fill-plot-focus';
+  /** 값표가 말하는 열에 띠를 깐다. */
+  readonly banded: boolean;
   /** 낙찰 자리 아래에 까는 층이다. */
   readonly under: ReactNode;
 }) {
@@ -36,14 +36,15 @@ export function PastPlotLayers({
   return (
     <>
       <PastGrid ticks={ticks} width={width} zero={false} />
-      {focus === undefined ? null : (
+      {focus === undefined || !banded ? null : (
         <rect
+          data-slot='past-band'
           x={focus.x - column / 2 + 1}
           y={0}
           width={Math.max(0, column - 2)}
           height={height}
           rx={10}
-          className={band}
+          className='fill-plot-focus'
         />
       )}
       {under}

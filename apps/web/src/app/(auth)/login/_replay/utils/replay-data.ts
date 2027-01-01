@@ -57,36 +57,44 @@ export const KOREA_DOTS = [
 ] as const;
 
 export interface ReplayScene {
-  /** 장면을 고르는 막대의 이름이다. 막대에는 글이 없어 화면 낭독기만 읽는다. */
-  readonly pick: string;
+  /** 장면의 색을 CSS가 고르는 이름이다. */
+  readonly id: 'opening' | 'winner' | 'nation';
+  /** 장면이 옆 칸에 서 있을 때의 이름이다. */
+  readonly name: string;
   /** 줄이 갈라지면 안 되는 덩이로 나눈 제목이다. */
   readonly title: readonly string[];
-  readonly detail: readonly string[];
+  /** 넓은 창에서 한 줄에 놓이는 덩이끼리 묶은 설명이다. 좁은 창에서는 덩이 사이에서도 줄이 나뉜다. */
+  readonly detail: readonly (readonly string[])[];
   /** 업체와 값이 지어낸 것이면 참이다. 화면이 `예시` 표지를 붙인다. */
   readonly example?: true;
 }
 
-/** 좁은 창에서는 물결표 뒤에서 줄이 나뉜다. */
 const PERIOD = ['2025년 12월~', '2026년 11월'] as const;
 
-/** 낙찰 장면의 지어낸 하한이다. 창 안 이름표와 창 아래 글이 함께 쓴다. */
+/** 낙찰 장면의 지어낸 하한이다. 그림 안 이름표와 글이 함께 쓴다. */
 export const EXAMPLE_FLOOR = '89.131%';
 
 export const REPLAY_SCENES: readonly ReplayScene[] = [
   {
-    pick: '개찰 시각 보기',
+    id: 'opening',
+    name: '개찰 시각',
     title: ['개찰 100건 중', '42건은', '오전 11시예요'],
-    detail: [...PERIOD, '전국 낙찰 공고', '142,082건 중', '59,656건']
+    detail: [PERIOD, ['전국 낙찰 공고', '142,082건 중'], ['59,656건']]
   },
   {
-    pick: '낙찰 예시 보기',
-    title: ['가나푸드 낙찰', '89.224%'],
-    detail: [`하한 ${EXAMPLE_FLOOR}를`, '넘는 투찰 가운데', '가장 낮아요'],
+    id: 'winner',
+    name: '낙찰',
+    title: ['예시푸드 낙찰', '89.224%'],
+    detail: [
+      [`하한 ${EXAMPLE_FLOOR}를`, '넘는'],
+      ['투찰 가운데', '가장 낮아요']
+    ],
     example: true
   },
   {
-    pick: '전국 투찰 보기',
+    id: 'nation',
+    name: '전국 투찰',
     title: ['전국 투찰', '8,514,842건'],
-    detail: [...PERIOD, '낙찰 공고', '142,082건']
+    detail: [PERIOD, ['낙찰 공고', '142,082건']]
   }
 ];

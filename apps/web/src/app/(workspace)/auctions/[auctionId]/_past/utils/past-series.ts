@@ -1,6 +1,5 @@
 /**
- * @module 책임: 지난 낙찰 그림에 세울 값의 줄 — 실제 낙찰, 기준 사업장, eatbid 추천, 전국 값, 하한 — 을 회차마다 값을 찾는 꼴로 만든다. 전국 값은 사업장이
- * 넣지 않은 공고에만 있고 공고끼리 잇지 않는다.
+ * @module 책임: 접힌 지난 낙찰 그림에 세울 값의 줄 — 실제 낙찰, 기준 사업장, eatbid 추천 — 을 회차마다 값을 찾는 꼴로 만든다.
  */
 import {
   RECOMMENDED_NAME,
@@ -8,7 +7,6 @@ import {
 } from '@/entities/value-method/utils/recommended-name';
 
 import {
-  NATIONAL_NAME,
   offeredIn,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -16,6 +14,8 @@ import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+
+import type { NowColumn } from './now-column';
 
 export interface PastSeries {
   readonly key: string;
@@ -48,11 +48,19 @@ export function seenSeries(
   return series.filter(({ rateOf }) => rounds.some((round) => rateOf(round) !== null));
 }
 
-/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 보이는 회차에 값이 하나도 없는 줄은 뺀다. */
+/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 지난 회차와 이번 공고에 값이 하나도 없는 줄은 뺀다. 추천은 읽는 동안에도 남긴다 — 사업장을 바꿀 때마다 범례에서 빠졌다 들어오면 옆의 단추가 밀린다. */
 export function faceSeries(
   rounds: readonly Round[],
   standing: OwnBusiness | null,
-  values: EatbidValues
+  values: EatbidValues,
+  {
+    now,
+    isReading
+  }: {
+    readonly now: Pick<NowColumn, 'mine' | 'eatbid'> | null;
+    /** 고른 사업장의 추천을 아직 읽는 중이다. */
+    readonly isReading: boolean;
+  }
 ): readonly PastSeries[] {
   const party = standing?.supplierPartyId ?? null;
   const all: readonly PastSeries[] = [
@@ -76,16 +84,12 @@ export function faceSeries(
       rateOf: (round) => round.win?.rate ?? null,
       tagOf: (round) => round.win?.name ?? '실제 낙찰'
     },
-    recommendedSeries(values),
-    {
-      key: 'national',
-      name: NATIONAL_NAME,
-      look: LOOKS.national,
-      joined: false,
-      rateOf: (round) =>
-        pointOf(round, party) === null ? values.of(round.auctionId).national : null,
-      tagOf: () => NATIONAL_NAME
-    }
+    recommendedSeries(values)
   ];
-  return seenSeries(all, rounds);
+  const coming = [
+    now?.mine == null ? null : 'mine',
+    isReading || now?.eatbid != null ? 'eatbid' : null
+  ];
+  const seen = seenSeries(all, rounds);
+  return all.filter((line) => seen.includes(line) || coming.includes(line.key));
 }

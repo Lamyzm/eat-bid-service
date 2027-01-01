@@ -5,7 +5,7 @@
 'use client';
 
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
-import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
+import { usePriorRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-prior-rounds';
 import { rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 export interface Reference {
@@ -30,7 +30,7 @@ export function useWinningRate(): Rate | null {
 export function useReference(own: string | null): Reference | null {
   const outcome = useOutcome();
   const winning = useWinningRate();
-  const rounds = useRounds();
+  const rounds = usePriorRounds();
   if (outcome.kind !== 'ready') return null;
   if (winning !== null)
     return { rate: winning, name: '이 공고 낙찰', than: '이 공고', floorRate: own };

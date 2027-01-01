@@ -5,7 +5,7 @@
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { clockText, monthDayText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
+import { clockText, datedText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { MINUTE } from '@/app/(workspace)/auctions/[auctionId]/_utils/server-clock';
 import { STAGE_TEXT } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 
@@ -54,9 +54,9 @@ export function durationText(main: Progress['main']): string {
 }
 
 /** 오늘이 아닌 시각에는 날짜를 붙인다. */
-function whenText(instant: string, now: number): string {
+function whenText(instant: string, now: number, yearBasis?: string): string {
   const today = kstDateTextOf(now) === kstDateTextOf(instantMilliseconds(instant));
-  return today ? clockText(instant) : `${monthDayText(instant)} ${clockText(instant)}`;
+  return today ? clockText(instant) : `${datedText(instant, yearBasis)} ${clockText(instant)}`;
 }
 
 function step(name: string, state: ProgressStep['state'], note: string | null): ProgressStep {
@@ -120,14 +120,16 @@ export function presentProgress(input: {
 export function presentFailed(input: {
   readonly now: number;
   readonly openedAt: string;
+  /** 개찰일에 해를 붙일지 견줄 시각이다. */
+  readonly yearBasis?: string | undefined;
   readonly hasRebid: boolean;
 }): Progress {
-  const { now, openedAt, hasRebid } = input;
+  const { now, openedAt, yearBasis, hasRebid } = input;
   return {
     title: '이 공고',
     main: { kind: 'word', text: STAGE_TEXT.failed },
     steps: [
-      step('개찰', 'done', whenText(openedAt, now)),
+      step('개찰', 'done', whenText(openedAt, now, yearBasis)),
       step(STAGE_TEXT.failed, 'now', null),
       ...(hasRebid ? [step('재공고', 'next', null)] : [])
     ],

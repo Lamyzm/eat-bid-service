@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락처·사업장 칸 수 네 operation을 재현하는 브라우저 검증 전용
+ * @module 책임: 운영 고객 한 명 화면(고객 번호 7)이 서버에서 읽는 고객·이용권·연락처·사업장 칸 수·맡은 지역 다섯 operation을 재현하는 브라우저 검증 전용
  * fixture 응답기다(#1176). 고른 사업장의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 업체와 이어진 사업장 하나와 이어지지 않은
  * 사업장 둘(업체를 못 찾음·같은 번호 고객 있음)을 둔다. 칸은 둘이라 나중에 등록한 셋째가 칸을 넘는다(#1445). 제품 코드는 import하지 않는다.
  *
@@ -8,6 +8,7 @@
  */
 import {
   operatorAccountPassV1Operations,
+  operatorAccountSeatV1Operations,
   operatorBusinessSlotsV1Operations,
   operatorCustomerV1Operations
 } from '@eatbid/contracts/api/v1/operator';
@@ -23,6 +24,7 @@ const customerOperation = operatorCustomerV1Operations.getOperatorCustomer;
 const contactPhoneOperation = operatorCustomerV1Operations.getOperatorCustomerContactPhone;
 const passOperation = operatorAccountPassV1Operations.getOperatorAccountPass;
 const slotsOperation = operatorBusinessSlotsV1Operations.getOperatorBusinessSlots;
+const seatsOperation = operatorAccountSeatV1Operations.getOperatorAccountSeats;
 
 function pathOf(openApiPath: string): string {
   return openApiPath.replace('{workspaceId}', CUSTOMER_WORKSPACE_ID);
@@ -139,6 +141,28 @@ export function operatorCustomerResponse(request: Request): Response | undefined
             actorPrincipalId: '1'
           }
         ],
+        asOf: AS_OF
+      })
+    );
+  if (pathname === pathOf(seatsOperation.openApiPath))
+    return Response.json(
+      seatsOperation.successResponses[200].schema.parse({
+        workspaceId: CUSTOMER_WORKSPACE_ID,
+        seats: ['육류', '가금류'].map((item, index) => ({
+          accountSeatId: `${81 + index}`,
+          area: {
+            codeValueId: '915653',
+            scheme: 'eat:eligibility-area',
+            code: '15653',
+            label: '경남/김해시'
+          },
+          item,
+          addedAt: '2026-12-20T03:00:00Z',
+          addedByPrincipalId: '1',
+          otherAccounts: []
+        })),
+        changes: [],
+        changesTruncated: false,
         asOf: AS_OF
       })
     );

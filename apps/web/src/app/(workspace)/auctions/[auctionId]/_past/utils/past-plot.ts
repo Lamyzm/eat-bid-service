@@ -71,6 +71,8 @@ function orderOf(key: string): number {
 
 export function pastPlot(input: {
   readonly width: number;
+  /** 값표로 가는 줄이 닿는 자리다. 오른쪽에 `이번` 열이 서면 그림의 끝은 공고들의 끝보다 오른쪽이다. */
+  readonly leadTo?: number;
   readonly scale: PastScale;
   readonly rounds: readonly Round[];
   /** 흔한 하한율을 고를 공고다. 창이 좁아 공고를 덜 세워도 하한율 표지의 기준이 바뀌지 않는다. */
@@ -81,6 +83,7 @@ export function pastPlot(input: {
   readonly floor?: boolean;
 }): PastPlot {
   const { width, scale, rounds, wide = false, joined = true, floor = true } = input;
+  const leadTo = input.leadTo ?? width;
   const series = input.series.toSorted((left, right) => orderOf(left.key) - orderOf(right.key));
   const column = width / Math.max(1, rounds.length);
   const bar = Math.min(column * 0.62, 46);
@@ -193,7 +196,7 @@ export function pastPlot(input: {
   function leadsOf(active: number): readonly PastLead[] {
     const round = rounds[active];
     if (round === undefined) return [];
-    const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${width}`;
+    const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${leadTo}`;
     const floorY = columns[active]?.floorY ?? null;
     return [
       ...drawn.flatMap(({ line, order }) => {
