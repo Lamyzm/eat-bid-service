@@ -24067,8 +24067,13 @@
       "OperatorContactedFirm": {
         "additionalProperties": false,
         "properties": {
-          "contacted": {
-            "type": "boolean"
+          "lastContactedOn": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            ],
+            "nullable": true
           },
           "nextContactOn": {
             "allOf": [
@@ -24084,7 +24089,7 @@
         },
         "required": [
           "supplierPartyId",
-          "contacted",
+          "lastContactedOn",
           "nextContactOn"
         ],
         "type": "object"

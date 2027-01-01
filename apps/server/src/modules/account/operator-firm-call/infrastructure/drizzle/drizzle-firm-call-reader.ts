@@ -145,12 +145,16 @@ export class DrizzleFirmCallReader implements FirmCallReader {
   }
 
   async contactedFirms(transaction: TransactionHandle): ReturnType<FirmCallReader["contactedFirms"]> {
-    return rows<{ supplier_party_id: string; contacted: boolean; next_contact_on: string | null }>(await database(transaction).execute(sql`
+    return rows<{ supplier_party_id: string; last_contacted_on: string | null; next_contact_on: string | null }>(await database(transaction).execute(sql`
       with contact as (
-        select call.supplier_party_id from app.operator_call call where call.result is not null
-        union
-        select note.supplier_party_id from app.operator_note note
+        select call.supplier_party_id, call.started_at as contacted_at from app.operator_call call where call.result is not null
+        union all
+        select note.supplier_party_id, note.written_at from app.operator_note note
          where note.supplier_party_id is not null and note.retracted_at is null and note.channel <> 'memo'
+           and ${notFromCall(sql`note`)}
+      ),
+      last_contact as (
+        select supplier_party_id, max(contacted_at) as contacted_at from contact group by supplier_party_id
       ),
       follow_up as (
         select distinct on (change.supplier_party_id) change.supplier_party_id, change.next_contact_on
@@ -158,14 +162,15 @@ export class DrizzleFirmCallReader implements FirmCallReader {
          where change.supplier_party_id is not null
          order by change.supplier_party_id, change.operator_follow_up_change_id desc
       )
-      select supplier_party_id::text, contact.supplier_party_id is not null as contacted, follow_up.next_contact_on::text as next_contact_on
-        from contact
+      select supplier_party_id::text, (last_contact.contacted_at at time zone 'Asia/Seoul')::date::text as last_contacted_on,
+             follow_up.next_contact_on::text as next_contact_on
+        from last_contact
         full join follow_up using (supplier_party_id)
-       where contact.supplier_party_id is not null or follow_up.next_contact_on is not null
+       where last_contact.contacted_at is not null or follow_up.next_contact_on is not null
        order by supplier_party_id
     `)).map((row) => ({
       supplierPartyId: identifier(row.supplier_party_id),
-      contacted: row.contacted,
+      lastContactedOn: row.last_contacted_on === null ? null : kstDate(row.last_contacted_on),
       nextContactOn: row.next_contact_on === null ? null : kstDate(row.next_contact_on),
     }));
   }
