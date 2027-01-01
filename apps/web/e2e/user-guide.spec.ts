@@ -104,6 +104,21 @@ test('번호가 붙은 주소로 열면 그 번호가 켜지고 그 그림이 �
 });
 
 for (const size of [PHONE, LAPTOP]) {
+  test(`${size.width}px에서 맨 아래와 맨 위를 한 번에 오가도 그쪽 끝 번호가 켜진다`, async ({
+    page
+  }) => {
+    await openGuide(page, size);
+    const lit = page
+      .getByRole('navigation', { name: '사진 번호' })
+      .locator('[aria-current="true"]');
+    await page.keyboard.press('End');
+    await expect(lit).toHaveText(`${STEP_COUNT}`);
+    await page.keyboard.press('Home');
+    await expect(lit).toHaveText('1');
+  });
+}
+
+for (const size of [PHONE, LAPTOP]) {
   test(`${size.width}px에서 움직이는 그림 여섯이 누르는 순간 커서가 그 단추 위에 있다`, async ({
     page
   }) => {

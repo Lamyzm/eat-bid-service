@@ -10,7 +10,7 @@ export function readingStep({
   onLine,
   picked,
   before,
-  end
+  edge
 }: {
   /** 화면의 읽는 높이에 걸친 번호다. */
   readonly onLine: readonly number[];
@@ -18,9 +18,9 @@ export function readingStep({
   readonly picked: number | null;
   /** 사진 사이의 빈 곳을 지날 때 그대로 둘 번호다. */
   readonly before: number;
-  /** 사진이 모두 위로 지나가고 설명서 끝 칸을 읽을 때의 마지막 번호다. 아직 끝이 아니면 null이다. */
-  readonly end: number | null;
+  /** 첫 사진보다 위면 1, 마지막 사진보다 아래면 마지막 번호다. 사진 사이면 null이다. */
+  readonly edge: number | null;
 }): number {
   if (picked !== null && onLine.includes(picked)) return picked;
-  return onLine.length === 0 ? (end ?? before) : Math.min(...onLine);
+  return onLine.length === 0 ? (edge ?? before) : Math.min(...onLine);
 }

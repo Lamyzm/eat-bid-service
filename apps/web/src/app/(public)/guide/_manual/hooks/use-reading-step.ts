@@ -6,6 +6,15 @@ import { readingStep, stepOfHash } from '../utils/reading-step';
 /** 읽는 높이다. 화면 위에서 40% 자리의 얇은 띠에 걸친 사진을 읽는 것으로 본다. */
 const READING_LINE = '-40% 0px -59% 0px';
 
+/** 첫 사진보다 위인지 마지막 사진보다 아래인지 잰다. 맨 위나 맨 아래로 한 번에 가면 그 사이 사진은 읽는 높이에 걸치지 않는다. */
+function edgeStep(steps: readonly HTMLElement[], line: number): number | null {
+  const [first] = steps;
+  const last = steps.at(-1);
+  if (first === undefined || last === undefined) return null;
+  if (first.getBoundingClientRect().top > line) return 1;
+  return last.getBoundingClientRect().bottom < line ? steps.length : null;
+}
+
 /** `onPicked`는 사람이 번호를 골랐거나 `#5`로 바로 열었을 때 그 번호를 알려 준다. */
 export function useReadingStep(onPicked: (no: number) => void) {
   const root = useRef<HTMLDivElement>(null);
@@ -28,21 +37,23 @@ export function useReadingStep(onPicked: (no: number) => void) {
   });
 
   useEffect(() => {
-    const steps = root.current?.querySelectorAll<HTMLElement>('[data-step]') ?? [];
+    const steps = [...(root.current?.querySelectorAll<HTMLElement>('[data-step]') ?? [])];
+    /** 맨 위와 맨 아래를 한 번에 오가면 사진은 하나도 걸치지 않는다. 끝 칸이 들고 나는 것으로 그때를 안다. */
     const tail = root.current?.querySelector('[data-slot="manual-tail"]') ?? null;
     const onLine = new Set<number>();
-    let end: number | null = null;
     pickOpened(steps.length);
     const reading = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
+          if (target === tail) continue;
           const no = Number((target as HTMLElement).dataset.step);
-          if (target === tail) end = isIntersecting ? steps.length : null;
-          else if (isIntersecting) onLine.add(no);
+          if (isIntersecting) onLine.add(no);
           else onLine.delete(no);
         }
+        const line = entries[0]?.rootBounds?.top;
+        const edge = line === undefined ? null : edgeStep(steps, line);
         setNow((before) =>
-          readingStep({ onLine: [...onLine], picked: picked.current, before, end })
+          readingStep({ onLine: [...onLine], picked: picked.current, before, edge })
         );
       },
       { rootMargin: READING_LINE }
