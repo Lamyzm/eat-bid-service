@@ -24,7 +24,7 @@ import './notice-card.css';
 
 const NONE: readonly OpenAuction[] = [];
 
-/** 카드에서 고른 사업장이다. 다른 공고를 고르면 그 공고에서 아직 넣지 않은 사업장이 다시 선다. */
+/** 카드에서 고른 사업장이다. 다른 공고를 고르면 그 공고에서 먼저 설 사업장을 `standingLine`이 다시 정한다. */
 export interface PickedBusiness {
   readonly noticeId: string;
   readonly businessId: string;

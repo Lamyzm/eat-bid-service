@@ -557,9 +557,12 @@
     color: inherit;
     font-variant-numeric: tabular-nums;
     text-align: left;
-    &:not([aria-pressed='true']) {
+    @variant hover {
+      background-color: var(--eb-tile-blue-hover);
+    }
+    &[aria-pressed='true'] {
       @variant hover {
-        background-color: var(--eb-tile-blue-hover);
+        background-color: var(--eb-brand-weak);
       }
     }
     &:focus-visible {
@@ -611,6 +614,7 @@
       border: 0;
       border-radius: 0.5625rem;
       padding: 0 0.75rem;
+      cursor: pointer;
       color: var(--tile-sub);
       font-size: 0.9375rem;
       font-weight: 700;
@@ -625,6 +629,9 @@
         background-color: var(--eb-tile-blue-action);
         color: var(--tile-ink);
         box-shadow: none;
+        @variant hover {
+          background-color: var(--eb-tile-blue-action-hover);
+        }
       }
       &:focus-visible {
         outline: 2px solid var(--tile-ink);

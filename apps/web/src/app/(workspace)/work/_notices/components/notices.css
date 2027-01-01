@@ -635,6 +635,9 @@
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
+    @variant hover {
+      color: var(--eb-brand-strong);
+    }
     &::after {
       position: absolute;
       z-index: 1;

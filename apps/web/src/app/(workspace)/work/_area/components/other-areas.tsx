@@ -31,7 +31,9 @@ function Places({ summary }: { readonly summary: NoticeSummary }) {
   if (places.length === 0)
     return (
       <section>
-        <p>{summary.areas.kind === 'nationwide' ? '전국에 없어요' : '다른 지역에도 없어요'}</p>
+        <p>
+          {summary.areas.kind === 'nationwide' ? '전국 어디에도 없어요' : '다른 지역에도 없어요'}
+        </p>
       </section>
     );
   return (

@@ -43,7 +43,7 @@ export function NoticeChips({
       {unknown === null ? null : (
         <Toggle
           data-chip={unknown.key}
-          className={`${SIZE} cursor-pointer gap-0.5 bg-press text-ink-2 hover:bg-line hover:text-ink-2 aria-pressed:bg-press aria-pressed:text-ink-2 [&_svg]:size-3.5`}
+          className={`${SIZE} cursor-pointer gap-0.5 bg-press text-ink-2 hover:bg-line hover:text-ink-2 aria-pressed:bg-press aria-pressed:text-ink-2 aria-pressed:hover:bg-line [&_svg]:size-3.5`}
           pressed={unknown.on}
           // 0건이면 눌러도 목록이 그대로다. 이미 켜져 있으면 끌 수 있어야 한다.
           disabled={unknown.count === 0 && !unknown.on}
