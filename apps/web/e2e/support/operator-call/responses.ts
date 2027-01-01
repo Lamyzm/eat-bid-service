@@ -220,6 +220,10 @@ async function firmPanelResponse(request: Request, pathname: string) {
   }
   const phoned = firmIn(pathname, sales.setOperatorFirmPhone);
   if (phoned !== null) {
+    // 서버처럼 화면이 보던 번호가 지금 번호가 아니면 쓰지 않고 지금 판을 돌려준다.
+    const seen = new URL(request.url).searchParams.get('seen');
+    if (seen !== null && seen !== (factsOf(phoned).phone?.updatedAt ?? 'none'))
+      return Response.json(panelOf(phoned));
     if (method === 'DELETE') change(phoned, { phone: null });
     else {
       const command = sales.setOperatorFirmPhone.bodySchema.parse(await request.json());

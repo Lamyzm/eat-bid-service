@@ -12,6 +12,7 @@ import { FIRM_PHONE_ANCHOR } from '@/routing/admin';
 import { dateText } from '@/shared/lib/kst-text';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
+import { notifyFailure } from '@/shared/ui/notify';
 
 import { useClearPhone, useSetPhone } from '../hooks/use-firm';
 import { useReplacementFocus } from '../hooks/use-replacement-focus';
@@ -21,7 +22,10 @@ import { PhoneClearConfirm } from './phone-clear-confirm';
 import { PhoneForm } from './phone-form';
 import { MapLink, PhoneSearch } from './phone-search';
 
+const TOAST = 'operator-firm-phone';
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
+const NOT_SAVED = '다른 담당자가 먼저 번호를 바꿔서 저장하지 않았어요';
+const NOT_CLEARED = '다른 담당자가 먼저 번호를 바꿔서 지우지 않았어요';
 
 type Phone = NonNullable<OperatorCallFirm['phone']>;
 
@@ -48,7 +52,16 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
     expectChange();
     setDraftOf(editing ? { phone } : null);
   };
-  const settle = { onSuccess: () => setDraftOf(null), onError: forgetChange };
+  const seenUpdatedAt = latest?.updatedAt ?? null;
+  const settle = (notWritten: string) => ({
+    onSuccess: ({ kind }: { readonly kind: 'written' | 'changed-meanwhile' }) => {
+      if (kind === 'written') return setDraftOf(null);
+      // 적던 번호는 그대로 둔다. 판이 지금 번호를 알리고, 다시 누르면 그 번호를 보고 덮는 것이 된다.
+      forgetChange();
+      notifyFailure(notWritten, { id: TOAST });
+    },
+    onError: forgetChange
+  });
 
   // `번호 적기`를 눌러 온 사람은 바로 번호를 적는다.
   useEffect(() => {
@@ -97,7 +110,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
             onSubmit={(next) => {
               clear.reset();
               expectChange();
-              save.mutate(next, settle);
+              save.mutate({ phone: next, seenUpdatedAt }, settle(NOT_SAVED));
             }}
           />
         </>
@@ -142,7 +155,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
             setAsking(false);
             save.reset();
             expectChange();
-            clear.mutate(undefined, settle);
+            clear.mutate({ seenUpdatedAt }, settle(NOT_CLEARED));
           }}
         />
       )}
