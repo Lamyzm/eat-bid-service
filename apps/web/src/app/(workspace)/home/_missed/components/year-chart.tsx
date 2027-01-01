@@ -5,8 +5,6 @@ import { PairLanes } from '@/entities/value-method/components/pair-lanes';
 import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
 import { FlowText } from '@/shared/ui/flow-number';
 
-import './year-pairs.css';
-
 export function YearChart({ children }: { readonly children: ReactNode }) {
   return <div data-slot='year-chart'>{children}</div>;
 }
