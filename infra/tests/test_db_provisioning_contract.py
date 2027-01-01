@@ -44,6 +44,9 @@ REQUIRED_SQL_FRAGMENTS = (
     "grant select on ingest.backfill_coverage, ingest.run, ingest.publication, ingest.normalization_attempt to eatbid_grafana",
     # 발행에서 뺀 레코드의 원장도 같은 대시보드가 읽는다. 알려진 구멍은 보여야만 허용된다(ADR 0061, EAT-294).
     "grant select on ingest.publication_exclusion to eatbid_grafana",
+    # 조사용 읽기 역할은 없어도 배포를 막지 않고, 정규화 본문은 읽지 못한다(ADR 0154). 읽는 열 전부는 서버 통합 시험이 확인한다.
+    "if exists (select 1 from pg_roles where rolname = 'eatbid_ops_read') then",
+    "revoke all on ingest.normalized_record from eatbid_ops_read",
 )
 
 

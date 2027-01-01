@@ -1,9 +1,9 @@
 /** @module 책임: 운영 진단의 첫 질문 다섯(열린 위반·최근 알림·마지막 회차·미완결 달 창·열린 보류)을 고정 SQL로 읽어 사람과 에이전트가 같은 답을 보게 한다. */
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 // 이 명령은 읽기만 한다. 쓰는 SQL을 여기 더하지 않는다 — 운영 DB 수동 쓰기 금지는 절차가 아니라 경계다.
-const CONTEXT = "eatbid-prod";
-const NAMESPACE = "eatbid";
+const DATAPLANE = fileURLToPath(new URL("../../apps/dataplane", import.meta.url));
 
 /** 증상별 질의. docs/operations/diagnosis-map.md §2와 같은 질문이며 여기 SQL이 바뀌면 그 문서도 같이 바뀐다. */
 export const QUERIES = [
@@ -58,33 +58,19 @@ export const QUERIES = [
   },
 ];
 
-function psql(sql) {
-  const result = spawnSync(
-    "kubectl",
-    ["--context", CONTEXT, "-n", NAMESPACE, "exec", "deployment/postgres", "--", "psql", "-U", "eatbid", "-d", "eatbid", "-P", "border=0", "-c", sql],
-    { encoding: "utf8", windowsHide: true },
-  );
-  if (result.status !== 0) throw new Error((result.stderr || result.stdout || "psql 실패").trim());
-  return result.stdout.trimEnd();
-}
-
+/** 보기 전용 접속을 여는 일과 표로 내는 일은 `pnpm ops:sql`이 맡는다. 한 질의가 막혀도 나머지를 보여 주고, 막힌 것이 있으면 1로 끝난다. */
 export function runStatus() {
-  process.stdout.write(`eatbid 운영 상태 (${CONTEXT}, ${new Date().toISOString()})\n`);
-  let failures = 0;
-  for (const { title, sql } of QUERIES) {
-    // 한 질의가 막혀도 나머지는 보여 준다. 그리고 막힌 사실을 정상으로 보이게 하지 않는다 — 표가 없거나
-    // 연결이 끊긴 것은 그 자체가 진단 결과다.
-    try {
-      process.stdout.write(`\n## ${title}\n${psql(sql)}\n`);
-    } catch (error) {
-      failures += 1;
-      process.stdout.write(`\n## ${title}\n(읽지 못함) ${error instanceof Error ? error.message.split("\n")[0] : String(error)}\n`);
-    }
-  }
+  process.stdout.write(`eatbid 운영 상태 (${new Date().toISOString()})\n`);
+  const result = spawnSync("uv", ["run", "--project", DATAPLANE, "python", "-m", "eatbid.cli.ops_sql", "--titled"], {
+    input: JSON.stringify(QUERIES),
+    stdio: ["pipe", "inherit", "inherit"],
+    windowsHide: true,
+  });
+  if (result.error) process.stderr.write(`uv를 실행하지 못했습니다: ${result.error.message}\n`);
   process.stdout.write("\n더 파고들기: docs/operations/diagnosis-map.md\n");
-  return failures;
+  return result.status ?? 1;
 }
 
 if (process.argv[1] && process.argv[1].endsWith("status.mjs")) {
-  process.exitCode = runStatus() > 0 ? 1 : 0;
+  process.exitCode = runStatus();
 }

@@ -840,6 +840,11 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 - 화면 속도를 재는 점검 세션은 `POST /internal/speed-probe/session`이 클러스터 안의 호출자에게만 내준다(ADR 0151). Ingress가 server로 보내는
   경로는 `/api`뿐이고 호출자는 `EATBID_SPEED_PROBE_TOKEN`을 보내야 한다. 이 값은 다른 인증 비밀값과 달리 없어도 되며, 없으면 이 경로가 없다.
   세션은 만든 지 10분이 지나면 끝나고 읽기만 한다. 만들고 끄는 순서는 [점검 계정 절차](../operations/speed-probe.md)가 소유한다.
+- 운영 조사는 보기 전용 접속으로 한다([ADR 0154](../adr/0154-read-only-access-for-production-inspection.md)). ServiceAccount `eatbid-ops-read`는
+  `eatbid` namespace의 작업 상태와 로그, Argo CD Application, 노드, 지표만 읽는다. DB는 postgres 파드로의 port-forward와 읽기 역할
+  `eatbid_ops_read`로 읽는다. 연결할 수 있는 파드와 Service 경로는 ValidatingAdmissionPolicy `eatbid-ops-read-connect`가 정한다.
+- postgres의 접속 규칙은 `infra/base/postgres-hba.conf`가 소유한다. TCP 접속은 모두 비밀번호를 요구한다. 파일이 바뀌면 ConfigMap 이름이 바뀌어
+  postgres가 다시 시작한다.
 - 인증·권한 기능의 인수 검증은 운영 PostgreSQL과 `eatbid_api` 역할이 아니라 격리된 일회용
   PostgreSQL에서 한다. 운영 DB에 대고 검증하면 새 migration·역할·권한이 검증 대상이 아니라 사고가 된다.
   fixture는 커밋된 migration과 배포되는 `infra/base/db-provisioning.sql`을 그대로 실행하는

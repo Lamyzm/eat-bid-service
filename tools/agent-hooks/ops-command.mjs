@@ -6,7 +6,8 @@
  */
 import { commandReadings } from './heavy-wrapper.mjs';
 
-const PROD_CONTEXT = 'eatbid-prod';
+/** 보기 전용 문맥(ADR 0154)도 운영이다. 쓰기는 서버가 거절하지만, 시도하기 전에 사람이 먼저 안다. */
+const PROD_CONTEXTS = new Set(['eatbid-prod', 'eatbid-prod-read']);
 const KUBECTL_READ = new Set(['get', 'describe', 'logs', 'top', 'explain', 'api-resources', 'api-versions', 'version', 'config', 'auth', 'port-forward', 'cluster-info', 'events', 'wait', 'diff']);
 const ARGO_READ = new Set(['get', 'list', 'logs', 'watch', 'lint', 'version', 'template', 'cron']);
 const SQL_WRITE = /\b(insert|update|delete|alter|drop|create|truncate|grant|revoke|vacuum|reindex|cluster|comment\s+on|copy\s+\S+\s+from|refresh\s+materialized|call)\b/i;
@@ -68,8 +69,10 @@ function psqlWrites(segment) {
  */
 export function opsConfirmReason(command, currentContext) {
   for (const segment of commandReadings(command).flatMap((reading) => segments(reading))) {
+    // 안에서 `kubectl create token`을 부른다. 직접 부를 때와 똑같이 묻는다.
+    if (/\bpnpm\b.*\sops:access\b|\s-m\s+eatbid\.cli\.ops_access\b/.test(segment)) return '운영 클러스터의 보기 전용 접속을 새로 받으려 해요';
     if (/\bkubectl(\.exe)?\b/.test(segment)) {
-      if (contextOf(segment, currentContext) !== PROD_CONTEXT) continue;
+      if (!PROD_CONTEXTS.has(contextOf(segment, currentContext))) continue;
       const { verb, rest } = verbAfter(segment, segment.match(/\bkubectl(\.exe)?\b/)[0]);
       if (verb === 'exec') {
         if (/\bpsql\b/.test(segment) && !psqlWrites(segment)) continue;
@@ -80,7 +83,7 @@ export function opsConfirmReason(command, currentContext) {
       return `운영 클러스터에 kubectl ${verb}을(를) 하려 해요`;
     }
     if (/\bargo(\.exe)?\b/.test(segment) && !/\bargocd\b/.test(segment)) {
-      if (contextOf(segment, currentContext) !== PROD_CONTEXT) continue;
+      if (!PROD_CONTEXTS.has(contextOf(segment, currentContext))) continue;
       const { verb, rest } = verbAfter(segment, segment.match(/\bargo(\.exe)?\b/)[0]);
       if (verb === 'cron' && ['list', 'get', 'lint'].includes(rest[0])) continue;
       if (ARGO_READ.has(verb) && verb !== 'cron') continue;

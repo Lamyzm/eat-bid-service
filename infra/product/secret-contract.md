@@ -15,6 +15,7 @@ product cutover; Argo CD and Argo Workflows only consume them.
 | `eatbid-auth` | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | product operator / environment bootstrap | server |
 | `eatbid-observability` | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_DB_PASSWORD`(`eatbid_grafana` 역할), `ZO_ROOT_USER_EMAIL`, `ZO_ROOT_USER_PASSWORD` | product operator / Infisical `/runtime/observability` | Grafana·OpenObserve·fluent-bit(platform Application). 클러스터 안 화면에만 닿고 원본·업무 사실을 쓰지 못한다. 내부 Ingress 뒤라 밖에서 열리지 않는다(EAT-174) |
 | `eatbid-alerting` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `HEARTBEAT_URL` | product operator / Infisical `/runtime/alerting` | `eatbid-expectation-check` CronWorkflow. 봇 토큰은 환경 사이 공유, 대상 방과 심장박동 URL은 환경별로 다르다. `HEARTBEAT_URL`은 클러스터 밖 dead man's switch의 핑 주소이며 경로에 토큰이 들어 있어 값 자체가 자격이다(EAT-171) |
+| `eatbid-ops-read-db` | `OPS_READ_DB_PASSWORD`(`eatbid_ops_read` 역할) | database operator / Infisical `/tooling/ops-read` | 쓰는 파드 없음. 사람이 `pnpm ops:access`로 읽어 조사 명령에 쓴다(ADR 0154) |
 | `cloudflared-creds` | `credentials.json` | network operator / environment bootstrap | cloudflared |
 | `ghcr-pull` | `.dockerconfigjson` | delivery operator / environment bootstrap | namespace default and dataplane ServiceAccounts |
 
@@ -54,6 +55,9 @@ Argo CD를 연결하기 전에 superuser로 다음을 한 번 수행한다.
    migrator는 `CREATE SCHEMA`를 하므로 `GRANT CREATE ON DATABASE eatbid TO eatbid_migrator;`도 여기서 준다
    (2026-09-16 smoke 실측 — 없으면 첫 migration이 drizzle 스키마를 못 만든다).
 3. Argo CD를 sync한다. migration이 schema를 세우고 provisioning Job이 권한을 세운다.
+
+조사용 읽기 역할 `eatbid_ops_read`는 제품이 쓰지 않으므로 없어도 SQL이 멈추지 않는다. 있으면 `SELECT`만 주고 `app`은 적힌 열만 연다. 만드는 순서는
+`docs/operations/accounts-and-secrets.md` §5에 있다.
 
 `eatbid_api`가 얻는 정확한 권한과 금지 항목은 아래 절이 계속 권위를 가지며,
 `apps/server/src/platform/database/database-readiness.ts`가 런타임에 같은 계약을 강제한다.

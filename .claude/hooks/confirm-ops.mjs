@@ -11,7 +11,7 @@ try {
 } catch {
   process.exit(0);
 }
-if (!/\bkubectl|\bargo/.test(command)) process.exit(0);
+if (!/\bkubectl|\bargo|\bops[:_]access/.test(command)) process.exit(0);
 
 let currentContext = null;
 if (!/--context/.test(command)) {

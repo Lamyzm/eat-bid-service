@@ -36,6 +36,8 @@ EXPECTED_SECRET_PATHS = {
     # 관측 화면 셋의 자격(Grafana 관리자·eatbid_grafana 비밀번호·OpenObserve 루트). 클러스터 안 화면에만
     # 닿고 원본·업무 사실을 쓰지 못한다(EAT-174).
     "eatbid-observability": "/runtime/observability",
+    # 운영 조사용 DB 읽기 역할의 비밀번호. 쓰는 파드가 없고 `pnpm ops:access`가 읽는다(ADR 0154).
+    "eatbid-ops-read-db": "/tooling/ops-read",
 }
 
 
@@ -60,7 +62,7 @@ def _infisical_secrets(manifests: ManifestSet) -> tuple[dict[str, Any], ...]:
     return manifests.of_kind("InfisicalSecret")
 
 
-def test_product_render가_선언한_InfisicalSecret_여덟을_그대로_갖는다(
+def test_product_render가_선언한_InfisicalSecret을_그대로_갖는다(
     manifests: ManifestSet,
 ) -> None:
     declared = {

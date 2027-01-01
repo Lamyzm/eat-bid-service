@@ -58,6 +58,20 @@ describe('운영 변경 확인', () => {
     assert.equal(opsConfirmReason('kubectl --context eatbid-prod -n eatbid rollout status deploy/web', null), null);
   });
 
+  test('보기 전용 문맥도 운영으로 보고, 그 접속을 새로 받는 명령은 묻는다', () => {
+    assert.equal(opsConfirmReason('kubectl --context eatbid-prod-read -n eatbid get pods', null), null);
+    assert.equal(opsConfirmReason('kubectl --context eatbid-prod-read port-forward svc/postgres :5432', null), null);
+    assert.match(opsConfirmReason('kubectl --context eatbid-prod-read delete pod x', null), /delete/);
+    assert.match(opsConfirmReason('kubectl delete pod x', 'eatbid-prod-read'), /delete/);
+    assert.match(opsConfirmReason('argo --context eatbid-prod-read submit --from workflowtemplate/x', null), /argo submit/);
+    for (const command of ['pnpm ops:access', 'pnpm -s run ops:access', 'uv run --project apps/dataplane python -m eatbid.cli.ops_access']) {
+      assert.match(opsConfirmReason(command, null), /새로 받/, command);
+    }
+    for (const command of ['pnpm ops:status --json', 'pnpm ops:sql "select 1"', 'grep -rn ops:access docs', 'git commit -m "docs: pnpm ops:access 안내"']) {
+      assert.equal(opsConfirmReason(command, 'eatbid-prod'), null, command);
+    }
+  });
+
   test('파드 안 psql은 읽기 전용으로 묶였을 때만 지나간다', () => {
     const read = "kubectl --context eatbid-prod -n eatbid exec deploy/postgres -- psql \"$URL\" -c \"SET default_transaction_read_only=on;\" -c \"select 1\"";
     assert.equal(opsConfirmReason(read, null), null);

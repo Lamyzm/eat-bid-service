@@ -2,7 +2,7 @@
 id: OPS-INFISICAL
 status: active
 canonical_for: infisical-secret-management-runbook
-last_reviewed: 2026-11-17
+last_reviewed: 2027-01-01
 review_trigger: infisical-project-environment-path-auth-or-secret-delivery-change
 ---
 
@@ -119,7 +119,8 @@ Organization
 │  └─ cloudflare/
 └─ tooling/
    ├─ linear/
-   └─ local/
+   ├─ local/
+   └─ ops-read/
 ```
 
 경로 선택 규칙:
@@ -140,6 +141,7 @@ Organization
 | `prod:/runtime/server` | `DATABASE_URL` | production server와 값·권한 분리 |
 | `prod:/runtime/dataplane` | `R2_ACCESS_KEY_ID` | production 수집 workload 전용 |
 | `prod:/platform/cloudflare` | `CLOUDFLARE_API_TOKEN` | Cloudflare resource 관리 전용 |
+| `prod:/tooling/ops-read` | `OPS_READ_DB_PASSWORD` | 운영 조사용 DB 읽기 역할. 클러스터 Secret `eatbid-ops-read-db`로 전달한다(ADR 0154) |
 
 R2 bucket을 읽고 쓰는 dataplane credential은 `/runtime/dataplane`이고, R2 bucket 자체를 생성하는
 Cloudflare admin credential은 `/platform/cloudflare`다. 이름이 비슷해도 권한과 소비자가 다르므로
