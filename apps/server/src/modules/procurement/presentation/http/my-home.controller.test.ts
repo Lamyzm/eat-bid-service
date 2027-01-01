@@ -20,7 +20,7 @@ async function askedWith(query: MyHomeQuery): Promise<Parameters<GetMyHome["exec
     },
   } as unknown as GetMyHome;
   const controller = new MyHomeController(refusing, new EffectRunner());
-  await expect(controller.home(principal, query)).rejects.toBeInstanceOf(ForbiddenException);
+  await expect(controller.home(principal, query, new AbortController().signal)).rejects.toBeInstanceOf(ForbiddenException);
   return asked[0]!;
 }
 

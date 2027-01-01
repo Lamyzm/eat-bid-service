@@ -19,7 +19,7 @@ export interface NoticeFact {
   readonly text: string;
 }
 
-/** 아직 넣을 수 있으면 기초금액이고, 마감했으면 `11:00 개찰`이다. 시각 줄은 마감으로 묶여 있어 마감한 공고의 개찰 시각은 여기서만 말한다. */
+/** 아직 넣을 수 있으면 기초금액이고, 마감했으면 `11:00 개찰`이다. 다이얼은 마감으로 묶여 있어 마감한 공고의 개찰 시각은 여기서만 말한다. */
 export function noticeFact(
   { isOpen, baseAmount, opensAt }: Pick<LineNotice, 'isOpen' | 'baseAmount' | 'opensAt'>,
   today: string

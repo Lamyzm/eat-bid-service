@@ -1,7 +1,7 @@
 /** 새 홈 시험이 함께 쓰는 화면 손잡이다. 계정과 장면은 쿠키 값 `fixture-home-<사업장 수>[-<장면>[-<꼬리>]]`이 고른다(`account.ts`). */
 import { expect, type Page } from '@playwright/test';
 
-import { hydrated } from '../hydrated';
+import { allHydrated, hydrated } from '../hydrated';
 import { watchShifts } from '../layout-shifts';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './account';
@@ -77,6 +77,8 @@ export async function homeReady(page: Page): Promise<void> {
   await expect(board).toBeVisible();
   await expect(board.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await hydrated(board);
+  // 주소가 칸을 연 채 들어오면 펼친 내용은 판보다 늦게 붙는다. 그 전에 누른 것은 사라진다.
+  await allHydrated(board.locator('[data-expanded] [data-slot="tile-full"]'));
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await settled(page);
 }

@@ -4,12 +4,12 @@
  */
 'use client';
 
-import { buildAuctionRoute } from '@/routing/auction';
 import { buildFirmRoute } from '@/routing/firm';
 import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
 import { SheetLink } from '@/shared/ui/expand-board/sheet-link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
+import { useAuctionRoute } from '../_hooks/use-auction-route';
 import { useHomeBusinesses } from '../_hooks/use-home-businesses';
 import { useHomeScope } from '../_hooks/use-home-scope';
 import { firmNameOf } from '../_utils/firm-name';
@@ -83,6 +83,7 @@ function BidTable({ notice: { bids, organization } }: { readonly notice: OpenedN
 function NoticeLinks({ notice }: { readonly notice: OpenedNotice }) {
   const { auctionId, organization, result, winner } = notice;
   const { firmPages } = useHomeScope();
+  const auctionRoute = useAuctionRoute();
   // 내가 낙찰받은 공고의 낙찰 업체는 내 사업장이라 업체 화면으로 잇지 않는다.
   const rival = firmPages && result !== 'won' ? winner : null;
   const replay = replayRouteOf(notice);
@@ -101,7 +102,7 @@ function NoticeLinks({ notice }: { readonly notice: OpenedNotice }) {
           </SheetLink>
         </span>
       )}
-      <SheetLink href={buildAuctionRoute({ auctionId })}>
+      <SheetLink href={auctionRoute(auctionId)}>
         <span className='sr-only'>{organization} </span>공고 보기
       </SheetLink>
     </>

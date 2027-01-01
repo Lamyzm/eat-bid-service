@@ -56,6 +56,18 @@ describe('지도와 타일의 건수', () => {
     }
   });
 
+  test('0건인 지역에는 0을 쓰고, 읽지 못한 갈래의 0건에만 –를 쓴다', () => {
+    const digits = (unreadLanes: readonly ('notices' | 'results')[]) => {
+      const news = { kind: 'results', unreadLanes } as const;
+      return [
+        ...sidoViews(board, news).map(({ digits }) => digits),
+        sigunguBoard(board, GYEONGNAM, news).tiles.find(({ name }) => name === '창원시')?.digits
+      ];
+    };
+    expect(digits([])).toEqual(['20', '6', '0', '0']);
+    expect(digits(['results'])).toEqual(['20', '6', '–', '–']);
+  });
+
   test('읽지 못한 갈래의 0건은 읽어 줄 때도 0건이라고 하지 않는다', () => {
     const texts = (unreadLanes: readonly ('notices' | 'results')[]) => {
       const news = { kind: 'results', unreadLanes } as const;

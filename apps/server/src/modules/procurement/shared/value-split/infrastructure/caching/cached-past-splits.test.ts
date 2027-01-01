@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fixedClock, Temporal } from "@eatbid/domain";
+import { fixedClock, Temporal, type Clock } from "@eatbid/domain";
 
 import {
   directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastGroupOf, PAST_BASE, PAST_OWN_CELL, type PastAuction,
@@ -16,12 +16,12 @@ const targetOf = (auction: PastAuction, own: Readonly<Record<string, number>> = 
 const queryOf = (targets: readonly PastSplitTarget[], overrides: Partial<PastSplitQuery> = {}): PastSplitQuery =>
   ({ groups: [pastGroupOf(PARTIES)], scoreBuildId: 811n, targets, ...overrides });
 
-function harness(auctions = pastAuctionsFrom("2026-06", 1, 3, PARTIES)) {
+function harness(auctions = pastAuctionsFrom("2026-06", 1, 3, PARTIES), clock: Clock = fixedClock(NOW)) {
   const reader = new MemoryPastNoticeReader([...auctions]);
   const asked: bigint[][] = [];
   const source = new ComputedPastSplits(directSnapshot, reader, new MemoryTicketStore([]));
   const counted: PastSplits = { resolve: (query) => { asked.push(query.targets.map((target) => target.auctionAttemptId)); return source.resolve(query); } };
-  return { asked, reader, auctions, cached: new CachedPastSplits(counted, fixedClock(NOW)) };
+  return { asked, reader, auctions, cached: new CachedPastSplits(counted, clock) };
 }
 
 describe("지난 공고의 번호표 값 보관", () => {
@@ -38,6 +38,30 @@ describe("지난 공고의 번호표 값 보관", () => {
     const query = queryOf(auctions.map((auction) => targetOf(auction)));
     await Promise.all([cached.resolve(query), cached.resolve(query), cached.resolve(query)]);
     expect(asked).toHaveLength(1);
+  });
+
+  test("공고를 찾아보는 사이에 차례를 주고, 그때 끼어든 같은 물음도 공고마다 한 번만 계산한다", async () => {
+    const slowClock: Clock = { now: () => {
+      // 공고 하나를 넣거나 꺼내는 일이 한 조각(8ms)보다 오래 걸리게 한다.
+      const until = performance.now() + 10;
+      while (performance.now() < until);
+      return NOW;
+    } };
+    const { asked, cached, auctions } = harness(pastAuctionsFrom("2026-06", 1, 6, PARTIES), slowClock);
+    const query = queryOf(auctions.map((auction) => targetOf(auction)));
+    let resolved = false;
+    let turns = 0;
+    const otherRequest = () => {
+      if (resolved) return;
+      turns += 1;
+      setImmediate(otherRequest);
+    };
+    setImmediate(otherRequest);
+    const answers = await Promise.all([cached.resolve(query), cached.resolve(query)]);
+    resolved = true;
+    expect(turns).toBeGreaterThanOrEqual(auctions.length);
+    expect(asked.flat().sort()).toEqual(auctions.map((auction) => auction.id).sort());
+    for (const splits of answers) expect(auctions.map((auction) => splits.get(auction.id)?.size)).toEqual(auctions.map(() => 3));
   });
 
   test("K2나 묶음 구성이 바뀌면 다시 계산하고, 순서만 다르면 보관한 답을 쓴다", async () => {

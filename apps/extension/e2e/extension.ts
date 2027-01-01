@@ -2,7 +2,7 @@
  * @module 책임: 확장 e2e가 공유하는 브라우저 준비(확장을 실은 Chromium, 127.0.0.1 밖 요청 막기·기록)와 가짜 eaT·가짜 Server를 다루는
  * 도우미를 소유한다.
  */
-import { chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,20 @@ export interface ExtensionBrowser {
   /** 127.0.0.1 밖으로 나가려던 요청이다. 시험마다 비어 있어야 한다 — 진짜 eaT(ns.eat.co.kr)로는 시험하지 않는다. */
   readonly outsideRequests: string[];
   readonly extensionId: string;
+  /** 확장을 처음 설치할 때 열린 안내 탭의 주소다(#1629). 탭은 이미 닫혀 있다. */
+  readonly installTabs: readonly string[];
+}
+
+/**
+ * 첫 설치 안내 탭이 열리기를 기다렸다가 닫는다. 시험이 탭을 고르는 사이에 앞으로 나오면 엉뚱한 탭을 eaT 탭으로 읽는다.
+ */
+async function closeInstallTab(context: BrowserContext): Promise<readonly string[]> {
+  const guides = () => context.pages().filter((page) => /^http[^?#]*\/help(?:[?#]|$)/u.test(page.url()));
+  await expect.poll(() => guides().length, { message: '첫 설치 안내 탭을 기다린다', timeout: 20_000 }).toBeGreaterThan(0);
+  const opened = guides();
+  const urls = opened.map((page) => page.url());
+  for (const page of opened) await page.close();
+  return urls;
 }
 
 export async function launchExtension(): Promise<ExtensionBrowser> {
@@ -25,6 +39,8 @@ export async function launchExtension(): Promise<ExtensionBrowser> {
     args: [
       `--disable-extensions-except=${EXTENSION_DIRECTORY}`,
       `--load-extension=${EXTENSION_DIRECTORY}`,
+      // `updateExtension`이 확장을 다시 실을 때 쓴다.
+      '--enable-unsafe-extension-debugging',
       // 진짜 eaT를 포함해 127.0.0.1 밖의 이름은 브라우저가 아예 풀지 못하게 한다. service worker 요청도 덮는다.
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     ],
@@ -39,7 +55,44 @@ export async function launchExtension(): Promise<ExtensionBrowser> {
     return route.abort('blockedbyclient');
   });
   const serviceWorker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-  return { context, serviceWorker, outsideRequests, extensionId: new URL(serviceWorker.url()).host };
+  const installTabs = await closeInstallTab(context);
+  return { context, serviceWorker, outsideRequests, extensionId: new URL(serviceWorker.url()).host, installTabs };
+}
+
+/**
+ * 크롬이 지금 띄워 둔 이 확장의 것들이다(service worker, 사이드 패널, 확장 페이지). Playwright는 다시 켜진 service worker와 사이드 패널을 알리지 않아
+ * 크롬에 바로 묻는다.
+ */
+async function extensionTargets(browser: ExtensionBrowser) {
+  const chromium = await browser.context.browser()?.newBrowserCDPSession();
+  if (chromium === undefined) throw new Error('크롬에 이어지지 못했습니다');
+  const { targetInfos } = await chromium.send('Target.getTargets');
+  return { chromium, targets: targetInfos.filter(({ url }) => url.startsWith(`chrome-extension://${browser.extensionId}/`)) };
+}
+
+const serviceWorkerIds = async (browser: ExtensionBrowser) =>
+  (await extensionTargets(browser)).targets.filter(({ type }) => type === 'service_worker').map(({ targetId }) => targetId);
+
+/** 열려 있는 진짜 사이드 패널의 수다. 시험이 보통 탭으로 연 패널은 주소에 탭 번호가 붙어 있어 세지 않는다. */
+export const openSidePanels = async (browser: ExtensionBrowser): Promise<number> =>
+  (await extensionTargets(browser)).targets.filter(({ url }) => url.endsWith('/sidepanel.html')).length;
+
+/** 크롬이 한동안 쓰지 않은 service worker를 재우는 것과 같은 상태로 만든다. */
+export async function sleepServiceWorker(browser: ExtensionBrowser): Promise<void> {
+  const { chromium } = await extensionTargets(browser);
+  for (const targetId of await serviceWorkerIds(browser)) await chromium.send('Target.closeTarget', { targetId });
+  await expect.poll(() => serviceWorkerIds(browser), { message: 'service worker가 꺼지기를 기다린다' }).toEqual([]);
+}
+
+/**
+ * 확장을 새 버전으로 갈아 끼우는 것과 같은 일이다. 같은 폴더를 다시 실으면 크롬이 갱신으로 알리고, 열려 있던 화면의 스크립트는 끊긴다. 시험용 크롬은
+ * `chrome.runtime.reload()`로 내린 확장을 다시 싣지 않는다. 뒤로는 `serviceWorker`를 쓸 수 없다.
+ */
+export async function updateExtension(browser: ExtensionBrowser): Promise<void> {
+  const old = await serviceWorkerIds(browser);
+  const { chromium } = await extensionTargets(browser);
+  await chromium.send('Extensions.loadUnpacked', { path: EXTENSION_DIRECTORY });
+  await expect.poll(async () => (await serviceWorkerIds(browser)).some((id) => !old.includes(id)), { message: '갱신된 service worker를 기다린다' }).toBe(true);
 }
 
 /** 지금 앞에 나와 있는 탭의 id다. Playwright는 모든 페이지에 보이고 초점이 있다고 흉내 내므로 페이지에 묻지 않고 크롬에 묻는다. */

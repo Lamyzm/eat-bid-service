@@ -1,5 +1,5 @@
 /**
- * @module 책임: 묶음 하나의 공고 목록을 묻는 말을 정한다. 서버의 첫 읽기(`compare-list-loader.tsx`)와 브라우저의 이어 읽기가 같은 key를 쓰게 한곳에 둔다.
+ * @module 책임: 묶음 하나의 공고 목록을 묻는 말을 정한다. 결과 화면과 같은 key라 거기서 읽은 것을 함께 쓴다.
  */
 import type { ResultAuctionList, ResultScope } from '@/api/account';
 
@@ -19,7 +19,7 @@ export function compareList(group: CompareGroupKey): ResultAuctionList {
 export function compareScope(
   businessIds: readonly string[],
   { fromMonth, throughMonth }: Pick<ReplayWins, 'fromMonth' | 'throughMonth'>,
-  month: string | null = null
+  month: string | null
 ): ResultScope {
   return {
     businessIds,

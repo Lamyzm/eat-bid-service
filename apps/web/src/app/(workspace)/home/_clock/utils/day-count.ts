@@ -17,7 +17,7 @@ import {
   type LineNotice
 } from './day-notices';
 import { dayOpenings, type DayOpenings } from './day-openings';
-import { hourOfNow } from './hour-line';
+import { hourOfNow } from './hour-range';
 
 /** 하루의 요약이다. */
 export interface DaySummary {
@@ -122,7 +122,7 @@ export interface TodayCount {
   /** 오늘 마감하지 않았는데 오늘 개찰하는 내 공고다. */
   readonly others: readonly LineNotice[];
   readonly phase: DayPhase;
-  /** 시각 줄에 세울 오늘의 마감이 없는가다. 없으면 다음 마감일의 시각과 공고를 보인다(PDR-0046 결정 1). */
+  /** 다이얼에 세울 오늘의 마감이 없는가다. 없으면 다음 마감일의 시각과 공고를 보인다(PDR-0046 결정 1). */
   readonly isIdle: boolean;
 }
 

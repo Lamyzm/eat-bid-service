@@ -59,6 +59,22 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 
 이미 넣은 공고의 상세가 어떻게 보이는지와 로그아웃 상태의 머리는 아직 진짜 eaT에서 실측하지 못했다.
 
+## 패널을 여는 길과 첫 설치 안내(#1629, ADR 0155)
+
+패널은 사용자가 누를 때만 열린다. 누르는 곳은 주소창 옆의 확장 단추와 eaT 공고 상세 화면의 `eatbid 열기` 단추 둘이다.
+
+1. `eat-adapter/panel-door.ts`가 이 창에서 패널을 열 수 있는지 background에 묻고, 열 수 있을 때만 `panel-door-view.ts`가 단추를 shadow DOM에 그린다.
+   `sidePanel.open()`이 없는 크롬(116 미만)과 팝업 창에는 그리지 않는다. 단추는 공고 상세에서만 보인다(`screenOf`).
+2. 누르면 `background/side-panel.ts`가 그 탭이 있는 창에 패널을 연다. 크롬은 누름과 이어진 호출만 받으므로 그 앞에서 아무것도 기다리지 않는다.
+3. 패널이 열리면 `panel/panel-presence.ts`가 보고 있는 eaT 탭에 통로를 이어 두고, 단추는 통로가 이어진 동안 숨는다.
+4. ×로 숨긴 단추는 그 eaT 화면을 다시 불러오거나 새로 열 때까지 나오지 않는다.
+
+단추의 자리는 공고 상세의 입찰금액 칸, 추첨 번호, 동의 칸, 입찰 단추를 가리지 않는 곳으로 골랐고 `e2e/panel-door.spec.ts`가 창 1366·1920에서 잰다.
+사진은 `EATBID_PANEL_DOOR_SHOTS=<폴더>`를 주고 이 시험을 돌리면 남는다. `pnpm --filter @eatbid/extension dev:fake`의 상태 목록에 있는 `eatbid 열기를 눌러 보는 자리`에서
+가짜 eaT로 눌러 볼 수 있다.
+
+확장을 처음 설치하면 `background/first-install.ts`가 사이트 `/help#open-panel`을 새 탭으로 한 번 연다(ADR 0096 결정 4). 갱신과 크롬 다시 켜기에서는 열지 않는다.
+
 ## 사이트에서 공고 열기(#1437, ADR 0143)
 
 사이트에서 `eaT에서 열기`를 누르면 확장이 eaT에서 그 공고의 상세를 연다. eaT에는 공고별 주소가 없어 확장만 할 수 있는 일이다.

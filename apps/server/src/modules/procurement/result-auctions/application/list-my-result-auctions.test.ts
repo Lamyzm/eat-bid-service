@@ -111,8 +111,13 @@ function harness() {
     findCodeReferences: async () => new Map(),
     listPassPeriods: async () => [],
   };
+  const factReads: string[] = [];
   const results: ResultPeriodReader = {
-    findRosterResultFacts: async (_snapshot, input) => ROSTER.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId) && inWindow(row.openedAt, input)),
+    findRosterResultFacts: async (_snapshot, input) => {
+      factReads.push(input.auctionAttemptIds === undefined ? "구간 전체" : [...input.auctionAttemptIds].sort().join(","));
+      return ROSTER.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId) && inWindow(row.openedAt, input)
+        && (input.auctionAttemptIds === undefined || input.auctionAttemptIds.includes(row.auctionAttemptId)));
+    },
   };
   const ledgerRows: MyAuctionLedgerReader = {
     findRosterFacts: async (_snapshot, input) => {
@@ -148,6 +153,7 @@ function harness() {
     labelReads,
     nameReads,
     replayReads,
+    factReads,
   };
 }
 
@@ -251,6 +257,13 @@ describe("결과 공고 목록(#1244)", () => {
     expect(record.days).toEqual([]);
     expect(record.nextCursor).toBeNull();
     expect(replayReads).toEqual(["8004"]);
+  });
+
+  test("다시 읽기는 결과 사실도 고른 공고만 묻고, 목록 첫 쪽은 구간 전체를 묻는다", async () => {
+    const { list, factReads } = harness();
+    await run(list, input({ ids: [8004n, 8009n] }));
+    await run(list, input());
+    expect(factReads).toEqual(["8004,8009", "구간 전체"]);
   });
 
   test("줄의 대표 내 값은 하한 위 값이고 방식 값은 사업장마다와 공고 대표가 함께 있다", async () => {

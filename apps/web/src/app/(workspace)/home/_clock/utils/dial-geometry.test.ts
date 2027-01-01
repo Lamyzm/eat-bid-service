@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   beadRadius,
+  beadSpace,
   dialAngle,
   dialArc,
   dialPlace,
@@ -50,15 +51,21 @@ describe('시계 다이얼의 자리', () => {
   });
 
   test('구슬은 건수가 늘면 커지고, 시각이 많아 촘촘하면 더 일찍 멈춘다', () => {
-    expect(beadRadius(1, day)).toBe('min(1rem, 12.3125%)');
-    expect(beadRadius(6, day)).toBe('min(1.625rem, 12.3125%)');
-    expect(beadRadius(400, day)).toBe('min(2.125rem, 12.3125%)');
-    expect(beadRadius(1, { from: 7, to: 19 })).toBe('min(1rem, 8.2699%)');
+    expect(beadRadius(1, day)).toBe('min(1rem, 12.3125cqw)');
+    expect(beadRadius(6, day)).toBe('min(1.625rem, 12.3125cqw)');
+    expect(beadRadius(400, day)).toBe('min(2.125rem, 12.3125cqw)');
+    expect(beadRadius(1, { from: 7, to: 19 })).toBe('min(1rem, 8.2699cqw)');
+  });
+
+  test('접힌 칸의 구슬은 고리의 폭을 따라 커지고, 누를 자리는 옆 구슬의 가운데에서 멈춘다', () => {
+    expect(beadRadius(4, day, 'face')).toBe('min(max(0.8125rem, 6.44cqw), 9.5cqw)');
+    expect(beadRadius(100, day, 'face')).toBe('min(max(0.8125rem, 15.4cqw), 9.5cqw)');
+    expect(beadSpace(day)).toBe(27.9829);
   });
 
   test('시각 글은 구슬 바깥에 서고 공고가 없으면 고리에 붙는다', () => {
     expect(labelPlace(0, 6, day).top).toBe(
-      'calc(50% - 1 * (50% + min(1.625rem, 12.3125%) + 0.8125rem))'
+      'calc(50% - 1 * (50% + min(1.625rem, 12.3125cqw) + 0.8125rem))'
     );
     expect(labelPlace(0, 0, day).top).toBe('calc(50% - 1 * (50% + 1.125rem))');
   });

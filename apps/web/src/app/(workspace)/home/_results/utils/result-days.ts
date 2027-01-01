@@ -28,17 +28,12 @@ export interface Landing {
 /**
  * 펼치면 처음 보일 달과 날이다. 새 결과가 있으면 그 가운데 가장 늦은 개찰 날이고, 그날이 지난달이면 지난달을 연다 — 보이지 않은 결과를 확인한 것으로 저장하지
  * 않는다. 새 결과가 없으면 오늘, 오늘 개찰이 없었으면 가장 늦은 낙찰 날이다.
- *
- * @param asked 막대에서 누른 날이다. 새 결과가 같은 달에 있으면 달력이 그 표지를 함께 보이므로 누른 날을 연다.
  */
 export function firstLanding(
   { thisMonth, today, month }: Pick<MyHomeV2Response, 'thisMonth' | 'today' | 'month'>,
-  fresh: NewResults | null,
-  asked: string | null
+  fresh: NewResults | null
 ): Landing {
   const news = [...(fresh?.days.keys() ?? [])].toSorted().at(-1);
-  if (asked !== null && (news === undefined || news.startsWith(month)))
-    return { month, day: asked };
   if (news !== undefined) return { month: news.slice(0, 7), day: news };
   if (thisMonth.kind !== 'rows') return { month, day: null };
   const openedToday = thisMonth.days.some(

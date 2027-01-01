@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import type { IntakeFeedInput, IntakeFeedNoticeRow, IntakeFeedResultRow } from '@/api/intake';
-import { buildAuctionRoute } from '@/routing/auction';
+import type { AuctionRoute } from '@/routing/auction';
 
 import { FirmName } from '@/app/(workspace)/home/_components/firm-name';
 import { noticeSubject } from '@/app/(workspace)/home/_utils/notice-subject';
@@ -21,24 +21,34 @@ import {
 
 export function NoticeRow({
   row,
+  href,
   asked,
   today
 }: {
   readonly row: IntakeFeedNoticeRow;
+  readonly href: AuctionRoute;
   readonly asked: IntakeFeedInput;
   readonly today: string;
 }) {
   return (
-    <FeedRow row={row} asked={asked} value={baseAmountText(row)} aside={closingText(row, today)} />
+    <FeedRow
+      row={row}
+      href={href}
+      asked={asked}
+      value={baseAmountText(row)}
+      aside={closingText(row, today)}
+    />
   );
 }
 
 export function ResultRow({
   row,
+  href,
   asked,
   listedDay
 }: {
   readonly row: IntakeFeedResultRow;
+  readonly href: AuctionRoute;
   readonly asked: IntakeFeedInput;
   /** 목록의 날이다. */
   readonly listedDay: string;
@@ -46,6 +56,7 @@ export function ResultRow({
   return (
     <FeedRow
       row={row}
+      href={href}
       asked={asked}
       value={<span className='text-caution'>{awardedText(row)}</span>}
       facts={[entrantsText(row), pastOpeningText(row, listedDay)]}
@@ -61,13 +72,16 @@ export function ResultRow({
 }
 
 function FeedRow({
-  row: { auctionAttemptId, organization, title, itemLabel, region },
+  row: { organization, title, itemLabel, region },
+  href,
   asked,
   value,
   facts = [],
   aside
 }: {
   readonly row: IntakeFeedNoticeRow | IntakeFeedResultRow;
+  /** 이 공고의 상세 주소다. */
+  readonly href: AuctionRoute;
   /** 이 목록에 걸린 조건이다. 이미 고른 지역은 줄마다 되풀이하지 않는다. */
   readonly asked: IntakeFeedInput;
   readonly value: ReactNode;
@@ -86,7 +100,7 @@ function FeedRow({
     <>
       <div className='flex items-baseline justify-between gap-3 text-subhead font-bold tracking-tight'>
         <Link
-          href={buildAuctionRoute({ auctionId: auctionAttemptId })}
+          href={href}
           className='line-clamp-2 min-w-0 rounded-focus break-keep after:absolute after:inset-0 after:rounded-nav focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand focus-visible:after:outline-solid'
         >
           {school ?? '기관 이름 모름'}

@@ -10,6 +10,7 @@
  */
 import type { Money, Temporal } from "@eatbid/domain";
 
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import type { KstDate } from "../domain/kst-day";
 import { kstMonthsBetween, kstMonth, type KstMonth } from "../domain/kst-month";
 import { sumKrw } from "../domain/krw-sum";
@@ -198,13 +199,8 @@ export class ResultTallies {
     this.#cells.set(row.month, byAuction);
   }
 
-  /** 고른 기간·사업장의 공고마다 그 사업장들의 줄이다. 사업장을 주지 않으면 칸에 있는 사업장 전부다. 오래된 달부터다. */
-  *#auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<readonly Entry[]> {
-    for (const auction of this.auctions(span, businessIds)) yield auction.entries;
-  }
-
   /**
-   * 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 칸을 다른 셈(eatbid 값 비교 `replay-comparison`, 덧붙이는 칸 `result-period-extras`)이
+   * 고른 기간·사업장의 공고와 그 줄이다(오래된 달부터). 사업장을 주지 않으면 칸에 있는 사업장 전부다. 칸을 다른 셈(eatbid 값 비교 `replay-comparison`, 덧붙이는 칸 `result-period-extras`)이
    * 읽는 길이다. 그 셈들이 이 모듈을 import하고 이 모듈은 그 셈을 import하지 않는다 — 한 방향이다.
    */
   *auctions(span: ResultSpan, businessIds?: readonly bigint[]): Generator<ResultTallyAuction> {
@@ -221,8 +217,8 @@ export class ResultTallies {
    * 고른 기간·사업장이 넣은 공고마다 낙찰 업체다(공고 단위, 오래된 달부터). 낙찰 업체 순위(`winner-ranking`)가 센다 — 같은 칸에서 세므로 같은
    * 구간이면 공고 수가 결과 기간 집계의 `entered`와 같다. 낙찰 업체를 읽지 않은 셈(`withWinner` 없이)이면 모두 null이다.
    */
-  auctionWinners(span: ResultSpan, businessIds?: readonly bigint[]): ResultAuctionWinner[] {
-    return [...this.auctions(span, businessIds)].map(({ month, auctionAttemptId, entries }) => ({
+  auctionWinners(work: LongComputation, span: ResultSpan): Promise<ResultAuctionWinner[]> {
+    return work.map(this.auctions(span), ({ month, auctionAttemptId, entries }) => ({
       month,
       auctionAttemptId,
       winnerPartyId: entries.find((entry) => entry.winnerPartyId !== null && entry.winnerPartyId !== undefined)?.winnerPartyId ?? null,
@@ -230,19 +226,22 @@ export class ResultTallies {
   }
 
   /** 고른 기간·사업장의 공고 단위 숫자다. 줄이 없는 기간은 0건이고 다시 계산한 값은 `none`이다. `withAmount`면 낙찰 금액 합을 더한다. */
-  figures(span: ResultSpan, businessIds?: readonly bigint[], withAmount = false): ResultFigures {
+  async figures(work: LongComputation, span: ResultSpan, businessIds?: readonly bigint[], withAmount = false): Promise<ResultFigures> {
     const tally = emptyTally(withAmount);
-    for (const entries of this.#auctions(span, businessIds)) addAuction(tally, entries);
+    for (const { entries } of this.auctions(span, businessIds)) {
+      if (work.due()) await work.turn();
+      addAuction(tally, entries);
+    }
     return figuresOf(tally);
   }
 
   /**
    * 고른 달의 날짜마다 공고 단위 숫자다. 넣은 공고가 있는 날만 오래된 날부터 싣는다 — 홈 `이번 달 낙찰` 칸의 날짜 머리와 같은 셈이라 지난달
-   * 날짜를 골라도 같은 숫자다. 한 공고의 줄은 모두 같은 개찰 시각이라 날짜 하나에만 든다.
+   * 날짜를 골라도 같은 숫자다. 한 공고의 줄은 모두 같은 개찰 시각이라 날짜 하나에만 든다. 한 달의 줄만 돌므로 나누지 않는다.
    */
   daysOf(month: KstMonth, businessIds?: readonly bigint[], withAmount = false): { readonly day: KstDate; readonly figures: ResultFigures }[] {
     const byDay = new Map<KstDate, Tally>();
-    for (const entries of this.#auctions({ fromMonth: month, throughMonth: month }, businessIds)) {
+    for (const { entries } of this.auctions({ fromMonth: month, throughMonth: month }, businessIds)) {
       const day = entries[0]?.day;
       if (day === undefined) continue;
       const tally = byDay.get(day) ?? emptyTally(withAmount);
@@ -275,11 +274,17 @@ export interface ResultPeriods {
 }
 
 /** 기록 구간의 달마다·해마다·전체 숫자다. 0건 달도 빠짐없이 싣는다 — 달 격자가 자료 없는 달을 막는 데 쓴다. */
-export function resultPeriodsOf(tallies: ResultTallies, span: ResultSpan, businessIds?: readonly bigint[], withAmount = false): ResultPeriods {
+export async function resultPeriodsOf(
+  work: LongComputation,
+  tallies: ResultTallies,
+  span: ResultSpan,
+  businessIds?: readonly bigint[],
+  withAmount = false,
+): Promise<ResultPeriods> {
+  const figuresIn = (period: ResultSpan) => tallies.figures(work, period, businessIds, withAmount);
   return {
-    months: kstMonthsBetween(span.fromMonth, span.throughMonth)
-      .map((month) => ({ month, figures: tallies.figures({ fromMonth: month, throughMonth: month }, businessIds, withAmount) })),
-    years: yearSpansOf(span).map((year) => ({ ...year, figures: tallies.figures(year, businessIds, withAmount) })),
-    total: { ...span, figures: tallies.figures(span, businessIds, withAmount) },
+    months: await work.map(kstMonthsBetween(span.fromMonth, span.throughMonth), async (month) => ({ month, figures: await figuresIn({ fromMonth: month, throughMonth: month }) })),
+    years: await work.map(yearSpansOf(span), async (year) => ({ ...year, figures: await figuresIn(year) })),
+    total: { ...span, figures: await figuresIn(span) },
   };
 }

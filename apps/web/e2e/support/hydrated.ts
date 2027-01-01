@@ -17,3 +17,16 @@ export async function hydrated(
     )
     .toBe(true);
 }
+
+/** 지금 문서에 있는 것 모두에 React가 붙을 때까지 기다린다. 하나도 없으면 바로 지나간다. */
+export async function allHydrated(targets: Locator): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        targets.evaluateAll((all) =>
+          all.every((node) => Object.keys(node).some((key) => key.startsWith('__reactProps')))
+        ),
+      { timeout: 30_000 }
+    )
+    .toBe(true);
+}
