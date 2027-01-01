@@ -8,6 +8,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 
 import type { OperatorSeatItem, OperatorSeatsRead, OperatorSeatsV1Response } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
+import { dropHeldEnter } from '@/shared/lib/use-click-guard';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
@@ -27,7 +28,6 @@ import {
   type SeatView
 } from '../_board/utils/present-seats';
 import { SeatDialog } from '../_seat/components/seat-dialog';
-import { dropHeldEnter } from '../_seat/hooks/use-click-guard';
 import { UnplacedBand } from '../_unplaced/components/unplaced-band';
 import { useCustomerMove } from '../_unplaced/hooks/use-customer-move';
 import { useUnplacedCustomers } from '../_unplaced/hooks/use-unplaced-customers';

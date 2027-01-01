@@ -1,7 +1,6 @@
 /** @module 책임: browser consumer가 쓰는 세션·등록 사업자 조회와 command, TanStack Query 공개 표면을 제공한다. */
 import type {
   MyBidObservationsV1Response,
-  MyBusinessRevocationV1Response,
   MyBusinessesV1Response,
   MyBusinessV1Response,
   MyFilterCombinationV1Response,
@@ -18,7 +17,6 @@ import {
   clearMyBusinessLocationWith,
   listMyBusinessesWith,
   registerMyBusinessWith,
-  revokeMyBusinessWith,
   setMyBusinessLocationWith
 } from './my-businesses';
 import {
@@ -153,13 +151,6 @@ export function clearMyBusinessLocation(input: {
   readonly signal?: AbortSignal;
 }): Promise<MyBusinessV1Response> {
   return clearMyBusinessLocationWith(browserRequest, input);
-}
-
-export function revokeMyBusiness(input: {
-  readonly businessId: string;
-  readonly signal?: AbortSignal;
-}): Promise<MyBusinessRevocationV1Response> {
-  return revokeMyBusinessWith(browserRequest, input);
 }
 
 /** null이면 저장된 번호를 지운다. 비워 둔 칸은 호출하지 않는 것으로 표현한다. */

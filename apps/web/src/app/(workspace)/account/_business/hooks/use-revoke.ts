@@ -1,65 +1,57 @@
-/** @module 책임: 사업장 빼기의 두 단계(누르기 → 한 번 더 누르기)와 명령을 가진다. 표 전체에서 한 줄만 확인을 기다린다. */
+/** @module 책임: 등록한 사업장 하나의 삭제 — 확인 창에 올린 사업장, 한 번만 나가는 명령, 끝난 뒤의 알림과 초점 — 을 가진다. */
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-import { revokeMyBusiness } from '@/api/account';
+import { accountQueries } from '@/api/account';
+import { useClickGuard } from '@/shared/lib/use-click-guard';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 import type { AnnounceChange } from '../utils/business-change';
+import type { BusinessRow } from '../utils/business-rows';
 import { useRefreshBusinesses } from './use-refresh-businesses';
 
-/** 더블클릭의 둘째 누름이 확인이나 다음 줄까지 누르지 않게, 확인을 물은 뒤와 줄이 빠진 뒤 이만큼(ms)은 누름을 받지 않는다. */
-const SETTLE = 500;
-
-interface RevokeTarget {
-  readonly businessId: string;
-  readonly businessNumber: string;
-}
+type RevokeTarget = Pick<BusinessRow, 'businessId' | 'businessNumber' | 'name' | 'number'>;
 
 export function useRevoke(announce: AnnounceChange) {
   const refresh = useRefreshBusinesses();
-  const [askingId, setAskingId] = useState<string | null>(null);
-  const askedAt = useRef(0);
-  // `isPending`은 다시 그린 뒤에야 바뀌어, 바로 이어진 누름이 명령을 한 번 더 보낸다.
-  const sending = useRef(false);
-  const settledAt = useRef(-SETTLE);
-  const revoke = useMutation({
-    mutationFn: ({ businessId }: RevokeTarget) => revokeMyBusiness({ businessId }),
-    onMutate: () => announce(null),
-    onSuccess: async (_data, { businessNumber }) => {
-      // 줄이 사라진 뒤에 알려야 사라진 초점을 알림이 받는다.
+  const guard = useClickGuard();
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  // 창이 닫히는 동안에도 사업장 이름이 남아 있어야 해서 열림을 따로 든다.
+  const [target, setTarget] = useState<RevokeTarget | null>(null);
+  const [isAsking, setAsking] = useState(false);
+  const revoke = useSingleMutation({
+    ...accountQueries.revokeBusiness(),
+    onSuccess: async (_data, { businessNumber }: RevokeTarget) => {
       await refresh();
-      announce({ kind: 'removed', businessNumber });
-    },
-    onError: () => announce({ kind: 'remove-failed' }),
-    onSettled: () => {
-      sending.current = false;
-      settledAt.current = performance.now();
-      setAskingId(null);
+      // 삭제한 줄과 함께 누른 단추도 사라져 창이 초점을 돌려줄 곳이 없다. 결과 글이 그려져야 그 글로 옮길 수 있다.
+      flushSync(() => {
+        setAsking(false);
+        announce({ kind: 'removed', businessNumber });
+      });
+      doneRef.current?.focus({ preventScroll: true });
+      // 두 번 누르기의 둘째 누름이 올라온 다음 줄의 `삭제`를 누르지 않게 한다.
+      guard.start();
     }
   });
   return {
-    /** 한 번 더 누르기를 기다리는 사업장이다. */
-    askingId,
-    pendingId: revoke.isPending ? revoke.variables.businessId : null,
-    /** `at`은 누른 때(`event.timeStamp`)다. */
-    press: (target: RevokeTarget, at: number) => {
-      // 빼는 중에 다른 줄을 물으면 앞 요청의 진행이 화면에서 사라진다.
-      if (sending.current || at - settledAt.current < SETTLE) return;
-      if (askingId === target.businessId) {
-        if (at - askedAt.current < SETTLE) return;
-        sending.current = true;
-        revoke.mutate(target);
-        return;
-      }
-      announce(null);
-      askedAt.current = at;
-      setAskingId(target.businessId);
+    target,
+    isAsking,
+    isPending: revoke.isPending,
+    isFailed: revoke.isError,
+    /** 삭제했다는 글이 받을 ref다. */
+    doneRef,
+    ask: (next: RevokeTarget, event: Pick<Event, 'timeStamp'>) => {
+      if (guard.covers(event)) return;
+      // 닫을 때 지우면 창이 사라지는 동안 실패 글이 먼저 없어진다.
+      revoke.reset();
+      setTarget(next);
+      setAsking(true);
     },
-    /** 단추를 떠나면 확인을 거둔다. 빼는 중에는 그대로 둔다. */
-    cancel: () => {
-      if (!sending.current) setAskingId(null);
-    }
+    confirm: () => {
+      if (target !== null) revoke.mutate(target);
+    },
+    cancel: () => setAsking(false)
   };
 }

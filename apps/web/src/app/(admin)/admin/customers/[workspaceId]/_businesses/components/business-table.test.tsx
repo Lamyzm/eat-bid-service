@@ -1,15 +1,28 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
+import { doubleClickMs } from '@/shared/lib/use-click-guard';
 
 /** 지역과 함께 넣은 고객은 읽지 않은 채로 둔다. 어느 줄이 펼쳐지고 접히는지만 본다. */
 const navigation = await import('next/navigation');
 mock.module('next/navigation', () => ({
   ...navigation,
   useRouter: () => ({ refresh: () => undefined })
+}));
+const api = await import('@/api/operator');
+const { revokeCustomerBusiness } = api.operatorQueries;
+mock.module('@/api/operator', () => ({
+  ...api,
+  operatorQueries: {
+    ...api.operatorQueries,
+    revokeCustomerBusiness: (...target: [workspaceId: string, businessId: string]) => ({
+      ...revokeCustomerBusiness(...target),
+      mutationFn: async () => undefined
+    })
+  }
 }));
 
 const { BusinessTable } = await import('./business-table');
@@ -58,6 +71,21 @@ describe('새 고객의 사업장 표', () => {
     for (const row of screen.getAllByRole('button', { name: /^해들푸드/u })) {
       expect(row.classList.contains('pressable')).toBe(false);
     }
+  });
+
+  test('사업장을 삭제하면 표 위에서 알려, 다음 사업장이 펼쳐져도 알림이 밀려나지 않는다', async () => {
+    const user = userEvent.setup();
+    const screen = renderTable(2);
+    await user.click(screen.getByRole('button', { name: '사업장 삭제, 해들푸드 1' }));
+    await Bun.sleep(doubleClickMs);
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    const notice = screen.getByText('900-00-00000 사업장을 삭제했어요');
+    expect(document.activeElement).toBe(notice);
+    expect(
+      notice.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   test('등록한 사업장이 없으면 표 대신 없다고 말한다', () => {

@@ -13,6 +13,7 @@ import type { OperatorCustomerName, OperatorSeatAccount, OperatorSeatItem } from
 import { seatCustomerNoun } from '@/app/(admin)/admin/_utils/seat-names';
 import type { PickedCustomer } from '@/app/(admin)/admin/seats/_utils/picked-customer';
 import { cn } from '@/shared/lib/cn';
+import { useClickGuard, type ClickGuard } from '@/shared/lib/use-click-guard';
 import {
   AppDialog,
   AppDialogBody,
@@ -24,7 +25,6 @@ import {
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { useClickGuard, type ClickGuard } from '../hooks/use-click-guard';
 import { useSeatCommands, type SeatCommands } from '../hooks/use-seat-commands';
 import { CustomerFinder } from './customer-finder';
 import { RemoveConfirm } from './remove-confirm';
