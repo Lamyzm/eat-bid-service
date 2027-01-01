@@ -289,6 +289,8 @@ function problemResponse(status: 404 | 503): Response {
 Bun.serve({
   hostname: HOSTNAME,
   port: PORT,
+  // 기본값 10초로 쉬는 연결을 먼저 닫으면, 그 연결을 다시 쓰는 Next proxy가 ECONNRESET을 500으로 바꿔 답한다. 0은 닫지 않는다.
+  idleTimeout: 0,
   async fetch(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/health') return new Response('ok');
