@@ -185,5 +185,5 @@ export function recountNews(auctions: readonly SourceAuction[], seenThrough: str
   return days;
 }
 
-/** 값의 화면 표기다: 만분의 일 % 정수를 소수 셋으로 반올림한다. */
-export const percent = (rate: number) => `${(Math.round(rate / 10) / 1_000).toFixed(3)}%`;
+/** 값의 화면 표기다: 만분의 일 % 정수를 소수 셋에서 버린다. */
+export const percent = (rate: number) => `${(Math.floor(rate / 10) / 1_000).toFixed(3)}%`;

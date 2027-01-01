@@ -20,11 +20,7 @@ const shown = (outcome: Parameters<typeof ownMarkOf>[0]) => {
 };
 
 describe('지역 분포에 얹는 내 값', () => {
-  test('명단이 나온 공고의 넣은 값은 결과 칸과 같은 끝자리로 적는다', () => {
-    expect(shown(opened('89.0047'))).toEqual(['넣은 값', '89.005']);
-  });
-
-  test('명단이 나오기 전과 유찰된 공고의 넣은 값은 위 칸처럼 셋째 자리에서 버린다', () => {
+  test('넣은 값은 개찰 전이든 낙찰이든 유찰이든 셋째 자리에서 버린다', () => {
     const before = {
       state: 'not-opened',
       beforeOpening: {
@@ -32,6 +28,7 @@ describe('지역 분포에 얹는 내 값', () => {
       }
     } as unknown as Parameters<typeof ownMarkOf>[0];
     expect(shown(before)).toEqual(['넣은 값', '89.004']);
+    expect(shown(opened('89.0047'))).toEqual(['넣은 값', '89.004']);
     expect(shown(opened('89.0047', 'failed'))).toEqual(['넣은 값', '89.004']);
   });
 

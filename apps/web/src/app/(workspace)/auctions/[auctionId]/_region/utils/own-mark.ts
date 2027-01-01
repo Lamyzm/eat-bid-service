@@ -7,8 +7,7 @@ import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name
 
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { ownValuesIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
-import { rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
+import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 export interface OwnMark {
   readonly kind: 'mine' | 'eatbid';
@@ -26,11 +25,7 @@ export function ownMarkOf(
   const own = ownValuesIn(outcome, businesses).find(({ businessId }) => businessId === standingId);
   if (own === undefined) return null;
   const { bid, eatbid, name: business } = own;
-  if (bid !== null) {
-    // 명단이 나온 공고의 넣은 값은 결과 칸과 명단이 반올림해 적는다. 여기서만 버리면 같은 값의 끝자리가 칸마다 다르다.
-    const rate = stageOf(outcome) === 'opened' ? rateOf(bid.rate.text) : bid.rate;
-    return { kind: 'mine', business, name: '넣은 값', rate };
-  }
+  if (bid !== null) return { kind: 'mine', business, name: '넣은 값', rate: bid.rate };
   return eatbid.kind === 'value'
     ? { kind: 'eatbid', business, name: RECOMMENDED_NAME, rate: eatbid.value.rate }
     : null;

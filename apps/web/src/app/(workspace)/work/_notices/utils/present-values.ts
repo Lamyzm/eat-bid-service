@@ -5,7 +5,7 @@
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
 import { compareDecimals } from '@/shared/lib/decimal-sum';
-import { formatBidValuePercent, formatWon } from '@/shared/lib/number-format';
+import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 type Cell = NoticeValueRowWire['businesses'][number]['cell'];
 type Position = Extract<Cell, { state: 'value' }>['position'];
@@ -71,7 +71,7 @@ function valueOf(businessId: string | null, position: Position, national: boolea
   return {
     businessId,
     rate,
-    percent: formatBidValuePercent(rate),
+    percent: formatValuePercent(rate),
     amount: wholeWon(position.amount.amount),
     national
   };

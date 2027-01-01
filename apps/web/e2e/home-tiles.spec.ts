@@ -599,7 +599,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     for (const { rate, values } of notice.bids)
       await expect(
         line.getByRole('row', {
-          name: new RegExp(`${percent(rate)} ${percent(values.k2!).slice(0, -2)}\\d%$`)
+          name: new RegExp(`${percent(rate)} ${percent(values.k2!)}$`)
         })
       ).toHaveCount(1);
     await expect(line.getByRole('link', { name: `${notice.school} 공고 보기` })).toHaveAttribute(
@@ -625,7 +625,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await line.evaluate((node) => node.scrollIntoView({ block: 'end' }));
     await line.getByRole('button').click();
     await expect(line).toContainText(
-      new RegExp(`eatbid 값 ${percent(notice.bids[0]!.values.k2!).slice(0, -2)}\\d%`)
+      new RegExp(`eatbid 값 ${percent(notice.bids[0]!.values.k2!)}`)
     );
     await expect(line.getByRole('table')).toHaveCount(0);
     // 소수점 자리에서 멈추면 아래 선이 1px 안쪽으로 가려진다.

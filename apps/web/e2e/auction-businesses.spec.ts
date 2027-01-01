@@ -151,7 +151,7 @@ test('결과가 나온 공고에서는 펼친 명단의 내 사업장 줄을 누
   await line.click();
   await expect(line).toHaveAttribute('aria-pressed', 'true');
   await expect(line).toBeFocused();
-  await expect(lens).toHaveAttribute('aria-valuetext', '89.013%');
+  await expect(lens).toHaveAttribute('aria-valuetext', '89.012%');
   await expect(page).toHaveURL(/biz=302/);
   // 남의 업체를 누르면 돋보기만 간다.
   await tile(page, 'roster').getByRole('table').getByRole('button', { name: '한들식품' }).click();

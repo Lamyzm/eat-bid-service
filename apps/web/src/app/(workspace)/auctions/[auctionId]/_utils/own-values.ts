@@ -5,7 +5,7 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { hasOwnValue } from './eatbid-value';
 import type { OwnBusiness } from './names';
-import { cutRateOf, gapOf, ratePercent, type Rate } from './rate';
+import { gapOf, rateOf, ratePercent, type Rate } from './rate';
 import { wonDigits } from './won';
 
 export interface MoneyRate {
@@ -43,7 +43,7 @@ function beforeCell(cell: BeforeCell): EatbidCell {
       return {
         kind: 'value',
         value: {
-          rate: cutRateOf(cell.position.baseRelativeRate.value),
+          rate: rateOf(cell.position.baseRelativeRate.value),
           amount: cell.position.amount.amount
         }
       };
@@ -64,7 +64,7 @@ interface LedgerValue {
 }
 
 function moneyRate(value: LedgerValue | null): MoneyRate | null {
-  return value === null ? null : { rate: cutRateOf(value.rate.value), amount: value.amount.amount };
+  return value === null ? null : { rate: rateOf(value.rate.value), amount: value.amount.amount };
 }
 
 function named(
@@ -102,7 +102,7 @@ function shownCell(shown: ShownValue, offered: boolean): EatbidCell {
   if (shown.state === 'value')
     return {
       kind: 'value',
-      value: { rate: cutRateOf(shown.value.rate.value), amount: shown.value.amount.amount }
+      value: { rate: rateOf(shown.value.rate.value), amount: shown.value.amount.amount }
     };
   if (!offered) return { kind: 'none', byFloorRate: false };
   return { kind: shown.reason === 'outside-pass' ? 'locked' : 'not-computed' };

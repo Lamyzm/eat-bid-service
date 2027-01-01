@@ -7,7 +7,7 @@ import type {
   MyAuctionOutcomeV1Response
 } from '@eatbid/contracts/api/v1/me';
 
-import { cutRateOf, type Rate } from './rate';
+import { rateOf, type Rate } from './rate';
 
 const NATIONAL_MODEL = 'national';
 export const NATIONAL_NAME = '전국 값';
@@ -51,13 +51,13 @@ export function presentEatbidValues(
           picked:
             row.replay.state === 'value'
               ? {
-                  rate: cutRateOf(row.replay.value.rate.value),
+                  rate: rateOf(row.replay.value.rate.value),
                   won: row.replay.won,
                   amount: row.replay.value.amount.amount
                 }
               : null,
           received: null,
-          national: national?.state === 'value' ? cutRateOf(national.rate.value) : null
+          national: national?.state === 'value' ? rateOf(national.rate.value) : null
         }
       ];
     })
@@ -80,7 +80,7 @@ export function receivedOf(outcome: Opened, businessId: string | null): OfferedV
   const row = outcome.rows.find((entry) => entry.businessId === businessId);
   if (row?.result !== 'not-bid' || row.shownValue.state !== 'value') return null;
   const { rate, amount } = row.shownValue.value;
-  return { rate: cutRateOf(rate.value), amount: amount.amount };
+  return { rate: rateOf(rate.value), amount: amount.amount };
 }
 
 /** 이 공고에서 보일 값이 있는 사업장이다. 넣었거나, 넣지 않았어도 마감 전에 추천을 받았다. */

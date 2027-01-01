@@ -6,7 +6,7 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
-import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import {
   valuesAfter,
@@ -20,7 +20,12 @@ import {
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import {
+  gapOf,
+  gapSigned,
+  rateOf,
+  ratePercent
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { rankedPlace, resultTextOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/standing';
@@ -102,11 +107,12 @@ function placeRows(
     offeredIn({ ...valuesOf(businessId), received: receivedOf(outcome, businessId) });
   const showOffer = outcome.rows.some(({ businessId }) => offeredTo(businessId) !== null);
   const names = new Map(businesses.map(({ businessId, name }) => [businessId, name]));
+  const winning = outcome.outcome.state === 'awarded' ? outcome.outcome.winning : null;
   return {
     heads: ['등수', '넣은 값', '금액', '낙찰과의 차이', ...(showOffer ? [RECOMMENDED_NAME] : [])],
     rows: outcome.rows
       .toSorted((left, right) => orderOf(left, roster) - orderOf(right, roster))
-      .flatMap(({ businessId, bid, gapPp }) => {
+      .flatMap(({ businessId, bid }) => {
         const name = names.get(businessId);
         if (name === undefined) return [];
         const offer = offeredTo(businessId);
@@ -118,7 +124,9 @@ function placeRows(
               resultTextOf(outcome, businessId, roster)?.text ?? EMPTY,
               bid === null ? EMPTY : formatValuePercent(bid.rate.value),
               bid === null ? EMPTY : wonText(bid.amount.amount),
-              gapPp === null ? EMPTY : formatPercentPointDelta(gapPp.value),
+              bid === null || winning === null
+                ? EMPTY
+                : gapSigned(gapOf(rateOf(bid.rate.value), rateOf(winning.rate.value))),
               ...(showOffer ? [offer === null ? EMPTY : ratePercent(offer.rate)] : [])
             ]
           }

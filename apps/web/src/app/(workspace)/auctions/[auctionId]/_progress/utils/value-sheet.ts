@@ -3,14 +3,14 @@
  * 없는 공고에서는 금액과 차이의 열을 두지 않는다.
  */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
-import { formatPercentPointDelta } from '@/shared/lib/number-format';
+import { formatWon } from '@/shared/lib/number-format';
 
 import {
-  isSameValue,
   type EatbidCell,
   type OwnValue
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
-import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
+import { gapSigned, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 import type { PlaceMark } from './place-plot';
 
@@ -58,9 +58,13 @@ function offerCell(cell: EatbidCell, biddable: boolean): OfferCell {
   }
 }
 
+/** 추천대로 넣어도 %의 끝자리는 다를 수 있어 금액이 같으면 `같은 값`이다. 적힌 %만 같고 금액이 다르면 확장의 `value-gap.ts`처럼 금액의 차이를 적는다. */
 function gapText({ bid, eatbid, gap }: OwnValue): string | null {
   if (bid === null || eatbid.kind !== 'value' || gap === null) return null;
-  return isSameValue(bid, eatbid.value) ? '같은 값' : formatPercentPointDelta(gap.text);
+  const won = toUnits(wonDigits(bid.amount), 0) - toUnits(wonDigits(eatbid.value.amount), 0);
+  if (won === BigInt(0)) return '같은 값';
+  if (ratePercent(bid.rate) !== ratePercent(eatbid.value.rate)) return gapSigned(gap);
+  return won < BigInt(0) ? `−${formatWon(-won)}` : `+${formatWon(won)}`;
 }
 
 export function valueSheet(values: readonly OwnValue[], biddable: boolean): ValueSheet {

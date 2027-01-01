@@ -139,7 +139,7 @@ function detailItems(state: PreviewState, long: boolean): readonly StatItem[] {
       value: detailValue(state, {
         kind: 'number',
         value: '88.641',
-        format: { kind: 'bid-value-percent' }
+        format: { kind: 'value-percent' }
       }),
       sub: '명단 기준 2등 자리',
       figure: 'sparkles',
