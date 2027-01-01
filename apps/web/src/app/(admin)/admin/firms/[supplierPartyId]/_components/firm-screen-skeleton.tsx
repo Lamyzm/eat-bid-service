@@ -8,7 +8,7 @@ const TITLE_ID = 'firm-title-loading';
 
 export function FirmScreenSkeleton() {
   return (
-    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
+    <PageFrame width='panels' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
       <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
         <h1 id={TITLE_ID} className='sr-only'>
           업체
@@ -29,9 +29,10 @@ export function FirmScreenSkeleton() {
         }
         operations={
           <div className='@container/ops'>
-            <div className='grid items-start gap-3 @xl/ops:grid-cols-2'>
+            <div className='grid items-start gap-3 @xl/ops:grid-cols-2 @6xl/ops:grid-cols-3'>
               <Skeleton className='h-48 rounded-panel' />
               <Skeleton className='h-96 rounded-panel' />
+              <Skeleton className='hidden h-24 rounded-panel @6xl/ops:block' />
             </div>
           </div>
         }

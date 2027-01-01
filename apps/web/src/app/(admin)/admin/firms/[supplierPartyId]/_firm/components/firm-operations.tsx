@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 한 곳 화면에서 연락에 쓰는 판들(전화번호, 연락 기록, 전화하지 않을 업체, 우리 고객과 같은 공고에 넣은 고객)을 두 열로 놓는다(admin-ia spec §1.4,
+ * @module 책임: 업체 한 곳 화면에서 연락에 쓰는 판들(전화번호, 연락 기록, 전화하지 않을 업체, 우리 고객과 같은 공고에 넣은 고객)을 폭에 따라 한 열에서 세 열까지 놓는다(admin-ia spec §1.4,
  * #712, #1689). 전화하지 않을 업체로 표시하면 연락 기록 판의 날 칸이 닫히므로 두 판이 같은 운영 판 캐시를 읽는다.
  */
 'use client';
@@ -33,22 +33,24 @@ export function FirmOperations({ initialFirm, initialSheet }: FirmOperationsProp
 
   return (
     <div className='@container/ops'>
-      {/* 연락 기록이 길어져도 왼쪽 판들이 벌어지지 않게 둘째 행만 늘어난다. */}
-      <div className='grid gap-3 @xl/ops:grid-cols-2 @xl/ops:grid-rows-[auto_1fr]'>
+      {/* 연락 기록이 길어져도 옆 판들이 벌어지지 않게 마지막 행만 늘어난다. */}
+      <div className='grid gap-3 @xl/ops:grid-cols-2 @xl/ops:grid-rows-[auto_auto_1fr] @6xl/ops:grid-cols-3 @6xl/ops:grid-rows-[auto_1fr]'>
         <PhonePanel
           supplierPartyId={supplierPartyId}
           phone={sheet.firm.phone}
           mapHref={mapSearchHref(supplierLabel, firm.region)}
         />
-        <div className='min-w-0 @xl/ops:row-span-2'>
+        <div className='min-w-0 @xl/ops:col-start-2 @xl/ops:row-span-3 @xl/ops:row-start-1 @6xl/ops:row-span-2 @6xl/ops:row-start-1'>
           <NoteBoard target={{ kind: 'firm', supplierPartyId }} followUpClosed={declined} />
         </div>
-        <div className='grid min-w-0 content-start gap-3 @xl/ops:col-start-1 @xl/ops:row-start-2'>
+        <div className='min-w-0 @xl/ops:col-start-1 @xl/ops:row-start-2'>
           <DeclinePanel
             supplierPartyId={supplierPartyId}
             changes={firm.decline.changes}
             today={today}
           />
+        </div>
+        <div className='grid min-w-0 content-start gap-3 @xl/ops:col-start-1 @xl/ops:row-start-3 @6xl/ops:col-start-3 @6xl/ops:row-span-2 @6xl/ops:row-start-1'>
           <OurCustomersPanel customers={firm.ourCustomers} count={firm.ourCustomerCount} />
           <FirmSharedPanel
             supplierPartyId={supplierPartyId}

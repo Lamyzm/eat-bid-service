@@ -34,7 +34,7 @@ export function FirmScreen({ firm, sheet, ledger, tools }: FirmScreenProps) {
     listed: sheet.firm.listed
   };
   return (
-    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
+    <PageFrame width='panels' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
       <FirmHead titleId={TITLE_ID} initialFirm={firm} initialSheet={sheet} />
       <FirmColumns
         tiles={
