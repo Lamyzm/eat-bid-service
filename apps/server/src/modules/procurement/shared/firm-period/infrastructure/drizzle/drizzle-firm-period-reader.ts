@@ -1,7 +1,7 @@
 /** @module 책임: 업체 12달 합계 port를 활성 `firm_round_entry` build의 `mart.firm_period_summary` 줄로 구현한다(ADR 0157). */
 import { auctionItemAtomSchema, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { canonicalDecimal, krw } from "@eatbid/domain";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { joinedBigints } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
@@ -69,33 +69,36 @@ function totalsOf(row: FirmRow): FirmPeriodTotals {
   };
 }
 
+/** build 하나의 업체 전부를 투찰이 많은 순으로 읽는다. 읽기 계획 검사가 활성 build 없이도 이 문장을 보낸다. */
+export const firmPeriodQuery = (buildId: bigint): SQL => sql`
+    with item as (
+      select value.code_value_id, value.code::text as code
+        from core.code_value value
+        join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
+       where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
+    )
+    select firm.supplier_party_id::text, nullif(firm.supplier_label, '') as supplier_label,
+           firm.period_from_kst::text, firm.period_through_kst::text,
+           firm.bid_count, firm.awarded_count, firm.average_award_count::text, firm.next_rank_count, firm.below_floor_count,
+           firm.awarded_amount::text, (firm.last_opened_at at time zone 'Asia/Seoul')::date::text as last_opened_on,
+           firm.high_bid_floor_multiplier::text, firm.high_bid_count, firm.high_bid_awarded_count, firm.high_bid_average_award_count::text,
+           array_to_string(firm.seat_area_code_value_ids, ',') as seat_area_code_value_ids,
+           firm.main_area_code_value_id::text, firm.main_area_bid_count,
+           firm.single_item_bid_count, firm.several_item_bid_count,
+           first_item.code as first_item, firm.first_item_bid_count, second_item.code as second_item, firm.second_item_bid_count
+      from mart.firm_period_summary firm
+      left join item first_item on first_item.code_value_id = firm.first_item_code_value_id
+      left join item second_item on second_item.code_value_id = firm.second_item_code_value_id
+     where firm.build_id = ${buildId}::bigint
+     order by firm.bid_count desc, firm.supplier_party_id
+  `;
+
 export class DrizzleFirmPeriodReader implements FirmPeriodReader {
   async readBuild(transaction: TransactionHandle): Promise<FirmPeriodBuildRecord | null> {
     const database = transactionDatabase(transaction) as AuctionReadDatabase;
     const lineage = await readActiveMartBuildLineage(database, FIRM_ROUND_MART);
     if (lineage === null) return null;
-    const result = await database.execute(sql`
-      with item as (
-        select value.code_value_id, value.code::text as code
-          from core.code_value value
-          join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
-         where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}
-      )
-      select firm.supplier_party_id::text, nullif(firm.supplier_label, '') as supplier_label,
-             firm.period_from_kst::text, firm.period_through_kst::text,
-             firm.bid_count, firm.awarded_count, firm.average_award_count::text, firm.next_rank_count, firm.below_floor_count,
-             firm.awarded_amount::text, (firm.last_opened_at at time zone 'Asia/Seoul')::date::text as last_opened_on,
-             firm.high_bid_floor_multiplier::text, firm.high_bid_count, firm.high_bid_awarded_count, firm.high_bid_average_award_count::text,
-             array_to_string(firm.seat_area_code_value_ids, ',') as seat_area_code_value_ids,
-             firm.main_area_code_value_id::text, firm.main_area_bid_count,
-             firm.single_item_bid_count, firm.several_item_bid_count,
-             first_item.code as first_item, firm.first_item_bid_count, second_item.code as second_item, firm.second_item_bid_count
-        from mart.firm_period_summary firm
-        left join item first_item on first_item.code_value_id = firm.first_item_code_value_id
-        left join item second_item on second_item.code_value_id = firm.second_item_code_value_id
-       where firm.build_id = ${lineage.buildId}::bigint
-       order by firm.bid_count desc, firm.supplier_party_id
-    `);
+    const result = await database.execute(firmPeriodQuery(lineage.buildId));
     const found = Array.isArray(result) ? result as ReadonlyArray<FirmRow> : [];
     const [first] = found;
     if (first === undefined) return null;

@@ -61,8 +61,9 @@ describe("업체 목록의 묶음", () => {
 
   test("기간 끝날에서 기준 날수보다 오래 넣지 않은 업체는 두 묶음에 들지 않고 목록에서 뺀다", () => {
     expect(place({ lastOpenedOn: kstDate("2026-12-01") })).toMatchObject({ standing: { bidsMany: true, awardedFew: true }, setAside: [] });
+    // 묶음에서는 빠져도 평균과 견준 퍼센트는 그대로다. 이름으로 찾은 업체의 막대가 성적이 나쁠 때만 사라지지 않는다.
     expect(place({ lastOpenedOn: kstDate("2026-11-30") })).toMatchObject({
-      standing: { bidsMany: false, awardedFew: false },
+      standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 25 },
       setAside: ["inactive"],
     });
   });
@@ -96,6 +97,9 @@ describe("처음에 목록에서 빼 두는 업체", () => {
     expect(place({ topItems: [{ item: "육류", bidCount: 30 }, { item: "가금류", bidCount: 20 }] }, occupied).setAside).toEqual([]);
     expect(place({ singleItemBidCount: 19, topItems: [{ item: "육류", bidCount: 19 }] }, occupied).setAside).toEqual([]);
     expect(place({ mainArea: null, seatAreaCodeValueIds: [] }, occupied).setAside).toEqual([]);
+    // 여러 품목을 함께 사는 공고도 분모다. 그래서 그런 공고에 주로 넣는 업체는 한 품목 공고가 모두 같은 품목이어도 매인 업체가 아니다.
+    expect(place({ singleItemBidCount: 30, severalItemBidCount: 900, topItems: [{ item: "육류", bidCount: 30 }] }, occupied).setAside).toEqual([]);
+    expect(place({ severalItemBidCount: 11 }, occupied).setAside).toEqual([]);
   });
 
   test("기준을 적지 않았으면 묶음을 나누지 않고 우리 고객과 전화하지 않을 업체만 가른다", () => {

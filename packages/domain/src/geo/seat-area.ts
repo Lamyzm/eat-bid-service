@@ -34,7 +34,7 @@ const SIDOS_COVERED_BY_WHOLE: ReadonlyMap<string, readonly string[]> = new Map([
 const sidoCodeOf = (areaCode: string): string => `${areaCode.slice(0, 2)}000`;
 
 /**
- * 참가제한지역 코드가 드는 자리 지역의 코드다. 코드가 자기 자신으로 돌아오면 그 코드가 곧 자리로 고를 수 있는 지역이다.
+ * 참가제한지역 코드가 드는 자리 지역의 코드다. 코드가 자기 자신으로 돌아오면 그 코드가 곧 자리로 고를 수 있는 지역이다(`isSeatArea`).
  * 시군구로 나누는 도의 `전체`는 자리 하나가 아니라 그 도의 모든 자리라서 null이다.
  */
 export function seatAreaCodeOf(areaCode: string): string | null {
@@ -44,6 +44,9 @@ export function seatAreaCodeOf(areaCode: string): string | null {
   if (SINGLE_SEAT_SIDOS.has(sido)) return sido;
   return areaCode === sido ? null : areaCode;
 }
+
+/** 계정을 넣거나 업체 목록에서 뺄 수 있는 지역이다. 도 `전체`와 다른 자리에 드는 구와 군은 아니다. */
+export const isSeatArea = (areaCode: string): boolean => seatAreaCodeOf(areaCode) === areaCode;
 
 /** `unknown`은 공고에 참가제한지역 코드가 하나도 없다는 뜻이다. 제한이 없다는 뜻이 아니므로 빈 목록과 섞지 않는다(AGENTS 3). */
 export type NoticeSeatAreas =

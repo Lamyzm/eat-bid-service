@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { opensInSeatAreas, seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
+import { isSeatArea, opensInSeatAreas, seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
 import cases from "./seat-area-cases.json";
 
 const GWANGJU_DISTRICTS = ["18060", "18061", "18062", "18063", "18064"];
@@ -28,6 +28,8 @@ describe("참가제한지역 코드가 드는 자리 지역", () => {
   test("나머지 도의 시군구는 저마다 자리이고, 도 전체는 자리 하나가 아니다", () => {
     expect(["08706", "15653"].map(seatAreaCodeOf)).toEqual(["08706", "15653"]);
     expect(["08000", "12000", "13000", "15000", "18000"].map(seatAreaCodeOf)).toEqual([null, null, null, null, null]);
+    // 자리로 고를 수 있는 것은 시군과 시도 하나가 자리 하나인 곳의 `전체`뿐이다.
+    expect(["08706", "01000", "15000", "18060"].map(isSeatArea)).toEqual([true, true, false, false]);
   });
 
   test("다른 시도로 옮긴 옛 코드는 지금 시도의 자리에 든다", () => {

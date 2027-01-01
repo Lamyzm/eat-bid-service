@@ -1,5 +1,5 @@
 /** @module 책임: 운영자가 적은 업체 목록 기준을 확인하고 이력에 한 줄 더하는 use case를 소유한다(ADR 0157 결정 4). */
-import { seatAreaCodeOf, type Clock } from "@eatbid/domain";
+import { isSeatArea, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
@@ -35,7 +35,7 @@ export class SetFirmListRule {
     const { groups } = await this.areas.listAreas();
     const seats = new Set(groups
       .flatMap((group) => [group.all, ...group.parts])
-      .filter((area) => seatAreaCodeOf(area.code) === area.code)
+      .filter((area) => isSeatArea(area.code))
       .map((area) => area.codeValueId));
     return codeValueIds.every((id) => seats.has(id));
   }
