@@ -43,7 +43,7 @@ describe("하한에 딱 붙은 투찰의 하한미달", () => {
       readRounds: async () => ({ rounds: [{ fact, items: [], bids }], sampleCount: 1, itemCounts: new Map(), itemUnobserved: 0, lineage: null, basis: null }),
     }, clock);
     const record = await Effect.runPromise(rounds.execute({
-      organizationId: 41n, months: 24, itemFilter: { kind: "all" }, floorRate: null, before: null, pointsLimit: 1,
+      organizationId: 41n, months: 24, itemFilter: { kind: "all" }, floorRate: null, before: null, around: null, pointsLimit: 1,
     }));
     expect(record.rounds[0]?.points?.map((point) => [String(point.rate), point.belowFloor])).toEqual([["89.7777", true], ["89.7777", false]]);
   });
