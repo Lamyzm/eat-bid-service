@@ -17,7 +17,7 @@ import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { LongComputation } from "../../../../platform/event-loop/long-computation";
-import { lowestBidAmount, sharesWithAwardedBid, shareTurn } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
+import { lowestBidAmount, sharesWithRoundFacts, shareTurn } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import {
   awardDecisionOf,
   latestSoloBidLateral,
@@ -56,13 +56,10 @@ type ResultFactRow = Readonly<{
   winner_party_id: string | bigint | null;
 }>;
 
-/** 낙찰 결정이 판정에 쓰일 만큼 관측됐는가다. 행 매핑(`awardDecisionOf`)이 결정으로 읽는 조건과 같아야 한다 — 업체와 낙찰률이 둘 다 있어야 한다. */
-const decided = (award: SQL) => sql`(${award}.supplier_party_id is not null and ${award}.awarded_rate is not null)`;
-
 /**
  * 낙찰 업체 후보다 — 장부의 `winnerLateral`과 같은 규칙이다: 관측된 결정의 업체가 먼저이고, 없으면 하한 위 최저를 낸 업체가 하나일 때만이다.
- * 결정 업체가 있는 회차는 lateral 조건이 바깥 줄만 보고 거짓이 되어 명단을 다시 찾지 않는다. 하한 위 최저(`roster.lowest_valid_rate`)는
- * 결정이 판정에 쓰일 만큼 관측되지 않은 회차에서만 셌으므로(위 `roster`) 결정 업체가 없는 회차에는 늘 있다.
+ * 결정 업체가 있는 회차는 lateral 조건이 바깥 줄만 보고 거짓이 되어 명단을 다시 찾지 않는다. 하한 위 최저(`own.round_lowest_rate`)는
+ * 결정이 판정에 쓰일 만큼 관측되지 않은 회차에서만 셌으므로(`sharesWithRoundFacts`) 결정 업체가 없는 회차에는 늘 있다.
  */
 function winnerColumns(withWinner: boolean): { readonly join: SQL; readonly column: SQL } {
   if (!withWinner) return { join: sql``, column: sql`null::bigint as winner_party_id` };
@@ -75,7 +72,7 @@ function winnerColumns(withWinner: boolean): { readonly join: SQL; readonly colu
            and lowest.auction_revision_id = own.auction_revision_id
            and lowest.opened_at = own.opened_at
            and ${usableRate(sql`lowest`)}
-           and lowest.bid_rate = roster.lowest_valid_rate
+           and lowest.bid_rate = own.round_lowest_rate
       ) lowest_winner on true`,
     column: sql`coalesce(award.supplier_party_id, lowest_winner.supplier_party_id) as winner_party_id`,
   };
@@ -102,7 +99,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)}) as lowest_rate,
              ${lowestBidAmount(sql`mine`, usableRate(sql`mine`))} as lowest_amount,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate,
-             ${shareTurn(sql`summary`, sql`mine`)}
+             max(summary.floor_rate) as floor_rate, ${shareTurn(sql`summary`, sql`mine`)}
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
         -- 업체 줄이 아니라 서로 다른 회차마다 찾는다. 그래야 추정 비용이 JIT 최적화 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가
         -- 든다(운영 측정 2026-12-20).
@@ -114,7 +111,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
           and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
-    ), own as materialized (${sharesWithAwardedBid(sql`shares`)}
+    ), own as materialized (${sharesWithRoundFacts(sql`shares`, validBidColumns(sql`bid`, sql`shares.floor_rate`))}
     )
     select own.auction_attempt_id, own.supplier_party_id, own.opened_at,
            summary.base_amount::text as base_amount,
@@ -123,7 +120,8 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
            summary.floor_rate::text as floor_rate,
            -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
            revision.roster_submission_count is not null as roster_observed,
-           roster.lowest_valid_rate::text as lowest_valid_rate, roster.lowest_valid_amount::text as lowest_valid_amount, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
+           own.round_lowest_rate::text as lowest_valid_rate, own.round_lowest_amount::text as lowest_valid_amount,
+           own.round_valid_suppliers as valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
            own.award_amount::text as award_amount,
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
@@ -134,14 +132,6 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique).
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
-      left join lateral (
-        select ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
-          from core.bid_submission bid
-         -- 결정이 관측된 회차는 이 조건이 바깥 줄만 보고 거짓이 되어 명단을 훑지 않는다.
-         where not ${decided(sql`award`)}
-           and bid.auction_revision_id = own.auction_revision_id
-           and bid.opened_at = own.opened_at
-      ) roster on true
       ${winner.join}
       ${latestSoloBidLateral()}
   `;

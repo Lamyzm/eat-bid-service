@@ -1,5 +1,5 @@
 /**
- * @module 책임: 명단에 적힌 투찰 금액(`effective_amount`)을 고르는 SQL 조각 — 가장 낮은 투찰 줄의 금액과 낙찰 줄의 금액 — 을 소유한다(#1604).
+ * @module 책임: 명단에 적힌 투찰 금액(`effective_amount`)을 고르는 SQL 조각 — 가장 낮은 투찰 줄의 금액과 낙찰 줄의 금액 — 과, 그것을 회차마다 한 번만 읽는 조각을 소유한다(#1604).
  *
  * 장부, 결과 기간, 홈, 개찰일, 값 배정이 같은 투찰에 같은 금액을 보이려면 어느 줄의 어느 열을 읽을지가 한 곳에 있어야 한다. `amount`(원천 계산값)와
  * 낙찰 결정 표의 `awarded_amount`는 쓰지 않는다. 둘은 같은 원천 칸이고 무효 투찰에 1e13대 자리표시자가 들어 있다(ADR 0041).
@@ -41,28 +41,45 @@ export function shareTurn(round: SQL, party: SQL): SQL {
 }
 
 /**
- * 같은 금액을 명단을 훑지 않는 조회에 붙인다. `shares`는 (회차, 업체)마다 한 줄이고 `shareTurn` 칸을 갖는 CTE의 별칭이다. 그 줄에 `award_amount`를 더해
- * 낸다. 그대로 붙이면 같은 낙찰 줄을 사업장 수만큼 다시 찾으므로, 회차의 첫 업체 줄에서만 찾고 그 회차의 다른 줄에 나눠 준다.
+ * 회차의 명단에서 읽는 것(낙찰 금액, 결정이 없는 회차의 하한 위 최저 투찰과 업체 수)을 (회차, 업체)마다 한 줄인 `shares`에 붙인다. `shares`는 `shareTurn`과
+ * `floor_rate` 칸을 갖는 CTE의 별칭이고, `validBidColumns`는 명단 별칭 `bid`를 훑는 집계다.
  *
- * 회차마다 한 줄인 관계에 먼저 붙이면 읽는 수는 같지만 planner의 추정 비용이 두 배가 되어 JIT 최적화 문턱(50만)을 넘는다(지어낸 10만 줄). 명단을
- * 훑는 조회에는 `awardedBidAmount`를 쓴다. 이 조각을 쓰면 색인을 한 번 더 읽어 읽기 상한을 넘긴다(`operation-budgets.ts`).
+ * 회차의 첫 업체 줄에서만 읽고 그 회차의 다른 줄에 나눠 준다. 줄마다 읽으면 사업장 열 곳이 함께 넣은 공고에서 같은 명단을 열 번 훑는다. 지어낸 10만
+ * 줄에서 1년 조회의 CPU 시간이 2.0초에서 1.3초로 줄었다. 회차마다 한 줄인 관계에 먼저 붙이는 꼴은 planner의 추정 비용이 두 배가 되어 JIT 최적화
+ * 문턱(50만)을 넘는다.
  */
-export function sharesWithAwardedBid(shares: SQL): SQL {
+export function sharesWithRoundFacts(shares: SQL, validBidColumns: SQL): SQL {
+  const shared = (column: SQL) => sql`max(${column}) over (${ofRound(shares)})`;
   return sql`
-      select ${shares}.*, max(awarded_bid.effective_amount) over (${ofRound(shares)}) as award_amount
+      select ${shares}.*, ${shared(sql`awarded_bid.effective_amount`)} as award_amount,
+             ${shared(sql`roster.lowest_valid_rate`)} as round_lowest_rate, ${shared(sql`roster.lowest_valid_amount`)} as round_lowest_amount,
+             ${shared(sql`roster.valid_supplier_count`)} as round_valid_suppliers
         from ${shares}
+        -- 첫 줄이 아니면 조건이 바깥 줄만 보고 거짓이 되어 색인을 읽지 않는다. limit 1은 답을 바꾸지 않는다. planner가 이 조건을 바깥으로 빼거나
+        -- 표 전체를 훑는 계획을 고르지 못하게 한다. 아래 셋이 같다(결정은 개정본마다 하나다).
+        left join lateral (
+          select decision.supplier_party_id, decision.awarded_rate, decision.awarded_roster_ordinal
+            from core.award_decision decision
+           where ${shares}.share_turn = 1
+             and decision.auction_revision_id = ${shares}.auction_revision_id
+           limit 1
+        ) award on true
         left join lateral (
           select awarded.effective_amount
             from core.bid_submission awarded
-           -- 첫 줄이 아니면 바깥 줄만 보고 거짓이 되어 색인을 읽지 않는다.
            where ${shares}.share_turn = 1
              and awarded.auction_revision_id = ${shares}.auction_revision_id
              and awarded.opened_at = ${shares}.opened_at
-             -- join으로 적으면 planner가 명단 줄을 차례로 읽으며 순번을 맞춘다. 값으로 주면 색인에서 그 한 줄만 읽는다.
-             and awarded.roster_ordinal = (
-               select decision.awarded_roster_ordinal from core.award_decision decision where decision.auction_revision_id = ${shares}.auction_revision_id
-             )
-           -- 답을 바꾸지 않는다. planner가 명단 표 전체를 훑는 계획을 고르지 못하게 한다.
+             and awarded.roster_ordinal = award.awarded_roster_ordinal
            limit 1
-        ) awarded_bid on true`;
+        ) awarded_bid on true
+        left join lateral (
+          select ${validBidColumns}
+            from core.bid_submission bid
+           where ${shares}.share_turn = 1
+             -- 결정이 판정에 쓰일 만큼 관측된 회차는 명단을 훑지 않는다. 행 매핑(awardDecisionOf)이 결정으로 읽는 조건과 같아야 한다.
+             and not (award.supplier_party_id is not null and award.awarded_rate is not null)
+             and bid.auction_revision_id = ${shares}.auction_revision_id
+             and bid.opened_at = ${shares}.opened_at
+        ) roster on true`;
 }
