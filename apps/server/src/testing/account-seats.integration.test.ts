@@ -213,6 +213,27 @@ describe("계정 자리 PostgreSQL 저장", () => {
     });
   }, 120_000);
 
+  test("체험 계정은 고객과 같은 자리에 넣고 빼지만, 고객의 자리와 겹침에는 나오지 않는다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await owner.unsafe(seed);
+      const operator = await customer(api, "trial-operator");
+      const trial = await customer(api, "trial-seats");
+      await owner`update app.workspace set kind = 'trial' where workspace_id = ${trial.workspaceId.toString()}`;
+      const seats = seatsAt(api, FIRST);
+      const input = { areaCodeValueIds: [GIMHAE], items: ["육류"] as const, actorPrincipalId: operator.principalId };
+      await run(seats.add({ ...input, workspaceId: operator.workspaceId }));
+
+      const placed = await run(seats.add({ ...input, workspaceId: trial.workspaceId }));
+      expect(placed.seats.map((seat) => seat.otherAccounts.map((other) => other.workspaceId))).toEqual([[operator.workspaceId]]);
+      const own = await run(seats.get(operator.workspaceId));
+      expect(own.seats.map((seat) => seat.otherAccounts)).toEqual([[]]);
+      expect((await run(seats.list())).occupied.map((seat) => seat.accounts.map((account) => account.workspaceId))).toEqual([[operator.workspaceId]]);
+
+      const removed = await run(seats.remove({ workspaceId: trial.workspaceId, accountSeatId: placed.seats[0]!.accountSeatId, actorPrincipalId: operator.principalId }));
+      expect([removed.seats, removed.changes.map((change) => change.kind)]).toEqual([[], ["removed", "added"]]);
+    });
+  }, 120_000);
+
   test("고를 수 없는 지역이 섞이거나 계정이 없거나 품목 코드가 없으면 한 줄도 남지 않는다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await owner.unsafe(seed);

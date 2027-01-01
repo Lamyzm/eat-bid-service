@@ -8,7 +8,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { maxSameNumberCustomers } from "@eatbid/contracts";
 
-import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
+import { isCustomerOrAskingTrial, isCustomerWorkspace } from "../../../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { BUSINESS_NUMBER_SCHEME } from "../../../../../../platform/database/supplier-party-of-number";
 import type { OperatorCustomerBusinessRow, OperatorCustomerListBusinessRow, OperatorSameNumberCustomerRow } from "../../../../application/operator-customer-reader";
@@ -27,9 +27,9 @@ export const businessNumberCandidates = sql`(
 
 /**
  * 살아 있는 등록마다 업체 대조·상호·같은 번호 여부·대표 사업장 차례를 붙인다. 상호는 업체가 하나로 대조됐을 때만 가장 최근 명단 줄에서
- * (업체, 개찰 시각) 색인으로 하나 읽는다.
+ * (업체, 개찰 시각) 색인으로 하나 읽는다. 고객의 등록만 담고, 체험 계정의 것은 그 계정을 물었을 때(`askedBy`)만 더한다(ADR 0159).
  */
-export const businessCte = sql`
+const businessCteFor = (askedBy: bigint | null): SQL => sql`
   business as (
     select registration.workspace_id, registration.registered_business_id, registration.business_number,
            registration.registered_at, party.supplier_party_count, party.supplier_party_id
@@ -45,13 +45,13 @@ export const businessCte = sql`
          where scheme.namespace = ${BUSINESS_NUMBER_SCHEME}
       ) party on true
      where registration.revoked_at is null
-       and ${notProbeWorkspace(sql`registration.workspace_id`)}
+       and ${isCustomerOrAskingTrial(sql`registration.workspace_id`, askedBy)}
   ),
   shared_number as (
     select business_number
       from app.registered_business
      where revoked_at is null
-       and ${notProbeWorkspace(sql`workspace_id`)}
+       and ${isCustomerWorkspace(sql`workspace_id`)}
      group by business_number
     having count(distinct workspace_id) > 1
   ),
@@ -76,6 +76,8 @@ export const businessCte = sql`
       left join shared_number shared on shared.business_number = business.business_number
   )`;
 
+export const businessCte = businessCteFor(null);
+
 type ListBusinessRowShape = Readonly<{
   registered_business_id: string | bigint;
   business_number: string;
@@ -97,7 +99,7 @@ const listBusinessColumns: SQL = sql`
      where other.business_number = labeled.business_number
        and other.revoked_at is null
        and other.workspace_id <> labeled.workspace_id
-       and ${notProbeWorkspace(sql`other.workspace_id`)}
+       and ${isCustomerWorkspace(sql`other.workspace_id`)}
      order by other.workspace_id
      limit ${maxSameNumberCustomers}
   ) as same_number_workspace_ids`;
@@ -156,7 +158,7 @@ export async function businessesOf(
   month: { readonly start: { toString(): string }; readonly end: { toString(): string } },
 ): Promise<readonly OperatorCustomerBusinessRow[]> {
   const found = rows<ListBusinessRowShape & { readonly bid_count: Count }>(await database.execute(sql`
-    with ${businessCte}
+    with ${businessCteFor(workspaceId)}
     select ${listBusinessColumns},
            (
              select count(distinct bid.auction_attempt_id)

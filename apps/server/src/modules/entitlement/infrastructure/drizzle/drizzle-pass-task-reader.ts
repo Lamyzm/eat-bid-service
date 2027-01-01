@@ -7,6 +7,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 
+import { isCustomerWorkspace } from "../../../../platform/database/customer-workspace";
 import type { OperatorTaskPage, OperatorTaskSlice } from "../../../account/application/operator-task-reader";
 import type { PassStandingRecord, PassTaskReader, PassTaskRow, PassTaskWindow } from "../../application/pass-task-reader";
 import type { SeatAssignmentDatabase } from "./drizzle-seat-assignment-store";
@@ -34,6 +35,7 @@ function identifier(value: Id): bigint {
 /**
  * 계정마다 마지막 기간 줄의 끝·만료일(KST 끝 날 − 1)·지금 기간이 살아 있는지·지금 끝을 `환불` 해지가 만들었는지다.
  * 해지는 그 끝을 만든 이벤트(`next_ends_at`이 마지막 끝과 같음)만 센다 — 환불 뒤 다시 연장해 끝이 바뀌면 옛 환불은 더 맞지 않는다(spec §3 기간 줄).
+ * 이용권이 있는 체험 계정은 고객이 아니라 여기서 뺀다(ADR 0159).
  */
 function standingCte(window: PassTaskWindow): SQL {
   const now = sql`${window.now.toString()}::timestamptz`;
@@ -41,7 +43,7 @@ function standingCte(window: PassTaskWindow): SQL {
     with period as (
       select pass.workspace_id, pass.starts_at, pass.ends_at
         from app.account_pass pass
-       where pass.canceled_at is null and pass.starts_at < pass.ends_at
+       where pass.canceled_at is null and pass.starts_at < pass.ends_at and ${isCustomerWorkspace(sql`pass.workspace_id`)}
     ),
     last_end as (
       select workspace_id, max(ends_at) as ends_at from period group by workspace_id

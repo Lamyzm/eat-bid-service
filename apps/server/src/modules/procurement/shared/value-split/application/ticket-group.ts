@@ -14,7 +14,7 @@ import type { NumberProfile, NumberRegistration, SeatAccount } from "./ticket-st
 export interface GroupMember {
   readonly businessNumber: string;
   readonly supplierPartyId: bigint | null;
-  /** 번호 줄에 남길 계정과 등록 기록이다. 이 공고가 열린 계정 가운데 이 번호를 가장 먼저 등록한 계정의 것이다. */
+  /** 번호 줄에 남길 계정과 등록 기록이다. 이 공고가 열린 계정 가운데 이 번호를 가장 먼저 등록한 고객의 것이다. 고객이 없으면 체험 계정의 것이다. */
   readonly workspaceId: bigint;
   readonly registeredBusinessId: bigint;
   /** 이 공고가 열린 계정 가운데 이 번호를 등록해 둔 계정 전부다. */
@@ -38,14 +38,18 @@ export function accountsByNotice(
   }));
 }
 
-/** 이 계정들이 지금 등록해 둔 번호마다 사업장 하나다. 계정은 모두 이용권이 있고 공고가 자리에 열린 고객이다. */
+/**
+ * 이 계정들이 지금 등록해 둔 번호마다 사업장 하나다. 계정은 모두 이용권이 있고 공고가 자리에 열려 있다. 체험 계정은 먼저 등록했어도 고객의 뒤에 둔다. 앞에
+ * 두면 그 고객의 차례가 체험 계정의 시각으로 바뀌어, 체험 계정이 보는 금액이 고객이 받을 금액과 달라진다.
+ */
 export function membersOf(accounts: readonly SeatAccount[], profiles: readonly NumberProfile[]): readonly GroupMember[] {
   const byWorkspace = new Map(accounts.map((account) => [account.workspaceId, account]));
   return profiles.flatMap(({ businessNumber, supplierPartyId, registrations }): readonly GroupMember[] => {
     const held = registrations
       .filter((entry) => entry.active && byWorkspace.has(entry.workspaceId))
-      .map((entry) => ({ entry, registeredAt: firstRegisteredAt(registrations, entry) }))
-      .sort((left, right) => Temporal.Instant.compare(left.registeredAt, right.registeredAt)
+      .map((entry) => ({ entry, registeredAt: firstRegisteredAt(registrations, entry), trial: byWorkspace.get(entry.workspaceId)!.trial }))
+      .sort((left, right) => Number(left.trial) - Number(right.trial)
+        || Temporal.Instant.compare(left.registeredAt, right.registeredAt)
         || ascending(left.entry.registeredBusinessId, right.entry.registeredBusinessId));
     const [first] = held;
     if (first === undefined) return [];

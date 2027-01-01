@@ -321,7 +321,7 @@ async function monthBidCounts(
   return new Map(result.map((row) => [identifier(row.workspace_id), count(row.bid_count)]));
 }
 
-/** 고객이 없으면 null이다. 사업장은 등록 차례(대표 사업장이 맨 앞)다. */
+/** 고객이 없으면 null이다. 체험 계정은 목록에 없지만 주소로는 연다(ADR 0159 결정 7). 사업장은 등록 차례(대표 사업장이 맨 앞)다. */
 export async function findCustomer(
   database: AccountDatabase,
   workspaceId: bigint,
@@ -336,7 +336,7 @@ export async function findCustomer(
     await database.execute(sql`
       select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at
         from app.workspace workspace
-       where workspace.workspace_id = ${workspaceId} and workspace.kind = 'customer'
+       where workspace.workspace_id = ${workspaceId} and workspace.kind <> 'probe'
     `),
   )[0];
   if (!workspace) return null;
