@@ -4,11 +4,11 @@
  */
 import { PLACE_ALT, type InstallPlace } from '../utils/install-steps';
 
-const INK = 'var(--eb-figure-ink-2)';
-const FAINT = 'var(--eb-figure-bar)';
-const DOT = 'var(--eb-figure-line)';
-const PAPER = 'var(--eb-figure-paper)';
-const POINT = 'var(--eb-figure-point)';
+const INK = 'var(--figure-ink-2)';
+const FAINT = 'var(--figure-bar)';
+const DOT = 'var(--figure-line)';
+const PAPER = 'var(--figure-paper)';
+const POINT = 'var(--figure-point)';
 
 const PUZZLE_PATH =
   'M9.2 5.2a2 2 0 1 1 4 0H17a1.3 1.3 0 0 1 1.3 1.3v3.3a2 2 0 1 1 0 4V18a1.3 1.3 0 0 1-1.3 1.3H6A1.3 1.3 0 0 1 4.7 18v-3.6a2.1 2.1 0 0 0 0-4.2V6.5A1.3 1.3 0 0 1 6 5.2z';
@@ -97,7 +97,7 @@ export function InstallMap({
       <rect x='1' y='1' width='414' height='248' rx='12' fill={PAPER} />
       <path
         d='M1 33V13A12 12 0 0 1 13 1H403A12 12 0 0 1 415 13V33Z'
-        fill={edge ? 'var(--eb-figure-tabs-edge)' : 'var(--eb-figure-tabs)'}
+        fill={edge ? 'var(--figure-tabs-edge)' : 'var(--figure-tabs)'}
       />
       <path d='M12 33V19a8 8 0 0 1 8-8h84a8 8 0 0 1 8 8v14z' fill={PAPER} />
       <path
@@ -120,7 +120,7 @@ export function InstallMap({
         width={(withE ? at.e : at.puzzle) - 94}
         height='20'
         rx='10'
-        fill='var(--eb-figure-address)'
+        fill='var(--figure-address)'
       />
       {withE ? <BrandE x={at.e - 9} y={42} /> : null}
       <path
@@ -132,7 +132,7 @@ export function InstallMap({
         strokeLinejoin='round'
       />
       <path d='M1 70H415' stroke={FAINT} />
-      <g fill='var(--eb-figure-grey)'>
+      <g fill='var(--figure-grey)'>
         <rect x='24' y='92' width='150' height='18' rx='6' />
         <rect x='24' y='126' width='230' height='10' rx='5' />
         <rect x='24' y='146' width='200' height='10' rx='5' />
@@ -149,7 +149,7 @@ export function InstallMap({
       <text
         x={sayX + 22}
         y={sayY + 23}
-        fill='var(--eb-figure-on-point)'
+        fill='var(--figure-on-point)'
         fontSize='17'
         fontWeight='700'
         textAnchor='middle'

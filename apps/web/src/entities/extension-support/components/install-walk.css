@@ -66,7 +66,7 @@
     display: block;
     width: 100%;
     overflow: visible;
-    filter: drop-shadow(0 0.5rem 1.25rem var(--eb-figure-shadow));
+    filter: drop-shadow(0 0.5rem 1.25rem var(--figure-shadow));
   }
   [data-slot='open-picture'],
   [data-slot='intro-picture'] {
@@ -314,7 +314,7 @@
         margin: calc(1.25 * var(--g)) 0 calc(0.875 * var(--g));
       }
       [data-slot='install-mark'] {
-        box-shadow: 0 0 0 0.1875rem var(--eb-figure-point);
+        box-shadow: 0 0 0 0.1875rem var(--figure-point);
       }
     }
     [data-slot='walk-open'][data-on] {

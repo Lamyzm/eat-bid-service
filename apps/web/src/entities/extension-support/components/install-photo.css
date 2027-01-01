@@ -16,10 +16,10 @@
     aspect-ratio: var(--ratio);
     overflow: hidden;
     border-radius: 1rem;
-    background: var(--eb-figure-paper);
+    background: var(--figure-paper);
     box-shadow:
-      0 0 0 1px var(--eb-figure-line),
-      0 0.5rem 1.75rem var(--eb-figure-shadow);
+      0 0 0 1px var(--figure-line),
+      0 0.5rem 1.75rem var(--figure-shadow);
     > img {
       position: absolute;
       max-width: none;
@@ -30,13 +30,13 @@
     position: absolute;
     border-radius: 0.875rem;
     box-shadow:
-      0 0 0 0.3rem var(--eb-figure-point),
-      0 0 0 200rem var(--eb-figure-veil);
+      0 0 0 0.3rem var(--figure-point),
+      0 0 0 200rem var(--figure-veil);
     transform: scale(var(--lens, 1));
     animation: install-mark-in 420ms 120ms var(--motion-easing-settle) both;
     &[data-round] {
       border-radius: 50%;
-      box-shadow: 0 0 0 0.1875rem var(--eb-figure-point);
+      box-shadow: 0 0 0 0.1875rem var(--figure-point);
     }
   }
 }
