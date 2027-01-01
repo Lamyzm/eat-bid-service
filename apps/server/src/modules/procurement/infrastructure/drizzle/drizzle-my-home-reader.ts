@@ -91,6 +91,8 @@ export function homeRosterFactsQuery(
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)}) as lowest_rate,
              ${lowestBidAmount(sql`mine`, usableRate(sql`mine`))} as lowest_amount,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate,
+             -- 회차마다 하나라 묶음 안에서 모두 같다.
+             max(awarded_bid.effective_amount) as award_amount,
              min(mine.rank) as own_rank
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
         cross join ${rounds.at(sql`candidate.auction_attempt_id`, (round) => sql`
@@ -98,6 +100,7 @@ export function homeRosterFactsQuery(
           and ${round}.opened_at = candidate.opened_at
           and ${round}.quarantine_reason is null
           and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
+        ${awardedBidLateral(sql`candidate`)}
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )
@@ -111,7 +114,7 @@ export function homeRosterFactsQuery(
            revision.roster_submission_count is not null as roster_observed, revision.roster_submission_count as roster_size,
            roster.lowest_valid_rate::text as lowest_valid_rate, roster.lowest_valid_amount::text as lowest_valid_amount, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
-           awarded_bid.effective_amount::text as award_amount,
+           own.award_amount::text as award_amount,
            ${supplierPartyLabelSql(sql`award.supplier_party_id`)} as award_supplier_label,
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
            own.lowest_valid_rate::text as own_lowest_valid_rate,
@@ -120,7 +123,6 @@ export function homeRosterFactsQuery(
       cross join ${rounds.at(sql`own.auction_attempt_id`)} summary
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
-      ${awardedBidLateral(sql`award`, sql`own.opened_at`)}
       left join lateral (
         select ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
           from core.bid_submission bid

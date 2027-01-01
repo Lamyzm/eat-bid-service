@@ -31,18 +31,22 @@ export function awardedBidAmount(bid: SQL, award: SQL): SQL {
 }
 
 /**
- * 같은 금액을 명단을 훑지 않는 조회에 `awarded_bid.effective_amount`로 붙인다. 명단을 훑는 조회에 쓰면 회차마다 색인을 한 번 더 읽어 읽기 상한을
- * 넘긴다(`operation-budgets.ts`). `limit 1`은 답을 바꾸지 않는다. 붙이는 순서를 회차마다 색인 한 번으로 고정해 planner가 명단 표 전체를 훑는 계획을
- * 고르지 못하게 한다.
+ * 같은 금액을 명단을 훑지 않는 조회에 `awarded_bid.effective_amount`로 붙인다. `round`는 회차마다 한 줄인 관계의 별칭이고 `auction_revision_id`와
+ * `opened_at`을 갖는다. 업체 줄에 붙이면 같은 회차를 사업장 수만큼 다시 찾는다(사업장 열 곳, 지어낸 10만 줄의 전체 기간 조회가 7초에서 11초가 됐다).
+ * 명단을 훑는 조회에 쓰면 회차마다 색인을 한 번 더 읽어 읽기 상한을 넘긴다(`operation-budgets.ts`).
+ *
+ * `limit 1`은 답을 바꾸지 않는다. 회차마다 색인 한 번으로 고정해 planner가 명단 표 전체를 훑는 계획을 고르지 못하게 한다.
  */
-export function awardedBidLateral(award: SQL, openedAt: SQL): SQL {
+export function awardedBidLateral(round: SQL): SQL {
   return sql`
         left join lateral (
           select awarded.effective_amount
-            from core.bid_submission awarded
-           where awarded.auction_revision_id = ${award}.auction_revision_id
-             and awarded.roster_ordinal = ${award}.awarded_roster_ordinal
-             and awarded.opened_at = ${openedAt}
+            from core.award_decision decision
+            join core.bid_submission awarded
+              on awarded.auction_revision_id = decision.auction_revision_id
+             and awarded.roster_ordinal = decision.awarded_roster_ordinal
+           where decision.auction_revision_id = ${round}.auction_revision_id
+             and awarded.opened_at = ${round}.opened_at
            limit 1
         ) awarded_bid on true`;
 }
