@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  ENTRY,
   advance,
   isSettled,
   nextScene,
@@ -10,6 +11,7 @@ import {
   type ReplayTime
 } from './replay-clock';
 import { REPLAY_SECONDS, SCENE_STARTS, replayFrame, sceneAt } from './replay-frame';
+import { WIDE } from '@/app/(auth)/login/__fixtures__/replay-rooms';
 
 const FRAME_SECONDS = 1 / 60;
 
@@ -29,9 +31,9 @@ describe('로그인 그림의 시각', () => {
       for (const intro of scene === 0 ? [true, false] : [false]) {
         let time: ReplayTime = { seconds: SCENE_STARTS[scene], intro };
         while (!isSettled(time)) time = advance(time, FRAME_SECONDS);
-        const { progress: _, ...settled } = replayFrame(time.seconds, now, intro);
+        const { progress: _, ...settled } = replayFrame(time.seconds, now, intro, WIDE);
         const last = time.seconds + secondsLeft(time) - 0.001;
-        const { progress: __, ...ending } = replayFrame(last, now, intro);
+        const { progress: __, ...ending } = replayFrame(last, now, intro, WIDE);
         expect(ending).toEqual(settled);
       }
     }
@@ -46,10 +48,10 @@ describe('로그인 그림의 시각', () => {
   });
 
   test('한 바퀴가 끝나면 처음으로 돌아오고, 처음 들어온 장면은 다시 나오지 않는다', () => {
-    const again = play(startOf(null), REPLAY_SECONDS + 1);
+    const again = play(ENTRY, REPLAY_SECONDS + 1);
     expect(sceneAt(again.seconds)).toBe(0);
     expect(again.intro).toBe(false);
-    expect(play(startOf(null), 3).intro).toBe(true);
+    expect(play(ENTRY, 3).intro).toBe(true);
   });
 
   test('탭을 오래 떠났다 와도 장면을 건너뛰지 않는다', () => {

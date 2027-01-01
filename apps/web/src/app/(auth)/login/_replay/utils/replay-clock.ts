@@ -10,13 +10,16 @@ export interface ReplayTime {
 }
 
 /** 어느 장면이든 이만큼 지나면 다 그려져 끝까지 같은 그림이다. 여기부터는 다시 칠하지 않고, 붙들면 여기서 멈춘다. */
-const SETTLED_SECONDS = 2.6;
+const SETTLED_SECONDS = 2.7;
 /** 탭에 돌아왔을 때나 화면이 버벅일 때 한 번에 건너뛰는 시간의 상한이다. */
 const LONGEST_STEP_SECONDS = 0.06;
 
-/** 재생기를 받기 전에 고른 장면이 있으면 그 장면에서, 없으면 처음 들어온 첫 장면에서 시작한다. */
-export function startOf(scene: SceneIndex | null): ReplayTime {
-  return { seconds: SCENE_STARTS[scene ?? 0], intro: scene === null };
+/** 화면에 처음 들어온 때다. 로고에서 시작한다. */
+export const ENTRY: ReplayTime = { seconds: 0, intro: true };
+
+/** 고른 장면의 처음이다. */
+export function startOf(scene: SceneIndex): ReplayTime {
+  return { seconds: SCENE_STARTS[scene], intro: false };
 }
 
 export function isSettled({ seconds }: ReplayTime): boolean {

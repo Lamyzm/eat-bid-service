@@ -16,11 +16,12 @@ test.describe('자바스크립트를 받기 전', () => {
     await expect(
       page.locator('#main-content').getByText('가입도 Google 계정으로 해요.')
     ).toBeVisible();
-    await expect(page.locator('.login-window svg')).toBeVisible();
+    await expect(page.getByRole('link', { name: '확장 설치' })).toBeVisible();
+    await expect(page.locator('.login-poster')).toBeVisible();
   });
 });
 
-test('그림 코드를 끝내 받지 못해도 단추가 답하고, 막대는 장면의 글을 바꾼다', async ({ page }) => {
+test('그림 코드를 끝내 받지 못해도 첫 그림이 그대로 서 있고 단추가 답한다', async ({ page }) => {
   // 배포판의 파일 이름은 뜻이 없어 내용으로 찾는다. 캔버스를 지우는 코드는 그림과 오류 수집 도구에만 있다.
   let refused = 0;
   await page.route('**/_next/static/chunks/*.js', async (route) => {
@@ -32,14 +33,12 @@ test('그림 코드를 끝내 받지 못해도 단추가 답하고, 막대는 �
   });
   await page.route('**/api/auth/sign-in/social', () => undefined);
   await page.goto('/login');
-  // 펼침 표시는 React가 살아난 뒤에만 지워진다. 그전에 누른 것은 아무도 받지 않는다.
-  await expect(page.locator('[data-unfolds]')).toHaveCount(0);
+  // 그림 코드는 React가 살아난 뒤에만 부른다. 그전에 누른 것은 아무도 받지 않는다.
   await expect.poll(() => refused).toBeGreaterThan(0);
 
-  const nation = page.getByRole('button', { name: '전국 투찰 보기' });
-  await nation.click();
-  await expect(nation).toHaveAttribute('aria-current', 'true');
-  await expect(page.locator('.login-window svg')).toBeVisible();
+  await expect(page.locator('.login-poster')).toBeVisible();
+  // 장면이 없으면 장면을 고르는 좁은 칸도 없다.
+  await expect(page.getByRole('button', { name: '전국 투찰 보기' })).toHaveCount(0);
   const go = page.getByRole('button', { name: /^Google로/ });
   await go.click();
   await expect(go).toHaveText('Google로 이동 중…', { timeout: 500 });

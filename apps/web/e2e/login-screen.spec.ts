@@ -24,10 +24,10 @@ test.beforeAll(async ({ request }) => {
 const SIGN_IN_PATH = '**/api/auth/sign-in/social';
 const go = (page: Page) => page.getByRole('button', { name: /^Google로/ });
 
-/** 펼침 표시는 React가 살아난 뒤에만 지워진다. 그전에 누른 것은 아무도 받지 않으므로 누르는 시험은 이것을 먼저 기다린다. */
+/** 그림은 React가 살아난 뒤에만 돈다. 그전에 누른 것은 아무도 받지 않으므로 누르는 시험은 이것을 먼저 기다린다. */
 async function alive(page: Page) {
   await expect(go(page)).toBeVisible();
-  await expect(page.locator('[data-unfolds]')).toHaveCount(0);
+  await expect(page.locator('.login-replay[data-playing]')).toBeVisible();
 }
 
 /** 보기 좋은 폭 넷과, 넓은 꼴이 시작되는 창·낮은 창이다. */
@@ -69,8 +69,7 @@ for (const { width, height } of WINDOWS) {
     });
     await page.goto('/login');
     const before = await go(page).boundingBox();
-    // 재생기가 붙으면 첫 그림(SVG)이 물러난다.
-    await expect(page.locator('.login-window svg')).toHaveCount(0);
+    await alive(page);
     await page.getByRole('button', { name: '전국 투찰 보기' }).click();
     await expect(page.getByText('8,514,842건')).toBeVisible();
 
@@ -80,6 +79,7 @@ for (const { width, height } of WINDOWS) {
     ).toEqual([]);
     for (const seen of [
       go(page),
+      page.getByRole('link', { name: '확장 설치' }),
       page.getByRole('link', { name: '이용약관' }),
       page.getByRole('link', { name: '개인정보처리방침' }),
       page.getByRole('link', { name: '도움말' })
@@ -103,7 +103,7 @@ test('그림이 도는 도중에 눌러도 단추가 바로 답하고, 실패하
   });
   await page.goto('/login?next=%2Fwork');
   await expect(page.getByText('로그인하면 보던 화면으로 돌아가요.')).toBeVisible();
-  await page.getByRole('button', { name: '낙찰 예시 보기' }).click();
+  await page.getByRole('button', { name: '낙찰 보기' }).click();
 
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
@@ -139,10 +139,10 @@ test('장면이 다 그려져 쉬는 동안에는 그림을 다시 칠하지 않
   });
   const paints = () =>
     page.evaluate(() => (window as unknown as { eatbidPaints: number }).eatbidPaints);
-  const bar = page.locator('.login-pick-fill').nth(2);
+  const bar = page.locator('.login-bar-fill').nth(2);
   const filled = () => bar.evaluate((element) => element.getBoundingClientRect().width);
   await page.goto('/login');
-  await expect(page.locator('.login-window svg')).toHaveCount(0);
+  await alive(page);
   await page.getByRole('button', { name: '전국 투찰 보기' }).click();
   // 막대가 혼자 가기 시작하면 그림은 다 그려진 것이다.
   await expect.poll(() => bar.evaluate((element) => element.getAnimations().length)).toBe(1);
@@ -196,14 +196,18 @@ test('보던 화면 없이 온 사람이 취소하고 돌아와도 보던 화면
     .toMatchObject({ callbackURL: DASHBOARD_HOME_PATH, errorCallbackURL: '/login' });
 });
 
-test('다른 화면에 갔다가 돌아와도 로고가 다시 펼쳐지지 않는다', async ({ page }) => {
+test('다른 화면에 갔다가 돌아와도 로고가 다시 나오지 않고 보던 장면을 이어 간다', async ({
+  page
+}) => {
   await page.goto('/login');
-  await expect(page.locator('[data-unfolds]')).toHaveCount(0);
+  await alive(page);
+  await page.getByRole('button', { name: '전국 투찰 보기' }).click();
+  await expect(page.getByText('8,514,842건')).toBeVisible();
   await page.getByRole('link', { name: '도움말' }).click();
   await expect(page).toHaveURL(/\/help$/);
   await page.goBack();
-  await expect(go(page)).toBeVisible();
-  await expect(page.locator('[data-unfolds]')).toHaveCount(0);
+  await expect(page.locator('.login-replay[data-scene="nation"]')).toBeVisible();
+  await expect(page.locator('.login-poster')).toHaveCount(0);
 });
 
 test('Google로 떠나지 못하면 실패를 말하고 다시 누를 수 있다', async ({ page }) => {
@@ -280,13 +284,15 @@ test('신청 상태 화면의 첫째 단추는 확장 설치하기이고 스크�
   await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeVisible();
 });
 
-// 흰 칸은 창 높이에서 로고를 뺀 만큼이라, 낮거나 옆으로 긴 창에서 두 단추를 쌓으면 아래 글이 둥근 모서리 밖으로 나간다(#1630).
+// 단추 둘과 계정 바꾸기를 쌓은 칸이라 낮은 창에서 아래 약관에 가장 먼저 닿는다(#1630).
 for (const [width, height] of [
   [1366, 633],
   [1920, 860],
-  [2560, 1080]
+  [2560, 1080],
+  [390, 664],
+  [910, 620]
 ] as const) {
-  test(`${width}×${height}에서 신청 상태 화면의 단추와 계정 바꾸기가 흰 칸 안에 선다`, async ({
+  test(`${width}×${height}에서 신청 상태 화면의 단추와 계정 바꾸기가 약관·그림과 겹치지 않고 창 안에 선다`, async ({
     page,
     context,
     baseURL
@@ -296,28 +302,30 @@ for (const [width, height] of [
     ]);
     await page.setViewportSize({ width, height });
     await page.goto('/login/received');
+    const main = page.getByRole('main');
     // 로딩 뼈대의 `main`에는 단추가 없어, 본문이 뜬 뒤에 재지 않으면 빈 목록으로 통과한다.
-    await expect(page.getByRole('main').getByRole('link', { name: '확장 설치하기' })).toBeVisible();
-    // 로고가 펼쳐지는 동안에는 흰 칸이 확대돼 있어 무엇이든 안에 있는 것으로 잰다.
-    await page.addStyleTag({ content: '*{animation:none!important}' });
-    const outside = await page.getByRole('main').evaluate((main) => {
-      const sheet = main.closest('.login-stage')!.querySelector('.login-sheet')!;
-      const card = sheet.getBoundingClientRect();
-      const radius = parseFloat(getComputedStyle(sheet).borderBottomLeftRadius);
-      const inside = (x: number, y: number) => {
-        const dy = y - (card.bottom - radius);
-        if (dy <= 0) return x >= card.left && x <= card.right;
-        const dx = Math.max(card.left + radius - x, x - (card.right - radius), 0);
-        return dx * dx + dy * dy <= radius * radius + 1;
-      };
-      return [...main.querySelectorAll('a, button')]
-        .filter((node) => {
-          const box = node.getBoundingClientRect();
-          return !inside(box.left, box.bottom) || !inside(box.right, box.bottom);
-        })
-        .map((node) => node.textContent);
-    });
-    expect(outside).toEqual([]);
+    await expect(main.getByRole('link', { name: '확장 설치하기' })).toBeVisible();
+    const neighbours = [
+      page.getByRole('link', { name: '이용약관' }),
+      page.getByRole('img', { name: '이용 신청을 마쳤고 담당자 확인과 이용권이 남았어요.' })
+    ];
+    for (const control of [
+      main.getByRole('link', { name: '확장 설치하기' }),
+      main.getByRole('link', { name: '내 홈으로' }),
+      main.getByRole('button', { name: '다른 계정으로 로그인' })
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = (await control.boundingBox())!;
+      for (const neighbour of neighbours) {
+        const other = (await neighbour.boundingBox())!;
+        const apart =
+          box.x + box.width <= other.x ||
+          other.x + other.width <= box.x ||
+          box.y + box.height <= other.y ||
+          other.y + other.height <= box.y;
+        expect(apart).toBe(true);
+      }
+    }
   });
 }
 
@@ -361,7 +369,7 @@ test.describe('카카오톡 안에서 연 로그인 화면', () => {
       return route.abort();
     });
     await page.goto('/login?next=%2Fwork');
-    await expect(page.locator('.login-window svg')).toHaveCount(0);
+    await alive(page);
     expect(await opened()).toEqual([]);
     const before = await go(page).boundingBox();
 

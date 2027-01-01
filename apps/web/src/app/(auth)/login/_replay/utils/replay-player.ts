@@ -1,17 +1,28 @@
 /**
  * @module 책임: 그림을 시간에 따라 이어 그리는 재생기 하나를 소유한다 — 첫 장면부터 돌고, 장면이 다 그려져 쉬는 동안에는 다시 칠하지 않으며, 붙들거나
- * 탭이 가려지거나 창이 화면 밖으로 나가면 그 자리에 멈춘다. 첫 화면이 이 코드를 기다리지 않도록 훅이 따로 받아 온다.
+ * 탭이 가려지거나 그림이 화면 밖으로 나가면 그 자리에 멈춘다. 첫 화면이 이 코드를 기다리지 않도록 훅이 따로 받아 온다.
  */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 
 import { kstTimeOf } from '@/shared/lib/instant-clock';
 
-import { advance, isSettled, nextScene, rest, secondsLeft, startOf } from './replay-clock';
+import {
+  ENTRY,
+  advance,
+  isSettled,
+  nextScene,
+  rest,
+  secondsLeft,
+  startOf,
+  type ReplayTime
+} from './replay-clock';
 import { replayFrame } from './replay-frame';
 import { paintFrame, readPalette } from './replay-paint';
+import { arrange, type Places, type ReplayRoom } from './replay-places';
 import type { HandAngles, ReplayFrame, SceneIndex } from './replay-shapes';
 
-const HIGHEST_DENSITY = 3;
+/** 그림이 화면의 절반을 넘어, 이보다 촘촘히 칠하면 보이는 차이 없이 느려지기만 한다. */
+const HIGHEST_DENSITY = 2;
 
 export interface ReplayMoment extends ReplayFrame {
   /** 그림이 쉬는 동안 장면 막대가 혼자 끝까지 갈 초다. 0이면 막대도 지금 자리에 선다. */
@@ -21,7 +32,8 @@ export interface ReplayMoment extends ReplayFrame {
 export interface ReplayPlayer {
   readonly showScene: (scene: SceneIndex) => void;
   readonly hold: (held: boolean) => void;
-  readonly stop: () => void;
+  /** 거두고, 어디까지 갔는지 돌려준다. 다른 화면에 다녀오면 그 자리에서 이어 간다. */
+  readonly stop: () => ReplayTime;
 }
 
 /** 한국 시각의 바늘 각도다. 기기의 시간대와 상관없이 개찰이 열리는 시각과 같은 시계를 보인다. */
@@ -33,22 +45,25 @@ export function handAnglesAt(milliseconds: number): HandAngles {
 export function startReplay(
   canvas: HTMLCanvasElement,
   {
-    startAt,
+    from,
+    measure,
     held: startHeld,
     onFrame
   }: {
-    /** 재생기를 받기 전에 고른 장면이다. 없으면 처음 들어온 첫 장면부터 돈다. */
-    readonly startAt: SceneIndex | null;
+    /** 전에 떠난 자리다. 없으면 처음 들어온 것이라 로고에서 시작한다. */
+    readonly from: ReplayTime | null;
+    /** 지금 화면에서 칸 셋의 자리를 잰다. 그림이 숨어 있어 잴 수 없으면 null이다. */
+    readonly measure: () => ReplayRoom | null;
     /** 재생기를 받기 전부터 마우스나 키보드 초점이 와 있었는지다. */
     readonly held: boolean;
     readonly onFrame: (moment: ReplayMoment) => void;
   }
 ): ReplayPlayer {
   const palette = readPalette(canvas);
-  let time = startOf(startAt);
+  let time = from ?? ENTRY;
   let held = startHeld;
   let visible = true;
-  let size = 0;
+  let places: Places | null = null;
   let previous = 0;
   let request = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,10 +71,12 @@ export function startReplay(
   let restedAt: number | null = null;
 
   const draw = (barRunsFor = 0) => {
+    if (places === null) return;
     const now = handAnglesAt(performance.timeOrigin + performance.now());
-    const frame = replayFrame(time.seconds, now, time.intro);
+    const frame = replayFrame(time.seconds, now, time.intro, places);
     const density = Math.min(HIGHEST_DENSITY, Math.max(1, window.devicePixelRatio));
-    paintFrame(canvas, frame, palette, { size, density });
+    const { width, height } = places.room;
+    paintFrame(canvas, frame, palette, { width, height, density });
     onFrame({ ...frame, barRunsFor });
   };
   const tick = (now: number) => {
@@ -82,7 +99,7 @@ export function startReplay(
   /** 지금 시각에서 이어 간다. 움직이는 동안만 순간마다 칠하고, 다 그려졌으면 한 번 칠한 뒤 장면이 끝날 때까지 쉰다. */
   const run = () => {
     halt();
-    if (size === 0) return;
+    if (places === null) return;
     const playing = visible && !document.hidden;
     if (!isSettled(time)) {
       if (playing) request = requestAnimationFrame(tick);
@@ -105,10 +122,10 @@ export function startReplay(
     }, rested);
   };
 
-  const resized = new ResizeObserver(([entry]) => {
-    if (entry === undefined) return;
-    size = entry.contentRect.width;
-    if (size === 0) return;
+  const resized = new ResizeObserver(() => {
+    const room = measure();
+    places = room === null ? null : arrange(room);
+    if (places === null) return;
     // 크기가 바뀐 canvas는 비어 있어 바로 칠한다.
     draw();
     run();
@@ -139,6 +156,7 @@ export function startReplay(
       document.removeEventListener('visibilitychange', run);
       resized.disconnect();
       seen.disconnect();
+      return time;
     }
   };
 }

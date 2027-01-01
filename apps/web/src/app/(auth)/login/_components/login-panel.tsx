@@ -1,13 +1,15 @@
 /**
- * @module 책임: 로그인 칸 하나 — 제목·설명 자리·Google 단추·실패 글 — 와 그 상태(기다림, 실패, 로그인할 수 없음, 앱 안의 브라우저)를 소유한다. 첫 HTML에 서 있고
+ * @module 책임: 로그인 칸 하나 — 제목·설명 자리·Google 단추·확장 설치로 가는 단추·실패 글 — 와 그 상태(기다림, 실패, 로그인할 수 없음, 앱 안의 브라우저)를 소유한다. 첫 HTML에 서 있고
  * 화면이 살아나면(hydration) 서버의 답을 기다리지 않고 눌린다. 답(`LoginAnswer`)은 뒤에 와서 같은 칸의 글과 상태만 바꾼다.
  */
 'use client';
 
+import Link from 'next/link';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
 import { Spinner } from '@/shared/ui/spinner';
 import { signInWithGoogle } from '@/shell/auth/auth-client';
 import { loginRoute, RETURN_PATH_PARAMETER } from '@/shell/auth/return-path';
@@ -68,9 +70,7 @@ export function LoginAnswer({
   }, [announce, authUnavailable, returnedWithFailure]);
 
   if (authUnavailable) return '지금은 로그인할 수 없어요.';
-  return hasReturnScreen
-    ? '로그인하면 보던 화면으로 돌아가요.'
-    : '가입도 Google 계정으로 해요.';
+  return hasReturnScreen ? '로그인하면 보던 화면으로 돌아가요.' : '가입도 Google 계정으로 해요.';
 }
 
 export function LoginPanel({ children }: { readonly children: ReactNode }) {
@@ -140,6 +140,14 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
         <span className='login-go-icon'>{leaving ? <Spinner aria-hidden /> : <GoogleMark />}</span>
         {leaving ? LEAVING : SIGN_IN}
       </Button>
+      {/* 확장이 중심 기능이라 로그인하지 않아도 설치할 수 있게 같은 칸에 둔다(#1630). */}
+      <Link
+        href='/extension'
+        className={cn(buttonVariants({ variant: 'neutral' }), 'login-second')}
+      >
+        <Icons.puzzle aria-hidden />
+        확장 설치
+      </Link>
       <span role='status' className='sr-only'>
         {leaving ? LEAVING : ''}
         {exit === null ? '' : `${IN_APP_BLOCKED} ${openInSentence(exit)}`}

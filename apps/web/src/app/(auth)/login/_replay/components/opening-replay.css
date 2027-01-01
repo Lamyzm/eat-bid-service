@@ -1,161 +1,258 @@
-/* 그림 창 안의 첫 그림(SVG) 색과 창 아래 장면 막대·글을 소유한다. 자리 변수(`--win-*`·`--u`)와 꼴의 경계는 `login-stage.css`가 정한다. */
-.login-face {
-  fill: var(--eb-login-face);
-}
-.login-ray {
-  fill: var(--eb-login-ray);
-}
-.login-hand {
-  fill: none;
-  stroke: var(--eb-login-hand);
-  stroke-linecap: round;
-}
-.login-hand-pin {
-  fill: var(--eb-login-hand);
-}
-.login-picks {
+/* 그림 자리 안의 칸 셋과 그 위의 글을 소유한다. canvas는 여기서 정한 칸의 자리·모서리·글자 크기를 재어 그린다(`measure-room.ts`). 좁은 창에서는 좁은 칸 둘이
+   오른쪽에 위아래로, 넓은 창에서는 나란히 선다. 배율(`--u`)과 꼴의 경계는 `login-stage.css`가 정한다. */
+.login-replay {
+  --slot-w: calc(54 * var(--t));
+  --slot-gap: calc(6 * var(--t));
   position: absolute;
-  z-index: 1;
-  left: var(--win-x);
-  /* 누르는 자리는 32px이고, 보이는 막대는 그 가운데 가는 선이다. */
-  top: calc(var(--win-y) + var(--win-w) - 1px);
-  width: var(--win-w);
-  display: flex;
-  gap: 6px;
+  inset: 0;
 }
-.login-stage .login-pick {
-  flex: 1;
-  min-width: 0;
-  height: calc(32 * var(--u));
-  padding: 0;
-  border: 0;
-  border-radius: calc(8 * var(--u));
-  background: none;
+/* 첫 로고다. 몫은 `logo-shape.ts`의 `LOGO_SHARE`와 같아야 canvas가 이어받을 때 튀지 않는다. */
+.login-poster {
+  width: 80%;
+  height: 72%;
+  fill: var(--eb-login-sheet);
 }
-.login-pick-track {
+/* 글자 크기는 그림 안 이름표(`하한`·`11시`)의 기준이다. */
+.login-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: calc(5 * var(--u));
+  height: 100%;
+  font-size: calc(15 * var(--t));
+}
+.login-scene-tile {
+  position: absolute;
+  inset: 0 calc(var(--slot-w) + var(--slot-gap)) 0 0;
   overflow: hidden;
-  border-radius: calc(9 * var(--u));
-  background: var(--eb-login-track);
-  transition: background-color 0.15s;
+  border-radius: var(--tile-r);
+  color: var(--login-on);
+  /* 장면이 바뀌면 새 칸이 오른쪽에서 펼쳐져 이 시간 뒤에 글 자리를 덮는다. 그전에는 앞 칸의 글 색을 지킨다. */
+  --login-covered: 0.45s;
+  transition: color 0.1s var(--login-covered);
+}
+.login-stage .login-slot {
+  position: absolute;
+  right: 0;
+  display: block;
+  width: var(--slot-w);
+  height: calc((100% - var(--slot-gap)) / 2);
+  padding: 0;
+  border: 0;
+  border-radius: calc(18 * var(--t));
+  background: none;
+  color: var(--login-on);
+  white-space: normal;
+}
+.login-slot:first-of-type {
+  top: 0;
+}
+.login-slot:last-of-type {
+  bottom: 0;
 }
 @media (hover: hover) {
-  .login-pick:hover .login-pick-track {
-    background: var(--eb-login-track-hover);
+  .login-stage .login-slot:hover {
+    background: var(--eb-login-slot-hover);
+    color: var(--login-on);
   }
 }
-.login-pick:active .login-pick-track {
-  background: var(--eb-login-track-press);
+.login-slot-name {
+  position: absolute;
+  inset: calc(10 * var(--t)) calc(10 * var(--t)) auto;
+  font-size: calc(14 * var(--t));
+  line-height: calc(17 * var(--t));
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
-.login-pick-fill {
+.login-slot-named {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+
+/* 칸 색과 짝인 글 색이다. 큰 칸은 그림 전체의 장면을, 좁은 칸은 제 장면을 따른다. */
+[data-scene='opening'] {
+  --login-on: var(--eb-login-on-opening);
+  --login-on-2: var(--eb-login-on-opening-2);
+  --login-fill: var(--eb-login-on-opening);
+  --login-track: var(--eb-login-on-opening-track);
+}
+[data-scene='winner'] {
+  --login-on: var(--eb-login-on-winner);
+  --login-on-2: var(--eb-login-on-winner-2);
+  --login-fill: var(--eb-login-on-winner);
+  --login-track: var(--eb-login-on-winner-track);
+}
+[data-scene='nation'] {
+  --login-on: var(--eb-login-on-nation);
+  --login-on-2: var(--eb-login-on-nation-2);
+  --login-fill: var(--eb-login-tile-opening);
+  --login-track: var(--eb-login-on-nation-track);
+}
+
+/* ── 장면 막대 셋과 글 ── 로고가 서 있는 동안에는 아직 없다. */
+.login-bars {
+  position: absolute;
+  left: calc(16 * var(--t));
+  top: calc(21 * var(--t));
+  display: flex;
+  gap: calc(7 * var(--t));
+  opacity: 0;
+  transition: opacity 0.3s 0.9s;
+}
+[data-playing] .login-bars {
+  opacity: 1;
+}
+.login-bar {
+  width: calc(34 * var(--t));
+  height: calc(5 * var(--t));
+  overflow: hidden;
+  border-radius: calc(9 * var(--t));
+  background: var(--login-track);
+  transition: background-color 0.1s var(--login-covered);
+}
+.login-bar-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--eb-login-sheet);
+  background: var(--login-fill);
+  transition: background-color 0.1s var(--login-covered);
   transform: scaleX(0);
   transform-origin: 0 0;
 }
-.login-stage .login-pick:focus-visible {
-  outline: 3px solid var(--eb-login-sheet);
-  outline-offset: 0;
-}
 .login-captions {
   position: absolute;
-  z-index: 1;
-  left: 20px;
-  --text-h: 190px;
-  /* 가장 긴 글(제목 석 줄, 설명 다섯 줄)이 낮은 창에서도 화면 안에서 끝난다. */
-  top: min(var(--win-y) + 12px, 100cqh - var(--text-h) - 6px);
-  width: calc(var(--win-x) - 36px);
-  height: var(--text-h);
-  color: var(--eb-login-sheet);
+  left: calc(16 * var(--t));
+  right: calc(8 * var(--t));
+  top: calc(40 * var(--t));
 }
 .login-caption {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.15s;
 }
 .login-caption-on {
   opacity: 1;
-  transition: opacity 0.35s 0.05s;
+  transition: opacity 0.35s;
 }
 .login-caption-title {
-  margin-bottom: 4px;
-  font-size: 20px;
-  line-height: 27px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: calc(20 * var(--t));
+  line-height: 1.28;
+  font-weight: 800;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
-  text-wrap: balance;
+}
+.login-caption-title .login-caption-line {
+  display: block;
+  white-space: nowrap;
 }
 .login-caption-detail {
-  font-size: calc(15 * var(--u));
-  line-height: calc(21 * var(--u));
+  max-width: calc(128 * var(--t));
+  margin-top: calc(5 * var(--t));
+  font-size: calc(14.5 * var(--t));
+  line-height: calc(19.5 * var(--t));
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
-  text-wrap: balance;
-}
-@container login-stage (max-width: 374px) or (max-height: 600px) {
-  .login-captions {
-    --text-h: 174px;
-  }
-  .login-caption-title {
-    margin-bottom: 2px;
-    font-size: 18px;
-    line-height: 24px;
-  }
-  .login-caption-detail {
-    line-height: 20px;
-  }
-}
-.login-scene:has([data-unfolds]) :is(.login-picks, .login-captions) {
-  animation: login-appear 0.4s ease-out 0.6s backwards;
+  color: var(--login-on-2);
+  transition: color 0.1s var(--login-covered);
 }
 .login-unbroken {
   white-space: nowrap;
 }
 .login-example {
-  margin-right: calc(7 * var(--u));
-  padding: 1px calc(7 * var(--u));
-  border-radius: calc(6 * var(--u));
+  display: inline-block;
+  margin-right: calc(6 * var(--t));
+  padding: 0 calc(8 * var(--t));
+  border-radius: calc(7 * var(--t));
   background: var(--eb-login-sheet);
-  color: var(--eb-login-link);
-  font-size: calc(14 * var(--u));
+  color: var(--eb-login-note);
+  font-size: 0.9em;
   font-weight: 700;
 }
 
-@container login-stage (min-width: 905px) or ((min-width: 760px) and (max-aspect-ratio: 5/6)) {
-  .login-picks {
-    left: calc(var(--win-x) + 0.06 * var(--win-w));
-    top: calc(var(--win-y) + var(--win-w) + 6 * var(--u));
-    width: calc(0.88 * var(--win-w));
-    gap: calc(8 * var(--u));
+@container login-stage (min-width: 905px) and (min-aspect-ratio: 5/6) {
+  .login-replay {
+    --slot-w: calc(96 * var(--u));
+    --slot-gap: calc(10 * var(--u));
   }
-  .login-captions {
-    left: calc(var(--win-x) + 0.06 * var(--win-w));
-    top: calc(var(--win-y) + var(--win-w) + 40 * var(--u));
-    width: calc(1.02 * var(--win-w));
-    height: calc(90 * var(--u));
+  .login-canvas {
+    font-size: calc(17 * var(--u));
   }
-  .login-caption-title {
-    margin-bottom: 0;
-    font-size: calc(24 * var(--u));
-    line-height: calc(34 * var(--u));
-    text-wrap: wrap;
+  .login-scene-tile {
+    right: calc(2 * (var(--slot-w) + var(--slot-gap)));
   }
-  .login-caption-detail {
-    font-size: calc(16 * var(--u));
+  .login-stage .login-slot {
+    top: 0;
+    bottom: 0;
+    height: 100%;
+    border-radius: calc(32 * var(--u));
+  }
+  .login-slot:first-of-type {
+    right: calc(var(--slot-w) + var(--slot-gap));
+  }
+  .login-slot-name {
+    inset: calc(30 * var(--u)) 0 auto;
+    font-size: calc(17 * var(--u));
     line-height: calc(24 * var(--u));
   }
-}
-@container login-stage (min-width: 760px) and (max-aspect-ratio: 5/6) {
-  .login-picks,
+  .login-bars {
+    left: calc(38 * var(--u));
+    top: calc(37 * var(--u));
+    gap: calc(7 * var(--u));
+  }
+  .login-bar {
+    width: calc(64 * var(--u));
+    height: calc(6 * var(--u));
+  }
   .login-captions {
-    left: var(--win-x);
+    left: calc(38 * var(--u));
+    top: calc(68 * var(--u));
   }
   .login-caption-title {
-    font-size: calc(20 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: calc(43 * var(--u));
+  }
+  .login-caption-detail {
+    max-width: none;
+    margin-top: calc(10 * var(--u));
+    font-size: calc(17 * var(--u));
+    line-height: calc(26 * var(--u));
+  }
+  .login-caption-detail .login-caption-line {
+    display: block;
+  }
+  .login-example {
+    margin-right: calc(6 * var(--u));
+    padding: 0 calc(8 * var(--u));
+    border-radius: calc(7 * var(--u));
+  }
+}
+/* 넓은 꼴이 막 시작되는 창이다. 큰 칸이 좁아 글이 그림을 덮지 않게 옆 칸과 글을 줄인다. */
+@container login-stage (min-width: 905px) and (max-width: 1199px) and (min-aspect-ratio: 5/6) {
+  .login-replay {
+    --slot-w: calc(64 * var(--u));
+    --slot-gap: calc(8 * var(--u));
+  }
+  .login-canvas {
+    font-size: calc(15 * var(--u));
+  }
+  .login-slot-name {
+    inset: calc(28 * var(--u)) calc(8 * var(--u)) auto;
+    font-size: calc(16 * var(--u));
+    line-height: calc(20 * var(--u));
+  }
+  .login-bars,
+  .login-captions {
+    left: calc(28 * var(--u));
+  }
+  .login-caption-title {
+    font-size: calc(26 * var(--u));
+    line-height: calc(33 * var(--u));
+  }
+  .login-caption-detail {
+    font-size: calc(15 * var(--u));
+    line-height: calc(22 * var(--u));
   }
 }

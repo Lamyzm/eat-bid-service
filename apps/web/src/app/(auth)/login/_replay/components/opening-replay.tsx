@@ -1,98 +1,65 @@
 /**
- * @module 책임: 로고의 네모 자리에 서는 그림 창과 그 아래 장면 막대 셋·글을 그린다. 첫 그림은 서버가 그린 `poster`이고, 재생기가 오면 canvas가 이어받는다.
+ * @module 책임: 로그인 화면의 그림 — 지금 장면의 큰 칸(진행 막대와 글)과 다음 장면이 기다리는 좁은 칸 둘 — 을 조립한다. 칸의 색과 그림은 뒤에 깔린 canvas가
+ * 칠하고, 재생기가 오기 전에는 첫 HTML의 로고가 서 있다.
  */
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-
-import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
-
-import { LoginShapes } from '@/app/(auth)/login/_components/login-shapes';
 import { useOpeningReplay } from '../hooks/use-opening-replay';
 import { REPLAY_SCENES } from '../utils/replay-data';
 import type { SceneIndex } from '../utils/replay-shapes';
+import { ReplayCaptions } from './replay-captions';
+import { ReplayPoster } from './replay-poster';
+import { ReplaySlot } from './replay-slot';
 import './opening-replay.css';
 
-const SCENES = REPLAY_SCENES.map((scene, index) => ({ ...scene, index: index as SceneIndex }));
-
-/** 덩이 안에서는 줄이 갈라지지 않고 덩이 사이에서만 갈라진다. */
-function Unbroken({ parts }: { readonly parts: readonly string[] }) {
-  return parts.map((part, index) => (
-    <span key={part}>
-      {index === 0 ? null : parts[index - 1]?.endsWith('~') ? <wbr /> : ' '}
-      <span className='login-unbroken'>{part}</span>
-    </span>
-  ));
-}
-
-export function OpeningReplay({ poster }: { readonly poster: ReactNode }) {
-  const { view, canvas, bars, showScene, hold } = useOpeningReplay();
-  // 다른 화면에 갔다가 돌아오면 브라우저가 CSS 움직임을 처음부터 다시 돌린다. 한 번 펼쳐진 로고는 그대로 둔다.
-  const [unfolded, setUnfolded] = useState(false);
-  const shapes = useRef<HTMLDivElement>(null);
-  // 펼침은 첫 HTML의 CSS로 시작한다. 이 코드가 그보다 늦게 붙으면 끝났다는 알림이 이미 지나갔으므로, 남은 움직임이 없는지 직접 본다.
-  useEffect(() => {
-    if (shapes.current?.getAnimations().length === 0) setUnfolded(true);
-  }, []);
+export function OpeningReplay() {
+  const { view, canvas, main, next, last, bars, showScene, hold } = useOpeningReplay();
+  const waiting = view.kind === 'poster';
+  const slots = [
+    { ref: next, scene: ((view.scene + 1) % 3) as SceneIndex },
+    { ref: last, scene: ((view.scene + 2) % 3) as SceneIndex }
+  ];
   return (
-    <section aria-label='개찰 그림' className='login-replay'>
-      <LoginShapes
-        shapesRef={shapes}
-        unfolds={!unfolded}
-        onUnfolded={() => setUnfolded(true)}
+    <section
+      aria-label='개찰 그림'
+      data-scene={REPLAY_SCENES[view.scene]!.id}
+      data-playing={waiting ? undefined : ''}
+      className='login-replay'
+    >
+      {waiting ? <ReplayPoster /> : null}
+      <canvas ref={canvas} aria-hidden className='login-canvas' />
+      <div
+        ref={main}
+        className='login-scene-tile'
         onPointerEnter={(event) => hold('pointer', event.pointerType === 'mouse')}
         onPointerLeave={() => hold('pointer', false)}
       >
-        {view.kind === 'poster' ? poster : null}
-        <canvas ref={canvas} aria-hidden className='login-figure' />
-      </LoginShapes>
-      <div role='group' aria-label='장면 고르기' className='login-picks'>
-        {SCENES.map(({ pick, index }) => (
-          <Button
-            key={pick}
-            type='button'
-            variant='ghost'
-            interaction='quiet'
-            aria-label={pick}
-            aria-current={view.scene === index ? 'true' : undefined}
-            className='login-pick'
-            onClick={() => showScene(index)}
-            // 키보드로 막대에 와 있는 동안은 그 장면에 머문다. 마우스로 누른 막대는 초점이 남아도 계속 이어진다.
-            onFocus={(event) => hold('focus', event.currentTarget.matches(':focus-visible'))}
-            onBlur={() => hold('focus', false)}
-          >
-            <span className='login-pick-track'>
+        <div aria-hidden className='login-bars'>
+          {REPLAY_SCENES.map(({ id }, index) => (
+            <span key={id} className='login-bar'>
               <span
                 ref={(bar) => {
                   bars.current[index] = bar;
                 }}
-                className='login-pick-fill'
+                className='login-bar-fill'
               />
             </span>
-          </Button>
-        ))}
+          ))}
+        </div>
+        <ReplayCaptions shown={view.captioned ? view.scene : null} />
       </div>
-      <div className='login-captions'>
-        {SCENES.map(({ pick, title, detail, example, index }) => {
-          const shown = view.captioned && view.scene === index;
-          return (
-            <div
-              key={pick}
-              aria-hidden={!shown}
-              className={cn('login-caption', shown && 'login-caption-on')}
-            >
-              <p className='login-caption-title'>
-                <Unbroken parts={title} />
-              </p>
-              <p className='login-caption-detail'>
-                {example ? <span className='login-example'>예시</span> : null}
-                <Unbroken parts={detail} />
-              </p>
-            </div>
-          );
-        })}
-      </div>
+      {slots.map(({ ref, scene }, place) => (
+        <ReplaySlot
+          key={place}
+          ref={ref}
+          scene={REPLAY_SCENES[scene]!}
+          named={view.slotted}
+          // 재생기가 오기 전에는 좁은 칸이 아직 없다.
+          inert={waiting}
+          onClick={() => showScene(scene)}
+          onFocusVisible={(focused) => hold('focus', focused)}
+        />
+      ))}
     </section>
   );
 }
