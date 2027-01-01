@@ -1,12 +1,13 @@
 /**
- * @module 책임: 결과가 나온 공고의 사업장 칸마다 넣은 값과 등수를 정하고, 하한 위와 하한미달이 몇 곳인지 센다. 넣지 않은 사업장도 자리에 남겨, 빠진 칸을 등록하지
- * 않은 사업장으로 읽지 않게 한다.
+ * @module 책임: 결과가 나온 공고의 사업장 칸마다 넣은 값과 등수를 정하고, 하한 위와 하한미달이 몇 곳인지 센다. 넣지 않은 사업장은 마감 전에 받은 추천과 함께 자리에 남겨,
+ * 빠진 칸을 등록하지 않은 사업장으로 읽지 않게 한다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { BusinessCell } from '@/app/(workspace)/auctions/[auctionId]/_utils/business-cells';
+import { receivedOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits, rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
@@ -27,6 +28,17 @@ export function resultCells(
     const rate = own?.rate ?? (bid === null ? null : rateOf(bid.rate.value));
     const amount = own === null ? (bid?.amount.amount ?? null) : own.amount;
     const text = resultTextOf(outcome, businessId, roster)?.text ?? null;
+    const received = receivedOf(outcome, businessId);
+    if (received !== null && text !== null)
+      return {
+        businessId,
+        name,
+        main: { kind: 'value', text: rateDigits(received.rate) },
+        note: { text, tone: 'received' },
+        suggested: null,
+        amount: wonText(received.amount),
+        copy: null
+      };
     return {
       businessId,
       name,

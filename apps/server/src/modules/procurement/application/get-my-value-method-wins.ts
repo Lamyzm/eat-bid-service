@@ -9,6 +9,7 @@ import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import { kstMonthsBetween, type KstMonth } from "../domain/kst-month";
 import type { LedgerValue } from "./auction-ledger-row";
@@ -17,9 +18,9 @@ import { RESULT_PERIODS_CALCULATION_VERSION, RESULT_PERIODS_FIRST_MONTH, trailin
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { readLedgerAuctions, type LedgerAuctionRecord } from "./my-ledger-auctions";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
-import { yearSpansOf, type ResultSpan } from "./result-period-tally";
+import { yearSpansOf, type ResultSpan, type ResultTallyAuction } from "./result-period-tally";
 import type { SelectableValueModel } from "../domain/value-model-selection";
-import { comparisonsOf, replayComparisonOf, selectedSourceOf, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
+import { comparisonOf, replayComparisonOf, selectedSourceOf, type AuctionComparison, type ReplayPick, type ResultReplayComparison } from "./replay-comparison";
 import { splitCalculationVersion } from "../shared/value-split/application/account-replay-values";
 
 /** 방식 줄의 순서다 — 그 달 선정이 첫 줄이라 홈 기본 칸(`replayWins`)과 같은 숫자가 표 맨 위에 선다. 공개 계약 `VALUE_METHODS`와 같다. */
@@ -109,46 +110,48 @@ export class GetMyValueMethodWins {
 
   execute(input: GetMyValueMethodWinsInput): Effect.Effect<MyValueMethodWinsRecord, MyValueMethodWinsFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input),
+      try: (signal) => this.read(input, new LongComputation(signal)),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden || cause instanceof ValueMethodCursorUnknown
         ? cause
         : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(input: GetMyValueMethodWinsInput): Promise<MyValueMethodWinsRecord> {
+  private async read(input: GetMyValueMethodWinsInput, work: LongComputation): Promise<MyValueMethodWinsRecord> {
     // 요청당 한 번 읽는다. 창의 끝과 이번 달이 같은 시각을 쓴다(AGENTS 17).
     const { asOf, span: record } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
     const span = trailingSpan(record, input.range, VALUE_METHOD_DEFAULT_MONTHS);
     // 공고 고르기·선정 값은 결과 기간 집계와 같은 칸이다 — `selected` 줄이 홈 `replayWins`와 같은 숫자다. 소유 판정(403)도 여기서 먼저 한다.
-    const tally = await this.tallies.read(this.snapshot, { workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withModels: true });
+    const tally = await this.tallies.read(this.snapshot, { work, workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withModels: true });
     const shownMonths = kstMonthsBetween(span.fromMonth, span.throughMonth).slice(-VALUE_METHOD_MONTHS);
-    const methods = VALUE_METHOD_PICKS.map((method) => ({
+    const compare = (period: ResultSpan, method: ReplayPick, businessIds?: readonly bigint[]) =>
+      replayComparisonOf(work, tally.tallies.auctions(period, businessIds), method);
+    const methods = await work.map(VALUE_METHOD_PICKS, async (method) => ({
       method,
-      comparison: replayComparisonOf(tally.tallies.auctions(span), method),
-      months: shownMonths.map((month) => ({ month, comparison: replayComparisonOf(tally.tallies.auctions({ fromMonth: month, throughMonth: month }), method) })),
+      comparison: await compare(span, method),
+      months: await work.map(shownMonths, async (month) => ({ month, comparison: await compare({ fromMonth: month, throughMonth: month }, method) })),
       ...(input.include?.years === true
-        ? { years: yearSpansOf(span).map((year) => ({ ...year, comparison: replayComparisonOf(tally.tallies.auctions(year), method) })) }
+        ? { years: await work.map(yearSpansOf(span), async (year) => ({ ...year, comparison: await compare(year, method) })) }
         : {}),
     }));
     // 사업장 하나만 고른 칸에서 세므로 `businessId`를 그 사업장으로 부른 숫자와 같다.
-    const businesses = input.include?.businesses !== true ? null : tally.selected.map((business) => ({
+    const businesses = input.include?.businesses !== true ? null : await work.map(tally.selected, async (business) => ({
       registeredBusinessId: business.registeredBusinessId,
       linked: business.supplierPartyId !== null,
-      methods: VALUE_METHOD_PICKS.map((method) => {
-        const comparison = replayComparisonOf(tally.tallies.auctions(span, [business.registeredBusinessId]), method);
+      methods: await work.map(VALUE_METHOD_PICKS, async (method) => {
+        const comparison = await compare(span, method, [business.registeredBusinessId]);
         return { method, compared: comparison?.compared ?? 0, replayWon: comparison?.replayWon ?? 0 };
       }),
     }));
     const selectedSource = input.include?.selectedSource !== true ? null : {
-      method: selectedSourceOf(tally.tallies.auctions(span)),
-      months: shownMonths.map((month) => ({ month, method: selectedSourceOf(tally.tallies.auctions({ fromMonth: month, throughMonth: month })) })),
+      method: await selectedSourceOf(work, tally.tallies.auctions(span)),
+      months: await work.map(shownMonths, async (month) =>
+        ({ month, method: await selectedSourceOf(work, tally.tallies.auctions({ fromMonth: month, throughMonth: month })) })),
     };
     const head = { asOf, calculationVersion: splitCalculationVersion(VALUE_METHOD_CALCULATION_VERSION, tally.splitRule), span, methods, businesses, selectedSource, roundSummaryBuildId: tally.roundSummary?.buildId ?? null, replayBuild: tally.replayBuild };
     if (input.missedMethod === null) return { ...head, missed: null };
     // 놓친 공고는 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다 — 숫자의 `replayWonMissed`와 같은 공고다.
-    const missed = [...comparisonsOf(tally.tallies.auctions(span), input.missedMethod)]
-      .flatMap((comparison) => comparison.winner === undefined && comparison.replayWin !== null ? [{ ...comparison, replayWin: comparison.replayWin }] : [])
+    const missed = (await missedOf(work, tally.tallies.auctions(span), input.missedMethod))
       .sort((left, right) => right.day.localeCompare(left.day) || (left.auctionAttemptId < right.auctionAttemptId ? 1 : -1));
     const start = input.cursor === null ? 0 : missed.findIndex((row) => row.auctionAttemptId === input.cursor) + 1;
     if (start === 0 && input.cursor !== null) throw new ValueMethodCursorUnknown();
@@ -174,4 +177,16 @@ export class GetMyValueMethodWins {
       },
     };
   }
+}
+
+/** 고른 사업장 어느 곳도 낙찰하지 못했고 그 방식 값이었다면 낙찰인 공고다. */
+async function missedOf(work: LongComputation, auctions: Iterable<ResultTallyAuction>, method: ReplayPick) {
+  const missed: (AuctionComparison & { readonly replayWin: LedgerValue })[] = [];
+  for (const auction of auctions) {
+    if (work.due()) await work.turn();
+    const comparison = comparisonOf(auction, method);
+    if (comparison === null || comparison.winner !== undefined || comparison.replayWin === null) continue;
+    missed.push({ ...comparison, replayWin: comparison.replayWin });
+  }
+  return missed;
 }

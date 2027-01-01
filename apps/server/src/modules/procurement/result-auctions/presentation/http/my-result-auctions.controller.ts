@@ -19,6 +19,7 @@ import { CurrentPrincipal } from "../../../../../platform/auth/principal.decorat
 import type { ResolvedPrincipal } from "../../../../../platform/auth/principal-reader";
 import { PrincipalGuard } from "../../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../../platform/effect/effect-runner";
+import { DisconnectSignal } from "../../../../../platform/http/disconnect-signal";
 import { ResponseSchema } from "../../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden } from "../../../../account/application/account-repository";
@@ -61,6 +62,7 @@ export class MyResultAuctionsController {
   async list(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(list.querySchema)) query: MyResultAuctionsQuery,
+    @DisconnectSignal() signal: AbortSignal,
   ): Promise<MyResultAuctionsV1Response> {
     try {
       return toMyResultAuctionsResponse(await this.runner.run(this.listAuctions.execute({
@@ -79,7 +81,7 @@ export class MyResultAuctionsController {
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
         ids: query.ids === undefined ? null : [...new Set(query.ids.map((value) => BigInt(value)))],
         withCounts: query.include?.includes("counts") === true,
-      })), { withTitle: query.include?.includes("title") === true });
+      }), { signal }), { withTitle: query.include?.includes("title") === true });
     } catch (error) {
       throw httpFailure(error);
     }

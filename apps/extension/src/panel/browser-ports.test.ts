@@ -7,17 +7,24 @@ type Updated = Parameters<PanelBrowserHost['tabs']['onUpdated']['addListener']>[
 type Message = (message: unknown, sender: { readonly tab?: { readonly id?: number } }) => void;
 
 /** 패널이 듣는 크롬 신호를 시험이 직접 울린다. `active`는 패널 창에서 지금 보고 있는 탭이다. */
-function panelHost(options: { readonly search?: string; readonly active?: number } = {}) {
+function panelHost(options: { readonly search?: string; readonly active?: number; readonly visibilityState?: DocumentVisibilityState } = {}) {
+  let active = options.active;
   const updated: Updated[] = [];
   const activated: ((active: { readonly windowId: number }) => void)[] = [];
   const focused: ((windowId: number) => void)[] = [];
   const messages: Message[] = [];
   const visibility: (() => void)[] = [];
+  const joined: number[] = [];
+  const left: number[] = [];
   const host: PanelBrowserHost = {
     runtime: { sendMessage: async () => undefined, onMessage: { addListener: (listener: Message) => void messages.push(listener) } },
     tabs: {
-      query: async () => (options.active === undefined ? [] : [{ id: options.active, windowId: 1 }]),
+      query: async () => (active === undefined ? [] : [{ id: active, windowId: 1 }]),
       sendMessage: async () => null,
+      connect: (tabId) => {
+        joined.push(tabId);
+        return { disconnect: () => void left.push(tabId), onDisconnect: { addListener: () => undefined } };
+      },
       onActivated: { addListener: (listener) => void activated.push(listener) },
       onUpdated: { addListener: (listener) => void updated.push(listener) },
     },
@@ -25,10 +32,10 @@ function panelHost(options: { readonly search?: string; readonly active?: number
   };
   const document = {
     location: { search: options.search ?? '' },
-    visibilityState: 'visible',
+    visibilityState: options.visibilityState ?? 'visible',
     addEventListener: (_type: string, listener: () => void) => void visibility.push(listener),
-  } as unknown as Document;
-  const ports = browserPanelPorts(host, document, { writeText: async () => undefined });
+  };
+  const ports = browserPanelPorts(host, document as unknown as Document, { writeText: async () => undefined });
   const heard = { refresh: 0, amount: 0 };
   const returned = { count: 0 };
   ports.onReturn(() => { returned.count += 1; });
@@ -41,19 +48,56 @@ function panelHost(options: { readonly search?: string; readonly active?: number
     return { ...heard };
   };
   return {
+    joined,
+    left,
+    viewTab: (tabId: number) => void (active = tabId),
     load: (tabId: number, status = 'complete') => settle(() => updated.forEach((listener) => listener(tabId, { status }))),
     activate: (windowId = 1) => settle(() => activated.forEach((listener) => listener({ windowId }))),
     focusWindow: async (windowId: number) => {
       await settle(() => focused.forEach((listener) => listener(windowId)));
       return returned.count;
     },
-    show: () => settle(() => visibility.forEach((listener) => listener())),
+    show: (visibilityState: DocumentVisibilityState = 'visible') =>
+      settle(() => {
+        document.visibilityState = visibilityState;
+        visibility.forEach((listener) => listener());
+      }),
     say: (type: string, tabId?: number) =>
       settle(() => messages.forEach((listener) => listener({ type }, tabId === undefined ? {} : { tab: { id: tabId } }))),
   };
 }
 
 describe('패널이 다시 모을 때의 신호', () => {
+  test('열리자마자 보고 있는 탭에 패널이 열려 있다는 통로를 잇고 탭을 옮기면 새 탭에 다시 잇는다', async () => {
+    const panel = panelHost({ active: 7 });
+    await Bun.sleep(0);
+    expect(panel.joined).toEqual([7]);
+    panel.viewTab(8);
+    await panel.activate();
+    expect({ joined: panel.joined, left: panel.left }).toEqual({ joined: [7, 8], left: [7] });
+  });
+
+  test('다른 패널에 자리를 내줘 숨은 동안에는 통로를 끊고 다시 보이면 잇는다', async () => {
+    const panel = panelHost({ active: 7 });
+    await Bun.sleep(0);
+    expect((await panel.show('hidden')).refresh).toBe(0);
+    expect(panel.left).toEqual([7]);
+    await panel.show();
+    expect(panel.joined).toEqual([7, 7]);
+  });
+
+  test('문서가 hidden으로 시작한 패널은 보인다는 신호를 기다리지 않고 통로를 잇는다', async () => {
+    const panel = panelHost({ active: 7, visibilityState: 'hidden' });
+    await Bun.sleep(0);
+    expect(panel.joined).toEqual([7]);
+  });
+
+  test('탭을 묻는 사이에 숨으면 늦게 온 답으로 통로를 잇지 않는다', async () => {
+    const panel = panelHost({ active: 7 });
+    await panel.show('hidden');
+    expect(panel.joined).toEqual([]);
+  });
+
   test('다른 탭이 로딩을 마쳐도 다시 모으지 않고 보고 있는 탭이 마치면 다시 모은다', async () => {
     const panel = panelHost({ active: 7 });
     expect((await panel.load(8)).refresh).toBe(0);

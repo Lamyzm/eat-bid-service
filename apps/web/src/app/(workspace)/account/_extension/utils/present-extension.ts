@@ -19,7 +19,7 @@ export function extensionView(businesses: readonly MyReadinessBusiness[]): Exten
     return {
       isConnected: false,
       name: '연결 전',
-      caption: '추가하면 eaT 공고 옆에 eatbid 값이 나와요',
+      caption: '설치하면 eaT 공고 옆에 eatbid 값이 나와요',
       guide: 'eaT 공고 옆에 eatbid 값이 나와요'
     };
   if (connected < businesses.length)

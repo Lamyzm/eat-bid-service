@@ -24,7 +24,16 @@ const outcome = {
     { businessId: '1', result: 'won', bid: bid('89.670'), rank: { rank: 1 } },
     { businessId: '2', result: 'above-floor', bid: bid('89.804'), rank: { rank: 3 } },
     { businessId: '3', result: 'below-floor', bid: bid('89.500'), rank: null },
-    { businessId: '4', result: 'not-bid', bid: null, rank: null }
+    {
+      businessId: '4',
+      result: 'not-bid',
+      bid: null,
+      rank: null,
+      shownValue: {
+        state: 'value',
+        value: { rate: { value: '89.7799' }, amount: { amount: '7711000.00' } }
+      }
+    }
   ]
 } as unknown as Opened;
 const row = (businessId: string, rate: string, rest: Partial<RosterRow>): RosterRow => ({
@@ -53,7 +62,7 @@ describe('결과가 나온 공고의 사업장 칸', () => {
       '89.670',
       '89.804',
       '89.500',
-      'none',
+      '89.779',
       'none'
     ]);
     expect(cells.map(({ note }) => note?.text ?? null)).toEqual([
@@ -65,6 +74,19 @@ describe('결과가 나온 공고의 사업장 칸', () => {
     ]);
     expect(cells[0]?.note?.tone).toBe('won');
     expect(cells.every(({ copy, suggested }) => copy === null && suggested === null)).toBe(true);
+  });
+
+  test('넣지 않은 사업장은 마감 전에 받은 추천과 금액이 서고, 받은 추천이 없으면 안 넣음만 남는다', () => {
+    const [received] = resultCells(outcome, roster, businesses).slice(3);
+    expect(received?.note).toEqual({ text: '안 넣음', tone: 'received' });
+    expect(received?.amount).toBe('7,711,000원');
+    const unseen = {
+      ...outcome,
+      rows: outcome.rows.map((row) => ({ ...row, shownValue: { state: 'none' } }))
+    } as unknown as Opened;
+    const [empty] = resultCells(unseen, roster, businesses).slice(3);
+    expect(empty?.main.kind).toBe('none');
+    expect(empty?.note).toEqual({ text: '안 넣음', tone: 'plain' });
   });
 
   test('하한 위와 하한미달을 사업장마다 한 번씩 세고, 하한을 모르면 세지 않는다', () => {

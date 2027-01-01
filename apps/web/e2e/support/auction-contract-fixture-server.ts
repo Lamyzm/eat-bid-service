@@ -92,8 +92,8 @@ const SUCCESS_RESPONSE_DELAY_MILLISECONDS = 350;
 // 셸 검사는 dev 서버의 첫 route 컴파일과 세션 게이트 뒤에 skeleton이 흐르므로 350ms로는 CI runner에서
 // 본문이 같은 chunk에 실려 올 수 있다. 관측 창을 넉넉히 둔다.
 const SHELL_RESPONSE_DELAY_MILLISECONDS = 1_500;
-// 움직임 줄이기 환경의 skeleton 검사는 goto·loading 찾기·skeleton 찾기를 차례로 기다린다. CI runner에서 그 셋이 5초를 넘겨 본문이 먼저
-// 도착한 적이 있어(#627) 창을 넉넉히 둔다. 검사는 skeleton을 보면 끝나므로 이 지연을 다 기다리지 않는다.
+// 움직임 줄이기 환경의 skeleton 검사가 본문보다 먼저 끝나게 넉넉히 늦춘다(#627). web 서버의 조회 예산이 이보다 먼저 끝나므로, 뼈대를
+// 붙잡아 두는 일은 검사 쪽이 script를 막아서 한다(#1652).
 const REDUCED_MOTION_RESPONSE_DELAY_MILLISECONDS = 15_000;
 const OPEN_DEADLINE_OFFSET_MILLISECONDS = 24 * 60 * 60 * 1_000;
 const OPEN_OPENED_OFFSET_MILLISECONDS = 27 * 60 * 60 * 1_000;

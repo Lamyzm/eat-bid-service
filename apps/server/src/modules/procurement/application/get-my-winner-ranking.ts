@@ -7,6 +7,7 @@ import { Effect } from "effect";
 
 import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonthsBetween, type KstMonth } from "../domain/kst-month";
@@ -119,20 +120,20 @@ export class GetMyWinnerRanking {
 
   execute(input: GetMyWinnerRankingInput): Effect.Effect<MyWinnerRankingRecord, MyWinnerRankingFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input),
+      try: (signal) => this.read(input, new LongComputation(signal)),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(input: GetMyWinnerRankingInput): Promise<MyWinnerRankingRecord> {
+  private async read(input: GetMyWinnerRankingInput, work: LongComputation): Promise<MyWinnerRankingRecord> {
     // 요청당 한 번 읽는다. 창의 끝과 이번 달이 같은 시각을 쓴다(AGENTS 17).
     const { asOf, span: record } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
     const span = winnerRankingSpan(record, input.range);
     // 공고 고르기는 결과 기간 집계와 같은 칸이다 — 같은 구간이면 넣은 공고 수가 같다. 소유 판정(남의 사업장 403)도 여기서 먼저 한다.
-    const rows = await this.tallies.readRows(this.snapshot, { workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withWinner: true });
+    const rows = await this.tallies.readRows(this.snapshot, { work, workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, withWinner: true });
     // 이 응답은 다시 계산한 값을 싣지 않는다. 재생 성적과 지난 값 나누기를 묻지 않는다.
-    const tally = await this.tallies.readTallies(rows, { replayFor: new Set() });
-    const auctions = tally.tallies.auctionWinners(span);
+    const tally = await this.tallies.readTallies(work, rows, { replayFor: new Set() });
+    const auctions = await tally.tallies.auctionWinners(work, span);
     const counts = winnerCounts(auctions);
     const selectedParties = partiesOf(tally.selected);
     const wonByWinner = input.winnerId === null
@@ -148,8 +149,10 @@ export class GetMyWinnerRanking {
     const ranked = rankedWinners(counts, read.labels);
     const labeled = labelerOf(read.labels, read.account);
     const rankOf = new Map(ranked.map((rank) => [rank.supplierPartyId, rank]));
+    // 한글 이름을 견주는 정렬은 나눌 수 없다. 누적 순위가 같은 정렬을 한 번 더 하므로 둘을 잇지 않는다.
+    if (work.due()) await work.turn();
     const cumulative = input.includeCumulative
-      ? cumulativeRanking({ months: kstMonthsBetween(span.fromMonth, span.throughMonth), auctions, labels: read.labels, alsoParties: selectedParties })
+      ? await cumulativeRanking(work, { months: kstMonthsBetween(span.fromMonth, span.throughMonth), auctions, labels: read.labels, alsoParties: selectedParties })
       : null;
     const winnerRank = input.winnerId === null ? undefined : rankOf.get(input.winnerId);
     const median = medianAboveFloorOf(read.auctions);
