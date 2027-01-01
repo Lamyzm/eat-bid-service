@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { businessNumber } from './fake-accounts.mjs';
 import { fakeServerRequests, launchExtension, openPanelFor, type ExtensionBrowser } from './extension';
@@ -194,6 +194,25 @@ test('최근 1년은 지금 로그인한 사업장의 두 건수이고 기록을
   await expect(unlinked.panel.getByTestId('panel-year')).toContainText('투찰 기록을 아직 못 찾았어요');
   await expect(unlinked.panel.getByTestId('panel-year')).not.toContainText('0건');
   await unlinked.close();
+});
+
+test('둘째 사업장으로 보던 공고의 상세는 그 사업장으로 열고 등록이 풀린 업체면 공고만 연다', async () => {
+  const addressOpenedBy = async (press: Locator) => {
+    const [detail] = await Promise.all([browser.context.waitForEvent('page'), press.click()]);
+    await detail.waitForLoadState();
+    const address = detail.url();
+    await detail.close();
+    return address;
+  };
+  const second = await openPair({ firm: '여우비축산', brno: '900-00-00035' });
+  expect(await addressOpenedBy(second.panel.getByTestId('panel-open-auction'))).toBe(`${siteOrigin}/auctions/2797346?biz=42`);
+  await second.close();
+
+  const unregistered = await openPair({ firm: '예시푸드', brno: '900-00-00099' });
+  await expect(unregistered.panel.getByTestId('panel-message')).toHaveText('등록 안 된 사업장이에요');
+  const address = await addressOpenedBy(unregistered.panel.getByTestId('panel-today-list').getByRole('button').first());
+  expect(address).toMatch(/\/auctions\/[1-9][0-9]*$/u);
+  await unregistered.close();
 });
 
 test('공고를 열지 않은 화면은 오늘 넣을 공고를 값 없이 보이고 누르면 사이트의 그 공고를 연다', async () => {
