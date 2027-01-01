@@ -35,7 +35,7 @@ describe('전화할 곳의 글', () => {
     });
   });
 
-  test('이미 기록 받은 업체는 가장 최근 업체와 나머지 수로 적는다', () => {
+  test('이미 기록을 보낸 업체는 가장 최근 업체와 나머지 수로 적는다', () => {
     expect(recordFirmsText([])).toBeNull();
     expect(recordFirmsText([sent('7', '2026-12-28'), sent('8', '2026-12-30')])).toBe(
       '보기유통 8 12월 30일 외 1곳'

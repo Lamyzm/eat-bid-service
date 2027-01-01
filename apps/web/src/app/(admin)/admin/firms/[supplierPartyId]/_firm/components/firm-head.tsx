@@ -83,7 +83,7 @@ export function FirmHead({ titleId, initialFirm, initialSheet }: FirmHeadProps) 
       {call.seatCustomers === null && records === null ? null : (
         <div className='min-w-0 text-control font-semibold wrap-anywhere text-caution'>
           {call.seatCustomers === null ? null : <p>이 지역·품목 고객 · {call.seatCustomers}</p>}
-          {records === null ? null : <p>이미 기록 받은 업체 · {records}</p>}
+          {records === null ? null : <p>이미 기록을 보낸 업체 · {records}</p>}
         </div>
       )}
       <CallPlace

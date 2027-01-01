@@ -3,7 +3,6 @@ import { Temporal } from '@eatbid/domain';
 
 import type { OperatorFirmLedgerRowWire, OperatorFirmLedgerV1Response } from '@/api/operator';
 import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
-import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
 
 import {
   declineChangeText,
@@ -11,9 +10,7 @@ import {
   ledgerLines,
   ledgerView,
   LEDGER_ROW_LIMIT,
-  mapSearchHref,
-  ourCustomerLine,
-  regionShort
+  ourCustomerLine
 } from './present-firm';
 
 const today = Temporal.PlainDate.from('2026-12-11');
@@ -30,24 +27,7 @@ function firmRow(input: Parameters<typeof ledgerRow>[0] = {}): OperatorFirmLedge
   };
 }
 
-const href = (words: string) => `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(words)}`;
-
 describe('업체 한 곳 화면 글', () => {
-  test('지역 이름은 시군구로, 시도 전체는 시도로 줄인다', () => {
-    expect(regionShort('경남/김해시')).toBe('김해시');
-    expect(regionShort('경남/전체')).toBe('경남');
-    expect(regionShort('세종')).toBe('세종');
-    expect(regionShort('경상남도 전체')).toBe('경상남도');
-    expect(regionShort('창원시')).toBe('창원시');
-    expect(regionShort(null)).toBeNull();
-  });
-
-  test('지도 검색은 상호와 시군구로 찾고, 상호가 없으면 링크가 없다', () => {
-    expect(mapSearchHref('예시푸드', '경남/김해시')).toBe(href('예시푸드 김해시'));
-    expect(mapSearchHref('예시푸드', null)).toBe(href('예시푸드'));
-    expect(mapSearchHref(null, '경남/김해시')).toBeNull();
-  });
-
   test('전화하지 않을 업체인지는 바꾼 기록의 첫 줄이 정하고, 기록이 없으면 아니다', () => {
     expect(declineStanding([])).toEqual({ kind: 'off' });
     const on = {

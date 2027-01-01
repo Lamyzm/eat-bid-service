@@ -24,7 +24,7 @@ describe('연락 상태 글', () => {
     });
     expect(text({ lastContact, nextContactOn: '2027-01-04' })).toEqual({
       tone: 'due',
-      text: '다시 연락할 날 지남'
+      text: '다시 연락할 날이 지났어요'
     });
     expect(text({ lastContact, nextContactOn: '2027-01-06' })).toEqual({
       tone: 'plain',

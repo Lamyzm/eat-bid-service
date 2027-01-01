@@ -72,7 +72,7 @@ function SeatHead({ block }: { readonly block: SeatBlock }) {
       {records === null ? null : (
         <p className='flex min-w-0 items-center gap-1.5 font-semibold text-caution'>
           <Icons.send aria-hidden className='size-4 shrink-0' />
-          <span className='wrap-anywhere'>이미 기록 받은 업체 · {records}</span>
+          <span className='wrap-anywhere'>이미 기록을 보낸 업체 · {records}</span>
         </p>
       )}
     </div>

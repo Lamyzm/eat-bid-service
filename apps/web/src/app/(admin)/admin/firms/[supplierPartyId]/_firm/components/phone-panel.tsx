@@ -10,14 +10,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { OperatorCallFirm } from '@/api/operator-calls';
 import { FIRM_PHONE_ANCHOR } from '@/routing/admin';
 import { dateText } from '@/shared/lib/kst-text';
-import { Button, buttonVariants } from '@/shared/ui/button';
-import { Icons } from '@/shared/ui/icons';
+import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { useClearPhone, useSetPhone } from '../hooks/use-firm';
 import { useReplacementFocus } from '../hooks/use-replacement-focus';
+import type { PhoneSearch as Search } from '../utils/phone-search';
 import { phoneSourceText } from '../utils/phone-source';
 import { PhoneForm } from './phone-form';
+import { MapLink, PhoneSearch } from './phone-search';
 
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
@@ -26,11 +27,10 @@ type Phone = NonNullable<OperatorCallFirm['phone']>;
 interface PhonePanelProps {
   readonly supplierPartyId: string;
   readonly phone: Phone | null;
-  /** 상호를 모르는 업체는 찾을 말이 없어 null이다. */
-  readonly mapHref: string | null;
+  readonly search: Search;
 }
 
-export function PhonePanel({ supplierPartyId, phone, mapHref }: PhonePanelProps) {
+export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) {
   const id = useId();
   const save = useSetPhone(supplierPartyId);
   const clear = useClearPhone(supplierPartyId);
@@ -51,7 +51,7 @@ export function PhonePanel({ supplierPartyId, phone, mapHref }: PhonePanelProps)
     panel.current?.querySelector('input')?.focus();
   }, []);
 
-  const map = mapHref === null ? null : <MapLink href={mapHref} />;
+  const [map] = search.maps;
   return (
     <section
       ref={panel}
@@ -74,24 +74,26 @@ export function PhonePanel({ supplierPartyId, phone, mapHref }: PhonePanelProps)
             <Button ref={replacement} variant='outline' onClick={() => show(true)}>
               번호 고치기
             </Button>
-            {map}
+            {map === undefined ? null : <MapLink href={map.href}>{map.name}</MapLink>}
           </div>
         </>
       ) : (
-        <PhoneForm
-          // 번호를 지우면 빈 칸에서 다시 시작한다.
-          key={showing}
-          phone={phone}
-          numberRef={replacement}
-          saving={save.isPending}
-          blocked={busy}
-          onSubmit={(next) => {
-            clear.reset();
-            expectChange();
-            save.mutate(next, settle);
-          }}
-          beside={map}
-        />
+        <>
+          <PhoneSearch search={search} />
+          <PhoneForm
+            // 번호를 지우면 빈 칸에서 다시 시작한다.
+            key={showing}
+            phone={phone}
+            numberRef={replacement}
+            saving={save.isPending}
+            blocked={busy}
+            onSubmit={(next) => {
+              clear.reset();
+              expectChange();
+              save.mutate(next, settle);
+            }}
+          />
+        </>
       )}
       {save.isError || clear.isError ? (
         <p role='alert' className='text-label text-danger'>
@@ -136,20 +138,5 @@ function PhoneOrigin({ phone }: { readonly phone: Phone }) {
         <span className='tabular-nums'>{dateText(phone.confirmedOn)} 확인</span>
       )}
     </p>
-  );
-}
-
-function MapLink({ href }: { readonly href: string }) {
-  return (
-    <a
-      href={href}
-      target='_blank'
-      rel='noopener noreferrer'
-      className={buttonVariants({ variant: 'outline' })}
-    >
-      네이버 지도
-      <Icons.externalLink aria-hidden className='size-3.5' />
-      <span className='sr-only'>(새 창)</span>
-    </a>
   );
 }

@@ -13,7 +13,8 @@ import { firmName } from '@/capabilities/operator-firm-browse';
 
 import { useCallSheet } from '../hooks/use-call-sheet';
 import { useFirm } from '../hooks/use-firm';
-import { declineStanding, mapSearchHref } from '../utils/present-firm';
+import { phoneSearchOf } from '../utils/phone-search';
+import { declineStanding } from '../utils/present-firm';
 import { DeclinePanel } from './decline-panel';
 import { FirmSharedPanel } from './firm-shared-panel';
 import { OurCustomersPanel } from './our-customers-panel';
@@ -28,7 +29,7 @@ export function FirmOperations({ initialFirm, initialSheet }: FirmOperationsProp
   const firm = useFirm(initialFirm);
   const sheet = useCallSheet(initialSheet);
   const today = Temporal.PlainDate.from(sheet.today);
-  const { supplierPartyId, supplierLabel } = firm.firm;
+  const { supplierPartyId } = firm.firm;
   const declined = declineStanding(firm.decline.changes).kind === 'on';
 
   return (
@@ -38,7 +39,7 @@ export function FirmOperations({ initialFirm, initialSheet }: FirmOperationsProp
         <PhonePanel
           supplierPartyId={supplierPartyId}
           phone={sheet.firm.phone}
-          mapHref={mapSearchHref(supplierLabel, firm.region)}
+          search={phoneSearchOf(firm, sheet)}
         />
         <div className='min-w-0 @xl/ops:col-start-2 @xl/ops:row-span-3 @xl/ops:row-start-1 @6xl/ops:row-span-2 @6xl/ops:row-start-1'>
           <NoteBoard target={{ kind: 'firm', supplierPartyId }} followUpClosed={declined} />

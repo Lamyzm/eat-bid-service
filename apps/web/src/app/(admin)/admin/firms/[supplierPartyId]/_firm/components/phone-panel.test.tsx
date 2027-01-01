@@ -28,6 +28,16 @@ mock.module('@/api/operator', () => ({
 
 const { PhonePanel } = await import('./phone-panel');
 
+const SEARCH = {
+  name: '예시축산',
+  businessNumber: '9000010023',
+  place: '강원 춘천시 육류',
+  maps: [
+    { name: '네이버 지도', href: 'https://example.invalid/naver' },
+    { name: '카카오맵', href: 'https://example.invalid/kakao' }
+  ]
+};
+
 beforeEach(() => {
   saved = [];
   window.location.hash = '';
@@ -41,7 +51,7 @@ function Harness() {
     initialData: stored,
     staleTime: Number.POSITIVE_INFINITY
   });
-  return <PhonePanel supplierPartyId='1' phone={read.data} mapHref='https://example.invalid/map' />;
+  return <PhonePanel supplierPartyId='1' phone={read.data} search={SEARCH} />;
 }
 
 function show(phone: Phone | null) {
@@ -61,6 +71,25 @@ const PHONE: Phone = {
 };
 
 describe('업체 전화번호 판', () => {
+  test('번호가 없으면 견줄 업체 정보와 지도 두 곳을 먼저 보이고, 번호 출처는 비워 둔다', () => {
+    const screen = show(null);
+    const copy = screen.getByRole('button', { name: '사업자번호 복사 900-00-10023' });
+    const shown = [...screen.container.querySelectorAll('dd')];
+    expect(shown.map((value) => value.contains(copy) || value.textContent)).toEqual([
+      '예시축산',
+      true,
+      '강원 춘천시 육류'
+    ]);
+    const maps = screen
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]);
+    expect(maps).toEqual([
+      ['네이버 지도에서 찾기(새 창)', 'https://example.invalid/naver'],
+      ['카카오맵에서 찾기(새 창)', 'https://example.invalid/kakao']
+    ]);
+    expect(screen.getByRole('combobox', { name: '번호 출처' }).textContent).toContain('고르기');
+  });
+
   test('번호와 출처가 모두 있어야 저장하고, 빠진 칸마다 까닭을 적는다', async () => {
     const user = userEvent.setup();
     const screen = show(null);
@@ -71,7 +100,7 @@ describe('업체 전화번호 판', () => {
 
     await waitFor(() => expect(document.activeElement).toBe(input));
     expect(screen.getByText('전화번호를 다시 확인해 주세요')).toBeTruthy();
-    expect(screen.getByText('번호를 찾은 곳을 골라 주세요')).toBeTruthy();
+    expect(screen.getByText('번호 출처를 골라 주세요')).toBeTruthy();
     expect(saved).toEqual([]);
   });
 

@@ -144,7 +144,7 @@ test('번호 없는 업체는 번호 적기에서 바로 번호를 적고 전화
   // 출처를 고르지 않으면 저장하지 않는다.
   await number.fill('042-000-0100');
   await phone(page).getByRole('button', { name: '번호 저장' }).click();
-  await expect(phone(page).getByText('번호를 찾은 곳을 골라 주세요')).toBeVisible();
+  await expect(phone(page).getByText('번호 출처를 골라 주세요')).toBeVisible();
 
   await phone(page)
     .getByRole('combobox', { name: /번호 출처/u })
@@ -262,7 +262,7 @@ test('전화하지 않을 업체로 표시하면 담을 수 없고 풀면 다시
 
   await decline.getByRole('textbox', { name: '이유' }).fill('전화하지 말아 달라고 함');
   await decline.getByRole('button', { name: '전화하지 않을 업체로 표시' }).press('Enter');
-  const undo = decline.getByRole('button', { name: '다시 전화할 업체로' });
+  const undo = decline.getByRole('button', { name: '다시 전화할 업체로 바꾸기' });
   await expect(undo).toBeFocused();
   await expect(add).toBeHidden();
 

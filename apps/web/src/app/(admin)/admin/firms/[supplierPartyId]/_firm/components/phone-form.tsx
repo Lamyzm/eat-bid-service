@@ -1,7 +1,7 @@
 /** @module 책임: 업체 전화번호, 번호 출처, 기타일 때의 직접 적는 칸을 그린다(#1689). 저장과 지우기는 판이 한다. */
 'use client';
 
-import { useId, type ReactNode, type Ref } from 'react';
+import { useId, type Ref } from 'react';
 
 import { operatorFirmPhoneSourceTextMaxLength } from '@/api/operator';
 import { FieldLabel } from '@/shared/ui/field';
@@ -12,7 +12,7 @@ import { useFirmPhoneForm, type PhoneDraft, type PhoneToSave } from '../hooks/us
 import { firmPhoneError } from '../utils/firm-phone';
 import { PHONE_SOURCES, phoneSourceOf, type PhoneSourceKind } from '../utils/phone-source';
 
-const CHOOSE_SOURCE = '번호를 찾은 곳을 골라 주세요';
+const CHOOSE_SOURCE = '번호 출처를 골라 주세요';
 const WRITE_SOURCE = '번호를 찾은 곳을 적어 주세요';
 const SOURCE_ITEMS = Object.fromEntries(PHONE_SOURCES.map(({ value, label }) => [value, label]));
 
@@ -23,11 +23,9 @@ interface PhoneFormProps {
   readonly saving: boolean;
   readonly blocked: boolean;
   readonly onSubmit: (phone: PhoneToSave) => void;
-  /** `번호 저장` 옆에 서는 것이다. */
-  readonly beside: ReactNode;
 }
 
-export function PhoneForm({ phone, numberRef, saving, blocked, onSubmit, beside }: PhoneFormProps) {
+export function PhoneForm({ phone, numberRef, saving, blocked, onSubmit }: PhoneFormProps) {
   const id = useId();
   const form = useFirmPhoneForm(phone, onSubmit);
   return (
@@ -120,10 +118,7 @@ export function PhoneForm({ phone, numberRef, saving, blocked, onSubmit, beside 
             ) : null
           }
         </form.Subscribe>
-        <div className='grid grid-cols-2 gap-2'>
-          <form.SubmitButton loading={saving}>번호 저장</form.SubmitButton>
-          {beside}
-        </div>
+        <form.SubmitButton loading={saving}>번호 저장</form.SubmitButton>
       </form.FormFrame>
     </form.AppForm>
   );

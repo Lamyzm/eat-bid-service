@@ -60,7 +60,7 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
               save.mutate({ declined: false }, { onError: forgetChange });
             }}
           >
-            다시 전화할 업체로
+            다시 전화할 업체로 바꾸기
           </LoadingButton>
         </>
       ) : (

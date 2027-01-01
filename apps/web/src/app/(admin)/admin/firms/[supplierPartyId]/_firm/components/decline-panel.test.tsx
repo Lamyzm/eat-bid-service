@@ -60,7 +60,7 @@ function show(changes: readonly OperatorFirmDeclineChange[]) {
 }
 
 const MARK = '전화하지 않을 업체로 표시';
-const UNMARK = '다시 전화할 업체로';
+const UNMARK = '다시 전화할 업체로 바꾸기';
 
 describe('전화하지 않을 업체 판', () => {
   test('이유를 적지 않으면 표시하지 않고 이유 칸에서 말한다', async () => {
@@ -104,7 +104,7 @@ describe('전화하지 않을 업체 판', () => {
     ]);
   });
 
-  test('다시 전화할 업체로 돌리면 이유 칸이 다시 선다', async () => {
+  test('다시 전화할 업체로 바꾸면 이유 칸이 다시 선다', async () => {
     const user = userEvent.setup();
     const screen = show([ON, OFF]);
 

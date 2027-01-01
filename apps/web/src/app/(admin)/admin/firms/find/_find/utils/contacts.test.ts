@@ -81,6 +81,6 @@ describe('연락 조건', () => {
   test('연락한 날과 연락할 날을 차례로 적는다', () => {
     const note = (id: string) => contactNote(CONTACTS.get(id)!, TODAY);
     expect(note('1')).toEqual(['12월 28일 연락', '오늘 다시 연락']);
-    expect(note('3')).toEqual(['다시 연락할 날 지남']);
+    expect(note('3')).toEqual(['다시 연락할 날이 지났어요']);
   });
 });

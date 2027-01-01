@@ -21,7 +21,7 @@ export interface ContactText {
 }
 
 export function nextContactText(next: string, today: string): string {
-  if (next < today) return '다시 연락할 날 지남';
+  if (next < today) return '다시 연락할 날이 지났어요';
   return next === today ? '오늘 다시 연락' : `${dateText(next)} 다시 연락`;
 }
 

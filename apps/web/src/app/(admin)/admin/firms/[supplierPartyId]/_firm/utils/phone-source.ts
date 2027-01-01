@@ -10,6 +10,7 @@ export const PHONE_SOURCES: readonly { readonly value: PhoneSourceKind; readonly
   [
     { value: 'website', label: '업체 홈페이지' },
     { value: 'naver-map', label: '네이버 지도' },
+    { value: 'kakao-map', label: '카카오맵' },
     { value: 'web-search', label: '인터넷 검색' },
     { value: 'procurement-registry', label: '조달청 등록 정보' },
     { value: 'other', label: '기타' }

@@ -44,7 +44,7 @@ export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroP
       </h2>
       <p className='truncate text-control font-medium text-tile-sub'>{firm.placeText}</p>
       {firm.seatCustomers === null ? null : <Note>이 지역·품목 고객 · {firm.seatCustomers}</Note>}
-      {records === null ? null : <Note>이미 기록 받은 업체 · {records}</Note>}
+      {records === null ? null : <Note>이미 기록을 보낸 업체 · {records}</Note>}
       <p className='mt-1 text-stat-name font-bold tabular-nums'>
         {firm.firm.phone?.phoneNumber ?? '번호 없음'}
       </p>
