@@ -6,6 +6,7 @@ import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledge
 import {
   baseRelativeOf,
   beforePassOf,
+  belowFloorAmount,
   eatbidOf,
   insidePass,
   ledgerAmount,
@@ -288,6 +289,8 @@ describe("명단에 적힌 금액으로 만드는 투찰 값", () => {
       });
       const [before, after] = [ledgerResultOf(record), ledgerResultOf({ ...record, ...amounts })];
       expect([after.outcome.state, after.own?.won, after.own?.belowFloor]).toEqual([before.outcome.state, before.own?.won, before.own?.belowFloor]);
+      // 투찰률로 낸 판정이 원 금액으로 낸 판정과 같다. 명단 화면과 하루 그림이 서로 다른 쪽을 쓴다.
+      expect(after.own?.belowFloor).toBe(belowFloorAmount(amounts.ownLowestAmount, record));
     }
   });
 });

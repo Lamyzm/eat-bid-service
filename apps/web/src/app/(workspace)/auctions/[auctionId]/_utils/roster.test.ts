@@ -8,16 +8,17 @@ import { presentRoster } from './roster';
 const businesses = [
   { businessId: '1', name: '우리', supplierPartyId: 'a' }
 ] as unknown as readonly OwnBusiness[];
-const rosterOf = (...rows: readonly (readonly [string, string | null])[]) =>
+const rosterOf = (...rows: readonly (readonly [string, string | null, boolean?])[]) =>
   ({
     rosters: [
       {
         state: 'observed',
-        rows: rows.map(([supplierPartyId, value]) => ({
+        rows: rows.map(([supplierPartyId, value, belowFloor]) => ({
           supplierPartyId,
           name: supplierPartyId,
           amount: null,
-          rate: value === null ? null : { value }
+          rate: value === null ? null : { value },
+          belowFloor
         }))
       }
     ]
@@ -68,6 +69,15 @@ describe('이 공고의 명단', () => {
     expect(
       presentRoster(roster, blind, businesses).every(({ place, low }) => place === null && !low)
     ).toBe(true);
+  });
+
+  test('%가 하한과 같아도 서버가 하한미달이라 한 줄은 하한미달이고 등수와 낙찰에서 빠진다', () => {
+    const short = rosterOf(['b', '88.0000', true], ['c', '88.0000', false]);
+    const rows = presentRoster(short, openedOf(awarded('88.0000')), businesses);
+    expect(rows.map(({ party, low, place, won }) => [party, low, place, won])).toEqual([
+      ['b', true, null, false],
+      ['c', false, 1, true]
+    ]);
   });
 
   test('유찰이거나 낙찰값을 모르면 아무도 낙찰이라 하지 않는다', () => {

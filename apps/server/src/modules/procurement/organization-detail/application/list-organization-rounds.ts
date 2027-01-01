@@ -10,6 +10,7 @@ import type { RoundSummaryBasis } from "../../../../platform/database/round-summ
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import {
+  belowFloorRate,
   ledgerFloorOf,
   rosterValueOf,
   roundOutcomeOf,
@@ -44,6 +45,7 @@ export interface ListOrganizationRoundsInput {
 export interface OrganizationRoundPointRecord {
   readonly supplierPartyId: bigint;
   readonly rate: BaseRelativeBidRate;
+  readonly belowFloor: boolean | null;
 }
 
 export interface OrganizationRoundRecord {
@@ -88,7 +90,7 @@ function pointsOf(read: OrganizationRoundRead): readonly OrganizationRoundPointR
   for (const bid of read.bids) {
     const value = rosterValueOf(bid.amount, bid.bidRate, read.fact);
     if (value === null) return null;
-    points.push({ supplierPartyId: bid.supplierPartyId, rate: value.rate });
+    points.push({ supplierPartyId: bid.supplierPartyId, rate: value.rate, belowFloor: belowFloorRate(bid.bidRate, read.fact.floorRate) });
   }
   return points;
 }

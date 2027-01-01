@@ -67,12 +67,15 @@ const homeSeed = `
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
      currency, bid_rate, rank, source_status_code_value_id, observation_id)
-  values (9104, 8104, '2026-09-08T05:00:00Z', 2, 7802, 7702, null, 45250000.00, 45250000.00, 'KRW', 90.500, 3, 7201, 6104);
+  values (9104, 8104, '2026-09-08T05:00:00Z', 2, 7802, 7702, null, 45250000.00, 45250000.00, 'KRW', 90.500, 3, 7201, 6104),
+    -- 낙찰 결정은 둘째 줄을 가리킨다. 내 줄 둘은 투찰률이 같고 금액이 다르다.
+    (9106, 8106, '2026-09-10T05:00:00Z', 1, 7802, 7702, null, 10000000043768.00, 45250003.00, 'KRW', 90.500, 2, 7201, 6106),
+    (9106, 8106, '2026-09-10T05:00:00Z', 2, 7801, 7701, null, 43120179.00, 43120179.00, 'KRW', 89.001, 3, 7201, 6106);
   insert into core.award_decision
     (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id,
      awarded_at, awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
   values (9104, 8104, 0, 7801, 7701, null, 43120180.00, 'KRW', 89.001, null, 7202, 6104),
-    (9106, 8106, 0, 7802, 7702, null, 43120181.00, 'KRW', 90.500, null, 7202, 6106);
+    (9106, 8106, 1, 7802, 7702, null, 10000000043768.00, 'KRW', 90.500, null, 7202, 6106);
 `;
 
 const homeDatabase = disposableDatabase({
@@ -109,7 +112,12 @@ describe("홈 집계 PostgreSQL 읽기", () => {
         const ledger = ledgerFacts.find((each) => each.auctionAttemptId === fact.auctionAttemptId)!;
         expect([fact.organizationId, fact.organizationLabel, fact.title]).toEqual([ledger.organizationId, ledger.organizationLabel, ledger.title]);
         expect(fact.rosterSize !== null).toBe(ledger.rosterObserved);
+        // 금액도 두 SQL이 명단의 같은 줄에서 읽는다.
+        expect([fact.ownLowestAmount?.amount, fact.awardDecision?.awardedAmount?.amount]).toEqual([ledger.ownLowestAmount?.amount, ledger.awardDecision?.awardedAmount?.amount]);
       }
+      expect(homeFacts.find((fact) => fact.auctionAttemptId === 8106n)).toMatchObject({
+        ownLowestAmount: { amount: "43120179.00" }, awardDecision: { awardedAmount: { amount: "45250003.00" } },
+      });
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.ownRank).not.toBeNull();
       // 낙찰 업체는 eaT 낙찰 결정의 업체다. 8106은 다른 업체(7702)가 결정됐다.
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.winner?.supplierPartyId).toBe(7701n);

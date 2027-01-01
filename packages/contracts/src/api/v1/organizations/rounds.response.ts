@@ -24,11 +24,13 @@ export const maxOrganizationRoundPointRows = 2_048;
 
 /**
  * 명단 한 줄의 점이다. 업체 id와 그 투찰을 기초금액 대비 %로 옮긴 값이다(장부 `own`·명단과 같은 셈). 이름·금액·제출
- * 시각은 싣지 않는다 — 첫 화면은 점만 그리고, 명단 전체는 펼칠 때 `listAuctionRosters`로 읽는다.
+ * 시각은 싣지 않는다 — 첫 화면은 점만 그리고, 명단 전체는 펼칠 때 `listAuctionRosters`로 읽는다. `belowFloor`는 `include=below-floor`일 때만 있고
+ * 명단 묶음의 같은 칸과 같은 판정이다.
  */
 export const organizationRoundPointSchema = z.strictObject({
   supplierPartyId: positiveBigintTextSchema,
   rate: baseRelativeBidRateWireSchema,
+  belowFloor: z.boolean().nullable().optional(),
 }).meta({ id: "OrganizationRoundPoint" });
 
 /**

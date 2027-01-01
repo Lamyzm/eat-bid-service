@@ -104,9 +104,9 @@ export function compareAmounts(left: Money, right: Money): number {
   return compareScaled(left.amount, right.amount, 2);
 }
 
-/** 투찰률 둘의 순서다. 소수 셋째 자리까지 정수로 맞춰 견준다(`sameRate`와 같은 셈). */
-export function compareBidRates(left: string, right: string): number {
-  return compareScaled(left, right, 3);
+/** 기초금액 대비 % 둘의 순서다. 소수 넷째 자리까지 정수로 맞춰 견준다. */
+export function compareBaseRelativeRates(left: BaseRelativeBidRate, right: BaseRelativeBidRate): number {
+  return compareScaled(left, right, 4);
 }
 
 function compareScaled(left: string, right: string, scale: number): number {
@@ -168,7 +168,7 @@ export function ledgerFloorOf(fact: Pick<AuctionLedgerFactRecord, "floorRate" | 
 
 /**
  * 넣은 금액이 이 공고의 하한 금액보다 낮은가다. 하한 금액은 하한율 × 예정가격을 원 아래 둘째 자리까지 내린 값이고 mart `day_floor_amount`와 같은 셈이다.
- * 투찰률이나 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
+ * 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
  * 공고에서는 무엇에 못 미쳤는지 말할 수 없어 null이다.
  */
 export function belowFloorAmount(
@@ -179,6 +179,14 @@ export function belowFloorAmount(
   // 하한율 % 소수 셋째 × 예정가격 소수 둘째는 10^5, % 단위까지 10^7이 분모다. 소수 둘째 계수로 내리려면 10^5으로 나눈다.
   const floor = scaled(fact.floorRate, 3) * scaled(fact.plannedAmount.amount, 2) / 10n ** 5n;
   return scaled(amount.amount, 2) < floor;
+}
+
+/**
+ * 투찰률이 이 공고의 하한율보다 낮은가다. 명단 SQL이 하한 이상을 고르는 조건(`bid_rate >= floor_rate`)과 같은 셈이다. eaT는 투찰률을 소수 셋째 자리에서
+ * 버리므로 하한 금액에 1원만 모자라도 하한율보다 낮게 적힌다. 기초금액 대비 %끼리 견주면 소수 넷째 자리에서 같아져 하한 이상으로 뒤집힌다(#1604).
+ */
+export function belowFloorRate(rate: string | null, floorRate: string | null): boolean | null {
+  return rate === null || floorRate === null ? null : compareScaled(rate, floorRate, 3) < 0;
 }
 
 /** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
@@ -262,7 +270,7 @@ function ownOf(fact: LedgerResultFacts, outcome: LedgerOutcome): LedgerOwnBid | 
   const rate = fact.ownLowestRate;
   return {
     value: rosterValueOf(fact.ownLowestAmount, rate, fact),
-    belowFloor: rate === null || fact.floorRate === null ? null : scaled(rate, 3) < scaled(fact.floorRate, 3),
+    belowFloor: belowFloorRate(rate, fact.floorRate),
     won: wonBy(fact, outcome),
   };
 }

@@ -4486,6 +4486,10 @@
             ],
             "nullable": true
           },
+          "belowFloor": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 512,
             "minLength": 1,
@@ -27258,6 +27262,10 @@
       "OrganizationRoundPoint": {
         "additionalProperties": false,
         "properties": {
+          "belowFloor": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "rate": {
             "$ref": "#/components/schemas/BaseRelativeBidRate"
           },
@@ -33575,6 +33583,21 @@
                 "$ref": "#/components/schemas/PositiveBigintText"
               },
               "maxItems": 48,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "below-floor"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
               "minItems": 1,
               "type": "array"
             }
@@ -47198,11 +47221,12 @@
               "items": {
                 "enum": [
                   "points",
+                  "below-floor",
                   "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }

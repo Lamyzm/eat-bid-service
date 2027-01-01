@@ -5,7 +5,7 @@
 import type { BaseRelativeBidRate, Clock, Money, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import { rosterValueOf } from "../../application/auction-ledger-row";
+import { belowFloorRate, rosterValueOf } from "../../application/auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
@@ -16,6 +16,7 @@ export interface AuctionRosterBundleRowView {
   readonly name: string | null;
   readonly amount: Money | null;
   readonly rate: BaseRelativeBidRate | null;
+  readonly belowFloor: boolean | null;
   readonly rank: number | null;
   readonly submittedAt: Temporal.Instant | null;
 }
@@ -44,6 +45,7 @@ function viewOf(read: AuctionRosterBundleRead, asOf: Temporal.Instant): AuctionR
       name: row.name,
       amount: row.submittedAmount,
       rate: rosterValueOf(row.submittedAmount, row.bidRate, read)?.rate ?? null,
+      belowFloor: belowFloorRate(row.bidRate, read.floorRate),
       rank: row.rank,
       submittedAt: row.submittedAt,
     })),

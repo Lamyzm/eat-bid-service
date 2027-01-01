@@ -14,9 +14,12 @@ export function lowestBidOrder(bid: SQL): SQL {
   return sql`${bid}.bid_rate, ${bid}.effective_amount`;
 }
 
-/** 조건에 맞는 투찰 가운데 가장 낮은 줄의 금액이다. 같은 조건의 `min(bid_rate)`와 같은 줄을 가리킨다. 명단에 금액이 없으면 null이다. */
+/**
+ * 조건에 맞는 투찰 가운데 가장 낮은 줄의 금액이다. 같은 조건의 `min(bid_rate)`와 같은 줄을 가리킨다. 명단에 금액이 없으면 null이다. 배열은 앞 칸부터
+ * 견주고 null을 가장 뒤에 세우므로 `lowestBidOrder`와 같은 순서이면서, 회차마다 명단을 정렬하지 않고 한 번 훑어 고른다.
+ */
 export function lowestBidAmount(bid: SQL, condition: SQL): SQL {
-  return sql`(array_agg(${bid}.effective_amount order by ${lowestBidOrder(bid)}) filter (where ${condition}))[1]`;
+  return sql`(min(array[${bid}.bid_rate, ${bid}.effective_amount]) filter (where ${condition}))[2]`;
 }
 
 /**

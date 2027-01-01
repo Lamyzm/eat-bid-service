@@ -24,8 +24,8 @@ describe("개찰한 공고의 명단 셈", () => {
     expect([1n, 3n, 4n, 5n, 6n].map((party) => placeOf(roster, party))).toEqual([1, 2, 3, null, null]);
   });
 
-  test("투찰률이 같으면 금액이 달라도 같은 등수다", () => {
-    const tied = rosterOf([rosterRow(1n, "900000.10", "90.000"), rosterRow(2n, "900000.40", "90.000"), rosterRow(3n, "900010.00", "90.001")]);
+  test("기초금액 대비 %가 소수 넷째 자리까지 같으면 같은 등수이고, 투찰률이 같아도 %가 다르면 등수가 다르다", () => {
+    const tied = rosterOf([rosterRow(1n, "900000.10", "90.000"), rosterRow(2n, "900000.40", "90.000"), rosterRow(3n, "900005.00", "90.000")]);
     expect([1n, 2n, 3n].map((party) => placeOf(tied, party))).toEqual([1, 1, 3]);
   });
 

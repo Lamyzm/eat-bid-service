@@ -2,7 +2,7 @@
 import { linearScale } from '@/shared/ui/plot/scale';
 
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import { gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, isLow, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 
@@ -37,7 +37,7 @@ export function nationalRows(
         floor,
         win,
         national,
-        low: floor !== null && national.at < floor.at,
+        low: isLow(national, floor),
         gap: gapOf(national, win.rate)
       }
     ];

@@ -32,14 +32,18 @@ function itemRule<Query extends ItemFilterQuery>(ctx: z.core.ParsePayload<Query>
   }
 }
 
-export const ORGANIZATION_ROUND_INCLUDES = ["points", "collected"] as const;
+export const ORGANIZATION_ROUND_INCLUDES = ["points", "below-floor", "collected"] as const;
 
 type RoundsQuery = { include?: readonly string[]; pointsLimit?: number };
 
-/** `pointsLimit`는 점을 물은 요청에만 뜻이 있다. 혼자 오면 무엇을 잘랐는지 응답이 말하지 못해 400이다. */
+/** `pointsLimit`와 `below-floor`는 점을 물은 요청에만 뜻이 있다. 혼자 오면 무엇을 잘랐고 무엇을 판정했는지 응답이 말하지 못해 400이다. */
 function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>): void {
-  if (ctx.value.pointsLimit !== undefined && ctx.value.include?.includes("points") !== true) {
+  if (ctx.value.include?.includes("points") === true) return;
+  if (ctx.value.pointsLimit !== undefined) {
     ctx.issues.push({ code: "custom", message: "pointsLimit는 include=points와 함께 보냅니다.", input: ctx.value, path: ["pointsLimit"] });
+  }
+  if (ctx.value.include?.includes("below-floor") === true) {
+    ctx.issues.push({ code: "custom", message: "include=below-floor는 include=points와 함께 보냅니다.", input: ctx.value, path: ["include"] });
   }
 }
 
@@ -48,6 +52,7 @@ function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>):
  * - `floorRate`: 그 하한율 회차만이다(예: `90.000`). 하한율을 모르는 회차는 빠진다 — 공고 상세는 이 공고와 같은 하한율끼리 잇는다.
  * - `before`: 이 시각 전에 개찰한 회차만이다. 개찰 전 공고 상세가 이 공고의 결과를 보이지 않게 이 공고의 개찰 시각을 보낸다.
  * - `include=points`: 최근 `pointsLimit`(기본 12)건 줄에 명단 점을 싣는다.
+ * - `include=below-floor`: 그 점마다 하한에 못 미쳤는지(`belowFloor`)를 더한다.
  * - `include=collected`: 회차가 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 더한다.
  */
 export const organizationRoundsQuerySchema = z.strictObject({

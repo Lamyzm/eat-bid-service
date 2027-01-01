@@ -29,7 +29,7 @@ export interface RoundsQuery {
   readonly period: '24m';
   readonly items?: Notice['items'][number][];
   readonly before?: string;
-  readonly include: ['points'];
+  readonly include: ['points', 'below-floor'];
   readonly pointsLimit: typeof RECENT_ROUNDS;
 }
 
@@ -72,7 +72,7 @@ export function auctionReads(notice: Notice, asOf: string, rosterOpen: boolean):
               period: '24m',
               ...items,
               ...before,
-              include: ['points'],
+              include: ['points', 'below-floor'],
               pointsLimit: RECENT_ROUNDS
             }
           },

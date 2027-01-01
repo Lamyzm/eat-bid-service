@@ -8,7 +8,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { ADDED_LOOKS, LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import { recommendedSeries, type PastSeries } from './past-series';
@@ -183,7 +183,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
             // 전국 값은 사업장의 값이 아니라 등수와 낙찰 건수를 말하지 않는다. 하한미달만 흐린다.
             placeOf: (round: Round) => {
               const rate = national(round);
-              return rate !== null && round.floor !== null && rate.at < round.floor.at ? 0 : null;
+              return rate !== null && isLow(rate, round.floor) ? 0 : null;
             },
             wonIn: NEVER
           }

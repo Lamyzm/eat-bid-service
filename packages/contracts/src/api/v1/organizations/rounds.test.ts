@@ -7,7 +7,7 @@ import { operationBudgets } from "../../../operations/operation-budgets";
 import { organizationBiddersV1ResponseSchema } from "./bidders.response";
 import { organizationDetailV1Operations } from "./operations";
 import { organizationBiddersQuerySchema, organizationRoundsQuerySchema } from "./rounds.query";
-import { organizationRoundsV1ResponseSchema } from "./rounds.response";
+import { organizationRoundPointSchema, organizationRoundsV1ResponseSchema } from "./rounds.response";
 
 const lineage = {
   buildId: "601",
@@ -39,6 +39,19 @@ describe("학교 지난 회차 계약(#1245)", () => {
     // 품목 모름만 보는 요청에 원자를 함께 보내면 서버가 한쪽을 말없이 버리게 되므로 400이다(분석 조건과 같은 규칙).
     expect(organizationRoundsQuerySchema.safeParse({ items: "육류", itemUnknown: "only" }).success).toBe(false);
     expect(organizationBiddersQuerySchema.safeParse({ items: "육류", itemUnknown: "only" }).success).toBe(false);
+  });
+
+  test("하한미달 판정은 점이나 명단 줄과 함께 물을 때만 받고, 묻지 않은 응답의 꼴은 그대로다(#1604)", () => {
+    expect(organizationRoundsQuerySchema.parse({ include: ["points", "below-floor"] })).toMatchObject({ include: ["points", "below-floor"] });
+    expect(organizationRoundsQuerySchema.safeParse({ include: "below-floor" }).success).toBe(false);
+    const rosters = auctionRostersV1Operations.listAuctionRosters;
+    expect(rosters.querySchema.parse({ ids: "8101", include: "below-floor" })).toEqual({ ids: ["8101"], include: ["below-floor"] });
+    expect(rosters.querySchema.parse({ ids: "8101" })).toEqual({ ids: ["8101"] });
+    expect(rosters.querySchema.safeParse({ ids: "8101", include: "floor" }).success).toBe(false);
+    const point = { supplierPartyId: "7702", rate: rate("88.0000") };
+    for (const body of [point, { ...point, belowFloor: true }, { ...point, belowFloor: null }]) {
+      expect(organizationRoundPointSchema.parse(body)).toEqual(body);
+    }
   });
 
   test("회차 줄은 장부와 같은 결과·하한 꼴이고 점은 물은 회차에만 업체 id와 기초금액 대비 %로 싣는다", () => {

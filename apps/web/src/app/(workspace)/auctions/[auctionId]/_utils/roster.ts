@@ -6,7 +6,7 @@ import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { firmNameOf, type OwnBusiness } from './names';
-import { rateOf, type Rate } from './rate';
+import { bidRateOf, isLow, rateOf, type Rate } from './rate';
 import { placeAmong } from './round';
 
 export interface RosterRow {
@@ -67,13 +67,15 @@ export function presentRoster(
   );
   const floor = outcome.floor === null ? null : rateOf(outcome.floor.rate.value);
   const rows = roster.rows
-    .flatMap((row) => (row.rate === null ? [] : [{ row, rate: rateOf(row.rate.value) }]))
+    .flatMap((row) =>
+      row.rate === null ? [] : [{ row, rate: bidRateOf(row.rate.value, row.belowFloor) }]
+    )
     .toSorted((left, right) => left.rate.at - right.rate.at);
   const points = rows.map(({ row, rate }) => ({ party: row.supplierPartyId, rate }));
-  const isLow = (rate: Rate) => floor !== null && rate.at < floor.at;
-  const winner = winnerOf(outcome, points, businesses);
+  const standing = points.filter(({ rate }) => !isLow(rate, floor));
+  const winner = winnerOf(outcome, standing, businesses);
   // 낙찰 업체가 여러 번 적혔으면 하한 이상인 가장 낮은 줄이 낙찰이다.
-  const winning = points.findIndex(({ party, rate }) => party === winner && !isLow(rate));
+  const winning = points.findIndex(({ party, rate }) => party === winner && !isLow(rate, floor));
   return rows.map(({ row, rate }, index): RosterRow => {
     return {
       key: `${row.supplierPartyId}-${index}`,
@@ -82,8 +84,10 @@ export function presentRoster(
       rate,
       amount: row.amount?.amount ?? null,
       place:
-        floor === null || isLow(rate) ? null : placeAmong(rate, floor, points, row.supplierPartyId),
-      low: isLow(rate),
+        floor === null || isLow(rate, floor)
+          ? null
+          : placeAmong(rate, floor, points, row.supplierPartyId),
+      low: isLow(rate, floor),
       won: index === winning,
       businessId: own.get(row.supplierPartyId) ?? null
     };
