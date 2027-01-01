@@ -22,7 +22,7 @@ import type { RoundSummaryBasis } from "../../../../platform/database/round-summ
 import { roundSummarySourceOf } from "../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
-import { awardedBidLateral, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
+import { awardedBidAmount, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { codeLabel } from "./area-market-queries";
@@ -193,20 +193,20 @@ export function ledgerRoundsCte(
              roster.bidder_count, roster.lowest_valid_rate, roster.lowest_valid_amount, roster.valid_supplier_count,
              solo_bid.code as solo_bid_code,
              award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate,
-             awarded_bid.effective_amount as award_amount,
+             roster.award_amount,
              ${winner.columns}
         from ${selectedRounds}
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
+        -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
+        left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
         cross join lateral (
-          select count(*)::integer as bidder_count, ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
+          select count(*)::integer as bidder_count, ${awardedBidAmount(sql`bid`, sql`award`)} as award_amount,
+                 ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
             from core.bid_submission bid
            where bid.auction_revision_id = summary.auction_revision_id
              and bid.opened_at = summary.opened_at
         ) roster
         ${soloJoin}
-        -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
-        left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
-        ${awardedBidLateral(sql`award`, sql`summary.opened_at`)}
         ${winner.join}
        -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
        where summary.quarantine_reason is null

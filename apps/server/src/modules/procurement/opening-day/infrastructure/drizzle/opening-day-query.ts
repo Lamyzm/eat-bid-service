@@ -10,6 +10,7 @@ import type { RoundSummaryRelation } from "../../../../../platform/database/roun
 import type { AuctionLedgerWindow } from "../../../application/auction-ledger-reader";
 import { windowPredicate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
+import { awardedBidAmount } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 
 /** 원천 공고 상태 이름이다(`BID_STT_NM`, docs/audit-source codebook). */
 const CANCELLED_STATUS_NAME = "공고취소";
@@ -116,7 +117,7 @@ export function openingDayRoundsQuery(rounds: RoundSummaryRelation, input: Aucti
                string_agg((bid.gap - coalesce(bid.previous_gap, 0))::text, ',' order by bid.gap)
                  filter (where bid.below and (bid.previous_gap is null or bid.gap > bid.previous_gap)) as below_floor_points,
                max(bid.supplier_label) filter (where bid.roster_ordinal = award.awarded_roster_ordinal) as award_name,
-               max(bid.effective_amount) filter (where bid.roster_ordinal = award.awarded_roster_ordinal) as award_amount
+               ${awardedBidAmount(sql`bid`, sql`award`)} as award_amount
           from (
             select measured.*, lag(measured.gap) over (partition by measured.below order by measured.gap) as previous_gap
               from (

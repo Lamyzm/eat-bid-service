@@ -23,8 +23,17 @@ export function lowestBidAmount(bid: SQL, condition: SQL): SQL {
 }
 
 /**
- * 낙찰 결정이 가리키는 명단 줄의 금액을 `awarded_bid.effective_amount`로 붙인다. `award`는 `core.award_decision`의 별칭이다. `limit 1`은 답을 바꾸지
- * 않는다. 명단 순번은 개정본 안에서 하나이고, 붙이는 순서를 회차마다 색인 한 번으로 고정해 planner가 명단 표 전체를 훑는 계획을 고르지 못하게 한다.
+ * 낙찰 결정이 가리키는 명단 줄의 금액이다. 회차의 명단을 이미 훑는 집계 안에서 고른다. `award`는 `core.award_decision`의 별칭이다. 명단 순번은 개정본
+ * 안에서 하나라 `max`는 그 한 줄의 금액이다.
+ */
+export function awardedBidAmount(bid: SQL, award: SQL): SQL {
+  return sql`max(${bid}.effective_amount) filter (where ${bid}.roster_ordinal = ${award}.awarded_roster_ordinal)`;
+}
+
+/**
+ * 같은 금액을 명단을 훑지 않는 조회에 `awarded_bid.effective_amount`로 붙인다. 명단을 훑는 조회에 쓰면 회차마다 색인을 한 번 더 읽어 읽기 상한을
+ * 넘긴다(`operation-budgets.ts`). `limit 1`은 답을 바꾸지 않는다. 붙이는 순서를 회차마다 색인 한 번으로 고정해 planner가 명단 표 전체를 훑는 계획을
+ * 고르지 못하게 한다.
  */
 export function awardedBidLateral(award: SQL, openedAt: SQL): SQL {
   return sql`

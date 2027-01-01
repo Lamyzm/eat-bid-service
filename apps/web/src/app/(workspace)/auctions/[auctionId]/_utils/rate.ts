@@ -47,8 +47,17 @@ export function gapOf(left: Rate, right: Rate): Rate {
   return rateOf(differenceOf(left.text, right.text));
 }
 
+/** 다른 값인데 셋째 자리에서 0이 되는 차이다. `0.000%p`로 적으면 같은 값으로 읽힌다. */
+export const TINY_GAP = '0.001%p 미만';
+
+/** 셋째 자리에서 0이 되는가다. 끝자리까지 같은 두 값도 그렇다. */
+export function isTinyGap(gap: Rate): boolean {
+  return !/[1-9]/u.test(formatPercentPointDelta(gap.text));
+}
+
 /** 부호 없는 %p 크기다. 높고 낮음을 글로 말하는 문장에 쓴다. */
 export function gapSize(gap: Rate): string {
+  if (gap.at !== 0 && isTinyGap(gap)) return TINY_GAP;
   return formatPercentPointDelta(gap.text).replace(/^[+\u2212]/, '');
 }
 

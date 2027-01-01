@@ -145,8 +145,8 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       expect(await topSido("2026-09-09T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98001n, auctionCount: 1, countedAuctions: 2 });
       expect(await topSido("2026-09-10T00:00:00Z", "2026-10-01T00:00:00Z")).toEqual({ sidoId: 98002n, auctionCount: 1, countedAuctions: 1 });
       expect(await topSido("2026-09-20T00:00:00Z", "2026-10-01T00:00:00Z")).toBeNull();
-      // 업체 하나만 고르면 그 업체가 넣은 공고만 센다.
-      expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", [7702n])).toEqual({ sidoId: 98001n, auctionCount: 2, countedAuctions: 2 });
+      // 업체 하나만 고르면 그 업체가 넣은 공고(8101·8104·8106)만 센다.
+      expect(await topSido("2026-09-01T00:00:00Z", "2026-10-01T00:00:00Z", [7702n])).toEqual({ sidoId: 98001n, auctionCount: 2, countedAuctions: 3 });
       // 마감 시각은 가장 나중 관측의 개정본에서 읽는다. 재입찰 전의 옛 개정본을 읽으면 이미 지난 시각을 마감이라고 한다. 관측하지 못한 공고와 없는 공고는 빠진다.
       expect(await snapshot.run((handle) => homeRows.findClosings(handle, [8101n, 8104n, 8105n, 1n]))).toEqual(new Map([
         [8101n, Temporal.Instant.from("2026-09-05T04:00:00Z")],

@@ -2,10 +2,17 @@
  * @module 책임: 결과가 나온 공고의 첫 자리가 고른 사업장의 결과를 말하는 글 — 큰 글(낙찰, 등수, 하한미달, 안 넣음)과 그 아래 두 줄 — 을 명단에서 정한다. 차이는
  * 두 값에서만 내고, 금액 차이는 두 금액이 다 있을 때만 말한다.
  */
+import { withJosa } from '@/shared/lib/josa';
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
-import { gapOf, gapSize, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import {
+  gapOf,
+  gapSize,
+  isTinyGap,
+  type Rate,
+  TINY_GAP
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
@@ -31,15 +38,23 @@ function amountGap(left: string | null, right: string | null): string | null {
 
 /** 1등이 철회하면 낙찰 업체보다 낮게 넣고도 낙찰하지 못한다. */
 function gapText(subject: string, gap: Rate): string {
+  if (isTinyGap(gap)) return tinyGapText(subject);
   return `${subject}보다 ${gapSize(gap)} ${gap.at < 0 ? '낮은' : '높은'} 값`;
 }
 
+function tinyGapText(subject: string): string {
+  return `${withJosa(subject, '와/과')} 차이 ${TINY_GAP}`;
+}
+
 /**
- * 하한에 몇 원 모자라면 %가 하한과 같다. 이때는 차이를 말하지 않는다. 하한 금액도 그 %에서 셈한 값이라 몇 원 차이를 가르지 못한다(#1637).
+ * 하한에 모자란 만큼이다. 몇 원만 모자라면 %는 하한과 같아지기도 한다. 하한 금액도 %에서 셈한 값이라 몇십 원까지 어긋나므로(#1637), 이만큼 작은 차이는 금액으로
+ * 말하지 않는다.
  */
 function shortOfFloor(mine: RosterRow, floor: Floor): readonly string[] {
   const gap = gapOf(mine.rate, floor.rate);
-  return gap.at === 0 ? [] : present([gapText('하한', gap), amountGap(mine.amount, floor.amount)]);
+  return isTinyGap(gap)
+    ? [tinyGapText('하한')]
+    : present([gapText('하한', gap), amountGap(mine.amount, floor.amount)]);
 }
 
 function present(lines: readonly (string | null)[]): readonly string[] {
