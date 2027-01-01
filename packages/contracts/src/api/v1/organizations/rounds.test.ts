@@ -41,6 +41,13 @@ describe("학교 지난 회차 계약(#1245)", () => {
     expect(organizationBiddersQuerySchema.safeParse({ items: "육류", itemUnknown: "only" }).success).toBe(false);
   });
 
+  test("기간을 한 시각의 앞뒤로 옮기는 요청은 그 앞까지만 보는 요청과 함께 오지 못한다(#1610)", () => {
+    const around = "2023-05-10T02:00:00Z";
+    expect(organizationRoundsQuerySchema.parse({ around })).toEqual({ period: "24m", around });
+    expect(organizationRoundsQuerySchema.safeParse({ around: "2023-05-10" }).success).toBe(false);
+    expect(organizationRoundsQuerySchema.safeParse({ around, before: around }).success).toBe(false);
+  });
+
   test("회차 줄은 장부와 같은 결과·하한 꼴이고 점은 물은 회차에만 업체 id와 기초금액 대비 %로 싣는다", () => {
     const body = {
       rounds: [{

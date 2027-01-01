@@ -464,6 +464,7 @@ export const planScenarios: readonly PlanScenario[] = [
       itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false },
       // 화면이 부르는 꼴처럼 하한율을 걸지 않는다 — 거르면 읽는 회차가 줄어 계획이 가볍게 나온다.
       floorRate: null,
+      around: null,
       limit: 200,
       pointsLimit: 12,
     }),
