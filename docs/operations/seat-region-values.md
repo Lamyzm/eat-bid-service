@@ -17,13 +17,15 @@ review_trigger: account-seat-or-value-assignment-rule-change
 
 ## 1. 배포하기 전에 확인할 것
 
-- [ ] **이용권이 있는 고객 계정이 모두 자리에 들어 있다.** 자리가 없는 계정은 모든 공고에서 값을 받지 못한다. 아래 조회에 줄이 남으면 배포하지 않는다.
+- [ ] **이용권과 등록한 사업장이 있는 고객 계정이 모두 자리에 들어 있다.** 자리가 없는 계정은 모든 공고에서 값을 받지 못한다. 아래 조회에 줄이 남으면 배포하지 않는다.
+      등록한 사업장이 없는 계정은 지금 잃을 값이 없어 조회에 나오지 않는다. 그 계정이 사업장을 등록하기 전에 자리를 정한다.
 
       ```sql
       select pass.workspace_id, max(pass.ends_at) as pass_ends_at
       from app.account_pass pass
       join app.workspace workspace on workspace.workspace_id = pass.workspace_id and workspace.kind <> 'probe'
       where pass.canceled_at is null and pass.starts_at <= now() and pass.ends_at > now()
+        and exists (select 1 from app.registered_business business where business.workspace_id = pass.workspace_id and business.revoked_at is null)
         and not exists (select 1 from app.account_seat seat where seat.workspace_id = pass.workspace_id and seat.removed_at is null)
       group by 1 order by 1;
       ```
