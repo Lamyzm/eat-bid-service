@@ -16,7 +16,13 @@ import {
   pressUntil,
   tiles
 } from './support/operator-call/pages';
-import { editor, item, openEditor, spoken } from './support/operator-call/script-pages';
+import {
+  editor,
+  item,
+  openEditor,
+  saveByOther,
+  spoken
+} from './support/operator-call/script-pages';
 import { FIRST_SCRIPT } from './support/operator-call/script';
 
 test.use(AS_CALLER);
@@ -28,15 +34,6 @@ test.afterEach(async ({ request }, testInfo) => {
 
 const changed = (page: Page) =>
   page.getByRole('alertdialog', { name: '고치는 사이에 대본이 바뀌었어요' });
-
-/** 고치는 사이에 다른 담당자가 먼저 저장한 것과 같다. */
-const saveByOther = (page: Page, text: string) =>
-  page.request.put(operatorCallScriptV1Operations.setOperatorCallScript.openApiPath, {
-    data: {
-      basedOnChangeId: '1',
-      script: { ...FIRST_SCRIPT, steps: [{ title: '다른 글', text }] }
-    }
-  });
 
 test('전화할 곳에서 대본을 열어 고치면 종이와 통화 화면에 고친 글이 선다', async ({ page }) => {
   await openCallList(page);

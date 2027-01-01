@@ -13,7 +13,7 @@ import {
   pressUntil,
   toast
 } from './support/operator-call/pages';
-import { item, openEditor, spoken } from './support/operator-call/script-pages';
+import { item, openEditor, saveByOther, spoken } from './support/operator-call/script-pages';
 import { FIRST_SCRIPT } from './support/operator-call/script';
 
 test.use(AS_CALLER);
@@ -78,6 +78,7 @@ test('대본을 저장하는 사이 메뉴를 누르면 묻지 않고, 저장한
   const saving = await holdSave(page);
   await button(page, '저장').click();
   await saving.sent;
+  await expect(button(page, '저장')).toHaveAttribute('aria-busy', 'true');
   await menu(page).getByRole('link', { name: '업체' }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/firms\/script$/u);
@@ -102,6 +103,27 @@ test('대본을 저장하는 사이 뒤로 간 뒤 저장하지 못하면 알림
   await expect(toast(page)).toContainText('통화 대본을 저장하지 못했어요');
   await page.goForward();
   await expect(spoken(page, 1)).toHaveValue('떠나기 전에 고친 글이에요');
+});
+
+test('대본을 저장하는 사이 뒤로 갔는데 다른 담당자가 먼저 고쳤으면 알림으로 알리고, 돌아가면 어느 대본을 남길지 묻는다', async ({
+  page
+}) => {
+  await openEditorFromList(page);
+  await spoken(page, 1).fill('떠나기 전에 고친 글이에요');
+  const saving = await holdSave(page);
+  await button(page, '저장').click();
+  await saving.sent;
+  await page.goBack();
+  await expect(page).toHaveURL(CALL_LIST);
+
+  await saveByOther(page, '다른 담당자가 먼저 저장한 글이에요');
+  saving.release('save');
+  await expect(toast(page)).toContainText('그사이 다른 담당자가 대본을 고쳤어요');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await page.goForward();
+  await expect(
+    page.getByRole('alertdialog', { name: '고치는 사이에 대본이 바뀌었어요' })
+  ).toBeVisible();
 });
 
 test('대본을 저장하는 사이 메뉴를 누르고 뒤로 가면, 저장한 뒤 그 메뉴로 데려가지 않는다', async ({

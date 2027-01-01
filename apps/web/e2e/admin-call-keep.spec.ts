@@ -72,6 +72,11 @@ test('저장하는 동안에는 더 적히지 않고, 저장하지 못하면 적
   // 적던 칸에서 Enter를 누르면 목록으로 저장한다.
   await memo(page).press('Enter');
   await saving.sent;
+  // 요청이 나간 바로 뒤에 칸이 잠긴다. 잠긴 것이 보인 다음에 친다.
+  await expect(result(page).getByRole('button', { name: '저장하고 목록으로' })).toHaveAttribute(
+    'aria-busy',
+    'true'
+  );
   await page.keyboard.type(' 저장 중');
   await expect(memo(page)).toHaveValue('첫 글');
 

@@ -22,25 +22,23 @@ export function useSaveScript(onSaved: (revision: OperatorCallScriptRevision) =>
   const afterSave = useRef<(() => void) | null>(null);
   const isHere = useStillHere();
   /** 이 화면에서는 저장 줄이나 창에 적는다. 떠난 뒤에는 볼 수 없으니 알림으로 알린다. */
-  const tellIfAway = (why: string) => {
-    if (isHere()) return;
-    notifyFailure('통화 대본을 저장하지 못했어요', {
-      id: TOAST,
-      description: `${why}통화 대본으로 돌아가 다시 저장해 주세요.`
-    });
+  const tellIfAway = (description: string) => {
+    if (!isHere()) notifyFailure('통화 대본을 저장하지 못했어요', { id: TOAST, description });
   };
   const { isPending, isError, mutate } = useSingleMutation({
     mutationFn: (command: SetOperatorCallScriptCommand) => setOperatorCallScript(command),
     onSuccess: (outcome) => {
       if (outcome.kind === 'changed-meanwhile') {
         setChanged(outcome.current);
-        tellIfAway('그사이 다른 담당자가 대본을 고쳤어요. ');
+        tellIfAway(
+          '그사이 다른 담당자가 대본을 고쳤어요. 통화 대본 화면으로 돌아가 어느 대본을 남길지 골라 주세요.'
+        );
         return;
       }
       onSaved(outcome.current);
       if (isHere()) afterSave.current?.();
     },
-    onError: () => tellIfAway('')
+    onError: () => tellIfAway('통화 대본 화면으로 돌아가 다시 저장해 주세요.')
   });
   return {
     saving: isPending,

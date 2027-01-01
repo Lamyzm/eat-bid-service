@@ -20,9 +20,12 @@ export interface RepeatPress {
 
 function createRepeatPress(guard: ClickGuard): RepeatPress {
   let last: Press | null = null;
+  // 단추를 바꾼 누름이다. 이것을 이어 누른 것만 버린다. 바뀐 뒤 새로 누른 것끼리 견주면, 바뀐 칸에서 Enter로 두 번 저장한 것까지 버린다.
+  let changedBy: Press | null = null;
   let untilStill = true;
   const begin = (wait: boolean) => () => {
     untilStill = wait;
+    changedBy = last;
     guard.start();
   };
   return {
@@ -30,8 +33,9 @@ function createRepeatPress(guard: ClickGuard): RepeatPress {
     startOnce: begin(false),
     drop: (event, anywhere = false) => {
       const press = pressOf(event);
-      const again = last !== null && isSamePress(last, press);
+      const again = changedBy !== null && isSamePress(changedBy, press);
       last = press;
+      if (again) changedBy = press;
       // 키보드는 초점이 있는 단추를 누른다. 다른 단추로 옮겨 누른 것은 밀린 자리에 잘못 떨어진 것이 아니다.
       const missed = anywhere && press.place !== null;
       if ((!again && !missed) || !guard.covers(event)) return;

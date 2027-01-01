@@ -80,7 +80,7 @@ function OpenCall({
   const [side, setSide] = useState<CallSide>('talk');
   const [position, setPosition] = useState(TALK_START);
   const [asking, setAsking] = useState(false);
-  const finish = useFinishCall({ callId, supplierPartyId });
+  const finish = useFinishCall({ callId, supplierPartyId, firmName: firm.name });
   const draft = useResultForm({
     promised: promisedDay(initial.firm.nextContactOn, initial.today),
     today: initial.today,

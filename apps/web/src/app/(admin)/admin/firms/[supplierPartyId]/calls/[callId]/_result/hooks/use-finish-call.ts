@@ -42,9 +42,10 @@ interface Finish {
 interface FinishCallOptions {
   readonly callId: string;
   readonly supplierPartyId: string;
+  readonly firmName: string;
 }
 
-export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
+export function useFinishCall({ callId, supplierPartyId, firmName }: FinishCallOptions) {
   const router = useRouter();
   const client = useQueryClient();
   const refresh = useCallRefresh();
@@ -55,12 +56,12 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
     if (!isHere()) return;
     startMoving(() => router.replace(firm === null ? CALL_LIST_ROUTE : buildCallListRoute(firm)));
   };
-  /** 이 화면에서는 누른 단추 곁에 적는다. 떠난 뒤에는 볼 수 없으니 알림으로 알린다. */
-  const tellIfAway = (why: string) => {
+  /** 이 화면에서는 누른 단추 곁에 적는다. 떠난 뒤에는 볼 수 없으니 어느 업체의 통화인지와 함께 알림으로 알린다. */
+  const tellIfAway = (description: string) => {
     if (isHere()) return;
-    notifyFailure('통화 결과를 저장하지 못했어요', {
+    notifyFailure(`${firmName} 통화 결과를 저장하지 못했어요`, {
       id: TOAST,
-      description: `${why}통화 화면으로 돌아가 다시 저장해 주세요.`
+      description
     });
   };
   const reread = () => {
@@ -74,7 +75,9 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
     onSuccess: async (outcome, { to, next, onDayRefused }) => {
       if (outcome.kind === 'declined') {
         onDayRefused();
-        tellIfAway('방금 전화하지 않을 업체로 바뀌었어요. ');
+        tellIfAway(
+          '그사이 전화하지 않을 업체로 표시됐어요. 통화 화면으로 돌아가 확인한 뒤 다시 저장해 주세요.'
+        );
         await refresh(supplierPartyId);
         return;
       }
@@ -98,7 +101,7 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
       }
       toList(next?.supplierPartyId ?? null);
     },
-    onError: () => tellIfAway('')
+    onError: () => tellIfAway('통화 화면으로 돌아가 다시 저장해 주세요.')
   });
 
   const leave = useSingleMutation({
