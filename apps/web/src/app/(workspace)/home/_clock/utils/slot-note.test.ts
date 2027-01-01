@@ -38,7 +38,7 @@ describe('시각 제목 옆의 한마디', () => {
     expect(slotNote(slot({ kind: 'waiting', text: '개찰 전' }), at)).toBe('개찰 전');
   });
 
-  test('시각 줄 밖의 묶음은 개찰 시각이 섞였으면 다음 개찰의 시각만 말한다', () => {
+  test('다이얼 밖의 묶음은 개찰 시각이 섞였으면 다음 개찰의 시각만 말한다', () => {
     const at15 = { opensAt: kst(15) };
     const at11 = { opensAt: kst(11) };
     const opened = { opensAt: kst(10) };

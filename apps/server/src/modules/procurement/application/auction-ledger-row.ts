@@ -2,9 +2,9 @@
  * @module 책임: 공고 장부 한 줄(공고 × 사업장)의 판정 규칙 — 하한·낙찰(관측된 낙찰 결정, 없으면 하한 위 최저와 단독입찰 규칙)·내 값·eatbid 값과 그 이용권 판정·이용권 전
  * 값, 그리고 기초금액 대비 %와 원 금액을 만드는 한 식 — 을 소유한다.
  *
- * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 비교는 모두 투찰률(예정가격 대비 %) 정수 산술로 하고, 화면에 보일 값은
- * 기초금액 대비 %(소수 넷째, 반올림) 하나와 그 %에서 `올림(기초금액 × % / 100)` 한 원 금액으로만 낸다. 보이는 소수로 비교하면
- * 반올림 하나가 하한 위·아래를 뒤집는다.
+ * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 승패와 하한 위아래는 모두 투찰률(예정가격 대비 %) 정수 산술로 정한다. 보이는 소수로
+ * 비교하면 반올림 하나가 하한 위·아래를 뒤집는다. 화면에 보일 투찰 값은 명단에 적힌 금액과 그 금액 ÷ 기초금액이다(#1604). 명단에 금액이 없는
+ * 투찰과 하한·eatbid 값만 기초금액 대비 %(소수 넷째, 반올림)에서 `올림(기초금액 × % / 100)`으로 금액을 만든다.
  */
 import {
   baseRelativeBidRate,
@@ -30,7 +30,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-r
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
  * 지표를 되짚을 수 있다(AGENTS 7).
  */
-export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-5";
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-6";
 
 export interface LedgerValue {
   readonly rate: BaseRelativeBidRate;
@@ -104,9 +104,9 @@ export function compareAmounts(left: Money, right: Money): number {
   return compareScaled(left.amount, right.amount, 2);
 }
 
-/** 투찰률 둘의 순서다. 소수 셋째 자리까지 정수로 맞춰 견준다(`sameRate`와 같은 셈). */
-export function compareBidRates(left: string, right: string): number {
-  return compareScaled(left, right, 3);
+/** 기초금액 대비 % 둘의 순서다. 소수 넷째 자리까지 정수로 맞춰 견준다. */
+export function compareBaseRelativeRates(left: BaseRelativeBidRate, right: BaseRelativeBidRate): number {
+  return compareScaled(left, right, 4);
 }
 
 function compareScaled(left: string, right: string, scale: number): number {
@@ -134,23 +134,33 @@ export function ledgerAmount(baseAmount: Money, rate: BaseRelativeBidRate): Mone
   return krw(canonicalDecimal(`${won}.00`, 2));
 }
 
+/** 사정률 10,000%를 소수 셋째 자리 정수로 적은 것이다. 회차 요약 mart가 투찰률 축 낙찰률을 비우는 경계와 같다. */
+const RATE_LIMIT = 10_000n * 1_000n;
+
+/** 기초금액 대비 100,000%를 소수 넷째 자리 정수로 적은 것이다. 공개 계약의 `baseRelativeBidRate`가 담는 끝이다. */
+const BASE_RELATIVE_LIMIT = 100_000n * 10_000n;
+
 /**
  * 투찰률(예정가격 대비 %, 소수 셋째)을 기초금액 대비 %(소수 넷째)로 옮긴다: 투찰률 × 예정가격 ÷ 기초금액, 반올림. 하한율도 같은 길로
  * 이 공고 하한이 된다. 기초금액이 0이거나 예정가격이 기초금액과 같은 축의 금액이 아니면(단가 계약 공고처럼 예정가격이 단가로 적힌
- * 공고, #905) 옮길 수 없다 — 0.0x% 하한을 내느니 값 없음으로 둔다.
+ * 공고, #905) 옮길 수 없다 — 0.0x% 하한을 내느니 값 없음으로 둔다. 원천에 드물게 있는 음수나 10,000 이상의 사정률도 값 없음이다(domain-and-data.md). 그대로 옮기면 그
+ * 회차 하나 때문에 응답 전체가 실패한다.
  */
 export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: Money): BaseRelativeBidRate | null {
   if (!plannedComparableToBase(plannedAmount.amount, baseAmount.amount)) return null;
+  const observed = scaled(rate, 3);
+  if (observed < 0n || observed >= RATE_LIMIT) return null;
   const base = scaled(baseAmount.amount, 2);
   // 소수 셋째 × 10 = 소수 넷째. 반올림은 2배 더해 나누는 정수 산술이다.
-  const numerator = scaled(rate, 3) * scaled(plannedAmount.amount, 2) * 10n;
+  const numerator = observed * scaled(plannedAmount.amount, 2) * 10n;
   const coefficient = (numerator * 2n + base) / (base * 2n);
   return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
 }
 
 /**
- * 확장이 본 넣은 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
+ * 관측한 투찰 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
  * 다시 셈하면 올림 때문에 사장님이 넣은 금액과 1원이 달라진다. 기초금액이 0이면 %를 셀 수 없어 null이다.
+ * 공개 계약이 담는 정수부 다섯 자리를 넘는 %도 null이다. 그런 줄 하나 때문에 응답 전체가 실패하지 않게 한다.
  */
 export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue | null {
   const base = scaled(baseAmount.amount, 2);
@@ -158,6 +168,7 @@ export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue 
   // 금액과 기초금액이 같은 소수 둘째 계수라 나누면 비율이다. × 100(%) × 10^4(소수 넷째)를 분자에 둔다.
   const numerator = scaled(amount.amount, 2) * 100n * 10_000n;
   const coefficient = (numerator * 2n + base) / (base * 2n);
+  if (coefficient >= BASE_RELATIVE_LIMIT) return null;
   return { rate: baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4)), amount };
 }
 
@@ -168,7 +179,7 @@ export function ledgerFloorOf(fact: Pick<AuctionLedgerFactRecord, "floorRate" | 
 
 /**
  * 넣은 금액이 이 공고의 하한 금액보다 낮은가다. 하한 금액은 하한율 × 예정가격을 원 아래 둘째 자리까지 내린 값이고 mart `day_floor_amount`와 같은 셈이다.
- * 투찰률이나 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
+ * 기초금액 대비 %(`ledgerFloorOf`)끼리 견주면 반올림 때문에 하한에 딱 붙은 값의 판정이 뒤집힌다. 금액을 모르거나 하한을 화면에 내지 못하는
  * 공고에서는 무엇에 못 미쳤는지 말할 수 없어 null이다.
  */
 export function belowFloorAmount(
@@ -181,6 +192,14 @@ export function belowFloorAmount(
   return scaled(amount.amount, 2) < floor;
 }
 
+/**
+ * 투찰률이 이 공고의 하한율보다 낮은가다. 명단 SQL이 하한 이상을 고르는 조건(`bid_rate >= floor_rate`)과 같은 셈이다. eaT는 투찰률을 소수 셋째 자리에서
+ * 버리므로 하한 금액에 1원만 모자라도 하한율보다 낮게 적힌다. 기초금액 대비 %끼리 견주면 소수 넷째 자리에서 같아져 하한 이상으로 뒤집힌다(#1604).
+ */
+export function belowFloorRate(rate: string | null, floorRate: string | null): boolean | null {
+  return rate === null || floorRate === null ? null : compareScaled(rate, floorRate, 3) < 0;
+}
+
 /** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
 type LedgerAmounts = Pick<AuctionLedgerFactRecord, "baseAmount" | "plannedAmount">;
 
@@ -188,6 +207,16 @@ function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   if (rate === null || fact.plannedAmount === null) return null;
   const relative = baseRelativeOf(rate, fact.plannedAmount, fact.baseAmount);
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
+}
+
+/**
+ * 명단 투찰 하나의 값이다. 명단에 금액이 있으면 그 금액 그대로이고, 없을 때만 투찰률에서 환산한다. 투찰률은 소수 셋째 자리에서 버린 값이라 환산한 금액은
+ * 실제 투찰보다 몇 원에서 백여 원 낮고, 같은 투찰이 개찰 앞뒤로 다른 %가 된다(#1604). 단가로 적힌 공고처럼 %로 옮길 수 없는 공고는 금액이 있어도 null이다
+ * — 기초금액으로 나눈 값에 뜻이 없다(#905).
+ */
+export function rosterValueOf(amount: Money | null, rate: string | null, fact: LedgerAmounts): LedgerValue | null {
+  const converted = valueOf(rate, fact);
+  return converted === null || amount === null ? converted : submittedValueOf(amount, fact.baseAmount);
 }
 
 /** 투찰률 둘이 같은 값인가. 소수 셋째 자리까지 정수로 맞춰 견준다 — 문자열 꼴(`90.5`·`90.500`)이 달라도 같은 값이다. */
@@ -198,8 +227,8 @@ export function sameRate(left: string, right: string): boolean {
 /**
  * 결과는 관측을 먼저, 계산을 나중에 읽는다(AGENTS 3).
  *
- * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 결과 기간 집계 reader는 이 순서에 기대어 결정이 있는 회차의 명단을
- *    훑지 않는다(#1174) — 이 단계 앞에 명단 칸을 읽는 판정을 넣으면 그 reader도 함께 고친다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
+ * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 결과 기간 집계 reader(#1174)와 학교의 처음 회차부터 읽는 reader(#1612)는
+ *    이 순서에 기대어 결정이 있는 회차의 명단을 훑지 않는다 — 이 단계 앞에 명단 칸을 읽는 판정을 넣으면 그 reader들도 함께 고친다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
  *    공고·1순위 포기로 승계된 공고는 명단 열로 낙찰자를 설명하지 못한다(최저가 공고에서도 하한 위 최저가 지고 다른 업체가 낙찰된
  *    회차가 관측됐다, EAT-200). 관측된 결정을 계산으로 덮으면 우리 해석이 원천 사실을 이긴다.
  * 2. 결정이 관측되지 않았으면 계산한다. 하한율을 모르거나 명단을 관측하지 못했으면 하한 위가 무엇인지 모르므로 가리지 않는다.
@@ -214,18 +243,20 @@ export function sameRate(left: string, right: string): boolean {
  */
 export type LedgerRoundOutcomeFacts = LedgerAmounts & Pick<
   AuctionLedgerFactRecord,
-  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "validSupplierCount" | "soloBid"
+  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "lowestValidAmount" | "validSupplierCount" | "soloBid"
 >;
 
 export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
-  if (fact.awardDecision !== null) return { state: "awarded", winning: valueOf(fact.awardDecision.awardedRate, fact) };
+  if (fact.awardDecision !== null) {
+    return { state: "awarded", winning: rosterValueOf(fact.awardDecision.awardedAmount, fact.awardDecision.awardedRate, fact) };
+  }
   if (fact.floorRate === null || !fact.rosterObserved) return { state: "undetermined" };
   if (fact.lowestValidRate === null) return { state: "failed" };
   if (fact.validSupplierCount === 1) {
     if (fact.soloBid === "not-allowed") return { state: "failed" };
     if (fact.soloBid === null) return { state: "undetermined" };
   }
-  return { state: "awarded", winning: valueOf(fact.lowestValidRate, fact) };
+  return { state: "awarded", winning: rosterValueOf(fact.lowestValidAmount, fact.lowestValidRate, fact) };
 }
 
 /**
@@ -234,7 +265,7 @@ export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
  */
 export type LedgerResultFacts = LedgerRoundOutcomeFacts & Pick<
   AuctionLedgerFactRecord,
-  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestValidRate"
+  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestAmount" | "ownLowestValidRate"
 >;
 
 /** 낙찰은 결과 판정과 같은 길로 가린다 — 결과가 낙찰이 아니면 이 업체도 낙찰이 아니다. */
@@ -242,6 +273,7 @@ function wonBy(fact: LedgerResultFacts, outcome: LedgerOutcome): boolean {
   if (outcome.state !== "awarded") return false;
   if (fact.awardDecision !== null) return fact.awardDecision.supplierPartyId === fact.supplierPartyId;
   // 한 업체가 여러 줄을 냈으면 가장 낮은 줄이 하한 아래여도 다른 줄이 하한 위 최저일 수 있다. 낙찰은 하한 위 줄로 가린다.
+  // 투찰률이 셋째 자리까지 같고 금액만 몇 원 다른 두 업체는 둘 다 낙찰로 읽힌다. 결정이 없는 회차의 승패 규칙은 #1604에서 바꾸지 않았다.
   return fact.ownLowestValidRate !== null && fact.lowestValidRate !== null && sameRate(fact.ownLowestValidRate, fact.lowestValidRate);
 }
 
@@ -249,8 +281,8 @@ function ownOf(fact: LedgerResultFacts, outcome: LedgerOutcome): LedgerOwnBid | 
   if (fact.ownBidCount === 0) return null;
   const rate = fact.ownLowestRate;
   return {
-    value: valueOf(rate, fact),
-    belowFloor: rate === null || fact.floorRate === null ? null : scaled(rate, 3) < scaled(fact.floorRate, 3),
+    value: rosterValueOf(fact.ownLowestAmount, rate, fact),
+    belowFloor: belowFloorRate(rate, fact.floorRate),
     won: wonBy(fact, outcome),
   };
 }

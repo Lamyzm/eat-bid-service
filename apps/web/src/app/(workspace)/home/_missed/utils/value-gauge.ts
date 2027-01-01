@@ -95,36 +95,47 @@ export function valueGauge({
   winning: winningRate,
   eatbid: eatbidValue,
   mine,
+  isMineBelowFloor,
   isMineWinning,
   businessId,
   others
 }: Pick<
   ComparedAuction,
-  'floor' | 'winning' | 'eatbid' | 'mine' | 'isMineWinning' | 'businessId' | 'others'
+  | 'floor'
+  | 'winning'
+  | 'eatbid'
+  | 'mine'
+  | 'isMineBelowFloor'
+  | 'isMineWinning'
+  | 'businessId'
+  | 'others'
 >): ValueGauge {
   const eatbidRate = eatbidValue?.rate ?? null;
-  const named = mine === null || isMineWinning ? null : { businessId, rate: mine };
+  const named =
+    mine === null || isMineWinning
+      ? null
+      : { businessId, rate: mine, isBelowFloor: isMineBelowFloor };
   const market = [floorRate, winningRate, eatbidRate].filter((rate) => rate !== null);
   // 시장의 값을 하나도 모르는 공고는 내 값이 자의 기준이다.
   const basis = market.length > 0 ? market : [named?.rate ?? others[0]?.rate ?? '0'];
   const placeOf = scaleOf(basis.map(Number), named === null ? null : Number(named.rate));
   const at = (rate: string): GaugeMark => ({ rate, place: placeOf(rate) });
-  const dotAt = (rate: string): GaugeDot => ({
+  const dotAt = ({ rate, isBelowFloor }: Pick<GaugeDot, 'rate' | 'isBelowFloor'>): GaugeDot => ({
     ...at(rate),
-    isBelowFloor: floorRate !== null && Number(rate) < Number(floorRate)
+    isBelowFloor
   });
   const floor = floorRate === null ? null : at(floorRate);
   const winning = winningRate === null ? null : at(winningRate);
-  const eatbid = eatbidRate === null ? null : dotAt(eatbidRate);
+  const eatbid = eatbidValue === null ? null : dotAt(eatbidValue);
   const nearest =
-    named === null ? null : { ...withinRuler(dotAt(named.rate)), businessId: named.businessId };
+    named === null ? null : { ...withinRuler(dotAt(named)), businessId: named.businessId };
   return {
     floor,
     winning,
     eatbid,
     mine: [
       ...(nearest === null ? [] : [nearest]),
-      ...others.map((other) => ({ ...dotAt(other.rate), businessId: other.businessId }))
+      ...others.map((other) => ({ ...dotAt(other), businessId: other.businessId }))
     ],
     labels: [
       ...lineOf(

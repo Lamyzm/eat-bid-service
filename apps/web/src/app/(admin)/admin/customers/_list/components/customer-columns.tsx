@@ -17,6 +17,7 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 
 import type { NoteSnippet } from '../utils/note-match';
 import { isSelectable, rowExpiryOf, rowStateOf, shownName } from '../utils/present-row';
+import { AreaCell } from './area-cell';
 import { BusinessCells } from './business-cells';
 import { ExtendCell } from './extend-cell';
 import { SlotCell } from './slot-cell';
@@ -156,6 +157,10 @@ function ActionCell({ customer }: CustomerCell) {
   );
 }
 
+function AssignedAreaCell({ customer }: CustomerCell) {
+  return <AreaCell customer={customer} name={useRowView().nameOf(customer)} />;
+}
+
 function BusinessCell({ customer }: CustomerCell) {
   const { nameOf, openId, onToggle, matchOf } = useRowView();
   const match = matchOf(customer);
@@ -242,6 +247,16 @@ export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
     enableSorting: false,
     meta: { headClassName: cn(HEAD, 'w-33.5'), cellClassName: CELL },
     cell: ({ row }) => <SlotCell customer={row.original} />
+  },
+  {
+    id: 'areas',
+    header: '맡은 지역',
+    enableSorting: false,
+    meta: {
+      headClassName: cn(HEAD, 'w-27.5 @7xl/customers:w-40'),
+      cellClassName: cn(CELL, 'whitespace-normal')
+    },
+    cell: ({ row }) => <AssignedAreaCell customer={row.original} />
   },
   {
     id: 'monthBids',

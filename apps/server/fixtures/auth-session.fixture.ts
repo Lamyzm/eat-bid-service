@@ -1,6 +1,6 @@
 /**
  * @module 책임: production 인증 조립 그대로의 provider 인스턴스와, 실제 서명된 세션 쿠키를 만드는
- * 테스트 보조, 그 세션의 빈 계정을 만드는 보조를 빌려준다.
+ * 테스트 보조, 그 쿠키를 이어 들고 세션을 확인하는 브라우저, 그 세션의 빈 계정을 만드는 보조를 빌려준다.
  *
  * Google 왕복은 네트워크 없이 재현할 수 없으므로 사용자·계정·세션 행만 실제 adapter로 만든다. 쿠키
  * 서명·세션 정책·저장 표·조회 경로는 전부 배포와 같은 코드를 지난다. provider 기본 test harness는
@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { systemClock } from "@eatbid/domain";
 import { DrizzleAccountRepository } from "../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
 import type { AuthDatabaseBinding } from "../src/platform/auth/auth-database";
-import { createAuthInstance, type AuthInstance } from "../src/platform/auth/auth-instance";
+import { AUTH_BASE_PATH, createAuthInstance, type AuthInstance } from "../src/platform/auth/auth-instance";
 import type { ResolvedPrincipal } from "../src/platform/auth/principal-reader";
 import { parseEnvironment } from "../src/platform/config/environment";
 import { createAuthDatabaseBinding } from "../src/platform/database/auth-database-adapter";
@@ -20,6 +20,7 @@ import { LoggingModule, type RedactingJsonLogger } from "../src/platform/logging
 import type { DisposableDatabase } from "./disposable-database.fixture";
 
 export const testAuthSecret = "t".repeat(48);
+export const TEST_ORIGIN = "http://localhost:3000";
 
 export interface TestAuth {
   readonly auth: AuthInstance;
@@ -31,6 +32,11 @@ export function createTestAuth(
   client: DisposableDatabase["api"],
   database: AuthDatabaseBinding = createAuthDatabaseBinding({ database: drizzle({ client }) } as unknown as ManagedDatabase),
 ): TestAuth {
+  return createTestAuthOn(database);
+}
+
+/** PostgreSQL이 아닌 저장소(예: provider의 memory adapter)로도 같은 조립을 쓴다. */
+export function createTestAuthOn(database: AuthDatabaseBinding, trustedOrigins: readonly string[] = [TEST_ORIGIN]): TestAuth {
   const lines: string[] = [];
   const logger = LoggingModule.create(
     parseEnvironment({ NODE_ENV: "test", DATABASE_URL: "postgres://user:secret@127.0.0.1:5432/unused" }),
@@ -40,13 +46,13 @@ export function createTestAuth(
   const auth = createAuthInstance({
     environment: {
       secret: testAuthSecret,
-      baseUrl: "http://localhost:3000",
+      baseUrl: TEST_ORIGIN,
       google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
       devLoginEnabled: false,
       useSecureCookies: false,
     },
     database,
-    trustedOrigins: ["http://localhost:3000"],
+    trustedOrigins,
     logger,
   });
   return { auth, logger, lines };
@@ -112,6 +118,44 @@ export async function signInThroughAdapter(
   const headers = new Headers();
   headers.set("cookie", serialized.split(";")[0]!);
   return { userId: user.id, email: input.email, token, headers };
+}
+
+export interface SessionCheck {
+  readonly status: number;
+  /** provider가 답한 본문이다. 로그인이 아니면 null이다. */
+  readonly answer: { readonly session: { readonly expiresAt: string }; readonly needsRefresh?: boolean } | null;
+  /** 이 응답이 내준 쿠키의 이름과 수명(초)이다. 0은 지우라는 뜻이다. */
+  readonly issuedMaxAges: ReadonlyMap<string, number | undefined>;
+}
+
+/**
+ * 응답이 내준 쿠키를 모두 이어 들고 다니며 provider의 HTTP 처리기로 세션을 확인하는 브라우저다. 화면의 `useSession`은 GET의 답이 갱신을 권하면 같은
+ * 쿠키로 곧바로 POST를 보내므로, 두 요청을 따로 만든 쿠키로 부르면 앞 응답이 뒤 요청에 준 영향을 보지 못한다.
+ */
+export function openSessionBrowser(auth: AuthInstance, signedIn: SignedInSession, origin: string = TEST_ORIGIN) {
+  const jar = new Map<string, string>();
+  const store = (pair: string) => jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
+  store(signedIn.headers.get("cookie")!);
+  return async (method: "GET" | "POST"): Promise<SessionCheck> => {
+    const response = await auth.handler(new Request(`${TEST_ORIGIN}${AUTH_BASE_PATH}/get-session`, {
+      method,
+      headers: {
+        origin,
+        "cf-connecting-ip": "203.0.113.20",
+        cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+      },
+    }));
+    const issuedMaxAges = new Map<string, number | undefined>();
+    for (const line of response.headers.getSetCookie()) {
+      const [pair, ...attributes] = line.split("; ");
+      const maxAge = attributes.find((attribute) => attribute.toLowerCase().startsWith("max-age="))?.split("=")[1];
+      const name = pair!.slice(0, pair!.indexOf("="));
+      issuedMaxAges.set(name, maxAge === undefined ? undefined : Number(maxAge));
+      if (maxAge === "0") jar.delete(name);
+      else store(pair!);
+    }
+    return { status: response.status, answer: await response.json() as SessionCheck["answer"], issuedMaxAges };
+  };
 }
 
 /**

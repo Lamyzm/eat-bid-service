@@ -1,9 +1,11 @@
-/** @module 책임: 접힌 명단 그림을 그린다. 위 띠에는 명단 전체의 점이 서고, 아래 띠는 하한과 낙찰값과 내 값이 모인 구간을 늘려 이름표를 붙인다. 자리 셈은 `stripBeam`이 맡는다. */
+/** @module 책임: 접힌 명단 그림을 그린다. 위 띠에는 명단 전체의 점이 서고, 아래 띠는 하한과 낙찰값과 내 값이나 추천이 모인 구간을 늘려 이름표를 붙인다. 자리 셈은 `stripBeam`이 맡는다. */
 'use client';
 
 import { cn } from '@/shared/lib/cn';
 
-import { stripBeam, type StripDot, type StripLens } from '../utils/strip-beam';
+import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
+import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { stripBeam, type StripDot, type StripLens, type StripTag } from '../utils/strip-beam';
 import type { SpotKind } from '../utils/spots';
 
 const DOT_FILL = {
@@ -13,6 +15,13 @@ const DOT_FILL = {
   won: 'fill-plot-won',
   mine: 'fill-tile-ink'
 } as const satisfies Record<SpotKind, string>;
+
+const TAG_FILL = {
+  floor: undefined,
+  mine: undefined,
+  won: 'fill-(--eb-tile-blue-won)',
+  offer: 'fill-(--eb-tile-blue-offer)'
+} as const satisfies Record<StripTag['key'], string | undefined>;
 
 export function StripRoster({ width, height, ...input }: Parameters<typeof stripBeam>[0]) {
   const { y, dots, lens } = stripBeam({ width, height, ...input });
@@ -36,7 +45,7 @@ function Zoomed({
   readonly top: number;
   readonly width: number;
 }) {
-  const { y, half, window, floorX, winning, dots, tags } = lens;
+  const { y, half, window, floorX, winning, dots, offer, tags } = lens;
   const right = window.x + window.width;
   return (
     <>
@@ -80,14 +89,12 @@ function Zoomed({
       {dots.map((dot) => (
         <ZoomedDot key={dot.key} dot={dot} y={y} />
       ))}
+      {offer === null ? null : (
+        <PlotMark look={LOOKS.eatbid} x={offer.x} y={y} radius={6.5} low={offer.low} />
+      )}
       <g textAnchor='middle' className='fill-tile-ink text-label font-bold tabular-nums'>
         {tags.map(({ key, text, x, y: line }) => (
-          <text
-            key={key}
-            x={x}
-            y={line}
-            className={cn(key === 'won' && 'fill-(--eb-tile-blue-won)')}
-          >
+          <text key={key} x={x} y={line} className={TAG_FILL[key]}>
             {text}
           </text>
         ))}

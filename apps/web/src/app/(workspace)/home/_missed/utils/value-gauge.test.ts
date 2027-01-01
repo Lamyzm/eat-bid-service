@@ -9,8 +9,9 @@ const auction = (input: Partial<ComparedAuction> = {}): Shown => ({
   businessId: '1',
   floor: '89.4100',
   winning: '90.0250',
-  eatbid: { rate: '89.6010', amount: '6115000.00' },
+  eatbid: { rate: '89.6010', amount: '6115000.00', isBelowFloor: false },
   mine: '90.5310',
+  isMineBelowFloor: false,
   isMineWinning: false,
   others: [],
   ...input
@@ -49,8 +50,8 @@ describe('값 자', () => {
         businessId: '2',
         mine: '90.1000',
         others: [
-          { businessId: '4', rate: '89.3000' },
-          { businessId: '1', rate: '91.5000' }
+          { businessId: '4', rate: '89.3000', isBelowFloor: true },
+          { businessId: '1', rate: '91.5000', isBelowFloor: false }
         ]
       })
     );
@@ -68,6 +69,19 @@ describe('값 자', () => {
     expect(below).toMatchObject({ isBelowFloor: true });
     expect(below?.place).toBeLessThan(0);
     expect(above?.place).toBeGreaterThan(1);
+  });
+
+  test('%가 하한과 같아도 서버가 하한미달이라고 한 값은 속을 비운다', () => {
+    const gauge = valueGauge(
+      auction({
+        mine: '89.4100',
+        isMineBelowFloor: true,
+        eatbid: { rate: '89.4100', amount: '6102000.00', isBelowFloor: false },
+        others: [{ businessId: '4', rate: '89.4100', isBelowFloor: true }]
+      })
+    );
+    expect(gauge.mine.map(({ isBelowFloor }) => isBelowFloor)).toEqual([true, true]);
+    expect(gauge.eatbid?.isBelowFloor).toBe(false);
   });
 
   test('내 값이 낙찰값이면 낙찰 표지 하나가 둘을 말한다', () => {

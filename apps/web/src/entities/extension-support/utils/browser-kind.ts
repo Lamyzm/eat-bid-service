@@ -30,6 +30,11 @@ export function classifyBrowser({
   if (mobile === true || MOBILE_AGENT.test(userAgent) || iPadAsMac || androidAsLinux)
     return 'not-pc';
   if (OTHER_CHROMIUM.test(userAgent)) return 'other-desktop';
-  if (userAgent.includes('Edg/') || userAgent.includes('Chrome/')) return 'chromium';
+  if (isEdge(userAgent) || userAgent.includes('Chrome/')) return 'chromium';
   return 'other-desktop';
+}
+
+/** 엣지인지다. 엣지는 확장을 추가하는 단추의 글자와 자리가 크롬과 다르다. */
+export function isEdge(userAgent: string): boolean {
+  return userAgent.includes('Edg/');
 }

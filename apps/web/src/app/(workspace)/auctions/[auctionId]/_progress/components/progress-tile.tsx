@@ -27,7 +27,7 @@ export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1
   const { open } = useBoard();
   const { progress, strip, lines, standing, registered, pick, rebid } = useProgress(outcome);
   const { title, steps, failed } = progress;
-  const { cells, words, entered, offer } = strip;
+  const { cells, words, entered, hasValues, offer } = strip;
   const slot = valueSlot({
     failed,
     name: standing?.name ?? null,
@@ -51,7 +51,7 @@ export function ProgressTile({ outcome }: { readonly outcome: MyAuctionOutcomeV1
         offer={slot.kind === 'offer' ? slot : null}
         value={<ValueSlotFace slot={slot} hasBelow={entered > 0} />}
         side={
-          standsInCells({ stage: stageOf(outcome), count: cells.length, entered }) ? (
+          standsInCells({ stage: stageOf(outcome), count: cells.length, hasValues }) ? (
             <BusinessCells
               cells={cells}
               standingId={standing?.businessId ?? null}

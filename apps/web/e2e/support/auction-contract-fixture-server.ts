@@ -37,6 +37,7 @@ import { operatorCustomerResponse } from './operator-customer-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
+import { operatorSeatsResponse } from './operator-seats-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
@@ -91,8 +92,8 @@ const SUCCESS_RESPONSE_DELAY_MILLISECONDS = 350;
 // 셸 검사는 dev 서버의 첫 route 컴파일과 세션 게이트 뒤에 skeleton이 흐르므로 350ms로는 CI runner에서
 // 본문이 같은 chunk에 실려 올 수 있다. 관측 창을 넉넉히 둔다.
 const SHELL_RESPONSE_DELAY_MILLISECONDS = 1_500;
-// 움직임 줄이기 환경의 skeleton 검사는 goto·loading 찾기·skeleton 찾기를 차례로 기다린다. CI runner에서 그 셋이 5초를 넘겨 본문이 먼저
-// 도착한 적이 있어(#627) 창을 넉넉히 둔다. 검사는 skeleton을 보면 끝나므로 이 지연을 다 기다리지 않는다.
+// 움직임 줄이기 환경의 skeleton 검사가 본문보다 먼저 끝나게 넉넉히 늦춘다(#627). web 서버의 조회 예산이 이보다 먼저 끝나므로, 뼈대를
+// 붙잡아 두는 일은 검사 쪽이 script를 막아서 한다(#1652).
 const REDUCED_MOTION_RESPONSE_DELAY_MILLISECONDS = 15_000;
 const OPEN_DEADLINE_OFFSET_MILLISECONDS = 24 * 60 * 60 * 1_000;
 const OPEN_OPENED_OFFSET_MILLISECONDS = 27 * 60 * 60 * 1_000;
@@ -288,6 +289,8 @@ function problemResponse(status: 404 | 503): Response {
 Bun.serve({
   hostname: HOSTNAME,
   port: PORT,
+  // 기본값 10초로 쉬는 연결을 먼저 닫으면, 그 연결을 다시 쓰는 Next proxy가 ECONNRESET을 500으로 바꿔 답한다. 0은 닫지 않는다.
+  idleTimeout: 0,
   async fetch(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/health') return new Response('ok');
@@ -358,6 +361,10 @@ Bun.serve({
     // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
     const firm = firmResponse(request);
     if (firm) return firm;
+
+    // 자리 화면(#1600)은 자기 세션 쿠키에만 답한다. 다른 운영자에게는 아래 끊김 응답기가 계속 503을 낸다.
+    const operatorSeats = operatorSeatsResponse(request);
+    if (operatorSeats) return operatorSeats;
 
     // 운영 고객 한 명(번호 7)은 사업장 표의 `성적 보기`가 운영 업체 성적 자리로 가는지 보려고 성공으로 답한다(#1176). 다른 번호는
     // 아래 끊김 응답기가 계속 맡으므로 이 응답기를 그 앞에 둔다.

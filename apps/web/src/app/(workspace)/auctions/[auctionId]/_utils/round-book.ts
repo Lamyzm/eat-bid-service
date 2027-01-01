@@ -4,7 +4,7 @@
 import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions';
 
 import { firmNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { bidRateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface BookRow {
@@ -31,7 +31,7 @@ export function presentBook(responses: readonly AuctionRostersV1Response[]): Rou
                         {
                           party: row.supplierPartyId,
                           name: firmNameOf(row.name),
-                          rate: rateOf(row.rate.value)
+                          rate: bidRateOf(row.rate.value, row.belowFloor)
                         }
                       ]
                 )

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { repeated } from "../../../common/repeated-query";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { auctionRostersV1ResponseSchema, maxAuctionRosterIds } from "./list-auction-rosters.response";
 
@@ -14,8 +15,12 @@ export const auctionRosterIdsSchema = z.preprocess(
   z.array(positiveBigintTextSchema).min(1).max(maxAuctionRosterIds),
 );
 
+export const AUCTION_ROSTERS_INCLUDES = ["below-floor"] as const;
+
+/** `include=below-floor`: 명단 줄마다 하한에 못 미쳤는지(`belowFloor`)를 더한다. 보내지 않으면 옛 응답 그대로다. */
 export const auctionRostersQuerySchema = z.strictObject({
   ids: auctionRosterIdsSchema,
+  include: repeated(z.enum(AUCTION_ROSTERS_INCLUDES), AUCTION_ROSTERS_INCLUDES.length).optional(),
 }).meta({ id: "AuctionRostersQuery" });
 
 /**

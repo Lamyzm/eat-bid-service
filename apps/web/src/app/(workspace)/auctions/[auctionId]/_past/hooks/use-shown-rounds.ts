@@ -3,9 +3,11 @@
 
 import { useMemo } from 'react';
 
+import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
+import { pastSpan } from '../utils/past-span';
 import { comparedOf, shownRounds, type PastView } from '../utils/past-view';
 
 export function useShownRounds(
@@ -14,19 +16,26 @@ export function useShownRounds(
   timed: readonly Round[],
   all: readonly Round[]
 ) {
+  const { notice, asOf } = useAuctionScope();
+  const { openedAt } = notice;
   const awarded = useMemo(() => timed.filter(({ win }) => win !== null), [timed]);
   const everyAwarded = useMemo(() => all.filter(({ win }) => win !== null), [all]);
-  const compared = useMemo(() => comparedOf({ compared: chosen }, awarded), [chosen, awarded]);
-  const bare = useMemo(
-    () => shownRounds({ mode, recent }, compared, awarded, everyAwarded),
-    [mode, recent, compared, awarded, everyAwarded]
+  const compared = useMemo(
+    () => comparedOf({ compared: chosen }, awarded, openedAt),
+    [chosen, awarded, openedAt]
   );
+  const bare = useMemo(
+    () => shownRounds({ mode, recent }, { compared, awarded, everyAwarded, openedAt }),
+    [mode, recent, compared, awarded, everyAwarded, openedAt]
+  );
+  const span = useMemo(() => pastSpan(awarded, openedAt, asOf), [awarded, openedAt, asOf]);
   const newestFirst = useMemo(() => bare.toReversed().map(({ auctionId }) => auctionId), [bare]);
   const { book, waiting, failed } = useRoundBook(newestFirst);
   const rounds = useMemo(() => bare.map((round) => withPoints(round, book)), [bare, book]);
   return {
     rounds,
     newestFirst,
+    span,
     /** 고를 수 있는 공고(고른 품목, 전체 품목)와 비교에 고른 공고다. */
     choices: { awarded, everyAwarded, compared },
     roster: { book, waiting, failed }

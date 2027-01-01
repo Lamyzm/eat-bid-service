@@ -8,6 +8,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
+import { LongComputation } from "../../../../platform/event-loop/long-computation";
 import type {
   FirmReplayRecord,
   ReplayRoundRecord,
@@ -50,7 +51,10 @@ export function replayRoundsQuery(buildId: bigint, supplierPartyIds: readonly bi
 export class DrizzleReplayValueReader implements ReplayValueReader {
   constructor(private readonly database: ReplayValueDatabase, private readonly scores: ValueCheckScoreReader) {}
 
-  async read(input: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] }): Promise<ReplayValuesRecord> {
+  async read(
+    input: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] },
+    work: LongComputation = new LongComputation(),
+  ): Promise<ReplayValuesRecord> {
     if (input.supplierPartyIds.length === 0 || input.auctionAttemptIds.length === 0) return { build: null, byParty: new Map() };
     // 선정이 읽는 같은 길(끝 12달)이다. 넣을 공고의 이번 달 선정과 지난 달의 선정이 같은 성적 사슬에서 나와야 같은 업체가 같은 모델을 받는다.
     const scores = await this.scores.readActiveForFirms(input.supplierPartyIds);
@@ -65,6 +69,7 @@ export class DrizzleReplayValueReader implements ReplayValueReader {
     const result = await this.database.execute(replayRoundsQuery(first.buildId, input.supplierPartyIds, input.auctionAttemptIds));
     const rounds = new Map<bigint, Map<bigint, Map<SelectableValueModel, ReplayRoundRecord>>>();
     for (const row of rows<RoundRow>(result)) {
+      if (work.due()) await work.turn();
       const party = bigintValue(row.supplier_party_id);
       const auction = bigintValue(row.auction_attempt_id);
       const byAuction = rounds.get(party) ?? new Map<bigint, Map<SelectableValueModel, ReplayRoundRecord>>();

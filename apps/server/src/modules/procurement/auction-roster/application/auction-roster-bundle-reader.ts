@@ -1,8 +1,8 @@
 /**
- * @module 책임: 여러 공고의 명단(`listAuctionRosters`)이 읽는 사실 — 공고마다 회차 요약(ADR 0140)이 고른 개정본의 개찰 시각·기초금액·예정가격·명단 관측
- * 여부와 명단 줄 — 의 port와 record를 정의한다(#1245).
+ * @module 책임: 여러 공고의 명단(`listAuctionRosters`)이 읽는 사실 — 공고마다 회차 요약(ADR 0140)이 고른 개정본의 개찰 시각·기초금액·예정가격·하한율·명단
+ * 관측 여부와 명단 줄 — 의 port와 record를 정의한다(#1245).
  */
-import type { Money, ObservedBidRate, Temporal } from "@eatbid/domain";
+import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 
@@ -22,6 +22,8 @@ export interface AuctionRosterBundleRead {
   readonly openedAt: Temporal.Instant | null;
   readonly baseAmount: Money;
   readonly plannedAmount: Money | null;
+  /** 공고가 적은 하한율(예정가격 대비)이다. 관측하지 못했으면 null이다. */
+  readonly floorRate: BidRate | null;
   /** 개정본이 명단 블록을 관측했는지다. 관측하지 못했으면 줄이 없고 0곳과 다르다. */
   readonly rosterObserved: boolean;
   readonly rows: readonly AuctionRosterBundleRowRecord[];

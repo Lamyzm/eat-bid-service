@@ -5,11 +5,12 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
+import { useOfferedValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-offered-values';
 import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
 import { useRoster } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-roster';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import { useYearBasis } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-year-basis';
 import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { useMarket } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-market';
 import { useReference } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-reference';
@@ -22,8 +23,10 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
   const { businesses, standing, registered } = useStanding();
   const now = useNow(outcome.asOf);
+  const yearBasis = useYearBasis();
   const rounds = useRounds();
   const values = useEatbidValues();
+  const offered = useOfferedValues(values);
   const market = useMarket();
   const reference = useReference(notice.floorRate);
   const roster = useRoster();
@@ -41,12 +44,13 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
   return {
     notice,
     now,
+    yearBasis,
     stage,
     standing,
     registered,
     own: ownSheet(outcome, businesses, own.of, roster.kind === 'ready' ? roster.value : null),
     rounds,
-    values: values.kind === 'ready' ? values.value : NO_VALUES,
+    values: offered,
     /** 표나 그림에서 eatbid 값이 빠졌다. */
     unread: own.failed || values.kind === 'failed',
     market,

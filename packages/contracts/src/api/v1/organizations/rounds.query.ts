@@ -1,6 +1,6 @@
 /**
  * @module 책임: 학교의 지난 회차(`listOrganizationRounds`)와 자주 넣는 업체(`listOrganizationBidders`)가 함께 받는 기간·품목 거름과 각자의
- * 덧붙일 칸 query를 소유한다(#1245).
+ * 덧붙일 칸 query, 같은 품목 거름을 받는 처음 회차부터의 조회(`listOrganizationRoundHistory`) query를 소유한다(#1245, #1612).
  */
 import { z } from "zod";
 
@@ -32,14 +32,24 @@ function itemRule<Query extends ItemFilterQuery>(ctx: z.core.ParsePayload<Query>
   }
 }
 
-export const ORGANIZATION_ROUND_INCLUDES = ["points", "collected"] as const;
+export const ORGANIZATION_ROUND_INCLUDES = ["points", "below-floor", "collected"] as const;
 
-type RoundsQuery = { include?: readonly string[]; pointsLimit?: number };
+type RoundsQuery = { include?: readonly string[]; pointsLimit?: number; before?: string; around?: string };
 
-/** `pointsLimit`는 점을 물은 요청에만 뜻이 있다. 혼자 오면 무엇을 잘랐는지 응답이 말하지 못해 400이다. */
+/**
+ * `pointsLimit`와 `below-floor`는 점을 물은 요청에만 뜻이 있다. 혼자 오면 무엇을 잘랐고 무엇을 판정했는지 응답이 말하지 못해 400이다. `before`는 그
+ * 뒤를 빼고 `around`는 그 뒤까지 보이라는 뜻이라 함께 올 수 없다.
+ */
 function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>): void {
-  if (ctx.value.pointsLimit !== undefined && ctx.value.include?.includes("points") !== true) {
+  if (ctx.value.before !== undefined && ctx.value.around !== undefined) {
+    ctx.issues.push({ code: "custom", message: "before와 around는 함께 보내지 않습니다.", input: ctx.value, path: ["around"] });
+  }
+  if (ctx.value.include?.includes("points") === true) return;
+  if (ctx.value.pointsLimit !== undefined) {
     ctx.issues.push({ code: "custom", message: "pointsLimit는 include=points와 함께 보냅니다.", input: ctx.value, path: ["pointsLimit"] });
+  }
+  if (ctx.value.include?.includes("below-floor") === true) {
+    ctx.issues.push({ code: "custom", message: "include=below-floor는 include=points와 함께 보냅니다.", input: ctx.value, path: ["include"] });
   }
 }
 
@@ -47,7 +57,10 @@ function roundsRule<Query extends RoundsQuery>(ctx: z.core.ParsePayload<Query>):
  * - `period`: 기본 24달이다.
  * - `floorRate`: 그 하한율 회차만이다(예: `90.000`). 하한율을 모르는 회차는 빠진다 — 공고 상세는 이 공고와 같은 하한율끼리 잇는다.
  * - `before`: 이 시각 전에 개찰한 회차만이다. 개찰 전 공고 상세가 이 공고의 결과를 보이지 않게 이 공고의 개찰 시각을 보낸다.
- * - `include=points`: 최근 `pointsLimit`(기본 12)건 줄에 명단 점을 싣는다.
+ * - `around`: 기간을 이 시각의 앞뒤로 옮긴다. 길이는 `period`가 정하고 이번 달을 넘지 않는다. 최근 시각이면 보내지 않은 요청과 같은 기간이고, 오래된
+ *   공고 상세는 그 공고의 앞뒤 회차를 받는다. 회차가 상한을 넘거나 점을 고를 때는 이 시각에 가까운 회차가 먼저다.
+ * - `include=points`: 최근(`around`를 보냈으면 그 시각에 가까운) `pointsLimit`(기본 12)건 줄에 명단 점을 싣는다.
+ * - `include=below-floor`: 그 점마다 하한에 못 미쳤는지(`belowFloor`)를 더한다.
  * - `include=collected`: 회차가 담은 결과 수집의 범위(`meta.collected`, ADR 0141)를 더한다.
  */
 export const organizationRoundsQuerySchema = z.strictObject({
@@ -55,9 +68,13 @@ export const organizationRoundsQuerySchema = z.strictObject({
   ...itemFilterFields,
   floorRate: bidRateTextSchema.optional(),
   before: instantTextSchema.optional(),
+  around: instantTextSchema.optional(),
   include: repeated(z.enum(ORGANIZATION_ROUND_INCLUDES), ORGANIZATION_ROUND_INCLUDES.length).optional(),
   pointsLimit: z.coerce.number().int().min(1).max(maxOrganizationRoundPoints).optional(),
 }).check(roundsRule).check(itemRule).meta({ id: "OrganizationRoundsQuery" });
+
+/** 기간은 받지 않는다 — 늘 처음 회차부터 지금까지다. 품목 거름은 펼친 칸에서 고른 품목의 회차만 그릴 때 쓴다. */
+export const organizationRoundHistoryQuerySchema = z.strictObject(itemFilterFields).check(itemRule).meta({ id: "OrganizationRoundHistoryQuery" });
 
 export const ORGANIZATION_BIDDER_INCLUDES = ["floor-split", "collected"] as const;
 
@@ -73,4 +90,5 @@ export const organizationBiddersQuerySchema = z.strictObject({
 }).check(itemRule).meta({ id: "OrganizationBiddersQuery" });
 
 export type OrganizationRoundsQuery = z.output<typeof organizationRoundsQuerySchema>;
+export type OrganizationRoundHistoryQuery = z.output<typeof organizationRoundHistoryQuerySchema>;
 export type OrganizationBiddersQuery = z.output<typeof organizationBiddersQuerySchema>;

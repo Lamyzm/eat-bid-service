@@ -96,6 +96,8 @@ const FIRMS: readonly Shape[] = [
   { operationId: "listFirmBids", path: { supplierPartyId: "1" }, query: { period: "24m", include: ["collected"] } },
   { operationId: "listOrganizationBidders", path: { organizationId: "1" }, query: { period: "24m", include: ["floor-split", "collected"] } },
   { operationId: "listOrganizationRounds", path: { organizationId: "1" }, query: { period: "24m", include: ["points", "collected"] } },
+  { operationId: "listOrganizationRoundHistory", path: { organizationId: "1" } },
+  { operationId: "listMyOrganizationBids", path: { organizationId: "1" } },
 ];
 
 function urlOf(shape: Shape): string {

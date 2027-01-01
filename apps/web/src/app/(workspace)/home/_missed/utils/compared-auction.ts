@@ -1,10 +1,11 @@
 /**
- * @module 책임: 결과 공고 한 줄에서 내가 넣은 값과 eatbid 값을 사업장 하나의 짝으로 골라, 접은 칸의 줄과 펼친 칸의 표와 값 자리가 함께 쓰는 꼴로 옮긴다.
+ * @module 책임: 결과 공고 한 줄에서 내가 넣은 값과 eatbid 값을 사업장 하나의 짝으로 골라, 펼친 칸의 표와 값 자리가 함께 쓰는 꼴로 옮긴다.
  *
  * eatbid 값은 사업장마다 다르다. 한 공고에 여럿이 넣었을 때 어느 사업장의 짝을 보일지를 화면마다 정하면 같은 공고가 줄과 자에서 다른 값으로 보인다.
  */
 import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { isBidBelowFloor } from '@/entities/auction-ledger/utils/ledger-result';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
@@ -15,6 +16,7 @@ export interface BusinessBid {
   readonly businessId: string;
   /** 기초금액 대비 %다. */
   readonly rate: string;
+  readonly isBelowFloor: boolean;
 }
 
 export interface ComparedAuction {
@@ -29,7 +31,12 @@ export interface ComparedAuction {
   readonly businessId: string;
   /** 그 사업장이 넣은 값이다. 명단에서 읽지 못했으면 null이다. */
   readonly mine: string | null;
-  readonly eatbid: { readonly rate: string; readonly amount: string } | null;
+  readonly isMineBelowFloor: boolean;
+  readonly eatbid: {
+    readonly rate: string;
+    readonly amount: string;
+    readonly isBelowFloor: boolean;
+  } | null;
   readonly floor: string | null;
   readonly winning: string | null;
   /** 넣은 값이 낙찰값이다. */
@@ -86,18 +93,29 @@ export function comparedAuction(row: ResultAuctionRowWire): ComparedAuction {
     baseAmount: row.baseAmount.amount,
     businessId: shown.businessId,
     mine: shown.value?.rate.value ?? null,
+    isMineBelowFloor: isBidBelowFloor(shown, row.floor),
     eatbid:
       eatbid === null
         ? null
-        : { rate: eatbid.value.rate.value, amount: eatbid.value.amount.amount },
+        : {
+            rate: eatbid.value.rate.value,
+            amount: eatbid.value.amount.amount,
+            isBelowFloor: eatbid.belowFloor === true
+          },
     floor: row.floor?.rate.value ?? null,
     winning: row.winning?.rate.value ?? null,
     isMineWinning: isWon(shown),
     winnerName: row.winner?.name ?? null,
-    others: row.mine.flatMap(({ businessId, value }) =>
-      value === null || businessId === shown.businessId
+    others: row.mine.flatMap((entry) =>
+      entry.value === null || entry.businessId === shown.businessId
         ? []
-        : [{ businessId, rate: value.rate.value }]
+        : [
+            {
+              businessId: entry.businessId,
+              rate: entry.value.rate.value,
+              isBelowFloor: isBidBelowFloor(entry, row.floor)
+            }
+          ]
     )
   };
 }

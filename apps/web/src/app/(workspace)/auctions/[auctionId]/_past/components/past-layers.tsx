@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { isLow } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import type { CrowdDot, CrowdSwarm } from '../utils/past-crowd';
 import type { PastLine } from '../utils/past-lines';
@@ -127,7 +128,7 @@ export const GroupDots = memo(function GroupDots({
     return own.map(({ rate }, order) => {
       const place = scale.place(rate, round);
       if (place === null || place.beyond !== null) return null;
-      const low = round.floor !== null && rate.at < round.floor.at;
+      const low = isLow(rate, round.floor);
       return (
         <circle
           // 한 업체가 같은 공고에 두 번 넣을 수 있어 업체 번호로는 점을 가리지 못한다.

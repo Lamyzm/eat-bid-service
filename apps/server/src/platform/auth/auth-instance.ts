@@ -10,8 +10,13 @@ import type { RedactingJsonLogger } from "../logging/logging.module";
 import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
 import { readOnlySessionPlugin } from "./read-only-session";
+import { sessionRefreshPlugin } from "./session-refresh";
+import { trustedOriginsByRequest } from "./trusted-origins";
 
 export const AUTH_BASE_PATH = "/api/auth";
+
+/** GET은 세션을 읽기만 하고 만료는 POST가 늘린다(`deferSessionRefresh`). */
+export const SESSION_PATH = `${AUTH_BASE_PATH}/get-session`;
 
 /**
  * 돌아갈 주소를 모르는 로그인 실패가 가는 화면이다. 로그인을 시작할 때 준 주소는 state에 들어 있어, state를 잃거나 오래 지나면
@@ -48,7 +53,7 @@ const REQUEST_LIMITS = {
 export interface AuthInstanceInput {
   readonly environment: AuthEnvironment;
   readonly database: AuthDatabaseBinding;
-  /** 상태 변경과 콜백 리디렉션을 허용할 origin 집합이다. 서버가 이미 검증한 CORS origin 하나를 재사용한다. */
+  /** 서버가 이미 검증한 `CORS_ORIGINS` 그대로다. 그중 확장 origin을 어디까지 받을지는 `trustedOriginsByRequest`가 정한다. */
   readonly trustedOrigins: readonly string[];
   readonly logger: RedactingJsonLogger;
 }
@@ -104,7 +109,8 @@ export function createAuthInstance(input: AuthInstanceInput) {
        * 연장하면서 `Set-Cookie`를 함께 만드는데, RSC나 서버 간 조회는 그 헤더를 브라우저로 전달하지
        * 못한다. 그러면 DB 수명만 늘고 쿠키는 그대로여서 두 수명이 갈라진다. 만료 세션의 DB 삭제도 GET에서
        * 일어나지 않게 막아, 읽기 한 번이 로그아웃을 확정하지 않는다(설치본 routes/session.mjs 148-190).
-       * 실제 갱신은 브라우저가 POST로 요청해 `Set-Cookie`를 직접 받는다.
+       * 실제 갱신은 브라우저가 POST로 요청해 `Set-Cookie`를 직접 받는다. 위의 사본이 그 POST에 먼저 답하지 않게
+       * `sessionRefreshPlugin`을 함께 켠다.
        */
       deferSessionRefresh: true,
     },
@@ -119,9 +125,11 @@ export function createAuthInstance(input: AuthInstanceInput) {
         },
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
-    trustedOrigins: [...input.trustedOrigins],
-    plugins: [readOnlySessionPlugin()],
+    trustedOrigins: trustedOriginsByRequest(input.trustedOrigins, SESSION_PATH),
+    plugins: [readOnlySessionPlugin(), sessionRefreshPlugin()],
     advanced: {
+      // provider는 시험 환경에서 Origin 검사를 스스로 끈다. 어디서나 켜서 시험도 배포와 같은 검사를 지나게 한다.
+      disableOriginCheck: false,
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.
       useSecureCookies: environment.useSecureCookies,

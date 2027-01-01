@@ -6,6 +6,7 @@ import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
 
 import type { ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
 export const RECENT_COUNT = 12;
 export const COMPARE_MAX = 5;
@@ -25,15 +26,21 @@ export interface PastView {
   /** 비어 있으면 전체 품목이다. */
   readonly items: readonly ItemPick[];
   readonly recent: boolean;
-  /** 아직 고르지 않았으면 null이고 최근 3건이다. */
+  /** 아직 고르지 않았으면 null이고 이 공고의 개찰에 가까운 3건이다. */
   readonly compared: readonly string[] | null;
   readonly offset: boolean;
   readonly joined: boolean;
   /** 사람이 켜거나 끈 줄만 담는다. 나머지는 줄마다의 처음 값을 따른다. */
   readonly shown: Readonly<Record<string, boolean>>;
   readonly added: readonly AddedFirm[];
-  /** 고른 공고다. 보이는 공고에 없으면 가장 최근 공고가 대신한다. */
+  /** 고른 공고다. 보이는 공고에 없으면 지금 연 공고, 그것도 없으면 개찰이 가장 가까운 공고가 대신한다. */
   readonly picked: string | null;
+}
+
+/** 지금 연 공고다. */
+export interface OpenNotice {
+  readonly auctionId: string;
+  readonly openedAt: string | null;
 }
 
 export function firstView(items: readonly AuctionItemAtom[]): PastView {
@@ -50,32 +57,79 @@ export function firstView(items: readonly AuctionItemAtom[]): PastView {
   };
 }
 
+/** 사람이 켜거나 끈 줄이면 그대로, 아니면 그 줄의 처음 값이다. */
+export function lineShown(shown: PastView['shown'], key: string, first: boolean): boolean {
+  return shown[key] ?? first;
+}
+
 export function comparedOf(
   view: Pick<PastView, 'compared'>,
-  rounds: readonly Round[]
+  rounds: readonly Round[],
+  openedAt: string | null
 ): readonly string[] {
-  return view.compared ?? rounds.slice(-COMPARE_START).map(({ auctionId }) => auctionId);
+  return (
+    view.compared ?? roundsAround(rounds, openedAt, COMPARE_START).map(({ auctionId }) => auctionId)
+  );
 }
 
 /** 비교에서는 고른 공고를, 날짜순에서는 낙찰이 나온 공고를 세운다. */
 export function shownRounds(
   { mode, recent }: Pick<PastView, 'mode' | 'recent'>,
-  compared: readonly string[],
-  awarded: readonly Round[],
-  everyAwarded: readonly Round[]
+  {
+    compared,
+    awarded,
+    everyAwarded,
+    openedAt
+  }: {
+    readonly compared: readonly string[];
+    readonly awarded: readonly Round[];
+    readonly everyAwarded: readonly Round[];
+    readonly openedAt: string | null;
+  }
 ): readonly Round[] {
   if (mode === 'compare')
     return everyAwarded.filter(({ auctionId }) => compared.includes(auctionId));
-  return recent ? awarded.slice(-RECENT_COUNT) : awarded;
+  return recent ? roundsAround(awarded, openedAt, RECENT_COUNT) : awarded;
+}
+
+/**
+ * 접힌 그림에 세울 공고다. 낙찰이 났고 명단의 값까지 온 공고만 세운다 — 값이 오지 않은 공고가 끼면 아무도 넣지 않은 것처럼 보인다. 명단의 값이 하나도 오지 않았으면
+ * 낙찰값만으로 세운다.
+ */
+export function faceRounds(rounds: readonly Round[], openedAt: string | null): readonly Round[] {
+  const awarded = rounds.filter(({ win }) => win !== null);
+  const listed = awarded.filter(({ points }) => points !== null);
+  return roundsAround(listed.length === 0 ? awarded : listed, openedAt, RECENT_COUNT);
+}
+
+/**
+ * 지금 연 공고와 개찰이 가까운 공고를 자리만큼 고른다. 아직 개찰하지 않은 공고에서는 최근 공고다. 공고의 번호로 찾지 않는다 — 유찰된 공고나 다른 품목을 볼 때는 세울
+ * 공고에 이 공고가 없어, 오래된 공고에서 몇 달 뒤의 공고가 선다. 가까운 차례는 서버가 명단의 값을 실을 회차를 고르는 차례와 같다(같은 거리면 늦게 개찰한 공고부터).
+ */
+export function roundsAround(
+  rounds: readonly Round[],
+  openedAt: string | null,
+  room: number
+): readonly Round[] {
+  if (rounds.length <= room) return rounds;
+  if (openedAt === null) return rounds.slice(-room);
+  const at = instantMilliseconds(openedAt);
+  const near = rounds
+    .map((round) => ({ round, far: Math.abs(instantMilliseconds(round.openedAt) - at) }))
+    .toReversed()
+    .toSorted((left, right) => left.far - right.far)
+    .slice(0, room)
+    .map(({ round }) => round);
+  return rounds.filter((round) => near.includes(round));
 }
 
 /** 날짜순에서 보던 공고를 비교에 넣어 데려간다. 자리가 없으면 가장 앞의 공고가 빠진다. */
 export function toCompare(
   view: PastView,
   rounds: readonly Round[],
-  active: string | null
+  { openedAt, active }: { readonly openedAt: string | null; readonly active: string | null }
 ): PastView {
-  const compared = comparedOf(view, rounds);
+  const compared = comparedOf(view, rounds, openedAt);
   return {
     ...view,
     mode: 'compare',
@@ -93,16 +147,29 @@ export function toggleCompared(compared: readonly string[], auctionId: string): 
   return compared.length === 1 ? compared : compared.filter((id) => id !== auctionId);
 }
 
-/** 고를 차례대로 찾아 처음 보이는 공고의 자리다. 하나도 보이지 않으면 가장 최근 공고다. */
+/** 고를 차례대로 찾아 처음 보이는 공고의 자리다. 하나도 보이지 않으면 지금 연 공고와 개찰이 가장 가까운 공고다. */
 export function shownIndexOf(
   rounds: readonly Round[],
-  ...wanted: readonly (string | null)[]
+  wanted: readonly (string | null)[],
+  openedAt: string | null
 ): number {
   for (const id of wanted) {
     const index = rounds.findIndex(({ auctionId }) => auctionId === id);
     if (index !== -1) return index;
   }
-  return rounds.length - 1;
+  const [near] = roundsAround(rounds, openedAt, 1);
+  return near === undefined ? -1 : rounds.indexOf(near);
+}
+
+/**
+ * 값표가 말하는 열에 흰 띠를 까는가다. 유찰됐거나 명단이 막 나온 공고는 지난 목록에 없어 개찰이 가까운 다른 공고의 값표가 선다. 그 열에 띠를 깔면 다른 공고의 결과를 이
+ * 공고의 것으로 읽는다.
+ */
+export function isBanded(
+  round: Pick<Round, 'auctionId'> | undefined,
+  openId: OpenNotice['auctionId']
+): boolean {
+  return round?.auctionId === openId;
 }
 
 export function toggleAdded(

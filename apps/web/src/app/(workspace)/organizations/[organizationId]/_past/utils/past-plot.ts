@@ -39,6 +39,8 @@ export interface PastGeometry {
   readonly height: number;
   readonly plotRight: number;
   readonly floorY: number;
+  /** 하한미달 띠의 가운데다. */
+  readonly underY: number;
   readonly bandBottom: number;
   readonly xOf: (at: number) => number;
   /** 하한선 위 %p를 세로 px로 옮긴다. 하한선 아래 값은 깊이와 상관없이 하한미달 띠 가운데다. */
@@ -58,14 +60,16 @@ export function pastGeometry(input: {
   const x = linearScale([input.from, input.to], [6, plotRight - 6]);
   const floorY = height - PAD.bottom - BAND_PX;
   const scale = linearScale([0, input.top], [floorY, PAD.top]);
+  // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
+  const underY = floorY + BAND_PX / 2;
   return {
     height,
     plotRight,
     floorY,
+    underY,
     bandBottom: floorY + BAND_PX,
     xOf: (at) => x.toPixel(at),
-    // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
-    yOf: (gap) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap)),
+    yOf: (gap) => (gap < 0 ? underY : scale.toPixel(gap)),
     levelY: (gap) => scale.toPixel(gap)
   };
 }
@@ -193,9 +197,10 @@ export function pastPlotModel(input: {
         dots.push({
           id: `own-${row.auctionId}`,
           x: x.toPixel(row.at),
-          y: yOf(gap),
+          // 하한에 몇 원 모자란 투찰은 차이가 0으로 적힌다. 위아래는 금액을 아는 서버의 판정을 따른다.
+          y: own.below ? geometry.underY : yOf(gap),
           kind: 'own',
-          below: gap < 0,
+          below: own.below,
           row,
           own
         });

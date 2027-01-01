@@ -8,7 +8,7 @@
   계정·같은 버킷에 있다.
   [`runtime-and-deployment.md`](../architecture/runtime-and-deployment.md) §9의 "RPO 1시간, RTO 4시간"과 "R2 raw: versioning"은
   결정 2·4로 바꾼다. [ADR 0085](0085-postgres-on-cloudnativepg.md)(Proposed)의 결정 2(주 1회 base backup)는 매일로 고치기를 제안한다(결정 4).
-- 관련 작업: #566(이 설계), #374·PR #411(CNPG 전환), #489(두 번째 백업 위치), #441(호스트 업데이트 끔), #536(감시 정리)
+- 관련 작업: #1619(`app` 5분 사본), #566(이 설계), #374·PR #411(CNPG 전환), #489(두 번째 백업 위치), #441(호스트 업데이트 끔), #536(감시 정리)
 - 계획서: [`2026-12-10-ops-resilience-before-customers.md`](../superpowers/plans/2026-12-10-ops-resilience-before-customers.md)
 - 런북 초안: [`host-maintenance-and-recovery-drills.md`](../operations/host-maintenance-and-recovery-drills.md)
 
@@ -64,7 +64,7 @@
    | 상황 | `app` RPO | 서비스 RTO | 근거 |
    |---|---|---|---|
    | 호스트 재시작(패치·정전 뒤 복귀) | 0 | 10분 | 12-09 실측 6분 |
-   | 잘못된 쓰기·DB 손상 | CNPG 전 1시간, 전환 뒤 5분 | 4시간 | 매시 덤프 → WAL 연속 보관(`archive_timeout` 5분) |
+   | 잘못된 쓰기·DB 손상 | 5분(결정 4의 `app` 사본) | 4시간 | 매시 덤프 + 5분 `app` 사본 → WAL 연속 보관(`archive_timeout` 5분) |
    | 호스트 상실 | 위와 같음 | 4시간(cold standby에서) | 결정 5의 분기 리허설로 처음 잰다 |
    | R2 버킷만 장애·삭제 | 24시간(두 번째 위치 일 1회) | 서비스는 계속, 수집·백업만 멈춤 | 결정 4 |
    | Cloudflare 계정 정지 | 24시간 | DNS·터널도 멈춘다. 다른 DNS·공개 경로를 새로 세워야 하므로 4시간을 약속하지 않는다. `core`는 eaT 재수집으로만 | 결정 3·4 |
@@ -86,6 +86,11 @@
      주 1회면 최악에 7일치 WAL(약 300GiB)을 다시 재생해야 해서 RTO 4시간이 위험하다.
    - 두 번째 위치에는 하루 한 번 `app` 논리 덤프(ADR 0085 결정 3, 2MB)와 결정 3의 암호화 사본을 둔다. R2와 **다른 공급자·다른 자격증명**이며
      삭제 잠금(Object Lock 등)을 켠다. CNPG 전에도 지금 덤프에서 `--schema=app`만 따로 떠 보낸다.
+   - `app`은 전체 백업과 따로 **5분마다** R2에 복사한다(`eatbid-db-app-copy`, #1619). 원본이 없는 기록이라 CNPG 전환 전에도
+     잃는 구간을 줄인다. 사본 하나에는 `app` 덤프와, `app`이 가리키는 `core`·`ingest` 내부 ID의 외부 식별자 대응표를 같은
+     snapshot에서 담는다. 전체 백업보다 나중의 사본을 덮을 때 내부 ID가 아니라 외부 식별자로 같은 대상인지 확인하기 위해서다.
+     보존은 전체 백업과 같아 5분 간격은 2일, 하루 하나는 30일이다. 30일 동안 5분 간격을 모두 두면 객체가 8,640개가 되고,
+     보존을 더 길게 잡으면 개인정보가 전체 백업보다 오래 남는다. 2일이면 576개, 하루 하나가 30개다.
    - R2는 S3 버전 보관을 지원하지 않는다([R2 S3 호환표](https://developers.cloudflare.com/r2/api/s3/api/)). 대신 bucket lock을 접두사별로 건다.
      `raw/`는 무기한(원칙 1의 불변 raw와 같은 뜻), `backup/postgres/daily/`는 28일(30일 정리 작업과 부딪히지 않게)로 하고,
      `hourly/`·`incoming/`은 백업 회차가 지우고 옮겨야 하므로 잠그지 않는다. CNPG 전환 뒤 경로(`backup/postgres-cnpg/`)는 barman 보존

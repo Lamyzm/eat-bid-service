@@ -18,6 +18,7 @@ import { createFactCollector, type FactPorts } from './collect-facts';
 import { dropValueFocus, giveFocusBack } from './focus';
 import type { PanelActions } from './panel-actions';
 import { renderPanel } from './render';
+import { createSignInRenewal } from './sign-in-renewal';
 
 export interface PanelPorts extends FactPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
@@ -29,14 +30,16 @@ export interface PanelPorts extends FactPorts {
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 답(`FillReply`)은 넣었는지만 말하고, 같게 들어갔는지는 다시 읽은 칸으로 판정한다. */
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
+  /** 사이트 로그인이 연장할 때가 됐으면 늘려 달라고 background에 부탁한다(#1663). 화면은 결과를 기다리지도 알리지도 않는다. */
+  renewSignIn(): void;
   /**
    * 웹 스토어의 새 버전을 받아 적용해 달라고 background에 부탁한다. 답은 크롬 `requestUpdateCheck`의 status다. 새 버전을 다 받으면
    * 확장이 다시 떠 패널이 닫혔다 열린다.
    */
   updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'account', businessNumber?: string): void;
-  /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 사이트 탭 하나에 연다(#982). */
-  openWork(target: { readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }): void;
+  /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 새 탭에 연다(#982). `businessId`를 주면 상세가 그 사업장으로 열린다(#1615). */
+  openWork(target: { readonly page: 'auction'; readonly auctionId: string; readonly businessId?: string } | { readonly page: 'work' }): void;
   /** 사이트의 공개 도움말에서 그 표지의 글을 연다(ADR 0096 결정 3). */
   openHelp(anchor: HelpAnchor): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
@@ -85,13 +88,18 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let rereadAfterCollect = false;
   const recorded = new Set<string>();
   const collector = createFactCollector(ports, () => performance.now());
+  const renewSignIn = createSignInRenewal(ports.renewSignIn);
 
   /** 마지막으로 그린 화면이다. 조용히 모은 결과가 이것과 같으면 다시 그리지 않는다. */
   let drawnView = '';
   const viewKey = (facts: PanelFacts) => JSON.stringify(panelView(facts));
 
+  /** 지금 그린 화면의 등록 사업장이다. 다시 모으는 동안에도 사장님이 누르는 것은 이 화면의 단추다. 등록이 풀렸거나 아직 모르면 없다. */
+  let drawnBusiness: string | undefined;
+
   const draw = (facts: PanelFacts) => {
     drawnView = viewKey(facts);
+    drawnBusiness = facts.match?.kind === 'matched' ? facts.match.businessId : undefined;
     renderPanel(root, panelView(facts), actions);
   };
 
@@ -100,7 +108,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
     signOutOnSite: () => ports.openSite('account'),
-    openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId }),
+    openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId, ...(drawnBusiness === undefined ? {} : { businessId: drawnBusiness }) }),
     openWork: () => ports.openWork({ page: 'work' }),
     openHelp: (anchor) => ports.openHelp(anchor),
     retry: () => void collect(),
@@ -192,11 +200,12 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     await settle(facts, quiet || complete !== null);
   }
 
-  /** 모은 사실을 확정해 그리고 관측을 남긴다. 모으는 사이 칸이 바뀌었다는 신호가 있었으면 한 번 다시 읽는다. */
+  /** 모은 사실을 확정해 그리고 관측을 남기고 로그인 연장을 부탁한다. 모으는 사이 칸이 바뀌었다는 신호가 있었으면 한 번 다시 읽는다. */
   async function settle(facts: PanelFacts, quiet: boolean): Promise<void> {
     complete = facts;
     if (!quiet || viewKey(withPresses(facts)) !== drawnView) draw(withPresses(facts));
     void record(facts);
+    renewSignIn(facts);
     if (rereadAfterCollect && facts.reading !== null) await rereadAmount();
   }
 

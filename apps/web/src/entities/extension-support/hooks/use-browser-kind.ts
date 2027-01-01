@@ -5,7 +5,7 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 
-import { classifyBrowser, type BrowserKind } from '../utils/browser-kind';
+import { classifyBrowser, isEdge, type BrowserKind } from '../utils/browser-kind';
 
 interface UserAgentData {
   readonly mobile?: boolean;
@@ -27,4 +27,12 @@ const serverSnapshot = (): 'unknown' => 'unknown';
 
 export function useBrowserKind(): BrowserKind | 'unknown' {
   return useSyncExternalStore<BrowserKind | 'unknown'>(subscribe, snapshot, serverSnapshot);
+}
+
+const edgeSnapshot = () => isEdge(navigator.userAgent);
+const edgeServerSnapshot = () => false;
+
+/** 엣지인지다. 서버 그림과 수화 직후에는 크롬으로 그린다. */
+export function useIsEdge(): boolean {
+  return useSyncExternalStore(subscribe, edgeSnapshot, edgeServerSnapshot);
 }

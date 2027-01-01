@@ -21,6 +21,7 @@ import {
   hasEntered,
   hasPass,
   hasSameValue,
+  hasSeen,
   isComputed,
   isOffered,
   readinessResponse
@@ -38,10 +39,15 @@ import {
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  FAILED_LONG_AGO_ID,
+  FAILED_NOT_ENTERED_ID,
+  LONG_AGO_ID,
   LOW_FLOOR_ID,
   LATE_ID,
   OPENED_ID,
   LATE_ORGANIZATION_ID,
+  NOT_ENTERED_ID,
+  NOT_ENTERED_ORGANIZATION_ID,
   WAITING_ID,
   firmName,
   kstAt,
@@ -50,6 +56,7 @@ import {
   offerRate,
   organizationOf,
   replayRank,
+  roundsOf,
   schoolRounds,
   winnerOf,
   type Round
@@ -99,6 +106,14 @@ function roundOf(auctionId: string): Round | undefined {
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
     return { ...sample, id: FAILED_ID, openedAt: kstAt(-1, 11, 30), bids: sample.bids.slice(-3) };
+  if (auctionId === FAILED_NOT_ENTERED_ID)
+    return { ...sample, id: auctionId, openedAt: kstAt(-1, 11, 30), bids: [] };
+  if (auctionId === NOT_ENTERED_ID)
+    return roundsOf(NOT_ENTERED_ORGANIZATION_ID).find(({ id }) => id === auctionId);
+  if (auctionId === FAILED_LONG_AGO_ID) {
+    const beside = rounds.find(({ id }) => id === LONG_AGO_ID);
+    return beside && { ...beside, id: auctionId, bids: [] };
+  }
   if (auctionId === BROKEN_ID || auctionId === LATE_ID) return { ...sample, id: auctionId };
   return rounds.find((round) => round.id === auctionId);
 }
@@ -184,6 +199,15 @@ function beforeOpening(request: Request, round: Round) {
   };
 }
 
+/** 이 사업장이 마감 전에 마지막으로 본 값이다. 넣었는지와 상관없이 싣는다. */
+function shownValue(request: Request, round: Round, party: string) {
+  if (!hasPass(request)) return { state: 'none' as const, reason: 'outside-pass' as const };
+  const value = hasSeen(request) ? offerRate(round, party) : null;
+  return value === null
+    ? { state: 'none' as const, reason: 'not-computed' as const }
+    : { state: 'value' as const, value: at(round, value), modelVersion: 'fixture-k2' };
+}
+
 function outcomeResponse(request: Request, round: Round) {
   const asOf = minutesFromNow(0);
   if (isBefore(round.id))
@@ -234,34 +258,65 @@ function outcomeResponse(request: Request, round: Round) {
                 of: round.bids.filter((line) => line.rate >= round.floor).length
               },
         gapPp: bid === undefined || winner === null ? null : rate(bid.rate - winner.rate),
-        shownValue: { state: 'none', reason: 'not-computed' },
+        shownValue: shownValue(request, round, party),
         sameAsShown: null
       };
     }),
-    meta: { calculationVersion: 'ledger-v1', roundSummaryBuildId: '88', learnedValueBuild: null }
+    meta: { calculationVersion: 'outcome-v1', roundSummaryBuildId: '88', learnedValueBuild: null }
   });
+}
+
+const DAY = 86_400_000;
+
+/** 기간의 끝이다. `around`를 보내면 그 시각 뒤로 기간의 반을 두되 지금을 넘지 않는다. */
+function periodEnd(url: URL, days: number): number {
+  const around = url.searchParams.get('around');
+  return around === null
+    ? Date.now()
+    : Math.min(Date.now(), Date.parse(around) + (days / 2 - 30) * DAY);
 }
 
 function matching(url: URL): readonly Round[] {
   const items = url.searchParams.getAll('items');
   const before = url.searchParams.get('before');
-  const months = url.searchParams.get('period') === '12m' ? 12 : 24;
-  const from = kstAt(-Math.round(months * 30.4));
-  return schoolRounds().filter(
+  const days = Math.round((url.searchParams.get('period') === '12m' ? 12 : 24) * 30.4);
+  const to = periodEnd(url, days);
+  return roundsOf(askedOrganization(url)).filter(
     (round) =>
-      round.openedAt >= from &&
+      Date.parse(round.openedAt) >= to - days * DAY &&
+      Date.parse(round.openedAt) < to &&
       (before === null || Date.parse(round.openedAt) < Date.parse(before)) &&
       (items.length === 0 || round.items.some((item) => items.includes(item)))
   );
 }
 
+/** 서버처럼 물은 요청에만 하한미달 판정을 싣는다. */
+function judgedBy(url: URL, round: Round) {
+  const asked = url.searchParams.getAll('include').includes('below-floor');
+  return (bid: Round['bids'][number]) => (asked ? { belowFloor: bid.rate < round.floor } : {});
+}
+
+/** 명단의 점을 실을 공고다. 최근 공고부터, `around`를 보냈으면 그 시각에 가까운 공고부터다. */
+function pointedIds(url: URL, rounds: readonly Round[]): ReadonlySet<string> {
+  const around = Date.parse(url.searchParams.get('around') ?? minutesFromNow(0));
+  const farFrom = (round: Round) => Math.abs(Date.parse(round.openedAt) - around);
+  return new Set(
+    rounds
+      .toSorted((left, right) => farFrom(left) - farFrom(right))
+      .slice(0, Number(url.searchParams.get('pointsLimit') ?? 12))
+      .map(({ id }) => id)
+  );
+}
+
 function roundsResponse(url: URL) {
   const rounds = matching(url);
-  const every = matching(new URL(`${url.origin}${url.pathname}`));
-  const limit = Number(url.searchParams.get('pointsLimit') ?? 12);
+  const unfiltered = new URL(url);
+  unfiltered.searchParams.delete('items');
+  const every = matching(unfiltered);
+  const pointed = pointedIds(url, rounds);
   const withPoints = url.searchParams.getAll('include').includes('points');
   return organizationRoundsV1ResponseSchema.parse({
-    rounds: rounds.map((round, index) => {
+    rounds: rounds.map((round) => {
       const winner = round.bids.length > 1 ? winnerOf(round) : null;
       return {
         auctionId: round.id,
@@ -277,10 +332,13 @@ function roundsResponse(url: URL) {
         bidderCount: round.bids.length,
         ...(withPoints
           ? {
-              points:
-                index < limit
-                  ? round.bids.map((bid) => ({ supplierPartyId: bid.party, rate: rate(bid.rate) }))
-                  : null
+              points: pointed.has(round.id)
+                ? round.bids.map((bid) => ({
+                    supplierPartyId: bid.party,
+                    rate: rate(bid.rate),
+                    ...judgedBy(url, round)(bid)
+                  }))
+                : null
             }
           : {})
       };
@@ -357,6 +415,7 @@ function rostersResponse(url: URL) {
           name: firmName(bid.party),
           amount: at(round, bid.rate).amount,
           rate: rate(bid.rate),
+          ...judgedBy(url, round)(bid),
           rank: index + 1,
           submittedAt: null
         }))
@@ -493,13 +552,13 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
     arrived = pathname === BOARD_ROSTER_ARRIVE_PATH;
     return new Response(null, { status: 204 });
   }
-  const auction = /^\/api\/v1\/auctions\/(93\d\d|80\d{4})$/.exec(pathname);
+  const auction = /^\/api\/v1\/auctions\/(9[345]\d\d|80\d{4})$/.exec(pathname);
   if (auction !== null) {
     const round = askedRound(auction[1]!);
     if (round === undefined) return undefined;
     return Response.json(auctionResponse(round, searchParams.get('include') === 'rebid'));
   }
-  const outcome = /^\/api\/v1\/me\/auctions\/(93\d\d|80\d{4})\/outcome$/.exec(pathname);
+  const outcome = /^\/api\/v1\/me\/auctions\/(9[345]\d\d|80\d{4})\/outcome$/.exec(pathname);
   if (outcome !== null) {
     const round = askedRound(outcome[1]!);
     return round === undefined ? undefined : Response.json(outcomeResponse(request, round));
@@ -515,6 +574,7 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
   if (pathname === '/api/v1/me/readiness') return readinessResponse(request);
   switch (askedOrganization(url)) {
     case BOARD_ORGANIZATION_ID:
+    case NOT_ENTERED_ORGANIZATION_ID:
       return schoolResponse(url);
     case BROKEN_ORGANIZATION_ID:
       return unavailable();

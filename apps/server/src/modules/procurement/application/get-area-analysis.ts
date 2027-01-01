@@ -134,6 +134,7 @@ function mineOf(facts: readonly AreaAnalysisFactRecord[], supplierPartyId: bigin
     supplierPartyId: supplierPartyId ?? BigInt(0),
     ownBidCount: mine?.ownBidCount ?? 0,
     ownLowestRate: mine?.ownLowestRate ?? null,
+    ownLowestAmount: mine?.ownLowestAmount ?? null,
     ownLowestValidRate: mine?.ownLowestValidRate ?? null,
     ...(withWinner ? { winnerParty: winnerPartyOf(facts) } : {}),
   };

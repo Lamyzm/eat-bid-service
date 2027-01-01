@@ -1,10 +1,15 @@
-/** @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림 — 을 그린다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다. */
+/**
+ * @module 책임: 지난 낙찰 칸의 기본 모습 — 이 공고나 가장 최근 낙찰값과 하한과의 차이, 그 앞뒤 공고들의 그림과 켜고 끄는 범례 — 을 그린다. 명단이 나오기 전이면 맨
+ * 오른쪽에 `이번` 열이 선다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다.
+ */
 'use client';
 
 import { cn } from '@/shared/lib/cn';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import {
   LegendMark,
+  LegendToggle,
+  LegendToggles,
   TileCaption,
   TileFigure,
   TileLegend,
@@ -14,21 +19,37 @@ import {
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { gapOf, gapPhrase, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import {
+  datedText,
+  narrowDatedText
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
+import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
+import { gapOf, gapPhrase } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { yearBasis } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
+import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
-import { pastScale } from '../utils/past-scale';
+import { pastScale, wholeTicks } from '../utils/past-scale';
 import { faceSeries, seenSeries, type PastSeries } from '../utils/past-series';
-import { pastTags } from '../utils/past-tags';
+import { nowTags, pastTags } from '../utils/past-tags';
+import {
+  faceRounds,
+  isBanded,
+  lineShown,
+  roundsAround,
+  shownIndexOf,
+  type OpenNotice,
+  type PastView
+} from '../utils/past-view';
+import { FaceFoot } from './face-foot';
+import { NowMarks } from './now-marks';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
-const MOST = 12;
 /** 달마다의 낙찰값(`88.619`)이 이웃과 떨어져 읽히는 열의 폭이다. 이만큼 못 서면 오래된 공고부터 뺀다. */
 const COLUMN = 50;
-/** 좁은 칸은 열도 좁아 `12월 90%`가 이웃한 달에 닿는다. */
-const COLUMN_NARROW = 60;
+/** 좁은 칸은 공고가 적게 서므로 `12월 90%`까지 이웃과 떨어져 읽히는 폭이다. */
+const COLUMN_NARROW = 59;
 const NARROW = 560;
 /** 그림 아래 달과 낙찰값 두 줄의 높이다. */
 const FOOT = 46;
@@ -39,15 +60,30 @@ const DATE_RISE = 17;
 
 export function PastFace({
   rounds,
+  open,
+  asOf,
   standing,
-  values
+  values,
+  isReading,
+  now,
+  shown,
+  onShow
 }: {
   readonly rounds: readonly Round[];
+  readonly open: OpenNotice;
+  readonly asOf: string;
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
+  /** 고른 사업장의 값을 아직 읽는 중이다. */
+  readonly isReading: boolean;
+  /** 명단이 나온 공고는 지난 공고 가운데 하나라 null이다. */
+  readonly now: NowColumn | null;
+  /** 펼친 칸과 함께 쓰는 켠 줄이다. */
+  readonly shown: PastView['shown'];
+  readonly onShow: (key: string, on: boolean) => void;
 }) {
-  const awarded = rounds.filter(({ win }) => win !== null);
-  const last = awarded.at(-1);
+  const recent = faceRounds(rounds, open.openedAt);
+  const last = recent[shownIndexOf(recent, [open.auctionId], open.openedAt)];
   if (last === undefined || last.win === null)
     return (
       <>
@@ -58,30 +94,39 @@ export function PastFace({
         <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
       </>
     );
-  const recent = awarded.slice(-MOST);
-  const series = faceSeries(recent, standing, values);
-  // 사업장을 바꾸면 이름의 길이가 달라진다. 늘 같은 이름을 앞에 세워 범례가 옆으로 밀리지 않게 한다.
-  const won = series.filter(({ key }) => key === 'won');
-  const others = series.filter(({ key }) => key !== 'won');
+  const series = faceSeries(recent, standing, values, { now, isReading });
+  const isOn = (key: string) => lineShown(shown, key, true);
+  const basis = yearBasis(rounds, open.openedAt, asOf);
   return (
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
-        {last.monthDay} {last.win.name} 낙찰
+        {recentDay(last, basis)} {last.win.name} 낙찰
         {last.floor === null ? null : `, ${gapPhrase('하한', gapOf(last.win.rate, last.floor))}`}
       </TileCaption>
       <TileLegend place='head'>
-        <SeriesMarks series={won} />
+        <LegendMark className={cn(LOOKS.won.swatch, swatchShape(LOOKS.won))}>실제 낙찰</LegendMark>
         <LegendMark className='bg-plot-room'>넣었으면 낙찰인 자리</LegendMark>
         <LegendMark className='rounded-full border-2 border-plot-floor bg-panel'>
           하한미달
         </LegendMark>
-        <SeriesMarks key={standing?.businessId} series={others} />
+        <LegendToggles>
+          <LineToggles series={series} isOn={isOn} onShow={onShow} />
+        </LegendToggles>
       </TileLegend>
       <TileFigure>
-        <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
+        <BoardPlot label='이 학교 공고의 낙찰값, 하한, 참여 업체 값'>
           {({ width, height }) => (
-            <FacePlot width={width} height={height} recent={recent} told={series} />
+            <FacePlot
+              width={width}
+              height={height}
+              recent={recent}
+              open={open}
+              basis={basis}
+              all={series}
+              now={now}
+              isOn={isOn}
+            />
           )}
         </BoardPlot>
       </TileFigure>
@@ -89,63 +134,105 @@ export function PastFace({
   );
 }
 
-function SeriesMarks({ series }: { readonly series: readonly PastSeries[] }) {
-  return series.map(({ key, name, look }) => (
-    <LegendMark key={key} className={cn(look.swatch, swatchShape(look))}>
-      {name}
-    </LegendMark>
-  ));
+/** 이름의 길이가 늘 같은 추천을 앞에 세운다. 사업장을 바꿔도 앞의 범례가 옆으로 밀리지 않는다. */
+function LineToggles({
+  series,
+  isOn,
+  onShow
+}: {
+  readonly series: readonly PastSeries[];
+  readonly isOn: (key: string) => boolean;
+  readonly onShow: (key: string, on: boolean) => void;
+}) {
+  return ['eatbid', 'mine'].flatMap((wanted) =>
+    series
+      .filter(({ key }) => key === wanted)
+      .map(({ key, name, look }) => (
+        <LegendToggle
+          key={key}
+          className={cn(look.swatch, swatchShape(look))}
+          pressed={isOn(key)}
+          onPressedChange={(on) => onShow(key, on)}
+        >
+          {name}
+        </LegendToggle>
+      ))
+  );
 }
 
 function FacePlot({
   width,
   height,
   recent,
-  told
+  open,
+  basis,
+  all,
+  now,
+  isOn
 }: {
   readonly width: number;
   readonly height: number;
   readonly recent: readonly Round[];
-  /** 범례와 같은 줄이다. */
-  readonly told: readonly PastSeries[];
+  readonly open: OpenNotice;
+  /** 값표의 날짜에 해를 붙일지 견줄 시각이다. */
+  readonly basis: string | undefined;
+  /** 범례에 선 줄이다. 끈 줄도 들어 있다. */
+  readonly all: readonly PastSeries[];
+  readonly now: NowColumn | null;
+  readonly isOn: (key: string) => boolean;
 }) {
   const narrow = width < NARROW;
-  const left = narrow ? 0 : 46;
-  const right = narrow ? 70 : 150;
+  const left = narrow ? 20 : 46;
+  const right = narrow ? 64 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
-  const rounds = recent.slice(
-    -Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)))
-  );
-  const active = rounds.length - 1;
-  const series = seenSeries(told, rounds);
-  const scale = pastScale({ rounds, basis: recent, height: inner.height, told: series });
+  const room = Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)));
+  const rounds = roundsAround(recent, open.openedAt, now === null ? room : Math.max(2, room - 1));
+  // 줄을 꺼도 축은 그대로여야 점이 오르내리지 않는다. 축은 모든 줄로 셈하고 그림에는 켠 줄만 선다.
+  // 접힌 칸에는 다른 사업장의 줄이 없어 그 점은 늘 선다.
+  const drawn = now === null ? null : drawNow(now, { isOn, isOwnOn: () => true });
+  // 이번 열이 있으면 값표는 이번 값을 말하고, 지난 공고에는 띠를 두지 않는다.
+  const active = now === null ? shownIndexOf(rounds, [open.auctionId], open.openedAt) : -1;
+  const seen = seenSeries(all, rounds);
+  const series = seen.filter(({ key }) => isOn(key));
+  const scale = pastScale({
+    rounds,
+    basis: recent,
+    height: inner.height,
+    told: seen,
+    also: now === null ? [] : nowSpan(now)
+  });
+  const past = (inner.width * rounds.length) / (rounds.length + (now === null ? 0 : 1));
   const plot = pastPlot({
-    width: inner.width,
+    width: past,
     scale,
     rounds,
     basis: recent,
     series
   });
   const last = rounds[active];
-  const tags = pastTags({
-    scale,
-    round: last,
-    series,
-    floor: true,
-    room: height,
-    top: TAG_DATE
-  });
+  const place = { room: height, top: TAG_DATE };
+  const tags =
+    drawn === null
+      ? pastTags({ scale, round: last, series, floor: true, ...place })
+      : nowTags({ scale, now: drawn, ...place });
   const [first] = tags;
+  const dated = narrow ? narrowDatedText : datedText;
+  const day = now?.monthDay ?? (last === undefined ? null : dated(last.openedAt, basis));
   return (
     <>
-      {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
+      <PastAxis
+        ticks={narrow ? wholeTicks(scale.ticks) : scale.ticks}
+        x={narrow ? left - 4 : left - 8}
+        ink='fill-tile-sub'
+      />
       <g transform={`translate(${left} 0)`}>
         <PastPlotLayers
           plot={plot}
           ticks={scale.ticks}
-          {...inner}
+          width={past}
+          height={inner.height}
           active={active}
-          band='fill-plot-focus'
+          banded={isBanded(last, open.auctionId)}
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}
@@ -155,26 +242,44 @@ function FacePlot({
             />
           }
         />
-        {plot.columns.map(({ round, x, note }) => (
-          <g key={round.auctionId} textAnchor='middle' className='text-table tabular-nums'>
-            <text x={x} y={height - 26} className='fill-tile-sub font-medium'>
-              {round.month}월{note === null ? null : ` ${note}`}
-            </text>
-            <text x={x} y={height - 7} className='fill-plot-won-ink font-bold'>
-              {round.win === null ? null : rateDigits(round.win.rate)}
-            </text>
+        <FaceFoot columns={plot.columns} openId={open.auctionId} bottom={height} />
+        {drawn === null ? null : (
+          <g transform={`translate(${past} 0)`}>
+            <rect
+              x={1}
+              width={Math.max(0, plot.column - 2)}
+              height={inner.height}
+              rx={10}
+              className='fill-plot-focus'
+            />
+            <NowMarks
+              now={drawn}
+              scale={scale}
+              column={plot.column}
+              radius={plot.radius + 1.5}
+              led
+            />
+            <g textAnchor='middle' className='text-table font-bold'>
+              <text x={plot.column / 2} y={height - 26} className='fill-ink-1'>
+                이번
+              </text>
+              <text x={plot.column / 2} y={height - 7} className='fill-tile-sub tabular-nums'>
+                {now?.note}
+              </text>
+            </g>
           </g>
-        ))}
+        )}
       </g>
       <g transform={`translate(${width - right} 0)`}>
-        {last === undefined || first === undefined ? null : (
+        {day === null || first === undefined ? null : (
           <text
             data-slot='past-tag-date'
-            x={8}
+            x={narrow ? right : 8}
             y={first.at - DATE_RISE}
+            textAnchor={narrow ? 'end' : 'start'}
             className='fill-tile-sub text-table font-semibold tabular-nums'
           >
-            {last.monthDay}
+            {day}
           </text>
         )}
         <PastTags tags={tags} nameWidth={narrow ? 0 : right - 70} />

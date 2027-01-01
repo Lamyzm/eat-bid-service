@@ -11,6 +11,7 @@ import { kstMonth } from "../domain/kst-month";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import type { LedgerEatbid } from "./auction-ledger-row";
 import { GetMyAuctionOutcome } from "./auction-outcome";
+import type { ServedValueRecord } from "../auction-detail/application/before-opening-fact-reader";
 import type { AuctionReader, AuctionRecord } from "./auction-reader";
 import type { AuctionRosterReader, AuctionRosterRecord } from "./auction-roster-reader";
 import { AuctionNotFound } from "./find-auction";
@@ -45,8 +46,10 @@ function fact(supplierPartyId: bigint, overrides: Partial<AuctionLedgerFactRecor
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 0,
     ownLowestRate: null,
+    ownLowestAmount: null,
     ownLowestValidRate: null,
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -56,6 +59,15 @@ function fact(supplierPartyId: bigint, overrides: Partial<AuctionLedgerFactRecor
 }
 
 const own = (rate: string) => ({ ownBidCount: 1, ownLowestRate: observedBidRate(rate), ownLowestValidRate: observedBidRate(rate) });
+
+/** 마감 전에 마지막으로 본 값이다. */
+const servedValue = (rate: string): ServedValueRecord => ({
+  supplierPartyId: null,
+  method: "learned",
+  methodVersion: "learned-1",
+  baseRelativeRate: baseRelativeBidRate(canonicalDecimal(rate, 4)),
+  lastServedAt: Temporal.Instant.from("2026-11-05T04:00:00Z"),
+});
 
 /** 사업장 다섯이다. 1 낙찰, 2 하한 위, 3 업체는 있으나 안 넣음, 4 업체 미연결·확장이 넣은 금액을 봄, 5 업체 미연결·관측 없음. */
 const BUSINESSES = [business(1n, 7701n), business(2n, 7702n), business(3n, 7703n), business(4n, null), business(5n, null)];
@@ -72,6 +84,9 @@ function harness(options: {
   readonly withBeforePass?: boolean;
   readonly withBeforeOpening?: boolean;
   readonly received?: ReceivedValues;
+  /** 사업장마다 마감 전에 마지막으로 본 값이다. 없으면 아무도 보지 않았다. */
+  readonly served?: ReadonlyMap<bigint, ServedValueRecord>;
+  readonly servedCalls?: (readonly bigint[])[];
   readonly beforeOpeningCalls?: { readonly businesses: readonly bigint[]; readonly asOf: Temporal.Instant }[];
 }) {
   const reads = options.reads ?? [];
@@ -145,6 +160,10 @@ function harness(options: {
         calculationVersion: "before-opening-1",
       };
     },
+    servedBeforeClose: async (input: { readonly businesses: readonly { readonly registeredBusinessId: bigint }[] }) => {
+      options.servedCalls?.push(input.businesses.map((entry) => entry.registeredBusinessId));
+      return options.served ?? new Map();
+    },
   };
   const subject = new GetMyAuctionOutcome(
     snapshot, businesses, auctions, ledger, myLedger, roster, learned, fixedClock(Temporal.Instant.from(options.now)), beforeOpening,
@@ -185,6 +204,7 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
   test("20분이 지나 명단이 관측되면 사업장마다 결과·순위·낙찰과의 %p 차·eatbid 값과 같은지를 싣는다", async () => {
     const record = await right(harness({
       now: "2026-11-05T05:20:00Z",
+      served: new Map([[1n, servedValue("90.1000")]]),
       observed: [{ registeredBusinessId: 4n, round: (({ supplierPartyId: _party, ...rest }) => rest)(fact(0n)) }],
     }));
     if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
@@ -200,18 +220,68 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     const [won, lost] = record.rows;
     expect(won!.shownValue.state).toBe("value");
     expect(won!.sameAsShown).toBe(false);
-    // 학습 값이 없는 업체는 값 칸이 `계산 안 됨`이고 같음을 견주지 않는다.
+    // 마감 전에 본 값이 없는 사업장은 값 칸이 비고 같음을 견주지 않는다.
     expect([lost!.shownValue, lost!.sameAsShown]).toEqual([{ state: "none", reason: "not-computed" }, null]);
     expect(record.roundSummaryBuildId).toBe(601n);
-    expect(record.learnedValueBuild?.buildId).toBe(900n);
+    // 이용권 전 값을 묻지 않았으면 학습 값을 읽지 않는다.
+    expect(record.learnedValueBuild).toBeNull();
   });
 
-  test("나누는 계정은 따로 계산한 값이 아니라 받은 값을 보이고, 넣은 금액도 그 값과 견준다(#1416)", async () => {
-    const received = { read: async () => (registeredBusinessId: bigint, _baseAmount: unknown, computed: LedgerEatbid): LedgerEatbid =>
-      registeredBusinessId === 2n ? { state: "value", value: { rate: baseRelativeBidRate(canonicalDecimal("90.5000", 4)), amount: krw(canonicalDecimal("905000.00", 2)) }, modelVersion: "split" } : computed } as unknown as ReceivedValues;
-    const record = await right(harness({ now: "2026-11-05T05:20:00Z", received }));
+  test("넣은 금액, 낙찰 금액, eatbid 값과 같은지, %p 차는 모두 명단에 적힌 금액으로 낸다", async () => {
+    const won = (amount: string) => krw(canonicalDecimal(amount, 2));
+    // 투찰률이 90.000으로 같아도 금액이 다르면 다르게 넣은 것이다. 1번 업체의 eatbid 값은 900,000원이다.
+    const rows = async (amount: string) => {
+      const awardDecision = { supplierPartyId: 7701n, awardedRate: observedBidRate("90.000"), awardedAmount: won(amount) };
+      const record = await right(harness({
+        now: "2026-11-05T05:20:00Z",
+        served: new Map([[1n, servedValue("90.0000")]]),
+        facts: [
+          fact(7701n, { ...own("90.000"), ownLowestAmount: won(amount), awardDecision }),
+          fact(7702n, { ...own("90.500"), ownLowestAmount: won("905007.00"), awardDecision }),
+          fact(7703n, { awardDecision }),
+        ],
+      }));
+      if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
+      if (record.outcome.state !== "awarded") throw new Error("낙찰이어야 한다");
+      expect(record.outcome.winning?.amount).toEqual(won(amount));
+      return record.rows.slice(0, 2).map((row) => [row.bid?.amount.amount as string, row.sameAsShown, row.gapPp as string]);
+    };
+    expect(await rows("900000.00")).toEqual([["900000.00", true, "0.0000"], ["905007.00", null, "0.5007"]]);
+    expect(await rows("900007.00")).toEqual([["900007.00", false, "0.0000"], ["905007.00", null, "0.5000"]]);
+  });
+
+  test("넣지 않은 사업장과 업체로 이어지지 않은 사업장도 마감 전에 본 값을 보인다. 본 적이 없으면 다시 계산한 값으로 채우지 않는다(#1617)", async () => {
+    const servedCalls: (readonly bigint[])[] = [];
+    // 1에는 학습 값이 있지만(가짜 `learned`) 마감 전에 본 적이 없다.
+    const served = new Map([[2n, servedValue("90.5000")], [3n, servedValue("90.1000")], [4n, servedValue("90.2000")]]);
+    const record = await right(harness({ now: "2026-11-05T05:20:00Z", served, servedCalls }));
     if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
-    expect(record.rows.slice(0, 2).map((row) => [row.shownValue.state === "value" && row.shownValue.modelVersion, row.sameAsShown])).toEqual([["0123456789ab", false], ["split", true]]);
+    expect(record.rows.map((row) => [
+      row.registeredBusinessId, row.result, row.shownValue.state === "value" ? `${row.shownValue.value.rate} ${row.shownValue.value.amount.amount}` : row.shownValue.reason, row.sameAsShown,
+    ])).toEqual([
+      [1n, "won", "not-computed", null],
+      [2n, "above-floor", "90.5000 905000.00", true],
+      [3n, "not-bid", "90.1000 901000.00", null],
+      [4n, "not-bid", "90.2000 902000.00", null],
+      [5n, "not-bid", "not-computed", null],
+    ]);
+    // 넣었는지와 상관없이 사업장마다 한 번에 묻는다.
+    expect(servedCalls).toEqual([[1n, 2n, 3n, 4n, 5n]]);
+  });
+
+  test("이용권 밖이면 마감 전에 본 값이 장부에 있어도 이용권 밖이다", async () => {
+    const record = await right(harness({ now: "2026-11-05T05:20:00Z", noPass: true, served: new Map([[3n, servedValue("90.1000")]]) }));
+    if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
+    expect(record.rows.map((row) => row.shownValue)).toEqual(record.rows.map(() => ({ state: "none", reason: "outside-pass" })));
+  });
+
+  test("번호로 받은 값이 화면 장부의 값보다 먼저고, 넣은 금액도 그 값과 견준다(#1416)", async () => {
+    const received = { read: async () => (registeredBusinessId: bigint, _baseAmount: unknown, otherwise: LedgerEatbid): LedgerEatbid =>
+      registeredBusinessId === 2n ? { state: "value", value: { rate: baseRelativeBidRate(canonicalDecimal("90.5000", 4)), amount: krw(canonicalDecimal("905000.00", 2)) }, modelVersion: "split" } : otherwise } as unknown as ReceivedValues;
+    const served = new Map([[1n, servedValue("90.1000")], [2n, servedValue("90.1000")]]);
+    const record = await right(harness({ now: "2026-11-05T05:20:00Z", received, served }));
+    if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
+    expect(record.rows.slice(0, 2).map((row) => [row.shownValue.state === "value" && row.shownValue.modelVersion, row.sameAsShown])).toEqual([["learned-1", false], ["split", true]]);
   });
 
   test("20분이 지났어도 요약이 명단을 관측하지 못했으면 명단 대기다 — 안 넣음으로 단정하지 않는다", async () => {
@@ -232,6 +302,7 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     const [won, lost] = asked.rows;
     expect(won!.shownValue).toEqual({ state: "none", reason: "outside-pass" });
     expect(won!.beforePass?.modelVersion).toBe("0123456789ab");
+    expect(asked.learnedValueBuild?.buildId).toBe(900n);
     expect(won!.sameAsShown).toBeNull();
     expect(lost!.beforePass).toBeNull();
     const plain = await right(harness({ now: "2026-11-05T06:00:00Z", noPass: true }));

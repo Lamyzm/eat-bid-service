@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여덟 부르기, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여덟 부르기, 사이트 로그인 연장, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
 import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations, myPanelNoticeV1Operations } from '@eatbid/contracts/api/v1/me';
@@ -21,6 +21,7 @@ const AUCTION_ID = z.string().regex(/^[1-9][0-9]{0,18}$/u);
 const panelRequestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('eatbid:compatibility') }),
   z.strictObject({ type: z.literal('eatbid:session') }),
+  z.strictObject({ type: z.literal('eatbid:renew-sign-in') }),
   z.strictObject({ type: z.literal('eatbid:businesses') }),
   z.strictObject({ type: z.literal('eatbid:readiness') }),
   z.strictObject({
@@ -48,7 +49,12 @@ const panelRequestSchema = z.discriminatedUnion('type', [
   }),
   // 사이트의 공고 상세와 넣을 공고 목록이다(#982). 공고는 우리 숫자 id로만 가리킨다 — 공고번호 글자를 주소에 싣지 않는다(AGENTS 2).
   z.discriminatedUnion('page', [
-    z.strictObject({ type: z.literal('eatbid:open-work'), page: z.literal('auction'), auctionId: AUCTION_ID }),
+    z.strictObject({
+      type: z.literal('eatbid:open-work'),
+      page: z.literal('auction'),
+      auctionId: AUCTION_ID,
+      businessId: bidValueOperation.pathSchema.shape.businessId.optional(),
+    }),
     z.strictObject({ type: z.literal('eatbid:open-work'), page: z.literal('work') }),
   ]),
   // 도움말 글 이름은 소문자·하이픈만 받는다. 주소의 `#` 뒤에만 붙으므로 다른 경로나 query로 새지 않는다.
@@ -87,9 +93,15 @@ export function sitePageUrl(siteOrigin: string, request: Extract<PanelRequest, {
   return url.toString();
 }
 
-/** 사이트의 일 화면이다. 경로는 web `app/` route(`/auctions/[auctionId]`·`/work`)와 같다. */
+/**
+ * 사이트의 일 화면이다. 경로는 web `app/` route(`/auctions/[auctionId]`·`/work`)와 같다. 상세는 `biz`로 받은 사업장으로 열린다. 그 계정의 사업장이
+ * 아니면 고르지 않은 것과 같다(web `standingOf`).
+ */
 export function workPageUrl(siteOrigin: string, request: Extract<PanelRequest, { type: 'eatbid:open-work' }>): string {
-  return new URL(request.page === 'auction' ? `/auctions/${request.auctionId}` : '/work', siteOrigin).toString();
+  if (request.page === 'work') return new URL('/work', siteOrigin).toString();
+  const url = new URL(`/auctions/${request.auctionId}`, siteOrigin);
+  if (request.businessId !== undefined) url.searchParams.set('biz', request.businessId);
+  return url.toString();
 }
 
 /** 공개 도움말의 그 글이다. 표지 이름이 곧 글 id다(ADR 0096 결정 3). 로그인 없이 열린다. */
@@ -106,10 +118,12 @@ export function helpPageUrl(siteOrigin: string, anchor: string): string {
 function serverCall(
   client: ServerClient,
   request: Exclude<PanelRequest, { type: 'eatbid:open-site' | 'eatbid:open-help' | 'eatbid:open-work' }>,
-): Promise<ServerResult> {
+): Promise<ServerResult | null> {
   switch (request.type) {
     case 'eatbid:compatibility': return client.compatibility();
     case 'eatbid:session': return client.session();
+    // 답을 기다렸다 null을 준다. 먼저 답하면 크롬이 연장을 마치기 전에 service worker를 재울 수 있다.
+    case 'eatbid:renew-sign-in': return client.renewSignIn();
     case 'eatbid:businesses': return client.businesses();
     case 'eatbid:readiness': return client.readiness();
     case 'eatbid:eat-observation': return client.recordEatObservation(request.businessId, request.observation);

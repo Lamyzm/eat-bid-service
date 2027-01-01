@@ -67,15 +67,16 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 `mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
-업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
+업체 집합)이 같고 새로 만들 줄이 없으면 다시 만들지 않는다 — 그렇지 않으면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
 물린 build의 키와 겹치지 않게 한다. 새 build를 만들 때 활성 build가 같은 규칙의 것이면 관측 입력이 같은 공고의 줄은 옮겨 적고 새 공고·입력이 바뀐 공고·새
 업체만 활성 모형으로 계산한다. 개찰 달은 묻지 않아 다음 달에 개찰하는 공고도 계산하고, 모형이 바뀌어도 이미 만든 줄은 그대로 둔다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 2). 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
 읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
 돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 
-막 등록한 업체는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다 먼저
-값을 만든다(#1535, ADR 0148 결정 2). 같은 명령에 `--only-if-firm-waiting`을 더해 부르며, 계산 대상 view에는 있는데 활성 값 build의
-`mart.learned_pick_value_firm`에 없는 업체가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build를 묻는 짧은 조회 셋만 하고 끝난다.
+막 등록한 업체와 새 공고는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다
+먼저 값을 만든다(#1535, #1614, ADR 0148 결정 2). 같은 명령에 `--only-if-waiting`을 더해 부르며, 활성 값 build에 없는 대상 업체가 있거나 그 build가
+값을 만든 업체에게 옮겨 적을 줄이 없는 대상 공고(새 공고·정정된 공고)가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build·대상
+공고·그 build의 줄을 읽고 끝나며 지난 시장은 읽지 않는다.
 mutex·priority·실행 시간 상한이 정규 회차와 같아 두 회차가 함께 계산하지 않는다. 뒤에 mutex를 잡은 회차는 앞 회차가 만든 build를 보고 할 일이 없음을
 확인한다. 과거 기록 mart나 월 학습이 mutex를 쓰는 동안에는 이 회차 하나만 기다리고 다음 회차들은 만들어지지 않는다(`Forbid`). 이어서 실패해도 감시 알림은
 발생과 해소 한 번씩이다. 그러려고 끝난 실패 회차를 둘 남긴다(`failedJobsHistoryLimit: 2`). 마감이 12시간 안인데 값이 없는 공고는 기대
@@ -658,7 +659,7 @@ main 병합
     때까지 기다린다. 마감은 25분이고, 이 승격 직전 운영 릴리스 이후 마이그레이션이 바뀐 릴리스는 migration Job의 잠금
     재시도를 품도록 85분이다(직전 태그가 아니라 운영 릴리스와 비교한다 — 운영에 안 나간 태그를 건너뛰는 일이 있다, #1226).
     운영 릴리스를 모르면 85분이다. 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패: 운영 응답이 기대와
-    다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
+    다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086). 로그인한 화면의 속도는 이 job이 아니라 예약 `eatbid-speed-probe`가 잰다(§8.3, ADR 0153).
   - delivery 계약 시험·Argo 엄격 lint·Trivy 스캔은 바뀐 경로에 따라 PR CI에서도 돈다. 릴리스 빌드에서도 그대로 돈다(ADR 0086).
 
   promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드
@@ -811,7 +812,7 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 사이트는 manifest `externally_connectable`로 확장에 말을 건다(ADR 0143). 확장이 있는지 묻기와 eaT에서 공고 열기 둘뿐이고, 이 PC의 크롬 안에서
 오가며 Server를 거치지 않는다. 받을 사이트 origin은 확장을 빌드할 때 정한다(`EATBID_EXTENSION_SITE_ORIGIN`, 기본 `https://eatbid.net`).
 
-확장이 Server에 상태를 바꾸는 요청(eaT 관측 남기기, #272)을 보내므로 Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin이
+확장이 Server에 상태를 바꾸는 요청(eaT 관측 남기기 #272, 로그인 연장 #1663)을 보내므로 Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin이
 있다. 확장 id는 manifest 공개 키로 고정돼(`apps/extension/scripts/extension-identity.mjs`) 운영·dev overlay가 같은
 `chrome-extension://…` 값 하나를 적는다. 키를 바꾸면 두 overlay와 `infra/tests`를 함께 바꾼다.
 
@@ -903,8 +904,9 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 | 노드와 Argo Application이 정상이고 cron의 최근 회차가 끝까지 갔다 | Kubernetes API | 있음(EAT-196, `monitoring/cluster.py`). Application의 Healthy↔Degraded·Synced 이탈은 이 기대의 열림·해소로 텔레그램에 간다 |
 | 원격 `main`의 최신 CI가 초록이다 | GitHub | 있음(EAT-196, `monitoring/github.py`; 2026-09-16 `ci-main-green` 실측) |
 | 운영에 도는 image digest가 `deploy/prod`가 가리키는 것과 같다 | Kubernetes API·저장소 | 있음 — 별도 질의가 아니라 Argo CD의 `Synced` 판정을 그대로 받는다(위 Application 기대) |
+| 배포한 버전의 화면이 앞 버전보다 느리지 않다 | R2 `monitoring/prod/speed-probe.json` | 있음(ADR 0153, `monitoring/screen_speed.py`). 재지 못한 화면은 느린 화면과 다른 위반으로 알린다. 재는 예약 `eatbid-speed-probe`를 켜기 전에는 파일이 없어 위반도 없다. 이 예약의 파드는 상한이 CPU 2코어·메모리 1GiB이고 우선순위가 가장 낮다 |
 
-마지막 줄은 ADR 0046 결정 5의 목록에 없던 것을 더한 것이다. 2026-09-11에 기대 검사 CronWorkflow가 15분마다
+배포 image를 보는 줄은 ADR 0046 결정 5의 목록에 없던 것을 더한 것이다. 2026-09-11에 기대 검사 CronWorkflow가 15분마다
 실패했는데 원인이 "배포된 image가 그 명령을 모르는 옛 것"이었고, 그 사실을 알아챈 경로가 사람의 조회였다.
 저장소와 운영이 벌어진 것 자체가 기대로 표현될 수 있다.
 
@@ -970,12 +972,15 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
 - `app` 사용자 상태는 raw로 재생성할 수 없으므로 최우선 복구 대상이다.
+- `app`: 전체 백업과 따로 `eatbid-db-app-copy` CronWorkflow가 5분마다 R2 `backup/postgres/app/`에 복사한다(#1619, ADR 0103
+  결정 4). `app` 덤프와, `app`이 가리키는 내부 ID의 외부 식별자 대응표를 같은 snapshot에서 묶는다. 감시는 마지막 사본이 20분을
+  넘으면 알린다.
 - `core`는 raw+version으로 재구성 가능하지만 복구시간 단축을 위해 DB backup에도 포함한다.
 - `mart`는 DB 복구 후 재생성 가능하다.
 - restore drill은 새 namespace/임시 DB에서 수행하고 실제 query/count/freshness 검증까지 완료한다.
 
-초기 복구 목표는 **사용자 상태 RPO 1시간 이내, 핵심 서비스 RTO 4시간 이내**다. RPO 1시간은 매시간
-덤프로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
+초기 복구 목표는 **사용자 상태 RPO 5분 이내, 핵심 서비스 RTO 4시간 이내**다. 사용자 상태는 5분 `app` 사본으로,
+나머지는 매시간 덤프(1시간)로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
 목표로 표시한다.
 
 ## 10. 도입 순서와 보류 스택

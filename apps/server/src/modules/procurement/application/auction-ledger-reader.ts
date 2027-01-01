@@ -35,10 +35,14 @@ export interface AuctionLedgerFactRecord {
    * 투찰률로 가린다 — 실격 투찰의 금액 열은 자리표시자다.
    */
   readonly lowestValidRate: ObservedBidRate | null;
+  /** `lowestValidRate` 줄의 명단 금액이다. 원천이 금액을 주지 않은 줄이면 null이다. 화면에 보일 값에만 쓰고 판정에는 쓰지 않는다(#1604). */
+  readonly lowestValidAmount: Money | null;
   /** 이 업체가 이 회차 명단에 낸 줄 수다. 0이면 넣지 않은 공고다. */
   readonly ownBidCount: number;
   /** 이 업체의 가장 낮은 투찰률이다. 줄은 있지만 쓸 수 있는 투찰률(0 초과 200 미만)이 없으면 null이다. */
   readonly ownLowestRate: ObservedBidRate | null;
+  /** `ownLowestRate` 줄의 명단 금액이다. 원천이 금액을 주지 않은 줄이면 null이다. */
+  readonly ownLowestAmount: Money | null;
   /** 이 업체의 하한 이상 투찰 중 가장 낮은 투찰률이다. 낙찰은 이 값이 `lowestValidRate`와 같은지로 가린다. */
   readonly ownLowestValidRate: ObservedBidRate | null;
   /** 하한 이상 투찰을 낸 업체 수다(한 업체의 여러 줄은 하나). 단독입찰 허용안함 공고에서 1곳이면 eaT는 유찰로 닫는다. */
@@ -50,9 +54,13 @@ export interface AuctionLedgerFactRecord {
   readonly soloBid: "allowed" | "not-allowed" | null;
   /**
    * 이 요약 revision에 eaT가 낸 낙찰 결정(`core.award_decision`)이다. 관측되지 않았으면 null이다. 관측된 결정은 우리 계산(하한 위
-   * 최저)보다 앞선다 — 적격심사·낙찰자 승계처럼 명단 열로는 설명되지 않는 낙찰이 있기 때문이다.
+   * 최저)보다 앞선다 — 적격심사·낙찰자 승계처럼 명단 열로는 설명되지 않는 낙찰이 있기 때문이다. 금액은 결정이 가리키는 명단 줄의 금액이다.
    */
-  readonly awardDecision: { readonly supplierPartyId: bigint; readonly awardedRate: ObservedBidRate } | null;
+  readonly awardDecision: {
+    readonly supplierPartyId: bigint;
+    readonly awardedRate: ObservedBidRate;
+    readonly awardedAmount: Money | null;
+  } | null;
   /**
    * 낙찰 업체 후보다. 관측된 낙찰 결정의 업체, 없으면 하한 위 최저를 낸 업체 하나다. 그 값을 둘 이상이 냈으면 eaT 추첨을 관측하지
    * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.

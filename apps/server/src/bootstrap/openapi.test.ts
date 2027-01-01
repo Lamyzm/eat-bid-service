@@ -134,6 +134,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
+      "/api/v1/me/organizations/{organizationId}/bids",
       // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
       "/api/v1/me/organizations/{organizationId}/record",
       // 확장 패널이 공고를 열지 않은 화면에 보이는 오늘 넣을 공고다(#1556).
@@ -187,6 +188,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/new-customer-dismissal",
       // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 숨기기는 기록 아래 동사 이름 segment다.
       "/api/v1/operator/customers/{workspaceId}/notes",
+      "/api/v1/operator/customers/{workspaceId}/seats",
+      "/api/v1/operator/customers/{workspaceId}/seats/{accountSeatId}",
       // 고객 화면 사업장마다 같은 공고에 함께 넣은 우리 고객이다(#707). 할 일 요약은 tasks의 opt-in include다.
       "/api/v1/operator/customers/{workspaceId}/shared-customers",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
@@ -213,6 +216,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
+      "/api/v1/operator/seats",
       // 운영 할 일 다섯 종류다(#701). 저장하지 않고 읽을 때 사실에서 만든다.
       "/api/v1/operator/tasks",
       // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
@@ -228,6 +232,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/organizations/{organizationId}",
       "/api/v1/organizations/{organizationId}/award-points",
       "/api/v1/organizations/{organizationId}/bidders",
+      "/api/v1/organizations/{organizationId}/round-history",
       // 공고 상세 `이 학교 지난 낙찰`의 학교 회차와 최근 회차 명단 점이다(#1245).
       "/api/v1/organizations/{organizationId}/rounds",
       // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
@@ -242,6 +247,7 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "addOperatorAccountSeats",
         "addOperatorCustomerNote",
         "addOperatorFirmNote",
         "addValueCheckTarget",
@@ -310,6 +316,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getNationalAreas",
         "getOpeningDay",
         "getOperatorAccountPass",
+        "getOperatorAccountSeats",
         "getOperatorBusinessAreas",
         "getOperatorBusinessSlots",
         "getOperatorContactSetting",
@@ -342,6 +349,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listMyNoticeValueStates",
         "listMyOpeningDays",
+        "listMyOrganizationBids",
         "listMyPanelTodayNotices",
         "listMyRecentBidAreas",
         "listMyResultAuctions",
@@ -358,6 +366,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorFirmSharedCustomers",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
+        "listOperatorSeats",
         "listOperatorSharedAttempts",
         "listOperatorTasks",
         "listOperatorUnsetBusinesses",
@@ -365,6 +374,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",
+        "listOrganizationRoundHistory",
         "listOrganizationRounds",
         "listTodayIntake",
         "listValueCheckTargets",
@@ -378,6 +388,7 @@ describe("canonical OpenAPI 산출물", () => {
         "recordOperatorRecentFirm",
         "registerMyBusiness",
         "relinkBusinessNumber",
+        "removeOperatorAccountSeat",
         "removeValueCheckTarget",
         "renameOperatorCustomer",
         "retractOperatorNote",

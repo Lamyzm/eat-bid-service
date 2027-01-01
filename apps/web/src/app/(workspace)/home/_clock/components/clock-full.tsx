@@ -13,8 +13,9 @@ import { useDayValues } from '../hooks/use-day-values';
 import { sideNote, type ClockBoard } from '../utils/clock-board';
 import { awaitedHour } from '../utils/day-board';
 import { inRegisteredOrder } from '../utils/day-values';
-import { hourOfNow } from '../utils/hour-line';
+import { hourOfNow } from '../utils/hour-range';
 import { slotNote } from '../utils/slot-note';
+import { DayLines } from './day-lines';
 import { DialLegend } from './dial-legend';
 import { HourDial } from './hour-dial';
 import { HourSections } from './hour-sections';
@@ -54,6 +55,7 @@ function DayBoard({ board }: { readonly board: ClockBoard }) {
       <TileSide description={sideNote(board)}>
         <HourDial hours={slots} hour={hour} nowHour={hourOfNow(day, now)} onPick={setTurned} />
         <DialLegend />
+        <DayLines lines={board.total.lines} />
       </TileSide>
       <TileSheet
         title={<FlowText roll='digits'>{`${hour}시 ${formatCount(picked.count)}`}</FlowText>}

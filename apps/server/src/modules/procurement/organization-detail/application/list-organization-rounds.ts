@@ -1,6 +1,6 @@
 /**
- * @module 책임: 학교의 지난 회차(`listOrganizationRounds`) use case — 기간·`before`·명단 공개 전 회차를 뺀 창을 정하고, 장부와 같은 판정으로 회차마다
- * 결과·하한·낙찰 업체를 매기며 최근 회차의 명단 투찰을 기초금액 대비 % 점으로 옮긴다 — 를 소유한다(#1245).
+ * @module 책임: 학교의 지난 회차(`listOrganizationRounds`) use case — 기간·`before`·`around`·명단 공개 전 회차를 뺀 창을 정하고, 장부와 같은 판정으로 회차마다
+ * 결과·하한·낙찰 업체를 매기며 앞서 고른 회차의 명단 투찰을 기초금액 대비 % 점으로 옮긴다 — 를 소유한다(#1245).
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { Clock, Temporal } from "@eatbid/domain";
@@ -10,8 +10,9 @@ import type { RoundSummaryBasis } from "../../../../platform/database/round-summ
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import {
-  baseRelativeOf,
+  belowFloorRate,
   ledgerFloorOf,
+  rosterValueOf,
   roundOutcomeOf,
   roundWinnerOf,
   type LedgerOutcome,
@@ -22,13 +23,14 @@ import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { ledgerOpenedRange, organizationLedgerWindow } from "../../application/get-auction-ledger";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { OrganizationNotFound } from "../../application/organization-not-found";
+import { kstMonthOf, kstMonthStart, shiftKstMonth } from "../../domain/kst-month";
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 import { ROSTER_PUBLISH_DELAY } from "../../shared/roster-publication/application/roster-publication";
 import type { OrganizationRoundReader, OrganizationRoundRead } from "./organization-round-reader";
 
 /** 한 응답의 회차 상한이다. 공개 계약 `maxOrganizationRounds`와 같다. */
 export const ORGANIZATION_ROUNDS_LIMIT = 200;
-/** 점을 싣는 최근 회차 수의 기본값이다. 공고 상세 첫 화면이 그리는 같은 품목 최근 12건이다. */
+/** 점을 싣는 회차 수의 기본값이다. 공고 상세 첫 화면이 그리는 같은 품목 최근 12건이다. */
 export const DEFAULT_ROUND_POINTS = 12;
 
 export interface ListOrganizationRoundsInput {
@@ -37,6 +39,8 @@ export interface ListOrganizationRoundsInput {
   readonly itemFilter: AnalysisItemFilter;
   readonly floorRate: string | null;
   readonly before: Temporal.Instant | null;
+  /** 기간의 가운데에 둘 시각이다. null이면 기간이 이번 달에서 끝난다. */
+  readonly around: Temporal.Instant | null;
   /** 0이면 점을 싣지 않는다. */
   readonly pointsLimit: number;
 }
@@ -44,6 +48,7 @@ export interface ListOrganizationRoundsInput {
 export interface OrganizationRoundPointRecord {
   readonly supplierPartyId: bigint;
   readonly rate: BaseRelativeBidRate;
+  readonly belowFloor: boolean | null;
 }
 
 export interface OrganizationRoundRecord {
@@ -57,7 +62,7 @@ export interface OrganizationRoundRecord {
   readonly outcome: LedgerOutcome;
   readonly winner: LedgerWinner | null;
   readonly bidderCount: number;
-  /** 점을 물은 최근 회차에만 있다. 예정가격을 몰라 %로 옮길 수 없으면 null이다. */
+  /** 점을 싣기로 고른 회차에만 있다. 예정가격을 몰라 %로 옮길 수 없으면 null이다. */
   readonly points?: readonly OrganizationRoundPointRecord[] | null;
 }
 
@@ -78,18 +83,27 @@ function earlier(left: Temporal.Instant, right: Temporal.Instant): Temporal.Inst
 }
 
 /**
- * 명단 투찰을 점으로 옮긴다. 셈은 장부의 내 값·명단과 같은 `baseRelativeOf`(투찰률 × 예정가격 ÷ 기초금액, 반올림)다 — 같은 투찰이 두 화면에서 다른 %가
- * 되지 않는다. 예정가격을 모르거나 기초금액과 같은 축의 금액이 아니면 한 줄도 옮길 수 없으므로 null이다.
+ * 창의 마지막 달에 드는 시각이다. `around`가 있으면 그 달 뒤로 기간의 반을 두되 지금을 넘지 않는다. 넘는 만큼은 앞쪽이 길어져 기간의 길이가 그대로다 —
+ * 최근 공고에서는 `around`를 보내지 않은 창과 같다. 아직 개찰하지 않은 공고의 시각은 지금으로 본다.
+ */
+function windowEndOf(around: Temporal.Instant | null, months: 12 | 24, asOf: Temporal.Instant): Temporal.Instant {
+  if (around === null) return asOf;
+  const lastMonth = shiftKstMonth(kstMonthOf(earlier(around, asOf)), months / 2 - 1);
+  return earlier(asOf, kstMonthStart(lastMonth));
+}
+
+/**
+ * 명단 투찰을 점으로 옮긴다. 셈은 장부의 내 값·명단과 같은 `rosterValueOf`다 — 같은 투찰이 두 화면에서 다른 %가 되지 않는다. 예정가격을 모르거나
+ * 기초금액과 같은 축의 금액이 아니면 한 줄도 옮길 수 없으므로 null이다.
  */
 function pointsOf(read: OrganizationRoundRead): readonly OrganizationRoundPointRecord[] | null | undefined {
   if (read.bids === undefined) return undefined;
-  const { plannedAmount, baseAmount } = read.fact;
-  if (plannedAmount === null) return null;
+  if (read.fact.plannedAmount === null) return null;
   const points: OrganizationRoundPointRecord[] = [];
   for (const bid of read.bids) {
-    const rate = baseRelativeOf(bid.bidRate, plannedAmount, baseAmount);
-    if (rate === null) return null;
-    points.push({ supplierPartyId: bid.supplierPartyId, rate });
+    const value = rosterValueOf(bid.amount, bid.bidRate, read.fact);
+    if (value === null) return null;
+    points.push({ supplierPartyId: bid.supplierPartyId, rate: value.rate, belowFloor: belowFloorRate(bid.bidRate, read.fact.floorRate) });
   }
   return points;
 }
@@ -129,7 +143,7 @@ export class ListOrganizationRounds {
 
   private async read(input: ListOrganizationRoundsInput): Promise<OrganizationRoundsRecord> {
     const asOf = this.clock.now();
-    const range = ledgerOpenedRange(organizationLedgerWindow(input.months, asOf), asOf);
+    const range = ledgerOpenedRange(organizationLedgerWindow(input.months, windowEndOf(input.around, input.months, asOf)), asOf);
     const published = earlier(range.openedBefore, asOf.subtract(ROSTER_PUBLISH_DELAY));
     const window = { openedFrom: range.openedFrom, openedBefore: input.before === null ? published : earlier(published, input.before) };
     const read = await this.reader.readRounds({
@@ -137,6 +151,7 @@ export class ListOrganizationRounds {
       ...window,
       itemFilter: input.itemFilter,
       floorRate: input.floorRate,
+      around: input.around,
       limit: ORGANIZATION_ROUNDS_LIMIT,
       pointsLimit: input.pointsLimit,
     });

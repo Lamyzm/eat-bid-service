@@ -10,6 +10,7 @@
     "account-windows.spec.ts": 62,
     "admin-customer-review-link.spec.ts": 21,
     "admin-route-failure.spec.ts": 13,
+    "admin-seats.spec.ts": 150,
     "area-detail.spec.ts": 54,
     "auction-back.spec.ts": 100,
     "auction-businesses.spec.ts": 45,

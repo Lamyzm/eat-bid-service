@@ -327,7 +327,7 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     }
   });
 
-  test('접힌 시각 줄은 자판만으로 시각을 고르고 그 시각의 공고를 연다', async ({ page }) => {
+  test('접힌 시계는 자판만으로 시각을 고르고 그 시각의 공고를 연다', async ({ page }) => {
     const { nextHour, at } = recountDay(10);
     await openHome(page);
     const bead = page
@@ -354,12 +354,21 @@ test.describe('펼친 칸 안에서 하는 일', () => {
     await openHome(page);
     const line = page.getByRole('group', { name: '마감 시각마다 공고 수' });
     const bead = line.getByRole('button', { name: new RegExp(`^${nextHour}시 `) });
-    const other = line.getByRole('button').first();
     const list = page.getByRole('dialog');
     const away = () => page.mouse.move(8, 700);
     // 가리키기만 하면 손이 떠날 때 닫힌다.
     await bead.hover();
     await expect(list.getByRole('link')).toHaveCount(at(nextHour!));
+    // 다이얼은 둥글어 뜬 목록이 구슬 몇을 덮는다. 덮이지 않은 구슬로 본다.
+    const clear = await line.getByRole('button').evaluateAll((all) =>
+      all.findIndex((button) => {
+        if (button.getAttribute('aria-expanded') === 'true') return false;
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      })
+    );
+    expect(clear).toBeGreaterThanOrEqual(0);
+    const other = line.getByRole('button').nth(clear);
     await away();
     await expect(list).toHaveCount(0);
 

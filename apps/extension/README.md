@@ -33,9 +33,13 @@ eaT 화면 옆 크롬 사이드 패널에 eatbid 값을 띄우는 브라우저 �
 ### 로그인
 
 확장은 사이트 로그인을 그대로 쓴다(ADR 0032 §1 안). manifest의 host 권한으로 사이트 origin에 요청하면 브라우저가 그 origin의
-세션 쿠키(`HttpOnly`, `SameSite=Lax`)를 싣는다. 확장은 토큰을 받거나 저장하지 않고 쿠키를 읽지도 못한다. 사이트에서
-로그아웃하면 확장도 로그아웃된다. 패널의 "로그인"·"사이트에서 로그아웃"은 사이트 화면을 열 뿐이다(사이트의 쓰기 요청은
-Origin 검사를 받으므로 확장이 직접 보내지 않는다).
+세션 쿠키(`HttpOnly`, `SameSite=Lax`)를 싣는다. 확장은 토큰을 저장하지 않고 쿠키를 읽지도 못한다. 사이트에서
+로그아웃하면 확장도 로그아웃된다. 패널의 "로그인"·"사이트에서 로그아웃"은 사이트 화면을 열 뿐이다.
+
+로그인은 7일짜리라 확장을 쓰는 동안 확장이 연장한다(#1663). 패널은 로그인을 확인한 뒤 한 번, 계속 열어 두면 하루에 한 번
+background에 부탁한다. background는 `GET /api/auth/get-session`의 답이 갱신을 권할 때만 같은 경로로 `POST`를 보낸다. Server는 마지막으로
+늘린 지 하루가 지난 세션에만 갱신을 권하고, 읽기 전용 세션(ADR 0151)은 늘리지 않는다. GET의 답에는 세션 토큰도 들어 있지만 갱신을 권하는지만
+보고 버린다. 연장이 실패해도 패널은 알리지 않는다. 인증 provider가 확장의 origin을 받는 요청은 이것 하나다(ADR 0032 §9).
 
 사이트 주소는 빌드 때 정한다. 배포 zip은 `https://eatbid.net`이고, 바꾸려면 `EATBID_EXTENSION_SITE_ORIGIN`을 주고 빌드한다.
 e2e 빌드(`scripts/build-for-e2e.mjs`)만 127.0.0.1의 가짜 Server와 가짜 eaT 주소를 넣는다.
@@ -58,6 +62,22 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 않는다(상세 조회를 확장이 직접 부르는 안은 eaT host 권한과 eaT 요청 기록을 늘려 고르지 않았다).
 
 이미 넣은 공고의 상세가 어떻게 보이는지와 로그아웃 상태의 머리는 아직 진짜 eaT에서 실측하지 못했다.
+
+## 패널을 여는 길과 첫 설치 안내(#1629, ADR 0155)
+
+패널은 사용자가 누를 때만 열린다. 누르는 곳은 주소창 옆의 확장 단추와 eaT 공고 상세 화면의 `eatbid 열기` 단추 둘이다.
+
+1. `eat-adapter/panel-door.ts`가 이 창에서 패널을 열 수 있는지 background에 묻고, 열 수 있을 때만 `panel-door-view.ts`가 단추를 shadow DOM에 그린다.
+   `sidePanel.open()`이 없는 크롬(116 미만)과 팝업 창에는 그리지 않는다. 단추는 공고 상세에서만 보인다(`screenOf`).
+2. 누르면 `background/side-panel.ts`가 그 탭이 있는 창에 패널을 연다. 크롬은 누름과 이어진 호출만 받으므로 그 앞에서 아무것도 기다리지 않는다.
+3. 패널이 열리면 `panel/panel-presence.ts`가 보고 있는 eaT 탭에 통로를 이어 두고, 단추는 통로가 이어진 동안 숨는다.
+4. ×로 숨긴 단추는 그 eaT 화면을 다시 불러오거나 새로 열 때까지 나오지 않는다.
+
+단추의 자리는 공고 상세의 입찰금액 칸, 추첨 번호, 동의 칸, 입찰 단추를 가리지 않는 곳으로 골랐고 `e2e/panel-door.spec.ts`가 창 1366·1920에서 잰다.
+사진은 `EATBID_PANEL_DOOR_SHOTS=<폴더>`를 주고 이 시험을 돌리면 남는다. `pnpm --filter @eatbid/extension dev:fake`의 상태 목록에 있는 `eatbid 열기를 눌러 보는 자리`에서
+가짜 eaT로 눌러 볼 수 있다.
+
+확장을 처음 설치하면 `background/first-install.ts`가 사이트 `/help#open-panel`을 새 탭으로 한 번 연다(ADR 0096 결정 4). 갱신과 크롬 다시 켜기에서는 열지 않는다.
 
 ## 사이트에서 공고 열기(#1437, ADR 0143)
 
@@ -106,6 +126,8 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 - `이 학교 지난 낙찰`: 하한율이 같은 최근 다섯 건을 추천과 한 눈금자에 놓는다. 넣은 공고면 넣은 값에서 차이를 잰다.
 - `최근 1년`: 지금 eaT에 로그인한 사업장 하나의 낙찰 건수와 eatbid 값의 낙찰 건수다. 펼치면 달마다 막대 둘이다.
 - `오늘 넣을 공고`: 계정 전체의 목록이고 추천 값은 적지 않는다. 누르면 사이트의 공고 상세를 연다.
+- `eatbid에서 이 공고 보기`: 사이트의 공고 상세를 새 탭에 연다. 패널이 등록 사업장과 맞췄으면 그 사업장의 우리 숫자 id를 `?biz=`로 넘겨 상세도
+  같은 사업장으로 열린다. 맞춘 사업장이 없으면 공고만 연다. eaT 공고 목록에는 사업자번호가 없어 거기서 누른 `오늘 넣을 공고`도 공고만 연다(#1615).
 
 칸의 자료는 `GET /api/v1/me/businesses/{businessId}/panel-notice?bidNo=…`(operation `getMyPanelNotice`)가, 오늘 목록은
 `GET /api/v1/me/panel-today`(operation `listMyPanelTodayNotices`)가 준다. 값을 먼저 그린 뒤에 묻고, 이 주소가 없는 옛 서버면 모르는 칸만 뺀다.

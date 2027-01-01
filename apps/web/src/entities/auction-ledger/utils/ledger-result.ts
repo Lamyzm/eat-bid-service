@@ -6,7 +6,11 @@
  * 같은 공고가 두 화면에서 다른 상태로 보인다(#310·#314 인수 기준).
  * 값은 계약이 준 십진 문자열(소수 넷째)이라 Number를 거치지 않고 정수 단위로 비교한다(AGENTS 15).
  */
-import type { AuctionLedgerRowWire, AuctionLedgerValueWire } from '@eatbid/contracts/api/v1/me';
+import type {
+  AuctionLedgerRowWire,
+  AuctionLedgerValueWire,
+  ResultAuctionRowWire
+} from '@eatbid/contracts/api/v1/me';
 
 /**
  * 판정과 셈이 읽는 칸만 남긴 장부 줄이다. 운영자 업체 장부 줄(#403)은 사업장 id가 없고 값 칸에 값 종류가 더 붙지만 같은 셈을 지나야
@@ -46,6 +50,18 @@ function units(text: string): bigint {
   const [whole = '0', fraction = ''] = (negative ? text.slice(1) : text).split('.');
   const value = BigInt(whole + fraction.padEnd(SCALE, '0').slice(0, SCALE));
   return negative ? -value : value;
+}
+
+/**
+ * 결과 공고의 한 사업장이 넣은 값이 하한미달인가다. 서버의 판정을 쓴다. 하한에 몇 원 모자란 값은 %가 하한과 같아, %로 견주면 하한 이상이 된다. 유찰된 공고는
+ * 서버가 유찰이라고만 답하므로 %로 견준다.
+ */
+export function isBidBelowFloor(
+  { result, value }: Pick<ResultAuctionRowWire['mine'][number], 'result' | 'value'>,
+  floor: ResultAuctionRowWire['floor']
+): boolean {
+  if (result !== 'failed') return result === 'below-floor';
+  return value !== null && floor !== null && units(value.rate.value) < units(floor.rate.value);
 }
 
 /** 이 사업장이 넣은 값의 결과다. 넣지 않은 공고면 null이다. */

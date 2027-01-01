@@ -1,11 +1,12 @@
 /**
  * @module 책임: 운영자 업체 검색·고객 목록·연락 기록(고객·업체)·사업장 지역·함께 넣은 고객·업체 한 곳·수집 관제 query key와 queryOptions를
- * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서도 여기서 읽는다(#1395).
+ * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서(#1395)와 지역·품목 자리(#1600)도 여기서 읽는다.
  */
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
+import { getOperatorAccountSeatsWith, listOperatorSeatsWith } from './account-seats';
 import { getOperatorBusinessAreasWith } from './business-areas';
 import { getCollectionBoardWith, getCollectionSourceWith } from './collection-monitor';
 import { pollIntervalOf } from './collection-poll-interval';
@@ -105,6 +106,11 @@ export const operatorQueryKeys = {
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>
     [...operatorQueryKeys.businessAreas(), 'customer', workspaceId] as const,
+  // 자리에 넣거나 빼면 자리 화면과 그 고객의 `맡은 지역`이 함께 바뀐다. 한 갈래 아래 두어 통째로 무효화한다.
+  seats: () => [...operatorQueryKeys.all(), 'seats'] as const,
+  seatBoard: () => [...operatorQueryKeys.seats(), 'board'] as const,
+  customerSeats: (workspaceId: string) =>
+    [...operatorQueryKeys.seats(), 'customer', workspaceId] as const,
   // 수집 관제는 원장의 관측이라 무효화할 명령이 없다. 다시 읽기는 아래 queryOptions의 폴링 주기가 정한다.
   collection: () => [...operatorQueryKeys.all(), 'collection'] as const,
   collectionBoard: () => [...operatorQueryKeys.collection(), 'board'] as const,
@@ -188,6 +194,18 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerBusinessAreas(workspaceId),
         queryFn: ({ signal }) => getOperatorBusinessAreasWith(request, { workspaceId, signal })
+      });
+    },
+    seatBoard() {
+      return queryOptions({
+        queryKey: operatorQueryKeys.seatBoard(),
+        queryFn: ({ signal }) => listOperatorSeatsWith(request, { signal })
+      });
+    },
+    customerSeats(workspaceId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerSeats(workspaceId),
+        queryFn: ({ signal }) => getOperatorAccountSeatsWith(request, { workspaceId, signal })
       });
     },
     collectionBoard() {

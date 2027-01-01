@@ -9,6 +9,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { roundSummaryOf, type RoundSummaryRelation } from "../../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import { rowsOf } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
 import { bigintValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
@@ -35,11 +36,11 @@ export function resultAuctionLabelsQuery(rounds: RoundSummaryRelation, auctionAt
 }
 
 export class DrizzleResultAuctionLabelReader implements ResultAuctionLabelReader {
-  async findLabels(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ResultAuctionLabelRecord>> {
+  async findLabels(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[], work: LongComputation = new LongComputation()): Promise<ReadonlyMap<bigint, ResultAuctionLabelRecord>> {
     const rounds = await roundSummaryOf(snapshot);
     if (rounds === null || auctionAttemptIds.length === 0) return new Map();
     const rows = await rowsOf<LabelRow>(snapshot, resultAuctionLabelsQuery(rounds, auctionAttemptIds));
-    return new Map(rows.map((row) => [bigintValue(row.auction_attempt_id), {
+    return new Map(await work.map(rows, (row): [bigint, ResultAuctionLabelRecord] => [bigintValue(row.auction_attempt_id), {
       organizationLabel: observedLabel(row.organization_label),
       title: observedLabel(row.title),
       displayBidNo: observedLabel(row.display_bid_no),

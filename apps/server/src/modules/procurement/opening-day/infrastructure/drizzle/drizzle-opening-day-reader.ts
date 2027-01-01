@@ -47,6 +47,7 @@ type RoundRow = StateRow & Readonly<{
   above_floor_points: string;
   below_floor_points: string;
   award_name: string | null;
+  award_amount: string | null;
 }>;
 
 const optionalId = (value: DatabaseId | null): bigint | null => value === null ? null : bigintValue(value);
@@ -95,5 +96,6 @@ function roundOf(row: RoundRow): OpeningDayRoundRecord {
     submittedPoints: { aboveFloor: floorGapPoints(row.above_floor_points), belowFloor: floorGapPoints(row.below_floor_points) },
     awardName: observedLabel(row.award_name),
     awardBaseRate: baseRelativeBidRateValue(row.award_base_rate),
+    awardAmount: moneyValue(row.award_amount, row.currency, false),
   };
 }

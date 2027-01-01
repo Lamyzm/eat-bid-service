@@ -32,7 +32,8 @@ export class AuctionRostersController {
   async list(@Query(new StandardSchemaPipe(rosters.querySchema)) query: AuctionRostersQuery): Promise<AuctionRostersV1Response> {
     try {
       // id는 계약이 양의 10진 문자열로 이미 검증했다.
-      return toAuctionRostersResponse(await this.runner.run(this.listRosters.execute(query.ids.map((id) => BigInt(id)))));
+      const record = await this.runner.run(this.listRosters.execute(query.ids.map((id) => BigInt(id))));
+      return toAuctionRostersResponse(record, { belowFloor: query.include?.includes("below-floor") === true });
     } catch (error) {
       if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;

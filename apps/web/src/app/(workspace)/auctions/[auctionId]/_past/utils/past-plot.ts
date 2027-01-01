@@ -3,8 +3,9 @@
  * 다른 공고끼리는 잇지 않는다.
  */
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { winningRoomOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/winning-room';
 
 import { BEYOND_LINE, commonest, type PastPlace, type PastScale } from './past-scale';
 import type { PastSeries } from './past-series';
@@ -70,6 +71,8 @@ function orderOf(key: string): number {
 
 export function pastPlot(input: {
   readonly width: number;
+  /** 값표로 가는 줄이 닿는 자리다. 오른쪽에 `이번` 열이 서면 그림의 끝은 공고들의 끝보다 오른쪽이다. */
+  readonly leadTo?: number;
   readonly scale: PastScale;
   readonly rounds: readonly Round[];
   /** 흔한 하한율을 고를 공고다. 창이 좁아 공고를 덜 세워도 하한율 표지의 기준이 바뀌지 않는다. */
@@ -80,6 +83,7 @@ export function pastPlot(input: {
   readonly floor?: boolean;
 }): PastPlot {
   const { width, scale, rounds, wide = false, joined = true, floor = true } = input;
+  const leadTo = input.leadTo ?? width;
   const series = input.series.toSorted((left, right) => orderOf(left.key) - orderOf(right.key));
   const column = width / Math.max(1, rounds.length);
   const bar = Math.min(column * 0.62, 46);
@@ -97,8 +101,8 @@ export function pastPlot(input: {
     // 하한이 축 밖이면 선을 긋지 않는다. 축 끝에 그으면 그 자리가 하한인 것처럼 보인다.
     const floorPlace = !floor || round.floor === null ? null : scale.place(round.floor, round);
     const floorY = floorPlace === null || floorPlace.beyond !== null ? null : floorPlace.y;
-    const winY =
-      !awarded || round.win === null ? null : (scale.place(round.win.rate, round)?.y ?? null);
+    const room = awarded ? winningRoomOf(round.floor, round.win?.rate ?? null) : null;
+    const winY = room === null ? null : (scale.place(room.won, round)?.y ?? null);
     return {
       round,
       x: xOf(index),
@@ -162,7 +166,7 @@ export function pastPlot(input: {
               : place.beyond === 'up'
                 ? scale.top + 3
                 : scale.height - scale.bottom - 3,
-          low: round.floor !== null && rate.at < round.floor.at
+          low: isLow(rate, round.floor)
         }
       ];
     })
@@ -192,7 +196,7 @@ export function pastPlot(input: {
   function leadsOf(active: number): readonly PastLead[] {
     const round = rounds[active];
     if (round === undefined) return [];
-    const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${width}`;
+    const across = (from: number, y: number) => `M${xOf(active) + from} ${y}H${leadTo}`;
     const floorY = columns[active]?.floorY ?? null;
     return [
       ...drawn.flatMap(({ line, order }) => {

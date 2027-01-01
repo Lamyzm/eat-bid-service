@@ -7,6 +7,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { PairBars } from '@/entities/value-method/components/pair-bars';
+import { WinFacts } from '@/entities/value-method/components/win-facts';
 import { monthPairs } from '@/entities/value-method/utils/month-pairs';
 import { buildResultsRoute } from '@/routing/results';
 import { cn } from '@/shared/lib/cn';
@@ -27,8 +29,6 @@ import { compareGroups } from '../utils/compare-groups';
 import { periodText, type ReplayFigures, type ReplayWins } from '../utils/present-missed';
 import { AuctionsSheet } from './auctions-sheet';
 import { CompareTabs } from './compare-tabs';
-import { PairBars } from './pair-bars';
-import { WinFacts } from './win-facts';
 
 export default function MissedFull({
   wins,
@@ -76,7 +76,7 @@ function MissedAmount({ figures }: { readonly figures: ReplayFigures }) {
   return (
     <p data-slot='missed-amount'>
       <span>
-        <FlowText>{`eatbid 값만 낙찰한 ${formatCount(figures.replayWonMissed)}의 낙찰 금액`}</FlowText>
+        <FlowText>{`eatbid 값만 낙찰한 ${formatCount(figures.replayWonMissed)}의 금액`}</FlowText>
       </span>
       <b>
         <FlowText>{formatEokWon(figures.replayAmountMissed.amount)}</FlowText>

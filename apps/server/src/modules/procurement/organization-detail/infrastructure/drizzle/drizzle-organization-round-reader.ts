@@ -1,6 +1,6 @@
 /**
  * @module 책임: 학교의 지난 회차 port를 회차 요약(활성 build와 그 뒤에 수집한 공고, ADR 0140)의 기관 범위에서 출발하는 장부 회차 조각(`ledgerRoundsCte`) SQL
- * 하나와, 최근 회차의 명단 투찰률 SQL 하나로 구현한다(#1245, ADR 0141).
+ * 하나와, 앞서 고른 회차의 명단 투찰률 SQL 하나로 구현한다(#1245, ADR 0141).
  *
  * 회차의 결과·하한·낙찰 업체는 장부와 같은 조각이 센다 — 같은 공고가 학교 화면과 결과 화면에서 다른 결과가 되지 않는다(ADR 0106 결정 5). 학교
  * 하나의 24달은 수십 회차라 회차마다 명단을 한 번 훑는 장부 조각을 그대로 쓴다.
@@ -24,7 +24,7 @@ import {
   type FactRow,
 } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
-import { bigintValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { bigintValue, moneyValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type {
   OrganizationRoundBidRecord,
   OrganizationRoundReader,
@@ -37,16 +37,19 @@ type RoundRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
   auction_revision_id: string | bigint | null;
   opened_at_text: string | null;
   items: readonly string[] | null;
+  /** 회차를 고르는 차례다(1부터). 앞의 `limit`건이 줄로 오고 그 앞의 `pointsLimit`건이 점을 싣는다. */
+  pick_order: number;
   sample_count: number;
   item_counts: readonly { item: string; count: number }[] | null;
   item_unobserved: number;
 }>;
 
-type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string }>;
+type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string; effective_amount: string | null; currency: string }>;
 
 /** 활성 build가 없으면 `source`가 null이고 줄이 없다. */
 export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: RoundSummarySource | null): SQL {
   const itemBuildId = sql`${source?.buildId ?? null}::bigint`;
+  const nearest = query.around === null ? sql`` : sql`abs(extract(epoch from picked.opened_at - ${query.around.toString()}::timestamptz)),`;
   const floor = query.floorRate === null ? sql`` : sql`and by_organization.floor_rate = ${query.floorRate}::numeric`;
   return sql`
     with item_atom as (
@@ -97,25 +100,27 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: 
                picked.organization_id, picked.organization_label, picked.display_bid_no, picked.title,
                picked.base_amount::text as base_amount, nullif(picked.planned_amount, 0)::text as planned_amount, picked.currency,
                picked.floor_rate::text as floor_rate, picked.roster_observed, picked.bidder_count,
-               picked.lowest_valid_rate::text as lowest_valid_rate,
-               0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_valid_rate,
+               picked.lowest_valid_rate::text as lowest_valid_rate, picked.lowest_valid_amount::text as lowest_valid_amount,
+               0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_amount, null::text as own_lowest_valid_rate,
                picked.valid_supplier_count, picked.solo_bid_code,
-               picked.award_supplier_party_id, picked.award_rate::text as award_rate,
-               picked.winner_party_id, picked.winner_label, picked.items
+               picked.award_supplier_party_id, picked.award_rate::text as award_rate, picked.award_amount::text as award_amount,
+               picked.winner_party_id, picked.winner_label, picked.items,
+               row_number() over (order by ${nearest} picked.opened_at desc, picked.auction_attempt_id desc)::int as pick_order
           from picked
-         order by picked.opened_at desc, picked.auction_attempt_id desc
+         order by pick_order
          limit ${query.limit}
       ) page on true
      order by page.opened_at desc nulls last, page.auction_attempt_id desc`;
 }
 
 /**
- * 최근 회차들의 명단 투찰률이다. 명단은 (개정본, 개찰 시각) 등호로 붙인다 — 장부 조각과 같은 연결이고, 개찰 시각 등호가 연도 파티션을 하나로
+ * 앞서 고른(`pick_order`) 회차들의 명단 투찰률과 금액이다. 명단은 (개정본, 개찰 시각) 등호로 붙인다 — 장부 조각과 같은 연결이고, 개찰 시각 등호가 연도 파티션을 하나로
  * 줄인다. 투찰률이 원천 자리표시자(0·200 넘음)인 줄은 점이 아니라 뺀다(장부의 `usableRate`).
  */
 export function organizationRoundBidsQuery(rounds: readonly { readonly revisionId: bigint; readonly openedAt: string }[]): SQL {
   return sql`
-    select bid.auction_revision_id, bid.opened_at::text as opened_at_text, bid.supplier_party_id, bid.bid_rate::text as bid_rate
+    select bid.auction_revision_id, bid.opened_at::text as opened_at_text, bid.supplier_party_id, bid.bid_rate::text as bid_rate,
+           bid.effective_amount::text as effective_amount, bid.currency
       from unnest(${bigintArrayLiteral(rounds.map((round) => round.revisionId))}::bigint[],
                   ${textArrayLiteral(rounds.map((round) => round.openedAt))}::timestamptz[]) as picked(revision_id, opened_at)
       join core.bid_submission bid
@@ -142,15 +147,15 @@ async function roundsIn(snapshot: AuctionReadDatabase, query: OrganizationRounds
   const rows = rowsOf<RoundRow>(await snapshot.execute(organizationRoundsQuery(query, source)));
   const totals = rows[0];
   const pageRows = rows.filter((row) => row.auction_attempt_id !== null);
-  const pointRounds = pageRows.slice(0, query.pointsLimit).flatMap((row) =>
+  const pointRounds = pageRows.filter((row) => row.pick_order <= query.pointsLimit).flatMap((row) =>
     row.auction_revision_id === null || row.opened_at_text === null ? [] : [{ revisionId: bigintValue(row.auction_revision_id), openedAt: row.opened_at_text }]);
   const bids = pointRounds.length === 0 ? new Map<string, OrganizationRoundBidRecord[]>() : await bidsOf(snapshot, pointRounds);
-  const rounds = pageRows.map((row, index): OrganizationRoundRead => {
+  const rounds = pageRows.map((row): OrganizationRoundRead => {
     const read = {
       fact: roundFactOf(row, true),
       items: (row.items ?? []).filter(isAtom).sort((left, right) => atomOrder(left) - atomOrder(right)),
     };
-    if (index >= query.pointsLimit || row.auction_revision_id === null) return read;
+    if (row.pick_order > query.pointsLimit || row.auction_revision_id === null) return read;
     return { ...read, bids: bids.get(`${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`) ?? [] };
   });
   const itemCounts = new Map<AuctionItemAtom, number>(AUCTION_ITEM_ATOMS.map((atom) => [atom, 0]));
@@ -171,7 +176,9 @@ async function bidsOf(snapshot: AuctionReadDatabase, rounds: readonly { readonly
     const rate = observedBidRateValue(row.bid_rate);
     if (rate === null) continue;
     const key = `${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`;
-    byRound.set(key, [...byRound.get(key) ?? [], { supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate }]);
+    byRound.set(key, [...byRound.get(key) ?? [], {
+      supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate, amount: moneyValue(row.effective_amount, row.currency, false),
+    }]);
   }
   return byRound;
 }

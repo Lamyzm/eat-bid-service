@@ -80,7 +80,7 @@ from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
 from eatbid.mart.reaper import reap_expired_builds
 from eatbid.mart.win_rate_distribution import fill_win_rate_distribution
 from eatbid.monitoring.backup import (
-    BACKUP_EXPECTATIONS,
+    FULL_BACKUP,
     BackupExpectation,
     BackupObject,
     evaluate_backups,
@@ -97,6 +97,7 @@ from eatbid.monitoring.runner import (
     ViolationProbe,
     run_expectation_check,
 )
+from eatbid.monitoring.screen_speed import evaluate_screen_speed, screen_speed_key
 from eatbid.monitoring.state import decode_state
 from eatbid.monitoring.status_cluster import METRICS_QUERY_URL
 from eatbid.monitoring.status_collect import StatusSources
@@ -691,7 +692,7 @@ class Application:
     def learned_pick_values(self, args: argparse.Namespace) -> Any:
         """예약 entrypoint다. 활성 모형으로 켜진 업체 × 마감 전 하한 90% 공고의 값을 새 값 build로 만든다(ADR 0076 결정 4).
 
-        5분 회차는 `--only-if-firm-waiting`으로 부른다. 활성 값 build가 다루지 않은 대상 업체가 있을 때만 계산한다(ADR 0148 결정 2).
+        5분 회차는 `--only-if-waiting`으로 부른다. 새로 만들 값 줄(새 업체, 새 공고, 정정된 공고)이 있을 때만 계산한다(ADR 0148 결정 2).
 
         계산 모듈(numpy)은 이 명령이 불릴 때만 적재한다. 다른 명령의 시작 비용에 얹지 않으려는 것이다.
         """
@@ -703,7 +704,7 @@ class Application:
             as_of=args.as_of,
             built_at=args.built_at,
             build_sha=args.build_sha,
-            only_if_firm_waiting=args.only_if_firm_waiting,
+            only_if_waiting=args.only_if_waiting,
         )
 
     def learned_pick_model_import(self, args: argparse.Namespace) -> Any:
@@ -1206,11 +1207,13 @@ class _MonitoringRunner:
         connection: Any,
         state_store: Any,
         backup_lister: Any,
+        screen_speed_store: Any,
         config: ApplicationSettings,
     ) -> None:
         self._connection = connection
         self._state_store = state_store
         self._backup_lister = backup_lister
+        self._screen_speed_store = screen_speed_store
         self._config = config
 
     def _run_query(
@@ -1270,7 +1273,7 @@ class _MonitoringRunner:
         return self._backup_lister.list(expectation.prefix)
 
     def _newest_backup(self) -> datetime | None:
-        objects = self._backup_lister.list(BACKUP_EXPECTATIONS[0].prefix)
+        objects = self._backup_lister.list(FULL_BACKUP.prefix)
         return max((item.last_modified for item in objects), default=None)
 
     @staticmethod
@@ -1301,6 +1304,7 @@ class _MonitoringRunner:
         probes: list[ViolationProbe] = [
             lambda: evaluate_backups(self._list_backup_objects),
             lambda: evaluate_cluster(self._list_cluster_resources),
+            lambda: evaluate_screen_speed(self._screen_speed_store.read),
         ]
         if self._config.github_repository is not None:
             probes.append(lambda: evaluate_workflows(self._fetch_workflow_runs))
@@ -1376,13 +1380,15 @@ def _build_monitoring(
 ) -> _MonitoringRunner | None:
     if config.telegram_bot_token is None or config.telegram_chat_id is None:
         return None
-    state_store = R2StateStore(
-        endpoint_url=str(config.r2_endpoint_url),
-        bucket=config.r2_bucket,
-        access_key_id=config.r2_access_key_id.get_secret_value(),
-        secret_access_key=config.r2_secret_access_key.get_secret_value(),
-        key=f"monitoring/{config.environment_name}/expectation-state.json",
-    )
+    def json_document(key: str) -> R2StateStore:
+        return R2StateStore(
+            endpoint_url=str(config.r2_endpoint_url),
+            bucket=config.r2_bucket,
+            access_key_id=config.r2_access_key_id.get_secret_value(),
+            secret_access_key=config.r2_secret_access_key.get_secret_value(),
+            key=key,
+        )
+
     backup_lister = R2BackupLister(
         endpoint_url=str(config.r2_endpoint_url),
         bucket=config.r2_bucket,
@@ -1391,8 +1397,11 @@ def _build_monitoring(
     )
     return _MonitoringRunner(
         connection=connection,
-        state_store=state_store,
+        state_store=json_document(
+            f"monitoring/{config.environment_name}/expectation-state.json"
+        ),
         backup_lister=backup_lister,
+        screen_speed_store=json_document(screen_speed_key(config.environment_name)),
         config=config,
     )
 

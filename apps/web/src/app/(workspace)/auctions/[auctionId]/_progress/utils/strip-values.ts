@@ -9,7 +9,12 @@ import type { BusinessCell } from '@/app/(workspace)/auctions/[auctionId]/_utils
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
-import type { EatbidCell, MoneyRate, OwnValue } from './own-values';
+import {
+  otherOffer,
+  type EatbidCell,
+  type MoneyRate,
+  type OwnValue
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 
 /** 사업장을 등록한 차례로 세운다. 응답에 없는 사업장은 값이 없는 줄로 남겨, 칸이 빠진 것을 사업장이 없는 것으로 읽지 않게 한다. */
 export function inRegisteredOrder(
@@ -30,21 +35,6 @@ export function inRegisteredOrder(
 }
 
 const enteredIn = (rows: readonly OwnValue[]) => rows.filter(({ bid }) => bid !== null).length;
-
-/** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
-export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
-  return (
-    ratePercent(bid.rate) === ratePercent(offer.rate) ||
-    wonDigits(bid.amount) === wonDigits(offer.amount)
-  );
-}
-
-/** 넣은 값과 다른 추천이다. */
-export function otherOffer({ bid, eatbid }: OwnValue): MoneyRate | null {
-  return bid === null || eatbid.kind !== 'value' || isSameValue(bid, eatbid.value)
-    ? null
-    : eatbid.value;
-}
 
 export function floorRateReason(floorRate: string | null): string {
   return `하한율 ${Number(floorRate ?? '88')}% 공고는 값이 없어요`;
@@ -153,7 +143,10 @@ function mainOf(shown: Shown, eatbid: EatbidCell): BusinessCell['main'] {
   return eatbid.kind === 'locked' ? { kind: 'locked' } : { kind: 'none', reason: shown.text };
 }
 
-export function valueCells(rows: readonly OwnValue[], biddable: boolean): readonly BusinessCell[] {
+export function valueCells(
+  rows: readonly OwnValue[],
+  { biddable, isOver }: { readonly biddable: boolean; readonly isOver: boolean }
+): readonly BusinessCell[] {
   const isMixed = enteredIn(rows) > 0;
   return rows.map((row): BusinessCell => {
     const { businessId, name, bid, eatbid } = row;
@@ -167,8 +160,8 @@ export function valueCells(rows: readonly OwnValue[], biddable: boolean): readon
       note:
         bid !== null
           ? { text: '넣음', tone: 'plain' }
-          : isMixed && offered
-            ? { text: '추천', tone: 'offer' }
+          : offered && (isMixed || isOver)
+            ? { text: isMixed ? '추천' : null, tone: 'offer' }
             : null,
       suggested: other === null ? null : rateDigits(other.rate),
       amount: shown.kind === 'word' ? null : wonText(shown.value.amount),
@@ -183,10 +176,10 @@ export interface HeadWord {
 }
 
 /** 사업장 칸의 숫자가 무엇인지 제목 옆에서 한 번 말한다. 보일 숫자가 없으면 말하지 않는다. */
-export function headWords(rows: readonly OwnValue[]): readonly HeadWord[] {
+export function headWords(rows: readonly OwnValue[], isOver: boolean): readonly HeadWord[] {
   const entered = enteredIn(rows) > 0;
   const offered = rows.some(({ eatbid: { kind } }) => kind === 'value' || kind === 'locked');
-  if (!entered) return offered ? [{ text: RECOMMENDED_NAME, isOffer: false }] : [];
+  if (!entered) return offered ? [{ text: RECOMMENDED_NAME, isOffer: isOver }] : [];
   return [
     { text: '넣은 값', isOffer: false },
     ...(offered ? [{ text: '추천', isOffer: true }] : [])
@@ -198,17 +191,20 @@ export function stripValues(input: {
   readonly businesses: readonly OwnBusiness[];
   readonly standingId: string | null;
   readonly biddable: boolean;
+  /** 결과가 나온 공고다. 개찰된 공고의 칸처럼 추천에 늘 제 색을 입힌다. */
+  readonly isOver: boolean;
   readonly floorRate: string | null;
 }) {
-  const { values, businesses, standingId, biddable, floorRate } = input;
+  const { values, businesses, standingId, biddable, isOver, floorRate } = input;
   const rows = inRegisteredOrder(values, businesses);
   const entered = enteredIn(rows);
   const standing = rows.find(({ businessId }) => businessId === standingId);
   return {
     rows,
     entered,
-    cells: valueCells(rows, biddable),
-    words: headWords(rows),
+    hasValues: values.length > 0,
+    cells: valueCells(rows, { biddable, isOver }),
+    words: headWords(rows, isOver),
     offer:
       standing === undefined
         ? null

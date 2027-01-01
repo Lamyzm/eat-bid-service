@@ -43,8 +43,10 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, openedAt: strin
     rosterObserved: true,
     bidderCount: 9,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.002"),
+    ownLowestAmount: null,
     ownLowestValidRate: observedBidRate("90.002"),
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -56,7 +58,7 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, openedAt: strin
 }
 
 /** eaT 낙찰 결정이 그 업체다. 낙찰 값은 91.200%(기초금액 대비 90.2880%)다. */
-const decided = (supplierPartyId: bigint) => ({ awardDecision: { supplierPartyId, awardedRate: observedBidRate("91.200") } });
+const decided = (supplierPartyId: bigint) => ({ awardDecision: { supplierPartyId, awardedRate: observedBidRate("91.200"), awardedAmount: null } });
 const below = { ownLowestRate: observedBidRate("89.100"), ownLowestValidRate: null };
 const above = { ownLowestRate: observedBidRate("90.500"), ownLowestValidRate: observedBidRate("90.500") };
 

@@ -5,6 +5,7 @@ import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name
 
 import {
   NATIONAL_NAME,
+  offeredIn,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
@@ -23,7 +24,7 @@ export interface Spot {
   readonly look: PlotLook;
 }
 
-/** 이 공고에서 견줄 eatbid 값이다. 넣은 사업장은 `eatbid 추천`, 넣지 않은 사업장은 전국 값이다. */
+/** 이 공고에서 견줄 eatbid 값이다. 재생했거나 마감 전에 받은 추천이 먼저고, 추천이 없으면 전국 값이다. */
 export interface Reference {
   readonly source: 'eatbid' | 'national';
   readonly name: string;
@@ -34,13 +35,14 @@ export interface Reference {
 }
 
 export function referenceOf(values: NoticeValues): Reference | null {
-  if (values.picked !== null)
+  const offered = offeredIn(values);
+  if (offered !== null)
     return {
       source: 'eatbid',
       name: RECOMMENDED_NAME,
-      rate: values.picked.rate,
+      rate: offered.rate,
       look: LOOKS.eatbid,
-      amount: values.picked.amount
+      amount: offered.amount
     };
   if (values.national !== null)
     return {

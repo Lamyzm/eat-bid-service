@@ -1,9 +1,9 @@
 /**
- * @module 책임: 학교의 지난 회차(`listOrganizationRounds`)가 읽는 사실 — 창 안 학교 회차마다 장부와 같은 회차 사실·품목 원자·최근 회차의 명단 투찰률,
+ * @module 책임: 학교의 지난 회차(`listOrganizationRounds`)가 읽는 사실 — 창 안 학교 회차마다 장부와 같은 회차 사실·품목 원자·앞서 고른 회차의 명단 투찰률,
  * 품목별 회차 수와 회차 요약 build 계보 — 의 port와 record를 정의한다(#1245).
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
-import type { ObservedBidRate, Temporal } from "@eatbid/domain";
+import type { Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
@@ -18,8 +18,10 @@ export interface OrganizationRoundsQuery {
   readonly itemFilter: AnalysisItemFilter;
   /** mart `floor_rate`(numeric(6,3))와 견줄 하한율 글이다(예: `90.000`). null이면 거르지 않는다. */
   readonly floorRate: string | null;
+  /** `limit`과 `pointsLimit`이 회차를 고르는 차례다. 이 시각에 가까운 회차부터 고르고, null이면 최근 회차부터 고른다. */
+  readonly around: Temporal.Instant | null;
   readonly limit: number;
-  /** 명단 투찰률을 읽을 최근 회차 수다. 0이면 읽지 않는다. */
+  /** 명단 투찰률을 읽을 회차 수다. 0이면 읽지 않는다. */
   readonly pointsLimit: number;
 }
 
@@ -27,6 +29,8 @@ export interface OrganizationRoundsQuery {
 export interface OrganizationRoundBidRecord {
   readonly supplierPartyId: bigint;
   readonly bidRate: ObservedBidRate;
+  /** 명단에 적힌 금액이다. 원천이 금액을 주지 않은 줄이면 null이다. */
+  readonly amount: Money | null;
 }
 
 export interface OrganizationRoundRead {

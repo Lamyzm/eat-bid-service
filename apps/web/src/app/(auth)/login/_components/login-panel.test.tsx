@@ -100,6 +100,16 @@ describe('앱 안의 브라우저에서 누를 때', () => {
 });
 
 describe('로그인 칸의 상태', () => {
+  test('로그인하지 않은 사람도 Google 단추 아래에서 확장 설치 화면으로 갈 수 있다', () => {
+    const screen = show();
+    const install = screen.getByRole('link', { name: '확장 설치' });
+
+    expect(install.getAttribute('href')).toBe('/extension');
+    expect(
+      google(screen).compareDocumentPosition(install) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   test('누르면 곧바로 이동 중으로 바뀌고, 두 번 눌러도 한 번만 떠나며, 초점은 단추에 남는다', async () => {
     googleLeaves = () => new Promise(() => undefined);
     const user = userEvent.setup();

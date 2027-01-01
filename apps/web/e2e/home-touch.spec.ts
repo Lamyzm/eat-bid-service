@@ -147,43 +147,40 @@ test.describe('휴대폰에서 공고 줄 펴기', () => {
   });
 });
 
-test('휴대폰의 접힌 판에서 묶음과 공고 줄과 순위 줄은 누를 자리가 44px 이상이고, 시각은 높이가 44px 이상이며 누르면 그 시각의 학교가 나온다', async ({
+test('휴대폰의 접힌 판에서 구슬과 순위 줄은 누를 자리가 44px 이상이고 옆 구슬과 겹치지 않으며, 구슬을 누르면 그 시각의 학교가 나온다', async ({
   page
 }) => {
   await page.setViewportSize(PHONE);
   await openHome(page);
   const hours = frame(page, 'clock').getByRole('group', { name: '마감 시각마다 공고 수' });
-  const missed = frame(page, 'missed');
-  // 한 시간의 간격이 44px보다 좁아 구슬의 폭은 이웃 시각까지다. 이웃과 겹치면 옆 시각이 눌린다.
+  // 구슬은 둥글어 이웃과의 사이를 두 중심의 거리에서 반지름을 뺀 길이로 잰다. 겹치면 옆 시각이 눌린다.
   const beads = await hours.locator('[data-slot="hour-bead"]').evaluateAll((all) =>
     all.map((bead) => {
-      const { left, right, height } = bead.getBoundingClientRect();
-      return { left, right, height };
+      const { x, y, width, height } = bead.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2, width, height };
     })
   );
   expect(beads.length).toBeGreaterThan(1);
-  for (const [index, { left, right, height }] of beads.entries()) {
+  for (const [index, { x, y, width, height }] of beads.entries()) {
+    expect(width).toBeGreaterThanOrEqual(44);
     expect(height).toBeGreaterThanOrEqual(44);
-    expect(right - left).toBeGreaterThanOrEqual(TOUCH);
-    expect(left).toBeGreaterThanOrEqual((beads[index - 1]?.right ?? 0) - 0.5);
+    const next = beads[index + 1];
+    if (next !== undefined)
+      expect(Math.hypot(next.x - x, next.y - y)).toBeGreaterThanOrEqual(
+        (width + next.width) / 2 - 0.5
+      );
   }
-  const targets = [
-    missed.getByRole('group', { name: '내 값과 eatbid 값 비교' }).getByRole('button'),
-    missed.locator('[data-slot="compare-row"]'),
-    frame(page, 'rank').locator('[data-slot="tile-pick"]')
-  ];
-  for (const target of targets) {
-    await expect(target.first()).toBeVisible();
-    for (const { width, height } of await target.evaluateAll((all) =>
-      all
-        // 칸 높이에 들어가지 않는 줄은 그리지 않는다.
-        .filter((element) => element.checkVisibility())
-        .map((element) => element.getBoundingClientRect())
-        .map(({ width, height }) => ({ width, height }))
-    )) {
-      expect(width).toBeGreaterThanOrEqual(44);
-      expect(height).toBeGreaterThanOrEqual(44);
-    }
+  const lines = frame(page, 'rank').locator('[data-slot="tile-pick"]');
+  await expect(lines.first()).toBeVisible();
+  for (const { width, height } of await lines.evaluateAll((all) =>
+    all
+      // 칸 높이에 들어가지 않는 줄은 그리지 않는다.
+      .filter((element) => element.checkVisibility())
+      .map((element) => element.getBoundingClientRect())
+      .map(({ width, height }) => ({ width, height }))
+  )) {
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
   }
   // 사업장 고르기는 글줄보다 누를 자리가 위아래로 넓다.
   const picker = page.getByRole('button', { name: /^사업장 고르기/ }).filter({ visible: true });
@@ -327,26 +324,6 @@ test.describe('그림', () => {
     const { empty, filled } = await frames();
     expect(empty).toBe(0);
     expect(filled).toBeGreaterThan(0);
-  });
-
-  test('휴대폰의 eatbid 값이었다면 낙찰 칸은 달마다 건수와 이름을 한 줄에 쓴다', async ({
-    page
-  }) => {
-    await page.setViewportSize(PHONE);
-    await openHome(page);
-    const broken = await frame(page, 'missed')
-      .getByRole('listitem')
-      .locator('[data-slot="pair-over"], [data-slot="pair-month"]')
-      .evaluateAll((all) =>
-        all.flatMap((part) => {
-          const range = document.createRange();
-          range.selectNodeContents(part);
-          // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
-          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
-          return new Set(tops).size > 1 ? [part.textContent] : [];
-        })
-      );
-    expect(broken).toEqual([]);
   });
 
   test('순위 칸의 그림은 상위 열 곳과 내 사업장 열 곳의 선을 모두 색으로 긋는다', async ({

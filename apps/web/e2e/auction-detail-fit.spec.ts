@@ -189,18 +189,26 @@ for (const [name, notice] of [
     }
   });
 
-/** 글이 아래 상자에 덮이면 글끼리는 겹치지 않아 `expectWindowFit`이 지나친다. 설명의 아래 끝과 상자의 위 끝을 직접 견준다. */
+/** 글이 막대에 덮이면 글끼리는 겹치지 않아 `expectWindowFit`이 지나친다. 기준 글이 차지한 네모와 막대 그림의 네모를 직접 견준다. 낮은 칸에서는 막대가 글의 오른쪽에 선다. */
 const coveredCaption = (page: Page) =>
   tile(page, 'rec').evaluate((board) => {
-    const counts = board.querySelector('[data-slot="replay-counts"]');
+    const bars = board.querySelector('[data-slot="year-pairs"]');
     const caption = board.querySelector('[data-slot="tile-caption"]');
-    if (counts === null || caption === null) return '칸에 낙찰 수나 설명이 없다';
-    if (getComputedStyle(counts).visibility === 'hidden') return null;
-    const over = caption.getBoundingClientRect().bottom - counts.getBoundingClientRect().top;
-    return over > 0 ? `설명이 상자에 ${over.toFixed(1)}px 덮인다` : null;
+    if (bars === null || caption === null) return '칸에 막대나 기준 글이 없다';
+    const words = document.createRange();
+    words.selectNodeContents(caption);
+    const text = words.getBoundingClientRect();
+    const figure = bars.getBoundingClientRect();
+    const down = text.bottom - figure.top;
+    const across = text.right - figure.left;
+    return down > 0 && across > 0
+      ? `기준 글이 막대에 아래로 ${down.toFixed(1)}px, 옆으로 ${across.toFixed(1)}px 덮인다`
+      : null;
   });
 
-test('높이 700 안팎의 창에서도 낙찰 수 상자가 그 위의 설명을 덮지 않는다', async ({ page }) => {
+test('높이 700 안팎의 창에서도 최근 1년의 막대가 그 위의 기준 글을 덮지 않는다', async ({
+  page
+}) => {
   for (const [notice, account] of [
     [NOTICE.opened, '10'],
     [NOTICE.upcoming, '10-yet'],
@@ -215,9 +223,39 @@ test('높이 700 안팎의 창에서도 낙찰 수 상자가 그 위의 설명�
       expect(await coveredCaption(page), where).toBeNull();
       await expectWindowFit(page, where);
     }
-    // 700에서는 상자를 빼지 않고 한 줄로 세운다.
-    await page.setViewportSize({ width: 1366, height: 700 });
-    await expect(tile(page, 'rec').locator('[data-slot="replay-counts"]')).toBeVisible();
+  }
+});
+
+test('낮은 노트북 창에서도 최근 1년의 막대가 남고, 달을 짚어 기준 글이 길어져도 막대가 움직이지 않는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.upcoming);
+  const bars = tile(page, 'rec').locator('[data-slot="year-pairs"]');
+  // 마우스를 올리면 칸이 떠오른다. 칸 안에서의 자리만 견준다.
+  const place = () =>
+    bars.evaluate((figure) => {
+      const board = figure.closest('[data-slot="tile-body"]')!.getBoundingClientRect();
+      const { left, top, width, height } = figure.getBoundingClientRect();
+      return [left - board.left, top - board.top, width, height].map(Math.round);
+    });
+  for (const [width, height] of [
+    [1366, 768],
+    [1366, 633],
+    [1280, 585]
+  ] as const) {
+    const where = `${width}×${height}`;
+    await page.setViewportSize({ width, height });
+    await page.mouse.move(0, 0);
+    await settled(page);
+    const before = await place();
+    expect(before[3], `${where} 막대 그림의 높이`).toBeGreaterThan(50);
+    await bars.locator('[data-slot="year-month"]').nth(9).hover();
+    await expect(tile(page, 'rec').locator('[data-slot="tile-caption"]')).toContainText(
+      /월, 비교한/
+    );
+    await settled(page);
+    expect(await place(), `${where} 달을 짚은 뒤`).toEqual(before);
+    expect(await coveredCaption(page), where).toBeNull();
   }
 });
 

@@ -22,6 +22,7 @@ import type { RoundSummaryBasis } from "../../../../platform/database/round-summ
 import { roundSummarySourceOf } from "../../../../platform/database/round-summary/round-summary-source";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
+import { awardedBidAmount, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { codeLabel } from "./area-market-queries";
@@ -44,13 +45,16 @@ export type FactRow = Readonly<{
   roster_observed: boolean;
   bidder_count: number | string;
   lowest_valid_rate: string | null;
+  lowest_valid_amount: string | null;
   own_bid_count: number | string;
   own_lowest_rate: string | null;
+  own_lowest_amount: string | null;
   own_lowest_valid_rate: string | null;
   valid_supplier_count: number | string;
   solo_bid_code: string | null;
   award_supplier_party_id: string | bigint | null;
   award_rate: string | null;
+  award_amount: string | null;
   winner_party_id: string | bigint | null;
   winner_label: string | null;
   /** 회차 요약을 읽는 장부 SQL만 싣는다. */
@@ -79,16 +83,17 @@ export function windowPredicate(column: SQL, window: AuctionLedgerWindow): SQL {
 }
 
 /**
- * 명단 한 회차의 하한 위 최저 투찰률과 하한 위 업체 수다. 장부 회차 사실과 결과 기간 집계가 같은 식으로 센다 — 두 곳이 따로 쓰면 같은
+ * 명단 한 회차의 하한 위 최저 투찰률과 그 줄의 금액, 하한 위 업체 수다. 장부 회차 사실과 결과 기간 집계가 같은 식으로 센다 — 두 곳이 따로 쓰면 같은
  * 회차의 낙찰이 두 화면에서 갈린다(#1174).
  */
 export function validBidColumns(bid: SQL, floorRate: SQL): SQL {
+  const valid = sql`${usableRate(bid)} and ${bid}.bid_rate >= ${floorRate}`;
   return sql`
                  -- 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중 가장 낮은 투찰이다. 투찰률 축에서 나눗셈 없이 가린다.
-                 min(${bid}.bid_rate) filter (where ${usableRate(bid)} and ${bid}.bid_rate >= ${floorRate}) as lowest_valid_rate,
+                 min(${bid}.bid_rate) filter (where ${valid}) as lowest_valid_rate,
+                 ${lowestBidAmount(bid, valid)} as lowest_valid_amount,
                  -- 단독입찰 판정은 줄이 아니라 업체 수로 한다. 한 업체가 두 줄을 내도 혼자 들어온 공고다.
-                 count(distinct ${bid}.supplier_party_id)
-                   filter (where ${usableRate(bid)} and ${bid}.bid_rate >= ${floorRate})::integer as valid_supplier_count`;
+                 count(distinct ${bid}.supplier_party_id) filter (where ${valid})::integer as valid_supplier_count`;
 }
 
 /**
@@ -185,21 +190,23 @@ export function ledgerRoundsCte(
              summary.award_method_code_value_id, summary.item_label,
              -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
              revision.roster_submission_count is not null as roster_observed,
-             roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
+             roster.bidder_count, roster.lowest_valid_rate, roster.lowest_valid_amount, roster.valid_supplier_count,
              solo_bid.code as solo_bid_code,
              award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate,
+             roster.award_amount,
              ${winner.columns}
         from ${selectedRounds}
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
+        -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
+        left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
         cross join lateral (
-          select count(*)::integer as bidder_count, ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
+          select count(*)::integer as bidder_count, ${awardedBidAmount(sql`bid`, sql`award`)} as award_amount,
+                 ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
             from core.bid_submission bid
            where bid.auction_revision_id = summary.auction_revision_id
              and bid.opened_at = summary.opened_at
         ) roster
         ${soloJoin}
-        -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
-        left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
         ${winner.join}
        -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
        where summary.quarantine_reason is null
@@ -219,6 +226,7 @@ function ledgerFactsSql(
     with ${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral(), withWinner)}, own as (
       select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
+             ${lowestBidAmount(sql`bid`, usableRate(sql`bid`))} as lowest_amount,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
         from rounds
         join core.bid_submission bid
@@ -232,11 +240,11 @@ function ledgerFactsSql(
            -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 모름으로 읽는다.
            nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency,
            rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
-           rounds.lowest_valid_rate::text as lowest_valid_rate,
-           coalesce(own.bid_count, 0) as own_bid_count, own.lowest_rate::text as own_lowest_rate,
+           rounds.lowest_valid_rate::text as lowest_valid_rate, rounds.lowest_valid_amount::text as lowest_valid_amount,
+           coalesce(own.bid_count, 0) as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
            own.lowest_valid_rate::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
-           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
+           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate, rounds.award_amount::text as award_amount,
            rounds.winner_party_id, rounds.winner_label, rounds.award_method_code_value_id
       from rounds
       cross join unnest(${parties}) as party(supplier_party_id)
@@ -316,8 +324,10 @@ export function roundFactOf(
     rosterObserved: row.roster_observed,
     bidderCount: count(row.bidder_count),
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
+    lowestValidAmount: moneyValue(row.lowest_valid_amount, row.currency, false),
     ownBidCount: count(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
+    ownLowestAmount: moneyValue(row.own_lowest_amount, row.currency, false),
     ownLowestValidRate: observedBidRateValue(row.own_lowest_valid_rate),
     validSupplierCount: count(row.valid_supplier_count),
     soloBid: soloBidOf(row.solo_bid_code),
@@ -339,10 +349,16 @@ export function soloBidOf(code: string | null): AuctionLedgerFactRecord["soloBid
   return null;
 }
 
-export function awardDecisionOf(row: Pick<FactRow, "award_supplier_party_id" | "award_rate">): AuctionLedgerFactRecord["awardDecision"] {
+export function awardDecisionOf(
+  row: Pick<FactRow, "award_supplier_party_id" | "award_rate" | "award_amount" | "currency">,
+): AuctionLedgerFactRecord["awardDecision"] {
   const rate = observedBidRateValue(row.award_rate);
   if (row.award_supplier_party_id === null || rate === null) return null;
-  return { supplierPartyId: bigintValue(row.award_supplier_party_id), awardedRate: rate };
+  return {
+    supplierPartyId: bigintValue(row.award_supplier_party_id),
+    awardedRate: rate,
+    awardedAmount: moneyValue(row.award_amount, row.currency, false),
+  };
 }
 
 export async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Promise<Row[]> {

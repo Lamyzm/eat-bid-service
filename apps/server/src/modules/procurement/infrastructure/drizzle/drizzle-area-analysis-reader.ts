@@ -20,6 +20,7 @@ import type {
 } from "../../application/area-analysis-reader";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { BidRate, Temporal } from "@eatbid/domain";
+import { lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import {
   latestSoloBidCte,
   ledgerRoundsCte,
@@ -52,6 +53,7 @@ export function areaAnalysisFactsQuery(scope: AreaAnalysisScope): SQL {
       select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
              max(bid.supplier_label) as supplier_label,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
+             ${lowestBidAmount(sql`bid`, usableRate(sql`bid`))} as lowest_amount,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
         from rounds
         join core.bid_submission bid
@@ -64,11 +66,12 @@ export function areaAnalysisFactsQuery(scope: AreaAnalysisScope): SQL {
            rounds.display_bid_no, rounds.title, rounds.base_amount::text as base_amount,
            nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency,
            rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
-           rounds.lowest_valid_rate::text as lowest_valid_rate,
+           rounds.lowest_valid_rate::text as lowest_valid_rate, rounds.lowest_valid_amount::text as lowest_valid_amount,
            coalesce(bidders.bid_count, 0) as own_bid_count, bidders.lowest_rate::text as own_lowest_rate,
+           bidders.lowest_amount::text as own_lowest_amount,
            bidders.lowest_valid_rate::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
-           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate
+           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate, rounds.award_amount::text as award_amount
       from rounds
       left join bidders on bidders.auction_revision_id = rounds.auction_revision_id
      order by rounds.opened_at, rounds.auction_attempt_id, bidders.supplier_party_id

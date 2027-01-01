@@ -3,11 +3,11 @@
  * 하한 아래는 0이다.
  */
 import type { OrganizationRoundsRead } from '@/api/organizations';
-import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+import { compareInstants, instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
-import { monthDayText } from './clock-text';
+import { datedText, monthDayText, yearText } from './clock-text';
 import { firmNameOf } from './names';
-import { rateOf, type Rate } from './rate';
+import { bidRateOf, isLow, rateOf, type Rate } from './rate';
 
 export interface RoundPoint {
   readonly party: string;
@@ -79,9 +79,16 @@ function roundOf(round: RoundsResponse['rounds'][number]): Round {
     points:
       round.points?.map((point) => ({
         party: point.supplierPartyId,
-        rate: rateOf(point.rate.value)
+        rate: bidRateOf(point.rate.value, point.belowFloor)
       })) ?? null
   };
+}
+
+/** 이 시각보다 먼저 개찰한 회차다. 시각을 모르면 모두다. */
+export function roundsBefore(rounds: readonly Round[], openedAt: string | null): readonly Round[] {
+  return openedAt === null
+    ? rounds
+    : rounds.filter((round) => compareInstants(round.openedAt, openedAt) < 0);
 }
 
 /** 이 업체가 넣은 값이다. 여러 번 적힌 명단에서는 가장 낮은 값이 그 업체의 값이다. */
@@ -104,7 +111,7 @@ export function placeAmong(
   skip: string | null
 ): number {
   const ahead = points.filter(
-    (point) => point.party !== skip && point.rate.at >= floor.at && point.rate.at < rate.at
+    (point) => point.party !== skip && !isLow(point.rate, floor) && point.rate.at < rate.at
   );
   return 1 + new Set(ahead.map(({ party }) => party)).size;
 }
@@ -113,18 +120,14 @@ export function placeAmong(
 export function placeOf(rate: Rate, round: Round, skip: string | null): number | null {
   const { floor, points } = round;
   if (floor === null || points === null) return null;
-  if (rate.at < floor.at) return 0;
+  if (isLow(rate, floor)) return 0;
   return placeAmong(rate, floor, points, skip);
 }
 
-/** 가장 최근 공고와 해가 다르면 해를 붙인다(`25년 6월 14일`). */
-export function recentDay(round: Round, last: Round | undefined): string {
-  const year = yearOf(round);
-  return last === undefined || yearOf(last) === year
-    ? round.monthDay
-    : `${year.slice(2)}년 ${round.monthDay}`;
+export function recentDay(round: Pick<Round, 'openedAt'>, basis: string | undefined): string {
+  return datedText(round.openedAt, basis);
 }
 
-export function yearOf(round: Round): string {
-  return kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 4);
+export function yearOf(round: Pick<Round, 'openedAt'>): string {
+  return yearText(round.openedAt);
 }

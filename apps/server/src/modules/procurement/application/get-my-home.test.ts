@@ -54,8 +54,10 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, openedAt: strin
     rosterObserved: true,
     bidderCount: 9,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.500"),
+    ownLowestAmount: null,
     ownLowestValidRate: observedBidRate("90.500"),
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -84,19 +86,19 @@ const ROSTER: HomeFact[] = [
   fact(8102n, 7701n, "2026-11-05T05:00:00Z", below),
   fact(8103n, 7701n, "2026-10-08T05:00:00Z", below),
   fact(8104n, 7702n, "2026-11-07T05:00:00Z"),
-  fact(8104n, 7701n, "2026-11-07T05:00:00Z", { ...won, awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.002") } }),
+  fact(8104n, 7701n, "2026-11-07T05:00:00Z", { ...won, awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.002"), awardedAmount: null } }),
   fact(8106n, 7702n, "2026-12-01T05:00:00Z", { lowestValidRate: null, validSupplierCount: 0, ownLowestRate: observedBidRate("89.000"), ownLowestValidRate: null }),
   fact(8109n, 7702n, "2026-12-02T14:59:00Z"),
   fact(8111n, 7702n, "2026-12-02T15:00:00Z"),
   fact(8110n, 7701n, "2026-12-03T01:00:00Z", {
     resultVisibleAt: Temporal.Instant.from("2026-12-03T01:25:00Z"),
-    awardDecision: { supplierPartyId: WINNER, awardedRate: observedBidRate("90.002") },
+    awardDecision: { supplierPartyId: WINNER, awardedRate: observedBidRate("90.002"), awardedAmount: null },
   }),
 ];
 
 const round = (record: AuctionLedgerFactRecord): ObservedLedgerRoundRecord["round"] => {
   const { supplierPartyId: _party, ...rest } = record;
-  return { ...rest, ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null };
+  return { ...rest, ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null };
 };
 /**
  * 확장이 넣은 금액을 관측한 공고다(명단 줄이 없다).
@@ -226,9 +228,9 @@ function harness(options: Options = {}) {
   });
   const clock = fixedClock(options.now ?? NOW);
   const replay: ReplayValueReader = {
-    read: (input) => {
+    read: (input, work) => {
       replayCalls.push(input);
-      return (options.replay ?? REPLAY).read(input);
+      return (options.replay ?? REPLAY).read(input, work);
     },
   };
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));
@@ -476,7 +478,7 @@ describe("홈 집계 getMyHome", () => {
     // 12월 2일 8130에 사업장 3이 낙찰, 사업장 5가 하한미달이다.
     const month = (await homeOf({
       extraRoster: [
-        fact(8130n, 7701n, "2026-12-02T02:00:00Z", { ...won, awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.002") } }),
+        fact(8130n, 7701n, "2026-12-02T02:00:00Z", { ...won, awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.002"), awardedAmount: null } }),
         fact(8130n, 7702n, "2026-12-02T02:00:00Z", below),
       ],
     })).thisMonth;

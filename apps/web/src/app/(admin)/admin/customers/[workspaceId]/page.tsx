@@ -1,4 +1,4 @@
-/** @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권·칸 수를 서버에서 읽고, 계정을 켠 적이 있는지로 화면을 고른다. */
+/** @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권·칸 수·맡은 지역을 서버에서 읽고, 계정을 켠 적이 있는지로 화면을 고른다. */
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -31,7 +31,13 @@ async function CustomerLoader({ params }: Props) {
   }
   const Screen = read.customer.pass.state === 'none' ? NewCustomerScreen : CustomerScreen;
   return (
-    <Screen customer={read.customer} board={read.pass} contact={read.contact} slots={read.slots} />
+    <Screen
+      customer={read.customer}
+      board={read.pass}
+      contact={read.contact}
+      slots={read.slots}
+      seats={read.seats}
+    />
   );
 }
 

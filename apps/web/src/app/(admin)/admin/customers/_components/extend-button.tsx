@@ -13,7 +13,7 @@ import { previewExpiry } from '@/app/(admin)/admin/_utils/pass-dates';
 import { cn } from '@/shared/lib/cn';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { useFocusHeadingAfterVanish } from '../_hooks/use-focus-heading-after-vanish';
+import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '../_hooks/use-pass-command';
 import {
   extendCommandOfPlan,

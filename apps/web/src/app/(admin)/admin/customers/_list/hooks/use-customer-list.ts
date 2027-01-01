@@ -13,10 +13,8 @@ import {
   type OperatorCustomerNoteMatch
 } from '@/api/operator';
 
+import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
 import type { CustomerSearch } from '@/app/(admin)/admin/customers/_utils/customer-search';
-
-/** 검색어 상한은 계약(1~100자)이 정한다. 넘는 글은 보내지 않고 앞 100자로 자른다. */
-export const customerQueryMaxLength = 100;
 
 function sameSearch(left: CustomerSearch, right: CustomerSearch): boolean {
   return (

@@ -44,8 +44,10 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, openedAt: strin
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.500"),
+    ownLowestAmount: null,
     ownLowestValidRate: observedBidRate("90.500"),
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -67,12 +69,12 @@ const ROSTER = [
   fact(8102n, 7701n, "2026-11-05T05:00:00Z", below),
   fact(8103n, 7701n, "2026-11-06T05:00:00Z", { ...won, floorRate: bidRate(canonicalDecimal("88.000", 3)) }),
   fact(8104n, 7702n, "2026-11-07T05:00:00Z"),
-  fact(8104n, 7701n, "2026-11-07T05:00:00Z", { awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.500") } }),
+  fact(8104n, 7701n, "2026-11-07T05:00:00Z", { awardDecision: { supplierPartyId: 7701n, awardedRate: observedBidRate("90.500"), awardedAmount: null } }),
   fact(8106n, 7702n, "2026-12-01T05:00:00Z", { lowestValidRate: null, validSupplierCount: 0, ownLowestRate: observedBidRate("89.000"), ownLowestValidRate: null }),
   fact(8105n, 7701n, "2026-12-10T05:00:00Z"),
 ];
 const OBSERVED: ObservedLedgerRoundRecord[] = [
-  { registeredBusinessId: 3n, round: (({ supplierPartyId: _party, ...rest }) => ({ ...rest, ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null }))(fact(8108n, 0n, "2026-11-20T05:00:00Z")) },
+  { registeredBusinessId: 3n, round: (({ supplierPartyId: _party, ...rest }) => ({ ...rest, ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null }))(fact(8108n, 0n, "2026-11-20T05:00:00Z")) },
   // 명단 줄이 있는 공고의 관측은 같은 (공고, 사업장)이라 한 줄로 접힌다.
   { registeredBusinessId: 3n, round: (({ supplierPartyId: _party, ...rest }) => rest)(fact(8102n, 0n, "2026-11-05T05:00:00Z", below)) },
 ];

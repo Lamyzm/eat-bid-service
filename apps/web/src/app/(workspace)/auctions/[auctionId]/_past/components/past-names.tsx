@@ -35,6 +35,7 @@ const INK: Record<NameRow['kind'], string> = {
 
 export const PastNames = memo(function PastNames({
   round,
+  nowDay,
   rows,
   firms,
   own,
@@ -42,6 +43,8 @@ export const PastNames = memo(function PastNames({
   state
 }: {
   readonly round: Round | undefined;
+  /** `이번` 열을 골랐을 때의 개찰일이다. 아직 명단이 없다. */
+  readonly nowDay: string | null;
   readonly rows: readonly NameRow[];
   readonly firms: readonly FoundFirm[];
   readonly own: ReadonlySet<string>;
@@ -56,11 +59,13 @@ export const PastNames = memo(function PastNames({
       title={
         key !== ''
           ? '찾은 업체'
-          : round === undefined
-            ? '명단'
-            : `${round.monthDay} 명단 ${formatCount(round.bidderCount, '곳')}`
+          : nowDay !== null
+            ? `${nowDay} 명단`
+            : round === undefined
+              ? '명단'
+              : `${round.monthDay} 명단 ${formatCount(round.bidderCount, '곳')}`
       }
-      description={round === undefined ? undefined : '누르면 차트에 찍혀요'}
+      description={round === undefined || nowDay !== null ? undefined : '누르면 차트에 찍혀요'}
     >
       <div hidden={firms.length === 0} className='sticky top-0 z-2 bg-panel px-0.5 pt-0.5 pb-2'>
         <Input
@@ -104,6 +109,10 @@ export const PastNames = memo(function PastNames({
             ))}
           </ul>
         )
+      ) : nowDay !== null ? (
+        <p className='px-2 py-6 text-center text-label text-ink-3'>
+          명단이 나오면 업체마다 넣은 값이 여기에 나와요.
+        </p>
       ) : (
         <ul>
           {rows.map((row) => (

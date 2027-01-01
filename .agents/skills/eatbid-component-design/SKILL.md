@@ -134,19 +134,20 @@ ADR 0075의 종류 폴더와 한 줄씩 맞는다. 원본은 뭇별(onnuri-atten
 고르는 자리가 여러 컴포넌트의 안쪽에 흩어져 있으면 합성으로 풀리지 않는다. 도움말이 그 경우다.
 
 ```tsx
-// ❌ 개선 전: 글을 고르는 링크가 시작 띠·카드·글 본문의 안쪽에 하나씩 있다. 링크를 slot으로 빼면 조립이 세 컴포넌트의 속까지 알아야 해서,
+// ❌ 개선 전: 글을 고르는 링크가 첫 화면·묶음 목록·글 본문의 안쪽에 하나씩 있다. 링크를 slot으로 빼면 조립이 세 컴포넌트의 속까지 알아야 해서,
 //    결국 모두가 selected·onSelect를 받는다. 고르는 자리가 늘 때마다 그 위의 props를 모두 고친다.
-<HelpStartBand selected={selected} onSelect={setSelected} />
-<HelpCardGroups groups={GROUPS} selected={selected} onSelect={setSelected} />
+<HelpHome selected={selected} onSelect={setSelected} />
+<HelpShelves groups={GROUPS} selected={selected} onSelect={setSelected} />
 {selected === article.id && <HelpArticle article={article} selected={selected} onSelect={setSelected} />}
 
-// ✅ 개선 후: 고른 글은 Provider가 갖는다. 안쪽 링크 <HelpPick id={…}>와 답 칸 <HelpAnswer>만 그것을 읽고, 나머지는 server component로 남는다.
-<HelpSelection titles={TITLES} defaultId={DEFAULT_ID}>
-  <HelpStartBand startId={START_ID} />
-  <HelpCardGroups groups={GROUPS} />
-  <HelpAnswer id={article.id}>
-    <HelpArticle article={article} />
-  </HelpAnswer>
+// ✅ 개선 후: 고른 글은 Provider가 갖는다. 안쪽 링크 <HelpPick to={…}>와 화면 칸 <HelpScreen>만 그것을 읽고, 나머지는 server component로 남는다.
+<HelpSelection names={NAMES}>
+  <HelpScreen id={HOME_ID} first>
+    <HelpHome>
+      <HelpShelves groups={GROUPS} />
+    </HelpHome>
+  </HelpScreen>
+  <HelpArticle article={article} side={<HelpPicture sign={sign} />} />
 </HelpSelection>
 ```
 

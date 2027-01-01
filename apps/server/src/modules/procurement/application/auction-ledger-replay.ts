@@ -8,6 +8,7 @@
  */
 import type { Temporal } from "@eatbid/domain";
 
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import { kstMonthOf, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
@@ -39,7 +40,7 @@ export interface ReplayValuesRecord {
 
 export interface ReplayValueReader {
   /** 물은 업체·공고의 줄만 읽는다. 성적이 없는 업체는 열쇠가 없다. */
-  read(input: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] }): Promise<ReplayValuesRecord>;
+  read(input: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] }, work: LongComputation): Promise<ReplayValuesRecord>;
 }
 
 export type LedgerReplay =
@@ -113,8 +114,12 @@ export function selectedRoundsOf(read: ReplayValuesRecord): SelectedRoundOf {
 }
 
 /** 줄 묶음의 다시 계산한 값을 업체·공고마다 낸다. 열쇠는 `업체:공고`다. */
-function replayValues(facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[], selected: SelectedRoundOf): ReadonlyMap<string, LedgerReplay> {
-  return new Map(facts.map((fact) => [replayKey(fact.supplierPartyId, fact.auctionAttemptId), replayOf(fact, selected)]));
+async function replayValues(
+  facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
+  selected: SelectedRoundOf,
+  work: LongComputation,
+): Promise<ReadonlyMap<string, LedgerReplay>> {
+  return new Map(await work.map(facts, (fact): [string, LedgerReplay] => [replayKey(fact.supplierPartyId, fact.auctionAttemptId), replayOf(fact, selected)]));
 }
 
 export function replayKey(supplierPartyId: bigint, auctionAttemptId: bigint): string {
@@ -133,13 +138,14 @@ export async function readReplayValues(
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
   /** 값을 묻지 않아도 줄과 달 성적을 함께 읽을 업체와 공고다. 하한 90%가 아닌 공고의 상세와, 묶음의 다른 업체가 쓴다. */
   withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] } = { supplierPartyIds: [], auctionAttemptIds: [] },
+  work: LongComputation = new LongComputation(),
 ): Promise<{
   readonly build: ReplayValuesRecord["build"];
   readonly values: ReadonlyMap<string, LedgerReplay>;
   readonly read: ReplayValuesRecord;
 }> {
-  const read = await readReplayRecord(reader, facts, withMonths);
-  return { build: read.build, values: replayValues(facts, selectedRoundsOf(read)), read };
+  const read = await readReplayRecord(reader, facts, withMonths, work);
+  return { build: read.build, values: await replayValues(facts, selectedRoundsOf(read), work), read };
 }
 
 /** 값을 고르지 않고 재료만 읽는다. 번호표를 켠 서버는 그 달 선정이 아니라 K2 줄로 값을 정한다(ADR 0148 결정 9). */
@@ -147,10 +153,17 @@ export async function readReplayRecord(
   reader: ReplayValueReader | null,
   facts: readonly (ReplayFacts & { readonly supplierPartyId: bigint })[],
   withMonths: { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] },
+  work: LongComputation,
 ): Promise<ReplayValuesRecord> {
   if (reader === null) throw new ProcurementDependencyUnavailable(new Error("replay value reader is not wired"));
-  const offered = facts.filter((fact) => fact.floorRate === LEARNED_PICK_FLOOR_RATE);
-  const supplierPartyIds = [...new Set([...withMonths.supplierPartyIds, ...offered.map((fact) => fact.supplierPartyId)])];
-  const auctionAttemptIds = [...new Set([...withMonths.auctionAttemptIds, ...offered.map((fact) => fact.auctionAttemptId)])];
-  return supplierPartyIds.length === 0 ? { build: null, byParty: new Map() } : reader.read({ supplierPartyIds, auctionAttemptIds });
+  const supplierPartyIds = new Set(withMonths.supplierPartyIds);
+  const auctionAttemptIds = new Set(withMonths.auctionAttemptIds);
+  for (const fact of facts) {
+    if (work.due()) await work.turn();
+    if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
+    supplierPartyIds.add(fact.supplierPartyId);
+    auctionAttemptIds.add(fact.auctionAttemptId);
+  }
+  if (supplierPartyIds.size === 0) return { build: null, byParty: new Map() };
+  return reader.read({ supplierPartyIds: [...supplierPartyIds], auctionAttemptIds: [...auctionAttemptIds] }, work);
 }

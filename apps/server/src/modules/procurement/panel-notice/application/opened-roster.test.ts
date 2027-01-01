@@ -24,8 +24,8 @@ describe("개찰한 공고의 명단 셈", () => {
     expect([1n, 3n, 4n, 5n, 6n].map((party) => placeOf(roster, party))).toEqual([1, 2, 3, null, null]);
   });
 
-  test("투찰률이 같으면 금액이 달라도 같은 등수다", () => {
-    const tied = rosterOf([rosterRow(1n, "900000.10", "90.000"), rosterRow(2n, "900000.40", "90.000"), rosterRow(3n, "900010.00", "90.001")]);
+  test("기초금액 대비 %가 소수 넷째 자리까지 같으면 같은 등수이고, 투찰률이 같아도 %가 다르면 등수가 다르다", () => {
+    const tied = rosterOf([rosterRow(1n, "900000.10", "90.000"), rosterRow(2n, "900000.40", "90.000"), rosterRow(3n, "900005.00", "90.000")]);
     expect([1n, 2n, 3n].map((party) => placeOf(tied, party))).toEqual([1, 1, 3]);
   });
 
@@ -33,8 +33,8 @@ describe("개찰한 공고의 명단 셈", () => {
     expect([3n, 5n, 6n, 9n].map((party) => ownBelowFloor(roster, party))).toEqual([false, true, null, null]);
   });
 
-  test("낙찰 업체 다음으로 낮은 업체와 값을 낸다", () => {
-    expect(runnerUpOf(roster, 1n)).toMatchObject({ name: "다 업체", value: { rate: "90.1000", amount: { amount: "901000.00" } } });
+  test("낙찰 업체 다음으로 낮은 업체와 명단에 적힌 그 금액을 낸다", () => {
+    expect(runnerUpOf(roster, 1n)).toMatchObject({ name: "다 업체", value: { rate: "90.1001", amount: { amount: "901000.50" } } });
     expect(runnerUpOf(rosterOf([rosterRow(1n, "900020.00", "90.002")]), 1n)).toBeNull();
   });
 

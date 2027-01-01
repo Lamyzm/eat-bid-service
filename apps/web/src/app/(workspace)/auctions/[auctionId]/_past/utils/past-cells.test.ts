@@ -19,7 +19,7 @@ const roundOf = (cohort: string, floorRate: string, win: string) =>
 const won = {
   key: 'won',
   kind: 'value',
-  counted: false,
+  countedIn: () => false,
   rateOf: (round: Round) => round.win?.rate ?? null
 } as unknown as PastLine;
 
@@ -37,6 +37,7 @@ test('낙찰하지 못한 1등은 낙찰로 칠하거나 세지 않는다', () =
   const lines = pastLines(
     {
       rounds,
+      now: null,
       businesses: [],
       standing: { businessId: '1', name: '우리', supplierPartyId: 'b' } as unknown as OwnBusiness,
       values: NO_VALUES,
