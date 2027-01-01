@@ -7,6 +7,8 @@ import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 import { useClickGuard } from '@/shared/lib/use-click-guard';
 
+import { isSamePlace, type PressPlace } from '../utils/same-place';
+
 /** 목록 전체를 감싼 자리의 `onClickCapture`에 둔다. */
 export function useShiftGuard(
   firms: readonly { readonly id: string }[]
@@ -23,10 +25,16 @@ export function useShiftGuard(
     before.current = listed;
     guard.start();
   }, [listed, guard]);
+  const last = useRef<PressPlace | null>(null);
   return useCallback(
     (event) => {
       // 키보드(detail 0)는 줄이 밀려도 초점이 있는 단추를 누른다. 뺀 뒤 초점은 옆 업체의 이름으로 가서 이어 누른 Enter가 그 업체를 빼지 않는다.
-      if (event.detail === 0 || !guard.covers(event)) return;
+      if (event.detail === 0) return;
+      const { clientX, clientY } = event;
+      const again = last.current !== null && isSamePlace(last.current, event);
+      last.current = { clientX, clientY };
+      // 다른 줄로 손을 옮겨 누른 것은 이어 누른 것이 아니다.
+      if (!again || !guard.covers(event)) return;
       guard.swallow(event);
       // 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다.
       guard.start();

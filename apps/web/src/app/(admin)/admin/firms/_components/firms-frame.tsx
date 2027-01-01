@@ -23,7 +23,7 @@ export function FirmsFrame({
       width='panels'
       labelledBy={titleId}
       slot='admin-firms'
-      className='gap-3 pt-5 lg:pt-5'
+      className='@container/firms gap-3 pt-5 lg:pt-5'
     >
       <PageHeader id={titleId} title='업체' tabs={<FirmsTabs />} aside={aside} />
       {children}

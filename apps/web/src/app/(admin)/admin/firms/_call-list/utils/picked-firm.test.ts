@@ -12,13 +12,21 @@ const [second] = list('2');
 const secondAtTwo = { firm: second!, at: 2 };
 
 /** 시험이 읽기 쉽게 업체의 번호만 남긴다. */
-const read = (...input: Parameters<typeof pickedFirm>) => {
-  const picked = pickedFirm(...input);
+const read = (
+  firms: Parameters<typeof pickedFirm>[0],
+  wantedId: string | null,
+  last: Parameters<typeof pickedFirm>[1]['last'],
+  leaving: ReadonlySet<string>,
+  reread = true
+) => {
+  const picked = pickedFirm(firms, { wantedId, reread, last, leaving });
   switch (picked.kind) {
     case 'shown':
       return { shown: picked.firm.id, at: picked.at };
     case 'gone':
       return { gone: picked.firm.id, next: picked.next.id };
+    case 'awaiting':
+      return 'awaiting';
     case 'none':
       return null;
   }
@@ -45,6 +53,13 @@ describe('위 칸에 펼칠 업체', () => {
     const leaving = new Set(['2']);
     expect(read(list('1', '3'), '2', secondAtTwo, leaving)).toEqual({ shown: '3', at: 2 });
     expect(read(list('1'), '2', secondAtTwo, leaving)).toEqual({ shown: '1', at: 1 });
+  });
+
+  test('주소가 바뀐 뒤 다시 읽기 전에는 앞서 펼친 업체나 첫 업체를 대신 펴지 않는다', () => {
+    expect(read(list('1', '2'), '9', secondAtTwo, NOBODY, false)).toBe('awaiting');
+    expect(read(list('1', '2'), '9', null, NOBODY, false)).toBe('awaiting');
+    expect(read(list('1', '2', '9'), '9', secondAtTwo, NOBODY)).toEqual({ shown: '9', at: 3 });
+    expect(read(list('1', '2'), '9', secondAtTwo, NOBODY)).toEqual({ shown: '2', at: 2 });
   });
 
   test('담은 업체가 없으면 펼 업체도 없다', () => {

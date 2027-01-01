@@ -31,21 +31,23 @@ interface PhonePanelProps {
   readonly search: Search;
 }
 
-export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) {
+export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePanelProps) {
   const id = useId();
   const save = useSetPhone(supplierPartyId);
   const clear = useClearPhone(supplierPartyId);
-  const [editing, setEditing] = useState(false);
+  /** 적기 시작할 때의 번호다. 적지 않으면 null이다. 적는 사이 다른 운영자가 번호를 바꿔도 칸과 적던 글이 사라지지 않는다. */
+  const [draftOf, setDraftOf] = useState<{ readonly phone: Phone | null } | null>(null);
+  const { phone } = draftOf ?? { phone: latest };
   const [asking, setAsking] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const busy = save.isPending || clear.isPending;
-  const showing = phone === null ? 'new' : editing ? 'edit' : 'number';
+  const showing = phone === null ? 'new' : draftOf === null ? 'number' : 'edit';
   const { replacement, expectChange, forgetChange } = useReplacementFocus(showing);
-  const show = (next: boolean) => {
+  const show = (editing: boolean) => {
     expectChange();
-    setEditing(next);
+    setDraftOf(editing ? { phone } : null);
   };
-  const settle = { onSuccess: () => setEditing(false), onError: forgetChange };
+  const settle = { onSuccess: () => setDraftOf(null), onError: forgetChange };
 
   // `번호 적기`를 눌러 온 사람은 바로 번호를 적는다.
   useEffect(() => {
@@ -89,6 +91,7 @@ export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) 
             numberRef={replacement}
             saving={save.isPending}
             blocked={busy}
+            onEdit={() => setDraftOf((started) => started ?? { phone })}
             onSubmit={(next) => {
               clear.reset();
               expectChange();

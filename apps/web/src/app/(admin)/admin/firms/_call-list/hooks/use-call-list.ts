@@ -14,6 +14,8 @@ export type CallListState =
       readonly response: OperatorCallListV1Response;
       /** 마지막으로 다시 읽은 것이 실패했다. 다른 담당자가 그사이 맡거나 통화를 시작했을 수 있다. */
       readonly behind: boolean;
+      /** 마지막으로 읽었거나 읽다 실패한 때다. 이 값이 바뀌면 그사이 다시 읽은 것이다. */
+      readonly readAt: number;
     };
 
 export function useCallList(): CallListState {
@@ -27,6 +29,11 @@ export function useCallList(): CallListState {
       : { kind: 'failed', retrying: query.isFetching, retry: () => void query.refetch() };
   }
   return read.kind === 'list'
-    ? { kind: 'ready', response: read.response, behind: query.isError }
+    ? {
+        kind: 'ready',
+        response: read.response,
+        behind: query.isError,
+        readAt: Math.max(query.dataUpdatedAt, query.errorUpdatedAt)
+      }
     : read;
 }

@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import { operatorCallQueryKeys } from '@/api/operator-calls';
 import { useSingleMutation } from '@/shared/lib/use-single-mutation';
-import { notifyFailure } from '@/shared/ui/notify';
+import { closeNotice, notifyFailure } from '@/shared/ui/notify';
 
 import type { CallFirm } from '../utils/present-call-list';
 import { moved, onLatest, type Direction } from '../utils/reorder';
@@ -27,8 +27,10 @@ export function useCallOrder(firms: readonly CallFirm[]) {
   const command = useSingleMutation({
     mutationFn: (ids: readonly string[]) => saveOrder((current) => onLatest(ids, current)),
     onSuccess: async (saved) => {
-      if (saved) setDraft(null);
-      else {
+      if (saved) {
+        closeNotice(TOAST);
+        setDraft(null);
+      } else {
         notifyFailure('그사이 목록이 바뀌어 순서를 저장하지 못했어요', {
           id: TOAST,
           description: '순서 저장을 다시 눌러 주세요.'

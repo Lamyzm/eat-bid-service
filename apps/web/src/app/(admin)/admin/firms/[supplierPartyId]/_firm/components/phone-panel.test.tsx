@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, waitFor, within } from '@testing-library/react';
+import { act, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { OperatorFirmV1Response } from '@/api/operator';
@@ -55,13 +55,22 @@ function Harness() {
   return <PhonePanel supplierPartyId='1' phone={read.data} search={SEARCH} />;
 }
 
+let client: QueryClient;
+
 function show(phone: Phone | null) {
   stored = phone;
+  client = new QueryClient();
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <Harness />
     </QueryClientProvider>
   );
+}
+
+/** 다른 운영자가 번호를 바꾼 뒤 이 화면이 다시 읽은 것과 같다. */
+async function changeElsewhere(phone: Phone | null) {
+  stored = phone;
+  await act(() => client.refetchQueries({ queryKey: operatorCallQueryKeys.sheet('1') }));
 }
 
 const PHONE: Phone = {
@@ -140,6 +149,29 @@ describe('업체 전화번호 판', () => {
 
     expect(screen.getByText('055-123-4567')).toBeTruthy();
     expect(saved).toEqual([]);
+  });
+
+  test('번호를 적는 사이 다른 운영자가 번호를 저장하거나 지워도 적던 것이 남는다', async () => {
+    const user = userEvent.setup();
+    const screen = show(null);
+    const input = () => screen.getByLabelText('업체 전화번호') as HTMLInputElement;
+    await user.type(input(), '0420000');
+    await changeElsewhere(PHONE);
+    expect(input().value).toBe('0420000');
+
+    await user.clear(input());
+    screen.unmount();
+    const other = show(PHONE);
+    await user.click(other.getByRole('button', { name: '번호 고치기' }));
+    const editing = other.getByLabelText('업체 전화번호') as HTMLInputElement;
+    await user.type(editing, '9');
+    const typed = editing.value;
+    await changeElsewhere(null);
+    expect((other.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe(typed);
+
+    // 적던 것을 버리면 그사이 바뀐 번호를 보인다.
+    await user.click(other.getByRole('button', { name: '그대로 두기' }));
+    expect((other.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe('');
   });
 
   test('번호를 지우면 빈 칸이 서고 초점이 번호 칸으로 간다', async () => {

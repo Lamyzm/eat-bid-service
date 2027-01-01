@@ -20,7 +20,13 @@ export interface PhoneToSave {
   readonly source: OperatorFirmPhoneSource;
 }
 
-export function useFirmPhoneForm(phone: PhoneDraft | null, onSubmit: (phone: PhoneToSave) => void) {
+interface PhoneFormEvents {
+  /** 한 칸이라도 고쳤다. */
+  readonly onEdit: () => void;
+  readonly onSubmit: (phone: PhoneToSave) => void;
+}
+
+export function useFirmPhoneForm(phone: PhoneDraft | null, { onEdit, onSubmit }: PhoneFormEvents) {
   const source = phone?.source ?? null;
   return useAppForm({
     defaultValues: {
@@ -28,6 +34,7 @@ export function useFirmPhoneForm(phone: PhoneDraft | null, onSubmit: (phone: Pho
       source: (source?.kind ?? null) as PhoneSourceKind | null,
       sourceText: source?.kind === 'other' ? source.text : ''
     },
+    listeners: { onChange: onEdit },
     onSubmit: ({ value }) => {
       // 칸 검증기와 같은 판정이다. 검증기가 먼저 막으므로 여기서 null은 오지 않는다.
       const phoneNumber = firmPhoneNumber(value.number);

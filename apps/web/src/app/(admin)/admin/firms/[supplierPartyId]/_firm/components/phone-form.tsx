@@ -22,12 +22,13 @@ interface PhoneFormProps {
   readonly numberRef: Ref<HTMLInputElement>;
   readonly saving: boolean;
   readonly blocked: boolean;
+  readonly onEdit: () => void;
   readonly onSubmit: (phone: PhoneToSave) => void;
 }
 
-export function PhoneForm({ phone, numberRef, saving, blocked, onSubmit }: PhoneFormProps) {
+export function PhoneForm({ phone, numberRef, saving, blocked, onEdit, onSubmit }: PhoneFormProps) {
   const id = useId();
-  const form = useFirmPhoneForm(phone, onSubmit);
+  const form = useFirmPhoneForm(phone, { onEdit, onSubmit });
   return (
     <form.AppForm>
       <form.FormFrame blocked={blocked} aria-label='업체 전화번호 저장' className='grid gap-3'>

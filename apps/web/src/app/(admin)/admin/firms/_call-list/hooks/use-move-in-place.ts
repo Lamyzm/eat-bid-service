@@ -10,15 +10,11 @@ import { flushSync } from 'react-dom';
 import { samePlacePress } from '@/shared/lib/time-policy';
 
 import type { Direction } from '../utils/reorder';
+import { isSamePlace, type PressPlace } from '../utils/same-place';
 
-/** 손가락은 같은 자리를 눌러도 이만큼 흔들린다(px). */
-const PRESS_WOBBLE = 12;
-
-interface LastPress {
+interface LastPress extends PressPlace {
   readonly id: string;
   readonly direction: Direction;
-  readonly x: number;
-  readonly y: number;
   readonly at: number;
 }
 
@@ -34,20 +30,20 @@ export function useMoveInPlace(
 ) {
   const last = useRef<LastPress | null>(null);
   /** 같은 자리를 이어 누른 것이면 앞의 누름을 돌려준다. 키보드는 초점이 옮긴 업체를 따라가므로 누른 단추가 늘 맞다. */
-  const pressBefore = ({ clientX, clientY, timeStamp, detail }: MouseEvent): LastPress | null => {
+  const pressBefore = (press: MouseEvent): LastPress | null => {
     const before = last.current;
-    return detail > 0 &&
+    return press.detail > 0 &&
       before !== null &&
-      timeStamp - before.at < samePlacePress &&
-      Math.hypot(clientX - before.x, clientY - before.y) < PRESS_WOBBLE
+      press.timeStamp - before.at < samePlacePress &&
+      isSamePlace(press, before)
       ? before
       : null;
   };
   const moveInPlace = (pressedId: string, direction: Direction, press: MouseEvent): MovedFirm => {
-    const { clientX: x, clientY: y, timeStamp: at } = press;
+    const { clientX, clientY, timeStamp: at } = press;
     const before = pressBefore(press);
     const id = before?.direction === direction ? before.id : pressedId;
-    last.current = press.detail > 0 ? { id, direction, x, y, at } : null;
+    last.current = press.detail > 0 ? { id, direction, clientX, clientY, at } : null;
     const top = () =>
       list.current?.querySelector(`[data-firm="${id}"]`)?.getBoundingClientRect().top ?? 0;
     const from = top();

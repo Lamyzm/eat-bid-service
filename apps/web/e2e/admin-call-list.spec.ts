@@ -9,6 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hydrated } from './support/hydrated';
 import {
   AS_CALLER,
+  CALL_LIST_PATH,
   callTab,
   firmLine,
   lines,
@@ -113,6 +114,40 @@ test('한 업체의 낙찰과 평균과 다음 순위가 세 화면에서 같다
   await page.goto(`/admin/firms/${listed}`);
   const [there] = await numbersIn(main(page).locator('[data-tile-tone="amber"]'));
   expect(read).toContain(`낙찰 ${there}건`);
+});
+
+test('업체 한 곳에서 담고 바로 전화할 곳을 열면 다른 업체의 번호를 먼저 보이지 않고 담은 업체를 편다', async ({
+  page
+}) => {
+  // 전화할 곳을 먼저 읽어 두어야 담기 전의 목록이 남는다.
+  await openCallList(page);
+  await main(page).getByRole('link', { name: '업체 찾기', exact: true }).click();
+  const line = unlisted(page, { taken: false });
+  const id = (await line.getAttribute('data-firm'))!;
+  await line.getByRole('link').first().click();
+  await expect(page).toHaveURL(new RegExp(`/admin/firms/${id}$`, 'u'));
+  const name = (await main(page).getByRole('heading', { level: 1 }).textContent())!;
+
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route(
+    (url) => url.pathname === CALL_LIST_PATH,
+    async (route) => {
+      await held;
+      await route.continue();
+    }
+  );
+  await main(page).getByRole('button', { name: '전화할 곳에 담기' }).click();
+  await main(page)
+    .getByRole('link', { name: /^전화할 곳 \d+번째$/u })
+    .click();
+  const wanted = new RegExp(`/admin/firms\\?firm=${id}$`, 'u');
+  await expect(page).toHaveURL(wanted);
+  await expect(lines(page).filter({ visible: true }).first()).toBeVisible();
+  await expect(tiles(page)).toHaveCount(0);
+
+  release();
+  await expect(tiles(page)).toContainText(name);
+  await expect(page).toHaveURL(wanted);
 });
 
 test('번호 없는 업체는 번호 적기에서 바로 번호를 적고 전화할 곳에 그 번호가 선다', async ({

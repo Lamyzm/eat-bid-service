@@ -18,23 +18,34 @@ export type PickedFirm =
       /** 빠진 자리로 올라온 업체다. */
       readonly next: CallFirm;
     }
+  /** 주소의 업체가 아직 없다. 방금 담아서 새 목록에 있을 수 있어, 다른 업체를 펴지 않고 기다린다. */
+  | { readonly kind: 'awaiting' }
   | { readonly kind: 'none' };
+
+export interface PickInput {
+  /** 주소에 적힌 업체다. */
+  readonly wantedId: string | null;
+  /** 주소가 그 업체로 바뀐 뒤에 목록을 다시 읽었다. */
+  readonly reread: boolean;
+  /** 바로 앞에 펼쳐 있던 업체다. */
+  readonly last: PlacedFirm | null;
+  /** 이 화면에서 빼는 중인 업체들이다. 직접 뺐으면 묻지 않고 다음 업체를 편다. */
+  readonly leaving: ReadonlySet<string>;
+}
 
 export function pickedFirm(
   firms: readonly CallFirm[],
-  /** 주소에 적힌 업체다. */
-  wantedId: string | null,
-  /** 바로 앞에 펼쳐 있던 업체다. */
-  last: PlacedFirm | null,
-  /** 이 화면에서 빼는 중인 업체들이다. 직접 뺐으면 묻지 않고 다음 업체를 편다. */
-  leaving: ReadonlySet<string>
+  { wantedId, reread, last, leaving }: PickInput
 ): PickedFirm {
   const placed = (id: string | undefined): PickedFirm | null => {
     const index = firms.findIndex((firm) => firm.id === id);
     const firm = firms[index];
     return firm === undefined ? null : { kind: 'shown', firm, at: index + 1 };
   };
-  const kept = placed(wantedId ?? undefined) ?? placed(last?.firm.id);
+  const wanted = placed(wantedId ?? undefined);
+  if (wanted !== null) return wanted;
+  if (wantedId !== null && wantedId !== last?.firm.id && !reread) return { kind: 'awaiting' };
+  const kept = placed(last?.firm.id);
   if (kept !== null) return kept;
   const at = last === null ? 1 : Math.min(last.at, firms.length);
   const firm = firms[at - 1];

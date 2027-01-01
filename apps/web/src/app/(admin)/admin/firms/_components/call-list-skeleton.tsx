@@ -17,9 +17,10 @@ export function CallListScreenSkeleton() {
 
 /**
  * `순서 바꾸기`의 자리다. 순서를 바꾸기 시작하면 단추가 하나 는다. 그때 아래가 밀리거나 누른 단추가 옆으로 가지 않게, 두 단추의 폭을 늘 잡고 누른 단추를 바깥쪽
- * 끝에 둔다. 좁으면 탭 아래 왼쪽, 넓으면 탭과 같은 줄 오른쪽이다.
+ * 끝에 둔다. 좁으면 탭 아래 왼쪽이고, 넓으면 탭과 같은 줄의 오른쪽이다.
  */
-export const ORDER_BUTTONS = 'flex min-w-52 items-center gap-2 max-sm:flex-row-reverse justify-end';
+export const ORDER_BUTTONS =
+  'flex min-w-52 items-center justify-end gap-2 @max-lg/firms:min-w-72 @max-lg/firms:flex-row-reverse';
 
 function OrderButtonSkeleton() {
   return (
@@ -29,14 +30,21 @@ function OrderButtonSkeleton() {
   );
 }
 
+/** 위 칸 셋의 뼈대다. 목록은 있는데 펼칠 업체를 아직 모를 때도 쓴다. */
+export function CallTilesSkeleton() {
+  return (
+    <div className={CALL_TILES} aria-hidden>
+      <Skeleton className='rounded-[24px] @max-3xl/calls:col-span-2' />
+      <Skeleton className='rounded-[24px]' />
+      <Skeleton className='rounded-[24px]' />
+    </div>
+  );
+}
+
 function CallBoardSkeleton() {
   return (
     <div className='@container/calls grid gap-3' aria-hidden>
-      <div className={CALL_TILES}>
-        <Skeleton className='rounded-[24px] @max-3xl/calls:col-span-2' />
-        <Skeleton className='rounded-[24px]' />
-        <Skeleton className='rounded-[24px]' />
-      </div>
+      <CallTilesSkeleton />
       <div className='rounded-panel bg-panel px-2 pb-2 shadow-panel'>
         <div className='h-11.5 @max-2xl/calls:hidden' />
         {Array.from({ length: 5 }, (_, index) => (

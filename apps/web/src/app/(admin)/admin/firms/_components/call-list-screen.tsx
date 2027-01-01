@@ -31,7 +31,14 @@ export function CallListScreen() {
         </Notice>
       );
     case 'ready':
-      return <CallBoard titleId={TITLE_ID} response={state.response} behind={state.behind} />;
+      return (
+        <CallBoard
+          titleId={TITLE_ID}
+          response={state.response}
+          behind={state.behind}
+          readAt={state.readAt}
+        />
+      );
   }
 }
 

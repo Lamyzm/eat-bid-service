@@ -31,7 +31,7 @@ import type { Direction } from '../_call-list/utils/reorder';
 import { AwardTile } from '../_listed-firm/components/award-tile';
 import { NextRankTile } from '../_listed-firm/components/next-rank-tile';
 import { periodName } from '../_listed-firm/utils/listed-firm';
-import { CALL_TILES, ORDER_BUTTONS } from './call-list-skeleton';
+import { CALL_TILES, CallTilesSkeleton, ORDER_BUTTONS } from './call-list-skeleton';
 import { FirmsFrame } from './firms-frame';
 
 const REMOVED = 'operator-removed-call-firm';
@@ -39,19 +39,22 @@ const REMOVED = 'operator-removed-call-firm';
 export function CallBoard({
   titleId,
   response,
-  behind
+  behind,
+  readAt
 }: {
   readonly titleId: string;
   readonly response: OperatorCallListV1Response;
   /** 이 목록보다 새 목록을 불러오지 못했다. */
   readonly behind: boolean;
+  /** 이 목록을 마지막으로 읽었거나 읽다 실패한 때다. */
+  readonly readAt: number;
 }) {
   const order = useCallOrder(useMemo(() => presentCallList(response), [response]));
   const { firms } = order;
   const hold = useHoldFirm();
   const remove = useRemoveFirm();
   const restore = useRestoreFirm();
-  const { picked, pick: showFirm } = usePickedFirm(firms, remove.sending);
+  const { picked, pick: showFirm } = usePickedFirm(firms, readAt, remove.sending);
   const tiles = useRef<HTMLElement>(null);
   const list = useRef<HTMLElement>(null);
   const orderButton = useRef<HTMLButtonElement>(null);
@@ -97,7 +100,7 @@ export function CallBoard({
       // 다른 담당자를 대신해 다시 맡을 수는 없다. 되돌리기 전에 알린다.
       description:
         holder.kind === 'held' && !isMine(holder)
-          ? `${withJosa(holder.name, '이/가')} 맡고 있었어요. 되돌린 뒤 다시 맡아야 해요.`
+          ? `되돌려도 ${withJosa(holder.name, '이/가')} 맡은 것은 돌아오지 않아요`
           : undefined,
       label: '되돌리기',
       onUndo: () => void restoreFirm(back, wasPicked)
@@ -184,34 +187,38 @@ export function CallBoard({
           />
         ) : (
           <>
-            <section
-              ref={tiles}
-              aria-label='고른 업체'
-              tabIndex={-1}
-              className={`${CALL_TILES} scroll-mt-19 outline-none`}
-            >
-              {picked.kind === 'gone' ? (
-                <GoneHero
-                  firm={picked.firm}
-                  onNext={() => {
-                    showFirm(picked.next.id);
-                    tiles.current?.focus({ preventScroll: true });
-                  }}
-                  className='@max-3xl/calls:col-span-2'
-                />
-              ) : (
-                <CallHero
-                  firm={picked.firm}
-                  at={picked.at}
-                  of={firms.length}
-                  holding={hold.sending.has(picked.firm.id)}
-                  onHold={() => void holdFirm(picked.firm.id, 'tile')}
-                  className='@max-3xl/calls:col-span-2'
-                />
-              )}
-              <AwardTile periodName={name} listed={picked.firm.firm.listed} />
-              <NextRankTile periodName={name} listed={picked.firm.firm.listed} />
-            </section>
+            {picked.kind === 'awaiting' ? (
+              <CallTilesSkeleton />
+            ) : (
+              <section
+                ref={tiles}
+                aria-label='고른 업체'
+                tabIndex={-1}
+                className={`${CALL_TILES} scroll-mt-19 outline-none`}
+              >
+                {picked.kind === 'gone' ? (
+                  <GoneHero
+                    firm={picked.firm}
+                    onNext={() => {
+                      showFirm(picked.next.id);
+                      tiles.current?.focus({ preventScroll: true });
+                    }}
+                    className='@max-3xl/calls:col-span-2'
+                  />
+                ) : (
+                  <CallHero
+                    firm={picked.firm}
+                    at={picked.at}
+                    of={firms.length}
+                    holding={hold.sending.has(picked.firm.id)}
+                    onHold={() => void holdFirm(picked.firm.id, 'tile')}
+                    className='@max-3xl/calls:col-span-2'
+                  />
+                )}
+                <AwardTile periodName={name} listed={picked.firm.firm.listed} />
+                <NextRankTile periodName={name} listed={picked.firm.firm.listed} />
+              </section>
+            )}
             <CallList
               blocks={seatBlocks(firms)}
               pickedId={picked.kind === 'shown' ? picked.firm.id : null}

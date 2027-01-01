@@ -188,12 +188,16 @@ test('펼친 업체를 직접 뺀 뒤 다른 담당자가 다시 담아도 지�
   await expect(tiles(page).getByRole('heading').first()).toHaveText(shown);
 });
 
-test('다른 담당자가 맡은 업체를 빼면 되돌린 뒤 다시 맡아야 한다고 알린다', async ({ page }) => {
+test('다른 담당자가 맡은 업체를 빼면 되돌려도 맡은 것은 돌아오지 않는다고 알린다', async ({
+  page
+}) => {
   await openCallList(page);
   const held = lines(page).filter({ hasText: '담당자 2' }).filter({ hasText: '까지 맡음' }).first();
   const id = (await held.getAttribute('data-firm'))!;
   await held.getByRole('button', { name: /^빼기/u }).click();
-  await expect(page.locator('[data-slot=toast]')).toContainText('담당자 2가 맡고 있었어요');
+  await expect(page.locator('[data-slot=toast]')).toContainText(
+    '되돌려도 담당자 2가 맡은 것은 돌아오지 않아요'
+  );
   await page.getByRole('button', { name: '되돌리기' }).click();
   await expect(firmLine(page, id).getByRole('button', { name: /^내가 맡기/u })).toBeVisible();
 });
