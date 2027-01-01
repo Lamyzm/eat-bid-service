@@ -1,7 +1,7 @@
 /** @module 책임: 통화 대본을 고치는 칸을 조립한다. 저장, 그만두기, 그사이 바뀐 대본을 고르는 일을 폼과 잇는다(#1693). */
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import type { OperatorCallScriptRevision } from '@/api/operator-calls';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
@@ -30,29 +30,21 @@ interface ScriptEditorProps {
 const focusOnOpen = (heading: HTMLElement | null) => heading?.focus({ preventScroll: true });
 
 export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: ScriptEditorProps) {
-  /** 저장하는 사이에 누른 이동이다. 저장한 뒤에 이어서 하고, 저장하지 못하면 하지 않는다. */
-  const afterSave = useRef<(() => void) | null>(null);
-  const { saving, failed, changed, keepEditing, save } = useSaveScript((revision) => {
-    onSaved(revision);
-    afterSave.current?.();
-  });
-  const send: typeof save = (command) => {
-    afterSave.current = null;
-    save(command);
-  };
+  const { saving, failed, changed, keepEditing, save, goAfterSave } = useSaveScript(onSaved);
   const form = useScriptForm({
     script: basis?.script ?? null,
-    onSubmit: (script) => send({ basedOnChangeId: basis?.changeId ?? null, script })
+    onSubmit: (script) => save({ basedOnChangeId: basis?.changeId ?? null, script })
   });
   /** 저장하지 않고 떠날지 묻는 중이다. `go`는 떠나기로 하면 이어서 할 이동이다. */
   const [leaving, setLeaving] = useState<{ readonly go: () => void } | null>(null);
-  const leave = (go: () => void) => {
+  /** 적던 것이 있어 바로 떠나지 않게 했으면 true다. */
+  const holdLeaving = (go: () => void) => {
     if (form.state.isDefaultValue) return false;
-    if (saving) afterSave.current = go;
+    if (saving) goAfterSave(go);
     else setLeaving({ go });
     return true;
   };
-  useHoldLeaving(leave);
+  useHoldLeaving(holdLeaving);
   return (
     <form.AppForm>
       <form.FormFrame
@@ -75,7 +67,7 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
             className='h-11'
             disabled={saving}
             onClick={() => {
-              if (!leave(() => {})) onCancel();
+              if (!holdLeaving(() => {})) onCancel();
             }}
           >
             그만두기
@@ -104,7 +96,7 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
         onKeepEditing={keepEditing}
         onLoad={onLoadChanged}
         onSaveMine={({ changeId }) =>
-          send({ basedOnChangeId: changeId, script: form.state.values })
+          save({ basedOnChangeId: changeId, script: form.state.values })
         }
       />
     </form.AppForm>

@@ -38,6 +38,10 @@ export async function openFind(page: Page) {
 }
 
 export const callOf = (id: string) => new RegExp(`/admin/firms/${id}/calls/\\d+$`, 'u');
+/** 전화할 곳이다. 방금 통화한 업체를 펼쳐 둔 주소도 함께 받는다. */
+export const CALL_LIST = /\/admin\/firms(\?firm=\d+)?$/u;
+/** 화면을 떠난 뒤에 뜨는 알림이다. 숨은 화면에 남은 안내와 섞이지 않게 자리로 찾는다. */
+export const toast = (page: Page) => page.locator('[data-slot="toast"]');
 export const button = (page: Page, name: string | RegExp) =>
   main(page).getByRole('button', { name, exact: true });
 export const result = (page: Page) => main(page).getByRole('form', { name: '통화 결과 저장' });

@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { useClickGuard, type ClickGuard } from '@/shared/lib/use-click-guard';
 
-import { isSamePlace, type PressPlace } from '../_utils/same-place';
+import { isSamePress, pressOf, type Press } from '../_utils/same-place';
 
 export interface RepeatPress {
   /** 누르던 자리에 다른 단추가 들어왔다. 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다. */
@@ -19,7 +19,7 @@ export interface RepeatPress {
 }
 
 function createRepeatPress(guard: ClickGuard): RepeatPress {
-  let last: PressPlace | null = null;
+  let last: Press | null = null;
   let untilStill = true;
   const begin = (wait: boolean) => () => {
     untilStill = wait;
@@ -29,12 +29,12 @@ function createRepeatPress(guard: ClickGuard): RepeatPress {
     start: begin(true),
     startOnce: begin(false),
     drop: (event, anywhere = false) => {
-      // 키보드(detail 0)는 자리가 아니라 초점이 있는 단추를 누른다.
-      if (event.detail === 0) return;
-      const { clientX, clientY } = event;
-      const again = last !== null && isSamePlace(last, event);
-      last = { clientX, clientY };
-      if ((!again && !anywhere) || !guard.covers(event)) return;
+      const press = pressOf(event);
+      const again = last !== null && isSamePress(last, press);
+      last = press;
+      // 키보드는 초점이 있는 단추를 누른다. 다른 단추로 옮겨 누른 것은 밀린 자리에 잘못 떨어진 것이 아니다.
+      const missed = anywhere && press.place !== null;
+      if ((!again && !missed) || !guard.covers(event)) return;
       guard.swallow(event);
       if (again && untilStill) guard.start();
     }

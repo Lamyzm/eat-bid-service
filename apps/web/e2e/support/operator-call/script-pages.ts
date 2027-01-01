@@ -12,8 +12,11 @@ export const item = (page: Page, name: string) =>
 export const spoken = (page: Page, at: number) =>
   item(page, `${at}번 할 말`).getByRole('textbox', { name: '할 말', exact: true });
 
-export async function openEditor(page: Page) {
-  await page.goto('/admin/firms/script');
+export async function openEditor(
+  page: Page,
+  open: () => Promise<unknown> = () => page.goto('/admin/firms/script')
+) {
+  await open();
   await hydrated(button(page, '고치기'));
   await button(page, '고치기').click();
   await expect(editor(page).getByRole('heading', { name: '통화 순서' })).toBeFocused();

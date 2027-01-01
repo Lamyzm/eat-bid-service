@@ -55,6 +55,14 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
     if (!isHere()) return;
     startMoving(() => router.replace(firm === null ? CALL_LIST_ROUTE : buildCallListRoute(firm)));
   };
+  /** 이 화면에서는 누른 단추 곁에 적는다. 떠난 뒤에는 볼 수 없으니 알림으로 알린다. */
+  const tellIfAway = (why: string) => {
+    if (isHere()) return;
+    notifyFailure('통화 결과를 저장하지 못했어요', {
+      id: TOAST,
+      description: `${why}통화 화면으로 돌아가 다시 저장해 주세요.`
+    });
+  };
   const reread = () => {
     void refresh(supplierPartyId);
     void client.invalidateQueries({ queryKey: operatorQueryKeys.firm(supplierPartyId) });
@@ -66,6 +74,7 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
     onSuccess: async (outcome, { to, next, onDayRefused }) => {
       if (outcome.kind === 'declined') {
         onDayRefused();
+        tellIfAway('방금 전화하지 않을 업체로 바뀌었어요. ');
         await refresh(supplierPartyId);
         return;
       }
@@ -88,7 +97,8 @@ export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
         }
       }
       toList(next?.supplierPartyId ?? null);
-    }
+    },
+    onError: () => tellIfAway('')
   });
 
   const leave = useSingleMutation({
