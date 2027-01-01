@@ -10,7 +10,7 @@ import {
   BoardPlot,
   type PlotBox
 } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { ratePercent, rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { beamDomain, beamView } from '../utils/beam';
 import { grownLens, lensView, type LensWindow } from '../utils/lens';
 import type { Spot } from '../utils/spots';
@@ -29,12 +29,10 @@ const KEY_STEP: Readonly<Record<string, number>> = {
   ArrowDown: -1
 };
 
-/** 화면 읽기 프로그램이 `88.639%`로 읽게 한다. */
-const VALUE_FORMAT = {
-  style: 'unit',
-  unit: 'percent',
-  minimumFractionDigits: 3
-} as const satisfies Intl.NumberFormatOptions;
+/** 화면 읽기 프로그램이 읽는 값이다. 명단에 적힌 %와 같은 글이어야 해서 `Intl`의 반올림을 쓰지 않는다. 넷째 자리까지는 끌기가 남긴 소수 끝을 턴다. */
+function spokenCenter(center: number): string {
+  return ratePercent(rateOf(center.toFixed(4)));
+}
 
 interface Drag {
   readonly x: number;
@@ -86,7 +84,7 @@ export function LensStage({
         min={low}
         max={high}
         step={0.001}
-        format={VALUE_FORMAT}
+        getAriaValueText={() => spokenCenter(center)}
         onValueChange={(next) => onMove(typeof next === 'number' ? next : (next[0] ?? center))}
         onKeyDownCapture={byKey}
         className='absolute inset-x-1.5 top-0 z-10 h-16 w-auto cursor-grab rounded-control *:h-full *:opacity-0 has-focus-visible:outline-2 has-focus-visible:outline-tile-ink data-horizontal:w-auto'
