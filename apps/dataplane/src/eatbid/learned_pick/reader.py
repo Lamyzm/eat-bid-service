@@ -290,6 +290,23 @@ def _read_targets(cursor: Any, as_of: datetime) -> tuple[AuctionInput, ...]:
     return tuple(_revision_input(row) for row in cursor.fetchall())
 
 
+def read_target_notices(
+    connection: Any, *, as_of: datetime
+) -> tuple[AuctionInput, ...]:
+    """지난 시장 없이 대상 공고만 읽는다. 값 회차가 새로 만들 줄이 있는지 묻는 데 쓴다.
+
+    계산은 이 결과를 쓰지 않는다. 지난 시장과 같은 스냅숏에서 읽어야 해서 `read_value_inputs`가 다시 읽는다.
+    """
+    require_idle(
+        connection,
+        message="learned pick target notice read requires an idle connection",
+        error_type=LearnedPickReadScopeError,
+    )
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute("set transaction read only")
+        return _read_targets(cursor, as_of)
+
+
 def _revision_input(row: Sequence[Any]) -> AuctionInput:
     return _auction(
         row,

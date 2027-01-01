@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .backup import BACKUP_EXPECTATIONS
+from .backup import FULL_BACKUP
 from .notify import truncate
 from .report_schedule import SEOUL, ReportSlot
 from .status_facts import (
@@ -28,7 +28,7 @@ from .status_problems import FAIL, OK, WARN, problem_block, problems_status
 _WORDS = {OK: "정상", WARN: "살펴볼 것 있음", FAIL: "문제 있음"}
 
 # 보고와 알림이 서로 다른 선으로 판정하면 "보고는 ❌인데 알림이 없다"가 생긴다. 백업 기대의 임계를 그대로 쓴다.
-BACKUP_STALE_AFTER = BACKUP_EXPECTATIONS[0].stale_after
+BACKUP_STALE_AFTER = FULL_BACKUP.stale_after
 
 DISK_WARN_PERCENT = 80
 """노드 디스크 사용률 경고선. 2026-10-07 물린 mart 사본이 90%까지 채웠을 때 손쓸 여유가 이 정도였다(EAT-303)."""

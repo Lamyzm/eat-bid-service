@@ -14,10 +14,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from .expectations import Violation
-from .explanation import check_failed_explanation, explain
+from .explanation import Explanation, check_failed_explanation, explain
 
 __all__ = [
+    "APP_COPY",
     "BACKUP_EXPECTATIONS",
+    "FULL_BACKUP",
     "BackupExpectation",
     "BackupObject",
     "ObjectLister",
@@ -43,6 +45,10 @@ class BackupExpectation:
     prefix: str
     stale_after: timedelta
     minimum_bytes: int
+    stale_explanation: Explanation
+    missing_explanation: Explanation
+    too_small_explanation: Explanation
+    severity: str = "critical"
 
 
 ObjectLister = Callable[[BackupExpectation], Sequence[BackupObject]]
@@ -64,20 +70,54 @@ BACKUP_TOO_SMALL_EXPLANATION = explain(
 )
 
 
-BACKUP_EXPECTATIONS: tuple[BackupExpectation, ...] = (
-    BackupExpectation(
-        key="backup-freshness",
-        title="마지막 백업이 임계 시간 안에 있다",
-        runbook="docs/operations/backup-and-restore.md",
-        prefix="backup/postgres/hourly/",
-        # 백업은 매시 5분에 돈다. 회차 둘을 놓칠 때까지 기다린다 — 한 회차 지연으로 울리면 재부팅이나
-        # 잠깐의 노드 압박에도 알림이 오고, 그러면 사람이 이 알림을 무시하게 된다.
-        stale_after=timedelta(hours=3),
-        # 손실 허용치(RPO)가 1시간이므로 늦는 것만큼 비어 있는 것도 사고다. 1MiB는 "덤프가 헤더만 남고
-        # 잘렸다"를 잡되 정상 크기의 변동에는 걸리지 않는 선이다. 지금 덤프는 GiB 단위다.
-        minimum_bytes=1024 * 1024,
-    ),
+# 5분 사본은 매시 전체 백업 위에 더한 것이라 critical로 두지 않는다. 사본이 끊겨도 전체 백업이 살아 있고, 전체 백업이
+# 함께 끊기면 `backup-freshness`가 critical로 알린다.
+APP_COPY_MISSING_EXPLANATION = explain(
+    "고객 기록 5분 사본이 하나도 없습니다",
+    "지금 DB가 망가지면 마지막 전체 백업 뒤에 고객이 만든 기록을 잃습니다",
 )
+APP_COPY_STALE_EXPLANATION = explain(
+    "고객 기록 5분 사본이 20분 넘게 새로 만들어지지 않았습니다",
+    "지금 DB가 망가지면 고객이 만든 기록을 마지막 사본이나 전체 백업 시점까지만 되살립니다",
+)
+APP_COPY_TOO_SMALL_EXPLANATION = explain(
+    "마지막 고객 기록 사본이 비정상적으로 작습니다",
+    "그 사본으로는 되살리지 못할 수 있습니다. 앞선 사본을 써야 합니다",
+)
+
+
+# 상태 보고와 운영 명령은 "마지막 백업"을 전체 백업으로 읽으므로 tuple 순서가 아니라 이름으로 가리킨다.
+FULL_BACKUP = BackupExpectation(
+    key="backup-freshness",
+    title="마지막 백업이 임계 시간 안에 있다",
+    runbook="docs/operations/backup-and-restore.md",
+    prefix="backup/postgres/hourly/",
+    # 백업은 매시 5분에 돈다. 회차 둘을 놓칠 때까지 기다린다 — 한 회차 지연으로 울리면 재부팅이나
+    # 잠깐의 노드 압박에도 알림이 오고, 그러면 사람이 이 알림을 무시하게 된다.
+    stale_after=timedelta(hours=3),
+    # 손실 허용치(RPO)가 1시간이므로 늦는 것만큼 비어 있는 것도 사고다. 1MiB는 "덤프가 헤더만 남고
+    # 잘렸다"를 잡되 정상 크기의 변동에는 걸리지 않는 선이다. 지금 덤프는 GiB 단위다.
+    minimum_bytes=1024 * 1024,
+    stale_explanation=BACKUP_STALE_EXPLANATION,
+    missing_explanation=BACKUP_MISSING_EXPLANATION,
+    too_small_explanation=BACKUP_TOO_SMALL_EXPLANATION,
+)
+APP_COPY = BackupExpectation(
+    key="app-copy-freshness",
+    title="고객 기록 5분 사본이 임계 시간 안에 있다",
+    runbook="docs/operations/backup-and-restore.md",
+    prefix="backup/postgres/app/recent/",
+    # 5분마다 뜬다. 네 회차를 내리 놓쳐야 울린다. 배포 중 잠금에 한두 번 막히는 것은 다음 회차가 메운다.
+    stale_after=timedelta(minutes=20),
+    # 빈 `app`도 표 정의와 대응표를 담아 이보다 크다.
+    minimum_bytes=16 * 1024,
+    stale_explanation=APP_COPY_STALE_EXPLANATION,
+    missing_explanation=APP_COPY_MISSING_EXPLANATION,
+    too_small_explanation=APP_COPY_TOO_SMALL_EXPLANATION,
+    severity="normal",
+)
+
+BACKUP_EXPECTATIONS: tuple[BackupExpectation, ...] = (FULL_BACKUP, APP_COPY)
 
 
 def judge_backups(
@@ -98,8 +138,8 @@ def judge_backups(
                 title=f"{expectation.title} — 백업 객체가 하나도 없다",
                 runbook=expectation.runbook,
                 detail=f"prefix={expectation.prefix}",
-                severity="critical",
-                explanation=BACKUP_MISSING_EXPLANATION,
+                severity=expectation.severity,
+                explanation=expectation.missing_explanation,
             )
         ]
 
@@ -107,15 +147,19 @@ def judge_backups(
     age = now - newest.last_modified
     violations: list[Violation] = []
     if age >= expectation.stale_after:
-        hours = int(age.total_seconds() // 3600)
+        minutes = int(age.total_seconds() // 60)
+        elapsed = f"{minutes // 60}시간" if minutes >= 60 else f"{minutes}분"
         violations.append(
             Violation(
                 key=f"{expectation.key}:stale",
-                severity="critical",
-                title=f"{expectation.title} — 마지막 백업이 {hours}시간 전이다",
+                severity=expectation.severity,
+                title=f"{expectation.title} — 마지막 백업이 {elapsed} 전이다",
                 runbook=expectation.runbook,
-                detail=f"key={newest.key}, 크기={newest.size_bytes}바이트",
-                explanation=BACKUP_STALE_EXPLANATION,
+                detail=(
+                    f"key={newest.key}, 크기={newest.size_bytes}바이트, "
+                    f"마지막 성공={newest.last_modified.isoformat()}"
+                ),
+                explanation=expectation.stale_explanation,
             )
         )
     if newest.size_bytes < expectation.minimum_bytes:
@@ -130,7 +174,7 @@ def judge_backups(
                     f"key={newest.key}, 크기={newest.size_bytes}바이트, "
                     f"최소={expectation.minimum_bytes}바이트"
                 ),
-                explanation=BACKUP_TOO_SMALL_EXPLANATION,
+                explanation=expectation.too_small_explanation,
             )
         )
     return violations
