@@ -23,7 +23,7 @@ const IDS = {
 };
 const RESULTS_FILE = path.join('test-results', 'first-visit', 'results.json');
 
-/** 배포 뒤 운영을 재는 점검(ADR 0152)과 숫자를 비교할 수 있게 같은 스크립트를 건다. web 이미지에는 `infra`가 없어 import하지 않고 경로로 넘긴다. */
+/** 배포 뒤 운영을 재는 점검(ADR 0153)과 숫자를 비교할 수 있게 같은 스크립트를 건다. web 이미지에는 `infra`가 없어 import하지 않고 경로로 넘긴다. */
 const BODY_SCRIPT = path.resolve('../../infra/base/workflows/speed-probe/body-done.js');
 
 type Visit = {

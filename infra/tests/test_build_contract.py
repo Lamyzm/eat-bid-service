@@ -403,7 +403,7 @@ def test_product_manifest는_소비할_product_image_다섯을_정확히_갖는�
     assert "options" not in generators["eatbid-db-provisioning"]
     # Grafana 대시보드만 이름을 고정한다 — chart가 이름으로 마운트하므로 hash가 붙으면 못 찾는다(EAT-174).
     assert generators["eatbid-grafana-dashboards"]["options"] == {"disableNameSuffixHash": True}
-    # 화면 속도 점검의 스크립트는 이름 끝의 해시로 내용이 바뀐 것을 예약에 알린다(ADR 0152).
+    # 화면 속도 점검의 스크립트는 이름 끝의 해시로 내용이 바뀐 것을 예약에 알린다(ADR 0153).
     assert "options" not in generators["eatbid-speed-probe"]
     assert set(generators) == {
         "eatbid-db-provisioning",

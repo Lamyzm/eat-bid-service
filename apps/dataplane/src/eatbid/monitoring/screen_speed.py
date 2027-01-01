@@ -4,7 +4,7 @@
 (`infra/base/workflows/speed-probe/judge.mjs`)이 정한다. 두 곳에서 정하면 다시 잰 화면과 알리는 화면이 달라질 수 있다.
 
 왜 이 감시가 알리는가: 한 번만 알리기, 풀림 알림, 전송 실패 기록이 이미 여기 있다. 재는 파드는 텔레그램과 R2 비밀을 받지
-않아도 된다(ADR 0152).
+않아도 된다(ADR 0153).
 """
 
 from __future__ import annotations

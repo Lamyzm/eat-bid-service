@@ -12,7 +12,7 @@ review_trigger: workspace-kind-speed-probe-session-or-speed-probe-workflow-chang
 
 점검을 켜려면 점검 계정, 토큰, 예약을 차례로 준비한다(1~5절). 계정과 토큰이 둘 다 있어야 서버가 점검 세션을 내주고, 하나라도 없으면 다른 기능만 그대로
 동작한다. 규칙과 까닭은 [ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)(계정과 세션)과
-[ADR 0152](../adr/0152-post-deploy-screen-speed-measured-by-cron-workflow.md)(재는 방법과 알림)가 소유하고, 이 문서는 순서만 적는다.
+[ADR 0153](../adr/0153-post-deploy-screen-speed-measured-by-cron-workflow.md)(재는 방법과 알림)가 소유하고, 이 문서는 순서만 적는다.
 
 **운영에 만드는 일은 제품 책임자의 승인을 받은 뒤에만 한다.** 코드 병합이나 배포는 승인이 아니다.
 
