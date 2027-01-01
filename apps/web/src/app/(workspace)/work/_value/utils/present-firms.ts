@@ -36,15 +36,18 @@ export interface FirmTally {
   readonly counts: MarkCounts;
 }
 
-/** 지금 거름에 맞는 공고 `total`건 가운데 `counted`건까지만 세었다. */
+/** 지금 거름에 맞는 공고 가운데 `counted`건까지만 세었다. */
 export interface CountedPart {
   readonly counted: number;
-  readonly total: number;
+  /** 목록은 마감이 빠른 차례로 읽는다. 다음 쪽이 남았으면 센 것은 앞의 공고다. */
+  readonly hasMore: boolean;
 }
 
 export interface FirmCounts {
   /** 사업장마다 세는 공고가 같아 셋을 더한 수도 같다. 막대의 길이는 모두 같고 나뉜 자리만 다르다. */
   readonly firms: readonly FirmTally[];
+  /** 한 사업장이라도 넣은 공고 수다. 여러 사업장이 넣은 공고도 한 건이다. */
+  readonly entered: number;
   /** 다 세었으면 null이다. 목록의 다음 쪽이 남았거나, 읽은 공고 가운데 값이 아직 안 왔거나 못 읽은 것이 있으면 다 센 것이 아니다. */
   readonly partial: CountedPart | null;
 }
@@ -54,13 +57,10 @@ export function firmCounts(
   {
     noticeIds,
     ownOf,
-    total,
     hasMore
   }: {
     readonly noticeIds: readonly string[];
     readonly ownOf: OwnOf;
-    /** 지금 거름에 맞는 공고 전체의 수다. */
-    readonly total: number;
     /** 아직 읽지 않은 공고가 남았다. */
     readonly hasMore: boolean;
   },
@@ -69,18 +69,27 @@ export function firmCounts(
   const counted = noticeIds.filter((id) => isCounted(ownOf(id))).length;
   if (counted === 0 && noticeIds.length > 0) return null;
   const countOf = countMarks(noticeIds, ownOf);
+  const ids = new Set(businesses.map(({ businessId }) => businessId));
   return {
     firms: businesses.map(({ businessId, shortName }) => ({
       businessId,
       name: shortName,
       counts: countOf(businessId)
     })),
-    partial: hasMore || counted < noticeIds.length ? { counted, total } : null
+    entered: noticeIds.filter((id) => isEnteredBy(ownOf(id), ids)).length,
+    partial: hasMore || counted < noticeIds.length ? { counted, hasMore } : null
   };
 }
 
+const isEnteredBy = (own: NoticeOwn, businessIds: ReadonlySet<string>) =>
+  own.kind === 'ready' &&
+  own.lines.some(
+    (line) =>
+      line.businessId !== null && businessIds.has(line.businessId) && markOf(line) === 'entered'
+  );
+
 /** 그사이 마감된 공고는 셀 것이 없다고 확인한 것이다. */
-const isCounted = ({ kind }: NoticeOwn) => kind === 'ready' || kind === 'gone';
+export const isCounted = ({ kind }: NoticeOwn) => kind === 'ready' || kind === 'gone';
 
 export interface DayTally {
   readonly key: string;

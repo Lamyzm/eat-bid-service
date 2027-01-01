@@ -19,6 +19,7 @@ import type { ReadState } from '@/app/(workspace)/work/_utils/read-state';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import type { FirmBoard } from '../hooks/use-firm-board';
 import { useFirmFocus } from '../hooks/use-firm-focus';
+import { useKeptScroll } from '../hooks/use-kept-scroll';
 import { firmNote } from '../utils/firm-note';
 import type { FirmView } from '../utils/firm-view';
 import { dayTallies, type FirmCounts } from '../utils/present-firms';
@@ -46,6 +47,7 @@ interface FirmViewProps {
 
 /** 사업장 단추가 모인 곳에 단다. 표와 목록을 오갈 때 초점이 여기서 그 사업장을 찾는다. */
 type NamesRef = (element: HTMLElement | null) => void;
+type KeptScrollRef = ReturnType<typeof useKeptScroll>;
 
 export interface FirmFullProps extends FirmViewProps {
   readonly view: FirmView;
@@ -58,11 +60,13 @@ export interface FirmFullProps extends FirmViewProps {
 
 export default function FirmFull({ view, picked, conditions, onBack, ...shared }: FirmFullProps) {
   const names = useFirmFocus(view);
+  const { state } = shared;
+  const keepScroll = useKeptScroll(state.kind === 'ready' ? state.value.list.condition : null);
   useInnerStep(view.kind === 'firm' && view.back === 'table', onBack);
   return (
     <TileFull>
       {view.kind === 'table' ? (
-        <TableSheet names={names} picked={picked} {...shared} />
+        <TableSheet names={names} keepScroll={keepScroll} picked={picked} {...shared} />
       ) : (
         <FirmPanes
           names={names}
@@ -79,13 +83,18 @@ export default function FirmFull({ view, picked, conditions, onBack, ...shared }
 
 function TableSheet({
   names,
+  keepScroll,
   firms,
   picked,
   state,
   counts,
   empty,
   onPick
-}: FirmViewProps & Pick<FirmFullProps, 'picked'> & { readonly names: NamesRef }) {
+}: FirmViewProps &
+  Pick<FirmFullProps, 'picked'> & {
+    readonly names: NamesRef;
+    readonly keepScroll: KeptScrollRef;
+  }) {
   return (
     <TileSheet
       title={<SheetHead name={VALUE_TILE.title} />}
@@ -101,7 +110,9 @@ function TableSheet({
     >
       <FirmRows state={state} empty={empty}>
         {(board) => (
-          <FirmTable board={board} firms={firms} picked={picked} names={names} onPick={onPick} />
+          <div ref={keepScroll}>
+            <FirmTable board={board} firms={firms} picked={picked} names={names} onPick={onPick} />
+          </div>
         )}
       </FirmRows>
     </TileSheet>

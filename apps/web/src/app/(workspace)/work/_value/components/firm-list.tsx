@@ -159,7 +159,7 @@ function FirmValue({
           aria-label={`${school} 추천 ${copy.text} 복사`}
           onClick={() => onCopy(copy.digits)}
         >
-          {isCopied ? '복사됨' : '복사'}
+          {isCopied ? '복사됨' : other === null ? '복사' : '추천 복사'}
         </Button>
       )}
     </>

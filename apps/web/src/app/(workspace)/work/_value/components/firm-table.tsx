@@ -8,7 +8,7 @@ import { memo, useId, type CSSProperties } from 'react';
 
 import { ownFace } from '@/entities/own-value/utils/own-value';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
-import { withoutPercent } from '@/shared/lib/number-format';
+import { formatCount, withoutPercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -72,7 +72,7 @@ export function FirmTable({
               ))}
             </TableRow>
           </TableHeader>
-          {firmTableGroups(days, list.today, ownOf, ids).map(
+          {firmTableGroups(days, list.today, ownOf, ids, list.more !== null).map(
             ({ key, title, closesAt, entered, lines }) => (
               <TableBody key={key}>
                 <TableRow variant='group'>
@@ -80,9 +80,9 @@ export function FirmTable({
                     <b>{title}</b>
                     {closesAt === null ? null : <LeftNote closesAt={closesAt} asOf={list.asOf} />}
                   </TableHead>
-                  {entered.map((count, index) => (
-                    <TableCell key={ids[index]} data-mark='entered'>
-                      {count === 0 ? null : `넣음 ${count}`}
+                  {ids.map((id, index) => (
+                    <TableCell key={id} data-mark='entered'>
+                      {entered?.[index] ? `넣음 ${formatCount(entered[index])}` : null}
                     </TableCell>
                   ))}
                 </TableRow>

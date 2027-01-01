@@ -2,6 +2,20 @@
 @layer theme, base, components, utilities;
 
 @layer components {
+  /* 좁은 칸에서는 기준이 다음 줄로 내려간다. */
+  [data-slot='firm-sum'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    > small {
+      color: var(--tile-sub);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+  }
   [data-slot='firm-bars'] {
     display: grid;
     height: min(100%, 9rem);

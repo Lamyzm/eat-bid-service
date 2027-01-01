@@ -3,7 +3,7 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 
-import { formatCount } from '@/shared/lib/number-format';
+import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { TileList } from '@/shared/ui/expand-board/tile-face';
 import { TileSide } from '@/shared/ui/expand-board/tile-full';
@@ -61,14 +61,7 @@ export function FirmSide({
         <Icons.chevronLeft aria-hidden className='size-4' />
         {back === 'table' ? '표로 돌아가기' : '목록으로 돌아가기'}
       </Button>
-      <div data-slot='firm-side-note'>
-        {failure ?? (
-          <>
-            {partial === null ? null : <span>{countedNote(partial)}</span>}
-            <MarkLegend marks={LEGEND} />
-          </>
-        )}
-      </div>
+      <div data-slot='firm-side-note'>{failure ?? <MarkLegend marks={LEGEND} />}</div>
       <ul
         ref={names}
         data-slot='firm-rows'
@@ -105,6 +98,7 @@ export function FirmSide({
           </TileList>
         </section>
       ) : null}
+      {partial === null ? null : <p data-slot='firm-basis'>{countedNote(partial)}</p>}
     </TileSide>
   );
 }
@@ -127,9 +121,9 @@ function RowCounts({
         <>
           <MarkStack counts={marks} />
           <span>
-            추천 <strong>{marks.offer}</strong>
+            추천 <strong>{groupDigits(marks.offer)}</strong>건
           </span>
-          <span>넣음 {marks.entered}</span>
+          <span>넣음 {formatCount(marks.entered)}</span>
         </>
       );
     }

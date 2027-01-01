@@ -21,10 +21,7 @@ export function useFirmCounts(
   if (board.kind !== 'ready') return board;
   if (entered.kind === 'failed') return { ...entered, subject: ENTERED };
   const { noticeIds, ownOf, list } = board.value;
-  const counts = firmCounts(
-    { noticeIds, ownOf, total: list.total, hasMore: list.more !== null },
-    firms
-  );
+  const counts = firmCounts({ noticeIds, ownOf, hasMore: list.more !== null }, firms);
   return entered.kind === 'pending' || counts === null
     ? { kind: 'pending' }
     : { ...board, value: counts };

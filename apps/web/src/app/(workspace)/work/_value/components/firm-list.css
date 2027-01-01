@@ -58,6 +58,16 @@
       font-weight: 700;
       letter-spacing: -0.02em;
     }
+    /* 손가락으로 누르는 창에서는 아래 글까지가 링크의 자리다. */
+    @variant max-lg {
+      > a {
+        margin-bottom: -1.25rem;
+        padding-bottom: 1.25rem;
+      }
+      > p {
+        pointer-events: none;
+      }
+    }
     /* 품목 이름이 먼저 줄고 지역과 하한율은 남는다. */
     > p {
       display: flex;
@@ -145,6 +155,10 @@
       gap: 0.125rem 0.5rem;
       padding-block: 0.625rem;
     }
+    /* 한 줄에 다 못 적으면 지역부터 다음 줄로 내린다. */
+    [data-slot='firm-row-name'] > p {
+      flex-wrap: wrap;
+    }
     /* 휴대폰은 `복사` 왼쪽에 여덟 자리 금액까지 들어가야 해서 eaT 단추가 이름 줄로 올라간다. */
     @media (width < 640px) {
       [data-slot='firm-row'] {
@@ -156,9 +170,22 @@
           justify-self: end;
         }
       }
-      /* 한 줄에 다 못 적으면 지역부터 다음 줄로 내린다. */
-      [data-slot='firm-row-name'] > p {
-        flex-wrap: wrap;
+    }
+    /* 가장 좁은 휴대폰이다. 여덟 자리 금액과 단추 사이를 시각 열과 글자에서 얻는다. */
+    @media (width < 375px) {
+      [data-slot='firm-list'] {
+        --time: 3.25rem;
+      }
+      [data-slot='firm-row'] {
+        column-gap: 0.375rem;
+        padding-inline: 0.25rem 0;
+      }
+      [data-slot='firm-row-value'] > b {
+        font-size: 1.25rem;
+      }
+      [data-slot='firm-row-money'] {
+        font-size: 0.875rem;
+        letter-spacing: -0.03em;
       }
     }
     :is([data-slot='firm-row-value'], [data-slot='firm-row-money']) {

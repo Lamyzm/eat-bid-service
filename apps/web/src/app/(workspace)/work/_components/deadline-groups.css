@@ -49,6 +49,10 @@
     > ul > li + li {
       border-top: 1px solid var(--eb-line);
     }
+    /* 글쇠로 위로 올라갈 때 초점이 붙박인 날짜 줄 아래에 선다. */
+    :is(a, button) {
+      scroll-margin-top: 3rem;
+    }
   }
   [data-slot='notice-more'] {
     position: relative;

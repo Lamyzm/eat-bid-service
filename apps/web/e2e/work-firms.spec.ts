@@ -1,6 +1,6 @@
 /**
  * @module 책임: 넣을 공고의 `사업장별 eatbid 추천`(PDR-0053 결정 4, #1557) — 공고와 사업장의 표, 사업장 하나의 공고만 마감 차례로 보는 목록, 그 둘과 첫 화면을 오가는 길 —
- * 을 실제 브라우저에서 확인한다. 첫 화면의 목록과 고른 공고는 `work-notices.spec.ts`가, 창 크기마다의 맞춤은 `work-tiles.spec.ts`가 본다.
+ * 을 실제 브라우저에서 확인한다. 첫 화면의 목록과 고른 공고는 `work-notices.spec.ts`가, 창 크기마다의 맞춤과 스크롤한 자리는 `work-firms-fit.spec.ts`가 본다.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -103,6 +103,36 @@ test('표는 거른 공고를 마감 시각으로 묶고, 묶음마다 사업장
         if ((await cell.getAttribute('data-mark')) === 'entered') entered[index]! += 1;
     expect(counted).toEqual(entered);
   }
+});
+
+test('접힌 칸은 넣은 공고를 세고, 여러 사업장이 넣은 공고도 한 건으로 센다', async ({ page }) => {
+  await openWork(page);
+  const number = value(page).locator('[data-slot="tile-number"]');
+  await expect(number).toHaveText(/넣음 [1-9]\d*건/);
+  const entered = Number(/\d+/.exec(await number.innerText())![0]);
+  await tileToggle(page, 'value').click();
+  const lines = table(page)
+    .getByRole('row')
+    .filter({ has: page.locator('a[href^="/auctions/"]') });
+  await expect(lines).toHaveCount(recount(RECENT).length);
+  await expect(lines.filter({ has: page.locator('td[data-mark="entered"]') })).toHaveCount(entered);
+});
+
+test('묶음의 공고를 다 읽기 전에는 사업장이 넣은 수를 적지 않고, 다 읽으면 적는다', async ({
+  page
+}) => {
+  await openWork(page, { search: '?area=all&open=value' });
+  const first = table(page)
+    .getByRole('rowgroup')
+    .filter({ has: page.getByRole('rowheader') })
+    .first();
+  const head = first.getByRole('row').first();
+  await expect(first.locator('td[data-mark="entered"]:has(span)').first()).toBeVisible();
+  // 오늘 마감하는 공고가 첫 쪽의 100건보다 많다.
+  await expect(head).not.toContainText('넣음');
+  const box = value(page).locator('[data-slot="tile-sheet-scroll"]');
+  await box.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  await expect(head).toContainText(/넣음 [1-9]\d*건/);
 });
 
 test('표 머리의 사업장을 누르면 그 사업장의 공고만 마감 차례로 서고, 값이 표와 같으며 상세 링크가 그 사업장을 넘긴다', async ({
@@ -244,6 +274,28 @@ test('줄의 복사는 추천 금액을 담고 그 줄이 복사했다고 말한
   }
 });
 
+test('추천과 다르게 넣은 줄의 단추는 추천을 복사한다고 말하고 추천 금액을 담는다', async ({
+  page,
+  context
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openWork(page, { search: '?open=value&only=302' });
+  const other = firmRows(page).filter({ has: page.locator('[data-slot="firm-row-value"] small') });
+  const copy = other.first().locator('[data-slot="firm-row-copy"]');
+  await expect(copy).toHaveText('추천 복사');
+  await expect(
+    firmRows(page)
+      .filter({ hasNot: page.locator('[data-slot="firm-row-value"] small') })
+      .getByText('추천 복사')
+  ).toHaveCount(0);
+  await hydrated(copy);
+  const offered = /추천 ([\d,]+)원 복사$/.exec((await copy.getAttribute('aria-label'))!)![1]!;
+  await expect(other.first().locator('[data-slot="firm-row-money"]')).not.toContainText(offered);
+  await copy.click();
+  await expect(copy).toHaveText('복사됨');
+  expect(await clipboard(page)).toBe(offered.replaceAll(',', ''));
+});
+
 test('사업장이 세 곳이면 칸 대신 목록 위의 이름이 서고, 누르면 그 사업장의 목록이 열려 한 번에 돌아온다', async ({
   page
 }) => {
@@ -328,8 +380,11 @@ test('읽지 않은 공고가 남았으면 수를 어디까지 세었는지 적�
 }) => {
   const wanted = recount(RECENT_KINDS).length;
   expect(wanted).toBeGreaterThan(100);
+  // 접힌 칸의 수도 같은 100건에서 나온다. 좁은 칸이라 짧게 적는다.
+  await openWork(page, { search: '?area=all' });
+  await expect(value(page)).toContainText('100건 기준');
   await openWork(page, { search: '?area=all&open=value&only=301' });
-  await expect(value(page)).toContainText(`${items(wanted)} 중 100건 기준`);
+  await expect(value(page).getByText('마감이 빠른 100건 기준', { exact: true })).toBeVisible();
   await expect(side(page)).toContainText(/넣음 [1-9]\d*/);
   await expect(value(page).locator('[data-slot="tile-sheet"]')).toContainText(
     `마감 전 ${items(wanted)}`
@@ -386,33 +441,3 @@ test('고객 화면에 값 방식의 이름이 없고, 방식마다의 성적을
   }
   expect(asked.filter((path) => path.endsWith('/value-method-wins'))).toEqual([]);
 });
-
-for (const [width, height] of [
-  [1180, 750],
-  [820, 1100],
-  [390, 844],
-  [360, 740]
-] as const)
-  test(`${width}×${height} 창의 사업장별 목록에서도 금액과 복사가 겹치지 않고 모두 보인다`, async ({
-    page
-  }) => {
-    await page.setViewportSize({ width, height });
-    await openWork(page, { search: '?open=value&only=301' });
-    const wrong = await firmRows(page).evaluateAll((all) =>
-      all.slice(0, 40).flatMap((row) => {
-        const box = (slot: string) =>
-          row.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect();
-        const [money, copy, percent] = ['firm-row-money', 'firm-row-copy', 'firm-row-value'].map(
-          box
-        );
-        if (money === undefined || copy === undefined || percent === undefined) return [];
-        const isApart =
-          money.right <= copy.left + 0.5 ||
-          money.bottom <= copy.top + 0.5 ||
-          copy.bottom <= money.top + 0.5;
-        const isInside = copy.right <= row.getBoundingClientRect().right + 0.5;
-        return isApart && isInside && percent.width > 0 ? [] : [row.textContent];
-      })
-    );
-    expect(wrong).toEqual([]);
-  });

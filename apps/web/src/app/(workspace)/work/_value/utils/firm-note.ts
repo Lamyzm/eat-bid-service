@@ -23,5 +23,5 @@ export function firmNote({ total, today, entered }: FirmNoteCounts): string {
 }
 
 /** 사업장마다의 수를 어디까지 세었는지 적는다. */
-export const countedNote = ({ counted, total }: CountedPart): string =>
-  `${formatCount(total)} 중 ${formatCount(counted)} 기준`;
+export const countedNote = ({ counted, hasMore }: CountedPart): string =>
+  `${hasMore ? '마감이 빠른' : '불러온'} ${formatCount(counted)} 기준`;
