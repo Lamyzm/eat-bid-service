@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { classifyBrowser } from './browser-kind';
+import { classifyBrowser, isEdge } from './browser-kind';
 
 const WINDOWS_CHROME =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -20,6 +20,12 @@ describe('브라우저 갈래 판정', () => {
   test('PC 크롬과 엣지는 크롬 계열로 본다', () => {
     expect(classifyBrowser({ userAgent: WINDOWS_CHROME })).toBe('chromium');
     expect(classifyBrowser({ userAgent: WINDOWS_EDGE })).toBe('chromium');
+  });
+
+  test('엣지만 엣지로 본다', () => {
+    expect(isEdge(WINDOWS_EDGE)).toBe(true);
+    expect(isEdge(WINDOWS_CHROME)).toBe(false);
+    expect(isEdge(WINDOWS_WHALE)).toBe(false);
   });
 
   test('웨일·파이어폭스·사파리 PC는 다른 PC 브라우저로 본다', () => {
