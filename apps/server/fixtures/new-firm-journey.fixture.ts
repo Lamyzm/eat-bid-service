@@ -44,7 +44,13 @@ export const JOURNEY_AUCTIONS = {
 const AREA_SCHEME_ID = 8_100;
 const STATUS_SCHEME_ID = 8_101;
 const ACCOUNT_SCHEME_ID = 8_102;
+const ITEM_SCHEME_ID = 8_103;
 const STATUS_CODE_VALUE_ID = 8_210;
+/** 경남 전체다. 자리로 고를 지역은 시도 묶음에서 나오므로 묶음의 이름인 이 코드가 없으면 김해시도 자리로 고를 수 없다(ADR 0152 결정 4). */
+const WHOLE_SIDO_CODE_VALUE_ID = 8_211;
+/** 계정을 넣을 자리의 품목이다. 운영에서는 마이그레이션 실행이 심는 코드다. 값은 자리의 품목을 보지 않는다(ADR 0156 결정 1). */
+const ITEM_CODE_VALUE_ID = 8_212;
+export const JOURNEY_SEAT_ITEM = "육류";
 const ORGANIZATION_ID = 8_300;
 const RIVALS = [8_411, 8_412, 8_413, 8_414, 8_415];
 const RUN_ID = "00000000-0000-4000-8000-000000000530";
@@ -211,10 +217,13 @@ export function newFirmJourneySeed(now: Temporal.Instant): string {
   overriding system value
   values (${AREA_SCHEME_ID}, 'eat:eligibility-area', 'eat', 'immutable', 'open'),
          (${STATUS_SCHEME_ID}, 'eat:bid-status', 'aT', 'source-managed', 'effective-dated'),
-         (${ACCOUNT_SCHEME_ID}, 'eat:supplier-account', 'aT', 'source-managed', 'effective-dated');
+         (${ACCOUNT_SCHEME_ID}, 'eat:supplier-account', 'aT', 'source-managed', 'effective-dated'),
+         (${ITEM_SCHEME_ID}, 'eatbid:auction-item', 'eatbid', 'product-managed', 'effective-dated');
   insert into core.code_value (code_value_id, code_scheme_id, code)
   overriding system value
   values (${JOURNEY_AREA_CODE_VALUE_ID}, ${AREA_SCHEME_ID}, '15653'),
+         (${WHOLE_SIDO_CODE_VALUE_ID}, ${AREA_SCHEME_ID}, '15000'),
+         (${ITEM_CODE_VALUE_ID}, ${ITEM_SCHEME_ID}, '${JOURNEY_SEAT_ITEM}'),
          (${STATUS_CODE_VALUE_ID}, ${STATUS_SCHEME_ID}, '005'),
          (8501, ${BUSINESS_NUMBER_SCHEME_ID}, '${JOURNEY_FIRMS.many.businessNumber}'),
          (8502, ${BUSINESS_NUMBER_SCHEME_ID}, '${JOURNEY_FIRMS.few.businessNumber}'),
@@ -242,7 +251,8 @@ export function newFirmJourneySeed(now: Temporal.Instant): string {
   overriding system value
   values (${OBSERVATION_ID}, '${RUN_ID}', ${REQUEST_UNIT_ID}, 'eat', 'bid-detail', '{}', '${startText}', 200, '${BLOB}');
   insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id)
-  values (${JOURNEY_AREA_CODE_VALUE_ID}, '경남/김해시', 'ko', '${startText}', ${OBSERVATION_ID});
+  values (${JOURNEY_AREA_CODE_VALUE_ID}, '경남/김해시', 'ko', '${startText}', ${OBSERVATION_ID}),
+         (${WHOLE_SIDO_CODE_VALUE_ID}, '경남/전체', 'ko', '${startText}', ${OBSERVATION_ID});
   insert into core.source_supplier_account
     (source_supplier_account_id, supplier_party_id, source_system, account_code_value_id, observation_id)
   overriding system value

@@ -37,6 +37,7 @@ type FirmKey = 'many' | 'few' | 'none';
 interface Journey {
   readonly firms: Record<FirmKey, string>;
   readonly areaCodeValueId: string;
+  readonly seatItem: string;
   readonly auctions: Record<
     'floor90' | 'floor88' | 'floor90NoBase',
     { readonly bidNo: string; readonly organization: string }
@@ -314,7 +315,7 @@ test.describe('새 업체 한 바퀴', () => {
         `${WEB_ORIGIN}${operatorAccountSeatV1Operations.addOperatorAccountSeats.buildPath({ path: { workspaceId: workspaces[firm] } })}`,
         {
           headers: { origin: WEB_ORIGIN },
-          data: { areaCodeValueIds: [journey.areaCodeValueId], items: ['육류'] }
+          data: { areaCodeValueIds: [journey.areaCodeValueId], items: [journey.seatItem] }
         }
       );
       expect(seated.status(), `${firm} 자리`).toBe(200);
