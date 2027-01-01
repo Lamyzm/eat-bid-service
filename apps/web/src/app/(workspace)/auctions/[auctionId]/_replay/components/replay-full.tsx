@@ -25,7 +25,7 @@ export default function ReplayFull({ view }: { readonly view: YearView }) {
           <NoBusiness />
         ) : (
           <TileFull>
-            <YearSide wins={wins} name={standing.name} month={view.month} onPick={view.pickMonth} />
+            <YearSide wins={wins} month={view.month} onPick={view.pickMonth} />
             <YearSheet
               view={view}
               standing={standing}

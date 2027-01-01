@@ -21,13 +21,10 @@ import {
 
 export function YearSide({
   wins,
-  name,
   month,
   onPick
 }: {
   readonly wins: YearWins;
-  /** 기준 사업장의 이름이다. */
-  readonly name: string;
   readonly month: string | null;
   readonly onPick: (month: string | null) => void;
 }) {
@@ -60,8 +57,9 @@ export function YearSide({
           amount={figures.replayAmount.amount}
         />
       </dl>
+      {/* 사업장 이름을 넣지 않는다. 긴 이름을 고르면 글이 두 줄이 되어 위의 막대가 밀린다. */}
       <p className='mt-2.5 flex-none text-label text-tile-sub'>
-        다른 업체가 넣은 값은 그대로 두고 {name} 값만 바꿔 등수를 다시 매겼어요.
+        다른 업체가 넣은 값은 그대로 두고 내 값만 바꿔 등수를 다시 매겼어요.
       </p>
     </TileSide>
   );

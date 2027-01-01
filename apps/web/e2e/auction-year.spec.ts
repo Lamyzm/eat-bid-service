@@ -66,7 +66,11 @@ test('접힌 막대에서 누른 달로 펼쳐지고, 사업장을 바꾸거나 
   await expect(title).toHaveText(new RegExp(`^사업장마다 20\\d{2}년 ${said[1]}월$`));
   await expect(line(page, '해오름푸드').getByRole('cell')).toContainText(['', said[2]!, said[3]!]);
 
-  const shifts = await watchShifts(page, { countAfterInput: true });
+  // 금액은 오른쪽에 맞춰 서므로 자릿수가 바뀌면 왼쪽 끝만 옮겨 간다. 다른 것을 밀지 않는다.
+  const shifts = await watchShifts(page, {
+    countAfterInput: true,
+    except: '[data-slot="year-amounts"] dd'
+  });
   await line(page, '온누리미트').click();
   await expect(tile(page, 'rec')).toContainText('온누리미트 최근 1년');
   await expect(line(page, '온누리미트').getByRole('button')).toHaveAttribute(
@@ -77,6 +81,16 @@ test('접힌 막대에서 누른 달로 펼쳐지고, 사업장을 바꾸거나 
   const cells = await line(page, '온누리미트').getByRole('cell').allInnerTexts();
   await expect(wins(page)).toHaveText(cells.slice(1, 3));
   expect(await shifts()).toBe(0);
+  const chart = tile(page, 'rec').locator('[data-slot="year-chart"]');
+  const stood = await chart.boundingBox();
+  await line(page, '예그린푸드시스템').click();
+  await expect(tile(page, 'rec')).toContainText('예그린푸드시스템 최근 1년');
+  await settled(page);
+  expect(await chart.boundingBox(), '이름이 긴 사업장을 골라도 막대가 그 자리에 선다').toEqual(
+    stood
+  );
+  await line(page, '온누리미트').click();
+  await expect(wins(page)).toHaveText(cells.slice(1, 3));
 
   await sheet(page)
     .getByText(/^이 학교 \d+건$/)
