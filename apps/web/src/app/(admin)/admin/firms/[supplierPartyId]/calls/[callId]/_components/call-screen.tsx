@@ -34,8 +34,9 @@ import { TalkPanel } from '../_talk/components/talk-panel';
 import { scriptValues } from '../_talk/utils/script-values';
 import { TALK_START } from '../_talk/utils/talk-position';
 import { callAccess } from '../_utils/call-access';
+import { callStage, type CallSide } from '../_utils/call-stage';
 import { nextFirmAfter } from '../_utils/next-firm';
-import { CallBar, type CallSide } from './call-bar';
+import { CallBar } from './call-bar';
 import { CallClosed } from './call-closed';
 import { FirmFacts } from './firm-facts';
 import { CallColumns, CallFrame } from './call-frame';
@@ -100,6 +101,42 @@ function OpenCall({
     draft.pickResult(result);
     setSide('result');
   };
+  const stage = callStage(side, phone, script);
+  const renderStage = () => {
+    switch (stage.kind) {
+      case 'result':
+        return (
+          <ResultPanel
+            draft={draft}
+            today={initial.today}
+            next={next}
+            saving={finish.saving}
+            blocked={finish.leaving}
+          />
+        );
+      case 'phone-source':
+        // 다른 담당자가 번호를 바꾸면 그 번호의 출처를 처음부터 고른다.
+        return (
+          <PhoneSourceForm
+            key={stage.phone.updatedAt}
+            supplierPartyId={supplierPartyId}
+            phone={stage.phone}
+          />
+        );
+      case 'no-script':
+        return <NoScript />;
+      case 'talk':
+        return (
+          <TalkPanel
+            script={stage.script}
+            values={scriptValues(sheet)}
+            position={position}
+            onMove={setPosition}
+            onEnd={end}
+          />
+        );
+    }
+  };
   return (
     <CallFrame
       titleId={TITLE_ID}
@@ -117,34 +154,7 @@ function OpenCall({
       }
     >
       <CallColumns
-        talk={
-          side === 'result' ? (
-            <ResultPanel
-              draft={draft}
-              today={initial.today}
-              next={next}
-              saving={finish.saving}
-              blocked={finish.leaving}
-            />
-          ) : phone !== null && phone.source === null ? (
-            // 다른 담당자가 번호를 바꾸면 그 번호의 출처를 처음부터 고른다.
-            <PhoneSourceForm
-              key={phone.updatedAt}
-              supplierPartyId={supplierPartyId}
-              phone={phone}
-            />
-          ) : script === null ? (
-            <NoScript />
-          ) : (
-            <TalkPanel
-              script={script}
-              values={scriptValues(sheet)}
-              position={position}
-              onMove={setPosition}
-              onEnd={end}
-            />
-          )
-        }
+        talk={renderStage()}
         facts={
           <>
             <FirmFacts firm={firm} period={sheet.period} />

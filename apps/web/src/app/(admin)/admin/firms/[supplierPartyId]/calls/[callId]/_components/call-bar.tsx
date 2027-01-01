@@ -5,8 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-/** 왼쪽 칸에 대본을 보는지, 통화 결과를 적는지다. */
-export type CallSide = 'talk' | 'result';
+import type { CallSide } from '../_utils/call-stage';
 
 interface CallBarProps {
   readonly titleId: string;
