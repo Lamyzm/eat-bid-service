@@ -1,5 +1,5 @@
 /**
- * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값·공고 기록
+ * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인은 `fake-sign-in.mjs`에 맡기고, 세션·등록 사업장·공고 값·공고 기록
  * operation에 계약 schema로 확인한 고정 응답을 주며, eaT 관측 남기기는 진짜 Server처럼 Origin·본문을 확인하고, 받은 요청을 시험이 셀 수
  * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을, 이용권 기간(#383)은 `/__pass`로 이용권 칸을, `/__firms`로 사업장 수가 다른
  * 계정을 바꾼다. 계정마다의 자료는 `fake-accounts.mjs`가 갖는다.
@@ -28,10 +28,10 @@ import {
 import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
 import { accountOf, recentYear, todayList } from "./fake-accounts.mjs";
 import { OPEN_CLOSES_AT, PANEL_NOTICES } from "./fake-notices.mjs";
+import { answerSignIn, isSignedIn, resetSignIn } from "./fake-sign-in.mjs";
 import { FAKE_SITE_OPEN_PAGE } from "./fake-site-page.mjs";
 import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
 
-const COOKIE = "fake-eatbid-session";
 const compatibilityOperation = extensionV1Operations.getExtensionCompatibility;
 const sessionOperation = sessionV1Operations.getCurrentSession;
 const businessesOperation = meV1Operations.listMyBusinesses;
@@ -167,7 +167,7 @@ function json(response, status, body) {
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
-  const signedIn = (request.headers.cookie ?? "").split(/;\s*/u).includes(`${COOKIE}=1`);
+  const signedIn = isSignedIn(request);
   if (url.pathname === "/health") return void response.writeHead(200).end("ok");
   if (url.pathname === "/__requests") return json(response, 200, received);
   if (url.pathname === "/__minimum") {
@@ -225,15 +225,12 @@ const server = createServer(async (request, response) => {
     held?.release();
     held = null;
     received.length = 0;
+    resetSignIn();
     minimumVersion = null;
     pass = ACTIVE_PASS;
     return json(response, 200, { ok: true });
   }
-  // 사이트 로그인·로그아웃 흉내다. 진짜 사이트처럼 HttpOnly·SameSite=Lax 세션 쿠키를 심는다 — 확장이 이 쿠키를 실어 보내는지를 본다.
-  if (url.pathname === "/login" || url.pathname === "/logout") {
-    const value = url.pathname === "/login" ? `${COOKIE}=1; Path=/; HttpOnly; SameSite=Lax` : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
-    return void response.writeHead(200, { "set-cookie": value, "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
-  }
+  if (answerSignIn(request, response, url)) return;
   // 사이트의 `eaT에서 열기` 자리다(ADR 0143).
   if (url.pathname === "/eat-open") return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(FAKE_SITE_OPEN_PAGE);
   if (url.pathname === "/" || url.pathname === "/help" || url.pathname === "/setup" || url.pathname === "/account" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {

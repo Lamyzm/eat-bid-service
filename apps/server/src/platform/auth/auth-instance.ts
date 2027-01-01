@@ -11,8 +11,12 @@ import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
 import { readOnlySessionPlugin } from "./read-only-session";
 import { sessionRefreshPlugin } from "./session-refresh";
+import { trustedOriginsByRequest } from "./trusted-origins";
 
 export const AUTH_BASE_PATH = "/api/auth";
+
+/** GET은 세션을 읽기만 하고 만료는 POST가 늘린다(`deferSessionRefresh`). */
+export const SESSION_PATH = `${AUTH_BASE_PATH}/get-session`;
 
 /**
  * 돌아갈 주소를 모르는 로그인 실패가 가는 화면이다. 로그인을 시작할 때 준 주소는 state에 들어 있어, state를 잃거나 오래 지나면
@@ -49,7 +53,7 @@ const REQUEST_LIMITS = {
 export interface AuthInstanceInput {
   readonly environment: AuthEnvironment;
   readonly database: AuthDatabaseBinding;
-  /** 상태 변경과 콜백 리디렉션을 허용할 origin 집합이다. 서버가 이미 검증한 CORS origin 하나를 재사용한다. */
+  /** 서버가 이미 검증한 `CORS_ORIGINS` 그대로다. 그중 확장 origin을 어디까지 받을지는 `trustedOriginsByRequest`가 정한다. */
   readonly trustedOrigins: readonly string[];
   readonly logger: RedactingJsonLogger;
 }
@@ -121,9 +125,11 @@ export function createAuthInstance(input: AuthInstanceInput) {
         },
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
-    trustedOrigins: [...input.trustedOrigins],
+    trustedOrigins: trustedOriginsByRequest(input.trustedOrigins, SESSION_PATH),
     plugins: [readOnlySessionPlugin(), sessionRefreshPlugin()],
     advanced: {
+      // provider는 시험 환경에서 Origin 검사를 스스로 끈다. 어디서나 켜서 시험도 배포와 같은 검사를 지나게 한다.
+      disableOriginCheck: false,
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.
       useSecureCookies: environment.useSecureCookies,
