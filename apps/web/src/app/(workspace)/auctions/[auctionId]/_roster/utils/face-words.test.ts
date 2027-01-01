@@ -76,10 +76,10 @@ describe('결과가 나온 공고의 첫 자리', () => {
         absent: true,
         received: rateOf(rate)
       }).lines;
-    expect(linesOf('88.5')).toEqual(['낙찰 88.400%', '추천 88.500%', '낙찰보다 0.100%p 높은 값']);
+    expect(linesOf('88.5')).toEqual(['낙찰 88.400%', '추천 88.500%', '낙찰값보다 0.100%p 높은 값']);
     expect(linesOf('88.3')[2]).toBe('넣었으면 낙찰인 값');
     expect(linesOf('88.0')[2]).toBe('넣었으면 낙찰인 값');
-    expect(linesOf('88.4')[2]).toBe('낙찰과 같은 값');
+    expect(linesOf('88.4')[2]).toBe('낙찰값과 같은 값');
     expect(linesOf('87.9')[2]).toBe('하한보다 0.100%p 낮은 값');
     expect(linesOf('88.5', [])).toEqual(['추천 88.500%']);
   });
@@ -93,8 +93,8 @@ describe('결과가 나온 공고의 첫 자리', () => {
         absent: true,
         received: cutRateOf(rate)
       }).lines.slice(1);
-    expect(linesOf('88.5006')).toEqual(['추천 88.500%', '낙찰보다 0.100%p 높은 값']);
-    expect(linesOf('88.4006')).toEqual(['추천 88.400%', '낙찰과 차이 0.001%p 미만']);
+    expect(linesOf('88.5006')).toEqual(['추천 88.500%', '낙찰값보다 0.100%p 높은 값']);
+    expect(linesOf('88.4006')).toEqual(['추천 88.400%', '낙찰값과 차이 0.001%p 미만']);
     expect(linesOf('87.9996')).toEqual(['추천 87.999%', '하한보다 0.001%p 낮은 값']);
     expect(linesOf('88.0242', '88.0244')).toEqual(['추천 88.024%', '하한과 차이 0.001%p 미만']);
     // 하한을 모르면 낙찰보다 낮은 추천이 낙찰이었을 값인지 하한미달이었을 값인지 말하지 않는다.

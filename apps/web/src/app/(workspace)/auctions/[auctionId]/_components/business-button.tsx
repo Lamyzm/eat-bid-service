@@ -53,7 +53,7 @@ export function BusinessButton({
           </span>
           <span data-slot='cell-value'>
             <CellMain cell={cell} />
-            {note === null ? null : (
+            {note?.text == null ? null : (
               <em>
                 <ChangedText>{note.text}</ChangedText>
               </em>

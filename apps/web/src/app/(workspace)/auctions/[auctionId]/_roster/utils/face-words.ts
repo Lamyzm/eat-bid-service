@@ -126,7 +126,7 @@ function receivedLines(
   if (winsIn(winningRoomOf(floor?.rate ?? null, won), received))
     return [offer, '넣었으면 낙찰인 값'];
   // 하한을 모르면 낙찰보다 낮은 값이 어느 자리였는지도 모른다.
-  return received.at < won.at ? [offer] : [offer, writtenGapText('낙찰', received, won)];
+  return received.at < won.at ? [offer] : [offer, writtenGapText('낙찰값', received, won)];
 }
 
 /** 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 맞고, 적힌 글만 같은 두 값은 같은 값이라 하지 않는다. */

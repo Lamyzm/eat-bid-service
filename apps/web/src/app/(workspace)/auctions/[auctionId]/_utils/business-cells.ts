@@ -15,8 +15,8 @@ export interface BusinessCell {
     | { readonly kind: 'value'; readonly text: string }
     | { readonly kind: 'locked' }
     | { readonly kind: 'none'; readonly reason: string };
-  /** 값 옆의 말(`넣음`, `추천`, `3등`)과 값의 색이다. 섞이지 않아 말할 것이 없으면 null이다. */
-  readonly note: { readonly text: string; readonly tone: CellNoteTone } | null;
+  /** 값 옆의 말(`넣음`, `추천`, `3등`)과 값의 색이다. 섞이지 않아 나눌 것이 없으면 null이고, 색만 두면 말이 null이다. */
+  readonly note: { readonly text: string | null; readonly tone: CellNoteTone } | null;
   /** 넣은 값과 다른 추천이다. */
   readonly suggested: string | null;
   /** 보이는 값의 금액이다. */

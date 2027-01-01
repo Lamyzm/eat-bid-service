@@ -143,7 +143,10 @@ function mainOf(shown: Shown, eatbid: EatbidCell): BusinessCell['main'] {
   return eatbid.kind === 'locked' ? { kind: 'locked' } : { kind: 'none', reason: shown.text };
 }
 
-export function valueCells(rows: readonly OwnValue[], biddable: boolean): readonly BusinessCell[] {
+export function valueCells(
+  rows: readonly OwnValue[],
+  { biddable, isOver }: { readonly biddable: boolean; readonly isOver: boolean }
+): readonly BusinessCell[] {
   const isMixed = enteredIn(rows) > 0;
   return rows.map((row): BusinessCell => {
     const { businessId, name, bid, eatbid } = row;
@@ -157,8 +160,8 @@ export function valueCells(rows: readonly OwnValue[], biddable: boolean): readon
       note:
         bid !== null
           ? { text: '넣음', tone: 'plain' }
-          : isMixed && offered
-            ? { text: '추천', tone: 'offer' }
+          : offered && (isMixed || isOver)
+            ? { text: isMixed ? '추천' : null, tone: 'offer' }
             : null,
       suggested: other === null ? null : rateDigits(other.rate),
       amount: shown.kind === 'word' ? null : wonText(shown.value.amount),
@@ -173,10 +176,10 @@ export interface HeadWord {
 }
 
 /** 사업장 칸의 숫자가 무엇인지 제목 옆에서 한 번 말한다. 보일 숫자가 없으면 말하지 않는다. */
-export function headWords(rows: readonly OwnValue[]): readonly HeadWord[] {
+export function headWords(rows: readonly OwnValue[], isOver: boolean): readonly HeadWord[] {
   const entered = enteredIn(rows) > 0;
   const offered = rows.some(({ eatbid: { kind } }) => kind === 'value' || kind === 'locked');
-  if (!entered) return offered ? [{ text: RECOMMENDED_NAME, isOffer: false }] : [];
+  if (!entered) return offered ? [{ text: RECOMMENDED_NAME, isOffer: isOver }] : [];
   return [
     { text: '넣은 값', isOffer: false },
     ...(offered ? [{ text: '추천', isOffer: true }] : [])
@@ -188,9 +191,11 @@ export function stripValues(input: {
   readonly businesses: readonly OwnBusiness[];
   readonly standingId: string | null;
   readonly biddable: boolean;
+  /** 결과가 나온 공고다. 개찰된 공고의 칸처럼 추천에 늘 제 색을 입힌다. */
+  readonly isOver: boolean;
   readonly floorRate: string | null;
 }) {
-  const { values, businesses, standingId, biddable, floorRate } = input;
+  const { values, businesses, standingId, biddable, isOver, floorRate } = input;
   const rows = inRegisteredOrder(values, businesses);
   const entered = enteredIn(rows);
   const standing = rows.find(({ businessId }) => businessId === standingId);
@@ -198,8 +203,8 @@ export function stripValues(input: {
     rows,
     entered,
     hasValues: values.length > 0,
-    cells: valueCells(rows, biddable),
-    words: headWords(rows),
+    cells: valueCells(rows, { biddable, isOver }),
+    words: headWords(rows, isOver),
     offer:
       standing === undefined
         ? null
