@@ -123,7 +123,7 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 - `최근 1년`: 지금 eaT에 로그인한 사업장 하나의 낙찰 건수와 eatbid 값의 낙찰 건수다. 펼치면 달마다 막대 둘이다.
 - `오늘 넣을 공고`: 계정 전체의 목록이고 추천 값은 적지 않는다. 누르면 사이트의 공고 상세를 연다.
 - `eatbid에서 이 공고 보기`: 사이트의 공고 상세를 새 탭에 연다. 패널이 등록 사업장과 맞췄으면 그 사업장의 우리 숫자 id를 `?biz=`로 넘겨 상세도
-  같은 사업장으로 열린다. 맞춘 사업장이 없으면 공고만 연다. 공고 상세가 아닌 화면에서는 맞출 수 없으므로 `오늘 넣을 공고`도 공고만 연다(#1615).
+  같은 사업장으로 열린다. 맞춘 사업장이 없으면 공고만 연다. eaT 공고 목록에는 사업자번호가 없어 거기서 누른 `오늘 넣을 공고`도 공고만 연다(#1615).
 
 칸의 자료는 `GET /api/v1/me/businesses/{businessId}/panel-notice?bidNo=…`(operation `getMyPanelNotice`)가, 오늘 목록은
 `GET /api/v1/me/panel-today`(operation `listMyPanelTodayNotices`)가 준다. 값을 먼저 그린 뒤에 묻고, 이 주소가 없는 옛 서버면 모르는 칸만 뺀다.

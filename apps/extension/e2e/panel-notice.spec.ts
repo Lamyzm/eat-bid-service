@@ -196,7 +196,7 @@ test('최근 1년은 지금 로그인한 사업장의 두 건수이고 기록을
   await unlinked.close();
 });
 
-test('둘째 사업장으로 보던 공고의 상세는 그 사업장으로 열고 등록이 풀린 업체면 공고만 연다', async () => {
+test('둘째 사업장으로 보던 공고의 상세는 그 사업장으로 열고 등록이 풀리면 공고만 연다', async () => {
   const addressOpenedBy = async (press: Locator) => {
     const [detail] = await Promise.all([browser.context.waitForEvent('page'), press.click()]);
     await detail.waitForLoadState();
@@ -204,15 +204,15 @@ test('둘째 사업장으로 보던 공고의 상세는 그 사업장으로 열�
     await detail.close();
     return address;
   };
-  const second = await openPair({ firm: '여우비축산', brno: '900-00-00035' });
-  expect(await addressOpenedBy(second.panel.getByTestId('panel-open-auction'))).toBe(`${siteOrigin}/auctions/2797346?biz=42`);
-  await second.close();
-
-  const unregistered = await openPair({ firm: '예시푸드', brno: '900-00-00099' });
-  await expect(unregistered.panel.getByTestId('panel-message')).toHaveText('등록 안 된 사업장이에요');
-  const address = await addressOpenedBy(unregistered.panel.getByTestId('panel-today-list').getByRole('button').first());
-  expect(address).toMatch(/\/auctions\/[1-9][0-9]*$/u);
-  await unregistered.close();
+  const { panel, eat, close } = await openAccount(3, { ...BARO, firm: '예시푸드', brno: businessNumber(2) });
+  expect(await addressOpenedBy(panel.getByTestId('panel-open-auction'))).toBe(`${siteOrigin}/auctions/3000001?biz=102`);
+  // 같은 패널을 열어 둔 채 그 사업장의 등록이 풀린다. 앞에 보던 사업장을 들고 있으면 여기서 드러난다.
+  await control('/__firms?count=1');
+  await eat.reload();
+  await expect(panel.getByTestId('panel-message')).toHaveText('등록 안 된 사업장이에요');
+  const address = await addressOpenedBy(panel.getByTestId('panel-today-list').getByRole('button').first());
+  expect(address).toBe(`${siteOrigin}/auctions/3000101`);
+  await close();
 });
 
 test('공고를 열지 않은 화면은 오늘 넣을 공고를 값 없이 보이고 누르면 사이트의 그 공고를 연다', async () => {
