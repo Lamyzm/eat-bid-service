@@ -4,13 +4,13 @@
  */
 import type { CSSProperties } from 'react';
 
+import { pointByMouse } from '@/entities/value-method/utils/point-month';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TilePick } from '@/shared/ui/expand-board/tile-pick';
 import { FlowText } from '@/shared/ui/flow-number';
 import { growsOnce } from '@/shared/ui/stay-grown';
 
-import { pointByMouse } from '../utils/present-missed';
 import {
   isLowPoint,
   markedSteps,

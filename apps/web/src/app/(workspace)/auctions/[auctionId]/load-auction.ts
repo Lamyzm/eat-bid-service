@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 상세의 첫 읽기를 주입받아 세 걸음 — 공고와 내 것, 이 학교와 지역의 공개 사실, 최근 회차의 방식별 값 — 으로 실행하고 화면이 고를 상태 하나로
+ * @module 책임: 공고 상세의 첫 읽기를 주입받아 세 걸음 — 공고와 내 것, 이 학교와 지역의 공개 사실과 기준 사업장의 최근 1년, 최근 회차의 방식별 값 — 으로 실행하고 화면이 고를 상태 하나로
  * 모은다. 칸은 따로 실패하므로 공고를 뺀 읽기가 실패해도 나머지를 넘기고, 못 읽은 것은 브라우저가 다시 불러 그 칸에서 말한다.
  */
 import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions';
@@ -9,7 +9,9 @@ import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 import type {
   MyAuctionModelValuesRead,
   MyAuctionOutcomeRead,
-  PrivateWorkspaceScope
+  MyValueMethodWinsRead,
+  PrivateWorkspaceScope,
+  ResultScope
 } from '@/api/account';
 import type { CurrentSessionRead, MyBusinessesRead } from '@/api/account/server';
 import type { AnalysisDistributionQueryInput } from '@/api/analysis';
@@ -38,6 +40,7 @@ export interface AuctionFirstReads {
   readonly market: AnalysisDistributionV1Response | null;
   readonly roster: AuctionRostersV1Response | null;
   readonly values: MyAuctionModelValuesRead | null;
+  readonly year: MyValueMethodWinsRead | null;
 }
 
 export type AuctionLoad =
@@ -83,6 +86,7 @@ export interface AuctionDependencies {
     readonly businessIds: readonly string[];
     readonly auctionIds: readonly string[];
   }) => Promise<MyAuctionModelValuesRead>;
+  readonly readYear: (input: ResultScope) => Promise<MyValueMethodWinsRead>;
 }
 
 function scopeOf(session: CurrentSessionRead | null): PrivateWorkspaceScope | null {
@@ -120,15 +124,19 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
   const mine = outcome?.kind === 'outcome' ? outcome.response : null;
   const rosterOpen = mine?.state === 'opened';
   const reads = auctionReads(notice, dependencies.asOf, rosterOpen);
-  const [rounds, bidders, market, roster] = await Promise.all([
+  const businesses = listed?.kind === 'businesses' ? listed.response : null;
+  const standing = standingOf(presentBusinesses(businesses), dependencies.picked, mine);
+  const [rounds, bidders, market, roster, year] = await Promise.all([
     settle(reads.rounds, dependencies.readRounds),
     settle(reads.bidders, dependencies.readBidders),
     settle(reads.market, dependencies.readMarket),
-    settle(rosterOpen ? { ids: [auctionId] } : null, dependencies.readRosters)
+    settle(rosterOpen ? { ids: [auctionId] } : null, dependencies.readRosters),
+    settle(
+      standing === null ? null : { ...reads.year, businessIds: [standing.businessId] },
+      dependencies.readYear
+    )
   ]);
 
-  const businesses = listed?.kind === 'businesses' ? listed.response : null;
-  const standing = standingOf(presentBusinesses(businesses), dependencies.picked, mine);
   const valued = {
     businessIds: standing === null ? [] : [standing.businessId],
     auctionIds: valuedAuctionIds(
@@ -154,7 +162,8 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       bidders,
       market: market?.kind === 'distribution' ? market.response : null,
       roster,
-      values
+      values,
+      year
     }
   };
 }

@@ -10,6 +10,7 @@ import {
   opened,
   openNotice,
   pickStanding,
+  sheet,
   tile,
   toggle,
   type DetailTileId
@@ -48,8 +49,14 @@ async function open(page: Page, id: DetailTileId): Promise<void> {
   await opened(page, id);
 }
 
-const summaryNames = (page: Page) =>
-  tile(page, 'rec').getByRole('table').first().locator('tbody').getByRole('rowheader');
+/** 펼친 `최근 1년` 칸의 오른쪽 판을 이 학교 공고의 표로 바꾼다. */
+const openSchool = async (page: Page) => {
+  await open(page, 'rec');
+  await sheet(page)
+    .getByText(/^이 학교 \d+건$/)
+    .click();
+  return sheet(page).getByRole('table');
+};
 const lineNames = (page: Page) =>
   tile(page, 'past')
     .getByRole('list', { name: '차트에 표시할 값' })
@@ -74,9 +81,10 @@ for (const { title, accountOf } of [
     await openNotice(page, NOTICE.opened, { account: accountOf(info) });
     const { recommended, others } = await serverValues(page);
     expect(others.length).toBeGreaterThan(0);
-    await expect(
-      tile(page, 'rec').locator('[data-slot="tile-face"] ul').last().getByRole('listitem')
-    ).toHaveCount(2);
+    await expect(tile(page, 'rec').locator('[data-slot="tile-facts"] dt')).toHaveText([
+      '내 낙찰',
+      'eatbid 값이었다면'
+    ]);
     await expect(screen).not.toContainText(METHOD_NAME);
 
     await open(page, 'past');
@@ -84,9 +92,9 @@ for (const { title, accountOf } of [
     await expect(lineNames(page)).toHaveText('eatbid 추천');
     await expect(screen).not.toContainText(METHOD_NAME);
 
-    await open(page, 'rec');
-    await expect(summaryNames(page)).toHaveText(['해오름푸드', 'eatbid 추천']);
-    const first = tile(page, 'rec').getByRole('table').last().locator('tbody tr').first();
+    const school = await openSchool(page);
+    await expect(school.getByRole('columnheader').last()).toHaveText('eatbid 추천');
+    const first = school.locator('tbody tr').first();
     await expect(first.locator('td').last()).toContainText(recommended);
     for (const value of others) await expect(first).not.toContainText(value);
     await expect(screen).not.toContainText(METHOD_NAME);
@@ -106,8 +114,9 @@ test('기준 사업장을 바꾸면 그 사업장이 받은 추천으로 바뀐�
   await openNotice(page, NOTICE.opened, { account: '3' });
   await pickStanding(page, '들꽃축산');
   const { recommended } = await serverValues(page, '302');
-  await open(page, 'rec');
-  await expect(summaryNames(page)).toHaveText(['들꽃축산', 'eatbid 추천']);
+  const school = await openSchool(page);
+  await expect(school.getByRole('columnheader', { name: '들꽃축산' })).toBeVisible();
+  await expect(school.locator('tbody tr').first()).toContainText(recommended);
   await open(page, 'roster');
   await expect(rosterOffers(page)).toContainText(recommended);
 });

@@ -1,19 +1,13 @@
 /**
- * @module 책임: 펼친 칸의 두 표를 만든다 — 실제로 넣은 값과 `eatbid 추천`의 요약, 공고마다 값과 등수. 낙찰했을지는 서버가 센 것을 쓰고, 등수는 명단에서 그 사업장의 값만 바꿔
+ * @module 책임: 이 학교 공고마다 실제로 넣은 값과 `eatbid 추천`, 그 값의 등수를 표의 줄로 만든다. 낙찰했을지는 서버가 센 것을 쓰고, 등수는 명단에서 그 사업장의 값만 바꿔
  * 센다.
  */
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
-import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import {
-  gapOf,
-  isLow,
-  rateOf,
-  type Rate
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface ReplayCell {
@@ -38,11 +32,6 @@ export interface ReplayLine {
   readonly key: string;
   readonly name: string;
   readonly mine: boolean;
-  readonly won: number;
-  readonly above: number;
-  readonly below: number;
-  /** 하한 이상인 공고에서 낙찰값과 차이의 가운데 값이다. */
-  readonly gap: Rate | null;
 }
 
 export interface ReplaySheet {
@@ -51,7 +40,7 @@ export interface ReplaySheet {
   readonly rows: readonly ReplayRow[];
 }
 
-/** 기준 사업장이 넣었고 eatbid 값도 있는 공고다. 접힌 칸이 센 공고와 같다. */
+/** 기준 사업장이 넣었고 eatbid 값도 있는 공고다. 머리의 낙찰 수도 이 공고에서 센다. */
 export function replayedRounds(rounds: readonly Round[], values: EatbidValues): readonly Round[] {
   return rounds.filter(({ auctionId }) => values.of(auctionId).picked !== null);
 }
@@ -90,26 +79,11 @@ export function presentReplay(
       ]
     };
   });
-  const names = [
-    { key: 'mine', name: standing.name, mine: true },
-    { key: 'eatbid', name: RECOMMENDED_NAME, mine: false }
-  ];
-  return { rows, lines: names.map((line, index) => ({ ...line, ...summaryOf(rows, index) })) };
-}
-
-function summaryOf(rows: readonly ReplayRow[], index: number) {
-  const found = rows.flatMap(({ cells, win }) => {
-    const cell = cells[index] ?? null;
-    return cell === null ? [] : [{ cell, win }];
-  });
-  const above = found.filter(({ cell }) => !cell.low);
-  const gap = medianOf(
-    above.flatMap(({ cell, win }) => (win === null ? [] : [gapOf(cell.rate, win.rate).text]))
-  );
   return {
-    won: found.filter(({ cell }) => cell.won).length,
-    above: above.length,
-    below: found.length - above.length,
-    gap: gap === null ? null : rateOf(gap)
+    rows,
+    lines: [
+      { key: 'mine', name: standing.name, mine: true },
+      { key: 'eatbid', name: RECOMMENDED_NAME, mine: false }
+    ]
   };
 }
