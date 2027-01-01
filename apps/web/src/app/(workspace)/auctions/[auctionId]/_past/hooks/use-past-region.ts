@@ -1,5 +1,6 @@
 /**
  * @module 책임: 같은 지역과 품목의 달마다 낙찰 분포를 읽어, 지난 공고마다 그 달의 가운데 절반을 찾아 준다. 하한율이나 품목이 이 공고와 다른 공고에는 견줄 값이 없다.
+ * 읽는 동안에도 줄의 이름은 낸다. 다 읽은 뒤에 줄이 생기면 그림과 표가 한 줄만큼 밀린다.
  */
 'use client';
 
@@ -23,9 +24,12 @@ export function usePastRegion(): PastSource['region'] {
     const { include: _summary, ...market } = reads.market;
     return { ...market, ...regionWindow(notice.openedAt, market.to) };
   }, [reads.market, notice.openedAt]);
-  const { data } = useQuery(analysisQueries.monthly(input));
+  const { data, isLoading } = useQuery(analysisQueries.monthly(input));
   return useMemo(() => {
-    if (data === undefined || data.rateBasis !== 'base' || notice.sido === null) return null;
+    if (notice.sido === null) return null;
+    const name = `${notice.sido.name} ${itemText(notice.items)} 낙찰`;
+    if (isLoading) return { name, waiting: true, of: () => null };
+    if (data === undefined || data.rateBasis !== 'base') return null;
     const bands = new Map(
       data.months.flatMap(({ month, comparison: { p25, p50, p75 } }): [string, RegionBand][] =>
         p25 === null || p50 === null || p75 === null
@@ -40,11 +44,12 @@ export function usePastRegion(): PastSource['region'] {
     );
     const cohort = notice.items.join(',');
     return {
-      name: `${notice.sido.name} ${itemText(notice.items)} 낙찰`,
+      name,
+      waiting: false,
       of: (round: Round) =>
         Number(round.floorRate) !== Number(notice.floorRate) || round.items.join(',') !== cohort
           ? null
           : (bands.get(kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 7)) ?? null)
     };
-  }, [data, notice]);
+  }, [data, isLoading, notice]);
 }

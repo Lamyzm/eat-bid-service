@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
 import type { PastLine } from '../utils/past-lines';
-import { LineIcon } from './line-icon';
+import { LineIcon, type IconLine } from './line-icon';
 
 /** 빼면 그 줄이 사라진다. 자판으로 뺀 사람이 자리를 잃지 않게 바로 옆 줄로 초점을 먼저 옮긴다. */
 function focusBeside(button: HTMLElement): void {
@@ -22,14 +22,17 @@ function skipHeld(event: KeyboardEvent): void {
   if (event.repeat && event.key === 'Enter') event.preventDefault();
 }
 
+export type NamedLine = IconLine & Pick<PastLine, 'key' | 'name' | 'added'>;
+
 export const PastLineNames = memo(function PastLineNames({
   lines,
   onShow,
   onRemove
 }: {
-  readonly lines: readonly PastLine[];
+  readonly lines: readonly NamedLine[];
   readonly onShow: (key: string, on: boolean) => void;
-  readonly onRemove: (party: string, name: string) => void;
+  /** 더한 업체의 줄이 있을 때만 준다. */
+  readonly onRemove?: (party: string, name: string) => void;
 }) {
   return (
     <ul aria-label='차트에 표시할 값' className='pt-(--past-head) text-table'>
@@ -40,7 +43,7 @@ export const PastLineNames = memo(function PastLineNames({
             ? null
             : ({ currentTarget }: MouseEvent<HTMLElement>) => {
                 focusBeside(currentTarget);
-                onRemove(added.party, name);
+                onRemove?.(added.party, name);
               };
         return (
           <li key={key} className='flex h-(--past-row) items-center'>

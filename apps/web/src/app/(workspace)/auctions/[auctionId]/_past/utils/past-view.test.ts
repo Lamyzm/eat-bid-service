@@ -8,6 +8,7 @@ import {
   firstView,
   isBanded,
   roundsAround,
+  seesWhole,
   shownIndexOf,
   shownRounds,
   toCompare,
@@ -66,14 +67,28 @@ describe('지난 낙찰에서 고른 것', () => {
       shownRounds(view, { compared: ['2', '6'], awarded, everyAwarded: rounds, openedAt }).map(
         ({ auctionId }) => auctionId
       );
-    expect(idsOf({ mode: 'time', recent: true })).toEqual(
+    expect(idsOf({ mode: 'time', reach: 'few' })).toEqual(
       awarded.slice(2).map(({ auctionId }) => auctionId)
     );
-    expect(idsOf({ mode: 'time', recent: true }, at(4))).toEqual(
+    expect(idsOf({ mode: 'time', reach: 'few' }, at(4))).toEqual(
       awarded.slice(0, 12).map(({ auctionId }) => auctionId)
     );
-    expect(idsOf({ mode: 'time', recent: false })).toHaveLength(14);
-    expect(idsOf({ mode: 'compare', recent: true })).toEqual(['2', '6']);
+    expect(idsOf({ mode: 'time', reach: 'window' })).toHaveLength(14);
+    expect(idsOf({ mode: 'compare', reach: 'whole' })).toEqual(['2', '6']);
+  });
+
+  test('전체 기간은 날짜순에서만 본다. 공고는 다른 조회가 실으므로 2년치를 세우지 않는다', () => {
+    expect(seesWhole({ mode: 'time', reach: 'whole' })).toBe(true);
+    expect(seesWhole({ mode: 'compare', reach: 'whole' })).toBe(false);
+    expect(seesWhole({ mode: 'time', reach: 'window' })).toBe(false);
+    const both = { compared: [], awarded: rounds, everyAwarded: rounds, openedAt: SOON };
+    expect(shownRounds({ mode: 'time', reach: 'whole' }, both)).toEqual([]);
+  });
+
+  test('읽어 둔 2년보다 오래된 공고를 보다가 비교로 가면 처음 3건을 세운다', () => {
+    const next = toCompare(firstView([]), rounds, { openedAt: SOON, active: '아주 오래된 공고' });
+    expect(next.mode).toBe('compare');
+    expect(next.compared).toEqual(['4', '5', '6']);
   });
 
   test('비교할 공고는 하나보다 줄지 않고 다섯보다 늘지 않는다', () => {

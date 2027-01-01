@@ -163,10 +163,13 @@ test('오래된 유찰 공고는 접힌 칸과 펼친 칸이 같은 공고를 �
 }) => {
   await openNotice(page, NOTICE.failedLongAgo);
   const caption = await tile(page, 'past').locator('[data-slot="tile-caption"]').innerText();
-  const [day] = /\d+월 \d+일/.exec(caption)!;
+  const [, month, date] = /(\d+)월 (\d+)일/.exec(caption)!;
   await pressTile(page, 'past');
   await opened(page, 'past');
-  await expect(tile(page, 'past').getByRole('heading', { level: 3 }).first()).toContainText(day);
+  // 지난해의 공고라 펼친 칸의 두 제목은 연도까지 적는다.
+  const day = new RegExp(`^\\d{2}\\.${month}\\.${date} `);
+  await expect(tile(page, 'past').getByRole('heading', { level: 3 }).first()).toHaveText(day);
+  await expect(tile(page, 'past').getByRole('heading', { name: / 명단 \d+곳$/ })).toHaveText(day);
   await expect(tile(page, 'past').getByRole('button', { name: /이 무렵 12건/ })).toBeVisible();
 });
 

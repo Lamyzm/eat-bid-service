@@ -43,6 +43,19 @@ export function presentBook(responses: readonly AuctionRostersV1Response[]): Rou
   );
 }
 
+/** 공고마다 명단에 선 업체 수다. 값을 %로 옮길 수 없어 책에서 빠진 업체도 센다. */
+export function entrantsIn(
+  responses: readonly AuctionRostersV1Response[]
+): ReadonlyMap<string, number> {
+  return new Map(
+    responses.flatMap(({ rosters }) =>
+      rosters.flatMap((roster) =>
+        roster.state === 'observed' ? [[roster.auctionId, roster.rows.length] as const] : []
+      )
+    )
+  );
+}
+
 export function withPoints(round: Round, book: RoundBook): Round {
   const rows = book.get(round.auctionId);
   return rows === undefined ? round : { ...round, points: rows };

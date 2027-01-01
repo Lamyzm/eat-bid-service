@@ -30,6 +30,8 @@ export interface PastSum {
 }
 
 const EMPTY: PastCell = { text: '–', tone: 'none', place: null };
+/** 아직 말할 수 없는 칸이다. */
+const BLANK: PastCell = { ...EMPTY, text: '' };
 
 export function cellOf(
   line: PastLine,
@@ -44,7 +46,7 @@ export function cellOf(
     return { text: `${bids}곳`, tone: won ? 'won' : 'plain', place: null };
   }
   const rate = line.rateOf(round);
-  if (rate === null) return EMPTY;
+  if (rate === null) return line.waiting ? BLANK : EMPTY;
   const place = line.placeOf(round);
   const won = line.wonIn(round);
   return {
@@ -63,7 +65,7 @@ export function nowCellOf(line: PastLine, now: NowColumn, offset: boolean): Past
     line.key === 'mine' || line.key === 'eatbid'
       ? now[line.key]
       : (bids.find(({ party }) => party !== null && line.key === ownKey(party))?.rate ?? null);
-  if (rate === null && !isOwnLine(line.key)) return { ...EMPTY, text: '' };
+  if (rate === null && !isOwnLine(line.key)) return BLANK;
   return rate === null || offset ? EMPTY : { text: rateDigits(rate), tone: 'plain', place: null };
 }
 

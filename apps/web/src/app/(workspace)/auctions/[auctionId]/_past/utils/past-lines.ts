@@ -17,7 +17,7 @@ import type { NowColumn } from './now-column';
 import { lineShown, type PastView } from './past-view';
 
 /** 이보다 많으면 `다른 내 사업장` 한 줄로 묶는다. */
-const OWN_LINES = 3;
+export const OWN_LINES = 3;
 
 export interface PastLine extends PastSeries {
   /** `value`는 공고마다 값 하나인 줄이다. 나머지는 그리는 법이 다르다. */
@@ -33,6 +33,8 @@ export interface PastLine extends PastSeries {
   readonly added?: { readonly party: string; readonly name: string };
   /** 띠로 그리는 줄의 아래, 가운데, 위다. */
   readonly bandOf?: (round: Round) => RegionBand | null;
+  /** 줄의 값을 아직 읽고 있다. 값이 없다고 적지 않고 비워 둔다. */
+  readonly waiting?: boolean;
   /** 묶은 줄의 업체들이다. */
   readonly parties?: readonly string[];
 }
@@ -44,7 +46,7 @@ export interface RegionBand {
 }
 
 /** 고른 사업장이 아닌 내 사업장의 줄 이름이다. */
-export const ownKey = (party: string) => `own-${party}`;
+export const ownKey = (party: string) => `own-${party}` as const;
 /** 다른 내 사업장을 한데 묶은 줄이다. */
 export const OWN_GROUP = 'own';
 
@@ -62,6 +64,7 @@ export interface PastSource {
   readonly values: EatbidValues;
   readonly region: {
     readonly name: string;
+    readonly waiting: boolean;
     readonly of: (round: Round) => RegionBand | null;
   } | null;
 }
@@ -242,6 +245,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
             countedIn: NEVER,
             rateOf: (round: Round) => region.of(round)?.middle ?? null,
             bandOf: region.of,
+            waiting: region.waiting,
             tagOf: () => region.name,
             placeOf: NO_PLACE,
             wonIn: NEVER

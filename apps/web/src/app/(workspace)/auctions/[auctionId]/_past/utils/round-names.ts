@@ -26,7 +26,9 @@ export interface NameRow {
 }
 
 export function nameRows(input: {
-  readonly round: Round;
+  readonly round: Pick<Round, 'floor' | 'points'> & {
+    readonly win: Pick<NonNullable<Round['win']>, 'party' | 'rate'> | null;
+  };
   readonly rows: readonly BookRow[];
   readonly own: ReadonlySet<string>;
   readonly standingBid: boolean;
@@ -88,7 +90,7 @@ export type NamesState = 'ready' | 'waiting' | 'failed';
 
 /** 고른 공고의 명단이 책에 있으면 다른 공고를 아직 읽고 있어도 세운다. */
 export function namesStateOf(
-  round: Round | undefined,
+  round: Pick<Round, 'auctionId'> | undefined,
   {
     book,
     waiting,

@@ -5,6 +5,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { ACCOUNT_SESSION_COOKIE_PREFIX } from './account/account';
+import { NOTICE } from './auction-board/board-page';
 import { FIXTURE_FIRM_ID } from './firm-fixture';
 import { HOME_SESSION_COOKIE_PREFIX } from './home/account';
 import { FIXTURE_SCHOOL_ID } from './organization-ledger-fixture';
@@ -40,6 +41,8 @@ export const MAIN_MENU: readonly { readonly label: string; readonly path: RegExp
 /** 펼침판 화면의 자료는 공고 하나하나를 지어낸 그 화면 전용 계정(사업장 10곳)만 가지고 있다. */
 const BOARD_ACCOUNTS: Readonly<Record<string, string>> = {
   '/home': `${HOME_SESSION_COOKIE_PREFIX}10`,
+  [`/auctions/${NOTICE.opened}`]: `${HOME_SESSION_COOKIE_PREFIX}10`,
+  [`/auctions/${NOTICE.upcoming}`]: `${HOME_SESSION_COOKIE_PREFIX}10`,
   // 결과의 숫자도 홈 전용 계정의 공고에서 센다.
   '/results': `${HOME_SESSION_COOKIE_PREFIX}10`,
   '/openings': `${HOME_SESSION_COOKIE_PREFIX}10`,

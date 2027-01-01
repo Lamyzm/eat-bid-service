@@ -63,8 +63,19 @@ export function StripLead({
 }
 
 /** 다른 칸이 열려 오른쪽 위로 비킨 동안에만 보인다. 큰 숫자는 판의 규칙(`TileNumber asideOnly`)이 세우고 여기는 그 아래 줄들이다. */
-export function StripAside({ children }: { readonly children: ReactNode }) {
-  return <div data-slot='notice-aside'>{children}</div>;
+export function StripAside({
+  isOffer = false,
+  children
+}: {
+  /** 금액, 추천, 마감이 서는 칸이다. 셋이 다 서지 않는 사업장에서도 셋의 높이를 둔다. */
+  readonly isOffer?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-slot='notice-aside' data-offer={isOffer || undefined}>
+      {children}
+    </div>
+  );
 }
 
 const LINE = 'bg-tile-line';

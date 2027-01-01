@@ -117,7 +117,11 @@ export function placeAmong(
 }
 
 /** 이 값을 넣었다면 몇 등인가다. 하한 아래는 0이고, 명단이나 하한을 모르면 null이다. `skip`은 값을 바꿔 넣는 업체라 세지 않는다. */
-export function placeOf(rate: Rate, round: Round, skip: string | null): number | null {
+export function placeOf(
+  rate: Rate,
+  round: Pick<Round, 'floor' | 'points'>,
+  skip: string | null
+): number | null {
   const { floor, points } = round;
   if (floor === null || points === null) return null;
   if (isLow(rate, floor)) return 0;
