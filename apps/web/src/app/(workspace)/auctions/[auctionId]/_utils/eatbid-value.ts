@@ -83,6 +83,11 @@ export function receivedOf(outcome: Opened, businessId: string | null): OfferedV
   return { rate: cutRateOf(rate.value), amount: amount.amount };
 }
 
+/** 이 공고에서 보일 값이 있는 사업장이다. 넣었거나, 넣지 않았어도 마감 전에 추천을 받았다. */
+export function hasOwnValue({ bid, shownValue }: Opened['rows'][number]): boolean {
+  return bid !== null || shownValue.state === 'value';
+}
+
 /** 이 공고에는 사업장이 실제로 받은 추천만 선다. 받은 값이 없어도 보인 적 없는 전국 값으로 채우지 않는다. */
 export function withReceived(
   values: EatbidValues,

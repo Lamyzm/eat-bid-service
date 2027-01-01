@@ -41,12 +41,12 @@ export const isPaged = (count: number) => count > MOST_CELLS;
 export function standsInCells(input: {
   readonly stage: AuctionStage | null;
   readonly count: number;
-  /** 이 공고에 넣은 사업장 수다. */
-  readonly entered: number;
+  /** 넣은 값이나 마감 전에 받은 추천이 있는 사업장이 있다. */
+  readonly hasValues: boolean;
 }): boolean {
-  const { stage, count, entered } = input;
+  const { stage, count, hasValues } = input;
   if (count > 1) return true;
-  return stage === 'opened' ? count > 0 : stage === 'failed' && entered > 0;
+  return stage === 'opened' ? count > 0 : stage === 'failed' && hasValues;
 }
 
 export interface CellPage {

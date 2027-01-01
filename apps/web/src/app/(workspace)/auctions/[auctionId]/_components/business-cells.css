@@ -230,7 +230,7 @@
         padding-right: 1.875rem;
       }
     }
-    [data-slot='cell-value'] {
+    [data-slot='notice-strip']:not([data-opened]) [data-slot='cell-value'] {
       gap: 0.25rem;
     }
     [data-opened] [data-slot='cell-value'] > em {
@@ -262,11 +262,16 @@
     [data-slot='business-cells']:not([data-few]) [data-slot='cell-offer'] {
       display: none;
     }
-    /* 결과의 `하한미달`이 값 옆에 다 선다. */
-    [data-opened] [data-slot='cell-value'] {
-      gap: 0.125rem;
-      b {
+    /* 결과의 `하한미달`이 값과 붙지 않고 다 선다. 자리는 칸의 여백과 작은 글의 크기에서 낸다. */
+    [data-opened] [data-slot='business-cells']:not([data-few]) {
+      [data-slot='cell-face'] {
+        padding-inline: 0.4375rem 0.25rem;
+      }
+      [data-slot='cell-value'] > b {
         letter-spacing: -0.03em;
+      }
+      [data-slot='cell-value'] > em {
+        font-size: clamp(0.6875rem, 9.8cqw, 0.75rem);
       }
     }
   }

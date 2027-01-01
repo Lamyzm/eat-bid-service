@@ -16,6 +16,8 @@ export const NOTICE = {
   oneBidder: '9306',
   /** 내 사업장이 한 곳도 넣지 않은, 명단이 나온 공고다. */
   notEntered: '9313',
+  /** 내 사업장이 한 곳도 넣지 않은, 유찰된 공고다. */
+  failedNotEntered: '9314',
   readFailure: '9308',
   slow: '9309'
 } as const;

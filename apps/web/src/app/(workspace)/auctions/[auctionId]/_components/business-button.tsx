@@ -91,7 +91,7 @@ function CellMain({ cell: { main, note } }: { readonly cell: BusinessCell }) {
       return (
         <b>
           {/* 넣은 값과 글자색으로 나뉘는 받은 추천은 읽기 도구에 이름을 말한다. */}
-          {note?.tone === 'received' ? <span className='sr-only'>추천</span> : null}
+          {note?.tone === 'received' ? <span className='sr-only'>추천 </span> : null}
           <ChangedText>{main.text}</ChangedText>
         </b>
       );

@@ -79,7 +79,9 @@ export function RosterFace({
             {winner === null ? null : <span>{winner.name} 낙찰</span>}
           </h3>
           <div data-slot='notice-plot'>
-            <BoardPlot label={`명단 ${rows.length}곳과 하한, 낙찰값, 내 값의 자리`}>
+            <BoardPlot
+              label={`명단 ${rows.length}곳과 하한, 낙찰값, ${received === null ? '내 값' : '추천'}의 자리`}
+            >
               {({ width, height }) => (
                 <StripRoster
                   width={width}
@@ -87,6 +89,7 @@ export function RosterFace({
                   spots={spots}
                   floor={floor?.rate ?? null}
                   floorRate={floorRate}
+                  offer={received}
                 />
               )}
             </BoardPlot>

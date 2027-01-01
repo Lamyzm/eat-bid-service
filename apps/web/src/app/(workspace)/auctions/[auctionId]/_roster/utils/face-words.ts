@@ -9,10 +9,13 @@ import {
   gapDigits,
   gapOf,
   gapSize,
+  rateDigits,
+  rateOf,
   ratePercent,
   type Rate
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
+import { winningRoomOf, winsIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/winning-room';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 
 export interface FaceWords {
@@ -109,16 +112,20 @@ function againstWinner(mine: RosterRow, won: RosterRow): string {
   return gap.at === 0 ? '낙찰값과 같은 값' : gapText('낙찰값', gap);
 }
 
-/** 받은 추천과 그 차이다. 하한미달이었을 추천을 `낙찰보다 낮은 값`이라고만 말하면 더 좋은 값으로 읽히므로 하한과 견준다. */
+/** 받은 추천과, 그 값이 어느 자리였는지다. `낙찰보다 낮은 값`이라고만 말하면 낙찰이었을 값인지 하한미달이었을 값인지 알 수 없다. */
 function receivedLines(
   received: Rate,
   won: Rate | null,
   floor: Floor | null
 ): readonly (string | null)[] {
   const offer = `추천 ${ratePercent(received)}`;
+  // 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 차이가 맞는다.
+  const shown = (rate: Rate) => rateOf(rateDigits(rate));
   if (floor !== null && received.at < floor.rate.at)
-    return [offer, gapText('하한', gapOf(received, floor.rate))];
+    return [offer, gapText('하한', gapOf(shown(received), shown(floor.rate)))];
   if (won === null) return [offer];
-  const gap = gapOf(received, won);
+  if (winsIn(winningRoomOf(floor?.rate ?? null, won), received))
+    return [offer, '넣었으면 낙찰인 값'];
+  const gap = gapOf(shown(received), shown(won));
   return [offer, Number(gapDigits(gap)) === 0 ? '낙찰과 같은 값' : gapText('낙찰', gap)];
 }

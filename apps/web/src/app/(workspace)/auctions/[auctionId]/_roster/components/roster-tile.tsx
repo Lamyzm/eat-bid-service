@@ -49,7 +49,9 @@ export function RosterTile() {
                   <BusinessCells
                     cells={cells}
                     standingId={standingId}
-                    label={`사업장마다 넣은 값과 등수${hasReceived ? ', 추천' : ''}`}
+                    label={
+                      hasReceived ? '사업장마다 넣은 값, 등수, 추천' : '사업장마다 넣은 값과 등수'
+                    }
                     words={
                       <>
                         <span>넣은 값</span>

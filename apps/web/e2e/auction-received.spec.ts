@@ -42,7 +42,10 @@ test('넣지 않은 사업장을 고르면 마감 전에 받은 추천이 칸, �
 
   await expect(leadNumber(page)).toHaveText('안 넣음');
   await expect(leadLines(page)).toContainText(`추천 ${received}%`);
-  await expect(leadLines(page)).toContainText(/낙찰보다 0\.\d{3}%p 낮은 값/);
+  await expect(leadLines(page)).toContainText('넣었으면 낙찰인 값');
+  await expect(tile(page, 'roster').locator('[data-slot="notice-plot"]')).toContainText(
+    `추천 ${received}`
+  );
   await expect(pickedCell(page)).toContainText(new RegExp(`추천\\s*${received}\\s*안 넣음`));
   await expect(
     tile(page, 'past').locator('[data-slot="tile-figure"]').getByText(received, { exact: true })
@@ -69,6 +72,12 @@ test('한 곳만 등록한 계정도 넣지 않은 공고에서 받은 추천과
   await expect(leadNumber(page)).toHaveText('안 넣음');
   await expect(leadLines(page)).toContainText(`추천 ${received}%`);
   await expect(pickedCell(page)).toContainText(/안 넣음\s*[\d,]+원/);
+});
+
+test('유찰된 공고도 넣지 않은 한 곳이 받은 추천을 사업장 칸에 보인다', async ({ page }) => {
+  await openNotice(page, NOTICE.failedNotEntered, { account: '1' });
+  const received = await receivedRate(page, NOTICE.failedNotEntered, '301');
+  await expect(pickedCell(page)).toContainText(received);
 });
 
 for (const { title, account } of [

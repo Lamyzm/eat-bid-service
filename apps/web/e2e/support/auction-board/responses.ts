@@ -39,6 +39,7 @@ import {
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  FAILED_NOT_ENTERED_ID,
   LOW_FLOOR_ID,
   LATE_ID,
   OPENED_ID,
@@ -102,6 +103,8 @@ function roundOf(auctionId: string): Round | undefined {
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
     return { ...sample, id: FAILED_ID, openedAt: kstAt(-1, 11, 30), bids: sample.bids.slice(-3) };
+  if (auctionId === FAILED_NOT_ENTERED_ID)
+    return { ...sample, id: auctionId, openedAt: kstAt(-1, 11, 30), bids: [] };
   if (auctionId === NOT_ENTERED_ID)
     return {
       ...sample,

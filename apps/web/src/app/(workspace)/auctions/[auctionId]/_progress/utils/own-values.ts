@@ -3,6 +3,7 @@
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { hasOwnValue } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { cutRateOf, gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
@@ -111,9 +112,7 @@ export function valuesAfter(
   outcome: Opened,
   businesses: readonly OwnBusiness[]
 ): readonly OwnValue[] {
-  const seen = outcome.rows.filter(
-    ({ bid, shownValue }) => bid !== null || shownValue.state === 'value'
-  );
+  const seen = outcome.rows.filter(hasOwnValue);
   const offered = seen.some(({ shownValue }) => shownValue.state === 'value');
   return named(
     seen.map(({ businessId, bid, shownValue }) => ({

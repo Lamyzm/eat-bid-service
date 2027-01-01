@@ -207,6 +207,7 @@ export function stripValues(input: {
   return {
     rows,
     entered,
+    hasValues: values.length > 0,
     cells: valueCells(rows, biddable),
     words: headWords(rows),
     offer:

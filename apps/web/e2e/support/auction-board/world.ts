@@ -26,6 +26,9 @@ export const SAME_DAY_ID = '9307';
 /** 어제 개찰했고 내 사업장이 한 곳도 넣지 않은 공고다. 학교의 지난 회차에는 없다. */
 export const NOT_ENTERED_ID = '9313';
 
+/** 어제 유찰됐고 내 사업장이 한 곳도 넣지 않은 공고다. 학교의 지난 회차에는 없다. */
+export const FAILED_NOT_ENTERED_ID = '9314';
+
 /** 학교, 지역, 명단 자료를 모두 못 읽는 공고와 그 학교다. */
 export const BROKEN_ID = '9308';
 export const BROKEN_ORGANIZATION_ID = '44';

@@ -15,9 +15,9 @@ import {
   type OwnValue
 } from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
 import {
+  offeredIn,
   receivedOf,
-  type NoticeValues,
-  type OfferedValue
+  type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -98,8 +98,8 @@ function placeRows(
   roster: readonly RosterRow[] | null
 ): OwnSheet {
   // 넣은 사업장은 재생한 추천, 넣지 않은 사업장은 마감 전에 받은 추천이다.
-  const offeredTo = (businessId: string): OfferedValue | null =>
-    valuesOf(businessId).picked ?? receivedOf(outcome, businessId);
+  const offeredTo = (businessId: string) =>
+    offeredIn({ ...valuesOf(businessId), received: receivedOf(outcome, businessId) });
   const showOffer = outcome.rows.some(({ businessId }) => offeredTo(businessId) !== null);
   const names = new Map(businesses.map(({ businessId, name }) => [businessId, name]));
   return {

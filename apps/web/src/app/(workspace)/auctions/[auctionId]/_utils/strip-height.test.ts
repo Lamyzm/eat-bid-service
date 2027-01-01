@@ -7,7 +7,7 @@ const height = (facts: Partial<StripFacts>) =>
     stripHeight({
       stage: 'before',
       count: 1,
-      entered: 0,
+      hasValues: false,
       hasRebid: false,
       hasReceived: false,
       ...facts
@@ -28,13 +28,13 @@ describe('휴대폰의 파란 칸 높이', () => {
     );
   });
 
-  test('유찰된 공고에 넣은 한 곳은 칸이 서고, 넣지 않은 한 곳은 단계가 선다', () => {
+  test('유찰된 공고의 한 곳은 넣은 값이나 받은 추천이 있으면 칸이 서고, 없으면 단계가 선다', () => {
     const failed = { stage: 'failed', count: 1 } as const;
-    expect(height({ ...failed, entered: 1 })).toBeGreaterThan(height({ ...failed, entered: 0 }));
+    expect(height({ ...failed, hasValues: true })).toBeGreaterThan(height(failed));
   });
 
   test('재공고가 없는 유찰 공고는 값 자리를 비워 두지 않는다', () => {
-    const failed = { stage: 'failed', count: 3, entered: 1 } as const;
+    const failed = { stage: 'failed', count: 3, hasValues: true } as const;
     expect(height({ ...failed, hasRebid: true })).toBeGreaterThan(
       height({ ...failed, hasRebid: false })
     );
