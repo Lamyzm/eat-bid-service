@@ -1,0 +1,232 @@
+/* 사용 설명서의 배치다(#1633). 길이는 `guide-screen.css`의 `--g` 배수라 노트북보다 큰 창에서 함께 커진다. 1024부터는 번호 목록이 왼쪽에 붙어 있고, 그
+   아래에서는 맨 위에 선다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='manual'],
+  [data-manual-sheet] {
+    --manual-point: var(--figure-point);
+    color: var(--eb-ink-1);
+    letter-spacing: -0.015em;
+    word-break: keep-all;
+    :is(h1, h2, h3, h4) {
+      letter-spacing: -0.035em;
+      line-height: 1.3;
+      text-wrap: balance;
+    }
+    p {
+      text-wrap: pretty;
+    }
+  }
+  [data-slot='manual'] {
+    font-size: calc(1.125 * var(--g));
+    line-height: 1.55;
+  }
+  :is([data-slot='manual'], [data-manual-sheet]) [data-tone] {
+    &[data-tone='sky'] {
+      --tone-ground: var(--eb-tile-sky);
+      --tone-ink: var(--eb-tile-sky-ink);
+      --tone-sub: var(--eb-tile-sky-sub);
+      --tone-press: var(--eb-tile-sky-track);
+    }
+    &[data-tone='teal'] {
+      --tone-ground: var(--eb-tile-teal);
+      --tone-ink: var(--eb-tile-teal-ink);
+      --tone-sub: var(--eb-tile-teal-sub);
+      --tone-press: var(--eb-tile-teal-track);
+    }
+    &[data-tone='amber'] {
+      --tone-ground: var(--eb-tile-amber);
+      --tone-ink: var(--eb-tile-amber-ink);
+      --tone-sub: var(--eb-tile-amber-sub);
+      --tone-press: var(--eb-tile-amber-track);
+    }
+    &[data-tone='grey'] {
+      --tone-ground: var(--eb-tile-grey);
+      --tone-ink: var(--eb-tile-grey-ink);
+      --tone-sub: var(--eb-tile-grey-sub);
+      --tone-press: var(--eb-tile-grey-line);
+    }
+  }
+
+  /* ── 번호 목록 ── */
+  [data-slot='manual'] > aside {
+    padding: calc(0.875 * var(--g)) calc(1.25 * var(--g)) calc(1.625 * var(--g));
+    > h1 {
+      font-size: calc(2.75 * var(--g));
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    > nav {
+      margin-top: calc(1 * var(--g));
+    }
+  }
+  [data-slot='manual-numbers'] {
+    display: grid;
+    gap: calc(1.25 * var(--g));
+    > div {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(0.875 * var(--g)) calc(0.75 * var(--g));
+      > p {
+        grid-column: 1 / -1;
+        font-weight: 600;
+        color: var(--eb-ink-2);
+      }
+      > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(0.375 * var(--g));
+        &[data-long] {
+          grid-column: 1 / -1;
+        }
+        > p {
+          width: 100%;
+          font-weight: 700;
+          /* 글꼴이 오기 전에는 글자가 넓어 두 줄로 접혔다가 펴지면서 아래가 밀린다. */
+          white-space: nowrap;
+        }
+      }
+    }
+    a {
+      display: grid;
+      width: calc(3.25 * var(--g));
+      height: calc(3.25 * var(--g));
+      place-items: center;
+      border-radius: calc(0.875 * var(--g));
+      background: var(--tone-ground);
+      color: var(--tone-ink);
+      font-size: calc(1.4375 * var(--g));
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      transition: background-color var(--motion-duration-state);
+      @variant hover {
+        background: var(--tone-press);
+      }
+      &[aria-current] {
+        background: var(--eb-tile-blue);
+        color: var(--eb-tile-blue-ink);
+      }
+    }
+  }
+  [data-slot='manual-more'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(0.5 * var(--g));
+    margin-top: calc(1.125 * var(--g));
+    > a {
+      display: inline-flex;
+      min-height: calc(3 * var(--g));
+      align-items: center;
+      padding: 0 calc(0.75 * var(--g));
+      border-radius: calc(0.875 * var(--g));
+      background: var(--eb-tile-grey);
+      font-weight: 700;
+      @variant hover {
+        background: var(--eb-tile-grey-line);
+      }
+    }
+  }
+  :is([data-slot='manual'], [data-manual-sheet]) a:focus-visible {
+    outline: 3px solid var(--eb-ink-1);
+    outline-offset: 3px;
+  }
+
+  @variant lg {
+    [data-slot='manual'] {
+      display: grid;
+      grid-template-columns: calc(19.5 * var(--g)) minmax(0, 1fr);
+      gap: calc(1.25 * var(--g));
+      padding: 0 calc(1.25 * var(--g)) 0 calc(2 * var(--g));
+      > aside {
+        position: sticky;
+        top: var(--workspace-header-height);
+        align-self: start;
+        height: calc(100dvh - var(--workspace-header-height));
+        overflow-y: auto;
+        padding: calc(1 * var(--g)) 0 calc(1.5 * var(--g));
+        > h1 {
+          font-size: calc(2.5 * var(--g));
+        }
+      }
+      [data-slot='manual-numbers'] {
+        gap: calc(1.125 * var(--g));
+        a {
+          width: calc(2.875 * var(--g));
+          height: calc(2.875 * var(--g));
+          font-size: calc(1.3125 * var(--g));
+        }
+      }
+      > aside [data-slot='manual-more'] {
+        display: grid;
+        justify-items: start;
+        gap: calc(0.125 * var(--g));
+        margin-top: calc(1 * var(--g));
+        > a {
+          min-height: calc(2.5 * var(--g));
+          padding: 0;
+          background: none;
+          font-weight: 600;
+          color: var(--eb-ink-2);
+          @variant hover {
+            color: var(--eb-ink-1);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 좁은 창에서 떠 있는 `사진 번호` 단추다. 설명서가 끝나는 곳에서 함께 멈춰 바닥글을 가리지 않는다. shadcn `Button`의 utility를 이겨야 해서 층 밖에
+   둔다. */
+[data-slot='manual-float'] {
+  position: sticky;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  width: max-content;
+  height: 3.625rem;
+  gap: 0.5rem;
+  margin: -4.625rem auto 0;
+  padding: 0 1.5rem;
+  border-radius: 1.8125rem;
+  background: var(--eb-ink-1);
+  color: var(--eb-panel);
+  box-shadow: 0 0.5rem 1.5rem var(--figure-shadow);
+  font-size: 1.1875rem;
+  @variant hover {
+    background: var(--eb-ink-2);
+  }
+  > b {
+    min-width: 1.1em;
+    font-size: 1.625rem;
+    font-weight: 800;
+  }
+  /* 첫머리에 번호가 다 보이는 동안은 띄우지 않는다. */
+  &:not([data-up]) {
+    visibility: hidden;
+  }
+  @variant lg {
+    display: none;
+  }
+}
+[data-manual-sheet] {
+  --g: 1rem;
+  max-height: 88dvh;
+  gap: 0.25rem;
+  overflow-y: auto;
+  padding: 1.25rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  border-radius: 1.5rem 1.5rem 0 0;
+  font-size: 1.125rem;
+  > [data-slot='sheet-title'] {
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  > [data-slot='sheet-close'] {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    background: var(--eb-tile-grey);
+  }
+}

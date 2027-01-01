@@ -30,7 +30,7 @@ async function measureShift(page: Page) {
 }
 
 for (const size of PC_SCREENS) {
-  test(`${size.width}×${size.height}에서 스크롤 없이 설치 단추와 찾는 칸과 묶음 여섯이 보인다`, async ({
+  test(`${size.width}×${size.height}에서 스크롤 없이 설치 단추와 찾는 칸과 사용 설명서와 묶음 여섯이 보인다`, async ({
     page
   }) => {
     await page.setViewportSize(size);
@@ -40,7 +40,8 @@ for (const size of PC_SCREENS) {
       ratio: 1
     });
     const groups = page.getByRole('group', { name: '도움말 묶음' }).getByRole('link');
-    await expect(groups).toHaveCount(6);
+    await expect(groups).toHaveCount(7);
+    await expect(groups.first()).toHaveAttribute('href', '/guide');
     for (const group of await groups.all()) await expect(group).toBeInViewport({ ratio: 1 });
   });
 }

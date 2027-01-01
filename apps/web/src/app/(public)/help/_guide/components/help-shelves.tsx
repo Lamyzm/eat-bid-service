@@ -1,6 +1,8 @@
 /**
  * @module 책임: 찾기 칸 아래에 서는 목록들 — 묶음 여섯을 고르는 목록과, 묶음마다 그 안의 글 목록 — 을 그린다. 누르면 같은 자리에서 바뀐다(#1596).
+ * 처음 온 사람이 먼저 볼 사용 설명서는 묶음 위에 두고, 누르면 그 화면으로 간다(#1633).
  */
+import Link from 'next/link';
 import { Fragment } from 'react';
 
 import { Icons } from '@/shared/ui/icons';
@@ -29,6 +31,11 @@ export function HelpShelves({ groups }: { readonly groups: readonly HelpGroup[] 
     <>
       <HelpShelf label='도움말 묶음'>
         <ul>
+          <li>
+            <Link href='/guide' data-slot='help-row'>
+              <HelpRow name='사용 설명서' note='사진을 보면서 차례로 따라 해요' />
+            </Link>
+          </li>
           {groups.map((group) => (
             <li key={group.id}>
               <HelpPick to={group.id} data-slot='help-row'>
