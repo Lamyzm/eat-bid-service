@@ -21,6 +21,9 @@ export interface WorkBusiness {
   readonly linked: boolean;
 }
 
+/** 등록한 차례가 값을 정한다. */
+export type IndexedBusiness = WorkBusiness & { readonly index: number };
+
 const DAY = 24 * HOUR;
 const rate = (value: number) => ({ value: value.toFixed(4), unit: 'percentage-points' as const });
 const won = (value: number) => ({ amount: `${Math.round(value)}.00`, currency: 'KRW' as const });
@@ -79,7 +82,7 @@ function summaryOf(national: Cell, cells: readonly Cell[]) {
 
 export function noticeValuesResponse(
   notices: readonly WorkNotice[],
-  businesses: readonly (WorkBusiness & { readonly index: number })[],
+  businesses: readonly IndexedBusiness[],
   nopass: boolean,
   unopened: (auctionId: string) => boolean = () => false
 ) {
@@ -114,19 +117,33 @@ export function noticeValuesResponse(
 }
 
 /** 번호가 7로 나누어떨어지는 공고를 넣었다. 사업장마다 넣은 공고가 달라 한 공고를 넣은 사업장 수도 여러 가지다. */
-const enteredBusinesses = (auctionId: string, businesses: readonly WorkBusiness[]) =>
+const enteredBusinesses = (auctionId: string, businesses: readonly IndexedBusiness[]) =>
   Number(auctionId) % 7 === 0
     ? businesses.filter(
         ({ businessId, linked }) => linked && (Number(auctionId) / 7 + Number(businessId)) % 3 !== 0
       )
     : [];
 
+/** 추천대로 넣은 곳, 다르게 넣은 곳, 기초금액을 몰라 비율이 없는 곳이 한 공고에 섞인다. 값이 없는 공고에도 넣은 금액은 있다. */
+function enteredAmount({ wire }: WorkNotice, { businessId, index }: IndexedBusiness) {
+  const { auctionAttemptId, baseAmount } = wire;
+  const offered = noticePercent(auctionAttemptId, index);
+  const percent = (Number(auctionAttemptId) / 7 + Number(businessId)) % 6 === 2 ? 91.27 : offered;
+  return {
+    businessId,
+    amount: won((Number(baseAmount?.amount ?? 8_400_000) * percent) / 100),
+    rate: baseAmount === null ? null : rate(percent)
+  };
+}
+
 export function enteredResponse(
   notices: readonly WorkNotice[],
-  businesses: readonly WorkBusiness[]
+  businesses: readonly IndexedBusiness[],
+  withAmounts: boolean
 ) {
   return myEnteredAuctionsV1ResponseSchema.parse({
-    auctions: notices.flatMap(({ wire: { auctionAttemptId } }) => {
+    auctions: notices.flatMap((notice) => {
+      const { auctionAttemptId } = notice.wire;
       const entered = enteredBusinesses(auctionAttemptId, businesses);
       return entered.length === 0
         ? []
@@ -134,7 +151,10 @@ export function enteredResponse(
             {
               auctionId: auctionAttemptId,
               businessIds: entered.map(({ businessId }) => businessId),
-              observedAt: now()
+              observedAt: now(),
+              ...(withAmounts
+                ? { amounts: entered.map((business) => enteredAmount(notice, business)) }
+                : {})
             }
           ];
     }),

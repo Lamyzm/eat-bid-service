@@ -151,7 +151,11 @@ function privateResponse(
     return scene === 'norecent' ? problem(503) : Response.json(bidHistoryResponse(chosen));
   }
   if (pathname === myEnteredAuctionsV1Operations.listMyEnteredAuctions.openApiPath)
-    return known ? Response.json(enteredResponse(notices(), chosen)) : problem(403);
+    return known
+      ? Response.json(
+          enteredResponse(notices(), chosen, params.getAll('include').includes('amounts'))
+        )
+      : problem(403);
   if (pathname === myNoticeValuesV1Operations.getMyNoticeValues.openApiPath) {
     if (!known) return problem(403);
     if (scene === 'novalue') return problem(503);

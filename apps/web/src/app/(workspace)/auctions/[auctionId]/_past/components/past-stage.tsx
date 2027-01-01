@@ -5,7 +5,7 @@
 
 import type { CSSProperties } from 'react';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { sumOf } from '../utils/past-cells';

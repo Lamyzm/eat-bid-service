@@ -6,10 +6,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
 
-import {
-  BoardPlot,
-  type PlotBox
-} from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot, type PlotBox } from '@/shared/ui/expand-board/board-plot';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 

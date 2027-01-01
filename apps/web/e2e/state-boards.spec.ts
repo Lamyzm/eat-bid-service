@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 import { signedInStorageState } from './support/session-fixture';
 import { WORK_SESSION_COOKIE_PREFIX } from './support/work/account';
-import { nameSearch, workReady } from './support/work/work-page';
+import { findName, workReady } from './support/work/work-page';
 
 // 이름으로 찾기는 브라우저가 직접 다시 읽는 일이라 서버 렌더를 거치지 않고 transport의 브라우저 갈래를 지난다.
 test.use({ storageState: signedInStorageState('127.0.0.1', `${WORK_SESSION_COOKIE_PREFIX}3`) });
@@ -33,7 +33,7 @@ test('쓰던 중 API가 401을 돌려주면 같은 주소에서 화면 전체가
       })
     })
   );
-  await nameSearch(page).fill('윤슬');
+  await findName(page, '윤슬');
 
   const takeover = page.locator('[data-slot="sign-in-required"]');
   await expect(

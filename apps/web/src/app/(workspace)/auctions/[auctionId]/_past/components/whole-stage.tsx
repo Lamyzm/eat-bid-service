@@ -3,7 +3,7 @@
 
 import type { CSSProperties } from 'react';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { formatValuePercent } from '@/shared/lib/number-format';

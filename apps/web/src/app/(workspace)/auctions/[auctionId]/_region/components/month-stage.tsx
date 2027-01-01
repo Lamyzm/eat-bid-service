@@ -9,7 +9,7 @@ import { memo } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import { ColumnScroller } from '@/app/(workspace)/auctions/[auctionId]/_components/column-scroller';
 import { MONTH_ROWS, type MonthRow } from '../utils/month-rows';
 import type { MarketMonth } from '../utils/months';

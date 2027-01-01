@@ -6,10 +6,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
-import {
-  BoardPlot,
-  type PlotBox
-} from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot, type PlotBox } from '@/shared/ui/expand-board/board-plot';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath, crowdSwarm, type CrowdDot } from '../utils/past-crowd';
 import { columnCount, drawnNow, pictureScale, type PastPicture } from '../utils/past-picture';

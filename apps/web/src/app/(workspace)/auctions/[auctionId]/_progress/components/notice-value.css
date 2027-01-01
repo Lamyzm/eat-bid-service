@@ -1,0 +1,39 @@
+/* 첫 칸의 값 자리가 정하는 크기다(#1547). 폭을 값의 글자 크기로 정해 두어, 사업장 이름이 길거나 값이 낱말로 바뀌어도 옆의 사업장 칸이 밀리지 않는다. 줄의 꼴은
+   `entities/own-value`의 `offer-value.css`가 정한다. */
+@reference '../../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='notice-value'] {
+    --value-size: clamp(3.75rem, 41cqh, 6.25rem);
+    --act-height: 2rem;
+    --act-width: 4rem;
+    width: calc(var(--value-size) * 4.4 + 1.5rem);
+  }
+  /* 날짜는 숫자처럼 읽으므로 낱말보다 크게 선다. `12월 31일`이 폭에 든다. */
+  [data-rebid] > [data-slot='value-main'] {
+    font-size: calc(var(--value-size) * 0.96);
+  }
+  @variant lg {
+    @media (height <= 700px) {
+      [data-slot='notice-value'] {
+        --value-size: 3.375rem;
+        --money-height: 2.25rem;
+      }
+    }
+  }
+  /* 노트북을 확대한 폭이다. 값이 한 단 작아야 사업장 다섯 칸에 숫자가 든다. */
+  @media (1024px <= width < 1240px) {
+    [data-slot='notice-value'] {
+      --value-size: 3.25rem;
+    }
+  }
+  @variant max-lg {
+    [data-slot='notice-value'] {
+      --value-size: min(3.75rem, 17cqw);
+      --act-height: 2.75rem;
+      --money-height: 3rem;
+      width: auto;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-/** @module 책임: 표 위의 칩 줄을 그린다. 누르면 걸리는 거름과 그 건수, 그리고 이미 고른 조건(누르면 빠진다)이다. */
+/** @module 책임: 지금 걸려 있는 거름을 칩으로 그린다. 누르면 그 거름만 빠진다. */
 'use client';
 
 import { groupDigits } from '@/shared/lib/number-format';
@@ -8,64 +8,26 @@ import { Toggle } from '@/shared/ui/toggle';
 
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
-import { conditionChips, filterChips, includeChips, type FilterChip } from '../utils/present-chips';
+import { appliedChips, itemUnknownChip } from '../utils/present-chips';
 import { HeldCount } from './held-count';
 
-interface ChipsProps {
-  readonly summary: NoticeSummary;
-  readonly onChange: (patch: Partial<NoticeSearch>) => void;
-}
+const SIZE = 'h-8 gap-0.5 rounded-chip pr-1.5 pl-2 text-table font-bold tracking-tight max-lg:h-11';
 
-function CountChip({
-  chip: { key, label, joined, count, most, on, patch },
+export function NoticeChips({
+  summary,
   onChange
 }: {
-  readonly chip: FilterChip;
-  readonly onChange: ChipsProps['onChange'];
+  readonly summary: NoticeSummary;
+  readonly onChange: (patch: Partial<NoticeSearch>) => void;
 }) {
-  return (
-    <Toggle
-      data-chip={key}
-      aria-label={joined === undefined ? undefined : `${label} ${groupDigits(count)}`}
-      data-joined={joined === undefined ? undefined : ''}
-      className='h-9 cursor-pointer gap-1 rounded-control bg-press px-2 max-lg:h-11 data-joined:-ml-1.5 data-joined:rounded-l-none data-joined:pl-1 text-label font-semibold text-ink-1 hover:bg-line hover:text-ink-1 aria-pressed:bg-brand-weak aria-pressed:text-brand-strong aria-pressed:hover:bg-brand-weak-2'
-      pressed={on}
-      // 0건인 거름은 눌러도 빈 목록이다. 이미 걸려 있으면 풀 수 있어야 한다.
-      disabled={count === 0 && !on}
-      onPressedChange={() => onChange(patch)}
-    >
-      {joined ?? label}{' '}
-      <HeldCount
-        count={groupDigits(count)}
-        most={groupDigits(Math.max(most, count))}
-        className='font-medium text-ink-3 tabular-nums'
-      />
-    </Toggle>
-  );
-}
-
-/** 지역이나 품목이 적히지 않아 빠진 공고를 함께 보는 단추다. 거름이 아니라 더하기라 제목 곁에 따로 둔다. */
-export function IncludeChips({ summary, onChange }: ChipsProps) {
-  return includeChips(summary).map((chip) => (
-    <CountChip key={chip.key} chip={chip} onChange={onChange} />
-  ));
-}
-
-export function NoticeChips({ summary, onChange }: ChipsProps) {
-  const filters = filterChips(summary);
-  // 고른 조건은 `최근 넣은 지역` 바로 뒤에 둔다. 맨 뒤에 두면 좁은 창에서 줄 밖으로 밀려 무엇으로 걸렀는지 안 보인다.
-  const recent = filters.filter(({ key }) => key === 'recent');
-  const rest = filters.filter(({ key }) => key !== 'recent');
+  const unknown = itemUnknownChip(summary);
   return (
     <>
-      {recent.map((chip) => (
-        <CountChip key={chip.key} chip={chip} onChange={onChange} />
-      ))}
-      {conditionChips(summary).map(({ key, label, patch }) => (
+      {appliedChips(summary).map(({ key, label, patch }) => (
         <Button
           key={key}
           variant='chip-brand'
-          className='max-lg:h-11'
+          className={SIZE}
           data-chip={key}
           aria-label={`${label} 조건 빼기`}
           onClick={() => onChange(patch)}
@@ -74,9 +36,24 @@ export function NoticeChips({ summary, onChange }: ChipsProps) {
           <Icons.close aria-hidden />
         </Button>
       ))}
-      {rest.map((chip) => (
-        <CountChip key={chip.key} chip={chip} onChange={onChange} />
-      ))}
+      {unknown === null ? null : (
+        <Toggle
+          data-chip={unknown.key}
+          className={`${SIZE} cursor-pointer gap-0.5 bg-press text-ink-2 hover:bg-line hover:text-ink-2 aria-pressed:bg-press aria-pressed:text-ink-2 [&_svg]:size-3.5`}
+          pressed={unknown.on}
+          // 0건이면 눌러도 목록이 그대로다. 이미 켜져 있으면 끌 수 있어야 한다.
+          disabled={unknown.count === 0 && !unknown.on}
+          onPressedChange={() => onChange(unknown.patch)}
+        >
+          {unknown.label}{' '}
+          <HeldCount
+            count={`${groupDigits(unknown.count)}건`}
+            most={`${groupDigits(Math.max(unknown.most, unknown.count))}건`}
+            className='tabular-nums'
+          />
+          {unknown.on ? <Icons.close aria-hidden /> : <Icons.add aria-hidden />}
+        </Toggle>
+      )}
     </>
   );
 }

@@ -62,7 +62,7 @@ export function countNote(summary: NoticeSummary, sidoCode: string | null): stri
   return isRemoved(summary, whole.id) ? `${which}는 뺀 건수예요` : `${which}도 포함한 건수예요`;
 }
 
-function buttonsOf(
+export function buttonsOf(
   summary: NoticeSummary,
   shown: readonly Area[],
   nameOf: (area: Area) => string

@@ -4,7 +4,8 @@
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
-import { formatValuePercent } from '@/shared/lib/number-format';
+import { isSameValue } from '@/entities/own-value/utils/own-value';
+import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
 
 import type { LineNotice } from './day-notices';
 import { absentWord, noticeWord, resultWord, type NoticeWord } from './notice-word';
@@ -38,7 +39,7 @@ function suggestedValue(row: NoticeValueRowWire | null, businessId: string) {
   return cell?.state === 'value'
     ? {
         percent: formatValuePercent(cell.position.baseRelativeRate.value),
-        amount: cell.position.amount.amount
+        won: wonDigits(cell.position.amount.amount)
       }
     : null;
 }
@@ -55,9 +56,8 @@ function businessValue(
       ? null
       : { businessId, isEntered: false, percent: suggested.percent, suggested: null, result: null };
   const percent = bid.rate === null ? null : formatValuePercent(bid.rate);
-  // 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 금액을 알면 금액으로 견준다.
-  const isSame =
-    suggested === null || suggested.percent === percent || suggested.amount === bid.amount;
+  const won = bid.amount === null ? null : wonDigits(bid.amount);
+  const isSame = suggested === null || isSameValue({ percent, won }, suggested);
   return {
     businessId,
     isEntered: true,

@@ -4,7 +4,8 @@
 - Date: 2026-11-18
 - Supersedes: [PDR-0011](0011-work-screen-pass-values-per-business.md) 결정 4(넘겨주기)와 결정 3·5의 배치(88% 값 줄마다·공고번호 복사).
   0011의 나머지(화면 이름·N번 값·하한율 묶음·두지 않는 것)는 그대로다.
-- Superseded-by: [PDR-0030](0030-work-row-opens-auction-detail.md) (결정 5 — 공고 줄은 공고 상세로 가는 링크), [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) (결정 4 — 마감일 칩은 오늘 마감 포함 30일 묶음의 목차)
+- Superseded-by: [PDR-0030](0030-work-row-opens-auction-detail.md) (결정 5 — 공고 줄은 공고 상세로 가는 링크), [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) (결정 4 — 마감일 칩은 오늘 마감 포함 30일 묶음의 목차),
+  [PDR-0053](0053-work-first-screen-by-deadline.md) (결정 1 중 값을 복사하는 단추를 두지 않는 것 — 고른 공고의 추천 금액을 복사한다. 넘겨주기와 사용자가 누르는 완료 표시는 여전히 두지 않는다)
 - Issue: #241 (큐 #239 5번, 구현 정본 #239 댓글 6960906002)
 
 ## 결정
@@ -47,5 +48,5 @@
 
 - 화면: `/work`(`apps/web/src/app/(workspace)/work`), [`screen-system.md`](../screen-system.md) §10.5, [`ui-words.md`](../ui-words.md)의
   `넘겨주기` 줄 삭제.
-- 검사: `pnpm copy:lint`의 화면 범위 규칙(`copy-screen-word`)이 넣을 공고 소스의 복사·넘겨주기·완료 표시 말을 막는다.
+- 검사: `pnpm copy:lint`의 화면 범위 규칙(`copy-screen-word`)이 넣을 공고 소스의 넘겨주기·완료 표시 말을 막는다. `복사`는 PDR-0053에서 풀었다.
 - 값의 표시 형식은 [ADR 0074](../../adr/0074-bid-value-shows-base-relative-percent.md)를 따른다.

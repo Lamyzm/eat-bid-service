@@ -10,12 +10,12 @@ import type { OpenAuction } from '@/api/auctions';
 
 import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { firstNotice } from '../utils/first-notice';
-import type { NoticeValues } from './use-notice-values';
+import type { OwnOf } from './use-notice-own';
 
 export function useShownNotice(
   list: NoticeList | null,
   selectedId: string | null,
-  values: NoticeValues
+  ownOf: OwnOf
 ): OpenAuction | 'waiting' | null {
   const [held, setHeld] = useState<{ readonly condition: string; readonly id: string } | null>(
     null
@@ -27,18 +27,7 @@ export function useShownNotice(
   const shown =
     find(selectedId) ??
     (held?.condition === condition ? find(held.id) : undefined) ??
-    firstNotice(notices, (id) => {
-      const read = values(id);
-      switch (read.kind) {
-        case 'row':
-          return read.row;
-        case 'loading':
-          return 'waiting';
-        case 'gone':
-        case 'failed':
-          return null;
-      }
-    });
+    firstNotice(notices, ownOf);
   if (
     shown !== null &&
     shown !== 'waiting' &&

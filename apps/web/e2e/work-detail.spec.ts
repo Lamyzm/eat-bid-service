@@ -1,5 +1,5 @@
 /**
- * @module 책임: 넣을 공고 카드의 학교 이름이 공고 상세로 가고, 돌아오면 걸어 둔 조건·고른 공고·목록을 내린 자리가 그대로인지 넓은 창과 휴대폰에서 본다.
+ * @module 책임: 넣을 공고 카드의 학교 이름이 값이 크게 선 사업장을 고른 채 공고 상세로 가고, 돌아오면 걸어 둔 조건·고른 공고·목록을 내린 자리가 그대로인지 넓은 창과 휴대폰에서 본다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -61,7 +61,7 @@ for (const [name, back] of [
     const left = await pickDeepNotice(page);
     expect(left.place.box).toBeGreaterThan(0);
     await card(page).getByRole('link', { name: left.name, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/auctions/${left.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/auctions/${left.id}\\?biz=\\d+$`));
     await expect(page.getByRole('heading', { level: 1, name: left.name })).toBeVisible();
     await hydrated(backLink(page));
     await back(page);
@@ -76,7 +76,7 @@ test('휴대폰에서도 아래 판의 학교 이름으로 상세에 가고, 상
   const left = await pickDeepNotice(page);
   const sheet = page.locator('[data-notice-sheet]');
   await sheet.getByRole('link', { name: left.name, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/auctions/${left.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/auctions/${left.id}\\?biz=\\d+$`));
   await expect(page.getByRole('heading', { level: 1, name: left.name })).toBeVisible();
   await expect(sheet.filter({ visible: true })).toHaveCount(0);
   // 판의 뒤 배경이 남으면 상세가 눌리지 않는다.

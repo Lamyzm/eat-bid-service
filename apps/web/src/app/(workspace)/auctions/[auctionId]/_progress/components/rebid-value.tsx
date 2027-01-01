@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
+import { ON_TILE } from '@/shared/ui/expand-board/on-tile';
 
 import type { Rebid } from '../utils/rebid';
-import { ON_TILE } from '../utils/tile';
-import './offer-value.css';
 
 /** 요일과 시각은 글자 수가 늘 같다. 읽는 동안 이 폭을 비워 두면 시각이 선 뒤에도 링크가 제자리에 있다. */
 const TIME_ROOM = '월요일 00:00 개찰';

@@ -7,7 +7,7 @@ import { formatCount, formatValuePercent, groupDigits } from '@/shared/lib/numbe
 import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import {
   NoticeStrip,
   StripAside,
