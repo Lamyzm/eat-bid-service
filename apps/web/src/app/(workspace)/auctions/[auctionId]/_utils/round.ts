@@ -5,7 +5,7 @@
 import type { OrganizationRoundsRead } from '@/api/organizations';
 import { compareInstants, instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
-import { monthDayText } from './clock-text';
+import { datedText, monthDayText, yearText } from './clock-text';
 import { firmNameOf } from './names';
 import { rateOf, type Rate } from './rate';
 
@@ -124,14 +124,10 @@ export function placeOf(rate: Rate, round: Round, skip: string | null): number |
   return placeAmong(rate, floor, points, skip);
 }
 
-/** 견줄 시각과 해가 다르면 해를 붙인다(`25년 6월 14일`). 견줄 시각은 `rounds-window`의 `yearBasis`가 정한다. */
-export function recentDay(round: Round, basis: string | undefined): string {
-  const year = yearOf(round);
-  return basis === undefined || yearOf({ openedAt: basis }) === year
-    ? round.monthDay
-    : `${year.slice(2)}년 ${round.monthDay}`;
+export function recentDay(round: Pick<Round, 'openedAt'>, basis: string | undefined): string {
+  return datedText(round.openedAt, basis);
 }
 
 export function yearOf(round: Pick<Round, 'openedAt'>): string {
-  return kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 4);
+  return yearText(round.openedAt);
 }

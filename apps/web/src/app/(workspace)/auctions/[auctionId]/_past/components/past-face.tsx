@@ -19,14 +19,18 @@ import {
 import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import {
+  datedText,
+  narrowDatedText
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapSize } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { yearBasis } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
 import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
-import { pastScale } from '../utils/past-scale';
+import { pastScale, wholeTicks } from '../utils/past-scale';
 import { faceSeries, seenSeries, type PastSeries } from '../utils/past-series';
 import { nowTags, pastTags } from '../utils/past-tags';
 import {
@@ -38,14 +42,14 @@ import {
   type OpenNotice,
   type PastView
 } from '../utils/past-view';
-import { OPEN_NOTICE } from '../utils/round-head';
+import { FaceFoot } from './face-foot';
 import { NowMarks } from './now-marks';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
 /** 달마다의 낙찰값(`88.619`)이 이웃과 떨어져 읽히는 열의 폭이다. 이만큼 못 서면 오래된 공고부터 뺀다. */
 const COLUMN = 50;
-/** 좁은 칸은 열도 좁아 `12월 90%`가 이웃한 달에 닿는다. */
-const COLUMN_NARROW = 60;
+/** 좁은 칸은 공고가 적게 서므로 `12월 90%`까지 이웃과 떨어져 읽히는 폭이다. */
+const COLUMN_NARROW = 59;
 const NARROW = 560;
 /** 그림 아래 달과 낙찰값 두 줄의 높이다. */
 const FOOT = 46;
@@ -92,11 +96,12 @@ export function PastFace({
     );
   const series = faceSeries(recent, standing, values, { now, isReading });
   const isOn = (key: string) => lineShown(shown, key, true);
+  const basis = yearBasis(rounds, open.openedAt, asOf);
   return (
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
-        {recentDay(last, yearBasis(rounds, open.openedAt, asOf))} {last.win.name} 낙찰
+        {recentDay(last, basis)} {last.win.name} 낙찰
         {last.floor === null
           ? null
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
@@ -119,6 +124,7 @@ export function PastFace({
               height={height}
               recent={recent}
               open={open}
+              basis={basis}
               all={series}
               now={now}
               isOn={isOn}
@@ -161,6 +167,7 @@ function FacePlot({
   height,
   recent,
   open,
+  basis,
   all,
   now,
   isOn
@@ -169,14 +176,16 @@ function FacePlot({
   readonly height: number;
   readonly recent: readonly Round[];
   readonly open: OpenNotice;
+  /** 값표의 날짜에 해를 붙일지 견줄 시각이다. */
+  readonly basis: string | undefined;
   /** 범례에 선 줄이다. 끈 줄도 들어 있다. */
   readonly all: readonly PastSeries[];
   readonly now: NowColumn | null;
   readonly isOn: (key: string) => boolean;
 }) {
   const narrow = width < NARROW;
-  const left = narrow ? 0 : 46;
-  const right = narrow ? 70 : 150;
+  const left = narrow ? 20 : 46;
+  const right = narrow ? 64 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
   const room = Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)));
   const rounds = roundsAround(recent, open.openedAt, now === null ? room : Math.max(2, room - 1));
@@ -209,10 +218,15 @@ function FacePlot({
       ? pastTags({ scale, round: last, series, floor: true, ...place })
       : nowTags({ scale, now: drawn, ...place });
   const [first] = tags;
-  const day = now === null ? last?.monthDay : now.monthDay;
+  const dated = narrow ? narrowDatedText : datedText;
+  const day = now?.monthDay ?? (last === undefined ? null : dated(last.openedAt, basis));
   return (
     <>
-      {narrow ? null : <PastAxis ticks={scale.ticks} x={left - 8} ink='fill-tile-sub' />}
+      <PastAxis
+        ticks={narrow ? wholeTicks(scale.ticks) : scale.ticks}
+        x={narrow ? left - 4 : left - 8}
+        ink='fill-tile-sub'
+      />
       <g transform={`translate(${left} 0)`}>
         <PastPlotLayers
           plot={plot}
@@ -220,7 +234,7 @@ function FacePlot({
           width={past}
           height={inner.height}
           active={active}
-          banded={isBanded(last, open)}
+          banded={isBanded(last, open.auctionId)}
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}
@@ -230,22 +244,7 @@ function FacePlot({
             />
           }
         />
-        {plot.columns.map(({ round, x, note }) => (
-          <g key={round.auctionId} textAnchor='middle' className='text-table tabular-nums'>
-            {round.auctionId === open.auctionId ? (
-              <text x={x} y={height - 26} className='fill-ink-1 font-bold'>
-                {OPEN_NOTICE}
-              </text>
-            ) : (
-              <text x={x} y={height - 26} className='fill-tile-sub font-medium'>
-                {round.month}월{note === null ? null : ` ${note}`}
-              </text>
-            )}
-            <text x={x} y={height - 7} className='fill-plot-won-ink font-bold'>
-              {round.win === null ? null : rateDigits(round.win.rate)}
-            </text>
-          </g>
-        ))}
+        <FaceFoot columns={plot.columns} openId={open.auctionId} bottom={height} />
         {drawn === null ? null : (
           <g transform={`translate(${past} 0)`}>
             <rect
@@ -274,11 +273,12 @@ function FacePlot({
         )}
       </g>
       <g transform={`translate(${width - right} 0)`}>
-        {day === undefined || first === undefined ? null : (
+        {day === null || first === undefined ? null : (
           <text
             data-slot='past-tag-date'
-            x={8}
+            x={narrow ? right : 8}
             y={first.at - DATE_RISE}
+            textAnchor={narrow ? 'end' : 'start'}
             className='fill-tile-sub text-table font-semibold tabular-nums'
           >
             {day}

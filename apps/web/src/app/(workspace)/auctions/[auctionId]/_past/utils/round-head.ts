@@ -1,10 +1,13 @@
 /**
- * @module 책임: 펼친 지난 낙찰의 공고 하나를 부르는 글 — 표 머리의 날짜와 해, 품목과 업체, 읽어 주는 한 문장 — 을 만든다.
+ * @module 책임: 지난 낙찰의 공고 하나를 부르는 글 — 접힌 그림의 열 이름, 펼친 표 머리의 날짜와 해, 품목과 업체, 읽어 주는 한 문장 — 을 만든다.
  */
+import { dotDayOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { yearOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+
+import type { PastColumn } from './past-plot';
 
 export interface RoundHead {
   /** 지금 연 공고다. 다른 공고를 골라도 이 표시는 남는다. */
@@ -17,6 +20,27 @@ export interface RoundHead {
 
 /** 지금 연 공고의 머리에 적는 말이다. */
 export const OPEN_NOTICE = '이 공고';
+
+/**
+ * 접힌 그림의 열 이름이다. 달로 부르고, 같은 달이 두 번 서면 그 둘은 날짜로 부른다(`12.1`, `12.31`). 하한율 표지가 붙은 공고가 나란히 서면 `12.31 88%`가 이웃에 닿아
+ * 달로 부른다.
+ */
+export function columnNames(
+  columns: readonly Pick<PastColumn, 'round' | 'note'>[],
+  openId: string
+): readonly string[] {
+  const months = columns
+    .filter(({ round }) => round.auctionId !== openId)
+    .map(({ round }) => round.month);
+  const isNoted = (index: number) => (columns[index]?.note ?? null) !== null;
+  return columns.map(({ round, note }, index) => {
+    if (round.auctionId === openId) return OPEN_NOTICE;
+    const isTwice = months.filter((month) => month === round.month).length > 1;
+    const isTight = isNoted(index) && (isNoted(index - 1) || isNoted(index + 1));
+    const name = isTwice && !isTight ? dotDayOf(round.openedAt) : `${round.month}월`;
+    return note === null ? name : `${name} ${note}`;
+  });
+}
 
 /** 보이는 공고가 여러 해에 걸쳤다. 날짜만 적으면 어느 해인지 알 수 없다. */
 export function spansYears(rounds: readonly Round[]): boolean {
@@ -50,7 +74,7 @@ export function headOf(
     };
   const before = rounds[index - 1];
   const starts = before === undefined || yearOf(before) !== yearOf(round);
-  const day = `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`;
+  const day = dotDayOf(round.openedAt);
   return {
     open,
     year: starts && !open ? year : null,

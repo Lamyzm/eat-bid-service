@@ -91,12 +91,11 @@ describe('지난 낙찰에서 고른 것', () => {
     expect(shownIndexOf([], [], SOON)).toBe(-1);
   });
 
-  test('지난 목록에 아직 없는 공고를 열면 이웃한 공고에 흰 띠를 깔지 않는다', () => {
+  test('연 공고가 지난 목록에 없으면 이웃한 공고에 흰 띠를 깔지 않는다', () => {
     const [round] = rounds;
-    expect(isBanded(round, { auctionId: '1', failed: false })).toBe(true);
-    expect(isBanded(round, { auctionId: '막 명단이 나온 공고', failed: false })).toBe(false);
-    expect(isBanded(round, { auctionId: '유찰된 공고', failed: true })).toBe(true);
-    expect(isBanded(undefined, { auctionId: '유찰된 공고', failed: true })).toBe(false);
+    expect(isBanded(round, '1')).toBe(true);
+    expect(isBanded(round, '유찰됐거나 막 명단이 나온 공고')).toBe(false);
+    expect(isBanded(undefined, '1')).toBe(false);
   });
 
   test('업체를 빼거나 넘치게 더해도 남은 업체의 색은 그대로다', () => {

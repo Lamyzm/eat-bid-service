@@ -60,6 +60,13 @@ export interface PastScale {
   readonly beyondOf: (round: Round) => readonly BeyondValue[];
 }
 
+/** 좁은 칸의 눈금 글이다. `89.5`가 설 자리가 없어 정수만 적는다. */
+export function wholeTicks(ticks: PastScale['ticks']): PastScale['ticks'] {
+  return ticks
+    .filter(({ value }) => Number.isInteger(value))
+    .map((tick) => ({ ...tick, text: String(tick.value) }));
+}
+
 /** 값이 축에서 서는 수다. */
 export function shiftOf(rate: Rate, round: Round, offset: boolean): number | null {
   if (!offset) return rate.at;

@@ -10,10 +10,8 @@ import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/rea
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
 import { useOfferedValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-offered-values';
-import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { useNowColumn } from '../hooks/use-now-column';
 import { usePastView } from '../hooks/use-past-view';
 import { PAST_TILE } from '../utils/tile';
@@ -24,24 +22,18 @@ const PastFull = lazyFull(() => import('./past-full'));
 export function PastTile() {
   const { notice, asOf } = useAuctionScope();
   const rounds = useRounds();
-  const outcome = useOutcome();
   const read = useEatbidValues();
   const values = useOfferedValues(read);
   const { standing } = useStanding();
   const picks = usePastView(notice.items);
   const now = useNowColumn();
-  const open = {
-    auctionId: notice.auctionId,
-    openedAt: notice.openedAt,
-    failed: outcome.kind === 'ready' && stageOf(outcome.value) === 'failed'
-  };
   return (
     <BoardTile {...PAST_TILE} onIntent={PastFull.preload} full={<PastFull picks={picks} />}>
       <ReadFace state={rounds}>
         {(found) => (
           <PastFace
             rounds={found}
-            open={open}
+            open={notice}
             asOf={asOf}
             standing={standing}
             values={values}

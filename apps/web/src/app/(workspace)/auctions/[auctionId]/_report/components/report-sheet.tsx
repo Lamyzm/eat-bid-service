@@ -27,7 +27,7 @@ const USUAL_FLOOR_RATE = 90;
 
 export function ReportSheet({ report }: { readonly report: Report }) {
   const { notice, now, stage, own, roster } = report;
-  const [, ...facts] = noticeFacts(notice);
+  const [, ...facts] = noticeFacts(notice, report.yearBasis);
   const winner = roster?.kind === 'ready' ? roster.value.find(({ won }) => won) : undefined;
   const { hour, minute } = kstTimeOf(now);
   const [year, month, day] = kstDateTextOf(now).split('-').map(Number);
@@ -125,8 +125,7 @@ function OwnTable({ sheet }: { readonly sheet: OwnSheet }) {
 }
 
 function Past({ report }: { readonly report: Report }) {
-  const { notice, stage, standing, values } = report;
-  const open = { auctionId: notice.auctionId, failed: stage === 'failed' };
+  const { notice, standing, values } = report;
   return (
     <Part title={PAST_TILE.title} state={report.rounds}>
       {(found) => {
@@ -143,7 +142,7 @@ function Past({ report }: { readonly report: Report }) {
             <PastChart
               rounds={rounds}
               active={active}
-              banded={isBanded(rounds[active], open)}
+              banded={isBanded(rounds[active], notice.auctionId)}
               series={series}
             />
             <table data-part='past'>

@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { datedText, narrowDatedText } from './clock-text';
+import { noticeFacts } from './facts';
+import type { Notice } from './notice';
 import { recentDay, type Round } from './round';
 import { reachesNow, yearBasis } from './rounds-window';
 
@@ -36,6 +39,24 @@ describe('회차의 날짜에 붙는 해', () => {
     const open = openedOn('2025-01-20T02:00:00Z', '1월 20일');
     const end = openedOn('2025-11-20T02:00:00Z', '11월 20일');
     expect(recentDay(open, yearBasis([open, end], open.openedAt, TODAY))).toBe('25년 1월 20일');
+  });
+
+  test('머리 줄과 좁은 값표도 아래 칸과 같은 해를 붙인다', () => {
+    const openedAt = '2025-12-25T02:00:00Z';
+    const basis = yearBasis([{ openedAt } as Round], openedAt, TODAY);
+    const notice = {
+      itemLabel: '육류',
+      openedAt,
+      baseAmount: '1000000',
+      floorRate: null
+    } as Notice;
+    expect(noticeFacts(notice, basis)[1]).toBe('25년 12월 25일 목요일 11:00 개찰');
+    expect(narrowDatedText(openedAt, basis)).toBe('25.12.25');
+    expect(narrowDatedText(openedAt, openedAt)).toBe('12월 25일');
+  });
+
+  test('해를 넘겨 개찰할 공고에는 해를 붙이지 않는다', () => {
+    expect(datedText('2027-01-04T02:00:00Z', '2026-12-30T02:00:00Z')).toBe('1월 4일');
   });
 
   test('견줄 회차가 없으면 날짜만 적는다', () => {
