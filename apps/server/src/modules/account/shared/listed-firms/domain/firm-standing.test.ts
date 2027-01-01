@@ -30,7 +30,6 @@ const firm: FirmPeriodTotals = {
   awardedAmount: null,
   lastOpenedOn: kstDate("2026-12-30"),
   highBids: { bidCount: 0, awardedCount: 0, averageAwardCount: sum("0") },
-  seatAreaCodeValueIds: [72n],
   mainArea: { codeValueId: 72n, bidCount: 90 },
   singleItemBidCount: 50,
   severalItemBidCount: 0,
@@ -81,11 +80,14 @@ describe("업체 목록의 묶음", () => {
 });
 
 describe("처음에 목록에서 빼 두는 업체", () => {
-  test("우리 고객, 전화하지 않을 업체, 빼기로 한 지역에 한 건이라도 넣은 업체를 까닭과 함께 낸다", () => {
-    expect(place({ seatAreaCodeValueIds: [71n, 72n] }, {
+  test("우리 고객, 전화하지 않을 업체, 빼기로 한 지역에 가장 많이 넣은 업체를 까닭과 함께 낸다", () => {
+    expect(place({ mainArea: { codeValueId: 71n, bidCount: 90 } }, {
       customerSupplierPartyIds: new Set([42n]),
       declinedSupplierPartyIds: new Set([42n]),
     }).setAside).toEqual(["customer", "declined", "excluded-area"]);
+    // 가장 많이 넣은 지역이 다르거나 그 지역을 모르면 지역 때문에 빼지 않는다.
+    expect(place({ mainArea: { codeValueId: 72n, bidCount: 51 } }).setAside).toEqual([]);
+    expect(place({ mainArea: null }).setAside).toEqual([]);
   });
 
   test("넣은 공고 대부분이 계정이 든 한 자리일 때만 고객이 있는 자리에만 넣는 업체다", () => {
@@ -96,14 +98,14 @@ describe("처음에 목록에서 빼 두는 업체", () => {
     expect(place({ mainArea: { codeValueId: 72n, bidCount: 79 } }, occupied).setAside).toEqual([]);
     expect(place({ topItems: [{ item: "육류", bidCount: 30 }, { item: "가금류", bidCount: 20 }] }, occupied).setAside).toEqual([]);
     expect(place({ singleItemBidCount: 19, topItems: [{ item: "육류", bidCount: 19 }] }, occupied).setAside).toEqual([]);
-    expect(place({ mainArea: null, seatAreaCodeValueIds: [] }, occupied).setAside).toEqual([]);
+    expect(place({ mainArea: null }, occupied).setAside).toEqual([]);
     // 여러 품목을 함께 사는 공고도 분모다. 그래서 그런 공고에 주로 넣는 업체는 한 품목 공고가 모두 같은 품목이어도 매인 업체가 아니다.
     expect(place({ singleItemBidCount: 30, severalItemBidCount: 900, topItems: [{ item: "육류", bidCount: 30 }] }, occupied).setAside).toEqual([]);
     expect(place({ severalItemBidCount: 11 }, occupied).setAside).toEqual([]);
   });
 
   test("기준을 적지 않았으면 묶음을 나누지 않고 우리 고객과 전화하지 않을 업체만 가른다", () => {
-    expect(place({ lastOpenedOn: kstDate("2026-01-02"), seatAreaCodeValueIds: [71n] }, { rule: null, customerSupplierPartyIds: new Set([42n]) }))
+    expect(place({ lastOpenedOn: kstDate("2026-01-02"), mainArea: { codeValueId: 71n, bidCount: 90 } }, { rule: null, customerSupplierPartyIds: new Set([42n]) }))
       .toEqual({ standing: null, setAside: ["customer"] });
   });
 });

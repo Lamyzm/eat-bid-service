@@ -140,7 +140,8 @@ export function firmPlacer(context: PlacementContext): (firm: FirmPeriodTotals) 
       setAside: [
         ...known(firm),
         ...active ? [] : ["inactive" as const],
-        ...firm.seatAreaCodeValueIds.some((id) => excluded.has(id)) ? ["excluded-area" as const] : [],
+        // 여러 시군에 함께 열린 공고가 많아 넣은 지역 전부로 가르면 다른 시군의 업체까지 빠진다. 가장 많이 넣은 지역 하나만 본다.
+        ...firm.mainArea !== null && excluded.has(firm.mainArea.codeValueId) ? ["excluded-area" as const] : [],
         ...seat !== null && context.occupiedSeats.has(seat) ? ["occupied-seat" as const] : [],
       ],
     };

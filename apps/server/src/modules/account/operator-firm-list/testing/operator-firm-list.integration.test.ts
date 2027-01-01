@@ -165,8 +165,9 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
 
       const view = await run(later.list.read());
       expect(view.rule).toEqual(saved);
+      // 예시푸드도 빼는 지역의 공고에 넣었지만 가장 많이 넣은 지역이 달라 남는다.
       expect(view.firms.map((firm) => [firm.totals.supplierPartyId, firm.placement])).toEqual([
-        [linkedSupplierPartyId, { standing: { bidsMany: true, awardedFew: true, awardedPercentOfAverage: 24 }, setAside: ["customer", "excluded-area"] }],
+        [linkedSupplierPartyId, { standing: { bidsMany: true, awardedFew: true, awardedPercentOfAverage: 24 }, setAside: ["customer"] }],
         [DECLINED_FIRM, { standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 131 }, setAside: ["declined", "excluded-area"] }],
         [QUIET_FIRM, { standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 0 }, setAside: ["inactive"] }],
       ]);
@@ -175,9 +176,9 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
       // 계정이 든 자리에만 넣는 업체는 지역을 빼지 않아도 까닭이 남는다. 뺀 자리는 세지 않는다.
       await owner.unsafe(`insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
         values (${customer.workspaceId}, ${GIMHAE}, ${MEAT}, '${FIRST}', ${operator.principalId})`);
-      expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer", "excluded-area", "occupied-seat"]);
+      expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer", "occupied-seat"]);
       await owner.unsafe(`update app.account_seat set removed_at = '${LATER}', removed_by_principal_id = ${operator.principalId}`);
-      expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer", "excluded-area"]);
+      expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer"]);
 
       // 시군구로 나누는 도의 전체는 자리가 아니다. 거절하면 앞 기준이 그대로 지금 값이다.
       expect(await failure(later.rules.set({ rule: { ...rule, excludedAreaCodeValueIds: [GYEONGNAM] }, actorPrincipalId: operator.principalId })))

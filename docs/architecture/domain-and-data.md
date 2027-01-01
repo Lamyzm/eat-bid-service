@@ -510,7 +510,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 운영자가 전국 업체 목록을 나누고 거르는 기준의 권위다([ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md) 결정 4). 운영자 경로만 쓰고 더하기만 한다. 마지막 줄이 지금 기준이다.
 
 - 기준은 많이 넣는 업체의 투찰 수, 견줄 수 있는 평균 낙찰 수, 적은 업체로 보는 평균 대비 몫, 요즘 넣는 업체로 보는 날수, 하한율에 곱하는 배수, 자리 하나에만 넣는 업체로 보는 몫,
-  목록에서 빼는 자리 지역이다. 저장소가 공개라 숫자를 코드와 문서에 적지 않는다.
+  목록에서 빼는 자리 지역(업체가 가장 많이 넣은 지역이 여기 들면 뺀다)이다. 저장소가 공개라 숫자를 코드와 문서에 적지 않는다.
 - 줄이 없으면 정하지 않은 것이다. 기본값으로 메우지 않고, 목록은 수만 내고 업체를 나누지 않는다.
 
 #### 업체와의 통화 (`app.operator_call`, `app.operator_firm_hold`, `app.operator_call_list_entry`, `app.operator_call_script_change`)

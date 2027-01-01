@@ -3,7 +3,7 @@ import { auctionItemAtomSchema, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { canonicalDecimal, krw } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
-import { bigintArrayLiteral, firstRow, joinedBigints } from "../../../../../../platform/database/sql-values";
+import { bigintArrayLiteral, firstRow } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../../domain/kst-day";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
@@ -32,7 +32,6 @@ interface FirmRow {
   readonly high_bid_count: number | null;
   readonly high_bid_awarded_count: number | null;
   readonly high_bid_average_award_count: string | null;
-  readonly seat_area_code_value_ids: string;
   readonly main_area_code_value_id: string | null;
   readonly main_area_bid_count: number | null;
   readonly single_item_bid_count: number;
@@ -60,7 +59,6 @@ function totalsOf(row: FirmRow): FirmPeriodTotals {
       awardedCount: row.high_bid_awarded_count,
       averageAwardCount: canonicalDecimal(row.high_bid_average_award_count, AVERAGE_SCALE),
     },
-    seatAreaCodeValueIds: joinedBigints(row.seat_area_code_value_ids),
     mainArea: row.main_area_code_value_id === null || row.main_area_bid_count === null
       ? null
       : { codeValueId: bigintValue(row.main_area_code_value_id), bidCount: row.main_area_bid_count },
@@ -83,7 +81,6 @@ export const firmPeriodQuery = (buildId: bigint, supplierPartyIds?: readonly big
            firm.bid_count, firm.awarded_count, firm.average_award_count::text, firm.next_rank_count, firm.below_floor_count,
            firm.awarded_amount::text, (firm.last_opened_at at time zone 'Asia/Seoul')::date::text as last_opened_on,
            firm.high_bid_floor_multiplier::text, firm.high_bid_count, firm.high_bid_awarded_count, firm.high_bid_average_award_count::text,
-           array_to_string(firm.seat_area_code_value_ids, ',') as seat_area_code_value_ids,
            firm.main_area_code_value_id::text, firm.main_area_bid_count,
            firm.single_item_bid_count, firm.several_item_bid_count,
            first_item.code as first_item, firm.first_item_bid_count, second_item.code as second_item, firm.second_item_bid_count
