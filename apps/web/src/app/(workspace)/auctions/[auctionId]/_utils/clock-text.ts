@@ -1,4 +1,4 @@
-/** @module 책임: 공고 상세의 날짜 글(`11월 20일`, `11월 20일 금요일 11:00`, `11:20`)을 계약 시각에서 한 꼴로 만든다. */
+/** @module 책임: 공고 상세의 날짜 글(`11월 20일`, `25년 11월 20일`, `11.20`, `11:20`)을 계약 시각에서 한 꼴로 만든다. */
 import {
   instantMilliseconds,
   kstDateDays,
@@ -23,8 +23,36 @@ export function weekdayText(instant: string): string {
   return WEEKDAYS[(kstDateDays(kstDateTextOf(instantMilliseconds(instant))) + 4) % 7] ?? '';
 }
 
-export function dayClockText(instant: string): string {
-  return `${monthDayText(instant)} ${weekdayText(instant)} ${clockText(instant)}`;
+/** `11.20` */
+export function dotDayOf(instant: string): string {
+  const [, month, day] = kstDateTextOf(instantMilliseconds(instant)).split('-');
+  return `${Number(month)}.${Number(day)}`;
+}
+
+/** 견줄 시각보다 앞선 해면 해를 붙인다(`25년 6월 14일`). 견줄 시각은 `rounds-window`의 `yearBasis`가 정한다. */
+export function datedText(instant: string, basis: string | undefined): string {
+  const day = monthDayText(instant);
+  return isPastYear(instant, basis) ? `${yearText(instant).slice(2)}년 ${day}` : day;
+}
+
+/** `25년 11월 20일 목요일 11:00` */
+export function dayClockText(instant: string, basis: string | undefined): string {
+  return `${datedText(instant, basis)} ${weekdayText(instant)} ${clockText(instant)}`;
+}
+
+/** `datedText`가 들어가지 않는 좁은 자리의 글이다(`25.6.14`). */
+export function narrowDatedText(instant: string, basis: string | undefined): string {
+  return isPastYear(instant, basis) ? dotDateOf(instant) : monthDayText(instant);
+}
+
+/** 앞으로 개찰할 공고는 해가 바뀌어도 해를 붙이지 않는다. */
+function isPastYear(instant: string, basis: string | undefined): boolean {
+  return basis !== undefined && yearText(instant) < yearText(basis);
+}
+
+/** `2026` */
+export function yearText(instant: string): string {
+  return kstDateTextOf(instantMilliseconds(instant)).slice(0, 4);
 }
 
 /** `2025년 9월` */

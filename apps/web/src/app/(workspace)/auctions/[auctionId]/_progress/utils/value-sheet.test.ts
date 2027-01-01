@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test';
 
 import { cutRateOf, gapOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
-import type { EatbidCell, OwnValue } from './own-values';
+import type {
+  EatbidCell,
+  OwnValue
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { placeMarks, valueSheet } from './value-sheet';
 
 const money = (value: string, amount = '8841000') => ({ rate: cutRateOf(value), amount });

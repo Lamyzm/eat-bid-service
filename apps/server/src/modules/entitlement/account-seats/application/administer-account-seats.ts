@@ -5,7 +5,7 @@
  * 같은 자리에 다른 계정이 있어도 거절하지 않는다. 겹침을 막는 대신 누가 있는지를 응답에 싣는다(결정 3).
  */
 import { maxAccountSeatChanges, type AuctionItemAtom } from "@eatbid/contracts";
-import { seatAreaCodeOf, type Clock, type Temporal } from "@eatbid/domain";
+import { seatAreaCodeOf, seatAreasOfNotice, type Clock, type Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
@@ -42,9 +42,20 @@ export interface OccupiedSeat {
   readonly accounts: readonly SeatAccount[];
 }
 
-/** 자리 지역마다 최근 12달 공고 수다. 고를 수 있는 지역을 모두 담는다. 0은 그 시군구를 적은 공고가 없었다는 뜻이고, 도 `전체`로 열린 공고는 있을 수 있다. */
+export interface SeatAreaAuctionCount {
+  readonly areaCodeValueId: bigint;
+  /** 0은 그 시군구를 적은 공고가 없었다는 뜻이다. 도 `전체`로 열린 공고는 `wholeSido`가 따로 센다. */
+  readonly auctionCount: number;
+  /**
+   * 이 자리에 따로 열리는 시도 `전체` 공고다. 없으면 null이다. 시도 하나가 자리인 곳의 자기 `전체`는 위의 수를 고르는 코드에 들고, 그런 곳 가운데 광주에만
+   * 전남광주 `전체`가 따로 열린다.
+   */
+  readonly wholeSido: { readonly area: CodeReferenceRecord; readonly auctionCount: number } | null;
+}
+
+/** 자리 지역마다 최근 12달 공고 수다. 고를 수 있는 지역을 모두 담는다. */
 export interface SeatAuctionCounts extends Omit<EligibilityAreaYearCountsRecord, "areas"> {
-  readonly areas: readonly { readonly areaCodeValueId: bigint; readonly auctionCount: number }[];
+  readonly areas: readonly SeatAreaAuctionCount[];
 }
 
 export interface SeatsView {
@@ -84,6 +95,12 @@ export class SeatAreaNotSelectable extends Error {
   }
 }
 
+interface SeatAreas {
+  readonly groups: SeatsView["areaGroups"];
+  /** 시도마다의 `전체` 코드다. 고를 자리가 없는 시도도 든다. 옛 전남 `전체`가 그렇다. */
+  readonly sidos: readonly CodeReferenceRecord[];
+}
+
 interface StoredSeats {
   readonly current: readonly AccountSeatRecord[];
   readonly changes: readonly AccountSeatChangeRecord[];
@@ -93,13 +110,42 @@ interface StoredSeats {
  * 코드마다 센 수를 자리마다 하나로 줄인다. 자리 하나에 드는 코드들은 같은 공고에 함께 나오는 일이 많아 더하면 부풀고(광주 다섯 구는 다섯 배), 그래서 가장 많은
  * 코드의 수를 쓴다.
  */
-function seatAuctionCounts(areas: readonly CodeReferenceRecord[], counts: EligibilityAreaYearCountsRecord): SeatAuctionCounts {
+function seatAuctionCounts({ groups, sidos }: SeatAreas, counts: EligibilityAreaYearCountsRecord): SeatAuctionCounts {
   const largest = new Map<string, number>();
   for (const { code, auctionCount } of counts.areas) {
     const seat = seatAreaCodeOf(code);
     if (seat !== null) largest.set(seat, Math.max(largest.get(seat) ?? 0, auctionCount));
   }
-  return { ...counts, areas: areas.map((area) => ({ areaCodeValueId: area.codeValueId, auctionCount: largest.get(area.code) ?? 0 })) };
+  const countOf = new Map(counts.areas.map(({ code, auctionCount }) => [code, auctionCount]));
+  return {
+    ...counts,
+    areas: groups.flatMap((group) => group.areas).map((area) => ({
+      areaCodeValueId: area.codeValueId,
+      auctionCount: largest.get(area.code) ?? 0,
+      wholeSido: wholeSidoOf(area.code, sidos, countOf),
+    })),
+  };
+}
+
+/**
+ * 이 자리에 따로 열리는 시도 `전체`와 그 공고 수다. 어느 자리에 열리는지는 공고를 자리로 거를 때와 같은 규칙에 묻는다. 전남광주의 시군처럼 `전체` 코드 둘이
+ * 덮는 자리는 공고가 많은 코드 하나를 쓴다. 두 코드를 함께 적은 공고가 있어 더하면 두 번 센다. 수가 같으면 코드가 뒤인 지금 시도를 쓴다.
+ */
+function wholeSidoOf(
+  seatCode: string,
+  sidos: readonly CodeReferenceRecord[],
+  countOf: ReadonlyMap<string, number>,
+): SeatAreaAuctionCount["wholeSido"] {
+  const opened = sidos
+    .filter(({ code }) => seatAreaCodeOf(code) === null && opensAtSeat(code, seatCode))
+    .map((area) => ({ area, auctionCount: countOf.get(area.code) ?? 0 }))
+    .sort((left, right) => right.auctionCount - left.auctionCount || right.area.code.localeCompare(left.area.code));
+  return opened[0] ?? null;
+}
+
+function opensAtSeat(areaCode: string, seatCode: string): boolean {
+  const opened = seatAreasOfNotice([areaCode], [seatCode]);
+  return opened.kind === "known" && opened.seatAreaCodes.length > 0;
 }
 
 const seatKey = (seat: Pick<AccountSeatRecord, "area" | "item">) => `${seat.area.codeValueId}:${seat.item}`;
@@ -129,8 +175,8 @@ export class AdministerAccountSeats {
     readonly items: readonly AuctionItemAtom[];
     readonly actorPrincipalId: bigint;
   }): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound | SeatAreaNotSelectable> {
-    return this.attempt(() => this.areaGroups()).pipe(
-      Effect.flatMap((groups) => {
+    return this.attempt(() => this.seatAreas()).pipe(
+      Effect.flatMap(({ groups }) => {
         const selectable = new Set(groups.flatMap((group) => group.areas).map((area) => area.codeValueId));
         return input.areaCodeValueIds.every((id) => selectable.has(id)) ? Effect.void : Effect.fail(new SeatAreaNotSelectable());
       }),
@@ -151,8 +197,8 @@ export class AdministerAccountSeats {
 
   list(): Effect.Effect<SeatsView, AccountSeatsUnavailable> {
     return this.attempt(async () => {
-      const [areaGroups, yearCounts, current] = await Promise.all([
-        this.areaGroups(),
+      const [seatAreas, yearCounts, current] = await Promise.all([
+        this.seatAreas(),
         this.areas.yearCounts(),
         this.snapshot.run((transaction) => this.store.current(transaction)),
       ]);
@@ -164,18 +210,22 @@ export class AdministerAccountSeats {
         occupied.set(seatKey(seat), { areaCodeValueId: seat.area.codeValueId, item: seat.item, accounts });
       }
       return {
-        areaGroups,
+        areaGroups: seatAreas.groups,
         occupied: [...occupied.values()],
-        auctionCounts: yearCounts === null ? null : seatAuctionCounts(areaGroups.flatMap((group) => group.areas), yearCounts),
+        auctionCounts: yearCounts === null ? null : seatAuctionCounts(seatAreas, yearCounts),
         asOf,
       };
     });
   }
 
-  private async areaGroups(): Promise<SeatsView["areaGroups"]> {
-    return (await this.areas.listAreas()).groups
-      .map((group) => ({ sido: group.all, areas: [group.all, ...group.parts].filter((area) => seatAreaCodeOf(area.code) === area.code) }))
-      .filter((group) => group.areas.length > 0);
+  private async seatAreas(): Promise<SeatAreas> {
+    const { groups } = await this.areas.listAreas();
+    return {
+      groups: groups
+        .map((group) => ({ sido: group.all, areas: [group.all, ...group.parts].filter((area) => seatAreaCodeOf(area.code) === area.code) }))
+        .filter((group) => group.areas.length > 0),
+      sidos: groups.map((group) => group.all),
+    };
   }
 
   /** 쓰기를 커밋한 뒤에 새로 읽어 답한다. 같은 transaction에서 읽으면 두 운영자가 동시에 넣은 겹침이 두 응답 모두에서 빠진다. */

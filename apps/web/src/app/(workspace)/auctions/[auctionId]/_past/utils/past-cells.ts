@@ -11,7 +11,8 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { PastLine } from './past-lines';
+import type { NowColumn } from './now-column';
+import { isOwnLine, ownKey, type PastLine } from './past-lines';
 import { valueText } from './past-tags';
 
 export interface PastCell {
@@ -51,6 +52,19 @@ export function cellOf(
     tone: won ? 'won' : place === 0 ? 'low' : 'plain',
     place: places && !won && place !== null && place > 0 ? `${place}등` : null
   };
+}
+
+/** 명단이 나오기 전의 이 공고다. 아직 없는 낙찰값, 하한, 참여 업체 수는 빈칸이다. 하한을 몰라 하한과의 차이도 말할 수 없다. */
+export function nowCellOf(line: PastLine, now: NowColumn, offset: boolean): PastCell {
+  const bids = now.others.filter(({ kind }) => kind === 'own');
+  if (line.kind === 'group')
+    return bids.length === 0 ? EMPTY : { text: `${bids.length}곳`, tone: 'plain', place: null };
+  const rate =
+    line.key === 'mine' || line.key === 'eatbid'
+      ? now[line.key]
+      : (bids.find(({ party }) => party !== null && line.key === ownKey(party))?.rate ?? null);
+  if (rate === null && !isOwnLine(line.key)) return { ...EMPTY, text: '' };
+  return rate === null || offset ? EMPTY : { text: rateDigits(rate), tone: 'plain', place: null };
 }
 
 /** 품목이나 하한율이 다른 공고가 섞였다. */

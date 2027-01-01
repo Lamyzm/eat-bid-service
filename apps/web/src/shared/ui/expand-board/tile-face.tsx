@@ -4,7 +4,9 @@
  */
 import type { ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
+import { Toggle } from '@/shared/ui/toggle';
 
 import type { TileTone } from './board-tile';
 import { EntryNumber } from './entry-number';
@@ -96,6 +98,46 @@ export function LegendMark({
   return (
     <span data-slot='legend-mark'>
       <span aria-hidden data-tile-tone={tone} className={className} />
+      {children}
+    </span>
+  );
+}
+
+/** 누르면 그림에서 그 줄이 꺼지고 켜지는 범례다. 칸 전체를 덮은 누름 자리보다 앞에 서서, 눌러도 칸이 펼쳐지지 않는다. */
+export function LegendToggle({
+  className,
+  pressed,
+  onPressedChange,
+  children
+}: {
+  /** 표지의 색과 모양이다. */
+  readonly className: string;
+  readonly pressed: boolean;
+  readonly onPressedChange: (pressed: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Toggle
+      variant='outline'
+      data-slot='legend-toggle'
+      pressed={pressed}
+      onPressedChange={onPressedChange}
+      // 칸 전체를 덮은 누름 자리(z-1)보다 앞에 선다. 손가락으로 누르는 화면에서는 보이는 꼴은 두고 누름 영역만 44px 높이로 넓힌다.
+      className='relative z-2 max-w-48 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0 rounded-cta border-line text-table font-semibold text-ink-3 aria-pressed:bg-panel aria-pressed:text-ink-1'
+    >
+      <span aria-hidden className={cn('size-2.5 shrink-0', className, !pressed && 'opacity-35')} />
+      <span className='truncate'>{children}</span>
+    </Toggle>
+  );
+}
+
+/** 켜고 끄는 범례가 서는 자리다. 켤 줄이 없어도 높이를 남겨, 줄이 생기거나 없어져도 아래 그림이 움직이지 않는다. 좁은 칸에서는 늘 둘째 줄에 선다. */
+export function LegendToggles({ children }: { readonly children: ReactNode }) {
+  return (
+    <span
+      data-slot='legend-toggles'
+      className='flex min-h-8 basis-full flex-wrap gap-x-4 gap-y-1.5 @2xl/tile:basis-auto'
+    >
       {children}
     </span>
   );

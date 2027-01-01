@@ -24,6 +24,11 @@ const operatorSeatsV1ResponseSchema = z.strictObject({
   asOf: instantTextSchema,
 }).meta({ id: "OperatorSeatsV1Response" });
 
+/** 시도 `전체`로 열린 공고 수를 함께 묻는다. 이 query가 없던 서버의 자리 목록은 query를 읽지 않으므로 400이 아니라 무시한다. */
+const operatorSeatsQuerySchema = z.strictObject({
+  include: z.literal("whole-sido").optional(),
+}).meta({ id: "OperatorSeatsQuery" });
+
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 const accountSeatPathSchema = workspacePathSchema.safeExtend({ accountSeatId: positiveBigintTextSchema });
 
@@ -105,12 +110,15 @@ export const operatorAccountSeatV1Operations = {
     summary: "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께, 지역마다 최근 12달 공고 수를 조회한다.",
     tags,
     pathSchema: z.undefined(),
-    querySchema: z.undefined(),
+    querySchema: operatorSeatsQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "고를 자리 조회 성공", schema: operatorSeatsV1ResponseSchema },
     },
-    problemResponses: operatorProblems,
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "조건 형식 오류", schema: problemDetailsSchema },
+    },
   }),
 } as const;
 
@@ -123,3 +131,4 @@ export const operatorAccountSeatV1OperationRegistry = createOperationRegistry([
 
 export type OperatorAccountSeatsV1Response = z.infer<typeof operatorAccountSeatsV1ResponseSchema>;
 export type OperatorSeatsV1Response = z.infer<typeof operatorSeatsV1ResponseSchema>;
+export type OperatorSeatsQuery = z.output<typeof operatorSeatsQuerySchema>;

@@ -9,7 +9,7 @@ import type { OperatorBusinessSlotsV1Response, OperatorCustomerBusiness } from '
 import { businessNumberText, momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { SlotBar } from '@/app/(admin)/admin/customers/_components/slot-bar';
 import { TwoLines } from '@/app/(admin)/admin/customers/_components/two-lines';
-import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
+import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/_hooks/use-focus-heading-after-vanish';
 import {
   SLOTS_UNSET_TEXT,
   overCountOf,

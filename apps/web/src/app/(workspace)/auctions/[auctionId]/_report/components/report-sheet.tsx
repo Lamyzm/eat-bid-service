@@ -7,6 +7,11 @@ import { kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 
 import { faceSeries } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-series';
+import {
+  faceRounds,
+  isBanded,
+  shownIndexOf
+} from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { PAST_TILE } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/tile';
 import { regionTitle } from '@/app/(workspace)/auctions/[auctionId]/_region/utils/tile';
 import { noticeFacts } from '@/app/(workspace)/auctions/[auctionId]/_utils/facts';
@@ -18,12 +23,11 @@ import { pastSheet } from '../utils/past-sheet';
 import { MarketChart, PastChart } from './report-charts';
 import './report.css';
 
-const ROUNDS = 12;
 const USUAL_FLOOR_RATE = 90;
 
 export function ReportSheet({ report }: { readonly report: Report }) {
   const { notice, now, stage, own, roster } = report;
-  const [, ...facts] = noticeFacts(notice);
+  const [, ...facts] = noticeFacts(notice, report.yearBasis);
   const winner = roster?.kind === 'ready' ? roster.value.find(({ won }) => won) : undefined;
   const { hour, minute } = kstTimeOf(now);
   const [year, month, day] = kstDateTextOf(now).split('-').map(Number);
@@ -121,20 +125,26 @@ function OwnTable({ sheet }: { readonly sheet: OwnSheet }) {
 }
 
 function Past({ report }: { readonly report: Report }) {
-  const { standing, values } = report;
+  const { notice, standing, values } = report;
   return (
     <Part title={PAST_TILE.title} state={report.rounds}>
       {(found) => {
-        const rounds = found.filter(({ win }) => win !== null).slice(-ROUNDS);
+        const rounds = faceRounds(found, notice.openedAt);
         if (rounds.length === 0) return null;
-        const series = faceSeries(rounds, standing, values);
+        const series = faceSeries(rounds, standing, values, { now: null, isReading: false });
         const { heads, rows } = pastSheet(rounds, series);
+        const active = shownIndexOf(rounds, [notice.auctionId], notice.openedAt);
         return (
           <>
             <h2>
               {PAST_TILE.title} {formatCount(rounds.length)}
             </h2>
-            <PastChart rounds={rounds} series={series} />
+            <PastChart
+              rounds={rounds}
+              active={active}
+              banded={isBanded(rounds[active], notice.auctionId)}
+              series={series}
+            />
             <table data-part='past'>
               <thead>
                 <tr>

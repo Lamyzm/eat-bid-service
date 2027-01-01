@@ -1,4 +1,4 @@
-/* `이 학교 최다 낙찰` 기본 칸의 줄 수와 높이를 그림 자리에 맞춘다(#1183). 자리 높이에 들어갈 줄 수를 고르고, 넘는 아래 줄은 가린다. */
+/* `이 학교 최다 낙찰` 기본 칸의 줄 수와 높이를 그림 자리에 맞춘다(#1183). 자리 높이에 들어갈 줄 수를 고르고, 넘는 아래 줄은 가린다. 가려질 줄에 내 사업장(data-kept)이 있으면 마지막 보이는 줄과 바꾼다. */
 @layer components {
   [data-slot='firm-lines'] {
     --lines: 7;
@@ -12,7 +12,8 @@
     [data-slot='firm-lines'] {
       --lines: 1;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 2) {
+    [data-slot='firm-lines'] > li:nth-child(n + 2):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 2)) > li:nth-child(1) {
       display: none;
     }
   }
@@ -20,7 +21,8 @@
     [data-slot='firm-lines'] {
       --lines: 2;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 3) {
+    [data-slot='firm-lines'] > li:nth-child(n + 3):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 3)) > li:nth-child(2) {
       display: none;
     }
   }
@@ -28,7 +30,8 @@
     [data-slot='firm-lines'] {
       --lines: 3;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 4) {
+    [data-slot='firm-lines'] > li:nth-child(n + 4):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 4)) > li:nth-child(3) {
       display: none;
     }
   }
@@ -36,7 +39,8 @@
     [data-slot='firm-lines'] {
       --lines: 4;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 5) {
+    [data-slot='firm-lines'] > li:nth-child(n + 5):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 5)) > li:nth-child(4) {
       display: none;
     }
   }
@@ -44,7 +48,8 @@
     [data-slot='firm-lines'] {
       --lines: 5;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 6) {
+    [data-slot='firm-lines'] > li:nth-child(n + 6):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 6)) > li:nth-child(5) {
       display: none;
     }
   }
@@ -52,7 +57,8 @@
     [data-slot='firm-lines'] {
       --lines: 6;
     }
-    [data-slot='firm-lines'] > li:nth-child(n + 7) {
+    [data-slot='firm-lines'] > li:nth-child(n + 7):not([data-kept]),
+    [data-slot='firm-lines']:has(> [data-kept]:nth-child(n + 7)) > li:nth-child(6) {
       display: none;
     }
   }
