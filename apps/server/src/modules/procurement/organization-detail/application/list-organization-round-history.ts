@@ -38,7 +38,7 @@ export interface OrganizationRoundHistoryRecord {
 }
 
 /** 결정이 있는 회차에서는 판정이 보지 않는 칸이다. */
-const ROSTER_NOT_READ = { rosterObserved: false, lowestValidRate: null, validSupplierCount: 0, soloBid: null } as const;
+const ROSTER_NOT_READ = { rosterObserved: false, lowestValidRate: null, lowestValidAmount: null, validSupplierCount: 0, soloBid: null } as const;
 
 function outcomeOf(round: OrganizationHistoryRoundRead): LedgerOutcome {
   const { decision } = round;

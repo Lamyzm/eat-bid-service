@@ -239,6 +239,13 @@ describe("명단에 적힌 금액으로 만드는 투찰 값", () => {
     expect(wire(row.own!.value)).toEqual(["89.0119", "8901190.00"]);
   });
 
+  test("금액이 기초금액의 1,000배에 이르는 줄은 그 값만 모름이다", () => {
+    // 공개 계약의 %는 정수부가 다섯 자리까지다. 넘는 값을 그대로 내면 그 공고가 든 응답 전체가 실패한다.
+    expect(wire(submittedValueOf(money("9999999000.00"), notice.baseAmount))).toEqual(["99999.9900", "9999999000.00"]);
+    const row = ledgerRow(fact({ ...notice, ownLowestRate: rate("90.155"), ownLowestAmount: money("10000000000.00") }), 3n, none);
+    expect(row.own).toEqual({ value: null, belowFloor: false, won: false });
+  });
+
   test("낙찰 값은 낙찰 결정이 가리키는 줄의 금액이고, 결정이 없으면 하한 위 최저 줄의 금액이다", () => {
     const winning = (overrides: Partial<AuctionLedgerFactRecord>) => {
       const outcome = roundOutcomeOf(fact({ ...notice, lowestValidRate: sourceRate(8_890_055), lowestValidAmount: money("8890055.00"), ...overrides }));

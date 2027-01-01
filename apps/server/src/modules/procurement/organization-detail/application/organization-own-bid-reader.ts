@@ -17,7 +17,7 @@ export interface OrganizationOwnBidQuery {
 }
 
 /** 업체 하나가 회차 하나에 낸 투찰이다. 쓸 수 있는 투찰률이 없으면 `ownLowestRate`가 null이고, 그래도 넣은 회차로 센다(장부와 같다). */
-export type OrganizationOwnBidFact = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "baseAmount" | "plannedAmount" | "ownLowestRate">;
+export type OrganizationOwnBidFact = Pick<AuctionLedgerFactRecord, "auctionAttemptId" | "baseAmount" | "plannedAmount" | "ownLowestRate" | "ownLowestAmount">;
 
 export interface OrganizationOwnBidsOfSupplier {
   /** 개찰 늦은 순이다. */

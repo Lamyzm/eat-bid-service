@@ -137,6 +137,9 @@ export function ledgerAmount(baseAmount: Money, rate: BaseRelativeBidRate): Mone
 /** 사정률 10,000%를 소수 셋째 자리 정수로 적은 것이다. 회차 요약 mart가 투찰률 축 낙찰률을 비우는 경계와 같다. */
 const RATE_LIMIT = 10_000n * 1_000n;
 
+/** 기초금액 대비 100,000%를 소수 넷째 자리 정수로 적은 것이다. 공개 계약의 `baseRelativeBidRate`가 담는 끝이다. */
+const BASE_RELATIVE_LIMIT = 100_000n * 10_000n;
+
 /**
  * 투찰률(예정가격 대비 %, 소수 셋째)을 기초금액 대비 %(소수 넷째)로 옮긴다: 투찰률 × 예정가격 ÷ 기초금액, 반올림. 하한율도 같은 길로
  * 이 공고 하한이 된다. 기초금액이 0이거나 예정가격이 기초금액과 같은 축의 금액이 아니면(단가 계약 공고처럼 예정가격이 단가로 적힌
@@ -157,6 +160,7 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
 /**
  * 관측한 투찰 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
  * 다시 셈하면 올림 때문에 사장님이 넣은 금액과 1원이 달라진다. 기초금액이 0이면 %를 셀 수 없어 null이다.
+ * 공개 계약이 담는 정수부 다섯 자리를 넘는 %도 null이다. 그런 줄 하나 때문에 응답 전체가 실패하지 않게 한다.
  */
 export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue | null {
   const base = scaled(baseAmount.amount, 2);
@@ -164,6 +168,7 @@ export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue 
   // 금액과 기초금액이 같은 소수 둘째 계수라 나누면 비율이다. × 100(%) × 10^4(소수 넷째)를 분자에 둔다.
   const numerator = scaled(amount.amount, 2) * 100n * 10_000n;
   const coefficient = (numerator * 2n + base) / (base * 2n);
+  if (coefficient >= BASE_RELATIVE_LIMIT) return null;
   return { rate: baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4)), amount };
 }
 

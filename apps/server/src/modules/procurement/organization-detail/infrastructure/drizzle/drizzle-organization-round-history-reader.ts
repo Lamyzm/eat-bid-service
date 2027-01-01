@@ -2,7 +2,8 @@
  * @module 책임: 학교의 처음 회차부터의 port를 회차 요약(활성 build와 그 뒤에 수집한 공고, ADR 0140)의 기관 범위에서 출발하는 SQL 하나로 구현한다(#1612).
  *
  * 회차 요약의 낙찰값 열(`awarded_bid_rate`)만 읽지 않는다. 그 열은 낙찰 결정이 있는 회차에만 값이 있는데, 결정이 없는 회차도 장부는 하한 위 최저 투찰로 결과를 정한다.
- * 열만 읽으면 `listOrganizationRounds`에서 낙찰값이 있는 회차가 여기서는 비어 보인다. 그래서 결정이 없는 회차만 명단을 읽는다.
+ * 열만 읽으면 `listOrganizationRounds`에서 낙찰값이 있는 회차가 여기서는 비어 보인다. 그래서 결정이 없는 회차는 명단을 읽는다. 결정이 있는 회차는 결정이 가리키는
+ * 명단 줄 하나의 금액만 읽는다. 금액을 읽지 않으면 같은 낙찰이 다른 화면과 마지막 자리에서 달라진다(#1604).
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -20,6 +21,7 @@ import {
 import { postgresInstant, type AuctionReadDatabase, type AuctionSnapshotDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { awardedBidLateral } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import type {
   OrganizationHistoryDecision,
   OrganizationHistoryRoundRead,
@@ -31,10 +33,11 @@ import { publishedRoundsOf } from "./published-round";
 
 type HistoryRow = Pick<
   FactRow,
-  "auction_attempt_id" | "opened_at" | "base_amount" | "planned_amount" | "currency" | "floor_rate" | "award_supplier_party_id" | "award_rate" | "lowest_valid_rate" | "solo_bid_code"
+  "auction_attempt_id" | "opened_at" | "base_amount" | "planned_amount" | "currency" | "floor_rate" | "award_supplier_party_id" | "award_rate"
+  | "award_amount" | "lowest_valid_rate" | "lowest_valid_amount" | "solo_bid_code"
 > & Readonly<{
   sample_count: number;
-  /** 아래 둘은 낙찰 결정이 있는 회차에서 null이다. 그 회차의 명단은 읽지 않는다. */
+  /** 아래 둘은 낙찰 결정이 있는 회차에서 null이다. 그 회차의 명단은 결정이 가리키는 줄 하나만 읽고 훑지 않는다. */
   roster_observed: boolean | null;
   valid_supplier_count: number | null;
 }>;
@@ -55,14 +58,16 @@ export function organizationRoundHistoryQuery(query: OrganizationRoundHistoryQue
     select picked.auction_attempt_id, picked.opened_at, picked.base_amount::text as base_amount,
            -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 장부와 같이 모름으로 읽는다.
            nullif(picked.planned_amount, 0)::text as planned_amount, picked.currency, picked.floor_rate::text as floor_rate, picked.sample_count,
-           award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
-           undecided.roster_observed, undecided.lowest_valid_rate::text as lowest_valid_rate, undecided.valid_supplier_count, undecided.solo_bid_code
+           award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate, awarded_bid.effective_amount::text as award_amount,
+           undecided.roster_observed, undecided.lowest_valid_rate::text as lowest_valid_rate, undecided.lowest_valid_amount::text as lowest_valid_amount,
+           undecided.valid_supplier_count, undecided.solo_bid_code
       from picked
       left join core.award_decision award on award.auction_revision_id = picked.auction_revision_id
-      -- 낙찰 결정이 있으면 장부의 판정이 명단을 보지 않는다. 명단을 읽는 회차를 줄여야 회차가 많은 학교도 한 번에 읽는다.
+      ${awardedBidLateral(sql`picked`, sql`award`)}
+      -- 낙찰 결정이 있으면 장부의 판정이 명단의 다른 줄을 보지 않는다. 명단을 훑는 회차를 줄여야 회차가 많은 학교도 한 번에 읽는다.
       left join lateral (
-        select revision.roster_submission_count is not null as roster_observed, roster.lowest_valid_rate, roster.valid_supplier_count,
-               solo_bid.code as solo_bid_code
+        select revision.roster_submission_count is not null as roster_observed, roster.lowest_valid_rate, roster.lowest_valid_amount,
+               roster.valid_supplier_count, solo_bid.code as solo_bid_code
           from (select picked.auction_attempt_id, picked.auction_revision_id, picked.opened_at, picked.floor_rate
                  where award.auction_revision_id is null) summary
           join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
@@ -85,6 +90,7 @@ function decisionOf(row: HistoryRow): OrganizationHistoryDecision {
     kind: "undecided",
     rosterObserved: row.roster_observed,
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
+    lowestValidAmount: moneyValue(row.lowest_valid_amount, row.currency, false),
     validSupplierCount: row.valid_supplier_count,
     soloBid: soloBidOf(row.solo_bid_code),
   };

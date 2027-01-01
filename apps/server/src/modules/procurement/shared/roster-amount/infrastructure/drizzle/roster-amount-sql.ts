@@ -30,6 +30,24 @@ export function awardedBidAmount(bid: SQL, award: SQL): SQL {
   return sql`max(${bid}.effective_amount) filter (where ${bid}.roster_ordinal = ${award}.awarded_roster_ordinal)`;
 }
 
+/**
+ * 명단을 훑지 않는 조회에서 낙찰 결정이 가리키는 명단 줄 하나의 금액을 `awarded_bid.effective_amount`로 붙인다. `round`는 개정본 번호와 개찰 시각을 갖는
+ * 관계이고 `award`는 `core.award_decision`의 별칭이다. 결정이 없으면 순번이 null이라 색인을 읽지 않는다. limit 1은 답을 바꾸지 않는다(순번은 개정본 안에서
+ * 하나다). planner가 표 전체를 훑는 계획을 고르지 못하게 한다. `sharesWithRoundFacts`도 같은 줄을 찾지만, 회차의 첫 업체 줄이 아니면 읽지 않는 조건이 더 있고
+ * 그 꼴로 시간을 쟀으므로 합치지 않는다.
+ */
+export function awardedBidLateral(round: SQL, award: SQL): SQL {
+  return sql`
+      left join lateral (
+        select awarded.effective_amount
+          from core.bid_submission awarded
+         where awarded.auction_revision_id = ${round}.auction_revision_id
+           and awarded.opened_at = ${round}.opened_at
+           and awarded.roster_ordinal = ${award}.awarded_roster_ordinal
+         limit 1
+      ) awarded_bid on true`;
+}
+
 /** 한 회차의 줄을 나누는 열이다. 업체 몫을 묶는 순서와 같아야 planner가 묶으며 세운 순서를 그대로 쓰고 다시 정렬하지 않는다. */
 function ofRound(rows: SQL): SQL {
   return sql`partition by ${rows}.auction_attempt_id, ${rows}.auction_revision_id, ${rows}.opened_at`;

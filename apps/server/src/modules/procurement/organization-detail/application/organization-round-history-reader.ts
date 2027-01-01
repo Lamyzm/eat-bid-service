@@ -18,14 +18,14 @@ export interface OrganizationRoundHistoryQuery {
 }
 
 /**
- * 회차의 결과를 정할 재료다. 낙찰 결정이 있으면 장부의 판정(`roundOutcomeOf`)이 명단을 보지 않으므로 읽지 않는다. 그래서 회차가 많은 학교도 명단은 결정이 없는
- * 회차만큼만 읽는다.
+ * 회차의 결과를 정할 재료다. 낙찰 결정이 있으면 장부의 판정(`roundOutcomeOf`)이 명단의 다른 줄을 보지 않으므로 훑지 않는다. 그래서 회차가 많은 학교도 명단
+ * 전체는 결정이 없는 회차만큼만 읽는다.
  */
 export type OrganizationHistoryDecision =
   | { readonly kind: "decided"; readonly award: NonNullable<AuctionLedgerFactRecord["awardDecision"]> }
   | ({ readonly kind: "undecided" } & Pick<
     AuctionLedgerFactRecord,
-    "rosterObserved" | "lowestValidRate" | "validSupplierCount" | "soloBid"
+    "rosterObserved" | "lowestValidRate" | "lowestValidAmount" | "validSupplierCount" | "soloBid"
   >);
 
 export interface OrganizationHistoryRoundRead

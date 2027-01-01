@@ -1,6 +1,6 @@
 /**
- * @module 책임: 이 학교에 내 워크스페이스 사업장마다 처음 회차부터 넣은 값(`listMyOrganizationBids`) use case — 요청자의 등록 사업장 범위를 정하고, 투찰률을 장부의 내 값과
- * 같은 셈으로 기초금액 대비 %로 옮긴다 — 를 소유한다(#1612).
+ * @module 책임: 이 학교에 내 워크스페이스 사업장마다 처음 회차부터 넣은 값(`listMyOrganizationBids`) use case — 요청자의 등록 사업장 범위를 정하고, 투찰을 장부의 내 값과
+ * 같은 셈(명단 금액 ÷ 기초금액)으로 기초금액 대비 %로 옮긴다 — 를 소유한다(#1612).
  */
 import { maxOrganizationHistoryRounds } from "@eatbid/contracts";
 import type { BaseRelativeBidRate, Clock, Temporal } from "@eatbid/domain";
@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
-import { baseRelativeOf } from "../../application/auction-ledger-row";
+import { rosterValueOf } from "../../application/auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import { OrganizationNotFound } from "../../application/organization-not-found";
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
@@ -41,11 +41,7 @@ export interface MyOrganizationBidsRecord {
 }
 
 function bidOf(fact: OrganizationOwnBidFact): MyOrganizationBidRecord {
-  const { auctionAttemptId, ownLowestRate, plannedAmount, baseAmount } = fact;
-  return {
-    auctionAttemptId,
-    rate: ownLowestRate === null || plannedAmount === null ? null : baseRelativeOf(ownLowestRate, plannedAmount, baseAmount),
-  };
+  return { auctionAttemptId: fact.auctionAttemptId, rate: rosterValueOf(fact.ownLowestAmount, fact.ownLowestRate, fact)?.rate ?? null };
 }
 
 /**

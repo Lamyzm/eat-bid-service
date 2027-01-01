@@ -11,6 +11,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { rowsOf, usableRate, type FactRow } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { bigintValue, moneyValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { lowestBidAmount } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import type {
   OrganizationOwnBidFact,
   OrganizationOwnBidQuery,
@@ -20,7 +21,7 @@ import type {
 } from "../../application/organization-own-bid-reader";
 import { publishedRoundsOf } from "./published-round";
 
-type OwnBidRow = Pick<FactRow, "supplier_party_id" | "auction_attempt_id" | "base_amount" | "planned_amount" | "currency" | "own_lowest_rate"> & Readonly<{
+type OwnBidRow = Pick<FactRow, "supplier_party_id" | "auction_attempt_id" | "base_amount" | "planned_amount" | "currency" | "own_lowest_rate" | "own_lowest_amount"> & Readonly<{
   sample_count: number;
 }>;
 
@@ -32,7 +33,8 @@ export function organizationOwnBidsQuery(rounds: RoundSummaryRelation, query: Or
     ),
     own as (
       select bid.supplier_party_id, round.auction_attempt_id, round.opened_at, round.base_amount, round.planned_amount, round.currency,
-             min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as own_lowest_rate
+             min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as own_lowest_rate,
+             ${lowestBidAmount(sql`bid`, usableRate(sql`bid`))} as own_lowest_amount
         from round
         -- 개찰 시각 등호가 연도 파티션을 잘라 낸다.
         join core.bid_submission bid on bid.auction_revision_id = round.auction_revision_id and bid.opened_at = round.opened_at
@@ -46,7 +48,8 @@ export function organizationOwnBidsQuery(rounds: RoundSummaryRelation, query: Or
     )
     select ranked.supplier_party_id, ranked.auction_attempt_id, ranked.base_amount::text as base_amount,
            -- 예정가격 0은 금액이 아니라 모름이다(domain-and-data).
-           nullif(ranked.planned_amount, 0)::text as planned_amount, ranked.currency, ranked.own_lowest_rate::text as own_lowest_rate, ranked.sample_count
+           nullif(ranked.planned_amount, 0)::text as planned_amount, ranked.currency, ranked.own_lowest_rate::text as own_lowest_rate,
+           ranked.own_lowest_amount::text as own_lowest_amount, ranked.sample_count
       from ranked
      where ranked.pick_order <= ${query.limit}
      order by ranked.supplier_party_id, ranked.pick_order`;
@@ -58,6 +61,7 @@ function factOf(row: OwnBidRow): OrganizationOwnBidFact {
     baseAmount: moneyValue(row.base_amount, row.currency, true),
     plannedAmount: moneyValue(row.planned_amount, row.currency, false),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
+    ownLowestAmount: moneyValue(row.own_lowest_amount, row.currency, false),
   };
 }
 

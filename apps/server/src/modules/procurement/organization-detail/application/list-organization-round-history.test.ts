@@ -37,7 +37,7 @@ const valuesOf = async (read: OrganizationRoundHistoryRead) =>
   (await Effect.runPromise(listing(read).execute())).rounds.map((round) => [round.winning, round.floor].map((value) => value?.toString() ?? null));
 
 const undecided = (overrides: Partial<Extract<OrganizationHistoryDecision, { kind: "undecided" }>> = {}): OrganizationHistoryDecision => ({
-  kind: "undecided", rosterObserved: true, lowestValidRate: observedBidRate("90.100"), validSupplierCount: 2, soloBid: null, ...overrides,
+  kind: "undecided", rosterObserved: true, lowestValidRate: observedBidRate("90.100"), lowestValidAmount: null, validSupplierCount: 2, soloBid: null, ...overrides,
 });
 
 describe("학교의 처음 회차부터 지금까지 use case(#1612)", () => {
@@ -50,9 +50,15 @@ describe("학교의 처음 회차부터 지금까지 use case(#1612)", () => {
   });
 
   test("낙찰 결정이 있으면 그 값을, 없으면 하한 위 최저를 낙찰값으로 옮긴다", async () => {
-    const award = { supplierPartyId: 7701n, awardedRate: observedBidRate("89.500") };
+    const award = { supplierPartyId: 7701n, awardedRate: observedBidRate("89.500"), awardedAmount: null };
     expect(await valuesOf(roundOf({ kind: "decided", award }))).toEqual([["88.6050", "89.1000"]]);
     expect(await valuesOf(roundOf(undecided()))).toEqual([["89.1990", "89.1000"]]);
+  });
+
+  test("명단에 금액이 있으면 투찰률에서 환산하지 않고 그 금액을 기초금액으로 나눈다(#1604)", async () => {
+    const award = { supplierPartyId: 7701n, awardedRate: observedBidRate("89.500"), awardedAmount: krw(canonicalDecimal("886057.00", 2)) };
+    expect(await valuesOf(roundOf({ kind: "decided", award }))).toEqual([["88.6057", "89.1000"]]);
+    expect(await valuesOf(roundOf(undecided({ lowestValidAmount: krw(canonicalDecimal("891994.00", 2)) })))).toEqual([["89.1994", "89.1000"]]);
   });
 
   test("유찰과 결과를 정하지 못한 회차, 하한을 모르는 회차는 0이 아니라 null이다", async () => {
@@ -64,7 +70,7 @@ describe("학교의 처음 회차부터 지금까지 use case(#1612)", () => {
 
   test("낙찰률이 음수이거나 10,000%를 넘는 회차는 그 낙찰값만 모름이고 나머지는 그대로 온다", async () => {
     for (const awardedRate of ["-1.000", "10000.000", "123456.789"]) {
-      const award = { supplierPartyId: 7701n, awardedRate: observedBidRate(awardedRate) };
+      const award = { supplierPartyId: 7701n, awardedRate: observedBidRate(awardedRate), awardedAmount: krw(canonicalDecimal("886057.00", 2)) };
       expect(await valuesOf(roundOf({ kind: "decided", award }))).toEqual([[null, "89.1000"]]);
     }
   });
