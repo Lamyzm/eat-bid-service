@@ -1,40 +1,54 @@
 /**
- * @module 책임: 번호표를 정하는 데 읽는 사실(묶음의 사업자번호, 저장한 번호, 켜기 전에 보인 값, K2 목록, 공고와 지난 투찰)과 번호를 저장하는 port를
- * 정의한다(ADR 0148 결정 3~8, 10).
+ * @module 책임: 번호표를 정하는 데 읽는 사실(공고, 자리에 든 계정, 사업자번호의 등록, 저장한 번호, 번호를 주기 전에 보인 값, K2 목록, 지난 투찰)과 번호를
+ * 저장하는 port를 정의한다(ADR 0148 결정 3~8·10, ADR 0153).
  *
- * 조회 수는 공고 수와 사업장 수에 따라 늘지 않는다. 메서드마다 문장 수가 정해져 있고 모두 목록을 한 번에 받는다.
+ * 조회 수는 공고 수, 계정 수, 사업장 수에 따라 늘지 않는다. 메서드마다 문장 수가 정해져 있고 모두 목록을 한 번에 받는다.
  */
 import type { BaseRelativeBidRate, BidRate, Money, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import type { AssignedValueMethod } from "../../../application/decide-business-value";
-import type { NumberGroupFacts } from "../domain/number-group";
-import type { SplitReason } from "../domain/plan-value-split";
+import type { SplitReason } from "../domain/plan-tickets";
 import type { FirmBidMonth, TicketNotice } from "../domain/ticket-notice-fit";
 import type { PassPeriod } from "../domain/ticket-order";
 
-/** 사업자번호 하나의 묶음과 차례를 정할 사실이다. */
+/** 지금 이용권이 있고 자리에 든 고객 계정 하나다. 점검 계정은 들지 않는다(ADR 0151). */
+export interface SeatAccount {
+  readonly workspaceId: bigint;
+  /** 지금 든 자리의 지역 코드다. 품목이 달라 자리가 여럿이어도 지역은 하나씩이다. */
+  readonly areaCodes: readonly string[];
+  /** 취소하지 않은 이용권 기간 전부다. 끝난 기간도 든다. */
+  readonly passes: readonly PassPeriod[];
+}
+
+/** 번호 하나를 계정이 등록한 기록이다. 한 계정이 뺐다가 다시 등록하면 기록이 둘이다. */
+export interface NumberRegistration {
+  readonly registeredBusinessId: bigint;
+  readonly workspaceId: bigint;
+  readonly registeredAt: Temporal.Instant;
+  /** 지금 등록해 둔 기록인가. 뺀 기록도 처음 등록한 시각을 알려 주므로 함께 받는다. */
+  readonly active: boolean;
+}
+
+/** 사업자번호 하나의 차례를 정할 사실이다. */
 export interface NumberProfile {
   readonly businessNumber: string;
-  readonly facts: NumberGroupFacts;
-  /** 이 번호를 등록한 계정마다의 취소하지 않은 이용권 기간이다. */
-  readonly passes: ReadonlyMap<bigint, readonly PassPeriod[]>;
   /** 이 번호가 가리키는 업체다. 원본에 없거나 업체 둘을 가리키면 null이다. */
   readonly supplierPartyId: bigint | null;
-  /** 등록 기록마다 운영자가 정한 참가제한지역이다. */
-  readonly operatorAreaIds: ReadonlyMap<bigint, readonly bigint[]>;
+  /** 점검 계정을 뺀 모든 계정의 등록 기록이다. 묻지 않은 계정의 것도 든다. 번호를 주기 전에 본 값을 그 계정의 장부에서 찾는다. */
+  readonly registrations: readonly NumberRegistration[];
 }
 
 /** 새로 저장할 번호 한 장이다. 화면의 금액과 %는 `cell`에서 같은 식으로 다시 만든다. */
 export interface NewTicket {
   readonly auctionAttemptId: bigint;
-  /** 묶음의 기준 계정이다. */
+  /** 이 번호를 가장 먼저 등록한, 공고가 자리에 열린 계정이다. 번호의 주인은 계정이 아니라 사업자번호다. */
   readonly workspaceId: bigint;
   readonly businessNumber: string;
   readonly registeredBusinessId: bigint;
   readonly baseAmount: Money;
-  /** 이 묶음이 이 공고·기초금액에서 준 차례(1부터)다. */
+  /** 이 공고·기초금액에서 준 차례(1부터)다. */
   readonly sequence: number;
   /** 차례를 정할 때 센 투찰 수다. */
   readonly orderingBidCount: number;
@@ -93,45 +107,39 @@ export type TicketList =
 /** 공고마다, 업체마다의 K2 상태다. 물은 업체는 모두 있고, 최신 개정본을 찾지 못한 공고는 빠진다. */
 export type TicketLists = ReadonlyMap<bigint, ReadonlyMap<bigint, TicketList>>;
 
-/** 이 묶음들의 번호와, 이 사업자번호들이 다른 묶음에서 받은 번호를 찾는 조건이다. */
-export interface TicketQuery {
+export interface TicketStateQuery {
   readonly auctionAttemptIds: readonly bigint[];
-  readonly groupWorkspaceIds: readonly bigint[];
-  readonly businessNumbers: readonly string[];
-}
-
-export interface TicketStateQuery extends TicketQuery {
   readonly supplierPartyIds: readonly bigint[];
-  /** 장부를 찾을 계정이다. 묶음의 번호를 등록한 적이 있는 계정 전부다. */
+  /** 장부를 찾을 계정이다. 나눠 받을 번호를 등록한 적이 있는 계정 전부다. */
   readonly ledgerWorkspaceIds: readonly bigint[];
 }
 
 export interface TicketState {
-  /** 이 묶음들의 번호와, 물은 사업자번호가 다른 묶음에서 받은 번호다. 저장한 순서다. */
+  /** 이 공고들에서 저장한 번호 전부다. 지금 자리에서 빠진 사업장의 번호도 든다. 저장한 순서다. */
   readonly tickets: readonly StoredTicket[];
-  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도 든다. 켜기 전에 본 값인지는 읽는 쪽이 정한다. */
+  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도 든다. 번호를 주기 전에 본 값인지는 읽는 쪽이 정한다. */
   readonly shown: readonly ShownValue[];
 }
 
 export interface TicketStore {
-  /**
-   * 물은 번호와, 그 번호를 등록했거나 운영자가 정해 둔 계정들의 번호 전부다. 묶음은 여기서 정하지 않는다 — 호출자가 `groupWorkspaceOf`로 거른다.
-   */
-  readNumbers(transaction: TransactionHandle, query: {
-    readonly businessNumbers: readonly string[];
-    readonly at: Temporal.Instant;
-  }): Promise<readonly NumberProfile[]>;
-  /** 보인 값을 먼저, 번호를 나중에 읽는다. 거꾸로 읽으면 그 사이에 저장하고 보인 번호를 켜기 전에 본 값으로 잘못 본다. */
+  readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>>;
+  /** `at`에 이용권이 있고 자리에 든 고객 계정 전부다. 어느 공고가 어느 계정에 열리는지는 여기서 정하지 않는다. */
+  readSeatAccounts(transaction: TransactionHandle, at: Temporal.Instant): Promise<readonly SeatAccount[]>;
+  /** 이 계정들이 지금 등록해 둔 번호 전부다. */
+  readNumbers(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]>;
+  /** 보인 값을 먼저, 번호를 나중에 읽는다. 거꾸로 읽으면 그 사이에 저장하고 보인 번호를 번호를 주기 전에 본 값으로 잘못 본다. */
   readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState>;
-  /** 저장한 번호만 읽는다. 이미 개찰한 공고에서 쓴다 — 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다. */
-  readTickets(transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]>;
+  /** 이 사업자번호들이 받은 번호만 읽는다. 이미 개찰한 공고에서 쓴다. 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다. */
+  readTickets(transaction: TransactionHandle, query: {
+    readonly auctionAttemptIds: readonly bigint[];
+    readonly businessNumbers: readonly string[];
+  }): Promise<readonly StoredTicket[]>;
   /** 서비스가 번호를 처음 저장한 시각이다. 한 장도 없으면 null이다. 이보다 먼저 개찰한 공고에는 번호가 있을 수 없다. */
   firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null>;
   readLists(transaction: TransactionHandle, query: {
     readonly auctionAttemptIds: readonly bigint[];
     readonly supplierPartyIds: readonly bigint[];
   }): Promise<TicketLists>;
-  readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>>;
   /** 업체마다 `[openedFrom, openedBefore)`에 개찰한 공고에 넣은 기록을 달·지역·품목으로 묶어 센 것이다. 견줄 공고들의 지역과 품목만 남겨 묶는다. */
   readBidMonths(transaction: TransactionHandle, query: {
     readonly supplierPartyIds: readonly bigint[];
@@ -140,7 +148,7 @@ export interface TicketStore {
     readonly areaIds: readonly bigint[];
     readonly itemIds: readonly bigint[];
   }): Promise<readonly FirmBidMonth[]>;
-  /** 이 묶음들과 번호들의 저장을 transaction이 끝날 때까지 줄 세운다. 얻는 순서가 늘 같아 서로 기다리다 멈추지 않는다. */
-  lock(transaction: TransactionHandle, query: Pick<TicketStateQuery, "groupWorkspaceIds" | "businessNumbers">): Promise<void>;
+  /** 이 공고들의 저장을 transaction이 끝날 때까지 줄 세운다. 얻는 순서가 늘 같아 서로 기다리다 멈추지 않는다. */
+  lock(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<void>;
   append(transaction: TransactionHandle, input: { readonly assignedAt: Temporal.Instant; readonly tickets: readonly NewTicket[] }): Promise<void>;
 }

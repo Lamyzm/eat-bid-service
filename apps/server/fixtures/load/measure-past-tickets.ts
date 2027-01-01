@@ -1,5 +1,5 @@
 /**
- * @module 책임: 번호표(ADR 0148)를 켠 서버에서 지난 공고의 값이 나오는 화면을 처음 읽을 때와 다시 읽을 때 걸리는 시간을 합성 DB에서 HTTP로 잰다(#1571).
+ * @module 책임: 지난 공고의 값이 나오는 화면을 처음 읽을 때와 다시 읽을 때 걸리는 시간을 합성 DB에서 HTTP로 잰다(#1571, #1594).
  *
  * 사업장 4·10곳인 계정이 홈, 결과, 값 방식 집계를 읽는다. 사업장마다 올해 하한 90% 공고 1,000건쯤에 넣었고 그 공고마다 K2 값 목록이 있으며, 마지막 석 달의
  * 공고에는 저장한 번호도 있는 것으로 둔다. `처음`은 보관한 답이 없는 새 서버의 첫 요청이다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를
@@ -73,7 +73,7 @@ const storeTickets = (owner: TestSql, account: Account) => owner.unsafe(`
      multiple_ten_thousandths, amount, reason, method, method_version, basis_supplier_party_id, rule_version, assigned_at)
   select business.workspace_id, business.registered_business_id, business.business_number, round.auction_attempt_id, revision.base_amount, line.sequence, 100, 90,
          9900 + line.sequence * 13, revision.base_amount * 0.9 + line.sequence, case line.sequence when 1 then 'own' else 'next' end, 'learned', 'k2-1',
-         round.supplier_party_id, 'split-2', '2026-08-28T00:00:00Z'
+         round.supplier_party_id, 'split-3', '2026-08-28T00:00:00Z'
     from mart.value_model_score_round round
     join core.auction_revision revision on revision.auction_revision_id = round.auction_revision_id and revision.opened_at >= '2026-09-01'
     join core.supplier_party party on party.supplier_party_id = round.supplier_party_id
@@ -95,7 +95,13 @@ await disposableDatabase({
   },
 }).withDatabase(async (database) => {
   const { owner } = database;
-  const account = await createAccount(database);
+  // 홈은 오늘 넣을 공고의 값도 묻는다. 열린 공고가 가장 많은 지역 다섯의 자리에 넣는다.
+  const areas = await owner<{ id: string }[]>`
+    select area.code_value_id::text as id
+      from mart.open_auction_snapshot snapshot
+      join core.auction_revision_code_value area on area.auction_revision_id = snapshot.terms_revision_id and area.role = 'eligibility_area'
+     where snapshot.build_id = 9201 group by area.code_value_id order by count(*) desc, area.code_value_id limit 5`;
+  const account = await createAccount(database, areas.map((area) => area.id));
   for (const shops of SHOP_COUNTS) {
     await forgetTickets(owner);
     await registerShops(owner, account, shops);
@@ -103,21 +109,19 @@ await disposableDatabase({
     const [size] = await owner<{ rounds: number; auctions: number; tickets: number }[]>`
       select count(*)::int as rounds, count(distinct auction_attempt_id)::int as auctions, (select count(*)::int from app.value_split_assignment) as tickets
         from mart.value_model_score_round where model_id = 'k2' and supplier_party_id <= ${shops}`;
-    for (const split of ["off", "on"] as const) {
-      for (const [screen, path] of Object.entries(SCREENS)) {
-        const first: Sample[] = [];
-        const again: Sample[] = [];
-        for (let run = 0; run < FIRST_RUNS; run += 1) {
-          await serve(database, split, async (request) => {
-            // 첫 요청은 연결까지 함께 재므로 다른 화면으로 먼저 연결을 연다.
-            await request(meV1Operations.listMyBusinesses.buildPath({ path: undefined }));
-            first.push(await request(path));
-            if (run === 0) for (let count = 0; count < AGAIN_RUNS; count += 1) again.push(await request(path));
-          });
-        }
-        results.push({ split, shops, ...size, screen, first: summary(first), again: summary(again) });
-        console.log(JSON.stringify(results.at(-1)));
+    for (const [screen, path] of Object.entries(SCREENS)) {
+      const first: Sample[] = [];
+      const again: Sample[] = [];
+      for (let run = 0; run < FIRST_RUNS; run += 1) {
+        await serve(database, async (request) => {
+          // 첫 요청은 연결까지 함께 재므로 다른 화면으로 먼저 연결을 연다.
+          await request(meV1Operations.listMyBusinesses.buildPath({ path: undefined }));
+          first.push(await request(path));
+          if (run === 0) for (let count = 0; count < AGAIN_RUNS; count += 1) again.push(await request(path));
+        });
       }
+      results.push({ shops, ...size, screen, first: summary(first), again: summary(again) });
+      console.log(JSON.stringify(results.at(-1)));
     }
   }
 });

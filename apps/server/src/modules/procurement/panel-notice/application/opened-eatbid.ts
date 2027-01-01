@@ -34,8 +34,6 @@ export interface OpenedEatbidPorts {
   readonly businesses: RegisteredBusinessReader;
   readonly replay: Pick<GetMyAuctionReplayValues, "execute">;
   readonly given: GivenValueReader;
-  /** 묶음의 사업장끼리 다른 값을 받는가다(`EATBID_VALUE_SPLIT`, ADR 0148). */
-  readonly splitsValues: boolean;
 }
 
 interface OpenedNotice {
@@ -116,9 +114,8 @@ const isUnassignedValue = (cell: GivenEatbid | undefined) => cell?.kind === "val
 /** 재료를 읽지 못해 값이 있었는지 모른다. */
 const isUnread = (cell: GivenEatbid | undefined) => cell?.kind === "not-computed" && cell.readFailed === true;
 
-/** 값을 나누는 서버에서 계정의 다른 업체들이다. 꺼진 서버는 다른 사업장을 보지 않아 판정과 계산 판이 지금과 같다. */
+/** 이 계정의 다른 업체들이다. 다른 고객의 사업장은 읽지 않는다. 응답의 계산 판에서 다른 고객이 있다는 사실이 드러나지 않아야 한다(ADR 0153 결정 13). */
 async function otherBusinesses(ports: OpenedEatbidPorts, { workspaceId, business }: OpenedNotice): Promise<readonly MyLedgerBusiness[]> {
-  if (!ports.splitsValues) return [];
   const account = await ports.snapshot.run((handle) => selectMyLedgerBusinesses(ports.businesses, handle, workspaceId, null));
   return account.filter(({ supplierPartyId }) => supplierPartyId !== null && supplierPartyId !== business.supplierPartyId);
 }

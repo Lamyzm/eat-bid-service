@@ -26,7 +26,7 @@ import { TICKET_NOW } from "../../fixtures/ticket-values.fixture";
 import { createApp } from "../bootstrap/create-app";
 import { DrizzleAccountRepository } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { splitWorkspacesQuery } from "../modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
-import { numberProfilesQuery } from "../modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
+import { numberProfilesQuery, seatAccountsQuery } from "../modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { parseEnvironment } from "../platform/config/environment";
 
 type Server = Awaited<ReturnType<Awaited<ReturnType<typeof createApp>>["listen"]>>;
@@ -107,7 +107,7 @@ async function withServer(work: (running: Running) => Promise<void>): Promise<vo
       environment: parseEnvironment({
         NODE_ENV: "test", PORT: "0", CORS_ORIGINS: origin, DATABASE_URL: database.apiUrl,
         BETTER_AUTH_SECRET: testAuthSecret, BETTER_AUTH_URL: origin, GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "client-secret",
-        EATBID_SPEED_PROBE_TOKEN: TOKEN, EATBID_VALUE_SPLIT: "on", EATBID_FIRM_PAGES: "on",
+        EATBID_SPEED_PROBE_TOKEN: TOKEN, EATBID_FIRM_PAGES: "on",
       }),
       clock: fixedClock(TICKET_NOW),
       logWriter: () => undefined,
@@ -180,7 +180,8 @@ async function customerSide({ server, api, owner, customer }: Running): Promise<
     unsetAreas: await operator("listOperatorUnsetBusinesses"),
     seatCandidates: await operator("listOperatorWorkspaces"),
     warmedWorkspaces: await rows(splitWorkspacesQuery()),
-    numberOwners: await rows(numberProfilesQuery({ businessNumbers: NUMBERS, at: TICKET_NOW })),
+    numberOwners: await rows(numberProfilesQuery([1n])),
+    seatAccounts: await rows(seatAccountsQuery(TICKET_NOW)),
     valueTargets: [...await owner`select workspace_id::text, registered_business_id::text from app.learned_pick_value_target order by 1, 2`],
   };
 }
@@ -192,13 +193,20 @@ describe("점검 계정과 고객", () => {
       expect(before.valueTargets).toHaveLength(NUMBERS.length);
 
       await createProbeAccount(running.owner);
+      // 점검 계정은 자리에 넣지 않는다. 잘못 넣었더라도 고객의 공고에 끼지 않아야 한다.
+      await running.owner`
+        insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
+        select workspace_id, 411, 1402, '2026-09-01T00:00:00Z', 1 from app.workspace where kind = 'probe'`;
+      await running.owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+        select workspace_id, '2026-09-01T00:00:00Z', now() + interval '1 year', 'pilot', 1, '2026-09-01T00:00:00Z' from app.workspace where kind = 'probe'`;
       expect(await customerSide(running)).toEqual(before);
 
-      // 같은 계정이 고객이었다면 달라졌을 조회다. 여기에 없는 `valueTargets`는 이용권 줄이 없어 어느 쪽이든 들지 않는다.
+      // 같은 계정이 고객이었다면 달라졌을 조회다.
       await rewrite(running.owner, "update app.workspace set kind = 'customer' where kind = 'probe'");
       const asCustomer = await customerSide(running);
       expect(Object.keys(before).filter((key) => !Bun.deepEquals(before[key], asCustomer[key])))
-        .toEqual(["customers", "customer", "tasks", "unsetAreas", "seatCandidates", "warmedWorkspaces", "numberOwners"]);
+        .toEqual(["customers", "customer", "tasks", "unsetAreas", "seatCandidates", "warmedWorkspaces", "numberOwners", "seatAccounts", "valueTargets"]);
     });
   }, 180_000);
 

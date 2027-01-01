@@ -1,6 +1,6 @@
 /**
  * @module 책임: 확장 사이드 패널이 묻는 "등록 사업장 하나가 eaT 공고번호 하나에 넣을 값"을, 등록 소유 판정·열린 공고 찾기·계정
- * 이용권 확인과 넣을 공고와 같은 사업장 값 칸 판정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270·#533,
+ * 이용권·자리 확인과 넣을 공고와 같은 사업장 값 칸 판정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270·#533,
  * ADR 0071·0076·0078).
  *
  * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`AccountValueGate`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
@@ -94,11 +94,9 @@ export class GetBusinessBidValue {
         auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId],
         withModels: input.includeValueModels === true,
       }),
-      // 순서가 권한 경계다: 계정 이용권을 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1).
-      baseAmount === null
-        ? Promise.resolve(null)
-        : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
-          .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
+      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0153 결정 1).
+      this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
+        .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
     ]);
     const business = valued.businesses.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
     // 소유 판정 뒤 결정 스냅샷 사이에 등록이 빠졌다. 자리를 모르는 채로 값을 내지 않는다.

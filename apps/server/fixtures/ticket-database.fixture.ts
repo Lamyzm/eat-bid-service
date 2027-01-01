@@ -1,5 +1,5 @@
 /**
- * @module 책임: 번호표 검사가 쓰는 격리 PostgreSQL의 자료(사업장 열 곳을 등록한 계정, 이웃 계정 둘, 하한 90% 열린 공고, 지난 투찰, 활성 K2 값 build)를
+ * @module 책임: 번호표 검사가 쓰는 격리 PostgreSQL의 자료(사업장 열 곳을 등록한 계정, 같은 자리에 들었고 사업장이 없는 계정 둘, 하한 90% 열린 공고, 지난 투찰, 활성 K2 값 build)를
  * 지어낸 번호로 심는다(#1551).
  *
  * ingest 원본 표는 API가 읽지 않으므로 외래 키를 끄고 채우지 않는다(`opening-day.fixture.ts`와 같은 방식). CHECK 제약은 켜져 있다.
@@ -11,7 +11,7 @@ import { DrizzleTicketStore } from "../src/modules/procurement/shared/value-spli
 import type { ValueReadFailure } from "../src/modules/procurement/shared/value-reads/application/value-reads";
 import { createUnitOfWork, type TransactionDriver, type UnitOfWork } from "../src/platform/database/unit-of-work";
 import { disposableDatabase, type TestSql } from "./disposable-database.fixture";
-import { shopOf, type TicketShop } from "./ticket-values.fixture";
+import { AREA_CODE, OTHER_AREA_CODE, shopOf, type TicketShop } from "./ticket-values.fixture";
 import { valueReads } from "./value-reads.fixture";
 
 /** 계정 1의 사업장 열 곳이다. 등록 21~30, 번호 9100000001~10, 업체 501~510이다. */
@@ -36,7 +36,7 @@ const seed = `
     (87, 'eat:business-number', 'aT', 'source-managed', 'effective-dated'),
     (756, 'eatbid:auction-item', 'eatbid', 'product-managed', 'effective-dated');
   insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value
-  select id, scheme, code from (values (411, 3, '48250'), (412, 3, '48330'), (1402, 756, '육류')) as area (id, scheme, code)
+  select id, scheme, code from (values (411, 3, '${AREA_CODE}'), (412, 3, '${OTHER_AREA_CODE}'), (1402, 756, '육류')) as area (id, scheme, code)
   union all select 5000 + n, 87, (9100000000 + n)::text from generate_series(1, 10) n;
   insert into core.supplier_party (supplier_party_id, type, business_number_code_value_id) overriding system value
   select 500 + n, 'company', 5000 + n from generate_series(1, 10) n;
@@ -45,6 +45,8 @@ const seed = `
   insert into app.workspace (workspace_id, name) overriding system value values (1, '계정 가'), (2, '계정 나'), (3, '계정 다');
   insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
   select workspace_id, '2026-09-01T00:00:00Z', '2027-06-01T00:00:00Z', 'pilot', 1, '2026-09-01T00:00:00Z' from app.workspace;
+  insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
+  select workspace_id, 411, 1402, '2026-09-01T00:00:00Z', 1 from app.workspace;
   insert into app.registered_business (registered_business_id, workspace_id, business_number, registered_at, registered_by_principal_id)
   overriding system value
   select 20 + n, 1, (9100000000 + n)::text, timestamptz '2026-10-01T00:00:00Z' + n * interval '1 minute', 1 from generate_series(1, 10) n;

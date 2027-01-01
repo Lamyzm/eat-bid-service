@@ -1,93 +1,66 @@
 /**
- * @module 책임: 공고 하나에서 묶음에 이미 정해진 것(저장한 번호, 받아 둔 차례, 켜기 전에 보인 값)을 읽은 줄에서 가려낸다(ADR 0148 결정 4·6·10).
- * 새 번호를 정하는 규칙은 `plan-group-tickets.ts`가 소유한다.
+ * @module 책임: 공고 하나에서 이미 정해진 것(저장한 번호, 받아 둔 차례, 번호를 주기 전에 보인 값)을 읽은 줄에서 가려낸다(ADR 0148 결정 6·7,
+ * ADR 0153 결정 6·11). 새 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
  */
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 
-import { positionAmount, scaled, type BidPositionResult } from "../../../domain/bid-position-rule";
-import { multipleText } from "../../../domain/market-position-pick";
+import { scaled, type BidPositionResult } from "../../../domain/bid-position-rule";
 import { fixedCellOf } from "../domain/ticket-fixing";
-import { basisSupplierOf, isAtBase, latestByNumber, ticketsOfGroup } from "./given-tickets";
-import type { TicketGroup } from "./ticket-group";
-import type { NewTicket, ShownValue, StoredTicket, TicketState } from "./ticket-store";
+import { basisSupplierOf, isAtBase, latestByNumber } from "./given-tickets";
+import type { GroupMember } from "./ticket-group";
+import type { ShownValue, StoredTicket, TicketState } from "./ticket-store";
 
-/** 번호를 줄 수 있는 공고다: 하한 90%, 기초금액 있음, 이용권 있음. */
+/** 번호를 물을 수 있는 공고다. 하한 90%이고 기초금액과 이용권이 있다. */
 export interface TicketTarget {
   readonly auctionAttemptId: bigint;
   readonly baseAmount: Money;
   readonly floorRate: BidRate;
   readonly rule: BidPositionResult | null;
+  /** 묻는 계정의 자리에 열린 공고인가. 거짓인 공고는 마감 뒤에만 묻고, 이미 받은 값만 낸다. */
+  readonly inSeat: boolean;
 }
 
 export interface Standing {
-  /** 이 기초금액에 저장했고 값이 고정된 번호다. */
+  /** 이 기초금액에 저장했고 값이 고정된 번호다. 지금 자리에서 빠진 사업장의 번호도 든다. */
   readonly settled: ReadonlyMap<string, StoredTicket>;
-  /**
-   * 이 공고의 번호를 다른 묶음에서 받아 둔 사업장이다. 운영자가 묶음을 옮겨도 이미 정한 공고의 번호는 그 묶음의 것이라(결정 4), 기초금액이 정정되면
-   * 같은 묶음·차례·배수로 금액만 다시 만든다.
-   */
-  readonly moved: readonly NewTicket[];
-  /** 이 묶음에서 받은 차례는 있는데 이 기초금액의 값이 아직 없는 번호다. 기초금액이 정정됐거나 값이 고정되지 않았다. 차례대로다. */
+  /** 받은 차례는 있는데 이 기초금액의 값이 아직 없는 사업장의 번호다. 기초금액이 정정됐거나 값이 고정되지 않았다. 차례대로다. */
   readonly seats: readonly StoredTicket[];
   readonly nextSequence: number;
+  /** 번호를 주기 전에 화면이 보인 값이다. 그 값을 본 사업자번호만 마감까지 그대로 본다. */
   readonly shown: ReadonlyMap<string, ShownValue>;
-  /** 켜기 전에 본 공고다. 이 묶음이 준 번호가 하나도 없고 보인 값이 있다. 다른 묶음에서 번호를 받은 사업장이 옮겨 와도 달라지지 않는다. */
-  readonly beforeSwitch: boolean;
-  /** 이 묶음이 준 칸이다. 묶음에서 빠진 사업장이 받은 배수도 든다. 그 값으로 이미 넣었을 수 있다. */
+  /** 이 공고에서 이미 나간 칸이다. 지금 자리에서 빠진 사업장이 받은 배수도 든다. 그 값으로 이미 넣었을 수 있다. */
   readonly takenCells: readonly number[];
-  /** 이 묶음의 사업장이 다른 묶음에서 받았거나 켜기 전에 본 칸이다. 새 번호는 이 칸도 비켜 간다. */
+  /** 번호를 주기 전에 보인 칸이다. 새 번호는 이 칸도 비켜 간다. */
   readonly avoidCells: readonly number[];
   /** 가장 앞 차례가 쓴 값 목록의 업체다. 뒤에 들어온 사업장도 같은 목록에서 이어 받는다. */
   readonly basisSupplierPartyId: bigint | null;
 }
 
-export function standingOf({ group, target, state }: {
-  readonly group: TicketGroup;
+/** `state`는 이 공고의 번호와 보인 값만 든다. */
+export function standingOf({ members, target, state }: {
+  readonly members: readonly GroupMember[];
   readonly target: TicketTarget;
   readonly state: TicketState;
 }): Standing {
-  const members = new Set(group.members.map((member) => member.businessNumber));
-  const relevant = ticketsOfGroup(
-    state.tickets.filter((ticket) => ticket.auctionAttemptId === target.auctionAttemptId), group.workspaceId, members,
-  );
-  const inGroup = (ticket: StoredTicket) => ticket.workspaceId === group.workspaceId;
+  const numbers = new Set(members.map((member) => member.businessNumber));
   // 두 번 정정된 공고에서도 마지막 배수가 남는다.
-  const latest = [...latestByNumber(relevant, target.baseAmount)];
-  const current = new Map(latest.filter(([, ticket]) => isAtBase(ticket, target.baseAmount)));
-  const earlier = new Map(latest.filter(([, ticket]) => !isAtBase(ticket, target.baseAmount)));
-  const settled = new Map([...current].filter(([, ticket]) => !inGroup(ticket) || fixedCellOf(ticket) !== null));
-  const waiting = [...current.values(), ...earlier.values()].filter((ticket) => !settled.has(ticket.businessNumber));
-  const byParty = new Map(state.shown
-    .filter((value) => value.auctionAttemptId === target.auctionAttemptId)
-    .map((value) => [value.supplierPartyId, value]));
-  const shown = new Map(group.members.flatMap((member) => {
-    const numbered = current.has(member.businessNumber) || earlier.has(member.businessNumber);
-    const value = member.supplierPartyId === null || numbered ? undefined : byParty.get(member.supplierPartyId);
+  const given = latestByNumber(state.tickets, target.baseAmount);
+  const settled = new Map([...given].filter(([, ticket]) => isAtBase(ticket, target.baseAmount) && fixedCellOf(ticket) !== null));
+  const waiting = [...given.values()].filter((ticket) => !settled.has(ticket.businessNumber));
+  const byParty = new Map(state.shown.map((value) => [value.supplierPartyId, value]));
+  const shown = new Map(members.flatMap((member) => {
+    const value = member.supplierPartyId === null || given.has(member.businessNumber) ? undefined : byParty.get(member.supplierPartyId);
     return value === undefined ? [] : [[member.businessNumber, value] as const];
   }));
-  const own = relevant.filter(inGroup);
   return {
     settled,
-    moved: waiting.filter((ticket) => !inGroup(ticket)).map((ticket) => recarried(ticket, target)),
-    seats: waiting.filter((ticket) => inGroup(ticket) && members.has(ticket.businessNumber)).sort((left, right) => left.sequence - right.sequence),
-    nextSequence: Math.max(0, ...own.map((ticket) => ticket.sequence)) + 1,
+    seats: waiting.filter((ticket) => numbers.has(ticket.businessNumber)).sort((left, right) => left.sequence - right.sequence),
+    nextSequence: Math.max(0, ...state.tickets.map((ticket) => ticket.sequence)) + 1,
     shown,
-    beforeSwitch: own.length === 0 && shown.size > 0,
-    takenCells: [
-      ...[...settled.values()].filter(inGroup),
-      ...waiting.filter((ticket) => inGroup(ticket) && !members.has(ticket.businessNumber)),
-    ].map((ticket) => ticket.cell),
-    avoidCells: [
-      ...[...settled.values(), ...waiting].filter((ticket) => !inGroup(ticket)).map((ticket) => ticket.cell),
-      ...[...shown.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
-    ],
-    basisSupplierPartyId: basisSupplierOf(relevant, group.workspaceId),
+    takenCells: [...settled.values(), ...waiting.filter((ticket) => !numbers.has(ticket.businessNumber))].map((ticket) => ticket.cell),
+    avoidCells: [...shown.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
+    basisSupplierPartyId: basisSupplierOf(state.tickets),
   };
-}
-
-function recarried({ ticketId: _, ...ticket }: StoredTicket, target: TicketTarget): NewTicket {
-  const { baseAmount, floorRate } = target;
-  return { ...ticket, baseAmount, floorRate, amount: positionAmount(baseAmount, floorRate, multipleText(ticket.cell)), reason: "carried" };
 }
 
 /** 화면에 보인 %의 칸이다. 보인 뒤에 하한율이 정정된 공고는 칸에 딱 떨어지지 않는다. 그 한 줄 때문에 공고 전체를 읽지 못함으로 닫지 않게 가까운 칸을 쓴다. */

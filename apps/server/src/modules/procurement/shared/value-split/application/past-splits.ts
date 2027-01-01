@@ -6,12 +6,13 @@ import type { TransactionHandle, UnitOfWork } from "../../../../../platform/data
 import { kstMonthStart } from "../../../domain/kst-month";
 import { pastValuesOf, type PastNotice, type PastRoundValues } from "../domain/past-value-split";
 import { bidCountIn, countingMonthsOf, type CountingMonths, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
-import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastGroup, type PastRound, type PastSplitTarget } from "./past-rounds";
+import { groupedBy } from "./grouped-by";
+import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastAccountFirm, type PastRound, type PastSplitTarget } from "./past-rounds";
 import type { TicketStore } from "./ticket-store";
 
 export interface PastSplitQuery {
-  /** 묻는 계정의 사업장이 든 묶음 전부다. 어느 계정에서 물어도 같은 값이 나오게 계정이 아니라 묶음으로 정한다. */
-  readonly groups: readonly PastGroup[];
+  /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0153). */
+  readonly firms: readonly PastAccountFirm[];
   /** 공고마다의 K2를 읽은 재생 성적 build다. 값 목록도 이 build에서 읽는다. */
   readonly scoreBuildId: bigint | null;
   readonly targets: readonly PastSplitTarget[];
@@ -46,19 +47,18 @@ type BidCountsOf = (auctionAttemptId: bigint) => (supplierPartyId: bigint) => nu
 export class ComputedPastSplits implements PastSplits {
   constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader, private readonly store: OrderingStore) {}
 
-  async resolve({ groups, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
+  async resolve({ firms, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
     if (targets.length === 0) return new Map();
-    const supplierPartyIds = groups.flatMap((group) => group.firms.map((firm) => firm.supplierPartyId));
+    const supplierPartyIds = firms.map((firm) => firm.supplierPartyId);
     const known = new Map<bigint, PastSplit>();
     const { waiting, notices, lists, bidCountsOf } = await this.snapshot.run(async (handle) => {
       const tickets = groupedBy(await this.store.readTickets(handle, {
         auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
-        groupWorkspaceIds: groups.map((group) => group.workspaceId),
-        businessNumbers: groups.flatMap((group) => group.firms.flatMap((firm) => firm.businessNumbers)),
+        businessNumbers: firms.flatMap((firm) => firm.businessNumbers),
       }), (ticket) => ticket.auctionAttemptId);
       const rounds: PastRound[] = [];
       for (const target of targets) {
-        const round = pastRoundOf(groups, target, tickets.get(target.auctionAttemptId) ?? []);
+        const round = pastRoundOf(firms, target, tickets.get(target.auctionAttemptId) ?? []);
         const answer = valuesWithoutNotice(round);
         if (answer === null) rounds.push(round);
         else known.set(target.auctionAttemptId, answer);
@@ -74,7 +74,7 @@ export class ComputedPastSplits implements PastSplits {
       };
     });
     const byId = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
-    for (const { target, groups: grouped } of waiting) {
+    for (const { target, account } of waiting) {
       // 공고마다 밀린 다른 요청에 차례를 준다. 수천 건을 이어서 계산하면 그동안 모든 고객의 화면이 멈춘다.
       await new Promise((resolve) => setImmediate(resolve));
       const { auctionAttemptId } = target;
@@ -82,7 +82,7 @@ export class ComputedPastSplits implements PastSplits {
       const cellsOf = lists.get(auctionAttemptId);
       known.set(auctionAttemptId, notice === undefined ? null : pastValuesOf({
         notice,
-        groups: grouped.map((group) => ({ ...group, firms: group.firms.map((firm) => ({ ...firm, cells: cellsOf?.get(firm.supplierPartyId) ?? null })) })),
+        account: { ...account, firms: account.firms.map((firm) => ({ ...firm, cells: cellsOf?.get(firm.supplierPartyId) ?? null })) },
         bidCountOf: bidCountsOf(auctionAttemptId),
       }));
     }
@@ -128,16 +128,6 @@ function bidCountsIn(notices: readonly CountedNotice[], bids: readonly FirmBidMo
       return count;
     };
   };
-}
-
-function groupedBy<Item>(items: readonly Item[], keyOf: (item: Item) => bigint): ReadonlyMap<bigint, readonly Item[]> {
-  const found = new Map<bigint, Item[]>();
-  for (const item of items) {
-    const known = found.get(keyOf(item));
-    if (known === undefined) found.set(keyOf(item), [item]);
-    else known.push(item);
-  }
-  return found;
 }
 
 const auctionOf = (round: PastRound): bigint => round.target.auctionAttemptId;

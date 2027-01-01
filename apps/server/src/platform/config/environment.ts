@@ -63,11 +63,6 @@ export interface Environment {
    */
   readonly firmPagesOpen: boolean;
   /**
-   * 고객 값을 K2 하나로 하고 공고마다 사업자번호에 번호 한 장씩 주는 스위치다(ADR 0148, #1551). 켜면 `split-2`만 돈다. 꺼져 있으면 배정 표를
-   * 읽지도 쓰지도 않고 사업장마다 자기 값을 낸다. 다시 끄면 번호를 준 공고도 나누기 전 값으로 돌아간다.
-   */
-  readonly valueSplitEnabled: boolean;
-  /**
    * 화면 속도를 재는 점검 세션을 달라는 호출자가 내야 하는 토큰이다(ADR 0151). null이면 세션을 내주는 경로가 없다. 토큰은 선택 Secret이라, 만들지 않은
    * 배포에서는 이 기능이 없는 것과 같다.
    */
@@ -97,7 +92,6 @@ const sourceSchema = z.object({
   EATBID_DEV_LOGIN: z.enum(["true", "false"]).optional(),
   EXTENSION_MINIMUM_VERSION: extensionVersionTextSchema.optional(),
   EATBID_FIRM_PAGES: z.string().optional(),
-  EATBID_VALUE_SPLIT: z.string().optional(),
   EATBID_SPEED_PROBE_TOKEN: z.string().min(32).optional(),
 }).passthrough();
 
@@ -252,7 +246,6 @@ export function parseEnvironment(source: EnvironmentSource): Environment {
     auth: parseAuth(parsed, parsed.NODE_ENV, devLoginEnabled),
     extensionMinimumVersion: parsed.EXTENSION_MINIMUM_VERSION ?? null,
     firmPagesOpen: parsed.EATBID_FIRM_PAGES === "on",
-    valueSplitEnabled: parsed.EATBID_VALUE_SPLIT === "on",
     speedProbeToken: parsed.EATBID_SPEED_PROBE_TOKEN ?? null,
   });
 }

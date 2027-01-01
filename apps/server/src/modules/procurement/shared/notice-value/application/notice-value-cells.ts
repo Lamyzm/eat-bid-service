@@ -1,6 +1,5 @@
 /**
- * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `AccountValues`,
- * 지역으로 막지 않음), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
+ * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `AccountValues`), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
  * 내도록 공용 자리에 둔다(PDR-0038 결정 4, #1246·#1245).
  *
  * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `shared/value-split`이 소유하고, 여기서는 그 앞의 문과 뒤의 묶음만 정한다.
@@ -8,7 +7,7 @@
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
-import type { AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
+import { isOutOfSeat, type AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
 import type { BidPositionResult } from "../../../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { fewBidsOf, type BidBoardCellRecord } from "../../../application/bid-board-cells";
@@ -23,10 +22,10 @@ export interface NoticeCellAuction {
 }
 
 /**
- * 값을 고른 사업장 칸이다. 넣을 공고 칸에서 지역 갈래를 뺀 꼴이다 — 이 operation은 지역으로 막지 않는다(#530과 같은 값). 넣을 공고 칸과 같은
- * 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
+ * 값을 고른 사업장 칸이다. 자리 밖 공고는 `not-offered`로 답한다. 공개 계약에 넣을 공고 칸의 `out-of-area`가 없고, 강한 검사를 하는 옛 화면이 새 상태를
+ * 거부하기 때문이다(ADR 0153 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
  */
-export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "not-receiving" } | { readonly kind: "out-of-area" }>;
+export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "out-of-area" }>;
 
 /** 응답의 사업장 칸이다. 하한율이 값을 내는 하한율이 아닌 공고는 칸을 고르지 않고 공고 전체가 `floor-rate-excluded`다. */
 export type NoticeValueCellRecord = NoticeBusinessCellRecord | { readonly kind: "floor-rate-excluded" };
@@ -87,13 +86,14 @@ export function noticeCellFor(input: {
 }
 
 /**
- * 공고의 전국 규칙 값이다. 업체를 보지 않으므로 사업장 없는 계정도 받는다. 하한율 문과 이용권 문은 사업장 칸과 같고, 문을 지나면 기초금액이 있고
+ * 공고의 전국 규칙 값이다. 업체를 보지 않으므로 사업장 없는 계정도 받는다. 하한율 문, 이용권 문, 자리 문은 사업장 칸과 같고, 문을 지나면 기초금액이 있고
  * 이용권이 확인된 공고에서 규칙 1순위다. 참여 수를 관측하지 못했으면 `not-computed`, 참여 수가 규칙 아래면 `not-offered`다(`ruleValueOf`).
  */
 export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmountAccess | null, rule: BidPositionResult | null): NoticeNationalRecord {
   if (floorRateExcluded(auction)) return { kind: "floor-rate-excluded" };
   const gate = passGateOf(access);
   if (gate !== null) return gate;
+  if (isOutOfSeat(access)) return { kind: "not-offered" };
   if (auction.baseAmount === null || access === null || access.kind !== "granted") return { kind: "not-computed" };
   const value = ruleValueOf(rule);
   return value.kind === "value" ? { kind: "value", position: value.position, record: value } : value;

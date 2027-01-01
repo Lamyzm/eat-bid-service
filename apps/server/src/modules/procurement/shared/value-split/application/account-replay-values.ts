@@ -1,10 +1,10 @@
 /**
  * @module 책임: 계정이 지난 공고에서 받은 eatbid 값과 낙찰 여부를 한곳에서 정한다(ADR 0148 결정 9, #1571). 홈, 결과, 공고 상세, 개찰일이 모두 이 계산에
- * 묻고, 번호표 스위치가 꺼져 있으면 재생 성적에서 그 달 선정 값을 그대로 낸다.
+ * 묻는다. 번호표 재료를 주지 않으면 재생 성적에서 그 달 선정 값을 그대로 낸다.
  *
  * K2·V6·B0 줄은 업체 하나를 따로 본 성적이라 번호표를 쓰지 않는다. 번호표가 정하는 것은 화면의 `eatbid 추천`이 되는 값뿐이다.
  */
-import { Temporal, type Clock } from "@eatbid/domain";
+import { Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../../../account/application/registered-business-reader";
@@ -22,17 +22,16 @@ import {
 } from "../../../application/auction-ledger-replay";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { PAST_SPLIT_RULE_VERSION } from "../domain/past-value-split";
-import { pastGroupsOf, type PastGroup, type PastSplitTarget } from "./past-rounds";
+import { pastFirmsOf, type PastAccountFirm, type PastSplitTarget } from "./past-rounds";
 import type { PastSplit, PastSplits } from "./past-splits";
 import { cellValueOf } from "./cell-value";
-import { ticketGroupsOf, withUngrouped } from "./ticket-group";
 import type { TicketStore } from "./ticket-store";
 
 export type PartyReplayFacts = ReplayFacts & { readonly supplierPartyId: bigint };
 
-/** 계정의 묶음과, 번호를 처음 저장한 시각이다. 그 시각 앞에 개찰한 공고에는 번호가 없다. */
-interface AccountTicketGroups {
-  readonly groups: readonly PastGroup[];
+/** 계정의 업체와, 번호를 처음 저장한 시각이다. 그 시각 앞에 개찰한 공고에는 번호가 없다. */
+interface AccountFirms {
+  readonly firms: readonly PastAccountFirm[];
   readonly firstTicketAt: Temporal.Instant | null;
 }
 
@@ -43,22 +42,21 @@ export interface AccountReplayRecord {
   readonly values: ReadonlyMap<string, LedgerReplay>;
   /** 방식 줄(K2·V6·B0)과 달 성적의 재료다. 업체 하나를 따로 본 성적이라 번호표를 쓰지 않는다. */
   readonly unsplit: ReplayValuesRecord;
-  /** 번호표로 값을 정했으면 그 규칙의 판이다. 스위치가 꺼져 있거나 값을 내는 공고가 없으면 null이다. */
+  /** 번호표로 값을 정했으면 그 규칙의 판이다. 값을 내는 공고가 없으면 null이다. */
   readonly splitRule: string | null;
 }
 
-/** 번호표로 정한 값이 든 숫자의 계산 판이다. 같은 이름의 판이 스위치에 따라 다른 숫자를 내지 않게 한다(AGENTS 7). */
+/** 번호표로 정한 값이 든 숫자의 계산 판이다. 같은 이름의 판이 번호표를 썼는지에 따라 다른 숫자를 내지 않게 한다(AGENTS 7). */
 export function splitCalculationVersion(version: string, splitRule: string | null): string {
   return splitRule === null ? version : `${version}+${splitRule}`;
 }
 
-/** 번호표를 켠 서버에만 있는 재료다. */
+/** 번호표로 값을 정하는 재료다. */
 export interface PastSplitSources {
   readonly snapshot: UnitOfWork;
   readonly businesses: Pick<RegisteredBusinessReader, "list">;
-  readonly tickets: Pick<TicketStore, "readNumbers" | "firstTicketAt">;
+  readonly tickets: Pick<TicketStore, "firstTicketAt">;
   readonly past: PastSplits;
-  readonly clock: Clock;
 }
 
 type WithMonths = { readonly supplierPartyIds: readonly bigint[]; readonly auctionAttemptIds: readonly bigint[] };
@@ -67,9 +65,9 @@ export class AccountReplayValues {
   constructor(private readonly replay: ReplayValueReader | null, private readonly split: PastSplitSources | null = null) {}
 
   /**
-   * `facts`는 부르는 쪽이 이미 소유를 판정한 사업장의 줄이다. 사업장을 일부만 골라 물어도 값은 묶음의 사업장 전부로 정한다 — 고른 사업장에 따라 같은
+   * `facts`는 부르는 쪽이 이미 소유를 판정한 사업장의 줄이다. 사업장을 일부만 골라 물어도 값은 계정의 사업장 전부로 정한다 — 고른 사업장에 따라 같은
    * 공고의 값이 달라지면 화면끼리 맞지 않는다. `withMonths`는 하한 90% 공고가 없어도 달 성적까지 읽을 업체와 공고다(공고 상세의 방식 고르기).
-   * 한 응답에서는 물을 공고를 모아 한 번만 부른다. 두 번 부르면 그 사이 이용권이나 등록이 바뀌었을 때 한 화면의 값이 서로 다른 묶음으로 정해진다.
+   * 한 응답에서는 물을 공고를 모아 한 번만 부른다. 두 번 부르면 그 사이 등록이 바뀌었을 때 한 화면의 값이 서로 다른 업체 구성으로 정해진다.
    */
   async read(input: {
     readonly workspaceId: bigint;
@@ -81,20 +79,20 @@ export class AccountReplayValues {
       const { build, values, read } = await readReplayValues(this.replay, facts, withMonths);
       return { build, values, unsplit: read, splitRule: null };
     }
-    return this.ticketed(this.split, { ticketGroups: await this.groupsOf(this.split, workspaceId), facts, withMonths });
+    return this.ticketed(this.split, { account: await firmsOf(this.split, workspaceId), facts, withMonths });
   }
 
   /**
-   * 값은 그 달 선정이 아니라 K2로 정한다. K2가 없는 달은 B0로 채우지 않고 `계산 전`이다. 번호도 없고 함께 넣은 묶음 업체도 없는 공고는 재생 성적의
+   * 값은 그 달 선정이 아니라 K2로 정한다. K2가 없는 달은 B0로 채우지 않고 `계산 전`이다. 번호도 없고 함께 넣은 형제 업체도 없는 공고는 재생 성적의
    * K2 줄이 곧 답이라 묻지 않는다. 결과 화면의 공고 대부분이 그렇다.
    */
   private async ticketed(split: PastSplitSources, input: {
-    readonly ticketGroups: AccountTicketGroups;
+    readonly account: AccountFirms;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths: WithMonths | undefined;
   }): Promise<AccountReplayRecord> {
-    const { facts, withMonths, ticketGroups: { groups, firstTicketAt } } = input;
-    const parties = groups.flatMap((group) => group.firms.map((firm) => firm.supplierPartyId));
+    const { facts, withMonths, account: { firms, firstTicketAt } } = input;
+    const parties = firms.map((firm) => firm.supplierPartyId);
     const record = await readReplayRecord(this.replay, facts, {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
     });
@@ -108,13 +106,13 @@ export class AccountReplayValues {
       });
     const splits = targets.length === 0
       ? new Map<bigint, PastSplit>()
-      : await split.past.resolve({ groups, scoreBuildId: record.build?.buildId ?? null, targets });
-    const grouped = new Set(parties);
+      : await split.past.resolve({ firms, scoreBuildId: record.build?.buildId ?? null, targets });
+    const mine = new Set(parties);
     return {
       build: record.build,
       values: new Map(facts.map((fact) => {
         const alone = replayModelOf(fact, record.byParty.get(fact.supplierPartyId), "k2");
-        const asked = isOffered(fact) && grouped.has(fact.supplierPartyId) && splits.has(fact.auctionAttemptId);
+        const asked = isOffered(fact) && mine.has(fact.supplierPartyId) && splits.has(fact.auctionAttemptId);
         return [
           replayKey(fact.supplierPartyId, fact.auctionAttemptId),
           asked ? splitValueOf(fact, alone, splits.get(fact.auctionAttemptId) ?? null) : alone,
@@ -124,21 +122,14 @@ export class AccountReplayValues {
       splitRule: PAST_SPLIT_RULE_VERSION,
     };
   }
+}
 
-  /** 이 계정의 사업장이 든 묶음 전부다. 묶음의 다른 사업장은 다른 계정에 등록된 것일 수 있다. */
-  private groupsOf(split: PastSplitSources, workspaceId: bigint): Promise<AccountTicketGroups> {
-    return split.snapshot.run(async (handle) => {
-      const businesses = await split.businesses.list(handle, workspaceId);
-      const businessNumbers = businesses.map((business) => business.businessNumber);
-      const profiles = await split.tickets.readNumbers(handle, { businessNumbers, at: split.clock.now() });
-      const groups = withUngrouped(ticketGroupsOf(profiles, businessNumbers), workspaceId, businesses.map((business) => ({
-        businessNumber: business.businessNumber,
-        registeredBusinessId: business.registeredBusinessId,
-        supplierPartyId: business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null,
-      })));
-      return { groups: pastGroupsOf(groups.all), firstTicketAt: await split.tickets.firstTicketAt(handle) };
-    });
-  }
+/** 다른 계정의 사업장은 읽지 않는다. 다른 고객이 등록하거나 그만둬도 지난 공고의 값이 달라지지 않는다(ADR 0153). */
+function firmsOf(split: PastSplitSources, workspaceId: bigint): Promise<AccountFirms> {
+  return split.snapshot.run(async (handle) => ({
+    firms: pastFirmsOf(await split.businesses.list(handle, workspaceId)),
+    firstTicketAt: await split.tickets.firstTicketAt(handle),
+  }));
 }
 
 const isOffered = (fact: ReplayFacts) => fact.floorRate === LEARNED_PICK_FLOOR_RATE;

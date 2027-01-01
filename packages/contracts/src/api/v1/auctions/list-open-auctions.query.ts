@@ -155,6 +155,12 @@ export const closesHourSchema = z.coerce.number().int().min(0).max(23);
 export const eligibilityUnknownFilterSchema = z.literal("exclude");
 
 /**
+ * 내 계정이 값을 받는 지역의 공고만이다(ADR 0153 결정 8). `mine`이면 서버가 계정의 지역을 정하고, `eligibilityArea`와 함께 오면 둘 다 맞는 공고만 남는다.
+ * 참가제한지역이 적히지 않은 공고는 빠진다. 계정의 지역이 아직 정해지지 않았으면 좁히지 않고, 그때 응답의 `meta`에는 이 칸이 없다.
+ */
+export const eligibilityScopeFilterSchema = z.literal("mine");
+
+/**
  * 찾기 방식이다. `words`면 검색어를 빈칸으로 나눈 낱말이 **모두** 제목·기관 이름·공고번호 가운데 어딘가에 들어 있어야 맞는다(`김해 제일`로
  * `김해제일고`). 보내지 않으면 지금처럼 검색어 통째 부분일치다.
  */
@@ -210,6 +216,7 @@ export const openAuctionListQuerySchema = z.strictObject({
   changeKind: announcementChangeKindFilterSchema.optional(),
   closesHour: closesHourSchema.optional(),
   eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  eligibilityScope: eligibilityScopeFilterSchema.optional(),
   qMatch: searchMatchSchema.optional(),
   include: openAuctionListIncludeSchema.optional(),
   cursor: positiveBigintTextSchema.optional(),

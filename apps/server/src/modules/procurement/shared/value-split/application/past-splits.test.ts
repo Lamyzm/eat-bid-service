@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastGroupOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, type PastAuction,
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastFirms, pastTicketOf, PAST_BASE, PAST_OWN_CELL, type PastAuction,
 } from "../../../../../../fixtures/past-splits.fixture";
 import { bidsOf, MemoryTicketStore } from "../../../../../../fixtures/ticket-values.fixture";
 import type { PastSplitTarget } from "./past-rounds";
 import { ComputedPastSplits, type PastSplitQuery } from "./past-splits";
 
 const PARTIES = [71n, 72n, 73n];
-const GROUPS = [pastGroupOf(PARTIES)];
+const FIRMS = pastFirms(PARTIES);
 const targetOf = (auction: PastAuction, scored: readonly bigint[] = auction.entered): PastSplitTarget =>
   ({ auctionAttemptId: auction.id, baseAmount: PAST_BASE, own: new Map(scored.map((party) => [party, { cell: PAST_OWN_CELL, won: true }])) });
 
@@ -19,7 +19,7 @@ function harness(auctions: PastAuction[] = pastAuctionsFrom("2026-06", 1, 30, PA
   store.bidMonths.push(bidsOf(71n, 10), bidsOf(72n, 100), bidsOf(73n, 30));
   const splits = new ComputedPastSplits(directSnapshot, reader, store);
   const resolve = (overrides: Partial<PastSplitQuery> = {}) =>
-    splits.resolve({ groups: GROUPS, scoreBuildId: 811n, targets: auctions.map((auction) => targetOf(auction)), ...overrides });
+    splits.resolve({ firms: FIRMS, scoreBuildId: 811n, targets: auctions.map((auction) => targetOf(auction)), ...overrides });
   return { auctions, reader, store, resolve };
 }
 

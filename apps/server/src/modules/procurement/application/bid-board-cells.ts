@@ -1,15 +1,14 @@
 /**
- * @module 책임: 넣을 공고 한 줄에서 사업장마다 그리는 값 칸(`include=business-cells`)의 갈래 — 값을 받지 않는 사업장, 참가제한지역 밖, 그 밖은
- * 부르는 쪽이 정한 값 칸과 전국 값으로 물러선 까닭(넣은 기록 N건·이 품목 첫 공고) — 을 정하는 순서를 소유한다(#502·#505, 07 §7.4 (a)·(e)).
+ * @module 책임: 넣을 공고 한 줄에서 사업장마다 그리는 값 칸(`include=business-cells`)의 갈래(계정의 자리 밖, 그 밖은 부르는 쪽이 정한 값 칸과 전국
+ * 값으로 물러선 까닭)를 정하는 순서를 소유한다(#502·#505, 07 §7.4 (a)·(e), ADR 0153 결정 4).
  *
- * 값 자체는 고르지 않는다. 사업장마다의 값은 확장과 같은 `AccountValues`에서 받고, 여기서는 그 앞의 거름(받지 않음·지역
- * 밖)과 뒤의 까닭만 붙인다. 화면은 이 칸을 그대로 그리고 판정을 다시 하지 않는다.
+ * 값 자체는 고르지 않는다. 사업장마다의 값은 확장과 같은 `AccountValues`에서 받고, 여기서는 그 앞의 거름(자리 밖)과 뒤의 까닭만 붙인다. 화면은 이
+ * 칸을 그대로 그리고 판정을 다시 하지 않는다.
  */
+import { isOutOfSeat, type AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { isFirstItem, type BidBoardItemHistory } from "./bid-board-item-history-reader";
-import type { BusinessAreaRecord } from "./business-area-reader";
 import type { AccountValueRecord, BusinessValueRecord } from "./decide-business-value";
 import type { LearnedPickDecision, WorkspaceBusinessRecord } from "./decide-learned-pick";
-import type { OpenAuctionRecord } from "./open-auction-reader";
 
 export type BidBoardNationalReason =
   | { readonly kind: "few-bids"; readonly bidCount: number }
@@ -24,7 +23,7 @@ export type BidBoardCellRecord =
   | { readonly kind: "not-offered" }
   /** 공고를 열어야 정해지는 값이다(ADR 0142). */
   | { readonly kind: "not-opened" }
-  | { readonly kind: "not-receiving"; readonly reason: "area-unset" }
+  /** 공고의 참가제한지역이 이 계정의 자리에 들지 않는다. */
   | { readonly kind: "out-of-area" };
 
 /**
@@ -41,11 +40,10 @@ export interface BidBoardBusinessCellRecord extends FirmCellRecord {
 }
 
 export interface BidBoardCellInput {
-  readonly auction: OpenAuctionRecord;
+  /** 이 계정이 이 공고의 값을 받는가다. 운영자 둘러보기는 자리를 묻지 않고 받는다고 놓는다. */
+  readonly access: AuctionAmountAccess | null;
   /** 값은 업체만 보고 고른다 — 등록 id·등록 순서를 보면 같은 업체가 계정마다 다른 값을 받는다(#827). */
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
-  /** 그 사업장의 넣을 지역이다. 등록과 지역 읽기 사이에 빠진 사업장이면 undefined이고 지역 모름과 같다. */
-  readonly area: Pick<BusinessAreaRecord, "areas"> | undefined;
   readonly learned: LearnedPickDecision;
   /** 이 사업장이 이 공고에서 받을 값이다. 고객 화면은 `AccountValues`에서, 운영자 둘러보기는 `businessValueFor`에서 온다. */
   readonly value: AccountValueRecord;
@@ -53,26 +51,14 @@ export interface BidBoardCellInput {
 
 /**
  * 순서가 결정이다.
- * 1. 넣을 지역을 아직 정하지 않은 사업장(지난 12달 투찰도 운영자가 정한 지역도 없음)은 값을 받지 않는다 — 어느 시장의 공고인지 모르는 채로
- *    값을 내면 그 사업장이 넣을 수 없는 공고에 값이 붙는다. 화면은 `business.checking` 표지로 말한다(state-words `area.unset`). ADR 0118의
- *    "등록한 사업장은 모두 값을 받는다"는 넣을 수 있는 공고에서의 일이라 이와 어긋나지 않는다.
- * 2. 공고의 참가제한지역을 관측했고 사업장 지역과 하나도 겹치지 않으면 그 사업장은 이 공고에 넣을 수 없다. 값을 계산하지 않는다. 관측하지
- *    못한 공고는 지역 밖이라 단정하지 않는다(AGENTS 3, 목록이 그 공고를 남기는 것과 같은 규칙).
- * 3. 그 밖은 확장과 같은 값 칸이다. 전국 규칙 값이면 물러선 까닭을 붙인다.
+ * 1. 계정의 자리에 열리지 않는 공고면 값을 보지 않고 자리 밖이다. 사업장이 전에 넣은 지역으로 넣을 수 있는지를 추측하지 않는다(ADR 0153 결정 1).
+ * 2. 그 밖은 확장과 같은 값 칸이다. 전국 규칙 값이면 물러선 까닭을 붙인다.
  */
 export function bidBoardCellFor(input: BidBoardCellInput): BidBoardCellRecord {
-  const { auction, business, area } = input;
-  if (area === undefined || area.areas.length === 0) return { kind: "not-receiving", reason: "area-unset" };
-  if (outOfArea(auction, area)) return { kind: "out-of-area" };
-  const { value } = input;
+  const { access, business, value } = input;
+  if (isOutOfSeat(access)) return { kind: "out-of-area" };
   if (value.kind !== "value") return value;
   return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(business, input.learned) : null };
-}
-
-function outOfArea(auction: OpenAuctionRecord, area: Pick<BusinessAreaRecord, "areas">): boolean {
-  const areas = auction.eligibilityAreas;
-  if (areas === null || areas.length === 0) return false;
-  return !areas.some((observed) => area.areas.some((own) => own.codeValueId === observed.codeValueId));
 }
 
 /**
@@ -119,7 +105,7 @@ export function withFirstItem<Entry extends FirmCellRecord>(
   return { ...entry, cell: { ...cell, nationalReason: { kind: "first-item" } } };
 }
 
-/** 장부에 남길 값 칸이다(보인 값만). 받지 않는 칸·지역 밖 칸은 값이 없어 빠진다. */
+/** 장부에 남길 값 칸이다(보인 값만). 값이 없는 칸은 빠진다. */
 export function shownValues(cells: readonly FirmCellRecord[]): BusinessValueRecord[] {
   return cells.flatMap((entry) => entry.cell.kind === "value" ? [entry.cell.value] : []);
 }

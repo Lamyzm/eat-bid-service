@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import {
-  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastGroupOf, PAST_BASE, PAST_OWN_CELL, type PastAuction,
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastFirms, PAST_BASE, PAST_OWN_CELL, type PastAuction,
 } from "../../../../../../../fixtures/past-splits.fixture";
 import { MemoryTicketStore } from "../../../../../../../fixtures/ticket-values.fixture";
 import type { PastSplitTarget } from "../../application/past-rounds";
@@ -14,7 +14,7 @@ const PARTIES = [71n, 72n, 73n];
 const targetOf = (auction: PastAuction, own: Readonly<Record<string, number>> = { 71: PAST_OWN_CELL, 72: PAST_OWN_CELL, 73: PAST_OWN_CELL }): PastSplitTarget =>
   ({ auctionAttemptId: auction.id, baseAmount: PAST_BASE, own: new Map(Object.entries(own).map(([party, cell]) => [BigInt(party), { cell, won: true }])) });
 const queryOf = (targets: readonly PastSplitTarget[], overrides: Partial<PastSplitQuery> = {}): PastSplitQuery =>
-  ({ groups: [pastGroupOf(PARTIES)], scoreBuildId: 811n, targets, ...overrides });
+  ({ firms: pastFirms(PARTIES), scoreBuildId: 811n, targets, ...overrides });
 
 function harness(auctions = pastAuctionsFrom("2026-06", 1, 3, PARTIES)) {
   const reader = new MemoryPastNoticeReader([...auctions]);
@@ -40,15 +40,14 @@ describe("지난 공고의 번호표 값 보관", () => {
     expect(asked).toHaveLength(1);
   });
 
-  test("K2나 묶음 구성이 바뀌면 다시 계산하고, 순서만 다르면 보관한 답을 쓴다", async () => {
+  test("K2나 계정의 업체가 바뀌면 다시 계산하고, 순서만 다르면 보관한 답을 쓴다", async () => {
     const { asked, cached, auctions: [auction] } = harness();
     await cached.resolve(queryOf([targetOf(auction!)]));
-    await cached.resolve(queryOf([targetOf(auction!)], { groups: [pastGroupOf([...PARTIES].reverse())] }));
+    await cached.resolve(queryOf([targetOf(auction!)], { firms: pastFirms([...PARTIES].reverse()) }));
     expect(asked).toHaveLength(1);
     await cached.resolve(queryOf([targetOf(auction!, { 71: PAST_OWN_CELL, 72: 9984, 73: PAST_OWN_CELL })]));
-    await cached.resolve(queryOf([targetOf(auction!)], { groups: [pastGroupOf([71n, 72n])] }));
-    await cached.resolve(queryOf([targetOf(auction!)], { groups: [pastGroupOf([71n, 72n]), pastGroupOf([73n], 5n)] }));
-    expect(asked).toHaveLength(4);
+    await cached.resolve(queryOf([targetOf(auction!)], { firms: pastFirms([71n, 72n]) }));
+    expect(asked).toHaveLength(3);
   });
 
   test("값 목록이 아직 없어 정하지 못한 답은 남기지 않아, 재생 작업이 끝나면 바로 보인다", async () => {

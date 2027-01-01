@@ -1,6 +1,6 @@
 /**
  * @module 책임: 넣을 공고 펼침판이 열린 공고 목록·요약·facet에 더한 거름 술어 — 하한율, 게시 종류(재입찰·변경공고), 마감 시, 참가제한지역 미관측
- * 제외, 낱말로 나눠 찾기 — 와, 물은 줄에 붙이는 개찰 예정 시각·eaT 공고 id 조인을 소유한다(#1246·#1446).
+ * 제외, 계정 자리 지역, 낱말로 나눠 찾기 — 와, 물은 줄에 붙이는 개찰 예정 시각·eaT 공고 id 조인을 소유한다(#1246·#1446).
  *
  * 목록(`openRowsCte`)·요약·facet이 같은 술어를 써야 칩의 수와 그 칩을 눌렀을 때의 목록 수가 같다. 목록 CTE를 넣을 공고(bid-board)도 쓰므로 한
  * 기능 폴더가 아니라 `shared/open-auction`에 둔다(ADR 0131 결정 4). 옛 술어(`searchPredicate` 등)는 다섯 화면이 함께 쓰므로 고치지 않는다.
@@ -8,7 +8,8 @@
 import { ANNOUNCEMENT_AMENDED_CODE, ANNOUNCEMENT_REBID_CODE, CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
-import { textArrayLiteral } from "../../../../../../platform/database/sql-values";
+import { ELIGIBILITY_AREA_ROLE } from "../../../../../../platform/database/eligibility-area-role";
+import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import type { AnnouncementChangeKindFilter, OpenAuctionFloorRateFilter } from "../../../../application/open-auction-reader";
 import { KST_TIME_ZONE } from "../../../../domain/kst-month";
 
@@ -88,6 +89,19 @@ export function eligibilityFilterPredicate(alias: SQL, active: boolean, excludeU
   return excludeUnknown
     ? sql`${alias}.eligibility_matched`
     : sql`(${alias}.eligibility_matched or not ${alias}.eligibility_observed)`;
+}
+
+/**
+ * 계정이 값을 받는 자리에 열린 공고만 남기는 술어다(ADR 0153 결정 8). 화면의 지역 고르기와 달리 어느 칩이나 배지를 눌러도 풀리지 않으므로 목록·요약·facet이
+ * 모두 열림 판정과 같은 자리에 건다. 겹침을 배열로 보는 까닭은 고른 지역의 판정(`eligibilityMatchedExpression`)과 같다.
+ */
+export function seatAreaPredicate(revisionColumn: SQL, codeValueIds: readonly bigint[] | null | undefined): SQL {
+  if (codeValueIds === null || codeValueIds === undefined) return sql`true`;
+  return sql`(array(
+      select link.code_value_id from core.auction_revision_code_value link
+       where link.auction_revision_id = ${revisionColumn}
+         and link.role = ${ELIGIBILITY_AREA_ROLE}
+    ) && ${bigintArrayLiteral(codeValueIds)}::bigint[])`;
 }
 
 /**

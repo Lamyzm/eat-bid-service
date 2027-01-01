@@ -38,6 +38,7 @@ type Narrowing = Partial<Pick<OpenAuctionQuery,
   | "closesHourKst"
   | "eligibilityAreaCodeValueIds"
   | "excludeUnknownEligibility"
+  | "seatAreaCodeValueIds"
   | "itemAtoms"
   | "includeUnknownItem"
   | "withItemReadings"
@@ -196,6 +197,16 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
         free.eligibilityAreas.map((entry) => [entry.area.codeValueId, entry.count]),
       );
       expect(plain?.eligibilityAreas.some((entry) => "countWithSido" in entry)).toBe(false);
+
+      // 계정이 값을 받는 자리로 좁히면 모든 칸이 그 안에서만 세고, 어느 칩을 눌러도 자리 밖 공고와 지역 모름 공고가 돌아오지 않는다(ADR 0153 결정 8).
+      const seat = { seatAreaCodeValueIds: [GIMHAE, GYEONGNAM_ALL] };
+      const seated = await expectFacetsMatchList(lists, summaries, seat, [GIMHAE, GYEONGNAM_ALL]);
+      expect(pageOf(await lists.listOpen({ ...listBase, ...seat })).auctions.map((auction) => auction.auctionAttemptId).sort()).toEqual([8001n, 8002n]);
+      expect([seated.eligibilityUnobserved, seated.areaSetCount]).toEqual([0, 2]);
+      expect((await summaries.summarizeOpen(summaryQuery(seat))).totalCount).toBe(2);
+      // 사용자가 고른 지역은 자리와 함께 걸리고, 자리에 열리는 지역이 하나도 없으면 목록이 빈다.
+      expect(pageOf(await lists.listOpen({ ...listBase, ...seat, eligibilityAreaCodeValueIds: [POHANG] })).sampleCount).toBe(0);
+      expect(pageOf(await lists.listOpen({ ...listBase, seatAreaCodeValueIds: [] })).sampleCount).toBe(0);
 
       await expectFacetsMatchList(lists, summaries, { changeKindFilter: "rebid", announcedOnKst: null, closesOnKst: "2026-12-26", closesHourKst: 15 }, [POHANG]);
     });

@@ -37,7 +37,7 @@ async function received(...tickets: readonly StoredTicket[]) {
 }
 
 describe("마감 전에 받은 eatbid 값", () => {
-  test("스위치가 꺼졌으면 따로 계산한 값을 그대로 낸다", async () => {
+  test("재료가 없으면 따로 계산한 값을 그대로 낸다", async () => {
     const of = await new ReceivedValues(null).read(HANDLE, { workspaceId: WORKSPACE, auctionAttemptId: AUCTION });
     expect(of(11n, BASE, COMPUTED)).toBe(COMPUTED);
   });
@@ -47,7 +47,7 @@ describe("마감 전에 받은 eatbid 값", () => {
     expect(of(12n, BASE, COMPUTED)).toEqual({
       state: "value",
       value: { rate: baseRelativeBidRate(canonicalDecimal("89.7480", 4)), amount: krw(canonicalDecimal("897480.00", 2)) },
-      modelVersion: "0123456789ab+split-2",
+      modelVersion: "0123456789ab+split-3",
     });
     // 따로 계산한 값이 없어도 받은 번호가 있으면 받은 값이다.
     expect(of(11n, BASE, { state: "none", reason: "not-computed" }).state).toBe("value");
@@ -69,7 +69,7 @@ describe("마감 전에 받은 eatbid 값", () => {
     expect(of(11n, BASE, { state: "none", reason: "outside-pass" })).toEqual({ state: "none", reason: "outside-pass" });
   });
 
-  test("번호는 사업자번호의 것이라 다른 계정의 묶음에서 받았어도 같은 값이다", async () => {
+  test("번호는 사업자번호의 것이라 다른 계정에서 받았어도 같은 값이다", async () => {
     const of = await received(ticket(71n, 9985, { workspaceId: 5n }));
     const value = of(11n, BASE, COMPUTED);
     expect(value.state === "value" && value.value.amount.amount).toBe(canonicalDecimal("898650.00", 2));

@@ -11,48 +11,50 @@ import { learnedPickVersion } from "../../../../domain/learned-pick-table";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import type {
-  NumberProfile, ShownValue, StoredTicket, TicketList, TicketLists, TicketQuery, TicketState, TicketStateQuery, TicketStore,
+  NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketState, TicketStateQuery, TicketStore,
 } from "../../application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../../domain/ticket-notice-fit";
-import { numberGroupFactsOf } from "./drizzle-number-group-reader";
 import {
   firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, type FirmBidMonthsRow, type TicketListRow, type TicketNoticeRow,
 } from "./ticket-fact-queries";
 import {
-  firstTicketQuery, numberProfilesQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
-  type FirstTicketRow, type NumberProfileRow, type ShownValueRow, type StoredTicketRow,
+  firstTicketQuery, numberProfilesQuery, seatAccountsQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
+  type FirstTicketRow, type NumberProfileRow, type SeatAccountRow, type ShownValueRow, type StoredTicketRow,
 } from "./ticket-queries";
 
 /** 한 문장에 넣을 번호 수다. 줄마다 값이 19개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
 const ROWS_PER_INSERT = 2000;
 
 export class DrizzleTicketStore implements TicketStore {
-  async readNumbers(transaction: TransactionHandle, query: Parameters<TicketStore["readNumbers"]>[1]): Promise<readonly NumberProfile[]> {
-    if (query.businessNumbers.length === 0) return [];
-    const found = await rowsOf<NumberProfileRow>(transaction, numberProfilesQuery(query));
-    const byNumber = new Map<string, NumberProfileRow[]>();
-    for (const row of found) byNumber.set(row.business_number, [...byNumber.get(row.business_number) ?? [], row]);
-    return [...numberGroupFactsOf(found)].map(([businessNumber, facts]): NumberProfile => {
-      const entries = byNumber.get(businessNumber)!;
-      const registered = entries.filter((row) => row.registered_business_id !== null);
-      return {
-        businessNumber,
-        facts,
-        supplierPartyId: optionalId(entries[0]!.supplier_party_id),
-        passes: new Map(registered.map((row) => [bigintValue(row.workspace_id), (row.passes ?? []).map((period) => ({
-          startsAt: Temporal.Instant.from(period.starts_at), endsAt: Temporal.Instant.from(period.ends_at),
-        }))])),
-        operatorAreaIds: new Map(registered.map((row) => [bigintValue(row.registered_business_id!), (row.operator_area_ids ?? []).map(bigintValue)])),
-      };
-    });
+  async readSeatAccounts(transaction: TransactionHandle, at: Temporal.Instant): Promise<readonly SeatAccount[]> {
+    return (await rowsOf<SeatAccountRow>(transaction, seatAccountsQuery(at))).map((row) => ({
+      workspaceId: bigintValue(row.workspace_id),
+      areaCodes: row.area_codes,
+      passes: row.passes.map((period) => ({ startsAt: Temporal.Instant.from(period.starts_at), endsAt: Temporal.Instant.from(period.ends_at) })),
+    }));
+  }
+
+  async readNumbers(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]> {
+    if (workspaceIds.length === 0) return [];
+    return (await rowsOf<NumberProfileRow>(transaction, numberProfilesQuery(workspaceIds))).map((row) => ({
+      businessNumber: row.business_number,
+      supplierPartyId: optionalId(row.supplier_party_id),
+      registrations: row.registrations.map((entry) => ({
+        registeredBusinessId: bigintValue(entry.registered_business_id),
+        workspaceId: bigintValue(entry.workspace_id),
+        registeredAt: Temporal.Instant.from(entry.registered_at),
+        active: entry.active,
+      })),
+    }));
   }
 
   async readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState> {
     const shown = await rowsOf<ShownValueRow>(transaction, shownValuesQuery(query));
-    return { shown: shown.map(shownValueOf), tickets: await this.readTickets(transaction, query) };
+    const tickets = await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery({ auctionAttemptIds: query.auctionAttemptIds }));
+    return { shown: shown.map(shownValueOf), tickets: tickets.map(ticketOf) };
   }
 
-  async readTickets(transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]> {
+  async readTickets(transaction: TransactionHandle, query: Parameters<TicketStore["readTickets"]>[1]): Promise<readonly StoredTicket[]> {
     return (await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query))).map(ticketOf);
   }
 
@@ -69,7 +71,7 @@ export class DrizzleTicketStore implements TicketStore {
       lists.set(auctionAttemptId, byFirm);
       byFirm.set(bigintValue(row.supplier_party_id), listOf(row));
     }
-    // 묶음에 업체로 이어진 사업장이 없으면 줄이 없다. 공고는 찾았으므로 빈 목록으로 둔다. 빠뜨리면 전국 규칙을 받을 묶음이 계산 중으로 남는다.
+    // 업체로 이어진 사업장이 하나도 없으면 줄이 없다. 공고는 찾았으므로 빈 목록으로 둔다. 빠뜨리면 전국 규칙을 받을 사업장이 계산 중으로 남는다.
     if (query.supplierPartyIds.length === 0) for (const id of query.auctionAttemptIds) lists.set(id, new Map());
     return lists;
   }
@@ -77,7 +79,10 @@ export class DrizzleTicketStore implements TicketStore {
   async readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>> {
     const found = await rowsOf<TicketNoticeRow>(transaction, ticketNoticesQuery(auctionAttemptIds));
     return new Map(found.map((row) => [bigintValue(row.auction_attempt_id), {
-      postedAt: optionalInstant(row.posted_at), areaIds: row.area_ids.map(bigintValue), itemIds: row.item_ids.map(bigintValue),
+      postedAt: optionalInstant(row.posted_at),
+      areaIds: row.area_ids.map(bigintValue),
+      areaCodes: row.area_codes,
+      itemIds: row.item_ids.map(bigintValue),
     }]));
   }
 
@@ -90,12 +95,11 @@ export class DrizzleTicketStore implements TicketStore {
       areaIds: month.area_ids?.map(bigintValue) ?? null,
       itemIds: month.item_ids?.map(bigintValue) ?? null,
       auctionCount: month.auction_count,
-      firstOpenedAt: Temporal.Instant.from(month.first_opened_at),
     })));
   }
 
-  async lock(transaction: TransactionHandle, query: Parameters<TicketStore["lock"]>[1]): Promise<void> {
-    await execute(transaction, ticketLockQuery(query));
+  async lock(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<void> {
+    await execute(transaction, ticketLockQuery(auctionAttemptIds));
   }
 
   async append(transaction: TransactionHandle, input: Parameters<TicketStore["append"]>[1]): Promise<void> {

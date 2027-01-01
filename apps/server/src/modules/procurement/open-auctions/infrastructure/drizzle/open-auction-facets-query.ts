@@ -41,6 +41,7 @@ import {
   floorRateFilterValues,
   floorRatePredicate,
   REBID_CODE,
+  seatAreaPredicate,
 } from "../../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
 import { snapshotItemRows } from "../../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import {
@@ -126,7 +127,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
       where snapshot.build_id = ${activeMartBuildId(OPEN_AUCTION_SNAPSHOT)}
       order by snapshot.auction_attempt_id, snapshot.observed_at desc
     ),
-    -- 늘 걸리는 거름(열림·공고지역·금액·찾기)은 여기서 자르고, facet 거름 일곱은 열로 세운다.
+    -- 늘 걸리는 거름(열림·계정 자리·공고지역·금액·찾기)은 여기서 자르고, facet 거름 일곱은 열로 세운다.
     base as (
       select snapshot.*,
              (snapshot.closes_at at time zone ${KST_TIME_ZONE})::date as closes_on_kst,
@@ -136,6 +137,7 @@ export function openAuctionFacetsQuerySql(query: OpenAuctionSummaryQuery, facet:
              ${eligibilityMatchedExpression(sql`snapshot.terms_revision_id`)} as eligibility_matched
         from snapshot
        where ${openScopePredicate(sql`snapshot`, asOf)}
+         and ${seatAreaPredicate(sql`snapshot.terms_revision_id`, query.seatAreaCodeValueIds)}
          and ${regionPredicate(sql`snapshot`, query.sidoCodeValueId, sigungu, query.includeUnknownRegion)}
          and (${query.baseAmountMin}::numeric is null or snapshot.base_amount >= ${query.baseAmountMin}::numeric)
          and (${query.baseAmountMax}::numeric is null or snapshot.base_amount <= ${query.baseAmountMax}::numeric)

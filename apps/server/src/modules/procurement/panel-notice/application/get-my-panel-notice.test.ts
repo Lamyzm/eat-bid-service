@@ -119,7 +119,7 @@ describe("패널 공고 기록 — 마감 뒤", () => {
       const response = toMyPanelNoticeResponse(await openedRecord({ replay, splitRule }));
       return "meta" in response ? response.meta.calculationVersion : null;
     };
-    expect([await versionOf(), await versionOf("past-split-2")]).toEqual(["panel-notice-1", "panel-notice-1+past-split-2"]);
+    expect([await versionOf(), await versionOf("past-split-3")]).toEqual(["panel-notice-1", "panel-notice-1+past-split-3"]);
   });
 
   test("명단이 다른 판이면 다시 계산한 값의 하한미달을 회차 요약의 하한으로 가리고, 그것도 모르면 판정을 비운다", async () => {
@@ -136,14 +136,14 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     expect((await openedRecord({ given: { kind: "not-offered" } })).eatbid).toEqual({ state: "none", reason: "not-offered" });
   });
 
-  test("값을 나누는 서버에서는 함께 넣은 내 다른 사업장도 받은 값으로 바꿔 견준다", async () => {
+  test("함께 넣은 내 다른 사업장도 받은 값으로 바꿔 견준다", async () => {
     const sibling = linked(7701n);
     const absent = linked(7799n);
     const at = (rate: string, amount: string) => ({
       ...givenValue, assigned: true, position: { baseRelativeRate: baseRelativeBidRate(canonicalDecimal(rate, 4)), amount: won(amount) },
     });
-    const read = async (given: object, siblingGiven: object, splitsValues = true) => {
-      const { run, givenTo } = harness({ splitsValues, given, siblingsGiven: [siblingGiven], businesses: [BUSINESS, sibling, absent] });
+    const read = async (given: object, siblingGiven: object) => {
+      const { run, givenTo } = harness({ given, siblingsGiven: [siblingGiven], businesses: [BUSINESS, sibling, absent] });
       const record = await run();
       if (record.state !== "opened" || record.eatbid.state !== "value") throw new Error("값이 있어야 한다");
       return { verdict: record.eatbid.verdict, version: toMyPanelNoticeResponse(record), givenTo };
@@ -153,7 +153,7 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     const [mine, theirs] = [at("90.0300", "900300.00"), at("90.0500", "900500.00")];
     const split = await read(mine, theirs);
     expect(split).toMatchObject({ verdict: "won", givenTo: [[PARTY, 7701n]] });
-    expect(versionOf(split)).toBe("panel-notice-1+past-split-2");
+    expect(versionOf(split)).toBe("panel-notice-1+past-split-3");
     expect((await read(theirs, mine)).verdict).toBe("lost");
     // 열지 않고 넣어 배정받지 않은 사업장이 있으면 성적이 나올 때 값이 달라지므로 낙찰을 가리지 않는다. 하한미달은 형제와 상관없다.
     const unopened = { ...theirs, assigned: undefined };
@@ -165,12 +165,8 @@ describe("패널 공고 기록 — 마감 뒤", () => {
     const alone = await read(mine, { kind: "not-computed" });
     expect(alone.verdict).toBe("lost");
     // 견준 형제가 없어도 이 사업장이 받은 값이 나눈 값이면 판이 그것을 말한다.
-    expect(versionOf(alone)).toBe("panel-notice-1+past-split-2");
+    expect(versionOf(alone)).toBe("panel-notice-1+past-split-3");
     expect(versionOf(await read(unopened, { kind: "not-computed" }))).toBe("panel-notice-1");
-    // 꺼진 서버는 형제를 묻지 않고 실제 투찰과 견준다.
-    const off = await read(mine, theirs, false);
-    expect(off).toMatchObject({ verdict: "lost", givenTo: [[PARTY]] });
-    expect(versionOf(off)).toBe("panel-notice-1");
   });
 
   test("88% 공고에는 eatbid 값을 묻지 않는다", async () => {

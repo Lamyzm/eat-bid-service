@@ -13,7 +13,7 @@ import { activeMartBuildId } from "../../../../infrastructure/drizzle/drizzle-ma
 import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
 import { inputsEqual, LEARNED_PICK_VALUE_MART } from "../../../../infrastructure/drizzle/learned-pick-queries";
 import { itemAtomCte, OPEN_AUCTION_SNAPSHOT } from "../../../../infrastructure/drizzle/open-auction-queries";
-import { UTC_INSTANT_FORMAT } from "./drizzle-number-group-reader";
+import { UTC_INSTANT_FORMAT } from "./ticket-queries";
 
 function latestRevisionCte(auctionAttemptIds: readonly bigint[]): SQL {
   return sql`
@@ -98,6 +98,7 @@ export type TicketNoticeRow = Readonly<{
   auction_attempt_id: string;
   posted_at: string | null;
   area_ids: readonly string[];
+  area_codes: readonly string[];
   item_ids: readonly string[];
 }>;
 
@@ -127,6 +128,7 @@ export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
              notice.announced_at
            ) at time zone 'utc', ${UTC_INSTANT_FORMAT}) as posted_at,
            to_json(notice.area_ids::text[]) as area_ids,
+           to_json(array(select area.code from core.code_value area where area.code_value_id = any(notice.area_ids))) as area_codes,
            to_json(notice.item_ids::text[]) as item_ids
       from notice`;
 }
@@ -138,7 +140,6 @@ export type FirmBidMonthsRow = Readonly<{
     readonly area_ids: readonly string[] | null;
     readonly item_ids: readonly string[] | null;
     readonly auction_count: number;
-    readonly first_opened_at: string;
   }[];
 }>;
 
@@ -166,7 +167,7 @@ export function firmBidMonthsQuery(query: {
 }): SQL {
   return sql`
     with own as materialized (
-      select firm.supplier_party_id, bid.auction_revision_id, bid.opened_at, to_char(bid.opened_at at time zone ${KST_TIME_ZONE}, 'YYYY-MM') as opened_month
+      select firm.supplier_party_id, bid.auction_revision_id, to_char(bid.opened_at at time zone ${KST_TIME_ZONE}, 'YYYY-MM') as opened_month
         from unnest(${bigintArrayLiteral([...new Set(query.supplierPartyIds)])}::bigint[]) as firm(supplier_party_id)
        cross join lateral (
          select distinct on (bid.auction_attempt_id) bid.auction_revision_id, bid.opened_at
@@ -193,8 +194,7 @@ export function firmBidMonthsQuery(query: {
                 = any(array(select scheme.code_scheme_id from core.code_scheme scheme where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}))
        ) item
     ), month as (
-      select own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids,
-             count(*)::integer as auction_count, min(own.opened_at) as first_opened_at
+      select own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids, count(*)::integer as auction_count
         from own
         join notice on notice.auction_revision_id = own.auction_revision_id
        group by own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids
@@ -204,8 +204,7 @@ export function firmBidMonthsQuery(query: {
              'opened_month', month.opened_month,
              'area_ids', month.area_ids::text[],
              'item_ids', month.item_ids::text[],
-             'auction_count', month.auction_count,
-             'first_opened_at', to_char(month.first_opened_at at time zone 'utc', ${UTC_INSTANT_FORMAT}))) as months
+             'auction_count', month.auction_count)) as months
       from month
      group by month.supplier_party_id`;
 }

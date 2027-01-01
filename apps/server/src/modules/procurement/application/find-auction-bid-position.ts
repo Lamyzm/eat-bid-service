@@ -60,8 +60,8 @@ export interface AuctionBidPositionRecord {
  * 이번 달 맞춤은 `DecideMarketPick`이 고르고 여기서는 이 공고의 금액으로만 바꾼다. 결정은 실패해도 던지지 않으므로 맞춤 장애가
  * 전국 규칙까지 503으로 만들지 않는다.
  *
- * 순서가 권한 경계다(ADR 0071 결정 3): 공고를 찾고, 배정을 확인·기록하고, 맡았을 때만 금액을 만들어 응답하고, 그 응답을 장부에
- * 남긴다. 배정 판정이 실패하면 받을 수 있다고 추측하지 않고 금액을 내지 않는다(fail-closed).
+ * 순서가 권한 경계다(ADR 0089 결정 1, ADR 0153 결정 1): 공고를 찾고, 이용권과 자리를 확인하고, 둘 다 맞을 때만 금액을 만들어 응답하고, 그 응답을
+ * 장부에 남긴다. 판정이 실패하면 받을 수 있다고 추측하지 않고 금액을 내지 않는다(fail-closed).
  */
 export class FindAuctionBidPosition {
   constructor(

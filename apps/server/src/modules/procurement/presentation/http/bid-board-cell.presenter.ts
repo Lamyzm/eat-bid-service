@@ -19,8 +19,6 @@ export function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
         position: learnedPositionWire(cell.value.position),
         nationalReason: cell.nationalReason === null ? null : nationalReasonWire(cell.nationalReason),
       };
-    case "not-receiving":
-      return { state: "not-receiving", reason: cell.reason };
     default:
       return { state: cell.kind };
   }

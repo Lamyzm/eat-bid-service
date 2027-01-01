@@ -18,8 +18,9 @@ import type { LearnedPickDesignationStore } from "../modules/procurement/applica
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import { accountPassReaderFor, noticeSeatReaderFor } from "../../fixtures/amount-access.fixture";
 import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
+import type { NoticeSeatReader } from "../modules/entitlement/shared/notice-seats/application/notice-seat-reader";
 import { learnedReaderOf } from "../../fixtures/per-firm-readers";
 
 const environment = parseEnvironment({
@@ -88,6 +89,8 @@ async function withServer(
     readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
     /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
     readonly accountPassReader?: AccountPassReader;
+    /** 계정 자리다. 주지 않으면 공고가 열리는 지역의 자리에 들었다. */
+    readonly noticeSeatReader?: NoticeSeatReader;
     readonly businessAreaReader?: BusinessAreaReader;
   },
   run: (server: Server) => Promise<void>,
@@ -104,6 +107,7 @@ async function withServer(
     valueCheckScoreReader: options.valueCheckScoreReader,
     learnedPickDesignationStore: options.learnedPickDesignationStore,
     accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
+    noticeSeatReader: options.noticeSeatReader ?? noticeSeatReaderFor(),
     businessAreaReader: options.businessAreaReader,
     accountRepository,
     operatorGrantReader: options.grants,
@@ -222,6 +226,18 @@ describe("오늘 투찰 HTTP 경계", () => {
       const response = await request(server).get(`${path}?include=amount-access&include=morning-habit`);
       expect(response.status).toBe(200);
       expect(response.body.rows[0].amountAccess).toEqual({ state: "granted" });
+    });
+  });
+
+  test("공고가 계정의 자리에 열리지 않으면 공고는 보이고 금액 칸은 비며, 자리 판정을 옛 web이 아는 말로만 싣는다", async () => {
+    const noticeSeatReader = noticeSeatReaderFor(["15660"], new Map([[2_797_346n, ["15653"]]]));
+    await withServer({ grants: notOperator, noticeSeatReader }, async (server) => {
+      const response = await request(server).get(`${path}?include=amount-access`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(response.body.rows).toHaveLength(1);
+      expect([response.body.rows[0].rule, response.body.rows[0].market]).toEqual([null, null]);
+      expect(JSON.stringify(response.body)).not.toContain("out-of-seat");
     });
   });
 
@@ -486,10 +502,20 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     });
   });
 
-  test("계정의 학습 지정·번호 연결을 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
-    // 이 시험은 DB 없이 돈다. 학습 지정·등록·번호 연결을 읽을 읽기 스냅샷이 열리지 않는다.
+  test("고객 화면의 옛 학습 칸은 운영자 계정이어도 늘 꺼짐이고 학습 값을 싣지 않는다", async () => {
     await withServer({ grants: granted, learnedPickReader: learnedReader() }, async (server) => {
       const response = await request(server).get(`${path}?include=learned-pick`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(response.body.learnedPick).toEqual({ state: "off" });
+      expect(response.body.rows[0].learnedPick).toBeNull();
+    });
+  });
+
+  test("계정의 사업장과 번호표를 읽지 못하면 값 없음으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
+    // 이 시험은 DB 없이 돈다. 등록 목록과 번호표를 읽을 연결이 열리지 않는다.
+    await withServer({ grants: granted, learnedPickReader: learnedReader() }, async (server) => {
+      const response = await request(server).get(`${path}?include=business-values`);
       expect(response.status).toBe(503);
       expect(response.headers["content-type"]).toContain("application/problem+json");
       expect(JSON.stringify(response.body)).not.toContain("127.0.0.1");

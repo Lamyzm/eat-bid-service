@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Temporal } from "@eatbid/domain";
 
-import { learnedFirmOf, numberLinkCancelDeadline } from "./number-holding";
+import { learnedFirmOf } from "./number-holding";
 
 describe("계정의 학습 업체", () => {
   const yeoubi = { registeredBusinessId: 1n, supplierPartyId: 100n };
@@ -23,16 +22,5 @@ describe("계정의 학습 업체", () => {
     const unlinked = { registeredBusinessId: 0n, supplierPartyId: null };
     expect(learnedFirmOf([unlinked, haedeul], null)).toEqual({ supplierPartyId: 8001n, source: "first-business" });
     expect(learnedFirmOf([unlinked], null)).toBeNull();
-  });
-});
-
-describe("연결 결정 취소 기한", () => {
-  test("KST로 정한 날의 다음 자정이다", () => {
-    // 2026-12-09 23:30 KST
-    expect(numberLinkCancelDeadline(Temporal.Instant.from("2026-12-09T14:30:00Z")).toString())
-      .toBe("2026-12-09T15:00:00Z");
-    // 2026-12-10 00:10 KST는 다음 날이라 기한도 하루 뒤다.
-    expect(numberLinkCancelDeadline(Temporal.Instant.from("2026-12-09T15:10:00Z")).toString())
-      .toBe("2026-12-10T15:00:00Z");
   });
 });

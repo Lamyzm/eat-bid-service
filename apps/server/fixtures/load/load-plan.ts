@@ -18,6 +18,7 @@ import { effectiveOperationBudget, publicHttpOperationRegistry } from "@eatbid/c
 import { systemClock, Temporal } from "@eatbid/domain";
 
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { seatAccount } from "../account-seats.fixture";
 import { readPlanSamples } from "../read-plan/plan-samples";
 import { operationSamples, type OperationSampleContext } from "../read-plan/operation-samples";
 import { isMeasuredRead, withBusinessNumberCheckDigit } from "../read-plan/operation-check";
@@ -110,6 +111,7 @@ try {
     for (const area of myAreas) {
       await sql`insert into app.workspace_region_preference_area (workspace_id, code_value_id) values (${account.workspace}::bigint, ${area}::bigint)`;
     }
+    await seatAccount(sql as never, { workspaceId: account.workspace, principalId: account.principal, areaCodeValueIds: myAreas });
     const businessIds: bigint[] = [];
     const supplierPartyIds: bigint[] = [];
     for (let slot = 0; slot < businessCountFor(index); slot += 1) {

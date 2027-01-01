@@ -2,7 +2,7 @@
  * @module 책임: 열린 공고 하나에 계정의 등록 사업장마다 받을 값 칸(`getMyAuctionBidValues`, 학교 화면의 지금 열린 공고가 쓴다)을 넣을 공고와 같은 판정으로
  * 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(06 §6.1 ②, #931).
  *
- * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸 조립(`businessCellRows`)을 공고 한 줄에 그대로 쓴다 — 받지 않는 사업장·지역 밖·이용권·하한
+ * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸 조립(`businessCellRows`)을 공고 한 줄에 그대로 쓴다 — 자리 밖·이용권·하한
  * 88%(`not-offered`)·전국 값 까닭까지 같은 순서라 두 화면이 같은 공고에 다른 값을 보이지 않는다(ADR 0076 결정 6). 사업장 하나씩 묻던
  * `getMyBusinessBidValue`의 장부 기록도 같은 자리(`ledgerEntries`)에서 남는다.
  */
@@ -19,10 +19,8 @@ import type { BidBoardBusinessCellRecord } from "./bid-board-cells";
 import { businessCellRows } from "./bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import type { BidDisplayLedger } from "./bid-display-ledger";
-import type { BusinessAreaReader } from "./business-area-reader";
 import type { DecideLearnedPick, WorkspaceLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
-import { businessAreaWindowOf } from "./get-my-bid-board";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 
@@ -38,7 +36,7 @@ export type MyAuctionBidValuesRecord =
     readonly valueModels?: readonly BusinessValueModelsRecord[];
   };
 
-/** 열린 공고 스냅샷에서 이 공고 하나만 묻는다. 지역·품목 조건을 걸지 않는다 — 사업장 지역은 칸이 따로 가린다. */
+/** 열린 공고 스냅샷에서 이 공고 하나만 묻는다. 지역·품목 조건을 걸지 않는다 — 자리 밖인지는 칸이 따로 가린다. */
 async function findOpenAuction(reader: OpenAuctionReader, asOf: Temporal.Instant, auctionAttemptId: bigint): Promise<OpenAuctionRecord | null> {
   const listing = await reader.listOpen({
     asOf,
@@ -88,7 +86,6 @@ export class GetMyAuctionBidValues {
     private readonly auctions: OpenAuctionReader,
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
-    private readonly businessAreas: BusinessAreaReader,
     private readonly itemHistory: BidBoardItemHistoryReader,
     private readonly ledger: BidDisplayLedger,
     private readonly clock: Clock,
@@ -114,17 +111,14 @@ export class GetMyAuctionBidValues {
     if (auction === null) return { state: "not-open" };
     const { baseAmount, floorRate } = auction;
     const valuable = baseAmount !== null && floorRate === LEARNED_PICK_FLOOR_RATE;
-    const [businesses, valued, access] = await Promise.all([
-      this.businessAreas.read(workspaceId, businessAreaWindowOf(asOf)),
+    const [valued, access] = await Promise.all([
       this.decideLearnedPick.decideForWorkspace({
         workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: valuable ? [auction.auctionAttemptId] : [], withModels: input.includeValueModels === true,
       }),
-      // 순서가 권한 경계다: 계정 이용권·자리 배정을 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0071 결정 3, ADR 0089 결정 1).
+      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0153 결정 1).
       // 판정 map에 빠진 공고는 받는다고 보지 않는다(넣을 공고와 같은 fail-closed).
-      baseAmount === null
-        ? Promise.resolve(null)
-        : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
-          .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
+      this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
+        .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
     ]);
     const rule = baseAmount === null ? null : positionBids({
       baseAmount,
@@ -135,10 +129,9 @@ export class GetMyAuctionBidValues {
     // 학교 화면이 열린 공고를 훑을 때 묻는다. 공고를 연 것이 아니다.
     const values = await this.accountValues.decide({ workspaceId, asOf, valued, rows: [{ auction, access, rule }], purpose: { kind: "list" } });
     const rows = await businessCellRows({
-      rows: [{ auction, rule }],
+      rows: [{ auction, rule, access }],
       valued,
       values,
-      businesses,
       selectedBusinessIds: null,
       itemHistory: this.itemHistory,
       asOf,

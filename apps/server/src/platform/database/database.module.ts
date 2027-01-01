@@ -77,10 +77,8 @@ import type { SharedCustomerReader } from "../../modules/procurement/application
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
-import type { NumberLinkStore } from "../../modules/procurement/application/number-link-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleLearnedPickDesignationStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
-import { DrizzleNumberLinkStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
@@ -192,7 +190,6 @@ import {
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
-  NUMBER_LINK_STORE,
   BUSINESS_EAT_OBSERVATION_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
@@ -244,7 +241,6 @@ export interface DatabaseModuleOverrides {
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
-  readonly numberLinkStore?: NumberLinkStore;
 }
 
 @Global()
@@ -613,10 +609,6 @@ export class DatabaseModule {
           overrides.learnedPickDesignationStore ?? new DrizzleLearnedPickDesignationStore(),
       },
       {
-        provide: NUMBER_LINK_STORE,
-        useFactory: (): NumberLinkStore => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
-      },
-      {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
         provide: OPERATOR_RECENT_FIRM_STORE,
         inject: [DATABASE_CONNECTION],
@@ -723,7 +715,6 @@ export class DatabaseModule {
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
-  NUMBER_LINK_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

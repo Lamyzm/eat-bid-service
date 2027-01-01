@@ -6,12 +6,12 @@
  * 보고, 어느 값을 넣어야 할지 모른다(#530에서 실제로 갈렸다). 값 자체는 고르지 않는다 — 학습 칸·집 안 조율 값·규칙 자리는 이미 있는
  * 규칙이 만들고, 여기서는 어느 것을 낼지만 정한다.
  *
- * 여기서 고르는 값은 사업장 자기 업체의 결정과 공고만 본다. 한 계정의 사업장끼리 겹치지 않게 나누는 일은 이 값들을 재료로 `shared/value-split`이
- * 하고, 고객 화면과 확장은 그 결과(`AccountValues`)를 쓴다(ADR 0142).
+ * 여기서 고르는 값은 사업장 자기 업체의 결정과 공고만 본다. 사업장끼리 겹치지 않게 나누는 일은 `shared/value-split`이 하고, 고객 화면과 확장은 그 결과
+ * (`AccountValues`)를 쓴다(ADR 0148·0153).
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
-import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
+import { isOutOfSeat, type AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import type { BidPositionNotApplicableReason, BidPositionResult } from "../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { MarketPickPosition } from "../domain/market-position-pick";
@@ -71,7 +71,7 @@ export type BusinessValueRecord =
   }
   | {
     /**
-     * 배정하지 않고 낸 업체 값이다(ADR 0148 결정 10). 스위치를 켜기 전에 본 공고의 값과, 번호 없이 마감된 공고에서 그 업체가 원래 받을 값이다. 배정과
+     * 배정하지 않고 낸 업체 값이다(ADR 0148 결정 10). 번호를 주기 전에 본 공고의 값과, 번호 없이 마감된 공고에서 그 업체가 원래 받을 값이다. 배정과
      * 나눈 까닭은 화면이 배정을 "마감 전에 보인 값"으로 읽기 때문이다.
      */
     readonly kind: "value";
@@ -110,7 +110,7 @@ export interface BusinessValueTarget {
 export interface BusinessValueInput {
   readonly auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money | null; readonly floorRate: BidRate | null };
   readonly business: BusinessValueTarget;
-  /** 기초금액이 없어 배정을 묻지 않았으면 null이다. */
+  /** 이용권과 자리의 판정이다. 묻지 않았으면 null이고, 받는다고 보지 않는다. */
   readonly access: AuctionAmountAccess | null;
   /** 이 사업장 업체의 결정이다(`decisionForBusiness`). 업체로 이어지지 않았으면 `off`다. */
   readonly learned: LearnedPickDecision;
@@ -130,7 +130,7 @@ const RULE_REASON: Record<BidPositionNotApplicableReason, "not-computed" | "not-
  * 순서가 결정이다.
  * 0. eatbid는 하한 90% 공고에만 값을 낸다. 하한율을 관측했는데 90%가 아니면(지금은 88%) 이용권·기초금액과 상관없이 드리지 않는
  *    값이다(ADR 0089 결정 1·7). 전국 규칙 표의 88% 칸은 복기의 "이 값이었다면"용이라 고객 값으로 내지 않는다(#747) — 이 줄이
- *    없으면 4번이 88% 공고에 규칙 값을 냈다.
+ *    없으면 4번이 88% 공고에 규칙 값을 냈다. 계정의 자리에 열리지 않는 공고도 기다린다고 오는 값이 아니라 같은 답이다(ADR 0153 결정 4).
  * 1. 기초금액이 없으면 어느 방법도 금액을 만들 수 없다 — 이용권과 무관하게 기다리면 오는 값이다.
  * 2. 금액은 이용권이 있는 계정에만 나간다(ADR 0089 결정 1). 판정 실패(`unavailable`)는 이용권 없음이라 말하지 않는다 — 거짓이다.
  * 3. 업체로 이어진 사업장은 모두 자기 업체의 학습 값, 없으면 그 업체 혼자의 이번 달 맞춤 한 장이다(#827). 계정마다 값 받는 업체 하나를
@@ -145,6 +145,7 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
   const { auction, business, access, learned } = input;
   const { baseAmount, floorRate } = auction;
   if (floorRate !== null && floorRate !== LEARNED_PICK_FLOOR_RATE) return { kind: "not-offered" };
+  if (isOutOfSeat(access)) return { kind: "not-offered" };
   if (baseAmount === null) return { kind: "not-computed" };
   if (access === null || access.kind !== "granted") {
     return access !== null && (access.reason === "no-seat" || access.reason === "other-workspace")

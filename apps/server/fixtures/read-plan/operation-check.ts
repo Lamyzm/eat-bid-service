@@ -21,6 +21,7 @@ import { createApp } from "../../src/bootstrap/create-app";
 import { parseEnvironment } from "../../src/platform/config/environment";
 import type { ObservedStatement } from "../../src/platform/database/managed-database";
 import type { DisposableDatabase } from "../disposable-database.fixture";
+import { seatAccount } from "../account-seats.fixture";
 import { createBareAccount } from "../auth-session.fixture";
 import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
 import type { PlanCapture } from "./plan-capture";
@@ -125,6 +126,8 @@ async function prepareAccount(database: DisposableDatabase, now: Temporal.Instan
   for (const area of areas) {
     await owner`insert into app.workspace_region_preference_area (workspace_id, code_value_id) values (${account.workspace}::bigint, ${area.id}::bigint)`;
   }
+  // 값은 계정의 자리에 열린 공고에만 나온다(ADR 0153). 같은 다섯 지역의 자리에 넣어, 번호를 정하며 보내는 SQL까지 센다.
+  await seatAccount(owner, { workspaceId: account.workspace, principalId: account.principal, areaCodeValueIds: areas.map((area) => area.id) });
   const businessIds: bigint[] = [];
   for (const firm of firms) {
     const [row] = await owner<{ id: string }[]>`
@@ -218,8 +221,6 @@ export async function prepareOperationContext(database: DisposableDatabase, now:
 export async function runOperationCheck(input: {
   readonly database: DisposableDatabase;
   readonly context: OperationSampleContext;
-  /** 번호표 스위치(`EATBID_VALUE_SPLIT`)다. 켠 서버는 지난 값과 넣을 공고의 값을 정하느라 SQL을 더 보낸다(ADR 0148). */
-  readonly valueSplit: "on" | "off";
   readonly capture: PlanCapture;
   readonly relationRows: ReadonlyMap<string, number>;
   /** 합성 자료의 "지금"이다. 수집 스냅숏이 2026-12-06 0시에 끝나므로 그 직전 낮으로 둔다. */
@@ -232,7 +233,7 @@ export async function runOperationCheck(input: {
   // 운영 완료 로그의 `sqlStatements`가 이 검사가 센 수와 같은지 맞댄다. 같은 정의라야 운영 숫자로 대표 요청을 고칠 수 있다(ADR 0125 결정 4).
   const loggedStatements = new Map<string, number>();
   const runtime = await createApp({
-    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl, EATBID_VALUE_SPLIT: input.valueSplit }),
+    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl }),
     clock: fixedClock(input.now),
     logWriter: (line) => {
       if (line.includes('"level":"error"')) errorLines.push(line.slice(0, 600));

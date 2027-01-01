@@ -1,7 +1,7 @@
 /**
  * @module 책임: 공고 하나에서 계정의 사업장이 마감 전에 받은 번호의 값을 찾는다(ADR 0148 결정 3·7, #1571). 유찰된 공고의 상세가 이 값을 보인다.
  *
- * 번호를 받지 않은 사업장은 업체마다 따로 계산한 값을 그대로 보인다. 번호표 스위치가 꺼져 있으면 번호를 읽지 않는다.
+ * 번호를 받지 않은 사업장은 업체마다 따로 계산한 값을 그대로 보인다.
  */
 import type { Money } from "@eatbid/domain";
 
@@ -26,9 +26,9 @@ export class ReceivedValues {
     if (this.split === null) return (_business, _baseAmount, computed) => computed;
     const businesses = await this.split.businesses.list(transaction, input.workspaceId);
     const numbers = new Map(businesses.map((business) => [business.registeredBusinessId, business.businessNumber]));
-    // 번호는 사업자번호의 것이라 어느 묶음에서 받았든 이 사업장이 본 값이다.
+    // 번호는 사업자번호의 것이라 어느 계정에서 받았든 이 사업장의 값이다.
     const tickets = await this.split.tickets.readTickets(transaction, {
-      auctionAttemptIds: [input.auctionAttemptId], groupWorkspaceIds: [], businessNumbers: [...new Set(numbers.values())],
+      auctionAttemptIds: [input.auctionAttemptId], businessNumbers: [...new Set(numbers.values())],
     });
     return (registeredBusinessId, baseAmount, computed) => {
       if (computed.state === "none" && computed.reason === "outside-pass") return computed;

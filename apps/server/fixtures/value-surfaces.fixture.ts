@@ -70,7 +70,7 @@ export function surfaces(
   const runner = new EffectRunner();
   const extension = new GetBusinessBidValue(snapshot, registrations, reader, learned, clock, ledger, access, accountValues);
   const notices = new GetMyNoticeValues(reader, learned, access, items, ledger, clock, accountValues);
-  const detail = new GetMyAuctionBidValues(reader, learned, access, { read: async () => areas }, items, ledger, clock, accountValues);
+  const detail = new GetMyAuctionBidValues(reader, learned, access, items, ledger, clock, accountValues);
   const list = (cells: boolean) => async () => {
     const subject = board({ auctions: [notice], businesses, learnedValues, businessAreas: areas, accountValues });
     const record = await runWith(subject, cells ? { businessCells: true } : { businessValues: true });

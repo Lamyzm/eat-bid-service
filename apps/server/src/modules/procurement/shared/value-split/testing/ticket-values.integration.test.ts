@@ -1,5 +1,5 @@
-// docker PostgreSQL이 필요한 통합 테스트다. 메모리 저장소로는 볼 수 없는 것 — 배포되는 api 권한, 동시에 읽은 요청의 잠금과 유일 제약, SQL이 가르는 K2 상태,
-// 화면 장부의 왕복, 조회 횟수 — 만 본다. 차례와 값의 규칙은 순수 시험이 본다.
+// docker PostgreSQL이 필요한 통합 테스트다. 메모리 저장소로는 볼 수 없는 것 — 배포되는 api 권한, 여러 고객이 동시에 연 요청의 잠금과 유일 제약, SQL이 가르는 K2
+// 상태, 화면 장부의 왕복, 조회 횟수 — 만 본다. 차례와 값의 규칙은 순수 시험이 본다.
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 
@@ -28,6 +28,11 @@ async function read(api: TestSql, input: DecideAccountValuesInput) {
 }
 
 const list = (shops: readonly TicketShop[], ids: readonly bigint[]) => ticketInput(shops, rowsOf(ids));
+/** 자료의 사업장을 다른 계정이 등록한 것으로 바꾼다. 등록한 시각과 투찰은 그대로라 차례도 그대로다. */
+async function giveTo(owner: TestSql, shops: readonly TicketShop[], workspaceId: bigint): Promise<readonly TicketShop[]> {
+  await rewrite(owner, `update app.registered_business set workspace_id = ${workspaceId} where registered_business_id in (${shops.map((shop) => shop.id).join(",")})`);
+  return shops.map((shop) => ({ ...shop, workspaceId }));
+}
 const storedTickets = (owner: TestSql) => owner.unsafe(`
   select auction_attempt_id::int as auction, base_amount::text as base, business_number as number, assignment_sequence as sequence,
          multiple_ten_thousandths as cell, reason, workspace_id::int as workspace
@@ -65,18 +70,64 @@ describe("번호표 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
+  test("같은 지역의 고객 셋이 여러 공고를 다른 순서로 동시에 처음 열어도 금액이 모두 다르고, 한 고객이 모두 열었을 때와 같은 번호다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const ids = NOTICE_IDS.slice(0, 12);
+      const alone = await read(api, list(TEN_SHOPS, ids));
+      const expected = (await storedTickets(owner)).map(({ workspace, ...ticket }) => ticket);
+      await forget(owner);
+
+      const customers = [TEN_SHOPS.slice(0, 4), await giveTo(owner, TEN_SHOPS.slice(4, 7), 2n), await giveTo(owner, TEN_SHOPS.slice(7), 3n)];
+      const orders = [ids, [...ids].reverse(), [...ids.slice(5), ...ids.slice(0, 5)]];
+      const answers = await Promise.all(customers.flatMap((shops, customer) => [
+        read(api, list(shops, orders[customer]!)),
+        // 같은 고객이 한 공고만 여는 요청도 겹친다. 잠금을 얻는 순서가 공고 번호가 아니면 여기서 서로 기다리다 죽는다.
+        ...orders[customer]!.slice(0, 3).map((id) => read(api, ticketInput(shops, rowsOf([id]), { purpose: { kind: "open", businessIds: [shops[0]!.id] } }))),
+      ]));
+      const lists = answers.filter((_answer, index) => index % 4 === 0);
+      for (const [index, id] of ids.entries()) {
+        const row = customers.flatMap((_shops, customer) => lists[customer]!.amounts[orders[customer]!.indexOf(id)]!);
+        expect(new Set(row).size).toBe(10);
+        expect(row).toEqual(alone.amounts[index]!);
+      }
+      const stored = await storedTickets(owner);
+      expect(stored.map(({ workspace, ...ticket }) => ticket)).toEqual(expected);
+      expect(new Set(stored.map((ticket) => ticket.workspace))).toEqual(new Set([1, 2, 3]));
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("공고 하나에서 두 번호가 같은 금액이나 같은 순번을 받는 줄은 계정이 달라도 DB가 거절하고, 앞 버전의 줄은 막지 않는다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      await read(api, list(TEN_SHOPS.slice(0, 1), NOTICE_IDS.slice(0, 1)));
+      const copyOf = (number: string, { amount, sequence, version }: { amount: string; sequence: string; version: string }) => rewrite(owner, `
+        insert into app.value_split_assignment (workspace_id, registered_business_id, business_number, auction_attempt_id, base_amount, assignment_sequence,
+            ordering_bid_count, floor_rate, multiple_ten_thousandths, amount, reason, method, method_version, rule_version, assigned_at)
+          select 2, 2001, '${number}', auction_attempt_id, base_amount, ${sequence}, 0, floor_rate, multiple_ten_thousandths, ${amount}, reason, method,
+                 method_version, ${version}, assigned_at
+            from app.value_split_assignment where assignment_sequence = 1 and workspace_id = 1`);
+      expect((await storedTickets(owner))).toHaveLength(10);
+      await expect(copyOf("9199999991", { amount: "amount", sequence: "99", version: "rule_version" })).rejects.toThrow("value_split_assignment_notice_amount_key");
+      await expect(copyOf("9199999991", { amount: "amount + 1000000", sequence: "1", version: "rule_version" })).rejects.toThrow("value_split_assignment_notice_sequence_key");
+      await copyOf("9199999991", { amount: "amount", sequence: "1", version: "'split-2'" });
+      await copyOf("9199999992", { amount: "amount + 1000000", sequence: "99", version: "rule_version" });
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
   test("조회 수는 공고 수와 사업장 수에 따라 늘지 않고, 다시 읽을 때는 저장한 번호만 읽는다", async () => {
     await withDatabase(async ({ api, owner }) => {
       const counts: number[][] = [];
-      for (const [shops, ids] of [[TEN_SHOPS.slice(0, 1), NOTICE_IDS.slice(0, 1)], [TEN_SHOPS, NOTICE_IDS]] as const) {
+      const neighbours = await giveTo(owner, TEN_SHOPS.slice(5), 2n);
+      for (const [shops, ids] of [[TEN_SHOPS.slice(0, 1), NOTICE_IDS.slice(0, 1)], [TEN_SHOPS.slice(0, 5), NOTICE_IDS], [neighbours, NOTICE_IDS]] as const) {
         await forget(owner);
         const first = await read(api, list(shops, ids));
         const again = await read(api, list(shops, ids));
         expect(again.amounts).toEqual(first.amounts);
         counts.push([first.statements, again.statements]);
       }
-      // 처음: 번호·보인 값·저장한 번호 + 목록·공고·지난 투찰 + 잠금·다시 읽기 둘·저장. 다시: 번호·보인 값·저장한 번호.
-      expect(counts).toEqual([[10, 3], [10, 3]]);
+      // 처음: 공고·자리에 든 계정·번호·보인 값·저장한 번호 + 목록·지난 투찰 + 잠금·다시 읽기 둘·저장. 다시: 앞의 다섯.
+      expect(counts).toEqual([[11, 5], [11, 5], [11, 5]]);
       expect(await storedTickets(owner)).toHaveLength(400);
     });
     await expectOwnedContainersCleanedUp();
@@ -87,7 +138,7 @@ describe("번호표 PostgreSQL 경계", () => {
       const three = [GANA, NARAE, DAON];
       const [normal, missing, changed, bare, kept] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint, bigint];
       await rewrite(owner, `
-        -- 묶음은 계정이 등록한 번호 전부라, 세 곳만 남긴다.
+        -- 이 지역에 등록된 번호가 모두 번호표를 나눠 받으므로, 세 곳만 남긴다.
         update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23;
         -- 다온푸드는 기록이 모자라다. 나래푸드는 계산한 적이 없다.
         update mart.learned_pick_value_firm set outcome = 'below-memory-minimum' where supplier_party_id = ${DAON.firm};
@@ -118,7 +169,7 @@ describe("번호표 PostgreSQL 경계", () => {
       const basis = { method: "learned", period: "2025-06~2026-10", rounds: 300, basis: Number(GANA.firm), computed_at: LIST_COMPUTED_AT };
       expect(tickets).toEqual<object[]>([
         { number: GANA.number, reason: "own", version: "0123456789ab", bids: 59, ...basis },
-        { number: DAON.number, reason: "next", version: "0123456789ab+split-2", bids: 57, ...basis },
+        { number: DAON.number, reason: "next", version: "0123456789ab+split-3", bids: 57, ...basis },
       ]);
 
       // 나래푸드의 계산이 끝나면 앞 번호를 두고 다음 번호를 받는다.
@@ -140,7 +191,7 @@ describe("번호표 PostgreSQL 경계", () => {
     await expectOwnedContainersCleanedUp();
   }, 300_000);
 
-  test("정정·늦은 등록·운영자 이동 뒤에도 앞 번호가 남고, 켜기 전에 본 공고는 장부의 배수를 마감까지 보인다", async () => {
+  test("정정되거나 다른 고객이 늦게 들어와도 앞 번호가 남고, 번호를 주기 전에 본 사업장만 본 값을 마감까지 보인다", async () => {
     await withDatabase(async ({ api, owner }) => {
       const [notice, shownNotice] = [NOTICE_IDS[0]!, NOTICE_IDS[1]!];
       const three = [GANA, NARAE, DAON];
@@ -155,16 +206,16 @@ describe("번호표 PostgreSQL 경계", () => {
       expect(slots.slice(3).map(([, ...slot]) => slot.slice(0, 3))).toEqual(slots.slice(0, 3).map(([, ...slot]) => slot.slice(0, 3)));
       expect(slots.slice(3).every(([base, , , , reason]) => base === "8000000.00" && reason === "carried")).toBe(true);
 
-      // 다른 계정의 번호를 운영자가 이 묶음으로 옮겼다. 등록하지 않은 번호라도 묶음에 들고, 그 계정이 읽으면 이 묶음의 다음 번호를 받는다.
-      const moved: TicketShop = { ...TEN_SHOPS[3]!, id: 1001n, workspaceId: 3n };
+      // 같은 지역의 다른 고객이 늦게 들어왔다. 다음 번호를 받고, 먼저 받은 고객의 금액은 그대로다.
+      const late: TicketShop = { ...TEN_SHOPS[3]!, id: 1001n, workspaceId: 3n };
       await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
-        values (3, ${moved.number}, '2026-12-05T00:00:00Z', 1)`;
-      await owner`insert into app.business_number_link (business_number, workspace_id, decided_at, decided_by_principal_id, cause)
-        values (${moved.number}, 1, '2026-12-05T01:00:00Z', 1, 'link')`;
-      await read(api, ticketInput([moved], [ticketRow(notice, "8000000")]));
-      expect((await storedTickets(owner)).slice(6)).toMatchObject([{ number: moved.number, sequence: 4, reason: "next", workspace: 1 }]);
+        values (3, ${late.number}, '2026-12-05T00:00:00Z', 1)`;
+      const joined = await read(api, ticketInput([late], [ticketRow(notice, "8000000")]));
+      expect((await storedTickets(owner)).slice(6)).toMatchObject([{ number: late.number, sequence: 4, reason: "next", workspace: 3 }]);
+      expect(corrected.amounts[0]).not.toContain(joined.amounts[0]![0]);
+      expect((await read(api, ticketInput(three, [ticketRow(notice, "8000000")]))).amounts).toEqual(corrected.amounts);
 
-      // 켜기 전에 다른 계정에서 본 V6 값이다. 다시 보여도 장부 줄은 늘지 않고, 묶음의 누구에게도 번호를 주지 않는다.
+      // 번호를 주기 전에 다른 계정에서 본 V6 값이다. 그 번호만 본 값을 그대로 보고, 나머지는 그 값을 비켜 번호를 받는다.
       await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
         values (2, ${GANA.number}, '2026-11-01T00:00:00Z', 1)`;
       await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
@@ -174,13 +225,17 @@ describe("번호표 PostgreSQL 경계", () => {
       const row = rowsOf([shownNotice])[0]!;
       const { values } = await read(api, ticketInput(three, [row]));
       expect(values.of(shownNotice, GANA.id)).toMatchObject({ method: "segment-pick", position: { baseRelativeRate: "89.8200" }, source: { kind: "unassigned" } });
-      expect(values.of(shownNotice, NARAE.id)).toMatchObject({ method: "learned", source: { kind: "unassigned" } });
+      const others = [NARAE, DAON].map((shop) => values.of(shownNotice, shop.id));
+      for (const value of others) expect(value).toMatchObject({ method: "learned", source: { kind: "assigned" } });
+      expect(new Set([GANA, NARAE, DAON].map((shop) => amountOf(values.of(shownNotice, shop.id)))).size).toBe(3);
+      // 다시 보여도 장부 줄은 늘지 않는다.
       const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
       await ledger.record({ workspaceId: 2n, servedAt: TICKET_NOW, entries: businessValueLedgerEntries(row.auction, null, [values.of(shownNotice, GANA.id)]) });
       expect(await owner.unsafe(`select method, served_count::int as served from app.bid_display_record order by bid_display_record_id`)).toEqual<object[]>([
         { method: "market-pick", served: 1 }, { method: "segment-pick", served: 2 },
       ]);
-      expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice))).toEqual([]);
+      expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice)).map((ticket) => [ticket.number, ticket.sequence]))
+        .toEqual([[NARAE.number, 1], [DAON.number, 2], [late.number, 3]]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

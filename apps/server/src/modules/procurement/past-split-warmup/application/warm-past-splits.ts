@@ -21,8 +21,7 @@ export class WarmPastSplits implements OnApplicationBootstrap, OnApplicationShut
 
   constructor(
     private readonly snapshot: UnitOfWork,
-    /** 나누기가 꺼진 서버에서는 null이고 아무것도 읽지 않는다. */
-    private readonly workspaces: SplitWorkspaceReader | null,
+    private readonly workspaces: SplitWorkspaceReader,
     private readonly tallies: Pick<MyResultTallyReader, "read">,
     private readonly clock: Clock,
     private readonly onFailure: (error: unknown) => void,
@@ -39,9 +38,7 @@ export class WarmPastSplits implements OnApplicationBootstrap, OnApplicationShut
 
   /** 계정을 하나씩 읽는다. 함께 읽으면 배포 직후의 요청이 DB 연결과 CPU를 기다린다. */
   async warm(): Promise<void> {
-    if (this.workspaces === null) return;
-    const workspaces = this.workspaces;
-    const workspaceIds = await this.snapshot.run((handle) => workspaces.list(handle)).catch((error: unknown) => {
+    const workspaceIds = await this.snapshot.run((handle) => this.workspaces.list(handle)).catch((error: unknown) => {
       this.fail(error);
       return [];
     });

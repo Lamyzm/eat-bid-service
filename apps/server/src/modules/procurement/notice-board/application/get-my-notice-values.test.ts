@@ -20,8 +20,8 @@ import { GetBusinessBidValue } from "../../application/get-business-bid-value";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../../application/open-auction-reader";
 import { toMyNoticeValuesResponse, toMyNoticeValueStatesResponse } from "../presentation/http/notice-values.presenter";
 import { GetMyNoticeValues, type MyNoticeValuesRecord } from "./get-my-notice-values";
-import { unsplitAccountValues } from "../../../../../fixtures/account-values.fixture";
-import type { DecideAccountValues } from "../../shared/value-split/application/decide-account-values";
+import { ownAccountValues } from "../../../../../fixtures/account-values.fixture";
+import type { AccountValueGate } from "../../shared/value-split/application/account-value-gate";
 
 const YANGSAN = area(15660n, "경남/양산시");
 const EIGHTY_EIGHT = bidRate(canonicalDecimal("88.000", 3));
@@ -87,7 +87,7 @@ function subject(options: PartOptions & {
   readonly auctions: readonly OpenAuctionRecord[];
   readonly access?: AmountAccessGate;
   readonly ledger?: BidDisplayLedger;
-  readonly accountValues?: DecideAccountValues;
+  readonly accountValues?: AccountValueGate;
 }) {
   const { clock, learned } = parts(options);
   return new GetMyNoticeValues(
@@ -97,7 +97,7 @@ function subject(options: PartOptions & {
     { read: async () => EMPTY_ITEM_HISTORY },
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
-    options.accountValues ?? unsplitAccountValues(),
+    options.accountValues ?? ownAccountValues(),
   );
 }
 
@@ -327,23 +327,25 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
 });
 
 describe("확장과 같은 값(E4, #530)", () => {
-  test("지역 밖 공고라도 같은 사업장·공고에 확장(getMyBusinessBidValue)과 같은 값을 낸다", async () => {
-    const outside = auction({ auctionAttemptId: 1n, eligibilityAreas: [YANGSAN] });
+  test("자리 안이면 같은 값을, 자리 밖이면 같은 상태를 확장(getMyBusinessBidValue)과 함께 낸다", async () => {
+    const open = auction({ auctionAttemptId: 1n, eligibilityAreas: [YANGSAN] });
     const businesses = [linked(101n), unobserved(105n)];
-    const notice = await run(subject({ auctions: [outside], businesses }), [1n]);
-    const { clock, snapshot, businesses: reader, learned } = parts({ businesses });
-    const extension = new GetBusinessBidValue(snapshot, reader, readerOf([outside]), learned, clock, NO_BID_DISPLAY_LEDGER, amountAccessGate(),
-      unsplitAccountValues());
-    for (const business of businesses) {
-      const shown = await new EffectRunner().run(extension.execute({
-        principal,
-        registeredBusinessId: business.registeredBusinessId,
-        bidNo: outside.displayBidNo ?? "",
-      }));
-      if (shown.state !== "valued" || shown.value.kind !== "value") throw new Error("확장이 값을 내야 한다");
-      const cell = notice.rows[0]!.businesses.find((entry) => entry.registeredBusinessId === business.registeredBusinessId)!.cell;
-      if (cell.kind !== "value") throw new Error("넣을 공고가 값을 내야 한다");
-      expect([cell.value.method, cell.value.position]).toEqual([shown.value.method, shown.value.position]);
+    for (const access of [amountAccessGate(), amountAccessGate({ withheld: new Map([[1n, "out-of-seat"]]) })]) {
+      const notice = await run(subject({ auctions: [open], businesses, access }), [1n]);
+      const { clock, snapshot, businesses: reader, learned } = parts({ businesses });
+      const extension = new GetBusinessBidValue(snapshot, reader, readerOf([open]), learned, clock, NO_BID_DISPLAY_LEDGER, access, ownAccountValues());
+      for (const business of businesses) {
+        const shown = await new EffectRunner().run(extension.execute({
+          principal,
+          registeredBusinessId: business.registeredBusinessId,
+          bidNo: open.displayBidNo ?? "",
+        }));
+        if (shown.state !== "valued") throw new Error("확장이 공고를 찾아야 한다");
+        const cell = notice.rows[0]!.businesses.find((entry) => entry.registeredBusinessId === business.registeredBusinessId)!.cell;
+        const shapeOf = (value: typeof shown.value) => value.kind === "value" ? [value.method, value.position] : [value.kind];
+        if (cell.kind === "floor-rate-excluded" || cell.kind === "not-opened") throw new Error("하한 90% 공고의 값 칸이어야 한다");
+        expect(shapeOf(cell.kind === "value" ? cell.value : cell)).toEqual(shapeOf(shown.value));
+      }
     }
   });
 });

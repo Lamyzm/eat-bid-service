@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
 import { directSnapshot, MemoryPastNoticeReader, pastNumberOf, pastTicketOf, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
-import { AREA, bidsOf, MemoryTicketStore, profileOf, TICKET_NOW } from "../../../../../../fixtures/ticket-values.fixture";
+import { AREA, bidsOf, MemoryTicketStore } from "../../../../../../fixtures/ticket-values.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import type { FirmReplayRecord, ReplayValueReader } from "../../../application/auction-ledger-replay";
 import { kstMonthOf } from "../../../domain/kst-month";
@@ -40,7 +40,7 @@ function readerOf(auctions: readonly PastAuction[]): ReplayValueReader {
 
 /** 공고 절반에서 업체 열 곳이 번호를 받았다. */
 function valuesOf(auctions: PastAuction[]): { readonly values: AccountReplayValues; readonly store: MemoryTicketStore } {
-  const store = new MemoryTicketStore(PARTIES.map((party) => profileOf([{ id: party, number: pastNumberOf(party), firm: party }])));
+  const store = new MemoryTicketStore([]);
   store.tickets.push(...auctions.filter((_, index) => index % 2 === 1)
     .flatMap((auction) => PARTIES.map((party, index) => pastTicketOf(auction.id, party, 9907 + index * 7, index + 1))));
   store.bidMonths.push(...PARTIES.map((party, index) => bidsOf(party, 10 + index * 20)));
@@ -48,7 +48,7 @@ function valuesOf(auctions: PastAuction[]): { readonly values: AccountReplayValu
   return {
     store,
     values: new AccountReplayValues(readerOf(auctions), {
-      snapshot: directSnapshot, businesses: { list: async () => BUSINESSES }, tickets: store, past, clock: fixedClock(TICKET_NOW),
+      snapshot: directSnapshot, businesses: { list: async () => BUSINESSES }, tickets: store, past,
     }),
   };
 }
