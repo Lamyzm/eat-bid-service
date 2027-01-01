@@ -17,7 +17,14 @@ import {
 } from '@eatbid/contracts/api/v1/organizations';
 
 import { businessesFor } from '../my-businesses-fixture';
-import { hasEntered, hasPass, isComputed, isOffered, readinessResponse } from './account-scene';
+import {
+  hasEntered,
+  hasPass,
+  hasSameValue,
+  isComputed,
+  isOffered,
+  readinessResponse
+} from './account-scene';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import { chosenMethod, recommendedRate, valueVersion } from './value-source';
@@ -40,6 +47,7 @@ import {
   kstAt,
   minutesFromNow,
   modelRate,
+  offerRate,
   organizationOf,
   replayRank,
   schoolRounds,
@@ -149,8 +157,8 @@ function beforeOpening(request: Request, round: Round) {
       const bid = hasEntered(request, index)
         ? round.bids.find((line) => line.party === party)
         : undefined;
-      const own = modelRate(round, party, 'k2');
-      const value = own ?? modelRate(round, party, 'national');
+      const same = hasSameValue(request);
+      const value = same ? modelRate(round, party, 'national') : offerRate(round, party);
       const position = value === null ? null : at(round, value);
       return {
         businessId,
@@ -166,10 +174,9 @@ function beforeOpening(request: Request, round: Round) {
                   ? { state: 'not-computed' as const }
                   : {
                       state: 'value' as const,
-                      modelId: own === null ? ('national' as const) : ('k2' as const),
+                      modelId: same ? ('national' as const) : ('k2' as const),
                       position: { amount: position.amount, baseRelativeRate: position.rate },
-                      nationalReason:
-                        own === null ? { reason: 'few-bids' as const, bidCount: 3 } : null,
+                      nationalReason: same ? { reason: 'few-bids' as const, bidCount: 3 } : null,
                       basis: 'live' as const
                     }
       };

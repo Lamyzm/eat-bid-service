@@ -14,7 +14,7 @@ const businesses = ['1', '2'].map((businessId) => ({
 })) as unknown as readonly OwnBusiness[];
 const outcomeOf = (value: unknown) => value as MyAuctionOutcomeV1Response;
 const bid = (rate: string, amount: string) => ({ rate: { value: rate }, amount: { amount } });
-const NONE: NoticeValues = { picked: null, models: [], national: null };
+const NONE: NoticeValues = { picked: null, national: null };
 const noValue = () => NONE;
 
 describe('보고서의 사업장 표', () => {
@@ -47,6 +47,29 @@ describe('보고서의 사업장 표', () => {
     expect(sheet.rows[1]?.cells).toEqual(['–', '–', '이용권 없음']);
   });
 
+  test('서버가 방식을 함께 주어도 머리는 eatbid 추천 하나이고 줄에는 값만 적는다', () => {
+    const row = (businessId: string, modelId: string, rate: string) => ({
+      businessId,
+      bid: null,
+      eatbid: {
+        state: 'value',
+        modelId,
+        position: { baseRelativeRate: { value: rate }, amount: { amount: '1000' } }
+      }
+    });
+    const sheet = ownSheet(
+      outcomeOf({
+        state: 'not-opened',
+        beforeOpening: { rows: [row('1', 'k2', '90.1'), row('2', 'v6', '90.2')] }
+      }),
+      businesses,
+      noValue,
+      null
+    );
+    expect(sheet.heads).toEqual(['eatbid 추천']);
+    expect(sheet.rows.map(({ cells }) => cells)).toEqual([['90.100%'], ['90.200%']]);
+  });
+
   test('명단이 나온 공고는 등수가 앞선 사업장부터 낙찰과의 차이를 싣는다', () => {
     const sheet = ownSheet(
       outcomeOf({
@@ -73,12 +96,7 @@ describe('보고서의 사업장 표', () => {
   });
 
   test('명단이 나온 공고의 추천 값은 서버가 추천으로 준 값이고 머리가 eatbid 추천이다', () => {
-    const picked = {
-      rate: rateOf('88.451'),
-      won: false,
-      amount: '884510',
-      same: null
-    };
+    const picked = { rate: rateOf('88.451'), won: false, amount: '884510' };
     const sheet = ownSheet(
       outcomeOf({
         state: 'opened',
@@ -86,7 +104,7 @@ describe('보고서의 사업장 표', () => {
         rows: [{ businessId: '1', bid: null, rank: null, result: 'not-bid', gapPp: null }]
       }),
       businesses,
-      () => ({ ...NONE, picked, models: [{ modelId: 'k2', rate: rateOf('88.4'), won: false }] }),
+      () => ({ ...NONE, picked }),
       null
     );
     expect(sheet.heads.at(-1)).toBe('eatbid 추천');

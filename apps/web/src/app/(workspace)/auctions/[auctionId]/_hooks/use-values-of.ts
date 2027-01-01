@@ -13,7 +13,6 @@ import { NO_VALUES, presentEatbidValues, type EatbidValues } from '../_utils/eat
 import { readOf, type ReadState } from '../_utils/read-state';
 import { useAuctionScope } from './use-auction-scope';
 import { useStanding } from './use-standing';
-import { useValueSource } from './use-value-source';
 
 /** `null`이면 물을 공고를 아직 모른다. */
 export function useValuesOf(auctionIds: readonly string[] | null): ReadState<EatbidValues> {
@@ -26,13 +25,11 @@ export function useValuesOf(auctionIds: readonly string[] | null): ReadState<Eat
     }),
     placeholderData: keepPreviousData
   });
-  const asked = businessId !== null && auctionIds !== null && auctionIds.length > 0;
-  const { source, waiting } = useValueSource(asked ? businessId : null);
   const response = query.data?.kind === 'values' ? query.data.response : null;
   // 이 값을 받아 그리는 표와 그림은 값이 그대로면 다시 그리지 않는다. 부를 때마다 새로 만들면 마우스가 지날 때마다 모두 다시 그린다.
   const values = useMemo(
-    () => (response === null ? NO_VALUES : presentEatbidValues(response, businessId, source)),
-    [response, businessId, source]
+    () => (response === null ? NO_VALUES : presentEatbidValues(response, businessId)),
+    [response, businessId]
   );
   if (auctionIds !== null && (businessId === null || auctionIds.length === 0))
     return { kind: 'ready', value: NO_VALUES, refreshing: false };
@@ -43,7 +40,5 @@ export function useValuesOf(auctionIds: readonly string[] | null): ReadState<Eat
   // 사업장을 바꾼 직후의 앞 답에는 새 사업장이 없다. 없는 것을 `넣은 공고가 없다`로 읽지 않게 기다린다.
   if (read.refreshing && !response.businesses.some((entry) => entry.businessId === businessId))
     return { kind: 'pending' };
-  // 이름과 줄 수가 뒤늦게 바뀌지 않게 추천의 방식을 함께 기다린다.
-  if (waiting) return { kind: 'pending' };
   return { ...read, value: values };
 }

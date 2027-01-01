@@ -1,10 +1,8 @@
 /**
- * @module 책임: 그림에서 대상마다의 색과 모양을 하나로 정한다. 낙찰은 호박 동그라미, 내 사업장은 파랑 동그라미, K2는 청록 동그라미, B0는 보라 네모, V6는 자주
- * 세모, 전국 값은 남회색 마름모다. `eatbid 추천`은 청록이고, K2와 합쳤으면 동그라미, 아니면 마름모다. 색을 못 가리는 사람은 모양과 이름표로 읽는다.
+ * @module 책임: 그림에서 대상마다의 색과 모양을 하나로 정한다. 낙찰은 호박 동그라미, 내 사업장은 파랑 동그라미, `eatbid 추천`은 청록 마름모, 전국
+ * 값은 남회색 마름모다. 업체가 넣은 값은 동그라미, eatbid가 계산한 값은 마름모라 색을 못 가리는 사람도 모양과 이름표로 읽는다.
  */
-import type { SelectableValueMethod } from '@eatbid/contracts/api/v1/me';
-
-export type MarkShape = 'circle' | 'square' | 'triangle' | 'diamond';
+export type MarkShape = 'circle' | 'square' | 'diamond';
 
 export interface PlotLook {
   readonly shape: MarkShape;
@@ -58,16 +56,6 @@ export const LOOKS = {
     ink: 'fill-ink-2',
     swatch: 'bg-plot-crowd'
   },
-  k2: {
-    shape: 'circle',
-    fill: 'fill-plot-k2',
-    stroke: 'stroke-plot-k2',
-    tag: 'fill-plot-k2-ink',
-    tagText: 'fill-plot-on-ink',
-    ink: 'fill-plot-k2-ink',
-    swatch: 'bg-plot-k2'
-  },
-  /** K2와 따로 서는 `eatbid 추천`이다. */
   eatbid: {
     shape: 'diamond',
     fill: 'fill-plot-k2',
@@ -76,24 +64,6 @@ export const LOOKS = {
     tagText: 'fill-plot-on-ink',
     ink: 'fill-plot-k2-ink',
     swatch: 'bg-plot-k2'
-  },
-  b0: {
-    shape: 'square',
-    fill: 'fill-plot-b0',
-    stroke: 'stroke-plot-b0',
-    tag: 'fill-plot-b0-ink',
-    tagText: 'fill-plot-on-ink',
-    ink: 'fill-plot-b0-ink',
-    swatch: 'bg-plot-b0'
-  },
-  v6: {
-    shape: 'triangle',
-    fill: 'fill-plot-v6',
-    stroke: 'stroke-plot-v6',
-    tag: 'fill-plot-v6-ink',
-    tagText: 'fill-plot-on-ink',
-    ink: 'fill-plot-v6-ink',
-    swatch: 'bg-plot-v6'
   },
   national: {
     shape: 'diamond',
@@ -124,18 +94,6 @@ export const LOOKS = {
     swatch: 'bg-plot-region-band'
   }
 } as const satisfies Record<string, PlotLook>;
-
-/** 서버가 새 방식을 먼저 보내면 K2의 색을 빌린다. 이름은 따로 적히므로 뜻이 섞이지 않는다. */
-export function modelLook(modelId: string): PlotLook {
-  if (modelId === 'b0') return LOOKS.b0;
-  if (modelId === 'v6') return LOOKS.v6;
-  if (modelId === 'national') return LOOKS.national;
-  return LOOKS.k2;
-}
-
-export function recommendedLook(same: SelectableValueMethod | null): PlotLook {
-  return same === 'k2' ? LOOKS.k2 : LOOKS.eatbid;
-}
 
 /** 글 곁에 서는 작은 표지의 모양이다. 네모는 그대로 둔다. */
 export function swatchShape({ shape }: PlotLook): string | undefined {

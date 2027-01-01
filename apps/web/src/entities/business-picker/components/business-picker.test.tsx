@@ -2,22 +2,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { presentBusinessOptions } from '../utils/present-business-options';
+import type { BusinessOptionView } from '../utils/business-options';
 import { BusinessPicker } from './business-picker';
 
 afterEach(cleanup);
 
-const options = presentBusinessOptions([
-  { businessId: '1', name: '해들푸드', receivesValue: true },
-  { businessId: '7', name: '도란축산', receivesValue: true },
-  { businessId: '2', name: '아리푸드', receivesValue: false },
-  {
-    businessId: '3',
-    name: '온미트',
-    receivesValue: false,
-    notReceivingReason: '양산시 제한 공고만 넣는 곳'
-  }
-]);
+const options: readonly BusinessOptionView[] = [
+  { businessId: '1', name: '해들푸드' },
+  { businessId: '7', name: '도란축산' }
+];
 
 function renderPicker(changes: string[] = []) {
   return render(
@@ -39,7 +32,7 @@ describe('사업장 고르기(business-picker)', () => {
     expect(trigger.className).toContain('rounded-row');
   });
 
-  test('값 받는 곳만 라디오이고 안 받는 곳은 `값 안 받는 곳 N곳`으로 접혀 있다', async () => {
+  test('펼친 목록은 사업장마다 라디오 하나이고 오른쪽 자리를 함께 보인다', async () => {
     const screen = renderPicker();
     await userEvent.click(screen.getByRole('button', { name: /해들푸드/ }));
     const radios = screen.getAllByRole('radio');
@@ -47,20 +40,6 @@ describe('사업장 고르기(business-picker)', () => {
       '해들푸드90.111%',
       '도란축산전국 값'
     ]);
-    const fold = screen.getByRole('button', { name: '값 안 받는 곳 2곳' });
-    expect(fold.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('온미트')).toBeNull();
-  });
-
-  test('접은 줄을 펴면 안 받는 곳이 `–`로 서고 까닭은 숨은 글로 읽힌다', async () => {
-    const screen = renderPicker();
-    await userEvent.click(screen.getByRole('button', { name: /해들푸드/ }));
-    await userEvent.click(screen.getByRole('button', { name: '값 안 받는 곳 2곳' }));
-    const list = screen.getByRole('list', { name: '값 안 받는 곳 2곳' });
-    expect(list.textContent).toContain('온미트 · 양산시 제한 공고만 넣는 곳');
-    expect(list.textContent).not.toContain('아리푸드 ·');
-    expect(list.textContent).toContain('–');
-    expect(screen.queryAllByRole('radio')).toHaveLength(2);
   });
 
   test('사업장을 고르면 알리고 목록을 닫는다', async () => {

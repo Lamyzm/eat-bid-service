@@ -83,11 +83,7 @@ export function MyRecordPanel({
       </div>
       {businesses.length > 1 ? (
         <BusinessPicker
-          options={{
-            receiving: businesses.map(({ businessId, name }) => ({ businessId, name })),
-            notReceiving: [],
-            foldLabel: null
-          }}
+          options={businesses}
           value={picked.businessId}
           onChange={pick}
           trailing={(businessId) => trailing.get(businessId) ?? null}
