@@ -2,9 +2,9 @@
 import './application-steps.css';
 
 const STEPS = [
-  { name: '신청', x: 16 },
-  { name: '확인', x: 75 },
-  { name: '이용권', x: 134 }
+  { name: '신청', x: 0 },
+  { name: '확인', x: 59 },
+  { name: '이용권', x: 118 }
 ] as const;
 
 export function ApplicationSteps() {
@@ -12,15 +12,15 @@ export function ApplicationSteps() {
     <svg
       role='img'
       aria-label='이용 신청을 마쳤고 담당자 확인과 이용권이 남았어요.'
-      viewBox='0 0 200 200'
-      className='login-figure'
+      viewBox='0 0 168 80'
+      className='login-steps'
     >
       {STEPS.map(({ name, x }, index) => (
         <g key={name}>
           <rect
             className={index === 0 ? 'login-step-done' : 'login-step'}
             x={x}
-            y={62}
+            y={0}
             width={50}
             height={50}
             rx={15.6}
@@ -28,13 +28,13 @@ export function ApplicationSteps() {
           <text
             className={index === 0 ? 'login-step-name login-step-name-done' : 'login-step-name'}
             x={x + 25}
-            y={138}
+            y={74}
           >
             {name}
           </text>
         </g>
       ))}
-      <path className='login-step-check' d='M30 88l8 8 15-17' />
+      <path className='login-step-check' d='M14 26l8 8 15-17' />
     </svg>
   );
 }

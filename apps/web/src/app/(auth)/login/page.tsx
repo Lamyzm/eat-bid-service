@@ -21,7 +21,6 @@ import { LoginAnswer, LoginPanel } from './_components/login-panel';
 import { DevLogin } from './_dev-login/components/dev-login';
 import { readApplicationDoor } from './_progress/utils/application-door.server';
 import { OpeningReplay } from './_replay/components/opening-replay';
-import { ReplayPoster } from './_replay/components/replay-poster';
 import { LoginStage } from './_components/login-stage';
 
 export const metadata = constructMetadata({ title: '로그인' });
@@ -84,7 +83,7 @@ async function LoginLoader({
  */
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <LoginStage figure={<OpeningReplay poster={<ReplayPoster />} />}>
+    <LoginStage figure={<OpeningReplay />}>
       <LoginPanel>
         <Suspense fallback={<LoginAnswer />}>
           <LoginLoader searchParams={searchParams} />

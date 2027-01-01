@@ -66,7 +66,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | 화면 | route | 확정 와이어 | 확정 고해상도 | 확정 날짜 | 근거 | 상태 |
 |---|---|---|---|---|---|---|
 | 랜딩 | `/` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Landing` | https://claude.ai/artifact/WE84pz6aLG1zdvVZg78i4H — 랜딩 고해상도 L1(화면 가득한 어두운 여는 칸, 스크롤에 붙는 세 단계 무대) | 2026-12-13 게시 · 2026-12-18 재확인 | 사장님 12-13 "ㄱㄱ", 12-18 "저걸로", #1096, PR #1097은 이 시안과 어긋나 고치는 중, PDR-0019 | 확정 |
-| 로그인 · 이용 신청 상태 | `/login` · `/login/received` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Login`(배치는 고해상도가 대신한다) | https://claude.ai/artifact/KaZQiXFxPWFJZ4c5S8XmAN 버전 `1798182615-2e3b` — 로고가 화면이 되고 네모 창에서 개찰 시각 · 낙찰 순간 · 전국 투찰이 이어진다 | 2026-12-25 | #1402(시안), #1428(구현). 로그인 뒤 홈으로 이어지는 움직임은 #1436이다 | 확정 |
+| 로그인 · 이용 신청 상태 | `/login` · `/login/received` | — | 비공개 시안 2027-01-01 확정본. 주소를 적지 않는다. 화면을 고치는 세션은 총괄에게 받고, 화면 PR에는 `기준 시안: 없음 — 주소를 적지 않은 확정 시안(#1632)`이라고 쓴다. 홈과 같은 색의 큰 칸 하나와 좁은 칸 둘에서 개찰 시각 · 낙찰 · 전국 투찰이 차례로 펼쳐진다 | 2027-01-01 | 위임(시안 셋 가운데 총괄이 고름), #1632. 이용 신청 상태는 시안에 없어 같은 칸과 색으로 맞췄다. 로그인 뒤 홈으로 이어지는 움직임은 #1436이다 | 확정 |
 | 가입·약관 | `/signup`(아직 없음, G2) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 가입·약관 A안(한 장 가입) | — | 2026-12-18 | 10 §10.2, #698. 와이어플로우의 `Signup` 상자는 이 A안이 대신한다 | 확정 |
 | 첫 화면 | `/welcome`(아직 없음, W1) | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Welcome` | — | 2026-12-12 | 01 §1.2, #1091 | 확정 |
 | 내 계정 · 사업장 탭 · 이용권 대기 | `/account` | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 내 계정 A안 · 이용권 대기 A안 | — | 2026-12-18 | 10 §10.2·10.5, #317, PR #1101. 요금 탭·가격 줄은 보류. 새 내 계정은 아래 `내 계정 (펼침판)` 줄이 대신한다 — 이 줄은 새 화면 병합 전 운영 화면 고침에만 쓴다 | 확정 |
@@ -135,6 +135,7 @@ eatbid 값이 지어낸 견본이라 그 숫자를 근거로 쓰지 않는다. �
 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow`, https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 심화 분석 내 지역·전국 화면(`/analysis`, `/analysis/national`, #928, PR #989) | 화면을 지웠다(#1509). 지역 하나는 `지역 상세` 줄이, 전국은 홈의 전국 현황판 칸이 대신한다. 두 링크의 다른 화면 판은 위 줄의 상태 그대로다 | 폐기 |
 | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow`, https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 심화 분석 오늘 수집 탭(`/analysis/today`, #929, PR #1075) | 화면을 지웠다(#1509). 홈의 전국 현황판 칸이 대신한다 | 폐기 |
 | https://claude.ai/artifact/BoqhJbg5gD5sX51WmKhJbG | 재설계 시안 — 홈·결과 `1797772702-640a`(`index.html`·`results.html`), 공고 상세 최종 `1797778559-692d`(`detail.html`), 세 화면의 `header.top`과 공통 마감 패스. 인계 요약은 공유 노트 `home-handoff-summary.md` | 펼침판 시안 `1797985408-a36c`(§3.1, PDR-0038, 2026-12-23). PDR-0035·0036 가운데 대체되지 않은 결정은 그대로다 | 폐기 |
+| https://claude.ai/artifact/KaZQiXFxPWFJZ4c5S8XmAN 버전 `1798182615-2e3b` | 로그인 — 로고가 화면이 되고 네모 창에서 세 장면이 이어진다(2026-12-25 확정, #1402·#1428) | 로그인 확정본 2027-01-01(§3.1, #1632). 세 장면과 그 순서는 그대로 잇는다 | 폐기 |
 | https://claude.ai/artifact/QjuAQMvkutxsLhrUx4ZkzX | 랜딩 L1 시안 셋(A·B·C, 12-17). PR #1097이 이 A안으로 지어졌다 | 확정 고해상도 L1(§3.1 랜딩)을 보지 않고 새로 지은 것. 사장님 12-17 "저거 아닌 거 아니야?" | 폐기 |
 | https://claude.ai/artifact/DWXmZugScuysGhGK7b8biM | 랜딩 11차 캔버스(PC·휴대폰, 가입 길 다섯, 12-09) | 랜딩 L1, 가입은 다음 묶음 와이어 A안 | 폐기 |
 | https://claude.ai/artifact/JPbzmdZL5ySiBBw7Zb9ypc | #560 처음 쓰는 길 — 가입부터 eaT 첫 값·문의까지 | 다음 묶음 와이어 가입·내 계정 A안 | 폐기 |
