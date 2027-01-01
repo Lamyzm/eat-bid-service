@@ -30,6 +30,8 @@ export type OpenAuctionSummaryInput = {
   readonly closesHour?: number;
   readonly announcedOn?: string;
   readonly eligibilityUnknown?: 'exclude';
+  /** 값을 받는 지역의 공고만 센다. 목록과 같은 값을 보낸다. 아직 보내는 화면은 없다(#1648). */
+  readonly eligibilityScope?: 'mine';
   readonly qMatch?: 'words';
   /** `facets`는 칸마다 그 칸의 거름만 빼고 센 수다. 아래 둘은 `facets`와 함께만 보낸다. */
   readonly include?: readonly ('facets' | 'area-with-sido')[];
@@ -59,6 +61,7 @@ export async function summarizeOpenAuctionsWith(
     closesHour: input.closesHour,
     announcedOn: input.announcedOn,
     eligibilityUnknown: input.eligibilityUnknown,
+    eligibilityScope: input.eligibilityScope,
     qMatch: input.qMatch,
     include: input.include,
     facetDay: input.facetDay,

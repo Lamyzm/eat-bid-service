@@ -35,6 +35,8 @@ export type OpenAuctionListInput = {
   readonly changeKind?: 'rebid' | 'amended';
   readonly closesHour?: number;
   readonly eligibilityUnknown?: 'exclude';
+  /** 값을 받는 지역의 공고만 읽는다. 지역은 서버가 계정의 자리로 정한다(ADR 0156). 아직 보내는 화면은 없다(#1648). */
+  readonly eligibilityScope?: 'mine';
   readonly qMatch?: 'words';
   /** 응답에 덧붙일 것이다. 고를 수 있는 값과 뜻은 계약이 정하고 여기서 따로 적지 않는다. */
   readonly include?: Readonly<OpenAuctionListQuery['include']>;
@@ -63,6 +65,7 @@ export function openAuctionListQuery(input: OpenAuctionListInput) {
     changeKind: input.changeKind,
     closesHour: input.closesHour,
     eligibilityUnknown: input.eligibilityUnknown,
+    eligibilityScope: input.eligibilityScope,
     qMatch: input.qMatch,
     include: input.include
   });
