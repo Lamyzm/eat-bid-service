@@ -1,6 +1,0 @@
-/* 고른 사업장의 값이 함께 서는 접힌 칸의 시간이다. 칸이 옆으로 비켰을 때의 크기(`expand-board.css`)가 이보다 앞선다. */
-@layer components {
-  [data-slot='progress-time'][data-quiet] > [data-slot='tile-number'] {
-    font-size: var(--text-stat);
-  }
-}

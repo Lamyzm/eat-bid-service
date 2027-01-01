@@ -9,7 +9,6 @@ import { cn } from '@/shared/lib/cn';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { cellOf, type PastCell } from '../utils/past-cells';
 import type { PastLine } from '../utils/past-lines';
-import { seriesTitle } from '../utils/past-series';
 import { headOf } from '../utils/round-head';
 
 const TONE: Record<PastCell['tone'], string> = {
@@ -71,7 +70,7 @@ export const PastTable = memo(function PastTable({
         {lines.map((line) => (
           <tr key={line.key} className='h-(--past-row)'>
             <th scope='row' className='p-0'>
-              <span className='sr-only'>{seriesTitle(line)}</span>
+              <span className='sr-only'>{line.name}</span>
             </th>
             {rounds.map((round) => {
               const cell = cellOf(line, round, { offset, places: compare });

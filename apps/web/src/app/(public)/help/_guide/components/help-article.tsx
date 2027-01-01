@@ -3,8 +3,10 @@
  * anchor다. 확장 추가하기 글은 사이드 패널을 못 돌리는 오래된 크롬에서 단계보다 먼저 안내를 보인다(#1115).
  */
 import { HELP_GUIDE_ANCHORS } from '@eatbid/state-words';
+import Link from 'next/link';
 
 import { SidePanelTooOldIfNeeded } from '@/entities/extension-support/components/side-panel-too-old';
+import { buttonVariants } from '@/shared/ui/button';
 import type { HelpArticle as HelpArticleData } from '../utils/help-guide';
 
 import { HelpContactLine } from './help-contact';
@@ -41,7 +43,12 @@ export function HelpArticle({
         </h2>
       </div>
       {article.id === HELP_GUIDE_ANCHORS.install ? (
-        <SidePanelTooOldIfNeeded className='rounded-panel bg-caution-weak p-4' />
+        <>
+          <Link href='/extension' className={buttonVariants({ className: 'justify-self-start' })}>
+            사진으로 보기
+          </Link>
+          <SidePanelTooOldIfNeeded className='rounded-panel bg-caution-weak p-4' />
+        </>
       ) : null}
       {/* 번호는 시안의 둥근 표로 그린다. 몇째 단계인지는 `ol`이 낭독기에 준다. */}
       <ol className='grid gap-3.5'>

@@ -54,6 +54,7 @@ import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
+import { operatorAccountSeatV1OperationRegistry } from "./v1/operator/account-seat.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
 import { operatorNoteV1OperationRegistry } from "./v1/operator/operator-note.operations";
 import { operatorTaskV1OperationRegistry } from "./v1/operator/task.operations";
@@ -196,6 +197,8 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorBusinessAreaV1OperationRegistry,
   // 계정의 사업장 칸 수다. 넘어도 막지 않고 운영자가 본다(ADR 0146).
   ...operatorBusinessSlotsV1OperationRegistry,
+  // 계정이 든 지역과 품목 자리다. 다른 계정이 있어도 막지 않고 운영자에게 보여 준다(ADR 0152).
+  ...operatorAccountSeatV1OperationRegistry,
   // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
   ...operatorValueCheckV1OperationRegistry,
   // 운영자 수집 관제다. 기준 표·회차·위반 원장을 판정 없이 그대로 읽는다(ADR 0092 결정 5, #574).

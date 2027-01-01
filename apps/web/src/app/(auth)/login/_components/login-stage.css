@@ -183,6 +183,10 @@ html:has(.login-stage:not([style*='display: none'], [style*='display: none'] *))
   display: inline-flex;
   align-items: center;
 }
+/* 로고는 왼쪽, 두 작은 링크는 오른쪽에 붙는다. */
+.login-extension {
+  margin-inline: auto calc(16 * var(--u));
+}
 .login-help {
   font-weight: 600;
   color: var(--eb-login-ink-2);

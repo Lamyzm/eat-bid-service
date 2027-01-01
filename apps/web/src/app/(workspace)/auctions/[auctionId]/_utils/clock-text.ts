@@ -18,11 +18,13 @@ export function clockText(instant: string): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-export function dayClockText(instant: string): string {
-  const at = instantMilliseconds(instant);
+export function weekdayText(instant: string): string {
   // 1970-01-01은 목요일이다.
-  const weekday = WEEKDAYS[(kstDateDays(kstDateTextOf(at)) + 4) % 7] ?? '';
-  return `${kstMonthDayOf(at)} ${weekday} ${clockText(instant)}`;
+  return WEEKDAYS[(kstDateDays(kstDateTextOf(instantMilliseconds(instant))) + 4) % 7] ?? '';
+}
+
+export function dayClockText(instant: string): string {
+  return `${monthDayText(instant)} ${weekdayText(instant)} ${clockText(instant)}`;
 }
 
 /** `2025년 9월` */

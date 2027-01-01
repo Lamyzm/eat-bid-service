@@ -34,15 +34,6 @@ export function PlotMark({
           strokeWidth={strokeWidth}
         />
       );
-    case 'triangle':
-      return (
-        <path
-          d={`M${x} ${y - radius - 1}l${radius + 1} ${2 * radius}h${-2 * radius - 2}z`}
-          strokeLinejoin='round'
-          className={paint}
-          strokeWidth={strokeWidth}
-        />
-      );
     case 'diamond': {
       const reach = radius + 1.5;
       return (

@@ -1,5 +1,6 @@
 export * from "./account-business-slots.js";
 export * from "./account-pass.js";
+export * from "./account-seats.js";
 export * from "./auction-amount-assignments.js";
 export * from "./auth-schema-options.js";
 export * from "./auth.js";

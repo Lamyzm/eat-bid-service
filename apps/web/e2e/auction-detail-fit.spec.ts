@@ -10,6 +10,7 @@ import {
   NOTICE,
   openNotice,
   opened,
+  pressTile,
   tile,
   toggle,
   toTop
@@ -36,7 +37,7 @@ test('펼친 칸 다섯에서 누를 수 있는 것은 모두 손 모양 커서�
   await openNotice(page, NOTICE.opened);
   let popups = 0;
   for (const id of DETAIL_TILES) {
-    await toggle(page, id).click();
+    await pressTile(page, id);
     await opened(page, id);
     expect(await plainCursors(page, id), id).toEqual([]);
     // 고르는 판은 칸 밖에 뜨고 열어야 문서에 생긴다.
@@ -119,7 +120,7 @@ test('개찰 뒤 공고는 창 열한 가지에서 접힌 판과 펼친 칸 다�
     await settled(page);
     await expectWindowFit(page, `${where} · 접힘`);
     for (const id of DETAIL_TILES) {
-      await toggle(page, id).click();
+      await pressTile(page, id);
       await opened(page, id);
       await toTop(page);
       await expectWindowFit(page, `${where} · ${id}`);
@@ -140,7 +141,7 @@ test('추천과 방식 셋이 모두 따로 서는 계정도 창 열한 가지�
     await settled(page);
     await expectWindowFit(page, `${where} · 접힘`);
     for (const id of ['roster', 'past', 'rec'] as const) {
-      await toggle(page, id).click();
+      await pressTile(page, id);
       await opened(page, id);
       await toTop(page);
       await expectWindowFit(page, `${where} · ${id}`);
@@ -152,9 +153,7 @@ test('추천과 방식 셋이 모두 따로 서는 계정도 창 열한 가지�
 
 for (const [name, notice] of [
   ['개찰 전', NOTICE.upcoming],
-  ['명단 나오기 전', NOTICE.waiting],
-  ['유찰', NOTICE.failed],
-  ['업체 1곳', NOTICE.oneBidder]
+  ['명단 나오기 전', NOTICE.waiting]
 ] as const)
   test(`${name} 공고는 창 열한 가지에서 접힌 판과 펼친 첫 칸이 창에 맞는다`, async ({ page }) => {
     test.setTimeout(180_000);
@@ -164,7 +163,7 @@ for (const [name, notice] of [
       await page.setViewportSize(size);
       await settled(page);
       await expectWindowFit(page, `${where} · 접힘`);
-      await toggle(page, 'roster').click();
+      await pressTile(page, 'roster');
       await opened(page, 'roster');
       await toTop(page);
       await expectWindowFit(page, `${where} · 첫 칸`);
@@ -172,6 +171,77 @@ for (const [name, notice] of [
       await settled(page);
     }
   });
+
+for (const [name, notice] of [
+  ['유찰', NOTICE.failed],
+  ['업체 1곳', NOTICE.oneBidder]
+] as const)
+  test(`${name} 공고는 펼칠 것이 없어 단추를 두지 않고, 창 열한 가지에서 접힌 판이 창에 맞는다`, async ({
+    page
+  }) => {
+    test.setTimeout(120_000);
+    await openNotice(page, notice);
+    await expect(toggle(page, 'roster')).toHaveCount(0);
+    for (const size of WINDOW_SIZES) {
+      await page.setViewportSize(size);
+      await settled(page);
+      await expectWindowFit(page, `${size.width}×${size.height} · ${name}`);
+    }
+  });
+
+/** 글이 아래 상자에 덮이면 글끼리는 겹치지 않아 `expectWindowFit`이 지나친다. 설명의 아래 끝과 상자의 위 끝을 직접 견준다. */
+const coveredCaption = (page: Page) =>
+  tile(page, 'rec').evaluate((board) => {
+    const counts = board.querySelector('[data-slot="replay-counts"]');
+    const caption = board.querySelector('[data-slot="tile-caption"]');
+    if (counts === null || caption === null) return '칸에 낙찰 수나 설명이 없다';
+    if (getComputedStyle(counts).visibility === 'hidden') return null;
+    const over = caption.getBoundingClientRect().bottom - counts.getBoundingClientRect().top;
+    return over > 0 ? `설명이 상자에 ${over.toFixed(1)}px 덮인다` : null;
+  });
+
+test('높이 700 안팎의 창에서도 낙찰 수 상자가 그 위의 설명을 덮지 않는다', async ({ page }) => {
+  for (const [notice, account] of [
+    [NOTICE.opened, '10'],
+    [NOTICE.upcoming, '10-yet'],
+    [NOTICE.waiting, '10']
+  ] as const) {
+    await page.setViewportSize({ width: 1366, height: 700 });
+    await openNotice(page, notice, { account });
+    for (const height of [700, 690, 720, 760]) {
+      await page.setViewportSize({ width: 1366, height });
+      await settled(page);
+      const where = `1366×${height} · ${notice}`;
+      expect(await coveredCaption(page), where).toBeNull();
+      await expectWindowFit(page, where);
+    }
+    // 700에서는 상자를 빼지 않고 한 줄로 세운다.
+    await page.setViewportSize({ width: 1366, height: 700 });
+    await expect(tile(page, 'rec').locator('[data-slot="replay-counts"]')).toBeVisible();
+  }
+});
+
+/** 사업장 칸에서 값 옆의 말(`넣음`·`하한 아래`)이 잘린 칸이다. */
+const cutMarks = (page: Page) =>
+  tile(page, 'roster')
+    .locator('[data-slot="cell-value"] *')
+    .evaluateAll((parts) =>
+      parts
+        .filter((part) => part.clientWidth > 1 && part.scrollWidth > part.clientWidth + 1)
+        .map((part) => part.closest('[data-slot="business-cell"]')?.textContent)
+    );
+
+test('좁은 창에서도 사업장 열 곳의 값 옆에 선 말이 잘리지 않는다', async ({ page }) => {
+  for (const [notice, width, height] of [
+    [NOTICE.opened, 1280, 800],
+    [NOTICE.upcoming, 1200, 768]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await openNotice(page, notice);
+    await settled(page);
+    expect(await cutMarks(page), `${width}×${height} · ${notice}`).toEqual([]);
+  }
+});
 
 test('일부만 읽지 못한 공고도 창 열한 가지에 맞는다', async ({ page }) => {
   await openNotice(page, NOTICE.readFailure);

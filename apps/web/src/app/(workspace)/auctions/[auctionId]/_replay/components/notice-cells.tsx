@@ -7,13 +7,18 @@ import { TableCell, TableHead } from '@/shared/ui/table';
 
 import { rateDigits, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
+/** 휴대폰에서는 다섯 열이 판을 넘는다. 하한보다 낮은 값은 칸이 `하한미달`이라고 말하므로 하한 열을 뺀다. */
+const FLOOR = '@max-md/table:hidden';
+
 export function NoticeHeads() {
   return (
     <>
       <TableHead scope='col' className='text-left'>
         개찰일
       </TableHead>
-      <TableHead scope='col'>하한</TableHead>
+      <TableHead scope='col' className={FLOOR}>
+        하한
+      </TableHead>
       <TableHead scope='col'>실제 낙찰</TableHead>
     </>
   );
@@ -36,7 +41,9 @@ export function NoticeCells({
         {date}
         <Small>{formatCount(bidderCount, '곳')}</Small>
       </TableHead>
-      <TableCell className='font-bold'>{floor === null ? '–' : rateDigits(floor)}</TableCell>
+      <TableCell className={cn('font-bold', FLOOR)}>
+        {floor === null ? '–' : rateDigits(floor)}
+      </TableCell>
       <TableCell className='font-bold text-plot-won-ink'>
         {win === null ? (
           '–'

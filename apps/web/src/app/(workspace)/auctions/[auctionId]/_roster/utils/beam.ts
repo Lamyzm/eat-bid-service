@@ -10,7 +10,7 @@ const BELOW = 2.1;
 const ABOVE = 2.05;
 const FLOOR_TEXT = 104;
 /** 띠에서 아래 글자의 밑줄까지다. 점이 높이 쌓이면 글자가 그만큼 내려간다. */
-export const TEXT_DROP = 38;
+const TEXT_DROP = 38;
 const TEXT_DROP_MOST = 54;
 const TEXT_RISE = 14;
 

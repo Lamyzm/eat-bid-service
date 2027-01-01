@@ -7,6 +7,7 @@ import type { Clock } from "@eatbid/domain";
 
 import { CLOCK } from "../../platform/clock/clock.module";
 import { ACCOUNT_PASS_READER, ACCOUNT_PASS_STORE, MARKET_SEAT_ADMIN_STORE } from "../../platform/database/database.tokens";
+import { AccountSeatsModule } from "./account-seats/account-seats.module";
 import type { AccountPassReader, AccountPassStore } from "./application/account-pass-store";
 import { AdministerAccountPasses } from "./application/administer-account-passes";
 import { AdministerMarketSeats } from "./application/administer-market-seats";
@@ -17,7 +18,7 @@ import { OperatorAccountPassController } from "./presentation/http/operator-acco
 import { OperatorMarketSeatController } from "./presentation/http/operator-market-seat.controller";
 
 @Module({
-  imports: [BusinessSlotsModule],
+  imports: [BusinessSlotsModule, AccountSeatsModule],
   controllers: [OperatorMarketSeatController, OperatorAccountPassController],
   providers: [
     {
