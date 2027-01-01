@@ -6,11 +6,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { settled } from './support/home/home-page';
 import {
+  arriveRoster,
+  header,
   NOTICE,
   opened,
   openNotice,
+  pickedCell,
   pickStanding,
   pressTile,
+  resetRoster,
   sheet,
   standingValue,
   tile,
@@ -21,6 +25,8 @@ test.use({ viewport: { width: 1366, height: 768 } });
 
 const figure = (page: Page, id: 'past' | 'region') =>
   tile(page, id).locator('[data-slot="tile-figure"]');
+/** 값표가 말하는 공고의 열에 까는 흰 띠다. */
+const band = (page: Page) => figure(page, 'past').locator('[data-slot="past-band"]');
 const columns = (page: Page) => tile(page, 'past').getByRole('slider', { name: '공고 고르기' });
 /** 맨 위 칸이 크게 적은, 고른 사업장의 값이다. */
 async function standingDigits(page: Page): Promise<string> {
@@ -140,6 +146,31 @@ test('오래된 유찰 공고는 접힌 칸과 펼친 칸이 같은 공고를 �
   await opened(page, 'past');
   await expect(tile(page, 'past').getByRole('heading', { level: 3 }).first()).toContainText(day);
   await expect(tile(page, 'past').getByRole('button', { name: /이 무렵 12건/ })).toBeVisible();
+});
+
+test('넣지 않은 공고도 지난 낙찰의 이 공고 열과 맨 위 칸이 같은 추천을 적는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.notEntered);
+  const offer = /\d{2}\.\d{3}/.exec(await pickedCell(page).innerText())![0];
+  await expect(figure(page, 'past').getByText('이 공고', { exact: true })).toBeVisible();
+  await expect(figure(page, 'past').getByText(offer, { exact: true })).toBeVisible();
+  await expect(band(page)).toHaveCount(1);
+});
+
+test('명단이 막 나와 지난 목록에 아직 없는 공고는 이웃한 공고에 흰 띠를 깔지 않는다', async ({
+  page
+}) => {
+  await arriveRoster(page);
+  try {
+    await openNotice(page, NOTICE.waiting);
+    await expect(header(page)).toContainText('명단 공개');
+    await expect(figure(page, 'past').locator('[data-slot="past-tag-date"]')).toBeVisible();
+    await expect(figure(page, 'past').getByText('이 공고', { exact: true })).toHaveCount(0);
+    await expect(band(page)).toHaveCount(0);
+  } finally {
+    await resetRoster(page);
+  }
 });
 
 test.describe('휴대폰', () => {

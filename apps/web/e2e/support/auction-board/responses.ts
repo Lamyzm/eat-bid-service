@@ -47,15 +47,16 @@ import {
   OPENED_ID,
   LATE_ORGANIZATION_ID,
   NOT_ENTERED_ID,
+  NOT_ENTERED_ORGANIZATION_ID,
   WAITING_ID,
   firmName,
-  isHousehold,
   kstAt,
   minutesFromNow,
   modelRate,
   offerRate,
   organizationOf,
   replayRank,
+  roundsOf,
   schoolRounds,
   winnerOf,
   type Round
@@ -108,11 +109,7 @@ function roundOf(auctionId: string): Round | undefined {
   if (auctionId === FAILED_NOT_ENTERED_ID)
     return { ...sample, id: auctionId, openedAt: kstAt(-1, 11, 30), bids: [] };
   if (auctionId === NOT_ENTERED_ID)
-    return {
-      ...sample,
-      id: auctionId,
-      bids: sample.bids.filter(({ party }) => !isHousehold(party))
-    };
+    return roundsOf(NOT_ENTERED_ORGANIZATION_ID).find(({ id }) => id === auctionId);
   if (auctionId === FAILED_LONG_AGO_ID) {
     const beside = rounds.find(({ id }) => id === LONG_AGO_ID);
     return beside && { ...beside, id: auctionId, bids: [] };
@@ -284,7 +281,7 @@ function matching(url: URL): readonly Round[] {
   const before = url.searchParams.get('before');
   const days = Math.round((url.searchParams.get('period') === '12m' ? 12 : 24) * 30.4);
   const to = periodEnd(url, days);
-  return schoolRounds().filter(
+  return roundsOf(askedOrganization(url)).filter(
     (round) =>
       Date.parse(round.openedAt) >= to - days * DAY &&
       Date.parse(round.openedAt) < to &&
@@ -566,6 +563,7 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
   if (pathname === '/api/v1/me/readiness') return readinessResponse(request);
   switch (askedOrganization(url)) {
     case BOARD_ORGANIZATION_ID:
+    case NOT_ENTERED_ORGANIZATION_ID:
       return schoolResponse(url);
     case BROKEN_ORGANIZATION_ID:
       return unavailable();

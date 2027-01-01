@@ -122,8 +122,8 @@ export function LegendToggle({
       data-slot='legend-toggle'
       pressed={pressed}
       onPressedChange={onPressedChange}
-      // 칸 전체를 덮은 누름 자리(z-1)보다 앞에 선다.
-      className='relative z-2 max-w-48 rounded-cta border-line text-table font-semibold text-ink-3 aria-pressed:bg-panel aria-pressed:text-ink-1'
+      // 칸 전체를 덮은 누름 자리(z-1)보다 앞에 선다. 손가락으로 누르는 화면에서는 보이는 꼴은 두고 누름 영역만 44px 높이로 넓힌다.
+      className='relative z-2 max-w-48 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0 rounded-cta border-line text-table font-semibold text-ink-3 aria-pressed:bg-panel aria-pressed:text-ink-1'
     >
       <span aria-hidden className={cn('size-2.5 shrink-0', className, !pressed && 'opacity-35')} />
       <span className='truncate'>{children}</span>

@@ -23,8 +23,9 @@ export const SINGLE_ID = '9306';
 /** 같은 날 이 학교의 다른 공고다. */
 export const SAME_DAY_ID = '9307';
 
-/** 어제 개찰했고 내 사업장이 한 곳도 넣지 않은 공고다. 학교의 지난 회차에는 없다. */
+/** 어제 개찰했고 내 사업장이 한 곳도 넣지 않은 공고와 그 학교다. 이 학교의 지난 회차에는 9301 대신 이 공고가 있다. */
 export const NOT_ENTERED_ID = '9313';
+export const NOT_ENTERED_ORGANIZATION_ID = '46';
 
 /** 어제 유찰됐고 내 사업장이 한 곳도 넣지 않은 공고다. 학교의 지난 회차에는 없다. */
 export const FAILED_NOT_ENTERED_ID = '9314';
@@ -46,8 +47,16 @@ export const BOARD_ROSTER_ARRIVE_PATH = '/__auction-board-arrive';
 export const BOARD_RESET_PATH = '/__auction-board-reset';
 
 export function organizationOf(auctionId: string): string {
-  if (auctionId === BROKEN_ID) return BROKEN_ORGANIZATION_ID;
-  return auctionId === LATE_ID ? LATE_ORGANIZATION_ID : BOARD_ORGANIZATION_ID;
+  switch (auctionId) {
+    case BROKEN_ID:
+      return BROKEN_ORGANIZATION_ID;
+    case LATE_ID:
+      return LATE_ORGANIZATION_ID;
+    case NOT_ENTERED_ID:
+      return NOT_ENTERED_ORGANIZATION_ID;
+    default:
+      return BOARD_ORGANIZATION_ID;
+  }
 }
 
 export interface Bid {
@@ -292,6 +301,22 @@ export function schoolRounds(): readonly Round[] {
     ...meat,
     ...others
   ].toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+}
+
+function withoutHousehold(target: Round): Round {
+  return {
+    ...target,
+    id: NOT_ENTERED_ID,
+    bids: target.bids.filter(({ party }) => !isHousehold(party))
+  };
+}
+
+/** 그 학교의 지난 회차다. 학교가 달라도 어제 개찰한 공고 하나만 다르다. */
+export function roundsOf(organizationId: string | null): readonly Round[] {
+  const rounds = schoolRounds();
+  return organizationId === NOT_ENTERED_ORGANIZATION_ID
+    ? rounds.map((target) => (target.id === OPENED_ID ? withoutHousehold(target) : target))
+    : rounds;
 }
 
 export function winnerOf(target: Round): Bid | null {

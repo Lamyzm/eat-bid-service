@@ -3,7 +3,7 @@ import { formatCount, formatSharePercent, formatValuePercent } from '@/shared/li
 
 import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { OwnMark } from '../hooks/use-own-mark';
+import type { OwnMark } from './own-mark';
 import type { Reference } from '../hooks/use-reference';
 import type { MarketShape } from './bars';
 

@@ -9,7 +9,7 @@ import {
 import { withReceived } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
-import { pastLines } from './past-lines';
+import { ownKey, pastLines } from './past-lines';
 import { faceSeries } from './past-series';
 import type { PastView } from './past-view';
 
@@ -70,7 +70,7 @@ describe('넣지 않은 이 공고에서 받은 추천', () => {
 describe('다른 내 사업장의 줄', () => {
   const OTHER = { businessId: '2', name: '예시푸드', supplierPartyId: '92' } as typeof STANDING;
   const rounds = [roundOf('1', '2026-09-10T02:00:00Z', { 91: '88.900', 92: '88.950' })];
-  const onOf = (now: Parameters<typeof pastLines>[0]['now']) =>
+  const onOf = (now: Parameters<typeof pastLines>[0]['now'], shown: PastView['shown'] = {}) =>
     pastLines(
       {
         rounds,
@@ -80,7 +80,7 @@ describe('다른 내 사업장의 줄', () => {
         values: VALUES,
         region: null
       },
-      VIEW
+      { ...VIEW, shown }
     ).find(({ name }) => name === OTHER.name)?.on;
   const nowWith = (kind: 'own' | 'eatbid') => ({
     mine: null,
@@ -91,6 +91,10 @@ describe('다른 내 사업장의 줄', () => {
   test('처음에는 꺼져 있고, 이번 공고에 넣은 값이 있으면 켜져 있다', () => {
     expect(onOf(null)).toBe(false);
     expect(onOf(nowWith('own'))).toBe(true);
+  });
+
+  test('사람이 끈 줄은 이번 공고에 넣은 값이 있어도 꺼져 있다', () => {
+    expect(onOf(nowWith('own'), { [ownKey('92')]: false })).toBe(false);
   });
 
   test('추천만 있으면 추천 줄을 따르므로 켜지 않는다', () => {

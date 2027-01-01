@@ -41,7 +41,8 @@ export function ReplayFace({
         <TileCaption>{customerStateCopy('block.no-business').title}</TileCaption>
       </>
     );
-  if (count.notices === 0) return <NoRecord item={item} rounds={rounds} values={values} />;
+  if (count.notices === 0)
+    return <NoRecord item={item} rounds={rounds} values={values} yearBasis={yearBasis} />;
   return (
     <>
       <TileNumber unit='건'>{groupDigits(count.picked)}</TileNumber>
@@ -128,8 +129,8 @@ function Counted({
       data-tile-tone={mine ? 'sky' : undefined}
       className={cn(
         'flex min-w-0 items-center rounded-control px-1 text-tile-ink max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between max-sm:gap-0.5 max-sm:px-2 max-sm:py-0.5',
-        // 사업장 이름이 길다. 좁으면 이쪽만 줄이고 추천의 이름은 늘 다 보인다.
-        mine ? 'flex-auto bg-tile-ground' : 'min-w-max flex-1 basis-10 bg-tile-track'
+        // 사업장 이름이 길다. 좁으면 이쪽만 줄이고 추천의 이름은 늘 다 보인다. 폭은 이름의 길이를 따르지 않아, 사업장을 바꿔도 둘의 경계가 그대로다.
+        mine ? 'flex-1 basis-24 bg-tile-ground' : 'min-w-max flex-1 basis-10 bg-tile-track'
       )}
     >
       <b className='text-title max-sm:text-control leading-tight font-bold tabular-nums'>
@@ -144,11 +145,13 @@ function Counted({
 function NoRecord({
   item,
   rounds,
-  values
+  values,
+  yearBasis
 }: {
   readonly item: string | null;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
+  readonly yearBasis: string | undefined;
 }) {
   const recent = rounds
     .flatMap((round) => {
@@ -169,7 +172,7 @@ function NoRecord({
             <ValueHead value='전국 값' />
             {recent.map(({ round, national, win }) => (
               <li key={round.auctionId} className='grid grid-cols-3 text-label tabular-nums'>
-                <span>{round.monthDay}</span>
+                <span>{recentDay(round, yearBasis)}</span>
                 <b>
                   <span className='sr-only'>전국 값 </span>
                   {rateDigits(national)}

@@ -11,7 +11,7 @@ export function RecentPick({
   onRecent
 }: {
   readonly recent: boolean;
-  /** 몇 건만 그리는 쪽의 이름이다(`최근 12건`, `이 공고 앞뒤 12건`). */
+  /** 몇 건만 그리는 쪽의 이름이다(`최근 12건`, `이 무렵 12건`). */
   readonly few: string;
   readonly total: number;
   readonly onRecent: (recent: boolean) => void;

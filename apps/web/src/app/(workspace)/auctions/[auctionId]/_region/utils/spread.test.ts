@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
-import type { OwnMark } from '../hooks/use-own-mark';
+import type { OwnMark } from './own-mark';
 import type { Reference } from '../hooks/use-reference';
 import type { MarketShape } from './bars';
 import { placePins, spreadPins } from './spread';

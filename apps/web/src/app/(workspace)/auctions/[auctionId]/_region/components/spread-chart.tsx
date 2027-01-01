@@ -9,9 +9,9 @@ import { useMemo, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 
-import type { OwnMark } from '../hooks/use-own-mark';
 import type { Reference } from '../hooks/use-reference';
 import { barAt, type MarketBar, type MarketShape } from '../utils/bars';
+import type { OwnMark } from '../utils/own-mark';
 import { spreadPins } from '../utils/spread';
 import { SpreadPins } from './spread-pins';
 

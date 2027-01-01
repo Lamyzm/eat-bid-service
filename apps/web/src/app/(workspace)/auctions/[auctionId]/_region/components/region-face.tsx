@@ -2,13 +2,19 @@
  * @module 책임: 지역 낙찰률 칸의 기본 모습 — 가운데 값, 센 낙찰 수, 0.2%p 막대 — 을 그린다. 고른 사업장의 값이 든 막대를 그 값의 색으로 세우고 위에 숫자를 적는다. 사업장의
  * 값이 없으면 이 공고의 낙찰값이 그 자리를 대신한다.
  */
+import { Fragment } from 'react';
+
 import { cn } from '@/shared/lib/cn';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
-import { rateDigits, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { OwnMark } from '../hooks/use-own-mark';
+import {
+  rateDigits,
+  ratePercent,
+  type Rate
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { barAt, type MarketBar, type MarketShape } from '../utils/bars';
+import type { OwnMark } from '../utils/own-mark';
 
 const BARS = 21;
 /** 축은 하한율 아래 2%p부터 위 2.2%p까지다. 막대의 시작이 축의 첫 숫자다. */
@@ -54,6 +60,12 @@ export function RegionFace({
       <TileNumber size='fact'>{formatValuePercent(market.median)}</TileNumber>
       <TileCaption>지난 1년 {formatCount(market.total)}의 가운데 값</TileCaption>
       <TileFigure>
+        {/* 막대와 그 위의 숫자는 그림이라 읽히지 않는다. */}
+        {own === null ? null : (
+          <p className='sr-only'>
+            {own.business} {own.name} {ratePercent(own.rate)}
+          </p>
+        )}
         <Bars
           bars={market.barsOf(floorRate - SPAN, BARS)}
           floorRate={floorRate}
@@ -102,7 +114,8 @@ function Bars({
           </span>
         ))}
         {mark === undefined ? null : (
-          <>
+          // 값이 바뀌면 새 표지다. 같은 표지를 옮기면 사업장을 바꿀 때마다 화면이 밀린 것으로 잡힌다.
+          <Fragment key={mark.rate.text}>
             {/* 숫자가 제 막대보다 높이 서므로 둘을 줄로 잇는다. */}
             <span
               className={cn('absolute w-0.5 -translate-x-1/2', TONES[mark.tone].bar)}
@@ -124,7 +137,7 @@ function Bars({
             >
               {rateDigits(mark.rate)}
             </span>
-          </>
+          </Fragment>
         )}
       </div>
       <div className='relative mt-1 h-4 text-table leading-4 font-medium text-tile-sub tabular-nums'>

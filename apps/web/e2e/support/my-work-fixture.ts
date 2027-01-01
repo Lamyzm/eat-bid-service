@@ -14,7 +14,7 @@ import {
   myValueMethodWinsV1Operations
 } from '@eatbid/contracts/api/v1/me';
 
-import { BOARD_ORGANIZATION_ID } from './auction-board/world';
+import { BOARD_ORGANIZATION_ID, NOT_ENTERED_ORGANIZATION_ID } from './auction-board/world';
 import { methodsResponse } from './home/responses';
 import { homeSource, linkedBusinesses } from './home/source';
 import { HOUR, instantSecondsIso } from './open-auction-rows';
@@ -105,7 +105,7 @@ function publicResponse(
   if (organization === null) return undefined;
   const [, id, kind] = organization;
   // 상세 표본의 학교다. 상세 응답기가 답한다.
-  if (id === BOARD_ORGANIZATION_ID) return undefined;
+  if (id === BOARD_ORGANIZATION_ID || id === NOT_ENTERED_ORGANIZATION_ID) return undefined;
   return Response.json(
     kind === 'rounds'
       ? organizationRoundsResponse(id!, params.get('floorRate') ?? undefined)

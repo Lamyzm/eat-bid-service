@@ -37,6 +37,14 @@ export interface PastView {
   readonly picked: string | null;
 }
 
+/** 지금 연 공고다. */
+export interface OpenNotice {
+  readonly auctionId: string;
+  readonly openedAt: string | null;
+  /** 유찰된 공고는 낙찰이 난 공고의 그림에 서지 않는다. */
+  readonly failed: boolean;
+}
+
 export function firstView(items: readonly AuctionItemAtom[]): PastView {
   return {
     mode: 'time',
@@ -153,6 +161,17 @@ export function shownIndexOf(
   }
   const [near] = roundsAround(rounds, openedAt, 1);
   return near === undefined ? -1 : rounds.indexOf(near);
+}
+
+/**
+ * 값표가 말하는 열에 흰 띠를 까는가다. 명단이 막 나온 공고는 지난 목록에 아직 없어 이웃한 공고의 값표가 선다. 그 열에 띠를 깔면 다른 공고의 값을 이 공고의 것으로 읽는다.
+ * 유찰된 공고는 목록에 들어올 일이 없으므로 개찰이 가까운 공고에 띠를 둔다.
+ */
+export function isBanded(
+  round: Pick<Round, 'auctionId'> | undefined,
+  { auctionId, failed }: Pick<OpenNotice, 'auctionId' | 'failed'>
+): boolean {
+  return round !== undefined && (failed || round.auctionId === auctionId);
 }
 
 export function toggleAdded(

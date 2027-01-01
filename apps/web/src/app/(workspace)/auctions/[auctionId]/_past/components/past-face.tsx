@@ -31,9 +31,11 @@ import { faceSeries, seenSeries, type PastSeries } from '../utils/past-series';
 import { nowTags, pastTags } from '../utils/past-tags';
 import {
   faceRounds,
+  isBanded,
   lineShown,
   roundsAround,
   shownIndexOf,
+  type OpenNotice,
   type PastView
 } from '../utils/past-view';
 import { OPEN_NOTICE } from '../utils/round-head';
@@ -54,8 +56,7 @@ const DATE_RISE = 17;
 
 export function PastFace({
   rounds,
-  openId,
-  openedAt,
+  open,
   asOf,
   standing,
   values,
@@ -65,9 +66,7 @@ export function PastFace({
   onShow
 }: {
   readonly rounds: readonly Round[];
-  /** 지금 연 공고와 그 개찰 시각이다. */
-  readonly openId: string;
-  readonly openedAt: string | null;
+  readonly open: OpenNotice;
   readonly asOf: string;
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
@@ -79,8 +78,8 @@ export function PastFace({
   readonly shown: PastView['shown'];
   readonly onShow: (key: string, on: boolean) => void;
 }) {
-  const recent = faceRounds(rounds, openedAt);
-  const last = recent[shownIndexOf(recent, [openId], openedAt)];
+  const recent = faceRounds(rounds, open.openedAt);
+  const last = recent[shownIndexOf(recent, [open.auctionId], open.openedAt)];
   if (last === undefined || last.win === null)
     return (
       <>
@@ -97,7 +96,7 @@ export function PastFace({
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
-        {recentDay(last, yearBasis(rounds, openedAt, asOf))} {last.win.name} 낙찰
+        {recentDay(last, yearBasis(rounds, open.openedAt, asOf))} {last.win.name} 낙찰
         {last.floor === null
           ? null
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
@@ -119,8 +118,7 @@ export function PastFace({
               width={width}
               height={height}
               recent={recent}
-              openId={openId}
-              openedAt={openedAt}
+              open={open}
               all={series}
               now={now}
               isOn={isOn}
@@ -162,8 +160,7 @@ function FacePlot({
   width,
   height,
   recent,
-  openId,
-  openedAt,
+  open,
   all,
   now,
   isOn
@@ -171,8 +168,7 @@ function FacePlot({
   readonly width: number;
   readonly height: number;
   readonly recent: readonly Round[];
-  readonly openId: string;
-  readonly openedAt: string | null;
+  readonly open: OpenNotice;
   /** 범례에 선 줄이다. 끈 줄도 들어 있다. */
   readonly all: readonly PastSeries[];
   readonly now: NowColumn | null;
@@ -183,12 +179,12 @@ function FacePlot({
   const right = narrow ? 70 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
   const room = Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)));
-  const rounds = roundsAround(recent, openedAt, now === null ? room : Math.max(2, room - 1));
+  const rounds = roundsAround(recent, open.openedAt, now === null ? room : Math.max(2, room - 1));
   // 줄을 꺼도 축은 그대로여야 점이 오르내리지 않는다. 축은 모든 줄로 셈하고 그림에는 켠 줄만 선다.
   // 접힌 칸에는 다른 사업장의 줄이 없어 그 점은 늘 선다.
   const drawn = now === null ? null : drawNow(now, { isOn, isOwnOn: () => true });
   // 이번 열이 있으면 값표는 이번 값을 말하고, 지난 공고에는 띠를 두지 않는다.
-  const active = now === null ? shownIndexOf(rounds, [openId], openedAt) : -1;
+  const active = now === null ? shownIndexOf(rounds, [open.auctionId], open.openedAt) : -1;
   const seen = seenSeries(all, rounds);
   const series = seen.filter(({ key }) => isOn(key));
   const scale = pastScale({
@@ -224,7 +220,7 @@ function FacePlot({
           width={past}
           height={inner.height}
           active={active}
-          band='fill-plot-focus'
+          banded={isBanded(last, open)}
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}
@@ -236,7 +232,7 @@ function FacePlot({
         />
         {plot.columns.map(({ round, x, note }) => (
           <g key={round.auctionId} textAnchor='middle' className='text-table tabular-nums'>
-            {round.auctionId === openId ? (
+            {round.auctionId === open.auctionId ? (
               <text x={x} y={height - 26} className='fill-ink-1 font-bold'>
                 {OPEN_NOTICE}
               </text>

@@ -9,6 +9,7 @@ import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { faceSeries } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-series';
 import {
   faceRounds,
+  isBanded,
   shownIndexOf
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { PAST_TILE } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/tile';
@@ -124,7 +125,8 @@ function OwnTable({ sheet }: { readonly sheet: OwnSheet }) {
 }
 
 function Past({ report }: { readonly report: Report }) {
-  const { notice, standing, values } = report;
+  const { notice, stage, standing, values } = report;
+  const open = { auctionId: notice.auctionId, failed: stage === 'failed' };
   return (
     <Part title={PAST_TILE.title} state={report.rounds}>
       {(found) => {
@@ -132,6 +134,7 @@ function Past({ report }: { readonly report: Report }) {
         if (rounds.length === 0) return null;
         const series = faceSeries(rounds, standing, values, { now: null, isReading: false });
         const { heads, rows } = pastSheet(rounds, series);
+        const active = shownIndexOf(rounds, [notice.auctionId], notice.openedAt);
         return (
           <>
             <h2>
@@ -139,7 +142,8 @@ function Past({ report }: { readonly report: Report }) {
             </h2>
             <PastChart
               rounds={rounds}
-              active={shownIndexOf(rounds, [notice.auctionId], notice.openedAt)}
+              active={active}
+              banded={isBanded(rounds[active], open)}
               series={series}
             />
             <table data-part='past'>
