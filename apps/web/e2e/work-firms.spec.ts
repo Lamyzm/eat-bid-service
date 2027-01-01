@@ -34,6 +34,7 @@ const side = (page: Page) => value(page).getByRole('list', { name: '사업장', 
 const names = (page: Page) => page.getByRole('group', { name: '사업장별로 보기' });
 const sheetTitle = (page: Page) => value(page).locator('[data-slot="tile-sheet"] h3');
 const openTile = (page: Page) => new URL(page.url()).searchParams.get('open');
+const hrefs = (links: Element[]) => links.map((link) => link.getAttribute('href'));
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 /** 칸에 적힌 값이다. 값이 없으면 빈 글이다. 추천과 다르게 넣은 칸에는 값이 둘인데, 적는 차례가 자리마다 달라 작은 값부터 둔다. */
@@ -52,6 +53,25 @@ async function enterFirm(page: Page, index: number): Promise<string> {
 
 const noticeOf = (link: Locator) =>
   link.evaluate((node) => /\/auctions\/(\d+)/.exec((node as HTMLAnchorElement).href)![1]!);
+
+/** 표의 공고 줄이다. 묶음 줄과 머리 줄은 빠진다. */
+const lines = (page: Page) =>
+  table(page)
+    .getByRole('row')
+    .filter({ has: page.locator('a[href^="/auctions/"]') });
+
+/** 표는 내리는 만큼 이어 그린다. 끝까지 내려 거른 공고를 모두 그리게 한다. */
+async function drawAll(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        await lines(page).last().scrollIntoViewIfNeeded();
+        return lines(page).count();
+      },
+      { intervals: [50] }
+    )
+    .toBe(recount(RECENT).length);
+}
 
 test('표의 칸은 첫 화면에서 고른 공고의 사업장 줄과 같은 값을 말한다', async ({ page }) => {
   await openWork(page);
@@ -84,22 +104,40 @@ test('표의 칸은 첫 화면에서 고른 공고의 사업장 줄과 같은 �
   }
 });
 
+test('표를 열면 앞의 공고만 그리고, 내리면 마지막 공고까지 이어 그린다', async ({ page }) => {
+  await openWork(page, { search: '?open=value' });
+  const wanted = recount(RECENT).length;
+  await expect(lines(page).first()).toBeVisible();
+  await settled(page);
+  expect(await lines(page).count()).toBeLessThan(wanted / 2);
+  const drawn = await lines(page).getByRole('link').evaluateAll(hrefs);
+  // 화면낭독기에는 그리지 않은 줄까지 센 수를 알린다.
+  const rowCount = Number(await table(page).getAttribute('aria-rowcount'));
+  await drawAll(page);
+  await expect(lines(page).last()).toBeInViewport();
+  expect(await table(page).getByRole('row').count()).toBe(rowCount);
+  const all = await lines(page).getByRole('link').evaluateAll(hrefs);
+  expect(new Set(all).size).toBe(wanted);
+  expect(all.slice(0, drawn.length)).toEqual(drawn);
+});
+
 test('표는 거른 공고를 마감 시각으로 묶고, 묶음마다 사업장이 넣은 수를 센다', async ({ page }) => {
   await openWork(page, { search: '?open=value' });
   const wanted = recount(RECENT);
   await expect(sheetTitle(page)).toHaveText('사업장별 eatbid 추천');
   await expect(value(page)).toContainText(`마감 전 ${items(wanted.length)}, 값은 기초금액 대비 %`);
+  await drawAll(page);
   const groups = table(page)
     .getByRole('rowgroup')
     .filter({ has: page.getByRole('rowheader') });
   for (const group of (await groups.all()).slice(0, 4)) {
-    const [head, ...lines] = await group.getByRole('row').all();
+    const [head, ...notices] = await group.getByRole('row').all();
     const counted = (await head!.getByRole('cell').allInnerTexts()).map((text) =>
       Number(/넣음 (\d+)/.exec(text)?.[1] ?? 0)
     );
     const entered = Array<number>(10).fill(0);
-    for (const line of lines)
-      for (const [index, cell] of (await line.getByRole('cell').all()).entries())
+    for (const notice of notices)
+      for (const [index, cell] of (await notice.getByRole('cell').all()).entries())
         if ((await cell.getAttribute('data-mark')) === 'entered') entered[index]! += 1;
     expect(counted).toEqual(entered);
   }
@@ -111,11 +149,10 @@ test('접힌 칸은 넣은 공고를 세고, 여러 사업장이 넣은 공고�
   await expect(number).toHaveText(/넣음 [1-9]\d*건/);
   const entered = Number(/\d+/.exec(await number.innerText())![0]);
   await tileToggle(page, 'value').click();
-  const lines = table(page)
-    .getByRole('row')
-    .filter({ has: page.locator('a[href^="/auctions/"]') });
-  await expect(lines).toHaveCount(recount(RECENT).length);
-  await expect(lines.filter({ has: page.locator('td[data-mark="entered"]') })).toHaveCount(entered);
+  await drawAll(page);
+  await expect(lines(page).filter({ has: page.locator('td[data-mark="entered"]') })).toHaveCount(
+    entered
+  );
 });
 
 test('묶음의 공고를 다 읽기 전에는 사업장이 넣은 수를 적지 않고, 다 읽으면 적는다', async ({
@@ -130,9 +167,12 @@ test('묶음의 공고를 다 읽기 전에는 사업장이 넣은 수를 적지
   await expect(first.locator('td[data-mark="entered"]:has(span)').first()).toBeVisible();
   // 오늘 마감하는 공고가 첫 쪽의 100건보다 많다.
   await expect(head).not.toContainText('넣음');
+  // 읽은 100건을 다 그린 뒤에야 다음 쪽을 부른다.
   const box = value(page).locator('[data-slot="tile-sheet-scroll"]');
-  await box.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-  await expect(head).toContainText(/넣음 [1-9]\d*건/);
+  await expect(async () => {
+    await box.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await expect(head).toContainText(/넣음 [1-9]\d*건/, { timeout: 100 });
+  }).toPass({ intervals: [50], timeout: 15_000 });
 });
 
 test('표 머리의 사업장을 누르면 그 사업장의 공고만 마감 차례로 서고, 값이 표와 같으며 상세 링크가 그 사업장을 넘긴다', async ({
@@ -141,10 +181,8 @@ test('표 머리의 사업장을 누르면 그 사업장의 공고만 마감 차
   await openWork(page, { search: '?open=value' });
   const index = 3;
   const inTable = new Map<string, string>();
-  for (const row of await table(page)
-    .getByRole('row')
-    .filter({ has: page.getByRole('link') })
-    .all())
+  await drawAll(page);
+  for (const row of await lines(page).all())
     inTable.set(
       await noticeOf(row.getByRole('link')),
       numbers(await row.getByRole('cell').nth(index).innerText())
