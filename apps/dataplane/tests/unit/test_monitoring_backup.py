@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import yaml
 
 from eatbid.monitoring.backup import (
     BACKUP_EXPECTATIONS,
@@ -11,6 +14,7 @@ from eatbid.monitoring.backup import (
     evaluate_backups,
     judge_backups,
 )
+from eatbid.monitoring.cluster import FRESHNESS_JUDGED_CRONS
 
 _지금 = datetime(2026, 9, 14, 12, 0, tzinfo=UTC)
 
@@ -21,7 +25,11 @@ _기대 = BackupExpectation(
     prefix="backup/postgres/hourly/",
     stale_after=timedelta(hours=3),
     minimum_bytes=1024 * 1024,
+    stale_explanation=BACKUP_EXPECTATIONS[0].stale_explanation,
+    missing_explanation=BACKUP_EXPECTATIONS[0].missing_explanation,
+    too_small_explanation=BACKUP_EXPECTATIONS[0].too_small_explanation,
 )
+_전체_백업, _사본 = BACKUP_EXPECTATIONS
 
 
 def _객체(*, hours_ago: float = 0.5, size_bytes: int = 2 * 1024 * 1024) -> BackupObject:
@@ -94,5 +102,33 @@ def test_조회가_실패하면_그_사실을_위반으로_올린다() -> None:
 
 def test_선언된_백업_자리는_매시_회차_둘을_참는다() -> None:
     # 백업 cron이 매시 5분이므로 임계가 두 시간 이하면 한 회차만 놓쳐도 울린다.
-    for 기대 in BACKUP_EXPECTATIONS:
-        assert 기대.stale_after > timedelta(hours=2)
+    assert _전체_백업.stale_after > timedelta(hours=2)
+
+
+def test_5분_사본은_배포나_잠금_한_번으로는_울리지_않는다() -> None:
+    # 한 회차를 놓치면 객체 나이는 10분 남짓이고, 감시가 사이에 봐도 임계 아래다.
+    assert judge_backups(_사본, [_객체(hours_ago=14 / 60, size_bytes=64 * 1024)], now=_지금) == []
+
+
+def test_5분_사본이_20분_넘게_없으면_마지막_성공_시각과_함께_알린다() -> None:
+    위반 = judge_backups(_사본, [_객체(hours_ago=25 / 60, size_bytes=64 * 1024)], now=_지금)
+
+    assert [(v.key, v.severity) for v in 위반] == [("app-copy-freshness:stale", "normal")]
+    assert "25분 전" in 위반[0].title
+    assert "마지막 성공=2026-09-14T11:35:00+00:00" in 위반[0].detail
+
+
+def test_회차_실패를_알리지_않는_cron은_백업_신선도_판정이_대신_지킨다() -> None:
+    workflows = Path(__file__).parents[4] / "infra/base/workflows"
+    judged: dict[str, str] = {}
+    for path in workflows.glob("*.yaml"):
+        text = path.read_text(encoding="utf-8")
+        document = yaml.safe_load(text)
+        if document["kind"] == "CronWorkflow" and document["metadata"]["name"] in FRESHNESS_JUDGED_CRONS:
+            judged[document["metadata"]["name"]] = text
+
+    assert judged.keys() == FRESHNESS_JUDGED_CRONS
+    # 그 cron이 올리는 접두사를 보는 신선도 기대가 있어야 한다.
+    parent, leaf = _사본.prefix.rstrip("/").rsplit("/", 1)
+    for text in judged.values():
+        assert parent in text and f"$root/{leaf}/" in text

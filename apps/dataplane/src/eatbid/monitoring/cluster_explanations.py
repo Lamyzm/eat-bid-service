@@ -21,6 +21,7 @@ CRON_IMPACTS: Mapping[str, str] = {
     "eatbid-backfill-advance": "과거 공고 채우기가 이번 시간만큼 늦어집니다. 오늘 공고에는 영향이 없습니다",
     "eatbid-replay-advance": "실패했던 발행을 다시 돌리는 일이 늦어져 빠진 공고가 그만큼 오래 비어 있습니다",
     "eatbid-db-backup": "이번 시간 DB 백업이 없습니다. 지금 사고가 나면 그만큼 더 잃습니다",
+    "eatbid-db-app-copy": "이번 회차의 고객 기록 사본이 없습니다. 매시 전체 백업은 따로 돕니다",
     "eatbid-mart-reap": "지난 분석 결과 정리가 밀려 DB 디스크가 계속 찹니다",
     "eatbid-history-marts": "분석·기관 이력 화면이 새 개찰 결과를 반영하지 못하고 앞 회차 기준에 머뭅니다",
     "eatbid-firm-marts": "업체 상세가 오늘 개찰 결과를 반영하지 못하고 어제 밤 기준에 머뭅니다",

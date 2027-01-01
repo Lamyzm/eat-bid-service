@@ -970,12 +970,15 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
 - `app` 사용자 상태는 raw로 재생성할 수 없으므로 최우선 복구 대상이다.
+- `app`: 전체 백업과 따로 `eatbid-db-app-copy` CronWorkflow가 5분마다 R2 `backup/postgres/app/`에 복사한다(#1619, ADR 0103
+  결정 4). `app` 덤프와, `app`이 가리키는 내부 ID의 외부 식별자 대응표를 같은 snapshot에서 묶는다. 감시는 마지막 사본이 20분을
+  넘으면 알린다.
 - `core`는 raw+version으로 재구성 가능하지만 복구시간 단축을 위해 DB backup에도 포함한다.
 - `mart`는 DB 복구 후 재생성 가능하다.
 - restore drill은 새 namespace/임시 DB에서 수행하고 실제 query/count/freshness 검증까지 완료한다.
 
-초기 복구 목표는 **사용자 상태 RPO 1시간 이내, 핵심 서비스 RTO 4시간 이내**다. RPO 1시간은 매시간
-덤프로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
+초기 복구 목표는 **사용자 상태 RPO 5분 이내, 핵심 서비스 RTO 4시간 이내**다. 사용자 상태는 5분 `app` 사본으로,
+나머지는 매시간 덤프(1시간)로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
 목표로 표시한다.
 
 ## 10. 도입 순서와 보류 스택
