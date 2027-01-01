@@ -1,44 +1,80 @@
 /**
- * @module 책임: 로그인 그림의 재생기를 첫 화면이 선 뒤에 받아 canvas에 붙이고, 지금 장면·글을 보일 때·붙들기·장면 고르기를 그림 부품에 잇는다.
+ * @module 책임: 로그인 그림의 재생기를 첫 화면이 선 뒤에 받아 canvas에 붙이고, 지금 장면·글과 옆 칸을 보일 때·장면 막대·붙들기·장면 고르기를 그림 부품에 잇는다.
  */
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { measureRoom } from '../utils/measure-room';
 import type { ReplayPlayer } from '../utils/replay-player';
-import type { SceneIndex } from '../utils/replay-shapes';
+import type { ReplayTime, SceneIndex } from '../utils/replay-shapes';
 
-/** 그림이 어디까지 왔는지다. `poster`는 아직 서버가 그린 첫 그림이 서 있는 때다. */
-export interface ReplayView {
+/** 그림이 어디까지 왔는지다. `poster`는 아직 첫 HTML의 로고가 서 있는 때다. */
+interface ReplayView {
   readonly kind: 'poster' | 'playing';
   readonly scene: SceneIndex;
+  readonly ground: SceneIndex;
   readonly captioned: boolean;
+  readonly slotted: boolean;
+  readonly standing: boolean;
+  readonly chosen: boolean;
 }
 
-const POSTER: ReplayView = { kind: 'poster', scene: 0, captioned: true };
+const POSTER: ReplayView = {
+  kind: 'poster',
+  scene: 0,
+  ground: 0,
+  captioned: false,
+  slotted: false,
+  standing: false,
+  chosen: false
+};
+
+interface Holds {
+  readonly pointer: boolean;
+  readonly touch: boolean;
+  readonly focus: boolean;
+}
+const FREE: Holds = { pointer: false, touch: false, focus: false };
+const isHeld = ({ pointer, touch, focus }: Holds) => pointer || touch || focus;
 
 export function useOpeningReplay() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const last = useRef<HTMLButtonElement>(null);
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
   const player = useRef<ReplayPlayer | null>(null);
-  /** 재생기가 오기 전에 누른 장면이다. 누른 것을 버리지 않는다. */
-  const asked = useRef<SceneIndex | null>(null);
-  /** 붙드는 까닭은 둘이고 따로 풀린다. 마우스가 지나갔다고 키보드로 보던 장면이 넘어가지 않는다. */
-  const holds = useRef({ pointer: false, focus: false });
+  /** 떠날 때 그림이 가 있던 자리다. 도움말에 다녀와도 로고가 다시 나오지 않고 이어 간다. */
+  const leftAt = useRef<ReplayTime | null>(null);
+  /** 멈추는 까닭은 셋이고 따로 풀린다. 마우스가 지나갔다고 키보드로 보던 장면이 넘어가지 않는다. */
+  const holds = useRef(FREE);
   /** 그림이 쉬는 동안 혼자 가는 막대의 움직임이다. */
   const barRun = useRef<Animation | undefined>(undefined);
   const [view, setView] = useState(POSTER);
 
   useEffect(() => {
     let left = false;
-    // 못 받아도 첫 그림과 로그인은 그대로 쓸 수 있어 알리지 않는다. 그때 막대는 장면의 글만 바꾼다.
+    // 못 받아도 로고와 로그인은 그대로 쓸 수 있어 알리지 않는다.
     void import('../utils/replay-player').then(
       ({ startReplay }) => {
-        if (left || canvas.current === null) return;
-        player.current = startReplay(canvas.current, {
-          startAt: asked.current,
-          held: holds.current.pointer || holds.current.focus,
-          onFrame: ({ scene, progress, captioned, barRunsFor }) => {
+        const [drawing, tiles] = [canvas.current, [main.current, next.current, last.current]];
+        const [mainTile, nextTile, lastTile] = tiles;
+        if (left || !drawing || !mainTile || !nextTile || !lastTile) return;
+        player.current = startReplay(drawing, {
+          from: leftAt.current,
+          measure: () => measureRoom(drawing, { main: mainTile, next: nextTile, last: lastTile }),
+          held: isHeld(holds.current),
+          onFrame: ({
+            scene,
+            ground,
+            progress,
+            captioned,
+            slotted,
+            standing,
+            chosen,
+            barRunsFor
+          }) => {
             // 막대는 순간마다 바뀌어 React를 거치지 않는다. 장면과 글이 바뀔 때만 다시 그린다.
             bars.current.forEach((bar, index) => {
               const filled = index === scene ? progress : index < scene ? 1 : 0;
@@ -52,9 +88,15 @@ export function useOpeningReplay() {
               );
             }
             setView((before) =>
-              before.kind === 'playing' && before.scene === scene && before.captioned === captioned
+              before.kind === 'playing' &&
+              before.scene === scene &&
+              before.ground === ground &&
+              before.captioned === captioned &&
+              before.slotted === slotted &&
+              before.standing === standing &&
+              before.chosen === chosen
                 ? before
-                : { kind: 'playing', scene, captioned }
+                : { kind: 'playing', scene, ground, captioned, slotted, standing, chosen }
             );
           }
         });
@@ -63,21 +105,23 @@ export function useOpeningReplay() {
     );
     return () => {
       left = true;
-      player.current?.stop();
+      if (player.current !== null) leftAt.current = player.current.stop();
       player.current = null;
       barRun.current?.cancel();
+      // 숨은 화면의 단추에서는 초점이 떠났다는 알림이 오지 않을 수 있다. 남겨 두면 돌아왔을 때 첫 장면에 멈춰 있다.
+      holds.current = FREE;
     };
   }, []);
 
-  const showScene = useCallback((scene: SceneIndex) => {
-    asked.current = scene;
-    if (player.current === null) setView({ kind: 'poster', scene, captioned: true });
-    else player.current.showScene(scene);
-  }, []);
-  const hold = useCallback((by: 'pointer' | 'focus', held: boolean) => {
-    holds.current[by] = held;
-    player.current?.hold(holds.current.pointer || holds.current.focus);
-  }, []);
+  const hold = (by: keyof Holds, held: boolean) => {
+    holds.current = { ...holds.current, [by]: held };
+    player.current?.hold(isHeld(holds.current));
+  };
+  const pauseByTouch = () => hold('touch', !holds.current.touch);
+  const showScene = (scene: SceneIndex) => {
+    // 멈춰 둔 사람이 다른 장면을 고르면 다시 이어 간다. 재생기가 받지 않은 누름은 멈춤도 풀지 않는다.
+    if (player.current?.showScene(scene)) hold('touch', false);
+  };
 
-  return { view, canvas, bars, showScene, hold };
+  return { view, canvas, main, next, last, bars, showScene, hold, pauseByTouch };
 }

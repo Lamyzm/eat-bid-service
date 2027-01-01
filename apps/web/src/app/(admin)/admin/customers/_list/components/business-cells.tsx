@@ -11,8 +11,8 @@ import { Button } from '@/shared/ui/button';
 import { businessesInView } from '../utils/present-row';
 
 /**
- * 한 곳은 134, 사이 14, `외 N곳`은 62라 N곳을 보이려면 148 × N + 62가 있어야 한다. 단계는 그보다 넓은 첫 container 크기다. 둘째 곳만 한 곳을
- * 118로 좁혀 320부터 보인다 — 1366 창의 칸이 360쯤이라 그대로 두면 한 곳만 남는다.
+ * 한 곳은 134, 사이 14, `외 N곳`은 62라 N곳을 보이려면 148 × N + 62가 있어야 한다. 단계는 그보다 넓은 첫 container 크기다. 좁은 칸(384
+ * 미만)에서는 한 곳을 사업자번호가 들어가는 104로 좁힌다. 그래야 1280 창에서 `외 N곳`까지 표 안에 든다.
  * Tailwind가 class 이름을 글자 그대로 읽으므로 셈으로 만들지 않고 적어 둔다.
  */
 const SHOWN_FROM = [
@@ -115,7 +115,7 @@ export function BusinessCells({
         <BusinessLine
           key={business.registeredBusinessId}
           business={business}
-          className={cn('w-29.5 shrink-0 @sm/businesses:w-33.5', SHOWN_FROM[index])}
+          className={cn('w-26 shrink-0 @sm/businesses:w-33.5', SHOWN_FROM[index])}
         />
       ))}
       {ordered.length > 1 ? (

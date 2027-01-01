@@ -20,7 +20,8 @@ export function ReplayFace({
   rounds,
   values,
   standing,
-  registered
+  registered,
+  yearBasis
 }: {
   /** 품목을 모르면 null이다. */
   readonly item: string | null;
@@ -29,6 +30,8 @@ export function ReplayFace({
   readonly standing: OwnBusiness | null;
   /** 등록한 사업장이 없으면 넣은 공고를 말할 수 없다. */
   readonly registered: boolean;
+  /** 이 시각과 해가 다른 날짜에만 해를 붙인다. */
+  readonly yearBasis: string | undefined;
 }) {
   const count = countReplay(rounds, values, standing);
   if (!registered)
@@ -38,7 +41,8 @@ export function ReplayFace({
         <TileCaption>{customerStateCopy('block.no-business').title}</TileCaption>
       </>
     );
-  if (count.notices === 0) return <NoRecord item={item} rounds={rounds} values={values} />;
+  if (count.notices === 0)
+    return <NoRecord item={item} rounds={rounds} values={values} yearBasis={yearBasis} />;
   return (
     <>
       <TileNumber unit='건'>{groupDigits(count.picked)}</TileNumber>
@@ -47,7 +51,7 @@ export function ReplayFace({
         공고 {groupDigits(count.notices)}건 중
       </TileCaption>
       <TileFigure>
-        <WonRounds rounds={count.pickedRounds} last={rounds.at(-1)} />
+        <WonRounds rounds={count.pickedRounds} yearBasis={yearBasis} />
         <ul
           data-slot='replay-counts'
           className='flex flex-none gap-1.5 max-sm:flex-wrap max-sm:gap-1'
@@ -63,22 +67,22 @@ export function ReplayFace({
 /** 자리가 남는 큰 칸에서만 선다(`replay-face.css`). */
 function WonRounds({
   rounds,
-  last
+  yearBasis
 }: {
   readonly rounds: ReplayCount['pickedRounds'];
-  readonly last: Round | undefined;
+  readonly yearBasis: string | undefined;
 }) {
   if (rounds.length === 0) return null;
   return (
     <div data-slot='replay-won'>
       <TileList>
-        <ValueHead day='최근 개찰' value={RECOMMENDED_NAME} />
+        <ValueHead value={RECOMMENDED_NAME} />
         {rounds.map(({ round, rate, own }) => (
           <li
             key={round.auctionId}
             className='grid grid-cols-3 border-t border-tile-line py-1 text-control tabular-nums'
           >
-            <span>{recentDay(round, last)}</span>
+            <span>{recentDay(round, yearBasis)}</span>
             <b>
               <span className='sr-only'>{RECOMMENDED_NAME} </span>
               {rateDigits(rate)}
@@ -100,10 +104,10 @@ function WonRounds({
 }
 
 /** 줄마다 `sr-only`로 이름을 붙이므로 머리는 눈으로만 읽는다. */
-function ValueHead({ day, value }: { readonly day: string; readonly value: string }) {
+function ValueHead({ value }: { readonly value: string }) {
   return (
     <li aria-hidden className='grid grid-cols-3 pb-1 text-table text-tile-sub'>
-      <span>{day}</span>
+      <span>개찰일</span>
       <span>{value}</span>
       <span>실제 낙찰</span>
     </li>
@@ -125,8 +129,8 @@ function Counted({
       data-tile-tone={mine ? 'sky' : undefined}
       className={cn(
         'flex min-w-0 items-center rounded-control px-1 text-tile-ink max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-between max-sm:gap-0.5 max-sm:px-2 max-sm:py-0.5',
-        // 사업장 이름이 길다. 좁으면 이쪽만 줄이고 추천의 이름은 늘 다 보인다.
-        mine ? 'flex-auto bg-tile-ground' : 'min-w-max flex-1 basis-10 bg-tile-track'
+        // 사업장 이름이 길다. 좁으면 이쪽만 줄이고 추천의 이름은 늘 다 보인다. 폭은 이름의 길이를 따르지 않아, 사업장을 바꿔도 둘의 경계가 그대로다.
+        mine ? 'flex-1 basis-24 bg-tile-ground' : 'min-w-max flex-1 basis-10 bg-tile-track'
       )}
     >
       <b className='text-title max-sm:text-control leading-tight font-bold tabular-nums'>
@@ -141,11 +145,13 @@ function Counted({
 function NoRecord({
   item,
   rounds,
-  values
+  values,
+  yearBasis
 }: {
   readonly item: string | null;
   readonly rounds: readonly Round[];
   readonly values: EatbidValues;
+  readonly yearBasis: string | undefined;
 }) {
   const recent = rounds
     .flatMap((round) => {
@@ -163,10 +169,10 @@ function NoRecord({
       {recent.length === 0 ? null : (
         <TileFigure>
           <TileList>
-            <ValueHead day='개찰일' value='전국 값' />
+            <ValueHead value='전국 값' />
             {recent.map(({ round, national, win }) => (
               <li key={round.auctionId} className='grid grid-cols-3 text-label tabular-nums'>
-                <span>{round.monthDay}</span>
+                <span>{recentDay(round, yearBasis)}</span>
                 <b>
                   <span className='sr-only'>전국 값 </span>
                   {rateDigits(national)}

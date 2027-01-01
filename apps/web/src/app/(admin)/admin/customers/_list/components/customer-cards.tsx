@@ -1,5 +1,5 @@
 /**
- * @module 책임: 좁은 화면에서 고객 목록 한 쪽을 카드로 그린다 — 이름·상태·만료일, 사업장 칸, 사업장 두 곳과 나머지, 연장 단추. 표와 같은 칸
+ * @module 책임: 좁은 화면에서 고객 목록 한 쪽을 카드로 그린다 — 이름·상태·만료일, 사업장 칸, 맡은 지역, 사업장 두 곳과 나머지, 연장 단추. 표와 같은 칸
  * 부품을 쓴다. 여러 고객을 고르는 일괄 연장은 넓은 화면의 표에만 있다.
  */
 'use client';
@@ -11,6 +11,7 @@ import { buildCustomerRoute } from '@/routing/admin';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
 import { rowStateOf, shownName } from '../utils/present-row';
+import { AreaCell } from './area-cell';
 import { BusinessCells, BusinessGrid } from './business-cells';
 import { NoteMatchText, RowExpiryText, type CustomerRowView } from './customer-columns';
 import { ExtendCell } from './extend-cell';
@@ -57,6 +58,7 @@ function CustomerCard({
         </span>
       </div>
       <SlotCell customer={customer} labeled />
+      <AreaCell customer={customer} name={name} labeled />
       <BusinessCells
         businesses={businesses}
         customerName={name}

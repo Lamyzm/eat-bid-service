@@ -81,6 +81,11 @@ interface AppDialogProps {
    * 돌아온다. 메뉴 항목처럼 부르는 자리가 `open`을 직접 올리면 두지 않아도 된다 — 그때 초점은 열기 전 자리로 돌아간다.
    */
   readonly trigger?: React.ReactElement;
+  /**
+   * 열릴 때 초점이 갈 요소를 준다. 두지 않으면 창 안에서 처음 초점을 받는 요소다. 그 첫 단추가 되돌리기 어려운 일이거나 `닫기`라 이어 누른
+   * Enter가 그것을 눌러서는 안 될 때만 쓴다.
+   */
+  readonly initialFocus?: () => HTMLElement | null;
   readonly children: React.ReactNode;
 }
 
@@ -95,7 +100,14 @@ const CENTER_WIDTH: Record<AppDialogVariant, string> = {
     'h-[calc(100dvh-(--spacing(8)))] max-h-none w-[calc(100%-(--spacing(8)))] max-w-none max-sm:h-dvh max-sm:w-full max-sm:rounded-none'
 };
 
-export function AppDialog({ variant, open, onOpenChange, trigger, children }: AppDialogProps) {
+export function AppDialog({
+  variant,
+  open,
+  onOpenChange,
+  trigger,
+  initialFocus,
+  children
+}: AppDialogProps) {
   const [mode, setMode] = React.useState<AppDialogMode>('center');
   const [shownOpen, setShownOpen] = React.useState(open);
   // 닫힘→열림을 그리는 중에 알아채 꼴을 고른다. 여는 단추로 열든 부르는 자리가 open을 올리든 같은 판정을 지나고, 같은 그리기 안에서
@@ -136,6 +148,7 @@ export function AppDialog({ variant, open, onOpenChange, trigger, children }: Ap
         >
           <DrawerContent
             role={role}
+            initialFocus={initialFocus}
             finalFocus={finalFocus}
             // 시트는 화면 높이의 90%까지 오른다(와이어 Modal ③). 부품 기본값(화면 − 96px)보다 위에 둔다.
             style={{ '--drawer-content-max-height': '90dvh' } as React.CSSProperties}
@@ -155,6 +168,7 @@ export function AppDialog({ variant, open, onOpenChange, trigger, children }: Ap
               data-slot='app-dialog'
               data-variant={variant}
               role={role}
+              initialFocus={initialFocus}
               finalFocus={finalFocus}
               className={cn(
                 // 높이 한도(화면 − 위아래 24px씩)와 세로 flex — 머리·바닥은 제자리, 본문만 스크롤한다(#900).

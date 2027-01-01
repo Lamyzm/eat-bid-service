@@ -20,14 +20,18 @@ const PLOT = { width: 660, height: 196, left: 46, right: 160 } as const;
 
 export function PastChart({
   rounds,
+  active,
+  banded,
   series
 }: {
   readonly rounds: readonly Round[];
+  /** 값표가 말하는 열이다. */
+  readonly active: number;
+  readonly banded: boolean;
   readonly series: readonly PastSeries[];
 }) {
   const { width, height, left, right } = PLOT;
   const inner = { width: width - left - right, height };
-  const active = rounds.length - 1;
   const scale = pastScale({ rounds, height, told: series });
   const plot = pastPlot({ width: inner.width, scale, rounds, series });
   const tags = pastTags({ scale, round: rounds[active], series, floor: true });
@@ -40,7 +44,7 @@ export function PastChart({
           ticks={scale.ticks}
           {...inner}
           active={active}
-          band='fill-plot-focus'
+          banded={banded}
           under={
             <path
               d={crowdPath(rounds, plot.column, scale)}

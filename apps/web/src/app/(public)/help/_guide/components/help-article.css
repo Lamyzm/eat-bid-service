@@ -1,0 +1,174 @@
+/* 도움말 글 화면의 배치다(#1596). 길이는 `guide-screen.css`의 `--g` 배수다. 1024부터는 그림과 글이 나란히 서고, 그 아래에서는 그림이 글 위에 선다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='help-article'] {
+    display: grid;
+    min-height: var(--guide-height);
+  }
+  [data-slot='help-article-side'] {
+    display: grid;
+    place-items: center;
+    background: var(--eb-tile-sky);
+    color: var(--eb-tile-sky-ink);
+  }
+  [data-slot='help-article-text'] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    > h1 {
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+    > ol {
+      display: grid;
+    }
+    li {
+      display: flex;
+      align-items: baseline;
+      > span {
+        flex: none;
+        font-weight: 800;
+        line-height: 1;
+        color: var(--eb-brand-strong);
+      }
+      > p {
+        line-height: 1.5;
+        text-wrap: pretty;
+        word-break: keep-all;
+      }
+    }
+  }
+  [data-slot='help-contact'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-bottom: calc(1.5 * var(--g));
+    font-size: max(0.875rem, calc(1.125 * var(--g)));
+    color: var(--eb-ink-2);
+  }
+  [data-slot='help-siblings-title'] {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(0.25 * var(--g));
+    border-radius: 0.25rem;
+    font-weight: 700;
+    > svg {
+      width: calc(1.5 * var(--g));
+      height: calc(1.5 * var(--g));
+      margin-left: calc(-0.375 * var(--g));
+    }
+  }
+  :is([data-slot='help-siblings-title'], [data-slot='help-sibling']):focus-visible {
+    outline: 3px solid var(--eb-tile-sky-ink);
+    outline-offset: 2px;
+  }
+
+  @variant max-lg {
+    [data-slot='help-article'] {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    [data-slot='help-article-side'] {
+      --u: 0.05375rem;
+      padding: 1.25rem max(1.25rem, calc((100% - 40rem) / 2));
+    }
+    /* 한 장짜리 글에 목록까지 두면 할 일이 밀려 내려간다. */
+    [data-slot='help-siblings'] {
+      justify-self: start;
+      > ul {
+        display: none;
+      }
+    }
+    [data-slot='help-siblings-title'] {
+      min-height: 2.75rem;
+      padding-right: 0.75rem;
+      font-size: 1.125rem;
+    }
+    [data-slot='help-article-text'] {
+      padding: 1.5rem max(1.25rem, calc((100% - 40rem) / 2)) 2rem;
+      > h1 {
+        font-size: 1.75rem;
+      }
+      > ol {
+        gap: 0.875rem;
+        margin: 1rem 0 1.5rem;
+      }
+      li {
+        gap: 0.75rem;
+        > span {
+          min-width: 1rem;
+          font-size: 1.5rem;
+        }
+        > p {
+          font-size: 1.1875rem;
+        }
+      }
+    }
+  }
+
+  @variant lg {
+    [data-slot='help-article'] {
+      grid-template: minmax(0, 1fr) / 44fr 56fr;
+    }
+    [data-slot='help-article-side'] {
+      --u: calc(0.07625 * var(--g));
+    }
+    [data-slot='help-siblings'] {
+      width: calc(26 * var(--g));
+    }
+    [data-slot='help-siblings-title'] {
+      font-size: calc(1.25 * var(--g));
+    }
+    [data-slot='help-sibling'] {
+      display: block;
+      margin: calc(0.25 * var(--g)) calc(-1.25 * var(--g));
+      padding: calc(0.75 * var(--g)) calc(1.25 * var(--g));
+      border-radius: calc(1.125 * var(--g));
+      font-size: calc(1.5 * var(--g));
+      font-weight: 700;
+      line-height: 1.5;
+      @variant hover {
+        background: var(--eb-tile-sky-track);
+      }
+      &[aria-current='true'] {
+        background: var(--eb-tile-blue);
+        color: var(--eb-tile-blue-ink);
+      }
+    }
+    [data-slot='help-article-text'] {
+      padding: calc(3.5 * var(--g)) calc(4 * var(--g)) calc(2.5 * var(--g));
+      > h1 {
+        font-size: calc(2.75 * var(--g));
+      }
+      > ol {
+        gap: calc(1.375 * var(--g));
+        margin: calc(2 * var(--g)) 0;
+      }
+      li {
+        gap: calc(1.25 * var(--g));
+        > span {
+          min-width: calc(1.5 * var(--g));
+          font-size: calc(2.25 * var(--g));
+        }
+        > p {
+          font-size: calc(1.5 * var(--g));
+        }
+      }
+    }
+  }
+}
+
+/* 단추는 글이 짧아도 화면 맨 아래에 선다. shadcn `Button`의 utility를 이겨야 해서 층 밖에 둔다. */
+[data-slot='help-article-text'] > [data-slot='guide-button'] {
+  margin-top: auto;
+  padding-left: calc(1.25 * var(--g));
+}
+@variant max-lg {
+  [data-slot='help-article-text'] > [data-slot='guide-button'] {
+    width: 100%;
+    padding-left: 1rem;
+  }
+}

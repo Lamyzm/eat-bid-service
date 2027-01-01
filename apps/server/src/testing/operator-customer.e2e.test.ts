@@ -47,7 +47,7 @@ function countingReader(
     findPage: async (filter) => {
       calls.push(`page:${filter.state}:${filter.sort}:${filter.offset}:${filter.query?.text ?? ""}`);
       fail();
-      return { rows: options.rows ?? [], histories: new Map(), total: options.rows?.length ?? 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0, over: 0, unobserved: 0 } };
+      return { rows: options.rows ?? [], histories: new Map(), total: options.rows?.length ?? 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0, over: 0, unobserved: 0, noArea: 0 } };
     },
     findNoteMatches: async (filter) => {
       calls.push(`notes:${filter.query?.text ?? ""}`);
@@ -154,9 +154,10 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:해들"]);
   });
 
-  test("칸 수와 사업장 목록은 물은 요청의 줄과 칩 수에만 있고, 묻지 않은 응답의 key는 지금 화면이 아는 그대로다", async () => {
+  test("칸 수와 사업장 목록, 맡은 지역은 물은 요청의 줄과 칩 수에만 있고, 묻지 않은 응답의 key는 지금 화면이 아는 그대로다", async () => {
     const row: OperatorCustomerRow = {
       workspaceId: 4n, operatorName: null, representativeLabel: null, createdAt: Temporal.Instant.from("2026-12-08T00:00:00Z"), loginEmails: [],
+      seatAreas: [{ codeValueId: 9103n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
       businessCount: 6, businessSlots: 5, sameNumberBusinessCount: 0, blockedBusinessCount: 0, isNew: false, monthBidCount: 0,
       businesses: [{
         registeredBusinessId: 31n, businessNumber: "9000000016", registeredAt: Temporal.Instant.from("2026-12-08T00:10:00Z"),
@@ -177,6 +178,13 @@ describe("운영자 고객 조회 HTTP 경계", () => {
         sameNumberCustomers: [{ workspaceId: "9", operatorName: "홍길동" }], status: "no-pass",
       }]);
       expect(asked.body.counts).toMatchObject({ over: 0, unobserved: 0 });
+      // 칸 수만 아는 배포 사이의 화면이다. 맡은 지역 key가 섞이면 그 화면이 응답을 거절한다.
+      expect("seatAreas" in asked.body.items[0] || "noArea" in asked.body.counts).toBe(false);
+      const withAreas = await request(server).get(`${listPath}?include=seat-areas&state=no-area`);
+      expect(withAreas.body.items[0]).toMatchObject({
+        businessSlots: 5, seatAreas: [{ codeValueId: "9103", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
+      });
+      expect(withAreas.body.counts).toMatchObject({ over: 0, unobserved: 0, noArea: 0 });
       expect((await request(server).get(`${listPath}?include=phone`)).status).toBe(400);
     });
   });

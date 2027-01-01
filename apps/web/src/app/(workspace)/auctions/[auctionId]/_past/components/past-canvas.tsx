@@ -12,24 +12,16 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { crowdPath, crowdSwarm, type CrowdDot } from '../utils/past-crowd';
-import type { PastLine } from '../utils/past-lines';
+import { columnCount, drawnNow, pictureScale, type PastPicture } from '../utils/past-picture';
 import { pastPlot, type PastPlot } from '../utils/past-plot';
-import { PAST_PLOT_HEIGHT, pastScale } from '../utils/past-scale';
+import { PAST_PLOT_HEIGHT } from '../utils/past-scale';
 import { DotTip } from './dot-tip';
+import { NowMarks } from './now-marks';
 import { GroupDots, RegionBands, Swarm } from './past-layers';
 import { PastGrid, PastJoins, PastLeads, PastMarks, PastRooms } from './past-plot';
 
 /** 짚은 자리에서 이 안의 가장 가까운 점을 고른다. */
 const REACH = 15;
-
-export interface PastPicture {
-  readonly rounds: readonly Round[];
-  readonly lines: readonly PastLine[];
-  readonly active: number;
-  readonly compare: boolean;
-  readonly offset: boolean;
-  readonly joined: boolean;
-}
 
 /** 지금 그려진 업체 점과 그림의 배율이다. 포인터가 짚은 점을 찾을 때 읽는다. */
 interface DrawnDots {
@@ -97,19 +89,22 @@ function Drawing({
   readonly nameOf: (round: Round, party: string) => string;
   readonly onDrawn: (drawn: DrawnDots | null) => void;
 }) {
-  const { rounds, lines, active, compare, offset, joined } = picture;
+  const { rounds, now, lines, active, compare, offset, joined } = picture;
   const isOn = (key: string) => lines.some((line) => line.key === key && line.on);
   const crowd = isOn('crowd');
   const floor = isOn('floor');
   const scale = useMemo(
-    () => pastScale({ rounds, height, offset, wide: compare }),
-    [rounds, height, offset, compare]
+    () => pictureScale({ rounds, now, offset, compare }, height),
+    [rounds, now, height, offset, compare]
   );
+  const past = (width * rounds.length) / columnCount({ rounds, now });
+  const coming = useMemo(() => (now === null ? null : drawnNow(now, lines)), [now, lines]);
   // 가리키는 공고(`active`)는 넣지 않는다. 마우스가 지날 때마다 바뀌는 것은 값표로 가는 줄뿐이다.
   const plot = useMemo(
     () =>
       pastPlot({
-        width,
+        width: past,
+        leadTo: width,
         scale,
         rounds,
         joined,
@@ -117,7 +112,7 @@ function Drawing({
         floor,
         series: lines.filter(({ kind, on }) => kind === 'value' && on)
       }),
-    [width, scale, rounds, joined, compare, floor, lines]
+    [past, width, scale, rounds, joined, compare, floor, lines]
   );
   const { column } = plot;
   const dots = useMemo(
@@ -156,6 +151,17 @@ function Drawing({
       <PastJoins plot={plot} />
       <PastLeads plot={plot} active={active} />
       <PastMarks plot={plot} />
+      {coming === null ? null : (
+        <g transform={`translate(${past} 0)`}>
+          <NowMarks
+            now={coming}
+            scale={scale}
+            column={column}
+            radius={plot.radius}
+            led={active === rounds.length}
+          />
+        </g>
+      )}
       <FloorNotes plot={plot} floor={floor} low={height - scale.bottom - 16} />
       {found === null || pointed === undefined ? null : (
         <DotTip dot={found} round={pointed} name={nameOf(pointed, found.party)} width={width} />
