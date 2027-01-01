@@ -108,6 +108,10 @@ export type {
   OperatorCustomerSummary,
   OperatorCustomerV1Response,
   OperatorFirm,
+  OperatorFirmListRule,
+  OperatorFirmListV1Response,
+  OperatorFirmSetAsideReason,
+  OperatorListedFirm,
   OperatorFirmCandidate,
   OperatorFirmCustomer,
   OperatorFirmDeclineChange,
@@ -188,6 +192,7 @@ export type {
   OperatorSeatsRead
 } from './account-seats';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { OperatorFirmListRead } from './firm-list';
 export type {
   OperatorFirmSharedCustomersRead,
   OperatorSharedAttemptsRead,
