@@ -7,8 +7,8 @@ export interface ManualNote {
 }
 
 export const MANUAL_NOTES: readonly ManualNote[] = [
-  { fact: '지역과 품목마다 한 계정이 이용해요', more: '값은 그 지역 공고에 나와요.' },
-  { fact: '다른 업체가 넣은 값과 같을 수 있어요' },
+  { fact: '지역과 품목마다 한 계정만 이용할 수 있어요', more: '값은 그 지역 공고에만 나와요.' },
+  { fact: 'eatbid 값은 다른 업체가 넣은 값과 같을 수 있어요' },
   { fact: '입찰은 직접 해요', more: 'eatbid는 입찰금액 칸까지만 채워요.' }
 ];
 

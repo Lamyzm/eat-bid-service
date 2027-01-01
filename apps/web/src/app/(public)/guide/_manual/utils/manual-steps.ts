@@ -9,14 +9,14 @@ import type { ManualPhotoName } from './manual-photos';
 /** 움직이는 그림의 이름이다. 움직임은 `scene-scripts.ts`, 모습은 `eat-scenes`와 `photo-scenes`가 갖는다. */
 export type SceneName = 'login' | 'business' | 'store' | 'confirm' | 'door' | 'fill';
 
-interface StepText {
+interface StepCopy {
   readonly title: string;
   readonly text: string;
   /** 그림을 못 보는 사람에게 읽어 줄 글이다. */
   readonly alt: string;
 }
 type StepPicture = { readonly scene: SceneName } | { readonly photo: ManualPhotoName };
-type StepSource = StepText & StepPicture;
+type StepSource = StepCopy & StepPicture;
 
 interface SectionOf<Step> {
   readonly name: string;
@@ -45,7 +45,7 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             scene: 'login',
             title: '**Google로 로그인**을 눌러요',
-            text: '크롬에서 eatbid.net을 열고 **로그인**을 누르면 나와요. 처음이면 이어서 **시작하기**를 눌러요.',
+            text: '크롬에서 eatbid.net을 열고 먼저 **로그인**을 눌러요. 처음이면 이어서 **시작하기**를 눌러요.',
             alt: 'eatbid 로그인 화면에서 Google로 로그인을 누르면 단추가 Google로 이동 중으로 바뀌는 모습'
           },
           {
@@ -63,13 +63,13 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             scene: 'store',
             title: '**Chrome에 추가**를 눌러요',
-            text: '화면 위 **확장 설치**를 누르고 **크롬에 추가**를 누르면 이 화면이 열려요.',
+            text: '화면 위 **확장 설치**를 누르고 **크롬에 추가**를 누르면 크롬 웹 스토어가 열려요.',
             alt: 'Chrome 웹 스토어에서 Chrome에 추가를 누르면 확인하는 창이 뜨는 모습'
           },
           {
             scene: 'confirm',
             title: '**확장 프로그램 추가**를 눌러요',
-            text: '진한 파란색 **취소** 말고 왼쪽 단추예요.',
+            text: '진한 파란색 단추는 **취소**예요. 그 왼쪽 단추를 눌러요.',
             alt: '확인하는 창에서 진한 파란색 취소가 아니라 왼쪽의 확장 프로그램 추가를 누르는 모습'
           }
         ]
@@ -81,19 +81,19 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             scene: 'door',
             title: '**eatbid 열기**를 눌러요',
-            text: 'eaT에 로그인하고 넣을 공고의 상세 화면을 열면 오른쪽에 있어요. 누르면 eatbid 값이 나와요.',
+            text: 'eaT에 로그인하고 넣을 공고의 상세 화면을 열면 오른쪽에 이 단추가 있어요. 누르면 eatbid 값이 나와요.',
             alt: 'eaT 공고 상세 오른쪽의 eatbid 열기를 누르면 옆에 예시푸드의 eatbid 추천이 나오는 모습'
           },
           {
             scene: 'fill',
             title: '**금액 칸에 넣기**를 눌러요',
-            text: '큰 숫자가 eatbid 값이에요. 누르면 그 아래 금액이 eaT 입찰금액 칸에 들어가요.',
+            text: '큰 숫자가 eatbid 값이고, 그 아래가 금액이에요. 단추를 누르면 이 금액이 eaT 입찰금액 칸에 들어가요.',
             alt: '금액 칸에 넣기를 누르면 eaT 입찰금액 칸에 3,503,135원이 들어가는 모습'
           },
           {
             photo: 'amount',
             title: '입찰금액을 확인해요',
-            text: 'eaT 입찰금액 칸에 금액이 들어가요. 확인한 다음 eaT의 입찰 단추를 직접 눌러요.',
+            text: 'eaT 입찰금액 칸에 들어간 금액이 맞으면 eaT의 입찰 단추를 직접 눌러요.',
             alt: 'eaT 공고 상세를 다시 그린 그림. 입찰금액 칸에 3,503,135원이 들어가 있다'
           }
         ]
@@ -102,7 +102,7 @@ const SOURCE: readonly PartOf<StepSource>[] = [
   },
   {
     name: '매일 보는 화면',
-    note: '휴대폰에서도 봐요',
+    note: '휴대폰에서도 돼요',
     sections: [
       {
         name: '홈',
@@ -110,8 +110,8 @@ const SOURCE: readonly PartOf<StepSource>[] = [
         steps: [
           {
             photo: 'home',
-            title: '오늘 넣을 공고의 **+**를 눌러요',
-            text: '로그인하면 가장 먼저 보이는 화면이에요. 누르면 오늘 공고와 값이 마감 시각 순서로 나와요.',
+            title: '**오늘 넣을 공고** 옆 **+**를 눌러요',
+            text: '로그인하면 가장 먼저 보이는 화면이에요. 누르면 오늘 공고와 값을 마감이 빠른 순서로 볼 수 있어요.',
             alt: '홈 화면의 오늘 넣을 공고 10건과 마감 시각 시계'
           }
         ]
@@ -122,8 +122,8 @@ const SOURCE: readonly PartOf<StepSource>[] = [
         steps: [
           {
             photo: 'work',
-            title: '넣을 공고를 눌러요',
-            text: '위 메뉴 **넣을 공고**에 있어요. 마감이 가까운 공고가 위에 나와요.',
+            title: '넣을 공고를 하나 눌러요',
+            text: '위 메뉴 **넣을 공고**를 누르면 목록이 나와요. 마감이 가까운 공고가 위에 있어요.',
             alt: '넣을 공고 목록에서 예시중학교 공고'
           }
         ]
@@ -135,13 +135,13 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             photo: 'detail',
             title: '사업장을 눌러요',
-            text: '{work}번에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 사업장을 누르면 그 값이 크게 나와요.',
+            text: '{work}번 화면에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 사업장을 누르면 그 사업장 값이 크게 나와요.',
             alt: '공고 상세의 사업장 칸과 사업장마다 다른 eatbid 추천'
           },
           {
             photo: 'open',
             title: '**eaT에서 열기**를 눌러요',
-            text: 'PC에서 누르면 eaT가 새 창으로 열려요. 공고를 찾아 연 다음 {door}번부터 똑같이 해요.',
+            text: 'PC에서 누르면 eaT가 새 창으로 열려요. 같은 공고를 찾아서 열고 {door}번부터 똑같이 해요.',
             alt: '공고 상세 위쪽의 eaT에서 열기 단추'
           }
         ]
@@ -153,13 +153,13 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             photo: 'results',
             title: '넣은 공고를 눌러요',
-            text: '위 메뉴 **결과**에 있어요. 최근에 개찰한 공고가 위에 나와요.',
+            text: '위 메뉴 **결과**를 누르면 목록이 나와요. 최근에 개찰한 공고가 위에 있어요.',
             alt: '결과 화면의 넣은 공고 목록'
           },
           {
             photo: 'opened',
             title: '내 등수를 봐요',
-            text: '{results}번에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 낙찰한 업체와 얼마나 차이 났는지도 나와요.',
+            text: '{results}번 화면에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 낙찰한 업체와 얼마나 차이 났는지도 나와요.',
             alt: '개찰한 공고의 2등과 낙찰값과의 차이'
           }
         ]

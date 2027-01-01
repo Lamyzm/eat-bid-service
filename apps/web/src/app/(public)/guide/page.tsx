@@ -10,9 +10,9 @@ import { constructMetadata } from '@/shell/site/metadata';
 import { ManualFrame } from './_manual/components/manual-frame';
 import { ManualParts } from './_manual/components/manual-parts';
 import { ManualTail } from './_manual/components/manual-tail';
+import { ManualWords } from './_manual/components/manual-words';
 import { PhotoViewer, type ViewerPhoto } from './_manual/components/photo-viewer';
 import { SceneTurns } from './_manual/components/scene-turns';
-import { StepWords } from './_manual/components/step-words';
 import { MANUAL_PHOTOS } from './_manual/utils/manual-photos';
 import { MANUAL_INDEX, MANUAL_PARTS } from './_manual/utils/manual-steps';
 
@@ -32,7 +32,7 @@ const PHOTOS: readonly ViewerPhoto[] = MANUAL_PARTS.flatMap(({ sections }) =>
         ? [
             {
               no: step.no,
-              title: <StepWords text={step.title} />,
+              title: <ManualWords text={step.title} />,
               alt: step.alt,
               photo: MANUAL_PHOTOS[step.photo]
             }

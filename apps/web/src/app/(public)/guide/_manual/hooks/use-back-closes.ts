@@ -1,6 +1,9 @@
 /** @module 책임: 화면을 덮은 판이 열려 있을 때 휴대폰의 뒤로 가기가 화면을 떠나지 않고 판만 닫게 방문 기록 한 칸을 쌓고 지운다(#1633). */
 import { useEffect, useEffectEvent, useRef } from 'react';
 
+import { historyBack } from '@/shared/lib/visit-history';
+
+/** 판 안에는 다른 화면으로 가는 링크를 두지 않는다. 판이 닫힐 때 쌓은 칸을 지우려고 뒤로 가므로 그 이동이 되돌려진다. */
 export function useBackCloses(open: boolean, close: () => void) {
   const onBack = useEffectEvent(close);
   const next = useRef<string | null>(null);
@@ -28,8 +31,7 @@ export function useBackCloses(open: boolean, close: () => void) {
       window.removeEventListener('popstate', listener);
       if (wentBack) return;
       // 단추로 닫았으면 쌓은 칸을 지운다. 남겨 두면 다음 뒤로 가기가 아무 일도 하지 않는다.
-      window.addEventListener('popstate', returned, { once: true });
-      window.history.back();
+      void historyBack().then(returned);
     };
   }, [open]);
   return {

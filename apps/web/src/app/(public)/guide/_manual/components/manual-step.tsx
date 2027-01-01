@@ -6,9 +6,9 @@ import type { ManualStep as ManualStepData, SceneName } from '../utils/manual-st
 import { DoorScene, FillScene } from './eat-scenes';
 import { ManualPhoto } from './manual-photo';
 import { ManualScene } from './manual-scene';
+import { ManualWords } from './manual-words';
 import { BusinessScene, ConfirmScene, LoginScene, StoreScene } from './photo-scenes';
 import { PhotoOpener } from './photo-viewer';
-import { StepWords } from './step-words';
 
 const SCENES: Readonly<Record<SceneName, () => ReactNode>> = {
   login: LoginScene,
@@ -53,11 +53,11 @@ export function ManualStep({
       <div data-slot='manual-step-head'>
         <span data-slot='manual-no'>{step.no}</span>
         <h4>
-          <StepWords text={step.title} />
+          <ManualWords text={step.title} />
         </h4>
       </div>
       <p>
-        <StepWords text={step.text} />
+        <ManualWords text={step.text} />
       </p>
       <StepPicture step={step} />
     </article>

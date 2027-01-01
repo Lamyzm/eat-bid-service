@@ -18,7 +18,11 @@ export function useReadingStep(onPicked: (no: number) => void) {
     setNow(no);
     onPicked(no);
   };
+  /** 주소의 번호는 처음 한 번만 고른다. 다른 화면에 갔다가 돌아오면 effect가 다시 돌지만, 그때는 읽던 자리가 먼저다. */
+  const opened = useRef(false);
   const pickOpened = useEffectEvent((last: number) => {
+    if (opened.current) return;
+    opened.current = true;
     const no = stepOfHash(window.location.hash, last);
     if (no !== null) pick(no);
   });

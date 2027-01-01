@@ -50,7 +50,7 @@ export function LoginScene() {
     <div data-slot='scene-page'>
       <Picture src='/guide/login.webp' size={SCENE_SIZES.login} first />
       <span data-slot='scene-patch' data-part='going' style={boxStyle(LOGIN_GOING)}>
-        <Picture src='/guide/login-going.webp' size={[942, 192]} />
+        <Picture src='/guide/login-going.webp' size={[1038, 180]} />
       </span>
       <PressedButton at={LOGIN_BUTTON} />
       <PictureMark at={LOGIN_BUTTON} />

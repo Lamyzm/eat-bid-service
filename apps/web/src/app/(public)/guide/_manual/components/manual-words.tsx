@@ -2,7 +2,7 @@
 
 const NAME = /(\*\*[^*]+\*\*[^\s*]*)/;
 
-export function StepWords({ text }: { readonly text: string }) {
+export function ManualWords({ text }: { readonly text: string }) {
   // 쪼갠 조각은 같은 글의 고정 순서라 자리가 곧 정체성이다.
   return text.split(NAME).map((piece, index) => {
     if (!piece.startsWith('**')) return piece;

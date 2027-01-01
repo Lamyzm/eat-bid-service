@@ -7,7 +7,7 @@ import type { PictureBox } from './picture-box';
 
 /** 그림의 원래 크기(px)다. 비율로 자리를 미리 잡아, 그림이 도착해도 아래 글이 밀리지 않는다. */
 export const SCENE_SIZES: Readonly<Record<SceneName, readonly [width: number, height: number]>> = {
-  login: [1074, 804],
+  login: [1110, 870],
   business: [1074, 921],
   store: [892, 556],
   confirm: [892, 556],
@@ -18,9 +18,9 @@ export const SCENE_SIZES: Readonly<Record<SceneName, readonly [width: number, he
 /** 웹 스토어 사진은 창보다 조금 길다. 위를 맞추고 아래는 자른다. */
 export const STORE_PHOTO = [1200, 612] as const;
 
-export const LOGIN_BUTTON: PictureBox = [0.067, 0.6716, 0.8659, 0.2239];
+export const LOGIN_BUTTON: PictureBox = [0.0378, 0.5241, 0.9243, 0.1931];
 /** 누른 뒤 `Google로 이동 중`으로 바뀐 단추 사진의 자리다. */
-export const LOGIN_GOING: PictureBox = [0.06145, 0.66418, 0.87709, 0.23881];
+export const LOGIN_GOING: PictureBox = [0.0324, 0.5172, 0.9351, 0.2069];
 
 export const BUSINESS_BUTTON: PictureBox = [0.0503, 0.7659, 0.8994, 0.1561];
 export const BUSINESS_NUMBER: PictureBox = [0.02793, 0.44661, 0.94413, 0.21017];
