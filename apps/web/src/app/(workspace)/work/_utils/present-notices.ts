@@ -11,6 +11,8 @@ export interface NoticeLine {
   readonly time: string;
   readonly school: string;
   readonly subject: string;
+  /** 좁은 줄에 적는 품목이다. 셋이 넘으면 `농산물 외 3개`로 줄인다. 품목이 없는 공고의 제목은 줄이면 무엇을 사는 공고인지 알 수 없어 쓰지 않는다. */
+  readonly brief: string;
   readonly areas: string;
   readonly change: '재공고' | '변경' | null;
   readonly floorRate: string;
@@ -20,19 +22,27 @@ export interface NoticeLine {
 export const UNKNOWN = '모름';
 const REBID = '003';
 const AMENDED = '001';
+const NO_ITEM = '품목 미표시';
+/** 좁은 줄에 이름을 다 적는 품목 수다. */
+const ITEMS_SHOWN = 2;
 
 export function schoolOf(notice: OpenAuction): string {
   return notice.organization?.label ?? '기관 모름';
 }
 
 /** `육류 , 가금류` 같은 원천 띄어쓰기를 고른다. */
+const itemNames = (notice: OpenAuction): readonly string[] =>
+  notice.itemLabel?.split(',').map((item) => item.trim()) ?? [];
+
 export function itemsOf(notice: OpenAuction): string | null {
-  return notice.itemLabel === null
-    ? null
-    : notice.itemLabel
-        .split(',')
-        .map((item) => item.trim())
-        .join(', ');
+  return notice.itemLabel === null ? null : itemNames(notice).join(', ');
+}
+
+function briefOf(notice: OpenAuction): string {
+  const names = itemNames(notice);
+  return names.length <= ITEMS_SHOWN
+    ? names.join(', ') || NO_ITEM
+    : `${names[0]} 외 ${names.length - 1}개`;
 }
 
 export function areaNames(notice: OpenAuction): readonly string[] | null {
@@ -45,7 +55,7 @@ export function floorRateText(notice: OpenAuction): string {
   return value === undefined ? UNKNOWN : `${value.replace(/\.?0+$/, '')}%`;
 }
 
-export function wonDigits(notice: OpenAuction): string | null {
+export function baseDigits(notice: OpenAuction): string | null {
   const amount = notice.baseAmount?.amount;
   return amount === undefined ? null : groupDigits(amount.split('.')[0] ?? amount);
 }
@@ -74,10 +84,11 @@ export function presentNotice(notice: OpenAuction): NoticeLine {
     day: notice.closesAt === null ? null : kstDayOf(notice.closesAt),
     time: notice.closesAt === null ? UNKNOWN : timeText(notice.closesAt),
     school: schoolOf(notice),
-    subject: itemsOf(notice) ?? notice.title ?? '품목 미표시',
+    subject: itemsOf(notice) ?? notice.title ?? NO_ITEM,
+    brief: briefOf(notice),
     areas: areasText(notice),
     change: changeOf(notice),
     floorRate: floorRateText(notice),
-    baseAmount: wonDigits(notice) ?? UNKNOWN
+    baseAmount: baseDigits(notice) ?? UNKNOWN
   };
 }

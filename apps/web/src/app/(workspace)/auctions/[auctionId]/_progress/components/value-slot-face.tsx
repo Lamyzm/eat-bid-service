@@ -1,9 +1,11 @@
 /** @module 책임: 첫 칸의 둘째 자리에 설 것 — 고른 사업장의 값, 재공고, 사업장을 못 읽었다는 말 — 을 고른 대로 그린다. */
 import { customerStateCopy } from '@eatbid/state-words';
 
+import { OfferValue } from '@/entities/own-value/components/offer-value';
+
 import type { ValueSlot } from '../utils/value-slot';
-import { OfferValue } from './offer-value';
 import { RebidValue } from './rebid-value';
+import './notice-value.css';
 
 export function ValueSlotFace({
   slot,

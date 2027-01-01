@@ -1,29 +1,48 @@
-/** @module 책임: 고른 사업장들이 넣은 것을 확인한 공고를 읽어, 공고마다 넣은 사업장을 찾는 함수를 돌려준다. 못 읽었거나 답에 없는 공고는 넣었는지 모르므로 아무것도 보이지 않는다. */
+/** @module 책임: 고른 사업장들이 넣은 것을 확인한 공고와 넣은 금액을 읽어, 공고마다 사업장의 넣은 값을 찾는 함수를 돌려준다. 못 읽었거나 답에 없는 공고는 넣었는지 모르는 것이다. */
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { myNoticeQueries } from '@/api/account';
+import type { EnteredValue } from '@/entities/own-value/utils/own-value';
+import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
+import type { EnteredValues } from '../utils/notice-own';
 
-/** 이 공고를 넣은 사업장이다. 비어 있으면 넣지 않은 것이 아니라 모르는 것이다. */
-export type EnteredBy = (auctionId: string) => readonly string[];
+export type EnteredOf = (auctionId: string) => EnteredValues;
 
-const NONE: readonly string[] = [];
+const NONE: EnteredValues = new Map();
+const AMOUNT_UNKNOWN: EnteredValue = { percent: null, won: null };
 
-export function useEntered(): EnteredBy {
+/** 답을 기다리는 동안은 null이다. 실패하면 모르는 것으로 두고 추천만 보인다. */
+export function useEntered(): EnteredOf | null {
   const { scope } = useNoticeScope();
   const { picked } = usePickedBusinesses();
-  const { data } = useQuery(myNoticeQueries.entered(scope, picked));
+  const { data, isPending } = useQuery(myNoticeQueries.enteredAmounts(scope, picked));
   return useMemo(() => {
-    const entered = new Map(
+    if (isPending) return null;
+    const entered = new Map<string, EnteredValues>(
       data?.kind === 'entered'
-        ? data.response.auctions.map(({ auctionId, businessIds }) => [auctionId, businessIds])
+        ? data.response.auctions.map(({ auctionId, businessIds, amounts }) => {
+            const known = new Map(
+              amounts?.map(({ businessId, amount, rate }) => [
+                businessId,
+                {
+                  percent: rate === null ? null : formatValuePercent(rate.value),
+                  won: wonDigits(amount.amount)
+                }
+              ])
+            );
+            return [
+              auctionId,
+              new Map(businessIds.map((id) => [id, known.get(id) ?? AMOUNT_UNKNOWN]))
+            ];
+          })
         : []
     );
     return (auctionId) => entered.get(auctionId) ?? NONE;
-  }, [data]);
+  }, [data, isPending]);
 }

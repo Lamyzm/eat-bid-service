@@ -28,12 +28,12 @@
       flex: 1;
       /* 높이를 바꾸는 대신 위를 가린다. 수가 바뀌어도 막대의 상자는 그대로다. */
       clip-path: inset(min(100% * (1 - var(--ratio)), 100% - 0.125rem) 0 0 round 0.25rem);
-      background-color: var(--tile-track);
+      background-color: var(--tile-mark);
     }
     > li[data-lit] {
       color: var(--tile-ink);
       i {
-        background-color: var(--tile-ink);
+        background-color: var(--eb-tile-won);
       }
     }
   }
@@ -45,7 +45,7 @@
     }
   }
 
-  /* ── 펼친 칸: 파란 틀 안의 흰 판 하나에 날짜 막대와 시간 막대가 위아래로 선다. ── */
+  /* ── 펼친 칸: 노란 틀 안의 흰 판 하나에 날짜 막대와 시간 막대가 위아래로 선다. ── */
   [data-tile='due'][data-expanded] [data-slot='tile-title'] {
     z-index: 1;
     color: var(--eb-ink-1);
@@ -99,7 +99,7 @@
       height: max(3px, calc(100% * var(--ratio)));
       place-self: end center;
       border-radius: 8px 8px 0 0;
-      background-color: var(--eb-tile-blue-past);
+      background-color: var(--eb-tile-amber-mark);
       transition: height 300ms;
     }
     span {
@@ -107,7 +107,7 @@
       white-space: nowrap;
     }
     [aria-pressed='true'] i {
-      background-color: var(--eb-tile-blue);
+      background-color: var(--eb-tile-won);
     }
     [data-slot='toggle']:disabled {
       span {

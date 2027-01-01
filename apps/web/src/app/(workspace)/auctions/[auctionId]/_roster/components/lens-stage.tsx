@@ -6,10 +6,7 @@ import { useId, useRef, type KeyboardEvent } from 'react';
 import { RadioGroup, RadioGroupChip } from '@/shared/ui/radio-group';
 import { Slider } from '@/shared/ui/slider';
 
-import {
-  BoardPlot,
-  type PlotBox
-} from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot, type PlotBox } from '@/shared/ui/expand-board/board-plot';
 import { ratePercent, rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { beamDomain, beamView } from '../utils/beam';
 import { grownLens, lensView, type LensWindow } from '../utils/lens';

@@ -1,8 +1,9 @@
 /** @module 책임: 시각 하나를 부르는 이름과 그 제목 옆에 설 한마디를 정한다. 다른 날이면 날짜, 마감 전이면 마감까지, 개찰 전이면 개찰까지 남은 시간, 개찰했으면 결과다. */
 import { compareInstants, instantMilliseconds } from '@/shared/lib/instant-clock';
+import { leftMinutesText } from '@/shared/lib/left-text';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { dayTitle, leftMinutesText, timeText } from '@/app/(workspace)/home/_utils/kst-text';
+import { dayTitle, timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import type { HourSlot } from './day-board';
 import type { LineNotice } from './day-notices';
 

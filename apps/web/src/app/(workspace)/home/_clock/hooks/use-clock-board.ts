@@ -6,6 +6,8 @@
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 import { useMemo } from 'react';
 
+import { useServerNow } from '@/shared/lib/use-server-now';
+
 import { usePickedBusinesses } from '@/app/(workspace)/home/_hooks/use-picked-businesses';
 import { useUnread } from '@/app/(workspace)/home/_hooks/use-unread';
 import type { IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
@@ -19,7 +21,6 @@ import type { UnreadLanes } from '../utils/day-lines';
 import { useDayFilter } from './use-day-filter';
 import { useDay } from './use-day-read';
 import { useKept } from './use-kept';
-import { useServerNow } from './use-server-now';
 
 function useUnreadLanes(reads: ClockReads | null): UnreadLanes {
   const { lanes, counted } = useUnread(

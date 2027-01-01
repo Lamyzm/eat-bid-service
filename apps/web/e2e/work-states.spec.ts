@@ -8,21 +8,30 @@ import {
   card,
   chip,
   expectTotal,
+  items,
+  openConditions,
   openWork,
+  option,
   RECENT,
   recount,
   rows,
   signInWork,
   tile,
+  total,
   workReady
 } from './support/work/work-page';
 import { fetchRoute } from './support/fetch-route';
+import { shiftClock } from './support/clock-shift.mjs';
+import { collectConsoleErrors } from './support/screen-checks';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
 const RETRY = { name: '다시 시도' } as const;
 /** 읽기를 몇 번 다시 부른 뒤에야 실패로 본다. */
 const GIVEN_UP = { timeout: 20_000 } as const;
+
+/** 브라우저의 시계가 서버보다 앞서면 서버가 읽은 답이 이미 낡아, 화면은 첫 그림과 함께 뒤에서 다시 읽는다. 열어 둔 지 오래된 화면으로 돌아왔을 때도 같다. */
+const rereadAtOnce = (page: Page) => page.addInitScript(shiftClock, 600_000);
 
 const visit = async (page: Page, account: string) => {
   await signInWork(page, account);
@@ -43,7 +52,7 @@ for (const account of ['3-zero', '1-zero', '0'])
     await openWork(page, { account });
     await expect(chip(page, 'recent')).toHaveCount(0);
     await expectTotal(page, {});
-    await expect(tile(page, 'list')).toContainText('전국 공고');
+    await expect(total(page)).toHaveText(`전국 공고 ${items(recount({}).length)}`);
     await page.getByRole('button', { name: '지역 고르기', exact: true }).click();
     await expect(tile(page, 'area')).toHaveAttribute('data-expanded');
   });
@@ -69,13 +78,13 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   await workReady(page);
   const opener = page.locator(`[data-notice="${gone}"]`);
   const row = rows(page).filter({ has: opener });
-  await expect(row.locator('[data-column="value"]')).toHaveText('마감·취소');
+  await expect(row.locator('[data-slot="notice-marks"]')).toHaveText('마감·취소');
   await expect(rows(page).getByText('마감·취소')).toHaveCount(1);
   await opener.click();
   await expect(card(page)).toContainText('마감됐거나 취소된 공고예요');
 });
 
-test('넣은 것을 확인한 공고에만 넣음이 붙고, 카드가 넣은 사업장을 말하며, 늦게 와도 줄과 카드의 값이 밀리지 않는다', async ({
+test('넣은 것을 확인한 공고에만 넣음이 붙고, 넣은 기록이 늦게 오는 동안 추천을 먼저 세웠다가 바꾸지 않는다', async ({
   page
 }) => {
   const held = Promise.withResolvers<void>();
@@ -88,49 +97,40 @@ test('넣은 것을 확인한 공고에만 넣음이 붙고, 카드가 넣은 �
     await route.fulfill({ response });
   });
   await page.goto('/work');
-  await workReady(page);
-  const marks = rows(page).locator('[data-slot="notice-entered"]');
-  const words = card(page).locator('[data-slot="card-entered"]');
+  await expect(rows(page).nth(5)).toBeVisible();
+  const first = rows(page).locator('[data-slot="notice-marks"]').first();
+  await expect(first.locator('[data-slot="skeleton"]')).toBeVisible();
+  await expect(page.locator('#main-content [data-mark]:not(i)')).toHaveCount(0);
+  await expect(card(page).locator('[data-slot="value-main"]')).toHaveCount(0);
   const boxes = () =>
-    page.evaluate(() => [
-      ...[
-        ...document.querySelectorAll('[data-slot="notice-row"], [data-slot="card-body"] > *')
-      ].map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
-      // 품목 글은 끝이 줄어들 수는 있어도 시작하는 자리는 그대로다.
-      ...[...document.querySelectorAll('[data-slot="notice-subject"]')].map(
-        (node) => node.getBoundingClientRect().left
-      )
-    ]);
-  const ids = await rows(page)
-    .locator('[data-notice]')
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-notice')!));
-  const target = ids.find((id) => entered.some(({ auctionId }) => auctionId === id))!;
-  await page.locator(`[data-notice="${target}"]`).click();
-  await workReady(page);
-  await expect(marks).toHaveCount(0);
-  await expect(words).toHaveCount(0);
+    rows(page).evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    );
   const before = await boxes();
 
   held.resolve();
-  const expected = ids.filter((id) => entered.some(({ auctionId }) => auctionId === id));
-  await expect(marks).toHaveCount(expected.length);
-  expect(expected.length, '넣지 않은 것으로 보이는 줄도 있다').toBeLessThan(ids.length);
-  await expect(words).toContainText('넣은 사업장');
-  const { businessIds } = entered.find(({ auctionId }) => auctionId === target)!;
-  expect((await words.innerText()).split(',')).toHaveLength(businessIds.length);
+  await workReady(page);
   expect(await boxes()).toEqual(before);
+  const ids = await rows(page)
+    .locator('[data-notice]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-notice')!));
+  const marked = await rows(page)
+    .filter({ has: page.locator('[data-mark="entered"]') })
+    .locator('[data-notice]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-notice')!));
+  const expected = ids.filter((id) => entered.some(({ auctionId }) => auctionId === id));
+  expect(marked).toEqual(expected);
+  expect(expected.length, '넣지 않은 것으로 보이는 줄도 있다').toBeLessThan(ids.length);
+  expect(expected.length).toBeGreaterThan(0);
   await expect(tile(page, 'list')).not.toContainText(/안 넣음|넣지 않음/);
-  // 기록에 없는 줄은 넣었는지 모르는 줄이다. 넣음이라는 글이 표시 밖의 자리에 새지 않는다.
-  await expect(rows(page).filter({ hasText: '넣음' })).toHaveCount(expected.length);
 });
 
 test('넣음은 읽기 전용 표시라 누르거나 체크하는 칸이 아니고, 넣은 기록이 없는 계정에는 하나도 없다', async ({
   page
 }) => {
   await openWork(page, { account: '3' });
-  const marks = rows(page).locator('[data-slot="notice-entered"]');
+  const marks = rows(page).locator('[data-mark="entered"]');
   await expect(marks).not.toHaveCount(0);
-  await expect(marks.first()).toHaveText('넣음');
   expect(
     await marks.evaluateAll((nodes) =>
       nodes.filter((node) => node.matches('[role], [tabindex]') || node.closest('button, a, label'))
@@ -139,13 +139,10 @@ test('넣음은 읽기 전용 표시라 누르거나 체크하는 칸이 아니�
   const list = tile(page, 'list');
   await expect(list.getByRole('checkbox')).toHaveCount(0);
   await expect(list.getByRole('switch')).toHaveCount(0);
-  await expect(list.getByRole('button', { name: /넣음/ })).toHaveCount(0);
 
   await openWork(page, { account: '3-zero' });
   await expect(rows(page).first()).toBeVisible();
   await expect(marks).toHaveCount(0);
-  await expect(page.locator('[data-slot="card-entered"]')).toHaveCount(0);
-  await expect(list).not.toContainText('넣음');
 });
 
 test('eaT에서 돌아오면 넣은 공고를 다시 읽어 표시한다', async ({ page }) => {
@@ -158,21 +155,23 @@ test('eaT에서 돌아오면 넣은 공고를 다시 읽어 표시한다', async
   });
   await page.goto('/work');
   await workReady(page);
-  const marks = rows(page).locator('[data-slot="notice-entered"]');
+  const marks = rows(page).locator('[data-mark="entered"]');
   await expect(marks).toHaveCount(0);
+  const shown = await card(page).locator('h3').innerText();
   back = true;
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(marks).not.toHaveCount(0);
+  // 보던 공고가 다른 공고로 바뀌지 않는다.
+  await expect(card(page).locator('h3')).toHaveText(shown);
 });
 
-test('넣은 공고를 못 읽으면 표시만 빠지고 목록과 값은 그대로 선다', async ({ page }) => {
+test('넣은 공고를 못 읽으면 표시만 빠지고 목록과 추천은 그대로 선다', async ({ page }) => {
   await signInWork(page, '3');
   await page.route('**/me/entered-auctions*', (route) => route.abort());
   await page.goto('/work');
-  await workReady(page);
+  await expect(card(page).locator('[data-slot="value-main"]')).toContainText('%', GIVEN_UP);
   await expect(rows(page).first()).toBeVisible();
-  await expect(page.locator('[data-slot="notice-entered"]')).toHaveCount(0);
-  await expect(card(page).locator('[data-slot="card-values"]')).toBeVisible();
+  await expect(rows(page).locator('[data-mark="entered"]')).toHaveCount(0);
 });
 
 test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가린 자리에 실제 값이 없다', async ({
@@ -183,21 +182,14 @@ test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가
     '이용권이 있으면 넣을 공고에 값이 나와요'
   );
   await expect(page.locator('#main-content').getByRole('link', { name: '내 계정' })).toBeVisible();
-  const locked = rows(page).locator('[data-slot="value-locked"]');
+  const locked = rows(page).locator('[data-slot="locked-percent"]');
   expect(await locked.count()).toBeGreaterThan(50);
-  expect(new Set(await locked.locator('b').allTextContents())).toEqual(new Set(['90.000%']));
-  await expect(
-    rows(page)
-      .locator('[data-column="value"]')
-      .filter({ hasText: /9\d\.(?!000)\d{3}%/ })
-  ).toHaveCount(0);
-  // 하한율 88% 공고는 이용권이 있어도 값이 없다. 가려진 값이 있는 줄을 고른다.
-  await rows(page)
-    .filter({ has: page.locator('[data-slot="value-locked"]') })
-    .first()
-    .locator('[data-notice]')
-    .click();
-  await expect(card(page)).toContainText('이용권 없음');
+  expect(new Set(await locked.allTextContents())).toEqual(new Set(['90.000']));
+  // 가린 자리 말고 숫자가 선 곳은 내가 넣은 값뿐이다.
+  await expect(rows(page).locator('li[data-mark="offer"]')).toHaveCount(0);
+  // 처음 선 공고는 가려진 값이 있는 공고다.
+  await expect(card(page).locator('[data-slot="value-main"]')).toHaveText('이용권 없음');
+  await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
 });
 
 test('이용권이 없으면 응답과 화면 어디에도 이용권이 있을 때 보이던 값이 없다', async ({ page }) => {
@@ -221,6 +213,14 @@ test('이용권이 없으면 응답과 화면 어디에도 이용권이 있을 �
   expect(amounts.length).toBeGreaterThan(50);
 
   bodies.length = 0;
+  // 내가 넣은 금액은 이용권과 상관없이 보인다. 추천대로 넣은 금액과 새어 나온 값을 가리려고 넣은 기록을 비운다.
+  await page.route(
+    (url) => url.pathname.endsWith('/me/entered-auctions'),
+    async (route) => {
+      const response = await fetchRoute(route);
+      return route.fulfill({ response, json: { ...(await response.json()), auctions: [] } });
+    }
+  );
   await openWork(page, { account: '3-nopass' });
   const html = await (await page.request.get('/work')).text();
   const seen = [...bodies, html, await page.content()].join('\n');
@@ -241,6 +241,44 @@ test('수집이 늦으면 표지와 마지막 수집 시각을 말하고 목록�
     /수집 늦음.*마지막 수집 .*\d{2}:\d{2}/
   );
   await expect(rows(page).first()).toBeVisible();
+});
+
+test('넣은 기록이 없는 계정이 100건 넘는 전국 공고를 처음 열어도 서버와 브라우저의 첫 그림이 같다', async ({
+  page
+}) => {
+  const consoleErrors = collectConsoleErrors(page);
+  await rereadAtOnce(page);
+  await openWork(page, { account: '10-zero' });
+  await expect(rows(page)).toHaveCount(100);
+  consoleErrors.expectNone();
+});
+
+test('첫 쪽을 뒤에서 다시 읽는 사이 끝까지 내려도, 그 읽기가 끝나면 다음 쪽이 이어진다', async ({
+  page
+}) => {
+  const asked = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  await rereadAtOnce(page);
+  await signInWork(page, '10-zero');
+  await page.route(
+    (url) => url.pathname.endsWith('/api/v1/auctions') && !url.searchParams.has('cursor'),
+    async (route) => {
+      asked.resolve();
+      await held.promise;
+      return route.fallback();
+    }
+  );
+  await page.goto('/work');
+  await workReady(page);
+  await asked.promise;
+  const more = tile(page, 'list').getByRole('button', { name: '더 보기' });
+  await more.scrollIntoViewIfNeeded();
+  // 뒤에서 다시 읽는 것은 다음 쪽을 읽는 것이 아니므로 단추는 그대로다. 눌러도 잊지 않는다.
+  await expect(more).not.toHaveAttribute('aria-busy', 'true');
+  await more.click();
+  await expect(rows(page)).toHaveCount(100);
+  held.resolve();
+  await expect(rows(page)).not.toHaveCount(100);
 });
 
 test('이어 읽던 자리가 사라지면 다시 시도로 첫 쪽부터 다시 읽어 이어진다', async ({ page }) => {
@@ -280,7 +318,9 @@ test('목록만 못 읽으면 그 자리만 다시 시도를 내고, 이어지�
   await page.goto('/work');
   // 첫 쪽은 서버가 읽어 보낸다. 브라우저가 다시 읽는 것은 조건을 바꾼 뒤부터다.
   await workReady(page);
-  await chip(page, 'rebid').click();
+  await openConditions(page);
+  await option(page, 'rebid').click();
+  await page.keyboard.press('Escape');
   const retry = tile(page, 'list').getByRole('button', RETRY);
   await expect(retry).toBeVisible(GIVEN_UP);
   await expect(rows(page)).toHaveCount(0);
@@ -297,11 +337,25 @@ test('서버가 목록을 못 읽은 첫 화면도 빈 목록으로 말하지 �
   await expect(page.locator('#main-content')).not.toContainText('공고가 없어요');
 });
 
-test('값만 못 읽으면 표는 모름, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({ page }) => {
+test('값만 못 읽으면 줄은 모름, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({ page }) => {
   await visit(page, '3-novalue');
   await expect(card(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
+  // 흰 상자 안의 글이 카드의 흰 글자색을 물려받으면 보이지 않는다.
+  const box = card(page).locator('[data-failed] [data-slot="empty-state"]').first();
+  await expect(box).toContainText('eatbid 값을 불러오지 못했어요');
+  const { ink, ground } = await box.evaluate((node) => {
+    const { color, backgroundColor } = getComputedStyle(node);
+    return { ink: color, ground: backgroundColor };
+  });
+  expect(ink).not.toBe(ground);
+  // 채울 줄이 없는 사업장 탭 대신 지난 기록이 선다.
+  await expect(card(page).getByRole('tab', { name: /^사업장/ })).toHaveCount(0);
+  await expect(card(page).getByRole('tab', { name: '지난 낙찰' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
   await expect(rows(page)).toHaveCount(recount(RECENT).length);
-  await expect(rows(page).first().locator('[data-column="value"]')).toHaveText('모름');
+  await expect(rows(page).first().locator('[data-slot="notice-marks"]')).toHaveText('모름');
 });
 
 test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({
@@ -340,7 +394,9 @@ test('다른 학교의 기록을 읽는 동안 앞 학교의 지난 낙찰값을
   });
   await page.goto('/work');
   await workReady(page);
-  const past = card(page).locator('[data-slot="card-records"] h4');
+  await card(page).getByRole('tab', { name: '지난 낙찰' }).click();
+  await workReady(page);
+  const past = card(page).locator('[data-slot="place-plot"]');
   await expect(past).toBeVisible();
   const school = await card(page).locator('h3').innerText();
   hold = true;

@@ -3,6 +3,7 @@
  * 없는 공고에서는 금액과 차이의 열을 두지 않는다.
  */
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
+import type { PlaceMark } from '@/entities/value-place/utils/place-plot';
 import { formatWon } from '@/shared/lib/number-format';
 
 import {
@@ -12,7 +13,6 @@ import {
 import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import { gapSigned, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
-import type { PlaceMark } from './place-plot';
 
 export type OfferCell =
   | {

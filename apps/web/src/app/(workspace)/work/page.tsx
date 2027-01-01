@@ -33,6 +33,7 @@ import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { AreaTile } from './_area/components/area-tile';
+import { OtherAreas } from './_area/components/other-areas';
 import { AREA_TILE } from './_area/utils/tile';
 import { BrowseLoader } from './_components/browse-loader';
 import { NoticeBoard } from './_components/notice-board';
@@ -169,6 +170,7 @@ async function NoticeLoader({ searchParams }: Props) {
                   notices={
                     <NoticesTile
                       pickArea={<OpenTileButton tileId={AREA_TILE.id}>지역 고르기</OpenTileButton>}
+                      otherAreas={<OtherAreas />}
                     />
                   }
                   due={<DueTile />}
