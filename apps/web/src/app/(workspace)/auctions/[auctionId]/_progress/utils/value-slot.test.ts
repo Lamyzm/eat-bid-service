@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { OfferFace } from './strip-values';
+import type { OfferFace } from '@/entities/own-value/utils/offer-face';
+
 import { valueSlot } from './value-slot';
 
 const offer: OfferFace = {

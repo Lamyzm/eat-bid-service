@@ -7,6 +7,7 @@ import type {
   OpenAuctionSummaryV1Response
 } from '@eatbid/contracts/api/v1/auctions';
 import { maxEligibilityAreaSelection } from '@eatbid/contracts/api/v1/eligibility-areas';
+import type { NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis';
 import type { MyBidHistorySummaryV1Response } from '@eatbid/contracts/api/v1/me';
 
 type AreaWire = OpenAuctionFacets['eligibilityAreas'][number]['area'];
@@ -59,7 +60,12 @@ export interface AreaBasis {
   readonly recent: readonly Area[];
   /** 마감 전 공고에 적힌 모든 참가제한지역이다. */
   readonly catalog: readonly Area[];
+  /** 앞의 둘에 없는 지역의 이름을 찾을 전국 지역이다. 찾을 일이 없어 읽지 않았으면 비어 있다. */
+  readonly nationwide: readonly Area[];
 }
+
+const knownAreas = ({ nationwide, catalog, recent }: AreaBasis): ReadonlyMap<string, Area> =>
+  new Map([...nationwide, ...catalog, ...recent].map((area) => [area.id, area]));
 
 export interface AreaScope {
   readonly kind: 'recent' | 'chosen' | 'nationwide';
@@ -70,15 +76,17 @@ export interface AreaScope {
   readonly ids: readonly string[];
 }
 
-export function resolveAreas(
-  { chosen, without }: AreaChoice,
-  { recent, catalog }: AreaBasis
-): AreaScope {
-  const known = new Map([...catalog, ...recent].map((area) => [area.id, area]));
+/** 이름도 시도도 모르는 지역을 골랐다. 시도를 모르면 함께 켤 `전체`도 정하지 못한다. */
+export const hasUnnamed = ({ picked }: AreaScope): boolean =>
+  picked.some(({ sidoCode }) => sidoCode === '');
+
+export function resolveAreas({ chosen, without }: AreaChoice, basis: AreaBasis): AreaScope {
+  const { recent, catalog } = basis;
+  const known = knownAreas(basis);
   const picked =
     chosen === null
       ? recent
-      : // 마감 전 공고가 모두 빠진 지역은 이름을 모른다. 조건에서 지우면 목록이 말없이 전국으로 넓어지므로 번호를 지킨다.
+      : // 마감 전 공고가 모두 빠진 지역은 이름을 모를 수 있다. 조건에서 지우면 목록이 말없이 전국으로 넓어지므로 번호를 지킨다.
         chosen.map((id) => known.get(id) ?? { id, sidoCode: '', sido: '', sigungu: '고른 지역' });
   if (picked.length === 0) return { kind: 'nationwide', picked, added: [], ids: [] };
   const sidos = new Set(picked.map(({ sidoCode }) => sidoCode));
@@ -115,7 +123,7 @@ export function toggleArea(
 
 /** 켜진 지역이 없는 시도에서 뺀 `전체`는 지운다. 남겨 두면 그 시도를 다시 고를 때 말없이 빠진다. */
 function tidy({ chosen, without }: AreaChoice, basis: AreaBasis): AreaChoice {
-  const known = new Map([...basis.catalog, ...basis.recent].map((area) => [area.id, area]));
+  const known = knownAreas(basis);
   const picked = chosen ?? basis.recent.map(({ id }) => id);
   const sidos = new Set(picked.map((id) => known.get(id)?.sidoCode));
   return { chosen, without: without.filter((id) => sidos.has(known.get(id)?.sidoCode)) };
@@ -140,13 +148,21 @@ function toggled(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
 /** 조회가 받는 지역 수에서 함께 켤 시도 전체가 설 자리를 뺀 것이다. */
 const MOST_RECENT = maxEligibilityAreaSelection - 20;
 
-/** 이름과 묶음의 원천 둘을 합친다. 마감 전 공고가 없는 지역은 최근 넣은 지역에만 있을 수 있다. */
+/** 이름과 묶음의 원천을 합친다. 마감 전 공고가 없는 지역은 최근 넣은 지역이나 전국 지역에만 있을 수 있다. */
 export function presentBasis(
   catalog: OpenAuctionSummaryV1Response,
-  history: MyBidHistorySummaryV1Response
+  history: MyBidHistorySummaryV1Response,
+  national: NationalAreasV1Response | null
 ): AreaBasis {
   return {
     recent: history.total.areas.slice(0, MOST_RECENT).map(({ area }) => areaOf(area)),
-    catalog: (catalog.facets?.eligibilityAreas ?? []).map(({ area }) => areaOf(area))
+    catalog: (catalog.facets?.eligibilityAreas ?? []).map(({ area }) => areaOf(area)),
+    nationwide: (national === null
+      ? []
+      : [
+          ...national.sidos.flatMap(({ whole, areas }) => [whole ?? [], areas].flat()),
+          ...national.ungrouped
+        ]
+    ).map(({ area }) => areaOf(area))
   };
 }

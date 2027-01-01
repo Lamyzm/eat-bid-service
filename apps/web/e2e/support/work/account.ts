@@ -10,7 +10,6 @@ export const WORK_SESSION_COOKIE_PREFIX = 'fixture-work-';
  * - `zero` 넣은 적 없음, `nopass` 이용권 없음, `late` 수집 늦음, `empty` 마감 전 공고 0건
  * - `down` 목록을 못 읽음, `novalue` 값만 못 읽음, `norecent` 최근 넣은 지역과 품목만 못 읽음, `nocount` 건수만 못 읽음, `slow` 읽기마다 늦음
  * - `split` 사업장끼리 값을 나눔. 뒤에 `-<시험 이름>`을 붙인다(`split-values.ts`)
- * - `solo` 고른 방식이 늘 K2, `varied` 같은 달에도 사업장마다 고른 방식이 다름(#1406)
  */
 export const WORK_SCENES = [
   'usual',
@@ -23,8 +22,6 @@ export const WORK_SCENES = [
   'norecent',
   'nocount',
   'slow',
-  'solo',
-  'varied',
   'split'
 ] as const;
 export type WorkScene = (typeof WORK_SCENES)[number];

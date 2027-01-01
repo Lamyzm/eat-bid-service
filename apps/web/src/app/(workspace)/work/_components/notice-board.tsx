@@ -11,18 +11,21 @@ import { NoticeHeader } from './notice-header';
 
 export function NoticeBoard({
   base,
+  inner,
   pass,
   children
 }: {
   /** 다른 칸을 열지 않은 동안 펼쳐져 있는 칸과, 그 밖에 펼칠 수 있는 칸의 이름이다. */
   readonly base: { readonly id: string; readonly others: readonly string[] };
+  /** 열린 칸 안에서만 뜻이 있는 주소 값의 이름이다. */
+  readonly inner: readonly string[];
   readonly pass: ReactNode;
   readonly children: ReactNode;
 }) {
   useNoticeRefresh();
   return (
     <BoardScreen header={<NoticeHeader pass={pass} />}>
-      <ExpandBoard label='넣을 공고' base={base}>
+      <ExpandBoard label='넣을 공고' base={base} inner={inner}>
         {children}
       </ExpandBoard>
     </BoardScreen>

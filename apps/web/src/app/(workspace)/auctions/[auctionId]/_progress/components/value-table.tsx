@@ -11,7 +11,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared
 
 import { isFew } from '@/app/(workspace)/auctions/[auctionId]/_utils/business-cells';
 import { SheetTable } from '@/app/(workspace)/auctions/[auctionId]/_components/sheet-table';
-import { useCopy } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-copy';
+import { useCopy } from '@/entities/own-value/hooks/use-copy';
 import type { OfferCell, ValueSheet } from '../utils/value-sheet';
 
 type SheetRow = ValueSheet['rows'][number];

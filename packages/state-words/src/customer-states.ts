@@ -22,7 +22,8 @@ export interface CustomerStateFacts {
   "block.empty.results": undefined;
   "block.empty.area-search": undefined;
   "block.empty.work": undefined;
-  "block.empty.work-filtered": undefined;
+  /** `scope`는 걸어 둔 지역과 품목이다(`경남 의령군 육류`). 다른 조건까지 걸려 한 이름으로 부르지 못하면 비운다. */
+  "block.empty.work-filtered": { readonly scope?: string };
   /** 지역 상세에서 고른 기간에 그 참가제한지역 공고가 한 건도 없다. */
   "block.empty.area-period": undefined;
   "block.empty.today-notices": undefined;
@@ -112,7 +113,7 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.empty.area-search": entry("block.empty.area-search", { weight: "block", title: "맞는 지역이 없어요", art: "empty-area-search", motion: "none", tone: "neutral" }),
   "block.empty.work": entry("block.empty.work", { weight: "block", title: "진행 중인 공고가 없어요", art: "empty-work", motion: "none", tone: "neutral" }),
   // 걸어 둔 조건 때문에 빈 목록이다. 할 일(조건 지우기)은 화면이 단추로 붙인다 — 조건 상태는 화면이 안다.
-  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: "조건에 맞는 공고가 없어요", art: "empty-work-filtered", motion: "none", tone: "neutral" }),
+  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: ({ scope }) => (scope === undefined ? "조건에 맞는 공고가 없어요" : `${scope} 공고 가운데 마감 전인 것이 없어요`), art: "empty-work-filtered", motion: "none", tone: "neutral" }),
   "block.empty.area-period": entry("block.empty.area-period", { weight: "block", title: "이 기간에 올라온 공고가 없어요", detail: () => ["같은 시도의 다른 지역을 골라 보세요."], art: "empty-area-period", motion: "none", tone: "neutral" }),
   "block.empty.today-notices": entry("block.empty.today-notices", { weight: "block", title: "오늘 들어온 새 공고가 아직 없어요", art: "empty-today-notices", motion: "none", tone: "neutral" }),
   "block.empty.today-results": entry("block.empty.today-results", { weight: "block", title: "오늘 받은 개찰 결과가 아직 없어요", art: "empty-today-results", motion: "none", tone: "neutral" }),

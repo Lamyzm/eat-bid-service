@@ -13,3 +13,9 @@ export type ReadState<Value> =
       readonly subject?: string;
       readonly retry: () => void;
     };
+
+/** 값은 따로 받고 읽기가 어떻게 끝났는지만 본다. 못 읽은 것과 정말 없는 것을 갈라야 하는 자리가 쓴다. */
+export type ReadEnd =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'failed'; readonly retry: () => void };

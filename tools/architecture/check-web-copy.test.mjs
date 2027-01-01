@@ -108,25 +108,25 @@ test("자주 묻는 질문의 펼침 머리·정의 목록 머리 안 물음은 
   }
 });
 
-test("넣을 공고 화면에서만 복사·넘겨주기·완료 표시 말을 막고 다른 화면은 보지 않는다", () => {
+test("넣을 공고 화면에서만 넘겨주기·완료 표시 말을 막고 다른 화면은 보지 않는다", () => {
   const root = tree({
     "apps/web/src/app/(workspace)/work/_bid-values/components/a.tsx": "export const A = () => <button>넘겨주기</button>;\n",
-    "apps/web/src/app/(workspace)/work/_bid-values/components/b.tsx": "export const B = () => <span aria-label='공고번호 복사'>E1</span>;\n",
+    "apps/web/src/app/(workspace)/work/_bid-values/components/b.tsx": "export const B = () => <span aria-label='투찰 완료'>E1</span>;\n",
     "apps/web/src/app/(workspace)/work/_bid-values/components/c.tsx": "export const C = () => <p>하한 90% 88.641%</p>;\n",
-    "apps/web/src/app/(workspace)/auctions/d.tsx": "export const D = () => <button>복사</button>;\n",
+    "apps/web/src/app/(workspace)/auctions/d.tsx": "export const D = () => <button>넘겨주기</button>;\n",
   });
   try {
     const report = inspectWebCopy({ repoRoot: root, sourceRoot: "apps/web/src" });
     assert.deepEqual(report.findings.map((item) => `${item.rule} ${item.phrase} ${item.path}`).sort(), [
       `${COPY_RULES.SCREEN_WORD} 넘겨 apps/web/src/app/(workspace)/work/_bid-values/components/a.tsx`,
-      `${COPY_RULES.SCREEN_WORD} 복사 apps/web/src/app/(workspace)/work/_bid-values/components/b.tsx`,
+      `${COPY_RULES.SCREEN_WORD} 완료 apps/web/src/app/(workspace)/work/_bid-values/components/b.tsx`,
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("넣을 공고 화면에서 읽기 전용 표시인 넣음은 지나가고 복사·넘겨·완료·넣었어요와 안 넣음은 막는다", () => {
+test("넣을 공고 화면에서 읽기 전용 표시인 넣음과 추천 금액의 복사는 지나가고 넘겨·완료·넣었어요와 안 넣음은 막는다", () => {
   const base = "apps/web/src/app/(workspace)/work/_notices/components";
   const root = tree({
     [`${base}/entered.tsx`]: "export const Entered = () => <span>넣음</span>;\n",
@@ -141,7 +141,7 @@ test("넣을 공고 화면에서 읽기 전용 표시인 넣음은 지나가고 
     const report = inspectWebCopy({ repoRoot: root, sourceRoot: "apps/web/src" });
     assert.deepEqual(
       report.findings.map((item) => `${item.rule} ${item.phrase} ${item.path}`).sort(),
-      [["완료", "done"], ["복사", "copy"], ["넘겨", "hand"], ["넣었어요", "said"], ["안 넣음", "absent"], ["넣지 않음", "denied"]]
+      [["완료", "done"], ["넘겨", "hand"], ["넣었어요", "said"], ["안 넣음", "absent"], ["넣지 않음", "denied"]]
         .map(([word, file]) => `${COPY_RULES.SCREEN_WORD} ${word} ${base}/${file}.tsx`)
         .sort(),
     );

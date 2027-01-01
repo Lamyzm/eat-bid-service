@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { withJosa } from '@/shared/lib/josa';
 import { formatValuePercent } from '@/shared/lib/number-format';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import { gapSigned } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { gapPlot, type FirmGap, type GapSpot } from '../utils/firm-gaps';
 import { placeText } from '../utils/place-text';

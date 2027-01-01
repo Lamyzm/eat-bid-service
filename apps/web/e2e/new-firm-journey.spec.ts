@@ -60,11 +60,9 @@ const EMAILS: Record<FirmKey, string> = {
 
 /** 기초금액 대비 % 한 줄이다(ADR 0074). 화면은 소수 셋째 자리에 `%`를 붙인다. */
 const PERCENT = /^\d{2}\.\d{3}%$/u;
-/** 값이 없는 칸의 글이다. 하한율 88% 공고는 값을 드리지 않고, 기초금액이 없는 공고는 아직 계산하지 못했다. */
-const NOT_OFFERED = '–';
+/** 값이 없는 줄의 글이다. 하한율 88% 공고와, 계정이 든 자리의 지역에 열리지 않은 공고는(ADR 0156 결정 4) 값이 없고, 기초금액이 없는 공고는 아직 계산하지 못했다. */
+const NOT_OFFERED = '값 없음';
 const NOT_YET = '계산 전';
-/** 계정이 든 자리의 지역에 열리지 않은 공고의 칸이다(ADR 0156 결정 4). */
-const OUTSIDE_SEAT = '값 없음';
 
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
   const separator = cookie.indexOf('=');
@@ -83,18 +81,20 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
   return context;
 }
 
-/** 공고 줄 하나에 이 사장님이 받는 값 칸의 첫 줄이다(#1249). 값은 `90.123%`이고, 값이 없으면 칸의 글이다. */
+/** 공고 줄 하나에 이 사장님이 받는 값이다(#1557). 줄의 숫자에는 `%`가 없어 붙여 돌려주고, 값이 없으면 그 자리의 글이다. */
 async function valueFor(page: Page, organization: string): Promise<string> {
   const row = page
     .locator('#main-content')
-    .getByRole('table', { name: '마감 순 공고' })
     .locator('[data-slot="notice-row"]')
     .filter({ has: page.getByRole('button', { name: organization, exact: true }) })
     .first();
   await expect(row).toBeVisible();
-  const cell = row.locator('[data-column="value"]');
+  const cell = row.locator('[data-slot="notice-marks"]');
   await expect(cell.locator('[data-slot="skeleton"]')).toHaveCount(0);
-  return (await cell.innerText()).split('\n')[0]!.trim();
+  // 숫자 앞에는 무엇의 값인지 말하는 숨은 글(`추천`)이 한 줄로 먼저 온다.
+  const text = await cell.innerText();
+  const [percent] = /\d{2}\.\d{3}/u.exec(text) ?? [];
+  return percent === undefined ? text.split('\n')[0]!.trim() : `${percent}%`;
 }
 
 /** 운영 목록에서 세 고객의 계정 번호를 찾는다. */
@@ -178,7 +178,7 @@ test.describe('새 업체 한 바퀴', () => {
       // 서버가 나눠 보낸 조각은 본문에 옮겨지기 전후로 잠깐 `body` 아래 숨은 칸에 남는다. 본문 안에서만 찾되, 본문에 둘이면 실패해야 하므로
       // 안내는 `.first()`로 고르지 않는다(#1304).
       const main = page.locator('#main-content');
-      await expect(main.locator('[data-slot="value-locked"]').first()).toBeVisible();
+      await expect(main.locator('[data-slot="locked-percent"]').first()).toBeVisible();
       await expect(main.locator('[data-slot="pass-missing"]')).toBeVisible();
     }
   });
@@ -224,7 +224,7 @@ test.describe('새 업체 한 바퀴', () => {
     const values = page.waitForResponse((response) => response.url().includes('/notice-values'));
     await page.goto('/work');
     bodies.push(await (await values).text());
-    await expect(page.locator('#main-content [data-slot="value-locked"]').first()).toBeVisible();
+    await expect(page.locator('#main-content [data-slot="locked-percent"]').first()).toBeVisible();
     bodies.push(await page.content());
     // 하한 90% 공고의 상세 화면도 본다. 줄을 누르면 카드가 서고, 카드의 학교 이름이 상세로 간다.
     await page
@@ -304,7 +304,7 @@ test.describe('새 업체 한 바퀴', () => {
       expect(
         await valueFor(page, journey.auctions.floor90.organization),
         `${firm} 자리에 들기 전 값`
-      ).toBe(OUTSIDE_SEAT);
+      ).toBe(NOT_OFFERED);
     }
   });
 

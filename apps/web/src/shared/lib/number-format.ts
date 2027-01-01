@@ -30,9 +30,14 @@ export function formatWon(amount: string | bigint): string {
   return `${groupDigits(amount)}원`;
 }
 
-/** 계약의 금액 글을 원 단위로 보인다: "7761885.00" → "7,761,885원". 전 단위가 0일 때만 떼고 0이 아니면 그대로 보인다. */
+/** 계약의 금액 글에서 입력 칸에 그대로 붙일 숫자를 뽑는다: "7761885.00" → "7761885". 전 단위가 0일 때만 떼고 0이 아니면 그대로 둔다. */
+export function wonDigits(amount: string): string {
+  return amount.replace(/\.0+$/, '');
+}
+
+/** 계약의 금액 글을 원 단위로 보인다: "7761885.00" → "7,761,885원". */
 export function formatWonAmount(amount: string): string {
-  return formatWon(amount.replace(/\.0+$/, ''));
+  return formatWon(wonDigits(amount));
 }
 
 /** 만 원 단위로 반올림한 금액: 1284 → "1,284만 원". 낙찰 금액 합처럼 원 단위가 읽히지 않는 큰 합계에만 쓴다. */

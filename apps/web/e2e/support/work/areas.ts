@@ -44,6 +44,14 @@ export function workArea(label: string): EligibilityArea {
   return found;
 }
 
+/** 지난 1년에는 공고가 있었지만 지금은 마감 전 공고가 하나도 없는 지역이다. 공고 자료에는 나오지 않고 전국 지역에만 있다. */
+export const WITHOUT_NOTICES = {
+  codeValueId: '79999',
+  code: `${workArea('경북/전체').code.slice(0, 2)}990`,
+  scheme: 'eat:eligibility-area',
+  label: '경북/청송군'
+};
+
 export const RECENT_LABELS = [
   '경남/김해시',
   '경남/창원시',

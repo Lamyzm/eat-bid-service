@@ -87,7 +87,7 @@ export const intakeUnread = Object.freeze({
   after: elapsedMinutes(90)
 });
 
-/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 하루가 끝나기 전에 다음 마감일을 미리 읽는 때(`readAhead`, #1546), 순위 펼침의
+/** 홈과 넣을 공고의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 하루가 끝나기 전에 다음 마감일을 미리 읽는 때(`readAhead`, #1546), 순위 펼침의
  * `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),

@@ -1,0 +1,45 @@
+/* 첫 화면의 값 열 위에 붙박인 사업장 이름이다. 높이가 없는 줄이라 목록을 밀지 않고 날짜 줄의 오른쪽에 겹쳐 선다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='firm-names'] {
+    position: sticky;
+    top: 0.25rem;
+    z-index: 3;
+    display: grid;
+    width: fit-content;
+    height: 0;
+    grid-auto-columns: var(--column);
+    grid-auto-flow: column;
+    margin-left: auto;
+    padding-right: 0.5rem;
+    @variant max-lg {
+      top: 0;
+      padding-right: 0.25rem;
+    }
+  }
+}
+
+@layer utilities {
+  [data-slot='firm-names'] > button[data-firm][data-firm] {
+    display: block;
+    overflow: hidden;
+    /* 값 열의 폭에 다섯 글자 이름이 잘리지 않고 들어가는 여백과 글자다. */
+    width: calc(100% - 0.1875rem);
+    height: 1.75rem;
+    margin-left: 0.1875rem;
+    border-radius: 0.5rem;
+    padding-inline: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    text-overflow: ellipsis;
+    @variant max-lg {
+      height: 2.25rem;
+    }
+    @media (width >= 1800px) {
+      font-size: 0.8125rem;
+    }
+  }
+}

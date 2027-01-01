@@ -1,7 +1,7 @@
 /** @module 책임: 펼친 지역 분포 위에 사업장의 값, 견줄 낙찰값, 가운데 값을 이름과 숫자, 세로줄로 세운다. 이름이 비켜서면 줄이 꺾여 제 값으로 간다. */
 'use client';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import { placePins, type SpreadPin } from '../utils/spread';
 
 const TONES = {

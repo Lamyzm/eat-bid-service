@@ -1,17 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  dayTitle,
-  daysOfMonth,
-  leftClock,
-  leftMinutesText,
-  relativeDay,
-  shiftMonth,
-  timeText,
-  weekdayOf
-} from './kst-text';
-
-const MINUTE = 60_000;
+import { dayTitle, daysOfMonth, relativeDay, shiftMonth, timeText, weekdayOf } from './kst-text';
 
 describe('홈의 KST 날짜와 시각 글', () => {
   test('시각은 한국 시각으로, 날짜는 요일과 함께 쓴다', () => {
@@ -19,19 +8,6 @@ describe('홈의 KST 날짜와 시각 글', () => {
     expect(dayTitle('2027-01-01')).toBe('1월 1일 금요일');
     expect(weekdayOf('2024-02-29')).toBe(4);
     expect(timeText('2026-11-23T02:00:00Z')).toBe('11:00');
-  });
-
-  test('남은 분은 올리고 한 시간이 넘으면 시간을 함께 쓴다', () => {
-    expect(leftMinutesText(17 * MINUTE + 1)).toBe('18분');
-    expect(leftMinutesText(1)).toBe('1분');
-    expect(leftMinutesText(60 * MINUTE)).toBe('1시간');
-    expect(leftMinutesText(125 * MINUTE)).toBe('2시간 5분');
-  });
-
-  test('남은 초는 두 자리로 맞춘다', () => {
-    expect(leftClock(17 * MINUTE + 9_000)).toEqual({ minutes: '17분', seconds: '09초' });
-    expect(leftClock(-5)).toEqual({ minutes: '0분', seconds: '00초' });
-    expect(leftClock(61 * MINUTE)).toEqual({ minutes: '1시간 1분', seconds: '00초' });
   });
 
   test('오늘·내일을 먼저 쓰고 그 뒤는 날짜를 쓴다', () => {

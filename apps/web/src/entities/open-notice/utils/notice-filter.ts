@@ -3,6 +3,7 @@
  * 같은 거름을 만든다.
  */
 import type { OpenAuctionSummaryV1Response } from '@eatbid/contracts/api/v1/auctions';
+import type { NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis';
 import type { MyBidHistorySummaryV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { presentBasis, resolveAreas, type AreaBasis } from './areas';
@@ -31,7 +32,9 @@ export function presentFilter(
   search: NoticeSearch,
   today: string,
   catalog: OpenAuctionSummaryV1Response,
-  history: MyBidHistorySummaryV1Response
+  history: MyBidHistorySummaryV1Response,
+  national: NationalAreasV1Response | null = null
 ): Narrowed {
-  return narrowNotices(search, presentBasis(catalog, history), recentItems(history), today);
+  const basis = presentBasis(catalog, history, national);
+  return narrowNotices(search, basis, recentItems(history), today);
 }

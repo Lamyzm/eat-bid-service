@@ -2,6 +2,7 @@
  * @module 책임: 새 넣을 공고(`/work`, #1249)가 읽는 조회를 재현하는 브라우저 검증 전용 fixture 응답기다. 쿠키 `fixture-work-<사업장 수>[-<장면>]`
  * 계정에만 답한다. 제품 코드는 import하지 않는다.
  */
+import { areaMarketV1Operations } from '@eatbid/contracts/api/v1/analysis';
 import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { intakeStatusV1ResponseSchema, intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
 import {
@@ -20,6 +21,7 @@ import { homeSource, linkedBusinesses } from './home/source';
 import { HOUR, instantSecondsIso } from './open-auction-rows';
 import { workAccountOf, workBusinesses, type WorkAccount } from './work/account';
 import { workDetailResponse } from './work/detail-response';
+import { nationwideResponse } from './work/nationwide';
 import { openWorkNotices, type WorkNotice } from './work/notices';
 import { waitsForOpening } from './split-values';
 import {
@@ -101,6 +103,8 @@ function publicResponse(
         );
   if (pathname === intakeV1Operations.getIntakeStatus.openApiPath)
     return Response.json(intakeStatus(scene === 'late'));
+  if (pathname === areaMarketV1Operations.getNationalAreas.openApiPath)
+    return Response.json(nationwideResponse());
   const organization = /\/organizations\/(\d+)\/(rounds|bidders)$/.exec(pathname);
   if (organization === null) return undefined;
   const [, id, kind] = organization;
@@ -151,7 +155,11 @@ function privateResponse(
     return scene === 'norecent' ? problem(503) : Response.json(bidHistoryResponse(chosen));
   }
   if (pathname === myEnteredAuctionsV1Operations.listMyEnteredAuctions.openApiPath)
-    return known ? Response.json(enteredResponse(notices(), chosen)) : problem(403);
+    return known
+      ? Response.json(
+          enteredResponse(notices(), chosen, params.getAll('include').includes('amounts'))
+        )
+      : problem(403);
   if (pathname === myNoticeValuesV1Operations.getMyNoticeValues.openApiPath) {
     if (!known) return problem(403);
     if (scene === 'novalue') return problem(503);
@@ -167,10 +175,7 @@ function privateResponse(
     );
     return Response.json(
       methodsResponse({
-        auctions:
-          linked.length === 0
-            ? []
-            : homeSource(linked, scene === 'solo' || scene === 'varied' ? scene : 'usual'),
+        auctions: linked.length === 0 ? [] : homeSource(linked, 'usual'),
         businesses: linked,
         linked: scene !== 'zero',
         nameOf: () => ({ name: '가나푸드', businessId: null }),

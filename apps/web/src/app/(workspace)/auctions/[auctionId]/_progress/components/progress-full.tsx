@@ -4,6 +4,9 @@
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 import Link from 'next/link';
 
+import { OfferValue } from '@/entities/own-value/components/offer-value';
+import { PlacePlot } from '@/entities/value-place/components/place-plot';
+import { placeRounds } from '@/entities/value-place/utils/place-plot';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { buttonVariants } from '@/shared/ui/button';
@@ -15,14 +18,13 @@ import { isFew } from '@/app/(workspace)/auctions/[auctionId]/_utils/business-ce
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useExtensionMissing } from '../hooks/use-extension-missing';
 import { useProgress } from '../hooks/use-progress';
-import { placeRounds } from '../utils/place-plot';
+import { pastNotices } from '../utils/past-notices';
 import { placeMarks, valueSheet } from '../utils/value-sheet';
-import { OfferValue } from './offer-value';
 import { PastWins } from './past-wins';
-import { PlacePlot } from './place-plot';
 import { ProgressSteps } from './progress-steps';
 import { isLongTime, ProgressTime } from './progress-time';
 import { ValueTable } from './value-table';
+import './notice-value.css';
 
 export default function ProgressFull({
   outcome
@@ -54,7 +56,9 @@ export default function ProgressFull({
           <OfferValue name={standing.name} face={offer} hasBelow={entered > 0} />
         )}
         <PlacePlot
-          rounds={rounds.kind === 'ready' ? placeRounds(rounds.value, notice.floorRate) : []}
+          rounds={
+            rounds.kind === 'ready' ? placeRounds(pastNotices(rounds.value, notice.floorRate)) : []
+          }
           marks={placeMarks(rows)}
           standingKey={standingId}
         />

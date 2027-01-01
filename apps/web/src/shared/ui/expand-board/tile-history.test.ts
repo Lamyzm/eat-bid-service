@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createTileHistory, isClosedBehind } from './tile-history';
+import { createTileHistory, isClosedBehind, stepsToClosed } from './tile-history';
 
 const HOST = 'https://eatbid.example';
 const HOME = `${HOST}/home`;
@@ -156,6 +156,29 @@ describe('펼침판의 뒤로 가기 규칙', () => {
     expect(where()).toEqual({ index: 1, now: '/home?open=map' });
     await history.close();
     expect(where()).toEqual({ index: 0, now: '/home' });
+  });
+});
+
+describe('닫힌 판이 몇 칸 뒤인가', () => {
+  const KEYS = ['open', 'only'];
+  const TABLE = `${HOME}?open=value`;
+  const FIRM = `${HOME}?open=value&only=7`;
+
+  test('열린 칸 안에서 한 단계 더 들어갔으면 두 칸 뒤다', () => {
+    expect(stepsToClosed([TABLE, HOME, LIST], FIRM, KEYS)).toBe(2);
+    expect(stepsToClosed([HOME, LIST], TABLE, KEYS)).toBe(1);
+    expect(stepsToClosed([HOME], FIRM, KEYS)).toBe(1);
+  });
+
+  test('안으로 들어간 뒤 다른 칸으로 바꿔 끼웠어도 닫힌 판까지 센다', () => {
+    expect(stepsToClosed([TABLE, HOME], opened('due'), KEYS)).toBe(2);
+  });
+
+  test('닫힌 판에 닿기 전에 다른 화면이나 다른 검색 값이 나오면 0이다', () => {
+    expect(stepsToClosed([TABLE, LIST, HOME], FIRM, KEYS)).toBe(0);
+    expect(stepsToClosed([TABLE, HOME], `${FIRM}&area=48`, KEYS)).toBe(0);
+    expect(stepsToClosed([TABLE, null, HOME], FIRM, KEYS)).toBe(0);
+    expect(stepsToClosed([], FIRM, KEYS)).toBe(0);
   });
 });
 
