@@ -4,10 +4,10 @@
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
 import {
-  otherOffer,
+  isSameValue,
   type OwnValue
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
-import type { ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
+import { hasItem, type ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { ratePercent, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -37,11 +37,24 @@ export interface NowColumn {
   /** 고른 사업장이 넣은 값과 추천이다. 표는 둘이 같아도 줄마다 적는다. */
   readonly mine: Rate | null;
   readonly eatbid: Rate | null;
-  /** 고른 사업장의 값이다. 넣은 값과 추천이 같으면 넣은 값 하나만 선다. */
+  /** 추천대로 넣었다. 둘이 한 점이므로 둘 다 켜져 있으면 넣은 값만 선다. */
+  readonly followed: boolean;
+  readonly others: readonly NowDot[];
+  /** 열 아래에 적는 말이다. 명단을 기다리는 동안은 머리의 단계가 말하므로 없다. */
+  readonly note: string | null;
+}
+
+/** 끈 줄을 뺀 이번 열이다. */
+export interface DrawnNow {
   readonly marks: readonly NowMark[];
   readonly others: readonly NowDot[];
-  /** 열 아래에 적는 말이다. */
-  readonly note: string;
+}
+
+export interface NowSwitch {
+  /** 고른 사업장이 넣은 값과 추천의 줄이다. 다른 사업장의 추천도 추천 줄을 따른다. */
+  readonly isOn: (key: NowMark['key']) => boolean;
+  /** 다른 사업장이 넣은 값의 줄이다. */
+  readonly isOwnOn: (party: string | null) => boolean;
 }
 
 export function nowColumn(input: {
@@ -67,53 +80,52 @@ export function nowColumn(input: {
       ? [{ businessId, party, kind: 'eatbid', rate: eatbid.value.rate }]
       : [];
   });
-  const marks = standing === undefined ? [] : marksOf(standing);
-  const firms = others.length + (marks.length === 0 ? 0 : 1);
+  const mine = standing?.bid ?? null;
+  const offer = standing?.eatbid.kind === 'value' ? standing.eatbid.value : null;
+  const firms = others.length + (mine === null && offer === null ? 0 : 1);
   return {
     auctionId,
     monthDay,
     name: standing?.name ?? null,
-    mine: standing?.bid?.rate ?? null,
-    eatbid: standing?.eatbid.kind === 'value' ? standing.eatbid.value.rate : null,
-    marks,
+    mine: mine?.rate ?? null,
+    eatbid: offer?.rate ?? null,
+    followed: mine !== null && offer !== null && isSameValue(mine, offer),
     others,
-    note: firms > 1 ? `${firms}곳 값` : opened ? '명단 전' : '개찰 전'
+    note: firms > 1 ? `${firms}곳 값` : opened ? null : '개찰 전'
   };
 }
 
-function marksOf(value: OwnValue): readonly NowMark[] {
-  const { bid, eatbid } = value;
-  const offer = bid === null ? (eatbid.kind === 'value' ? eatbid.value : null) : otherOffer(value);
-  return [
-    ...(bid === null
-      ? []
-      : [{ key: 'mine' as const, name: '넣은 값', look: LOOKS.mine, rate: bid.rate }]),
-    ...(offer === null
-      ? []
-      : [{ key: 'eatbid' as const, name: RECOMMENDED_NAME, look: LOOKS.eatbid, rate: offer.rate }])
-  ];
-}
-
-/** 켠 줄만 남긴다. 다른 사업장이 넣은 값은 어느 줄도 아니라 늘 남는다. */
-export function shownNow(now: NowColumn, isOn: (key: NowMark['key']) => boolean): NowColumn {
+/** 끈 줄을 먼저 빼고 같은 값을 합친다. 합친 뒤에 빼면 넣은 값을 끌 때 켜 둔 추천까지 사라진다. */
+export function drawNow(
+  { mine, eatbid, followed, others }: NowColumn,
+  { isOn, isOwnOn }: NowSwitch
+): DrawnNow {
+  const bid = isOn('mine') ? mine : null;
+  const offer = isOn('eatbid') && !(followed && bid !== null) ? eatbid : null;
   return {
-    ...now,
-    marks: now.marks.filter(({ key }) => isOn(key)),
-    others: isOn('eatbid') ? now.others : now.others.filter(({ kind }) => kind === 'own')
+    marks: [
+      ...(bid === null
+        ? []
+        : [{ key: 'mine' as const, name: '넣은 값', look: LOOKS.mine, rate: bid }]),
+      ...(offer === null
+        ? []
+        : [{ key: 'eatbid' as const, name: RECOMMENDED_NAME, look: LOOKS.eatbid, rate: offer }])
+    ],
+    others: others.filter(({ kind, party }) => (kind === 'own' ? isOwnOn(party) : isOn('eatbid')))
   };
 }
 
 /** 세로축이 담아야 하는 값이다. 추천만 담는다. 넣은 값은 자릿수를 빠뜨려 크게 벗어날 수 있어, 벗어나면 세모로 가리킨다. */
-export function nowSpan({ marks, others }: NowColumn): readonly Rate[] {
+export function nowSpan({ eatbid, others }: NowColumn): readonly Rate[] {
   return [
-    ...marks.filter(({ key }) => key === 'eatbid').map(({ rate }) => rate),
+    ...(eatbid === null ? [] : [eatbid]),
     ...others.filter(({ kind }) => kind === 'eatbid').map(({ rate }) => rate)
   ];
 }
 
 /** 그 품목의 지난 공고를 보고 있을 때만 이번 값을 나란히 세운다. 다른 품목의 낙찰값과는 견줄 수 없다. 비어 있으면 전체 품목이다. */
-export function sharesItem(picked: readonly ItemPick[], items: readonly ItemPick[]): boolean {
-  return picked.length === 0 || picked.some((item) => items.includes(item));
+export function sharesItem(picked: readonly ItemPick[], items: readonly string[]): boolean {
+  return hasItem({ items }, picked);
 }
 
 /** 이번 열을 골랐을 때 읽어 주는 글이다. */

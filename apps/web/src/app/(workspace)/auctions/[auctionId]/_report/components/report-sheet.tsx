@@ -127,7 +127,7 @@ function Past({ report }: { readonly report: Report }) {
       {(found) => {
         const rounds = found.filter(({ win }) => win !== null).slice(-ROUNDS);
         if (rounds.length === 0) return null;
-        const series = faceSeries(rounds, standing, values);
+        const series = faceSeries(rounds, standing, values, null);
         const { heads, rows } = pastSheet(rounds, series);
         return (
           <>

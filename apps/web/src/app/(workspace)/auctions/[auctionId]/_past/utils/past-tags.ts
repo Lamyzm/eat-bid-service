@@ -8,7 +8,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import type { NowColumn } from './now-column';
+import type { DrawnNow } from './now-column';
 import type { PastScale } from './past-scale';
 import type { PastSeries } from './past-series';
 
@@ -70,7 +70,7 @@ export function pastTags(input: {
 /** `이번` 열의 값표다. 이름은 사업장이 아니라 넣은 값인지 추천인지를 말한다. */
 export function nowTags(input: {
   readonly scale: PastScale;
-  readonly now: NowColumn;
+  readonly now: DrawnNow;
   readonly room?: number;
   readonly top?: number;
 }): readonly PastTag[] {

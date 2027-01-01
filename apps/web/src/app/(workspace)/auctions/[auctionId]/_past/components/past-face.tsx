@@ -9,6 +9,7 @@ import { formatValuePercent } from '@/shared/lib/number-format';
 import {
   LegendMark,
   LegendToggle,
+  LegendToggles,
   TileCaption,
   TileFigure,
   TileLegend,
@@ -21,7 +22,7 @@ import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/
 import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { nowSpan, shownNow, type NowColumn } from '../utils/now-column';
+import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
 import { pastScale } from '../utils/past-scale';
@@ -78,7 +79,7 @@ export function PastFace({
       </>
     );
   const recent = roundsAround(awarded, openId, MOST);
-  const series = faceSeries(recent, standing, values);
+  const series = faceSeries(recent, standing, values, now);
   const isOn = (key: string) => lineShown(shown, key, true);
   return (
     <>
@@ -95,7 +96,9 @@ export function PastFace({
         <LegendMark className='rounded-full border-2 border-plot-floor bg-panel'>
           하한미달
         </LegendMark>
-        <LineToggles series={series} isOn={isOn} onShow={onShow} />
+        <LegendToggles>
+          <LineToggles series={series} isOn={isOn} onShow={onShow} />
+        </LegendToggles>
       </TileLegend>
       <TileFigure>
         <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
@@ -167,7 +170,8 @@ function FacePlot({
   const room = Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)));
   const rounds = roundsAround(recent, openId, now === null ? room : Math.max(2, room - 1));
   // 줄을 꺼도 축은 그대로여야 점이 오르내리지 않는다. 축은 모든 줄로 셈하고 그림에는 켠 줄만 선다.
-  const drawn = now === null ? null : shownNow(now, isOn);
+  // 접힌 칸에는 다른 사업장의 줄이 없어 그 점은 늘 선다.
+  const drawn = now === null ? null : drawNow(now, { isOn, isOwnOn: () => true });
   // 이번 열이 있으면 값표는 이번 값을 말하고, 지난 공고에는 띠를 두지 않는다.
   const active = now === null ? shownIndexOf(rounds, openId) : -1;
   const seen = seenSeries(all, rounds);
@@ -252,7 +256,7 @@ function FacePlot({
                 이번
               </text>
               <text x={plot.column / 2} y={height - 7} className='fill-tile-sub tabular-nums'>
-                {drawn.note}
+                {now?.note}
               </text>
             </g>
           </g>

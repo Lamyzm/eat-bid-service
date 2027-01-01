@@ -9,10 +9,7 @@ import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name
 
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import {
-  valuesAfter,
-  valuesBefore
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
+import { ownValuesIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 export interface OwnMark {
@@ -30,11 +27,7 @@ export function useOwnMark(): OwnMark | null {
   const found = outcome.kind === 'ready' ? outcome.value : null;
   return useMemo(() => {
     if (found === null || standingId === null) return null;
-    const values =
-      found.state === 'opened'
-        ? valuesAfter(found, businesses)
-        : valuesBefore(found.beforeOpening, businesses);
-    const own = values.find(({ businessId }) => businessId === standingId);
+    const own = ownValuesIn(found, businesses).find(({ businessId }) => businessId === standingId);
     if (own === undefined) return null;
     if (own.bid !== null)
       return { kind: 'mine', business: own.name, name: '넣은 값', rate: own.bid.rate };

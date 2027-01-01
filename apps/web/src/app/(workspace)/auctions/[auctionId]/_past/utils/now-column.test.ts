@@ -5,7 +5,7 @@ import type { MoneyRate, OwnValue } from '@/app/(workspace)/auctions/[auctionId]
 import { cutRateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import { nowColumn, nowSpan, sharesItem, shownNow, spokenNow } from './now-column';
+import { drawNow, nowColumn, nowSpan, sharesItem, spokenNow, type NowColumn } from './now-column';
 import { nowCellOf } from './past-cells';
 import type { PastLine } from './past-lines';
 import { pastScale } from './past-scale';
@@ -31,7 +31,14 @@ const columnOf = (values: readonly OwnValue[], opened = false) =>
     monthDay: '1월 4일',
     opened
   });
-const keysOf = (values: readonly OwnValue[]) => columnOf(values).marks.map(({ key }) => key);
+/** 끈 줄을 뺀 이번 열이다. */
+const drawnBut = (now: NowColumn, ...off: readonly string[]) =>
+  drawNow(now, {
+    isOn: (key) => !off.includes(key),
+    isOwnOn: (party) => !off.includes(party ?? '')
+  });
+const keysOf = (values: readonly OwnValue[], ...off: readonly string[]) =>
+  drawnBut(columnOf(values), ...off).marks.map(({ key }) => key);
 const lineOf = (key: string, kind: PastLine['kind'] = 'value') => ({ key, kind }) as PastLine;
 
 describe('지난 낙찰의 이번 열', () => {
@@ -58,9 +65,9 @@ describe('지난 낙찰의 이번 열', () => {
     expect(now.note).toBe('3곳 값');
   });
 
-  test('값이 한 곳뿐이면 개찰 전인지 명단을 기다리는지 적는다', () => {
+  test('값이 한 곳뿐이면 개찰 전이라고 적고, 명단을 기다리는 동안은 적지 않는다', () => {
     expect(columnOf([valueOf('1', null, money('88.1'))]).note).toBe('개찰 전');
-    expect(columnOf([valueOf('1', null, null)], true).note).toBe('명단 전');
+    expect(columnOf([valueOf('1', null, null)], true).note).toBeNull();
   });
 
   test('추천 줄을 끄면 다른 사업장의 추천도 꺼지고 넣은 값은 남는다', () => {
@@ -69,9 +76,26 @@ describe('지난 낙찰의 이번 열', () => {
       valueOf('2', money('89.0'), null),
       valueOf('3', null, money('88.3'))
     ]);
-    const off = shownNow(now, (key) => key !== 'eatbid');
+    const off = drawnBut(now, 'eatbid');
     expect(off.marks.map(({ key }) => key)).toEqual(['mine']);
     expect(off.others.map(({ kind }) => kind)).toEqual(['own']);
+  });
+
+  test('추천대로 넣은 사업장은 넣은 값 줄을 꺼도 추천이 남는다', () => {
+    const followed = [valueOf('1', money('88.639'), money('88.639'))];
+    expect(keysOf(followed, 'mine')).toEqual(['eatbid']);
+    expect(keysOf(followed, 'eatbid')).toEqual(['mine']);
+    expect(keysOf(followed, 'mine', 'eatbid')).toEqual([]);
+  });
+
+  test('다른 사업장의 줄을 끄면 그 사업장이 넣은 값만 꺼진다', () => {
+    const now = columnOf([
+      valueOf('1', null, money('88.1')),
+      valueOf('2', money('89.0'), null),
+      valueOf('3', money('89.1'), null),
+      valueOf('4', null, money('88.3'))
+    ]);
+    expect(drawnBut(now, 'p2').others.map(({ party }) => party)).toEqual(['p3', 'p4']);
   });
 
   test('축은 추천을 모두 담고, 자릿수를 빠뜨린 넣은 값은 세모로 가리킨다', () => {
@@ -86,13 +110,21 @@ describe('지난 낙찰의 이번 열', () => {
       null
     ]);
     expect(scale.placeNow(now.mine!)?.beyond).toBe('down');
-    expect(nowTags({ scale, now }).map(({ text }) => text)).toEqual(['91.400', '8.800']);
+    expect(nowTags({ scale, now: drawnBut(now) }).map(({ text }) => text)).toEqual([
+      '91.400',
+      '8.800'
+    ]);
   });
 
   test('다른 품목의 지난 공고를 보고 있으면 이번 값을 견주지 않는다', () => {
     expect(sharesItem([], ['육류'])).toBe(true);
     expect(sharesItem(['육류', '농산물'], ['육류'])).toBe(true);
     expect(sharesItem(['농산물'], ['육류'])).toBe(false);
+  });
+
+  test('품목을 모르는 공고는 품목 모름을 골랐을 때 이번 값을 세운다', () => {
+    expect(sharesItem(['unknown'], [])).toBe(true);
+    expect(sharesItem(['육류'], [])).toBe(false);
   });
 
   test('읽어 주는 글은 사업장 이름과 값을 말한다', () => {

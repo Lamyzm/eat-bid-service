@@ -1,16 +1,29 @@
 /** @module 책임: 옆으로 넘기는 그림에서 보이는 폭에 온전히 서는 열의 수와 양쪽에 가려진 열이 있는지를 재고, 폭이 바뀌어도 보던 열을 지킨다. */
 'use client';
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
-/** stand가 바뀌면 최근 끝에서 다시 시작한다. */
-export function useWholeColumns(count: number, columnRem: number, stand: string) {
+import { startingLast } from '../_utils/column-window';
+
+export function useWholeColumns({
+  count,
+  active,
+  columnRem,
+  stand
+}: {
+  readonly count: number;
+  /** 고른 열이다. 처음 설 때와 stand가 바뀔 때 이 열이 보이게 선다. 그 뒤에 골라도 그림이 저절로 넘어가지는 않는다. */
+  readonly active: number;
+  readonly columnRem: number;
+  readonly stand: string;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ fit: count, width: 0 });
   const { fit, width } = room;
   const [hidden, setHidden] = useState({ before: false, after: false });
-  /** 보이는 마지막 열이 몇 번째인지와, 그것을 잰 폭이다. */
-  const seen = useRef({ stand, last: count, width: 0 });
+  /** 보이는 마지막 열이 몇 번째인지와, 그것을 잰 폭이다. 폭을 재기 전에는 없다. */
+  const seen = useRef<{ stand: string; last: number; width: number } | null>(null);
+  const begin = useEffectEvent(() => startingLast({ count, fit, active }));
   const look = useCallback(() => {
     const view = scroller.current;
     if (view === null) return;
@@ -39,8 +52,8 @@ export function useWholeColumns(count: number, columnRem: number, stand: string)
 
   useLayoutEffect(() => {
     const view = scroller.current;
-    if (view === null) return;
-    const last = seen.current.stand === stand ? seen.current.last : count;
+    if (view === null || width === 0) return;
+    const last = seen.current?.stand === stand ? seen.current.last : begin();
     seen.current = { stand, last, width };
     view.scrollTo({ left: ((last - fit) * width) / fit });
     look();
@@ -49,7 +62,7 @@ export function useWholeColumns(count: number, columnRem: number, stand: string)
     const view = scroller.current;
     if (view === null) return;
     // 폭이 바뀌면 브라우저가 먼저 다른 열로 옮긴다. 사람이 넘긴 것이 아니므로 새로 맞출 때까지 적지 않는다.
-    if (view.getBoundingClientRect().width === seen.current.width)
+    if (seen.current !== null && view.getBoundingClientRect().width === seen.current.width)
       seen.current.last = Math.round(fit + (view.scrollLeft * fit) / width);
     look();
   };

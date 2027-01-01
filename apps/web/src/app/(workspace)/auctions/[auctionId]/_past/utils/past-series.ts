@@ -15,6 +15,8 @@ import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_ut
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
+import type { NowColumn } from './now-column';
+
 export interface PastSeries {
   readonly key: string;
   /** 범례와 표에 쓰는 이름이다. */
@@ -46,11 +48,12 @@ export function seenSeries(
   return series.filter(({ rateOf }) => rounds.some((round) => rateOf(round) !== null));
 }
 
-/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 보이는 회차에 값이 하나도 없는 줄은 뺀다. */
+/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 지난 회차와 이번 공고에 값이 하나도 없는 줄은 뺀다. */
 export function faceSeries(
   rounds: readonly Round[],
   standing: OwnBusiness | null,
-  values: EatbidValues
+  values: EatbidValues,
+  now: Pick<NowColumn, 'mine' | 'eatbid'> | null
 ): readonly PastSeries[] {
   const party = standing?.supplierPartyId ?? null;
   const all: readonly PastSeries[] = [
@@ -76,5 +79,7 @@ export function faceSeries(
     },
     recommendedSeries(values)
   ];
-  return seenSeries(all, rounds);
+  const coming = [now?.mine == null ? null : 'mine', now?.eatbid == null ? null : 'eatbid'];
+  const seen = seenSeries(all, rounds);
+  return all.filter((line) => seen.includes(line) || coming.includes(line.key));
 }

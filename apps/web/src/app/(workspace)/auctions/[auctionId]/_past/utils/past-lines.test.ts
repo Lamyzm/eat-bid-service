@@ -17,6 +17,8 @@ const ROUNDS = [
   roundOf('1', '2026-09-10T02:00:00Z', { 91: '88.900' }),
   roundOf('2', '2026-12-10T02:00:00Z', { 91: '88.700' })
 ];
+/** 고른 사업장이 넣은 적 없는 지난 공고다. */
+const FRESH = [roundOf('3', '2026-11-10T02:00:00Z', {})];
 const VALUES = valuesOf([
   { auctionId: '1', replay: '88.451' },
   { auctionId: '2', replay: '88.452', won: true }
@@ -67,10 +69,18 @@ describe('넣지 않은 이 공고에서 받은 추천', () => {
 
 describe('접힌 지난 낙찰의 범례', () => {
   test('사업장, 실제 낙찰, 추천의 차례로 하나씩 선다', () => {
-    expect(faceSeries(ROUNDS, STANDING, VALUES).map(({ name }) => name)).toEqual([
+    expect(faceSeries(ROUNDS, STANDING, VALUES, null).map(({ name }) => name)).toEqual([
       '가나푸드',
       '실제 낙찰',
       'eatbid 추천'
     ]);
+  });
+
+  test('이 학교에 넣은 적이 없어도 이번 공고에 값이 있으면 그 줄이 선다', () => {
+    const namesOf = (now: Parameters<typeof faceSeries>[3]) =>
+      faceSeries(FRESH, STANDING, valuesOf([]), now).map(({ name }) => name);
+    expect(namesOf(null)).toEqual(['실제 낙찰']);
+    expect(namesOf({ mine: null, eatbid: rateOf('88.620') })).toEqual(['실제 낙찰', 'eatbid 추천']);
+    expect(namesOf({ mine: rateOf('88.700'), eatbid: rateOf('88.620') })).toHaveLength(3);
   });
 });

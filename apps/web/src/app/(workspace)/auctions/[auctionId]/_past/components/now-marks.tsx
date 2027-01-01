@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn';
 
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
 import { LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import type { NowColumn } from '../utils/now-column';
+import type { DrawnNow } from '../utils/now-column';
 import type { PastScale } from '../utils/past-scale';
 
 /** 넣은 값과 추천이 겹치지 않게 옆으로 벌리는 거리다. */
@@ -16,7 +16,7 @@ export function NowMarks({
   radius,
   led
 }: {
-  readonly now: NowColumn;
+  readonly now: DrawnNow;
   readonly scale: PastScale;
   readonly column: number;
   readonly radius: number;

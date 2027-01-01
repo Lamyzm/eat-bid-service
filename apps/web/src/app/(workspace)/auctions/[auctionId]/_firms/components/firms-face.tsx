@@ -34,10 +34,11 @@ export function FirmsFace({
       </TileCaption>
       <TileFigure>
         <ol data-slot='firm-lines' start={2}>
-          {runnerRows(winners, businesses).map(({ party, name, wins, rank, mine }) => (
+          {runnerRows(winners, businesses).map(({ party, name, wins, rank, mine, kept }) => (
             <li
               key={party}
               value={rank}
+              data-kept={kept || undefined}
               data-tile-tone={mine ? 'sky' : undefined}
               className='text-tile-ink'
             >

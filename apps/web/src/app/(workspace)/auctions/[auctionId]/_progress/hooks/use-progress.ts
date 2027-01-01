@@ -9,10 +9,7 @@ import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/u
 import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import {
-  valuesAfter,
-  valuesBefore
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
+import { ownValuesIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { crowdGuess } from '../utils/crowd';
 import { leadLines, presentFailed, presentProgress } from '../utils/progress';
 import { stripValues } from '../utils/strip-values';
@@ -52,10 +49,7 @@ export function useProgress(outcome: MyAuctionOutcomeV1Response) {
   const strip = useMemo(
     () =>
       stripValues({
-        values:
-          outcome.state === 'opened'
-            ? valuesAfter(outcome, businesses)
-            : valuesBefore(outcome.beforeOpening, businesses),
+        values: ownValuesIn(outcome, businesses),
         businesses,
         standingId,
         biddable,

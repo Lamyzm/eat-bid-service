@@ -3,8 +3,8 @@
  */
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
-import { nowSpan, shownNow, type NowColumn } from './now-column';
-import type { PastLine } from './past-lines';
+import { drawNow, nowSpan, type DrawnNow, type NowColumn } from './now-column';
+import { OWN_GROUP, ownKey, type PastLine } from './past-lines';
 import { pastScale, type PastScale } from './past-scale';
 
 export interface PastPicture {
@@ -38,6 +38,11 @@ export function pictureScale(
 }
 
 /** 켠 줄의 값만 남긴다. 줄이 없는 값은 끌 수 없어 늘 보인다. */
-export function drawnNow(now: NowColumn, lines: readonly PastLine[]): NowColumn {
-  return shownNow(now, (key) => lines.find((line) => line.key === key)?.on ?? true);
+export function drawnNow(now: NowColumn, lines: readonly PastLine[]): DrawnNow {
+  const stateOf = (key: string) => lines.find((line) => line.key === key)?.on;
+  return drawNow(now, {
+    isOn: (key) => stateOf(key) ?? true,
+    isOwnOn: (party) =>
+      (party === null ? undefined : stateOf(ownKey(party))) ?? stateOf(OWN_GROUP) ?? true
+  });
 }

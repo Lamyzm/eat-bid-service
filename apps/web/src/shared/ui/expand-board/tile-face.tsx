@@ -119,15 +119,27 @@ export function LegendToggle({
   return (
     <Toggle
       variant='outline'
-      size='sm'
       data-slot='legend-toggle'
       pressed={pressed}
       onPressedChange={onPressedChange}
-      className='not-aria-pressed:bg-transparent not-aria-pressed:text-ink-3'
+      // 칸 전체를 덮은 누름 자리(z-1)보다 앞에 선다.
+      className='relative z-2 max-w-48 rounded-cta border-line text-table font-semibold text-ink-3 aria-pressed:bg-panel aria-pressed:text-ink-1'
     >
       <span aria-hidden className={cn('size-2.5 shrink-0', className, !pressed && 'opacity-35')} />
       <span className='truncate'>{children}</span>
     </Toggle>
+  );
+}
+
+/** 켜고 끄는 범례가 서는 자리다. 켤 줄이 없어도 높이를 남겨, 줄이 생기거나 없어져도 아래 그림이 움직이지 않는다. 좁은 칸에서는 늘 둘째 줄에 선다. */
+export function LegendToggles({ children }: { readonly children: ReactNode }) {
+  return (
+    <span
+      data-slot='legend-toggles'
+      className='flex min-h-8 basis-full flex-wrap gap-x-4 gap-y-1.5 @2xl/tile:basis-auto'
+    >
+      {children}
+    </span>
   );
 }
 

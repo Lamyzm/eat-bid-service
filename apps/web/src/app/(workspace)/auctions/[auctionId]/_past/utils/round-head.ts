@@ -24,7 +24,7 @@ export function spansYears(rounds: readonly Round[]): boolean {
 }
 
 /**
- * 날짜순은 해가 바뀌는 자리에만 해를 적고, 비교는 떨어진 공고끼리라 늘 적는다. 지금 연 공고의 머리에는 해 대신 `이 공고`가 서고, 밀린 해는 바로 다음 공고가 적는다.
+ * 날짜순은 해가 바뀌는 자리에만 해를 적고, 비교는 떨어진 공고끼리라 늘 적는다. 지금 연 공고의 머리에는 해 자리에 `이 공고`가 서므로 해를 날짜 앞에 붙인다.
  */
 export function headOf(
   rounds: readonly Round[],
@@ -48,15 +48,13 @@ export function headOf(
       item: itemText(round.items),
       firm: round.win?.name ?? null
     };
-  const starts = (at: number) => {
-    const [before, here] = [rounds[at - 1], rounds[at]];
-    return here !== undefined && (before === undefined || yearOf(before) !== yearOf(here));
-  };
-  const pushed = rounds[index - 1]?.auctionId === openId && starts(index - 1);
+  const before = rounds[index - 1];
+  const starts = before === undefined || yearOf(before) !== yearOf(round);
+  const day = `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`;
   return {
     open,
-    year: !open && (starts(index) || pushed) ? year : null,
-    day: `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`,
+    year: starts && !open ? year : null,
+    day: starts && open ? `${date.slice(2, 4)}.${day}` : day,
     item: items ? itemText(round.items) : null,
     firm: null
   };

@@ -84,6 +84,8 @@ function Bars({
   // 끝의 막대면 숫자가 안쪽으로 밀리므로 가리는 막대도 함께 밀린다.
   const middle = Math.max(COVERED, Math.min(BARS - 1 - COVERED, hit));
   const around = bars.slice(middle - COVERED, middle + COVERED + 1);
+  const own = heightOf(bars[hit]?.count ?? 0);
+  const rise = Math.max(...around.map(({ count }) => heightOf(count)));
   return (
     <div aria-hidden className='flex h-full flex-col'>
       <div className={cn('relative flex min-h-0 flex-1 items-end', mark && 'mt-5')}>
@@ -99,18 +101,29 @@ function Bars({
           </span>
         ))}
         {mark === undefined ? null : (
-          <span
-            className={cn(
-              'absolute -translate-x-1/2 text-table font-bold tabular-nums',
-              TONES[mark.tone].text
-            )}
-            style={{
-              left: `clamp(1.5rem, ${((hit + 0.5) / BARS) * 100}%, calc(100% - 1.5rem))`,
-              bottom: `${Math.max(...around.map(({ count }) => heightOf(count)))}%`
-            }}
-          >
-            {rateDigits(mark.rate)}
-          </span>
+          <>
+            {/* 숫자가 제 막대보다 높이 서므로 둘을 줄로 잇는다. */}
+            <span
+              className={cn('absolute w-0.5 -translate-x-1/2', TONES[mark.tone].bar)}
+              style={{
+                left: `${((hit + 0.5) / BARS) * 100}%`,
+                bottom: `${own}%`,
+                height: `${rise - own}%`
+              }}
+            />
+            <span
+              className={cn(
+                'absolute -translate-x-1/2 text-table font-bold tabular-nums',
+                TONES[mark.tone].text
+              )}
+              style={{
+                left: `clamp(1.5rem, ${((hit + 0.5) / BARS) * 100}%, calc(100% - 1.5rem))`,
+                bottom: `${rise}%`
+              }}
+            >
+              {rateDigits(mark.rate)}
+            </span>
+          </>
         )}
       </div>
       <div className='relative mt-1 h-4 text-table leading-4 font-medium text-tile-sub tabular-nums'>

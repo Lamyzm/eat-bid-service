@@ -21,10 +21,11 @@ describe('지난 낙찰의 머리', () => {
     expect(headsOf('9').map((head) => head?.year)).toEqual(['25년', '26년', null]);
   });
 
-  test('지금 연 공고에 가린 해는 다음 공고가 적는다', () => {
+  test('지금 연 공고가 그해의 첫 공고면 해를 날짜에 붙인다', () => {
     const heads = headsOf('1');
     expect(heads.map((head) => head?.open)).toEqual([false, true, false]);
-    expect(heads.map((head) => head?.year)).toEqual(['25년', null, '26년']);
+    expect(heads.map((head) => head?.year)).toEqual(['25년', null, null]);
+    expect(heads.map((head) => head?.day)).toEqual(['12.1', '26.1.5', '2.2']);
   });
 
   test('여러 해가 섞였는지는 한국 날짜로 본다', () => {

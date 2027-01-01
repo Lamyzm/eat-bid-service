@@ -20,7 +20,7 @@ describe('보고서의 지난 낙찰 표', () => {
       { auctionId: '1', replay: '88.451' },
       { auctionId: '2', replay: '88.452' }
     ]);
-    const { rows } = pastSheet(ROUNDS, faceSeries(ROUNDS, STANDING, values));
+    const { rows } = pastSheet(ROUNDS, faceSeries(ROUNDS, STANDING, values, null));
     expect(rows.map(({ name }) => name)).toEqual(['가나푸드', '실제 낙찰', 'eatbid 추천', '하한']);
     expect(rows[2]?.cells).toEqual(['88.451', '88.452']);
   });

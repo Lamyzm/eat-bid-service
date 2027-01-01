@@ -45,6 +45,8 @@ export interface RegionBand {
 
 /** 고른 사업장이 아닌 내 사업장의 줄 이름이다. */
 export const ownKey = (party: string) => `own-${party}`;
+/** 다른 내 사업장을 한데 묶은 줄이다. */
+export const OWN_GROUP = 'own';
 
 /** 내 사업장이나 추천의 줄이다. 이번 공고에 값이 없으면 빈칸이 아니라 `–`로 적는다. */
 export function isOwnLine(key: string): boolean {
@@ -154,11 +156,11 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
     ...(grouped
       ? [
           {
-            key: 'own',
+            key: OWN_GROUP,
             kind: 'group' as const,
             name: '다른 내 사업장',
             look: LOOKS.own,
-            on: isOn('own', true),
+            on: isOn(OWN_GROUP, true),
             joined: false,
             countedIn: NEVER,
             rateOf: NO_PLACE,
