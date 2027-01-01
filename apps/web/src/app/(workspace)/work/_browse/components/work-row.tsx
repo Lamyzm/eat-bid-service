@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { WorkRowView } from '../utils/present-work-groups';
 import { BusinessValues } from './business-values';
-import { OpenInEat } from './open-in-eat';
+import { OpenInEat } from '@/app/(workspace)/work/_components/open-in-eat';
 
 function School({ row }: { readonly row: WorkRowView }) {
   // 같은 학교가 이어지면 꺾은 선 하나만 두고 이름은 낭독에만 남긴다(확정 시안 work.html `.cont`). 회색 이름을 되풀이하면 학교 이름이

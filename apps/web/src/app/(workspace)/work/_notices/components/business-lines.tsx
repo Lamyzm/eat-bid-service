@@ -9,10 +9,10 @@ import { withoutPercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
-import { absentText } from '../utils/notice-marks';
-import { enteredCount, type OwnLine } from '../utils/notice-own';
+import { absentText } from '@/app/(workspace)/work/_utils/absent-text';
+import { enteredCount, type OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import { lineKey } from '../utils/past-notices';
-import { LockedPercent } from './locked-percent';
+import { LockedPercent } from '@/app/(workspace)/work/_components/locked-percent';
 
 export function BusinessLines({
   lines,

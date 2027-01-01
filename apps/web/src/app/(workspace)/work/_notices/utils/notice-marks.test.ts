@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { EnteredValue, OfferState } from '@/entities/own-value/utils/own-value';
 import { cellMarks, cellsPerRow, columnMarks, markShape } from './notice-marks';
-import type { OwnLine } from './notice-own';
+import type { OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 
 const VALUE: OfferState = { kind: 'value', value: { percent: '90.012%', won: '1000' } };
 const NONE: OfferState = { kind: 'none', byFloorRate: true };

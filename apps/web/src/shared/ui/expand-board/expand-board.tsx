@@ -12,18 +12,20 @@ import {
   createContext,
   use,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode
+  type ReactNode,
+  type RefObject
 } from 'react';
 
 import { isFirstEntry, markEntered } from '@/shared/ui/entry-roll';
 import { MotionProvider } from '@/shared/ui/motion';
 
 import { useBoardDismiss } from './use-board-dismiss';
-import { useOpenTile } from './use-open-tile';
+import { useOpenTile, type InnerValues } from './use-open-tile';
 
 interface BoardState {
   /** 열린 칸 id다. 바탕 칸이 없는 판에서는 이 판에 없는 id일 수 있다 — 그때는 아무 칸도 자기 id와 맞지 않아 판이 닫힌 모습으로 선다. */
@@ -32,8 +34,11 @@ interface BoardState {
   readonly isEntering: boolean;
   /** 다른 칸이 열리지 않은 동안 펼쳐져 있는 칸이다. 없는 판은 모두 닫힌 모습으로 선다. */
   readonly baseId: string | null;
-  readonly open: (tileId: string) => void;
+  /** @param inner 열린 칸 안에서 함께 고를 것이다(`ExpandBoard inner`). 방문 기록은 한 칸만 쌓인다. */
+  readonly open: (tileId: string, inner?: InnerValues) => void;
   readonly close: () => void;
+  /** 열린 칸이 안에서 한 단계 더 들어가 있으면, Esc를 누를 때 그 단계만 나오는 일이다. */
+  readonly innerStep: RefObject<(() => void) | null>;
 }
 
 const BoardContext = createContext<BoardState | null>(null);
@@ -44,6 +49,19 @@ export function useBoard(): BoardState {
   return board;
 }
 
+/** 펼친 내용이 안에서 한 단계 더 들어가 있는 동안(`active`) Esc가 칸을 닫지 않고 `leave`를 부르게 한다. `✕`와 빈 바탕은 그대로 칸을 닫는다. */
+export function useInnerStep(active: boolean, leave: () => void): void {
+  const { innerStep } = useBoard();
+  const onLeave = useEffectEvent(leave);
+  useEffect(() => {
+    if (!active) return;
+    innerStep.current = () => onLeave();
+    return () => {
+      innerStep.current = null;
+    };
+  }, [active, innerStep]);
+}
+
 /** 칸의 큰 숫자가 처음 보일 때 굴러 설지다. 판 밖에 놓은 칸 조각(뼈대, 부품 미리보기)은 굴리지 않는다. */
 export function useIsEntering(): boolean {
   return use(BoardContext)?.isEntering ?? false;
@@ -52,6 +70,7 @@ export function useIsEntering(): boolean {
 export function ExpandBoard({
   label,
   base,
+  inner,
   children
 }: {
   /** 판의 이름이다(`홈`, `공고 상세`). 읽기 도구가 판을 이 이름으로 찾는다. */
@@ -62,10 +81,12 @@ export function ExpandBoard({
    * 적힌 이름이 이 판에 없으면 바탕 칸이 펼쳐진다 — 서버의 첫 그림부터 그래야 해서 칸이 그려지기 전에 이름을 받는다.
    */
   readonly base?: { readonly id: string; readonly others: readonly string[] };
+  /** 열린 칸 안에서만 뜻이 있는 주소 값의 이름이다(사업장별 표에서 고른 사업장). 칸을 바꾸거나 닫으면 함께 지운다. */
+  readonly inner?: readonly string[];
   /** `BoardColumn`·`BoardRow`·`BoardCell`로 나눈 배치다. */
   readonly children: ReactNode;
 }) {
-  const { openId: addressId, open, close } = useOpenTile();
+  const { openId: addressId, open, close } = useOpenTile(inner);
   const baseId = base?.id ?? null;
   const openId =
     base === undefined || (addressId !== null && base.others.includes(addressId))
@@ -73,15 +94,21 @@ export function ExpandBoard({
       : base.id;
   const frame = useMovedMark(openId);
   const isEntering = useEntry(label, openId);
-  useBoardDismiss(openId !== baseId, () => void close());
+  const innerStep = useRef<(() => void) | null>(null);
+  useBoardDismiss(openId !== baseId, {
+    onEscape: () => (innerStep.current === null ? void close() : innerStep.current()),
+    onGround: () => void close()
+  });
   const board = useMemo(
     () => ({
       openId,
       baseId,
       isEntering,
       // 바탕 칸을 여는 것은 지금 열린 칸을 닫는 것이다. 주소에 따로 적으면 뒤로 가기가 한 번 헛돈다.
-      open: (tileId: string) => (tileId === baseId ? void close() : open(tileId)),
-      close: () => void close()
+      open: (tileId: string, chosen?: InnerValues) =>
+        tileId === baseId ? void close() : open(tileId, chosen),
+      close: () => void close(),
+      innerStep
     }),
     [openId, baseId, isEntering, open, close]
   );

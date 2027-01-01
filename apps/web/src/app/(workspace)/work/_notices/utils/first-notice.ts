@@ -3,7 +3,7 @@ import { maxNoticeValueIds } from '@eatbid/contracts/api/v1/me';
 
 import type { OpenAuction } from '@/api/auctions';
 
-import { canEnter, type NoticeOwn } from './notice-own';
+import { canEnter, type NoticeOwn } from '@/app/(workspace)/work/_utils/notice-own';
 
 /**
  * 아직 넣지 않은 사업장의 값이 있는 첫 공고다. 이용권이 없어 가려진 값도 있는 값으로 본다. 하나도 없으면 목록의 첫 공고다. 답이 오지 않은 공고를 만나면 고르지

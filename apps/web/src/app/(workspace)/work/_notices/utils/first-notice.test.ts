@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { notice } from '@/app/(workspace)/work/__fixtures__/notices';
 import type { OfferState } from '@/entities/own-value/utils/own-value';
 import { firstNotice } from './first-notice';
-import type { NoticeOwn, OwnLine } from './notice-own';
+import type { NoticeOwn, OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 
 const VALUE: OfferState = { kind: 'value', value: { percent: '90.012%', won: '1000' } };
 const LOCKED: OfferState = { kind: 'locked' };

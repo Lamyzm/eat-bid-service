@@ -1,0 +1,208 @@
+/* 사업장별 추천 표다(#1557): 공고가 가로줄, 사업장이 세로줄이다. 머리 줄과 학교 이름은 붙박이고 나머지가 그 아래로 움직인다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='firm-table-note'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    @variant max-lg {
+      > [data-slot='mark-legend'] {
+        margin-left: 0;
+      }
+    }
+  }
+  [data-slot='firm-table'] {
+    --name: 12.75rem;
+    --head: 2.5rem;
+    --row: 2.25rem;
+    /* 열이 창보다 넓으면 옆으로 민다. 머리와 이름 칸이 이 상자의 폭까지 붙어 있어야 한다. */
+    min-width: calc(var(--name) + var(--firms) * 4.5rem);
+    @media (width >= 1024px) and (height > 800px) {
+      --row: 2.625rem;
+    }
+    @media (width >= 1800px) {
+      --name: 22rem;
+    }
+    @variant max-lg {
+      --name: 8rem;
+      --head: 3rem;
+      --row: 3.25rem;
+    }
+  }
+  [data-tile='value'] [data-slot='tile-sheet-scroll']:has([data-slot='firm-table']) {
+    overflow: auto;
+  }
+}
+
+/* 표 부품(kit)이 칸의 높이, 여백, 맞춤을 utility로 준다. 같은 층에서 이긴다. */
+@layer utilities {
+  [data-slot='firm-table'] {
+    table {
+      table-layout: fixed;
+      font-size: 0.9375rem;
+    }
+    thead {
+      z-index: 3;
+    }
+    :is(th, td) {
+      height: var(--row);
+      padding: 0;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+    /* 이름 칸이다. 값이 그 뒤로 지나가므로 바탕이 비치지 않는다. */
+    :is(th:first-child) {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      width: var(--name);
+      /* 옆으로 밀린 값이 판의 왼쪽 여백에서 다시 보이지 않게 가린다. */
+      box-shadow: -0.75rem 0 0 var(--eb-panel);
+      padding-left: 0.75rem;
+      text-align: left;
+    }
+    thead th {
+      height: var(--head);
+      border-bottom: 1px solid var(--eb-line);
+      > button {
+        /* 옆으로 밀린 이름을 보일 때 붙박인 학교 칸 아래에 서지 않는다. */
+        scroll-margin-left: var(--name);
+        display: block;
+        overflow: hidden;
+        width: calc(100% - 0.25rem);
+        height: 2rem;
+        margin-inline: auto;
+        border-radius: 0.5rem;
+        padding-inline: 0;
+        font-size: 0.875rem;
+        font-weight: 700;
+        /* 열이 가장 좁을 때(4.5rem)도 다섯 글자 이름이 다 선다. */
+        letter-spacing: -0.05em;
+        text-overflow: ellipsis;
+        @media (width >= 1800px) {
+          letter-spacing: -0.02em;
+        }
+      }
+    }
+    /* 긴 묶음을 내리는 동안에도 마감 시각이 머리 아래에 남는다. */
+    tr[data-variant='group'] > * {
+      position: sticky;
+      top: var(--head);
+      z-index: 1;
+      height: 2rem;
+      border-bottom: 0;
+      background-color: var(--eb-panel);
+      font-size: 0.8125rem;
+      /* 회색 띠다. 둥근 모서리 밖과 띠 사이는 판의 색이라 밑으로 지나가는 값이 비치지 않는다. */
+      &::before {
+        position: absolute;
+        inset: var(--gap, 0) 0 0;
+        z-index: -1;
+        background-color: var(--eb-surface);
+        content: '';
+      }
+      &:first-child::before {
+        border-radius: 0.5rem 0 0 0.5rem;
+      }
+      &:last-child::before {
+        border-radius: 0 0.5rem 0.5rem 0;
+      }
+      &:first-child {
+        z-index: 2;
+        color: var(--eb-ink-2);
+        font-weight: 500;
+        > b {
+          margin-right: 0.375rem;
+          color: var(--eb-ink-1);
+          font-size: 0.9375rem;
+          font-weight: 700;
+        }
+      }
+    }
+    tbody:not(:first-of-type) > tr[data-variant='group'] > * {
+      --gap: 0.375rem;
+      height: 2.375rem;
+      padding-top: var(--gap);
+    }
+    tbody tr:last-child > * {
+      border-bottom: 0;
+    }
+    [data-slot='firm-table-school'] {
+      display: flex;
+      min-width: 0;
+      align-items: baseline;
+      gap: 0.5rem;
+      padding-right: 0.5rem;
+      > a {
+        /* 글 위아래의 빈 곳도 누른다. */
+        padding-block: 0.375rem;
+        scroll-margin-top: calc(var(--head) + 2.5rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+      > small {
+        flex: none;
+        /* `하한율 88%`까지 들어간다. 남는 폭은 학교 이름이 쓴다. */
+        max-width: 4.5rem;
+        overflow: hidden;
+        color: var(--eb-ink-2);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        @media (width >= 1800px) {
+          max-width: 45%;
+        }
+      }
+    }
+    td {
+      font-weight: 600;
+      line-height: 1.15;
+      > small {
+        display: block;
+        color: var(--eb-eatbid);
+        font-size: 0.8125rem;
+        letter-spacing: -0.03em;
+      }
+    }
+    [data-mark='entered'] {
+      color: var(--eb-plot-mine);
+    }
+    [data-mark='offer'] {
+      color: var(--eb-eatbid);
+      font-weight: 700;
+    }
+    [data-mark='none'] {
+      color: var(--eb-ink-3);
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+    @variant max-lg {
+      :is(th:first-child) {
+        padding-left: 0.25rem;
+      }
+      tr[data-variant='group'] > th > b {
+        margin-right: 0.25rem;
+        letter-spacing: -0.03em;
+      }
+      thead th > button {
+        height: 2.75rem;
+      }
+      /* 아래 글까지가 링크의 자리다. */
+      [data-slot='firm-table-school'] {
+        display: grid;
+        gap: 0;
+        > a {
+          margin-bottom: -1.25rem;
+          padding-block: 0.25rem 1.5rem;
+        }
+        > small {
+          max-width: none;
+          pointer-events: none;
+        }
+      }
+    }
+  }
+}

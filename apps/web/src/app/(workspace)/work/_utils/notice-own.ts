@@ -83,9 +83,17 @@ export function ownLines(
   });
 }
 
-/** 넣을 값이 있다. 이용권이 없어 가려진 값도 있는 값이다. */
-const hasOffer = ({ own: { entered, offer } }: OwnLine) =>
-  entered === null && (offer.kind === 'value' || offer.kind === 'locked');
+/** 사업장의 값 하나를 색으로만 말할 때의 갈래다. */
+export type Mark = 'entered' | 'offer' | 'none';
+
+/** 이용권이 없어 가려진 값도 있는 값이다. */
+export function markOf({ own: { entered, offer } }: OwnLine): Mark {
+  if (entered !== null) return 'entered';
+  return offer.kind === 'value' || offer.kind === 'locked' ? 'offer' : 'none';
+}
+
+/** 아직 넣지 않았고 넣을 값이 있다. */
+const hasOffer = (line: OwnLine) => markOf(line) === 'offer';
 
 export const canEnter = (lines: readonly OwnLine[]): boolean => lines.some(hasOffer);
 

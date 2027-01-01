@@ -59,7 +59,7 @@ const BOARDS = [
       { id: 'due', title: '오늘 마감' },
       { id: 'area', title: '참가 제한 지역' },
       { id: 'item', title: '품목' },
-      { id: 'value', title: 'eatbid 추천' }
+      { id: 'value', title: '사업장별 eatbid 추천' }
     ]
   }
 ] as const;

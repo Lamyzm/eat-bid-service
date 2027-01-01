@@ -8,7 +8,7 @@ import type { OpenAuction } from '@/api/auctions';
 import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesses';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
 import type { NoticeBusiness } from '@/app/(workspace)/work/_utils/businesses';
-import { ownLines, type NoticeOwn } from '../utils/notice-own';
+import { ownLines, type NoticeOwn } from '../_utils/notice-own';
 import { useEntered } from './use-entered';
 import { useNoticeValues } from './use-notice-values';
 

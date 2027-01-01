@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { OrganizationRoundsV1Response } from '@eatbid/contracts/api/v1/organizations';
 
-import type { OwnLine } from './notice-own';
+import type { OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import { ownMarks, pastNotices } from './past-notices';
 
 const rate = (value: string) => ({ rate: { value, unit: 'percentage-point' } });

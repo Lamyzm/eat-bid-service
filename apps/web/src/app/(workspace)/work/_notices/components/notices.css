@@ -37,39 +37,9 @@
       }
     }
   }
-  /* 작은 칸과 값의 색이 무엇인지 말한다. */
-  [data-slot='mark-legend'] {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.375rem;
-    margin-left: auto;
-    color: var(--eb-ink-2);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    white-space: nowrap;
-    > i {
-      width: 0.625rem;
-      height: 0.625rem;
-      flex: none;
-      border-radius: 0.1875rem;
-      &:not(:first-child) {
-        margin-left: 0.375rem;
-      }
-    }
-  }
   /* 목록을 읽지 못하면 색으로 말하는 칸도 없다. */
   [data-alone] [data-slot='mark-legend'] {
     display: none;
-  }
-  :is([data-slot='mark-legend'], [data-slot='mark-cells']) > i {
-    background-color: var(--eb-tile-grey-track);
-    &[data-mark='entered'] {
-      background-color: var(--eb-plot-mine);
-    }
-    &[data-mark='offer'] {
-      background-color: var(--eb-plot-k2);
-    }
   }
   /* 가장 큰 수를 안 보이게 깔고 적힌 수는 그 위에 얹는다. 폭은 가장 큰 수로만 정해져 답이 와서 수가 바뀌어도 옆의 단추가 움직이지 않는다. */
   [data-slot='held-count'] {
@@ -100,75 +70,6 @@
       box-shadow: var(--eb-shadow-float);
     }
   }
-  /* 조건을 고르면 칩이 늘어난다. 줄을 바꾸지 않고 옆으로 밀어 봐서 목록의 자리가 그대로다. */
-  [data-slot='notices-conditions'] {
-    display: flex;
-    height: 2rem;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.625rem 0 0.5rem;
-  }
-  [data-slot='notices-chip-row'] {
-    position: relative;
-    min-width: 0;
-    height: 100%;
-    flex: 1;
-  }
-  /* 줄의 양 끝이 보이는지 읽는 표지다. 칩 사이의 틈을 늘리지 않는다. */
-  [data-slot='chips-end'] {
-    width: 1px;
-    height: 1px;
-    flex: none;
-    &:first-child {
-      margin-right: calc(-0.375rem - 1px);
-    }
-    &:last-child {
-      margin-left: calc(-0.375rem - 1px);
-    }
-    /* 조건을 읽는 동안에는 칩이 없다. 끝의 표지가 줄 앞으로 나가면 넘길 칩이 없는데도 단추가 뜬다. */
-    & + & {
-      margin-left: 0;
-    }
-  }
-  [data-slot='chips-turn'] {
-    position: absolute;
-    top: 50%;
-    translate: 0 -50%;
-    &[data-side='before'] {
-      left: 0;
-    }
-    &[data-side='after'] {
-      right: 0;
-    }
-  }
-  [data-slot='notices-chips'] {
-    --before: 0rem;
-    --after: 0rem;
-    display: flex;
-    height: 100%;
-    align-items: center;
-    gap: 0.375rem;
-    overflow: auto hidden;
-    /* 넘친 칩은 넘기는 단추 아래에서 흐려진다. 다 들어가면 흐려질 칩이 없다. */
-    scroll-padding-inline: 2.75rem;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      black var(--before) calc(100% - var(--after)),
-      transparent
-    );
-    &[data-before] {
-      --before: 2.75rem;
-    }
-    &[data-after] {
-      --after: 2.75rem;
-    }
-    scrollbar-width: none;
-    > div > * {
-      flex: none;
-    }
-  }
 
   /* ── 목록 ── */
   [data-slot='notice-groups'] {
@@ -191,62 +92,6 @@
     &[data-marks='one'] {
       --base: 7rem;
       --marks: 8rem;
-    }
-  }
-  [data-slot='notice-day'] {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    background-color: var(--eb-panel);
-    padding: 0.625rem 0.625rem 0.375rem;
-    > h4 {
-      font-size: 0.9375rem;
-      line-height: 1.375rem;
-      font-weight: 700;
-      > small {
-        margin-left: 0.5rem;
-        color: var(--eb-ink-2);
-        font-size: 0.875rem;
-        font-weight: 500;
-      }
-    }
-    > p {
-      color: var(--eb-ink-2);
-      font-size: 0.8125rem;
-    }
-  }
-  section:first-child > [data-slot='notice-day'] {
-    padding-top: 0.375rem;
-  }
-  [data-slot='time-group'] {
-    display: grid;
-    grid-template-columns: var(--time) minmax(0, 1fr);
-    border-top: 1px solid var(--eb-line);
-    > h5 {
-      position: sticky;
-      /* 붙박인 날짜 줄 바로 아래다. */
-      top: 2.375rem;
-      align-self: start;
-      padding: 0.625rem 0 0.5rem 0.625rem;
-      font-size: 0.8125rem;
-      line-height: 1.35;
-      > b {
-        display: block;
-        font-size: 0.9375rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-      }
-      > span {
-        color: var(--eb-ink-2);
-        font-weight: 500;
-        white-space: nowrap;
-      }
-    }
-    > ul > li + li {
-      border-top: 1px solid var(--eb-line);
     }
   }
   [data-slot='notice-row'] {
@@ -366,12 +211,6 @@
       text-overflow: ellipsis;
     }
   }
-  [data-slot='notice-day'] [data-slot='mark-columns'] {
-    font-size: 0.75rem;
-    > * + * {
-      padding-left: 0.25rem;
-    }
-  }
   li [data-slot='mark-columns'] {
     font-size: 0.9375rem;
     font-weight: 700;
@@ -381,10 +220,6 @@
       font-weight: 600;
       line-height: 1.5rem;
     }
-  }
-  [data-slot='locked-percent'] {
-    filter: blur(4px);
-    user-select: none;
   }
   [data-slot='mark-one'] {
     b {
@@ -401,13 +236,6 @@
       font-weight: 500;
     }
   }
-  [data-slot='notice-more'] {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem;
-  }
   [data-slot='no-matches'] {
     display: grid;
     min-height: 14rem;
@@ -419,14 +247,6 @@
       justify-content: center;
       gap: 0.5rem;
     }
-  }
-  /* 끝이 보이기 700px 전에 다음 쪽을 부르게 하는 보이지 않는 표지다. */
-  [data-slot='notice-more-mark'] {
-    position: absolute;
-    bottom: 0;
-    width: 1px;
-    height: 700px;
-    pointer-events: none;
   }
 
   @variant lg {
@@ -499,9 +319,6 @@
       align-items: center;
       gap: 1rem;
     }
-    [data-slot='notice-day'] [data-slot='mark-columns'] {
-      font-size: 0.8125rem;
-    }
     [data-slot='notice-under'] {
       font-size: 0.9375rem;
       /* 이보다 좁으면 품목 이름이나 제목이 몇 글자만 남는다. */
@@ -549,25 +366,13 @@
     [data-marks='columns'] [data-slot='notice-row'] {
       grid-template-columns: minmax(0, 1fr) var(--marks);
     }
-    [data-slot='time-group'] > h5 {
-      padding-left: 0.375rem;
-      > span {
-        display: block;
-        white-space: normal;
-        word-break: keep-all;
-      }
-    }
   }
   @variant max-lg {
     [data-slot='notices-sheet'] {
       padding: 0.5rem 0 0;
     }
-    [data-slot='notices-head'],
-    [data-slot='notices-conditions'] {
+    [data-slot='notices-head'] {
       height: 2.75rem;
-    }
-    [data-slot='notices-conditions'] {
-      margin: 0.25rem 0;
     }
     /* 넣음과 추천을 말하는 색이라 좁은 폭에서도 남긴다. 제목 줄에 자리가 없으면 아래 줄로 내려간다. */
     [data-slot='notices-head']:has([data-slot='mark-legend']) {
@@ -598,19 +403,6 @@
     }
     [data-slot='notice-base'] {
       display: none;
-    }
-    [data-slot='notice-day'] {
-      padding-inline: 0.25rem;
-    }
-    [data-slot='time-group'] > h5 {
-      top: 2.5rem;
-      padding-left: 0.25rem;
-      > span {
-        display: block;
-        max-width: 3.5rem;
-        white-space: normal;
-        word-break: keep-all;
-      }
     }
   }
 }
