@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
-import { directSnapshot, MemoryPastNoticeReader, pastNumberOf, pastTicketOf, PAST_BASE, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
+import { directSnapshot, MemoryPastNoticeReader, pastNumberOf, pastTicketOf, PAST_BASE, seenLineOf, type PastAuction } from "../../../../../../fixtures/past-splits.fixture";
 import { AREA, bidsOf, MemoryTicketStore } from "../../../../../../fixtures/ticket-values.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import type { FirmReplayRecord, ReplayValueReader } from "../../../application/auction-ledger-replay";
@@ -38,11 +38,12 @@ function readerOf(auctions: readonly PastAuction[]): ReplayValueReader {
   return { read: async () => ({ build: { buildId: 1n, computedAt: Temporal.Instant.from("2026-07-01T00:00:00Z") }, byParty }) };
 }
 
-/** 공고 절반에서 업체 열 곳이 번호를 받았다. */
+/** 공고 절반에서 업체 열 곳이 번호를 받고 그 값을 화면에서 봤다. */
 function valuesOf(auctions: PastAuction[]): { readonly values: AccountReplayValues; readonly store: MemoryTicketStore } {
   const store = new MemoryTicketStore([]);
   store.tickets.push(...auctions.filter((_, index) => index % 2 === 1)
     .flatMap((auction) => PARTIES.map((party, index) => pastTicketOf(auction.id, party, 9907 + index * 7, index + 1))));
+  store.seenLines.push(...store.tickets.map((ticket) => seenLineOf(ticket, ticket.registeredBusinessId + 60n)));
   store.bidMonths.push(...PARTIES.map((party, index) => bidsOf(party, 10 + index * 20)));
   const past = new ComputedPastSplits(directSnapshot, new MemoryPastNoticeReader(auctions), store);
   return {

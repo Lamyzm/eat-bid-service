@@ -8,11 +8,11 @@ import { kstMonthStart } from "../../../domain/kst-month";
 import { pastValuesOf, type PastNotice, type PastRoundValues } from "../domain/past-value-split";
 import { bidCountIn, countingMonthsOf, type CountingMonths, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
 import { groupedBy } from "./grouped-by";
-import { needsLists, needsOrder, needsSeenLines, pastRoundOf, valuesWithoutNotice, type PastAccountFirm, type PastRound, type PastSplitTarget } from "./past-rounds";
+import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastAccountFirm, type PastRound, type PastSplitTarget } from "./past-rounds";
 import type { TicketStore } from "./ticket-store";
 
 export interface PastSplitQuery {
-  /** 묻는 계정이다. 받은 번호를 이 계정이 봤는지 가린다. */
+  /** 묻는 계정이다. 저장된 번호를 이 계정이 봤는지 가린다. */
   readonly workspaceId: bigint;
   /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0156). */
   readonly firms: readonly PastAccountFirm[];
@@ -62,15 +62,13 @@ export class ComputedPastSplits implements PastSplits {
         auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
         businessNumbers: firms.flatMap((firm) => firm.businessNumbers),
       }, work), (ticket) => ticket.auctionAttemptId);
-      const ticketsOf = (target: PastSplitTarget) => tickets.get(target.auctionAttemptId) ?? [];
-      const unsure = await work.filter(targets, (target) => needsSeenLines(firms, target, ticketsOf(target)));
-      const seen = groupedBy(unsure.length === 0 ? [] : await this.store.readSeenLines(handle, {
-        workspaceId, auctionAttemptIds: unsure.map((target) => target.auctionAttemptId),
+      const seen = groupedBy(tickets.size === 0 ? [] : await this.store.readSeenLines(handle, {
+        workspaceId, auctionAttemptIds: [...tickets.keys()],
       }, work), (line) => line.auctionAttemptId);
       const rounds: PastRound[] = [];
       for (const target of targets) {
         if (work.due()) await work.turn();
-        const round = pastRoundOf(firms, target, ticketsOf(target), seen.get(target.auctionAttemptId) ?? []);
+        const round = pastRoundOf(firms, target, tickets.get(target.auctionAttemptId) ?? [], seen.get(target.auctionAttemptId) ?? []);
         const answer = valuesWithoutNotice(round);
         if (answer === null) rounds.push(round);
         else known.set(target.auctionAttemptId, answer);

@@ -116,6 +116,7 @@ describe("번호표로 정한 지난 값", () => {
       const { read, june, store } = harness({ cells });
       const tickets = [pastTicketOf(june[0]!.id, 71n, 9961, 1), pastTicketOf(june[0]!.id, 72n, 9993, 2), pastTicketOf(june[0]!.id, 73n, 9972, 3)];
       store.tickets.push(...tickets);
+      store.seenLines.push(...tickets.map((ticket, index) => seenLineOf(ticket, PARTIES[index]!)));
       const { values } = await read(all(june.slice(0, 2)));
       const [first, second] = june.map((auction) => PARTIES.map((party) => values.get(replayKey(party, auction.id))!));
       expect(first!.map(amountOf)).toEqual(tickets.map((ticket) => ticket.amount.amount));
@@ -171,6 +172,17 @@ describe("번호표로 정한 지난 값", () => {
     expect((await after.read(facts)).values).toEqual(values);
   });
 
+  test("다른 고객이 공고를 열어 내 사업장의 번호가 정해졌어도, 이 계정이 열지 않은 공고의 지난 값과 낙찰은 그대로다(#1594)", async () => {
+    const before = harness();
+    const facts = all(before.june);
+    const { values } = await before.read(facts);
+    const after = harness();
+    const given = after.june.flatMap((auction) => PARTIES.map((party, index) => pastTicketOf(auction.id, party, 9961 + index * 7, index + 1)));
+    after.store.tickets.push(...given);
+    after.store.seenLines.push(...given.map((ticket) => seenLineOf(ticket, null, 5n)));
+    expect((await after.read(facts)).values).toEqual(values);
+  });
+
   test("이용권이 끝난 계정도 지난 공고의 값을 낸다", async () => {
     // 지난 공고는 계정의 등록 사업장만 보고 이용권을 묻지 않는다.
     const { read, june, store } = harness();
@@ -191,7 +203,9 @@ describe("번호표로 정한 지난 값", () => {
 
   test("첫 번호를 저장하기 전에 개찰한 공고에는 번호를 묻지 않는다", async () => {
     const { read, june, store } = harness({ entered: [72n] });
-    store.tickets.push(pastTicketOf(june[0]!.id, 72n, 9961, 1));
+    const ticket = pastTicketOf(june[0]!.id, 72n, 9961, 1);
+    store.tickets.push(ticket);
+    store.seenLines.push(seenLineOf(ticket, 72n));
     store.firstAt = june[0]!.openedAt;
     expect(amountOf((await read([factOf(june[0]!, 72n)])).values.get(replayKey(72n, june[0]!.id)))).toBe(K2_AMOUNT);
     expect(store.pastCalls.tickets).toBe(0);
@@ -204,7 +218,9 @@ describe("번호표로 정한 지난 값", () => {
     const alone = { ...second!, entered: [72n] };
     const { read, reader, store } = harness({ june: [together!, alone, ticketed!] });
     reader.withoutList.add(72n);
-    store.tickets.push(...PARTIES.map((party, index) => pastTicketOf(ticketed!.id, party, 9961 + index * 15, index + 1)));
+    const given = PARTIES.map((party, index) => pastTicketOf(ticketed!.id, party, 9961 + index * 15, index + 1));
+    store.tickets.push(...given);
+    store.seenLines.push(...given.map((ticket, index) => seenLineOf(ticket, PARTIES[index]!)));
     const { values } = await read([...all([together!, ticketed!]), factOf(alone, 72n)]);
     const shown = (auction: PastAuction) => PARTIES.map((party) => values.get(replayKey(party, auction.id)));
     expect(shown(together!)).toEqual([NOT_COMPUTED, NOT_COMPUTED, NOT_COMPUTED]);

@@ -9,7 +9,7 @@ import type { PastAccountRound, PastFirm, PastOwnValue, PastRoundValues, PastTic
 import { byNumber } from "../domain/ticket-order";
 import { cellValueOf } from "./cell-value";
 import { basisSupplierOf, latestByNumber } from "./given-tickets";
-import { isSeenTicket, type SeenLine } from "./seen-ticket";
+import { hasSeenAnyTicket, isSeenTicket, type SeenLine } from "./seen-ticket";
 import type { StoredTicket } from "./ticket-store";
 
 /** 묻는 계정의 업체 하나다. */
@@ -44,42 +44,31 @@ export function pastFirmsOf(businesses: readonly Pick<RegisteredBusinessRecord, 
 }
 
 /**
- * 이 공고에서 번호를 받은 업체 가운데 K2가 없는 곳이 있는가. 있으면 이 계정이 그 번호를 봤는지 읽어야 한다. K2가 없는 업체의 값은 번호에만 있어, 보지 않은
- * 번호까지 내면 다른 고객이 연 공고에만 값이 보인다.
- */
-export function needsSeenLines(firms: readonly PastAccountFirm[], target: PastSplitTarget, tickets: readonly StoredTicket[]): boolean {
-  const numbered = new Set(tickets.map((ticket) => ticket.businessNumber));
-  return firms.some((firm) => !target.own.has(firm.supplierPartyId) && firm.businessNumbers.some((number) => numbered.has(number)));
-}
-
-/**
- * `tickets`는 이 공고에서 이 계정의 사업자번호들이 받은 번호이고 저장한 순서다. `seen`은 이 계정의 화면이 이 공고에서 보인 줄이다. K2가 없는 업체의 번호는
- * 그 줄이 있을 때만 값으로 낸다(ADR 0156 결정 9).
+ * `tickets`는 이 공고에서 이 계정의 사업자번호들이 받은 번호이고 저장한 순서다. `seen`은 이 계정의 화면이 이 공고에서 마감 전에 보인 줄이다.
+ *
+ * 이 계정이 번호를 하나도 보지 않은 공고의 번호는 다른 고객이 공고를 열어 정해진 것이라 없는 것으로 본다. 쓰면 그런 공고에서만 지난 값과 낙찰 여부가 달라져 다른
+ * 고객이 있다는 사실이 드러난다. 번호를 본 공고에서도 K2가 없는 업체는 본 번호만 값으로 낸다(ADR 0156 결정 9).
  */
 export function pastRoundOf(
   firms: readonly PastAccountFirm[], target: PastSplitTarget, tickets: readonly StoredTicket[], seen: readonly SeenLine[],
 ): PastRound {
+  const valueOf = (ticket: StoredTicket) => ({ method: ticket.method, baseRelativeRate: cellValueOf(ticket.cell, target.baseAmount).rate });
   const given = latestByNumber(tickets, target.baseAmount);
-  const isSeen = (ticket: StoredTicket, supplierPartyId: bigint) => {
-    const value = { method: ticket.method, baseRelativeRate: cellValueOf(ticket.cell, target.baseAmount).rate };
-    return seen.some((line) => isSeenTicket(line, value, supplierPartyId));
-  };
+  const opened = hasSeenAnyTicket(seen, [...given.values()].map(valueOf));
+  const numbered = firms.map(({ supplierPartyId, businessNumbers }) => {
+    const ticket = businessNumbers.flatMap((number) => given.get(number) ?? [])[0];
+    const isSeen = ticket !== undefined && seen.some((line) => isSeenTicket(line, valueOf(ticket), supplierPartyId));
+    const own = target.own.get(supplierPartyId) ?? null;
+    const shown = ticket !== undefined && (isSeen || (opened && own !== null)) ? ticket : null;
+    return { supplierPartyId, businessNumber: businessNumbers[0]!, own, shown };
+  });
   return {
     target,
     account: {
-      firms: firms.map(({ supplierPartyId, businessNumbers }): PastFirm => {
-        const ticket = businessNumbers.flatMap((number) => given.get(number) ?? [])[0];
-        const own = target.own.get(supplierPartyId) ?? null;
-        return {
-          supplierPartyId,
-          businessNumber: businessNumbers[0]!,
-          ticket: ticket !== undefined && (own !== null || isSeen(ticket, supplierPartyId)) ? ticketOf(ticket) : null,
-          own,
-          cells: null,
-        };
-      }),
-      givenCells: [...given.values()].map((ticket) => ticket.cell),
-      basisSupplierPartyId: basisSupplierOf(tickets),
+      firms: numbered.map(({ shown, ...firm }): PastFirm => ({ ...firm, ticket: shown === null ? null : ticketOf(shown), cells: null })),
+      // 번호를 본 공고에서는 값으로 내지 않는 번호도 이 계정의 사업장이 받은 것이라, 다른 업체의 값을 정할 때 비켜 간다.
+      givenCells: (opened ? [...given.values()] : numbered.flatMap(({ shown }) => shown ?? [])).map((ticket) => ticket.cell),
+      basisSupplierPartyId: opened ? basisSupplierOf(tickets) : null,
     },
   };
 }

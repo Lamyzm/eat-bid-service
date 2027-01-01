@@ -65,6 +65,7 @@ export class DrizzleTicketStore implements TicketStore {
       auctionAttemptId: bigintValue(row.auction_attempt_id),
       supplierPartyId: optionalId(row.supplier_party_id),
       method: row.method,
+      methodVersion: row.method_version,
       baseRelativeRate: rateOf(row.rate),
     }));
   }

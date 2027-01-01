@@ -102,12 +102,23 @@ async function recordTickets(owner: TestSql, lines: readonly TicketLine[], assig
   })))}`;
 }
 
+type SeenLine = { readonly auction: number; readonly supplierPartyId: number | null; readonly method: string; readonly methodVersion: string; readonly rate: string };
+
+/** 계정의 화면이 마감 전에 보인 줄이다. */
+async function recordSeen(owner: TestSql, workspaceId: string, lines: readonly SeenLine[]): Promise<void> {
+  const shownAt = "2026-09-08T00:00:00Z";
+  await owner`insert into app.bid_display_record ${owner(lines.map((line) => ({
+    workspace_id: workspaceId, auction_attempt_id: line.auction, supplier_party_id: line.supplierPartyId, method: line.method, method_version: line.methodVersion,
+    floor_rate: "90.000", first_base_relative_rate: line.rate, first_served_at: shownAt, last_served_at: shownAt,
+  })))}`;
+}
+
 const workspaceOf = async (owner: TestSql, businessId: string): Promise<string> =>
   (await owner<{ id: string }[]>`select workspace_id::text as id from app.registered_business where registered_business_id = ${businessId}`)[0]!.id;
 
 /**
- * 204에서 둘째 사업장이 첫 번호를 받았다. K2가 없는 208과 206에서는 셋째와 둘째가 전국 규칙의 번호를 받았는데, 화면에서 본 것은 208뿐이다. 206의 번호는 다른
- * 고객이 공고를 열어 정해진 것이라 값으로 나오면 안 된다(ADR 0156 결정 9). 205의 기록은 앞 규칙의 것이라 읽지 않아야 한다.
+ * 204에서 둘째 사업장이 첫 번호를 받았고, 이 계정은 둘째의 번호만 봤다. K2가 없는 208과 206에서는 셋째와 둘째가 전국 규칙의 번호를 받았는데, 화면에서 본 것은
+ * 208뿐이다. 201과 206의 번호는 다른 고객이 공고를 열어 정해진 것이라 값으로 나오면 안 된다(ADR 0156 결정 9). 205의 기록은 앞 규칙의 것이라 읽지 않아야 한다.
  */
 async function recordOwnTickets(owner: TestSql, ids: readonly string[]): Promise<void> {
   const workspaceId = await workspaceOf(owner, ids[0]!);
@@ -116,18 +127,21 @@ async function recordOwnTickets(owner: TestSql, ids: readonly string[]): Promise
   await recordTickets(owner, [
     line(1, { auction: 204, sequence: 1, cell: 9951 }),
     line(0, { auction: 204, sequence: 2, cell: 9970 }),
+    line(0, { auction: 201, sequence: 1, cell: 9990 }),
+    line(1, { auction: 201, sequence: 2, cell: 9950 }),
     line(2, { auction: 208, sequence: 1, cell: 10050, method: "national-rule" }),
     line(1, { auction: 206, sequence: 1, cell: 10050, method: "national-rule" }),
     { ...line(0, { auction: 205, sequence: 1, cell: 9960 }), businessNumber: null },
   ], "2026-09-08T00:00:00Z");
-  await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
-      first_base_relative_rate, first_served_at, last_served_at)
-    values (${workspaceId}, 208, null, 'national-rule', 'rule-1', 90.000, 90.4500, '2026-09-08T00:00:00Z', '2026-09-08T00:00:00Z')`;
+  await recordSeen(owner, workspaceId, [
+    { auction: 204, supplierPartyId: 7002, method: "learned", methodVersion: "k2-1", rate: "89.5590" },
+    { auction: 208, supplierPartyId: null, method: "national-rule", methodVersion: "rule-1", rate: "90.4500" },
+  ]);
 }
 
 /**
  * 셋째 사업장은 202에서 모델의 칸(0.9925)을 받은 뒤 해지했다. 다른 계정은 202에서 첫째와 같은 사업자번호로 0.9990을, 203에서 우리에게 없는
- * 사업자번호로 모델의 칸을 받았다.
+ * 사업자번호로 모델의 칸을 받았다. 우리 계정도 202의 번호를 화면에서 봤다.
  */
 async function revokeThirdAndRecordElsewhere(owner: TestSql, ids: readonly string[]): Promise<void> {
   const [first, unknown] = [PAST_SPLIT_BUSINESS_NUMBERS[0], "9000000040"];
@@ -137,15 +151,17 @@ async function revokeThirdAndRecordElsewhere(owner: TestSql, ids: readonly strin
     select other.workspace_id, number, (select min(principal_id) from app.principal)
       from other cross join (values (${first}), (${unknown})) line (number)
     returning workspace_id::text as workspace, registered_business_id::text as business, business_number as number`;
+  const ours = await workspaceOf(owner, ids[2]!);
   const memberOf = (number: string) => {
     const { workspace, business } = members.find((member) => member.number === number)!;
     return { workspaceId: workspace, businessId: business, businessNumber: number };
   };
   await recordTickets(owner, [
-    { workspaceId: await workspaceOf(owner, ids[2]!), businessId: ids[2]!, businessNumber: PAST_SPLIT_BUSINESS_NUMBERS[2], auction: 202, sequence: 1, cell: 9925 },
+    { workspaceId: ours, businessId: ids[2]!, businessNumber: PAST_SPLIT_BUSINESS_NUMBERS[2], auction: 202, sequence: 1, cell: 9925 },
     { ...memberOf(first), auction: 202, sequence: 2, cell: 9990 },
     { ...memberOf(unknown), auction: 203, sequence: 1, cell: 9925 },
   ], "2026-09-08T00:00:00Z");
+  await recordSeen(owner, ours, [{ auction: 202, supplierPartyId: 7001, method: "learned", methodVersion: "k2-1", rate: "89.9100" }]);
   await owner`update app.registered_business set revoked_at = '2026-09-29T00:00:00Z' where registered_business_id = ${ids[2]!}`;
 }
 
@@ -228,7 +244,7 @@ const expected = (ids: readonly string[], byAuction: Readonly<Record<number, rea
   Object.fromEntries(Object.entries(byAuction).flatMap(([auction, values]) => values.flatMap((value, index) => value === null ? [] : [[`${auction}:${ids[index]}`, value]])));
 
 describe("지난 값 나누기 HTTP(PostgreSQL)", () => {
-  test("모든 화면이 받은 번호와 번호표 규칙의 값을 똑같이 내고, 다른 계정의 번호는 사업자번호가 같을 때만 쓴다", async () => {
+  test("모든 화면이 받은 번호와 번호표 규칙의 값을 똑같이 내고, 이 계정이 열지 않은 공고의 번호와 사업자번호가 다른 번호는 쓰지 않는다", async () => {
     await pastValueSplitDatabase.withDatabase(async (database) => {
       let ids: readonly string[] = [];
       // 201과 205는 첫째가, 202는 둘째가 먼저다. 셋째는 많이 넣지 않아 늘 마지막이다. 다음 값은 앞선 업체의 목록에서 차례로 받는다.

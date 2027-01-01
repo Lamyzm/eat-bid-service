@@ -42,7 +42,7 @@ export function pastTicketOf(auctionAttemptId: bigint, supplierPartyId: bigint, 
 /** 이 번호를 계정 화면이 보인 줄이다. 업체로 이어진 사업장의 줄이다. */
 export function seenLineOf(ticket: StoredTicket, supplierPartyId: bigint | null, workspaceId = PAST_WORKSPACE): AuctionSeenLine & { readonly workspaceId: bigint } {
   return {
-    auctionAttemptId: ticket.auctionAttemptId, workspaceId, supplierPartyId, method: ticket.method,
+    auctionAttemptId: ticket.auctionAttemptId, workspaceId, supplierPartyId, method: ticket.method, methodVersion: ticket.methodVersion,
     baseRelativeRate: cellValueOf(ticket.cell, ticket.baseAmount).rate,
   };
 }

@@ -185,7 +185,7 @@ export function shownValuesQuery(query: TicketStateQuery): SQL {
      order by record.last_served_at desc, record.bid_display_record_id desc`;
 }
 
-export type SeenLineRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string | null; method: string; rate: string }>;
+export type SeenLineRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string | null; method: string; method_version: string; rate: string }>;
 
 /**
  * 계정 하나의 화면이 이 공고들에서 마감 전에 보인 줄 가운데 번호의 값일 수 있는 것이다. 공고의 전국 규칙 줄은 마감 뒤에 상세를 열어도 남으므로 마감 시각을 함께 본다.
@@ -197,6 +197,7 @@ export function seenLinesQuery(query: { readonly workspaceId: bigint; readonly a
     select record.auction_attempt_id::text as auction_attempt_id,
            record.supplier_party_id::text as supplier_party_id,
            record.method,
+           record.method_version,
            record.first_base_relative_rate::text as rate
       from app.bid_display_record record
       join latest_revision latest on latest.auction_attempt_id = record.auction_attempt_id and record.first_served_at < latest.deadline_at

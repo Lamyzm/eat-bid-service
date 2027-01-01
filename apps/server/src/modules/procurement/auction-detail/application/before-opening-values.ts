@@ -25,8 +25,7 @@ import {
 } from "../../shared/notice-value/application/notice-value-rows";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
 import type { ReceivedValues } from "../../shared/value-split/application/received-values";
-import { hasSeenAnyTicket, isSeenTicket } from "../../shared/value-split/application/seen-ticket";
-import { isSplitMethodVersion } from "../../shared/value-split/domain/plan-tickets";
+import { hasSeenAnyTicket, isAccountNational, isSeenTicket } from "../../shared/value-split/application/seen-ticket";
 import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
 /**
@@ -219,11 +218,11 @@ export class DecideBeforeOpeningValues {
     const seen = new Map<bigint, SeenValue>();
     const undecided = new Set<bigint>();
     for (const { registeredBusinessId, supplierPartyId } of businesses) {
-      const ticket = opened ? received.of(registeredBusinessId) : undefined;
+      const ticket = received.of(registeredBusinessId);
       const ofTicket = ticket === undefined ? undefined : shown.find((line) => isSeenTicket(line, ticket, supplierPartyId));
       const line = ofTicket ?? (supplierPartyId === null ? undefined : shown.find((entry) => entry.supplierPartyId === supplierPartyId));
       if (line !== undefined) seen.set(registeredBusinessId, { line, assigned: ofTicket !== undefined });
-      else if (ticket === undefined) undecided.add(registeredBusinessId);
+      else if (ticket === undefined || !opened) undecided.add(registeredBusinessId);
     }
     return { opened, seen, undecided, national: shown.find(isAccountNational) };
   }
@@ -263,11 +262,6 @@ export class DecideBeforeOpeningValues {
 }
 
 type ValueCell = Extract<BeforeOpeningEatbidRecord, { readonly kind: "value" }>;
-
-/** 계정 전체에 보인 전국 규칙 줄이다. 업체로 이어지지 않은 사업장 하나가 받은 번호의 줄도 업체가 비지만, 그 사업장의 값이다. */
-function isAccountNational({ supplierPartyId, method, methodVersion }: ServedValueRecord): boolean {
-  return supplierPartyId === null && method === "national-rule" && !isSplitMethodVersion(methodVersion);
-}
 
 /** 전국 값인 칸에서만 계정의 전국 줄을 그 사업장이 봤다고 말할 수 있다. 자기 값이 나오거나 값이 없으면 그렇게 말하지 않는다. */
 function isNational(cell: BeforeOpeningEatbidRecord): cell is ValueCell {

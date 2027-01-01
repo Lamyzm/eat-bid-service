@@ -37,24 +37,30 @@ describe("지난 공고들의 값 계산", () => {
 
   test("번호가 모두 있는 공고는 목록과 차례 재료를 읽지 않는다", async () => {
     const { resolve, reader, store, auctions } = harness(pastAuctionsFrom("2026-06", 1, 1, PARTIES));
-    store.tickets.push(...PARTIES.map((party, index) => pastTicketOf(auctions[0]!.id, party, 9961 + index * 15, index + 1)));
+    const given = PARTIES.map((party, index) => pastTicketOf(auctions[0]!.id, party, 9961 + index * 15, index + 1));
+    store.tickets.push(...given);
+    store.seenLines.push(...given.map((ticket, index) => seenLineOf(ticket, PARTIES[index]!)));
     const split = (await resolve()).get(auctions[0]!.id)!;
     expect([...split.values()].map((value) => value.cell)).toEqual([9961, 9976, 9991]);
     expect(reader.calls).toEqual({ notices: 1, lists: 0 });
     expect(store.calls).toMatchObject({ notices: 0, bidMonths: 0 });
   });
 
-  test("K2가 없는 업체가 번호를 받은 공고가 있을 때만 이 계정이 본 줄을 한 번 읽는다(#1594)", async () => {
+  test("번호가 있는 공고가 있을 때만 이 계정이 본 줄을 한 번 읽고, 다른 계정이 본 번호는 쓰지 않는다(#1594)", async () => {
     const { auctions, store, resolve } = harness(pastAuctionsFrom("2026-06", 1, 3, PARTIES));
+    const untouched = await resolve();
+    expect(store.pastCalls.seen).toBe(0);
     const [first, second] = auctions.map((auction) => pastTicketOf(auction.id, 73n, 9961, 1));
     store.tickets.push(first!, second!);
-    await resolve();
-    expect(store.pastCalls.seen).toBe(0);
-    // 73은 K2가 없다. 첫 공고의 번호만 이 계정이 봤고, 둘째 공고의 번호는 다른 계정이 봤다.
+    // 첫 공고의 번호만 이 계정이 봤고, 둘째 공고의 번호는 다른 계정이 봤다.
     store.seenLines.push(seenLineOf(first!, 73n), seenLineOf(second!, 73n, 5n));
+    const scored = await resolve();
+    expect(store.pastCalls.seen).toBe(1);
+    expect(scored.get(auctions[0]!.id)!.get(73n)!.cell).toBe(9961);
+    for (const auction of auctions.slice(1)) expect(scored.get(auction.id)).toEqual(untouched.get(auction.id)!);
+    // K2가 없는 업체도 같다.
     const splits = await resolve({ targets: auctions.map((auction) => targetOf(auction, [71n])) });
     expect(auctions.map((auction) => splits.get(auction.id)?.get(73n)?.cell ?? null)).toEqual([9961, null, null]);
-    expect(store.pastCalls.seen).toBe(1);
   });
 
   test("값이 한 곳뿐인 공고만 물으면 번호만 읽는다", async () => {

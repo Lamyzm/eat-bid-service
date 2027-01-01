@@ -2,7 +2,7 @@
  * @module 책임: 지난 공고의 값이 나오는 화면을 처음 읽을 때와 다시 읽을 때 걸리는 시간을 합성 DB에서 HTTP로 잰다(#1571, #1594).
  *
  * 사업장 4·10곳인 계정이 홈, 결과, 값 방식 집계를 읽는다. 사업장마다 올해 하한 90% 공고 1,000건쯤에 넣었고 그 공고마다 K2 값 목록이 있으며, 마지막 석 달의
- * 공고에는 저장한 번호도 있는 것으로 둔다. `처음`은 보관한 답이 없는 새 서버의 첫 요청이다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를
+ * 공고에는 저장한 번호와 그 번호를 화면에서 본 기록도 있는 것으로 둔다. `처음`은 보관한 답이 없는 새 서버의 첫 요청이다. 합성 자료라 실제 업체와 공고가 들어 있지 않다. 컨테이너를
  * 띄우므로 `pnpm heavy`로 부른다.
  *
  * 쓰는 법: `bun fixtures/load/measure-past-tickets.ts <결과 JSON 경로>` (apps/server에서).
@@ -66,8 +66,9 @@ const pastSeed = `
   set session_replication_role = origin;
 `;
 
-/** 마지막 석 달의 공고에서 번호를 저장해 둔다. 배정 표는 추가 전용이라 트리거를 끄고 비운다. */
+/** 마지막 석 달의 공고에서 번호를 저장하고 화면에서 본 것으로 적는다. 배정 표는 추가 전용이라 트리거를 끄고 비운다. */
 const storeTickets = (owner: TestSql, account: Account) => owner.unsafe(`
+  with given as (
   insert into app.value_split_assignment
     (workspace_id, registered_business_id, business_number, auction_attempt_id, base_amount, assignment_sequence, ordering_bid_count, floor_rate,
      multiple_ten_thousandths, amount, reason, method, method_version, basis_supplier_party_id, rule_version, assigned_at)
@@ -80,7 +81,12 @@ const storeTickets = (owner: TestSql, account: Account) => owner.unsafe(`
     join core.code_value number on number.code_value_id = party.business_number_code_value_id
     join app.registered_business business on business.business_number = number.code and business.workspace_id = ${account.workspace}
    cross join lateral (select round.supplier_party_id::int as sequence) line
-   where round.model_id = 'k2'`);
+   where round.model_id = 'k2'
+  returning workspace_id, auction_attempt_id, basis_supplier_party_id, method, method_version, floor_rate, multiple_ten_thousandths, assigned_at)
+  insert into app.bid_display_record
+    (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate, first_base_relative_rate, first_served_at, last_served_at)
+  select workspace_id, auction_attempt_id, basis_supplier_party_id, method, method_version, floor_rate, floor_rate * multiple_ten_thousandths / 10000, assigned_at, assigned_at
+    from given`);
 const forgetTickets = (owner: TestSql) => owner.unsafe(
   "set session_replication_role = replica; truncate app.value_split_assignment; delete from app.bid_display_record; set session_replication_role = origin;");
 

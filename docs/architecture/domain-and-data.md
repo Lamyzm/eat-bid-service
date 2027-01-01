@@ -426,7 +426,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   `expected_win_ratio`, `first_expected_win_ratio`, `first_multiple_ten_thousandths`, `expected_round_count`는 `split-1`이 적던 기대 낙찰이고 지금 줄에서는 비어 있다. 지우는 일은 앞 버전 서버로
   롤백할 일이 없어진 뒤 따로 한다.
 - 공고 번호와 업체 번호에 FK를 걸지 않는 까닭은 화면 장부와 같다.
-- 지난 공고의 `eatbid 추천`은 번호가 있으면 그 배수로 낸다. 번호가 없으면 `mart.value_model_score_round`의 K2와 목록 `ticket_multiples`로, 묻는 계정의 사업장 가운데 그 공고에 실제로 넣은
+- 지난 공고의 `eatbid 추천`은 묻는 계정이 번호를 본 공고면 그 배수로 낸다. 본 번호가 없으면 `mart.value_model_score_round`의 K2와 목록 `ticket_multiples`로, 묻는 계정의 사업장 가운데 그 공고에 실제로 넣은
   곳끼리 물을 때 나눈다(ADR 0148 결정 9, ADR 0156 결정 9). 그 답은 저장하지 않고 서버 process 안에만 24시간 둔다.
 - 운영자의 `값 배정` 화면(`/admin/value-orders`)이 저장된 순서를 그대로 읽는다. 결과는 배정한 값이 아니라 개찰 명단에 적힌 그 사업장의 투찰로
   정한다. 순서와 차이는 고객 응답에 싣지 않는다.
