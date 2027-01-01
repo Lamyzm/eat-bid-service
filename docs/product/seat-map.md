@@ -10,7 +10,7 @@ review_trigger: seat-implementation-start
 
 결정은 [PDR-0029](decisions/0029-one-customer-per-seat-checked-at-pass.md)(제품)와 [ADR 0116](../adr/0116-seat-taken-with-pass-and-scopes-values.md)(구조)가
 소유했다. 둘 다 구현하지 않고 2027-01-01에 닫았다. 지금 규칙은 [PDR-0050](decisions/0050-values-in-account-seat-region-different-for-each-customer.md)과
-[ADR 0152](../adr/0152-operator-places-accounts-in-region-item-seats.md), [ADR 0155](../adr/0155-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)다.
+[ADR 0152](../adr/0152-operator-places-accounts-in-region-item-seats.md), [ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)다.
 이 문서는 그때의 근거(실측·조사)와 화면 규칙으로만 읽는다.
 
 시안: <https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2>

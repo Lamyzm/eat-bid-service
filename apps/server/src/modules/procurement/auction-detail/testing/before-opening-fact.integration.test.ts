@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 테스트다. API 역할로 화면 장부와 확장 관측을 쓰고 같은 역할로 개찰 전 칸의 사실을 읽는다 — 운영에서 서버가
-// 쓰는 역할의 권한(GRANT)과 "마감 전 보인 마지막 값" 고르기, 고쳐 넣은 금액은 실제 질의를 돌려야 닫힌다. 마감 전 마지막 참여 수는
+// 쓰는 역할의 권한(GRANT)과 마감 전에 보인 값 고르기, 고쳐 넣은 금액은 실제 질의를 돌려야 닫힌다. 마감 전 마지막 참여 수는
 // `organization-attempts.fixture`의 회차 위에 목록 스냅숏 시계열을 심어 본다.
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -41,28 +41,29 @@ function entry(supplierPartyId: bigint | null, method: BidDisplayEntry["method"]
 }
 
 describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
-  test("마감 전 보인 값은 업체마다·전국 규칙마다 가장 나중 줄 하나이고, 마감 뒤 처음 보인 줄과 아침 갱신 줄은 읽지 않는다", async () => {
+  test("마감 전 보인 값은 나중에 보인 것이 앞이고, 마감 뒤 처음 보인 줄과 아침 갱신 줄은 읽지 않는다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
       const initialized = await account.initializeAccount({ subject: "before-opening-1", workspaceName: "내 워크스페이스" });
       const workspaceId = initialized.workspace.workspaceId;
       const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
       await ledger.record({ workspaceId, servedAt: at("09:00"), entries: [entry(7701n, "learned", "88.1000"), entry(null, "national-rule", "88.0500")] });
-      // 같은 업체가 마감 전에 다른 값을 받았다 — 나중 값이 이긴다.
+      // 같은 업체가 마감 전에 다른 값을 받았다. 나중 값이 앞이고, 앞서 본 값도 남는다.
       await ledger.record({ workspaceId, servedAt: at("12:00"), entries: [entry(7701n, "segment-pick", "88.2000")] });
       // 물은 적 없는 업체, 아침 갱신 줄, 마감 뒤에 처음 보인 줄은 읽지 않는다.
       await ledger.record({ workspaceId, servedAt: at("12:30"), entries: [entry(7799n, "learned", "88.9000"), entry(null, "morning-habit", "88.7000")] });
       await ledger.record({ workspaceId, servedAt: at("16:00"), entries: [entry(7701n, "market-pick", "88.4000"), entry(null, "national-rule", "88.6000")] });
 
       const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client: api }) as unknown as AuctionReadDatabase);
-      const served = await reader.lastServedBefore({ workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n, 7702n] });
-      expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`).sort()).toEqual([
+      const served = await reader.servedBefore({ workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n, 7702n] });
+      expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`)).toEqual([
         "7701 segment-pick 88.2000 2026-11-30T12:00:00Z",
         "계정 national-rule 88.0500 2026-11-30T09:00:00Z",
+        "7701 learned 88.1000 2026-11-30T09:00:00Z",
       ]);
       // 다른 계정의 장부는 읽지 않는다.
       const other = await account.initializeAccount({ subject: "before-opening-2", workspaceName: "다른 워크스페이스" });
-      expect(await reader.lastServedBefore({ workspaceId: other.workspace.workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n] })).toEqual([]);
+      expect(await reader.servedBefore({ workspaceId: other.workspace.workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n] })).toEqual([]);
     });
   }, 180_000);
 

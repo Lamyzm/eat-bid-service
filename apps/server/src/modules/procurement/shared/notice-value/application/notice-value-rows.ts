@@ -78,7 +78,7 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
-  /** 값을 묻는 까닭이다. `open`이면 고른 사업장에 값을 배정해 기록한다(ADR 0142). */
+  /** 값을 묻는 까닭이다. `closed`가 아니면 번호가 없는 사업장에 번호를 저장한다(ADR 0148). */
   readonly purpose: AccountValuePurpose["kind"];
 }
 
@@ -99,7 +99,7 @@ export class ComputeNoticeValueRows {
   ) {}
 
   /**
-   * `purpose`가 `open`이면 읽기만 하지 않고 고른 사업장의 배정을 남긴다(ADR 0142).
+   * `purpose`가 `closed`가 아니면 읽기만 하지 않는다. 이 공고가 열린 사업장 가운데 번호가 없는 곳의 번호를 함께 저장한다(ADR 0148 결정 3, ADR 0156 결정 2).
    *
    * 고른 사업장이 모두 이 계정의 것이 아니면 `RegisteredBusinessForbidden`을 던진다(`pickMyLedgerBusinesses`) — 남의 사업장 id가 있는지 응답으로 새지
    * 않는다.

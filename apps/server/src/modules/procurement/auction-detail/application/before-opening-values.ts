@@ -30,7 +30,7 @@ import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-openin
  * 개찰 전 칸 규칙의 판이다. 갈래(지금·배정 기록·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
  * 하한 88%)을 바꾸면 올린다 — 그 칸 규칙을 바꾸면 넣을 공고의 판(`notice-values-…`)도 함께 올린다(AGENTS 7).
  */
-export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
+export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-2";
 
 /** 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. */
 export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national";
@@ -143,18 +143,18 @@ export class DecideBeforeOpeningValues {
    * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
    * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
    * 1. 이 사업장이 받은 번호가 있으면 그 값이다. 번호는 같은 공고를 연 다른 계정의 요청으로도 정해지므로, 번호가 있다는 것만으로 이 계정이 봤다고 하지 않는다.
-   *    장부에 이 계정에 보인 줄이 있으면 `served-before-close`, 없으면 `at-close`다(ADR 0155 결정 2).
-   * 2. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
+   *    장부에 그 번호의 값을 이 계정에 보인 줄이 있으면 `served-before-close`, 없으면 `at-close`다(ADR 0156 결정 2). 다른 값을 보인 줄은 세지 않는다.
+   * 2. 업체 줄(학습·구간·업체 맞춤)이 있으면 마지막에 보인 값(`served-before-close`).
    * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
    *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
    *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308). 값이 없는 칸도 메우지 않는다. 계산 중이던 사업장과
-   *    자리 밖 공고에는 마감 전에도 값을 내지 않았고(ADR 0148 결정 1, ADR 0155 결정 4), 이용권이 끝난 계정은 배정을 읽지 않아 전국 줄이 이 사업장이 본 값인지
+   *    자리 밖 공고에는 마감 전에도 값을 내지 않았고(ADR 0148 결정 1, ADR 0156 결정 4), 이용권이 끝난 계정은 배정을 읽지 않아 전국 줄이 이 사업장이 본 값인지
    *    알 수 없다.
    * 장부에는 남기지 않는다.
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
     const { auction, businesses, workspaceId } = input;
-    const served = await this.facts.lastServedBefore({
+    const served = await this.facts.servedBefore({
       workspaceId,
       auctionAttemptId,
       before: closesAt,
@@ -168,12 +168,12 @@ export class DecideBeforeOpeningValues {
       if (shown !== undefined) fromLedger.set(registeredBusinessId, servedValueOf(shown, auction.baseAmount, null));
     }
     const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses);
-    return new Map(businesses.map(({ registeredBusinessId }) => {
+    return new Map(businesses.map(({ registeredBusinessId, supplierPartyId }) => {
       const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
-      const shown = fromLedger.get(registeredBusinessId);
-      if (cell.kind !== "value" || cell.assigned !== true) return [registeredBusinessId, shown ?? withoutLedger(cell, national, auction.baseAmount)];
-      const served = shown !== undefined || (cell.modelId === "national" && national !== undefined);
-      return [registeredBusinessId, served ? { ...cell, basis: "served-before-close" } : cell];
+      if (cell.kind !== "value" || cell.assigned !== true) {
+        return [registeredBusinessId, fromLedger.get(registeredBusinessId) ?? withoutLedger(cell, national, auction.baseAmount)];
+      }
+      return [registeredBusinessId, served.some((record) => isSameValue(record, cell, supplierPartyId)) ? { ...cell, basis: "served-before-close" } : cell];
     }));
   }
 
@@ -204,6 +204,15 @@ export class DecideBeforeOpeningValues {
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
+}
+
+/**
+ * 이 장부 줄이 그 번호의 값을 보인 줄인가. 전국 규칙 1순위는 계정 줄로, K2로 고른 값은 그 업체 줄로 남고, 줄은 보인 비율마다 하나다. 그래서 비율까지 같아야
+ * 그 값을 본 것이다. 줄을 남기지 않는 번호(전국 규칙의 다음 순위, 업체로 이어지지 않은 사업장의 나눈 값)는 봤는지 알 수 없어 거짓이다.
+ */
+function isSameValue(record: ServedValueRecord, cell: Extract<BeforeOpeningEatbidRecord, { readonly kind: "value" }>, supplierPartyId: bigint | null): boolean {
+  const ofCell = cell.modelId === "national" ? record.supplierPartyId === null : record.supplierPartyId !== null && record.supplierPartyId === supplierPartyId;
+  return ofCell && record.baseRelativeRate === cell.position.baseRelativeRate;
 }
 
 /** 배정도 자기 장부 줄도 없는 사업장의 칸이다. 전국 값일 때만 계정에 보인 전국 줄이 먼저다. 자기 값이거나 값이 없으면 고른 결과 그대로다. */

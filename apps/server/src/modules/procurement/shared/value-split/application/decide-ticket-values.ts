@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사업장 × 공고 값을 번호표로 정하는 관문이다(ADR 0148·0155). 공고가 자리에 열린 모든 고객의 번호를 한 번에 저장하고, 저장이 끝난 뒤에 값을
+ * @module 책임: 사업장 × 공고 값을 번호표로 정하는 관문이다(ADR 0148·0156). 공고가 자리에 열린 모든 고객의 번호를 한 번에 저장하고, 저장이 끝난 뒤에 값을
  * 낸다. 목록·상세·확장이 같은 관문에 묻는다.
  *
  * 순서는 읽기 → 계획 → (새 번호가 있으면) 잠금 → 다시 읽기 → 다시 계획 → 저장 → 값이다. 저장하지 못한 공고는 값을 내지 않고 읽지 못함으로 닫는다.
@@ -22,7 +22,7 @@ import { planNoticeTickets, type NoticePlan, type TicketFacts } from "./plan-not
 import type { TicketTarget } from "./standing-tickets";
 import { ticketValueOf } from "./ticket-record";
 import { ticketRoundsOf, type TicketRound } from "./ticket-rounds";
-import type { TicketState, TicketStateQuery, TicketStore } from "./ticket-store";
+import type { TicketState, TicketStore } from "./ticket-store";
 
 type Transaction = Parameters<Parameters<UnitOfWork["run"]>[0]>[0];
 
@@ -35,8 +35,6 @@ interface PlannedRound {
 
 interface Resolved {
   readonly planned: readonly PlannedRound[];
-  /** 번호를 주기 전에 본 값을 찾을 계정이다. 저장하기 전에 다시 읽을 때도 같은 장부를 본다. */
-  readonly ledgerWorkspaceIds: readonly bigint[];
   readonly facts: TicketFacts | null;
 }
 
@@ -80,28 +78,25 @@ export class DecideTicketValues implements AccountValueGate {
   /** 저장한 번호를 읽고, 물은 사업장에 번호가 없는 공고만 재료를 읽어 다시 계획한다. 모두 번호가 있으면 재료를 읽지 않는다. */
   private resolve(input: DecideAccountValuesInput, targets: readonly TicketTarget[]): Promise<Resolved> {
     return this.transactions.run(async (transaction) => {
-      const { rounds, ledgerWorkspaceIds } = await ticketRoundsOf(this.store, transaction, { ...input, asked: askedNumbersOf(input), targets });
-      if (rounds.length === 0) return { planned: [], ledgerWorkspaceIds, facts: null };
-      const states = await this.readStates(transaction, rounds, ledgerWorkspaceIds);
+      const rounds = await ticketRoundsOf(this.store, transaction, { ...input, asked: askedNumbersOf(input), targets });
+      if (rounds.length === 0) return { planned: [], facts: null };
+      const states = await this.readStates(transaction, rounds);
       const closed = input.purpose.kind === "closed";
       const planAll = (chosen: readonly TicketRound[], facts: TicketFacts | null) => chosen.map((round): PlannedRound => ({
         round, plan: planNoticeTickets({ ...round, state: states(round), closed, facts }),
       }));
       const first = planAll(rounds, null);
       const undecided = first.filter((entry) => entry.plan.unnumbered.size > 0);
-      if (undecided.length === 0) return { planned: first, ledgerWorkspaceIds, facts: null };
+      if (undecided.length === 0) return { planned: first, facts: null };
       const facts = await this.readFacts(transaction, input.asOf, undecided, undecided.flatMap(({ round }) => states(round).tickets));
       const again = new Map(planAll(undecided.map((entry) => entry.round), facts).map((entry) => [entry.round, entry]));
-      return { planned: first.map((entry) => again.get(entry.round) ?? entry), ledgerWorkspaceIds, facts };
+      return { planned: first.map((entry) => again.get(entry.round) ?? entry), facts };
     });
   }
 
   /** 공고마다의 번호와 보인 값이다. 모든 공고의 것을 한 번에 읽고 공고별로 나눈다. */
-  private async readStates(
-    transaction: Transaction, rounds: readonly TicketRound[], ledgerWorkspaceIds: readonly bigint[],
-  ): Promise<(round: TicketRound) => TicketState> {
-    const query: TicketStateQuery = { auctionAttemptIds: auctionsOf(rounds), ledgerWorkspaceIds };
-    const { tickets, shown } = await this.store.readState(transaction, query);
+  private async readStates(transaction: Transaction, rounds: readonly TicketRound[]): Promise<(round: TicketRound) => TicketState> {
+    const { tickets, shown } = await this.store.readState(transaction, { auctionAttemptIds: auctionsOf(rounds) });
     const ticketsOf = groupedBy(tickets, (ticket) => ticket.auctionAttemptId);
     const shownOf = groupedBy(shown, (value) => value.auctionAttemptId);
     return ({ target }) => ({ tickets: ticketsOf.get(target.auctionAttemptId) ?? [], shown: shownOf.get(target.auctionAttemptId) ?? [] });
@@ -137,7 +132,7 @@ export class DecideTicketValues implements AccountValueGate {
     const written = await this.reads.read("split", () => this.transactions.run(async (transaction) => {
       await this.store.lock(transaction, auctionsOf(rounds));
       // 잠그기 전에 다른 요청이 저장했을 수 있어 다시 읽고 다시 정한다. 재료는 이 요청이 읽은 것을 그대로 쓴다.
-      const states = await this.readStates(transaction, rounds, resolved.ledgerWorkspaceIds);
+      const states = await this.readStates(transaction, rounds);
       const again = rounds.map((round): PlannedRound => ({
         round, plan: planNoticeTickets({ ...round, state: states(round), closed: false, facts: resolved.facts }),
       }));

@@ -91,7 +91,7 @@ export class GetBusinessBidValue {
           workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId], withModels: true,
         })
         : Promise.resolve(null),
-      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0155 결정 1).
+      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0156 결정 1).
       this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
         .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
     ]);

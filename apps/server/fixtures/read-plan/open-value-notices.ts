@@ -65,6 +65,13 @@ export async function openValueNotices(owner: TestSql, input: { readonly supplie
     drop table opened_notice`);
   // 통계 사진에는 이 표들이 비어 있다. 비었다고 보고 세운 계획은 운영의 계획이 아니다.
   await owner.unsafe("analyze mart.learned_pick_model, mart.learned_pick_value_firm, mart.learned_pick_value");
+  // planner는 실제 page 수에 (행 수 ÷ 적힌 page 수)를 곱해 행을 셈한다. 위에서 줄을 고쳐 쓰느라 page가 늘었으니 적힌 수를 실제에 맞춘다. 맞추지 않으면 그 표를
+  // 읽는 모든 operation의 예상 행이 늘어난 page만큼 부푼다.
+  const pages = "greatest(pg_relation_size(class.oid) / current_setting('block_size')::int, 1)";
+  await owner.unsafe(`
+    update pg_class class set relpages = ${pages} from pg_namespace namespace
+     where namespace.oid = class.relnamespace and namespace.nspname in ('core', 'mart') and class.relkind in ('r', 'i') and class.reltuples > 0
+       and class.relpages <> ${pages}`);
 }
 
 /** 공고 하나의 공고번호를 고친다. 활성 사진의 줄이라 트리거를 끈 채로 쓴다. */

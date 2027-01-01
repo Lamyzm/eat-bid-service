@@ -1,4 +1,4 @@
-/** @module 책임: 계정의 자리에 열린 공고만 고르려는 목록 조회에 넘길 참가제한지역 코드 id를 정한다(ADR 0155 결정 8). */
+/** @module 책임: 계정의 자리에 열린 공고만 고르려는 목록 조회에 넘길 참가제한지역 코드 id를 정한다(ADR 0156 결정 8). */
 import { opensInSeats } from "../domain/notice-seats";
 import type { NoticeSeatReader } from "./notice-seat-reader";
 

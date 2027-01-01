@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 하나에서 이미 정해진 것(저장한 번호, 받아 둔 차례, 번호를 주기 전에 보인 값)을 읽은 줄에서 가려낸다(ADR 0148 결정 6·7,
- * ADR 0155 결정 6·11). 새 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
+ * ADR 0156 결정 6·11). 새 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
  */
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 
@@ -26,11 +26,14 @@ export interface Standing {
   /** 받은 차례는 있는데 이 기초금액의 값이 아직 없는 사업장의 번호다. 기초금액이 정정됐거나 값이 고정되지 않았다. 차례대로다. */
   readonly seats: readonly StoredTicket[];
   readonly nextSequence: number;
-  /** 번호를 주기 전에 화면이 보인 값이다. 그 값을 본 사업자번호만 마감까지 그대로 본다. */
+  /** 번호를 주기 전에 화면이 마지막으로 보인 값이다. 그 값을 본 사업자번호만 마감까지 그대로 본다. */
   readonly shown: ReadonlyMap<string, ShownValue>;
   /** 이 공고에서 이미 나간 칸이다. 지금 자리에서 빠진 사업장이 받은 배수도 든다. 그 값으로 이미 넣었을 수 있다. */
   readonly takenCells: readonly number[];
-  /** 번호를 주기 전에 누구에게든 보인 칸이다. 이 공고의 번호를 나눠 받지 않는 업체가 본 칸도 든다. 새 번호는 이 칸도 비켜 간다. */
+  /**
+   * 누구에게든 보인 적이 있는 칸 전부다. 번호를 나눠 받지 않는 업체가 본 칸도, 한 업체가 본 값 가운데 마지막이 아닌 칸도 든다. 새 번호는 이 칸도 비켜 간다.
+   * 이미 고정된 배수는 이 칸 때문에 바뀌지 않아, 번호를 받은 업체가 본 자기 칸이 들어 있어도 그 번호는 그대로다.
+   */
   readonly avoidCells: readonly number[];
   /** 가장 앞 차례가 쓴 값 목록의 업체다. 뒤에 들어온 사업장도 같은 목록에서 이어 받는다. */
   readonly basisSupplierPartyId: bigint | null;
@@ -49,9 +52,10 @@ export function standingOf({ members, target, state }: {
   const waiting = [...given.values()].filter((ticket) => !settled.has(ticket.businessNumber));
   // 번호를 받은 업체의 장부 줄은 그 번호의 값이다.
   const numbered = new Set(members.flatMap((member) => given.has(member.businessNumber) && member.supplierPartyId !== null ? [member.supplierPartyId] : []));
-  const before = new Map(state.shown.filter((value) => !numbered.has(value.supplierPartyId)).map((value) => [value.supplierPartyId, value]));
+  // 나중에 보인 것이 앞이라, 거꾸로 담으면 업체마다 마지막에 본 값이 남는다.
+  const last = new Map(state.shown.filter((value) => !numbered.has(value.supplierPartyId)).reverse().map((value) => [value.supplierPartyId, value]));
   const shown = new Map(members.flatMap((member) => {
-    const value = member.supplierPartyId === null ? undefined : before.get(member.supplierPartyId);
+    const value = member.supplierPartyId === null ? undefined : last.get(member.supplierPartyId);
     return value === undefined ? [] : [[member.businessNumber, value] as const];
   }));
   return {
@@ -60,7 +64,7 @@ export function standingOf({ members, target, state }: {
     nextSequence: Math.max(0, ...state.tickets.map((ticket) => ticket.sequence)) + 1,
     shown,
     takenCells: [...settled.values(), ...waiting.filter((ticket) => !numbers.has(ticket.businessNumber))].map((ticket) => ticket.cell),
-    avoidCells: [...before.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
+    avoidCells: [...new Set(state.shown.map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)))],
     basisSupplierPartyId: basisSupplierOf(state.tickets),
   };
 }

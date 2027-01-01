@@ -1,7 +1,7 @@
 /**
- * @module 책임: 공고와 기초금액마다 사업자번호 하나가 받은 추천 값 한 장(ADR 0148·0155)을 추가 전용 기록으로 소유한다.
+ * @module 책임: 공고와 기초금액마다 사업자번호 하나가 받은 추천 값 한 장(ADR 0148·0156)을 추가 전용 기록으로 소유한다.
  *
- * 값을 나누는 묶음은 공고 하나다(`split-3`, ADR 0155). 그 전 두 버전은 계정 안에서만 나눴고(`split-1`은 등록 사업장마다, `split-2`는 사업자번호마다),
+ * 값을 나누는 묶음은 공고 하나다(`split-3`, ADR 0156). 그 전 두 버전은 계정 안에서만 나눴고(`split-1`은 등록 사업장마다, `split-2`는 사업자번호마다),
  * 코드는 지웠지만 그 줄이 남은 표에도 제약을 만들 수 있게 아래 공고 단위 색인은 두 버전을 뺀다. `split-1`만 쓰던 기대 낙찰 열과 계정 단위 제약은 앞 버전
  * 서버로 롤백할 수 있도록 남겼고, 롤백할 일이 없어진 뒤의 변경이 지운다.
  *
@@ -22,7 +22,7 @@ export const valueSplitAssignment = appSchema.table(
     valueSplitAssignmentId: bigint("value_split_assignment_id", { mode: "bigint" })
       .generatedAlwaysAsIdentity()
       .primaryKey(),
-    // 이 번호의 대표 등록과 그 계정이다(ADR 0155 결정 5). 한 번호를 두 계정이 등록했으면 먼저 등록한 쪽이고, 값을 나누는 묶음과는 관계가 없다.
+    // 이 번호의 대표 등록과 그 계정이다(ADR 0156 결정 5). 한 번호를 두 계정이 등록했으면 먼저 등록한 쪽이고, 값을 나누는 묶음과는 관계가 없다.
     workspaceId: bigint("workspace_id", { mode: "bigint" }).notNull(),
     registeredBusinessId: bigint("registered_business_id", { mode: "bigint" }).notNull(),
     // 이 장을 받은 사업자번호다. 등록과 같은 정규화 10자리이고 대조 키이지 식별자가 아니다(AGENTS 2). `split-1` 줄은 비어 있다.
@@ -76,7 +76,7 @@ export const valueSplitAssignment = appSchema.table(
     // `split-1`의 등록 사업장마다 한 줄이라는 제약이다. 위 제약이 있으면 그 뒤 버전의 줄에서는 저절로 지켜진다.
     unique("value_split_assignment_business_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.registeredBusinessId),
-    // 공고 하나에서 두 사업자번호가 같은 금액이나 같은 순번을 받지 못한다(ADR 0155 결정 10). 계산과 잠금이 지키는 규칙을 DB가 한 번 더 막는다.
+    // 공고 하나에서 두 사업자번호가 같은 금액이나 같은 순번을 받지 못한다(ADR 0156 결정 10). 계산과 잠금이 지키는 규칙을 DB가 한 번 더 막는다.
     uniqueIndex("value_split_assignment_notice_amount_key")
       .on(table.auctionAttemptId, table.baseAmount, table.amount)
       .where(sql`${table.ruleVersion} not in ('split-1', 'split-2')`),

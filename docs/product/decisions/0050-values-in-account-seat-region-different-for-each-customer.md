@@ -5,7 +5,7 @@
 - Supersedes: [PDR-0029](0029-one-customer-per-seat-checked-at-pass.md)
 - Superseded-by: 없음
 - Issue: #1594
-- 근거 아키텍처: [ADR 0155](../../adr/0155-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)(값 판정과 번호표), [ADR 0152](../../adr/0152-operator-places-accounts-in-region-item-seats.md)(계정의 자리)
+- 근거 아키텍처: [ADR 0156](../../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)(값 판정과 번호표), [ADR 0152](../../adr/0152-operator-places-accounts-in-region-item-seats.md)(계정의 자리)
 - 승인: 제품 책임자 결정 2027-01-01(총괄 전달)
 
 ## 결정
@@ -34,7 +34,7 @@ PDR-0029는 자리 하나를 고객 하나만 쓰게 하고 이용권을 줄 때
 ## 되돌리기 조건
 
 - 한 공고에 드는 고객 사업장이 늘어 뒤 번호의 기대 낙찰이 전국 규칙보다 낮아지면 결정 4를 다시 본다. 세는 방법은 ADR 0148 결정 11의 채점이다.
-- 참가제한지역이 없는 공고를 넣으려는 고객이 있으면 일반경쟁 공고를 모든 자리에 여는 일을 정한다(ADR 0155 결정 7).
+- 참가제한지역이 없는 공고를 넣으려는 고객이 있으면 일반경쟁 공고를 모든 자리에 여는 일을 정한다(ADR 0156 결정 7).
 
 ## 영향
 

@@ -198,7 +198,7 @@ describe("넣을 공고 칩·막대 수(facets) PostgreSQL 경계(#1246)", () =>
       );
       expect(plain?.eligibilityAreas.some((entry) => "countWithSido" in entry)).toBe(false);
 
-      // 계정이 값을 받는 자리로 좁히면 모든 칸이 그 안에서만 세고, 어느 칩을 눌러도 자리 밖 공고와 지역 모름 공고가 돌아오지 않는다(ADR 0155 결정 8).
+      // 계정이 값을 받는 자리로 좁히면 모든 칸이 그 안에서만 세고, 어느 칩을 눌러도 자리 밖 공고와 지역 모름 공고가 돌아오지 않는다(ADR 0156 결정 8).
       const seat = { seatAreaCodeValueIds: [GIMHAE, GYEONGNAM_ALL] };
       const seated = await expectFacetsMatchList(lists, summaries, seat, [GIMHAE, GYEONGNAM_ALL]);
       expect(pageOf(await lists.listOpen({ ...listBase, ...seat })).auctions.map((auction) => auction.auctionAttemptId).sort()).toEqual([8001n, 8002n]);

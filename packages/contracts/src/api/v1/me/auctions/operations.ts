@@ -22,7 +22,7 @@ const problems = {
 
 /**
  * 공고 상세 값 칸에 더 실을 것이다. `value-models`는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(ADR 0124). `not-opened`는 지금
- * 아무것도 바꾸지 않는다. 배포된 web이 보내므로 받기만 한다(ADR 0155). 보내지 않는
+ * 아무것도 바꾸지 않는다. 배포된 web이 보내므로 받기만 한다(ADR 0156). 보내지 않는
  * 옛 web은 query 없이 그대로 받는다. 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
 export const myAuctionBidValuesQuerySchema = z.strictObject({

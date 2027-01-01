@@ -233,7 +233,7 @@ describe("오늘 투찰 공고 배정", () => {
       access: amountAccessGate({ withheld: new Map([[2n, "other-workspace"]]), asked }),
     }), null, true, null, true);
     if (record.state !== "confirmed") throw new Error("관심 지역을 확인한 화면이어야 한다");
-    // 기초금액이 없는 공고도 묻는다. 자리 밖이면 기다려도 오지 않는 값이다(ADR 0155).
+    // 기초금액이 없는 공고도 묻는다. 자리 밖이면 기다려도 오지 않는 값이다(ADR 0156).
     expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n, 2n, 3n] }]);
     const [granted, withheld, unknownBase] = record.rows;
     expect(granted!.rule).not.toBeNull();

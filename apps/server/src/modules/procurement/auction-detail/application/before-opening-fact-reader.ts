@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 상세 개찰 전 칸이 읽는 사실 셋 — 화면 장부에 마감 전 보인 마지막 값, 확장이 본 사업장마다의 넣은 금액, 마감 전 마지막 참여 수
+ * @module 책임: 공고 상세 개찰 전 칸이 읽는 사실 셋 — 화면 장부에 마감 전 보인 값, 확장이 본 사업장마다의 넣은 금액, 마감 전 마지막 참여 수
  * 관측 — 의 port를 소유한다.
  */
 import type { BaseRelativeBidRate, Money, Temporal } from "@eatbid/domain";
@@ -20,10 +20,10 @@ export interface ServedValueRecord {
 
 export interface BeforeOpeningFactReader {
   /**
-   * 그 계정 화면에 `before` 전에 보인 값 가운데 업체마다 가장 나중 줄 하나, 그리고 전국 규칙 계정 줄 가운데 가장 나중 줄 하나다. 업체 칸은 물은 업체만
-   * 읽는다.
+   * 그 계정 화면에 `before` 전에 보인 값 전부이고, 나중에 보인 것이 앞이다. 업체 칸은 물은 업체만 읽고, 전국 규칙은 계정 줄을 읽는다. 마지막 값만 내지 않는
+   * 까닭은 받은 번호의 값이 보인 적이 있는지도 여기서 찾기 때문이다.
    */
-  lastServedBefore(input: {
+  servedBefore(input: {
     readonly workspaceId: bigint;
     readonly auctionAttemptId: bigint;
     readonly before: Temporal.Instant;

@@ -9,7 +9,7 @@ review_trigger: account-seat-or-value-assignment-rule-change
 # 자리 지역 값의 배포와 확인
 
 고객 값은 계정이 든 자리의 지역에 열린 공고에만 나가고, 한 공고의 고객 사업장은 모두 서로 다른 금액을 받는다. 규칙과 까닭은
-[ADR 0155](../adr/0155-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)가, 배정 표의 뜻은 [도메인과 데이터](../architecture/domain-and-data.md)가 소유한다.
+[ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)이, 배정 표의 뜻은 [도메인과 데이터](../architecture/domain-and-data.md)가 소유한다.
 이 문서는 처음 배포할 때의 순서와, 그 뒤 자리를 고칠 때 확인할 것을 적는다.
 
 스위치는 없다. 서버를 배포하면 바로 모든 고객의 값이 이 규칙으로 바뀐다. **배포는 제품 책임자의 승인을 받은 뒤에 한다.** 코드 병합은 승인이 아니다.

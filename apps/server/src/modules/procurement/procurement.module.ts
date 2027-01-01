@@ -288,7 +288,7 @@ const valueReadsProvider = {
   useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
 };
 
-// 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 관문을 이 모듈에 하나만 둔다(ADR 0148·0155).
+// 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 관문을 이 모듈에 하나만 둔다(ADR 0148·0156).
 const accountValueGateProvider = {
   provide: ACCOUNT_VALUE_GATE,
   inject: [UNIT_OF_WORK, ValueReads],

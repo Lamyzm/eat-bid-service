@@ -89,7 +89,7 @@ function harness(options: {
     }),
   } as unknown as OpenAuctionReader;
   const facts: BeforeOpeningFactReader = {
-    lastServedBefore: async () => options.served ?? [],
+    servedBefore: async () => options.served ?? [],
     submittedAmounts: async () => new Map([[2n, krw(canonicalDecimal("881000.00", 2))]]),
     participationBefore: async (input) => {
       participationAsks.push(input.before);
@@ -204,6 +204,18 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     // 전국 규칙의 장부 줄은 계정에 하나다.
     const national: ServedValueRecord = { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: served[0]!.lastServedAt };
     expect((await shownWith([national])).map((entry) => entry[1])).toEqual(["at-close", "at-close", "served-before-close"]);
+  });
+
+  test("계정에 보인 줄이 있어도 받은 번호와 다른 비율이면 그 번호를 본 것으로 세지 않고, 앞서 보인 같은 비율은 본 것으로 센다(#1594)", async () => {
+    const lastServedAt = Temporal.Instant.from("2026-11-30T08:00:00Z");
+    const served = (supplierPartyId: bigint | null, text: string): ServedValueRecord =>
+      ({ supplierPartyId, method: supplierPartyId === null ? "national-rule" : "learned", baseRelativeRate: rate(text), lastServedAt });
+    const cells = { "1": assignedCell("learned", "88.5500"), "2": assignedCell("national-rule", "88.0500"), "3": assignedCell("learned", "88.0700") };
+    const basisWith = async (seen: readonly ServedValueRecord[]) => (await harness({ now: "2026-12-01T01:00:00Z", served: seen, cells }).read())
+      .map((row) => row.eatbid.kind === "value" ? row.eatbid.basis : row.eatbid.kind);
+    expect(await basisWith([served(7701n, "88.5600"), served(null, "88.0700")])).toEqual(["at-close", "at-close", "at-close"]);
+    expect(await basisWith([served(7701n, "88.5600"), served(null, "88.0700"), served(7701n, "88.5500"), served(null, "88.0500")]))
+      .toEqual(["served-before-close", "served-before-close", "at-close"]);
   });
 
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {

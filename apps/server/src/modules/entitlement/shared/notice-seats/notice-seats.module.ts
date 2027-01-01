@@ -1,5 +1,5 @@
 /**
- * @module 책임: 계정 자리와 공고의 참가제한지역을 읽는 저장소를 주입 토큰에 연결하는 Nest 조립만 담당한다(ADR 0155). 저장소를 `platform`이 아니라 여기서 만드는
+ * @module 책임: 계정 자리와 공고의 참가제한지역을 읽는 저장소를 주입 토큰에 연결하는 Nest 조립만 담당한다(ADR 0156). 저장소를 `platform`이 아니라 여기서 만드는
  * 까닭은 자리 규칙의 배선이 이 폴더와 함께 바뀌기 때문이다(ADR 0131 결정 2).
  */
 import { Global, Module, type DynamicModule } from "@nestjs/common";

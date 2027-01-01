@@ -1,4 +1,4 @@
-/** @module 책임: 계정이 지금 든 자리와, 공고 하나가 그 자리에 열리는지의 판정을 소유한다(ADR 0155 결정 1). */
+/** @module 책임: 계정이 지금 든 자리와, 공고 하나가 그 자리에 열리는지의 판정을 소유한다(ADR 0156 결정 1). */
 import { opensInSeatAreas } from "@eatbid/domain";
 
 /**
@@ -9,7 +9,7 @@ export type AccountSeatAreas =
   | { readonly kind: "every-area" }
   | { readonly kind: "areas"; readonly areaCodes: readonly string[] };
 
-/** 공고가 이 계정의 자리에 열리는가다. 품목과 지난 투찰은 보지 않는다(ADR 0155 결정 1·7). */
+/** 공고가 이 계정의 자리에 열리는가다. 품목과 지난 투찰은 보지 않는다(ADR 0156 결정 1·7). */
 export function opensInSeats(noticeAreaCodes: readonly string[], seats: AccountSeatAreas): boolean {
   return seats.kind === "every-area" || opensInSeatAreas(noticeAreaCodes, seats.areaCodes);
 }

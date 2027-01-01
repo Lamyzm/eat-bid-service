@@ -17,7 +17,7 @@ export const noticeValueIdsSchema = z.preprocess(
 
 /**
  * 덧붙일 것이다. `value-models`는 카드의 방식별 값(보기만)이다. `not-opened`는 지금 아무것도 바꾸지 않는다. 배포된 web이
- * 보내므로 받기만 한다(ADR 0155). 한 값도 배열로 편다.
+ * 보내므로 받기만 한다(ADR 0156). 한 값도 배열로 편다.
  */
 export const MY_NOTICE_VALUES_INCLUDES = ["value-models", "not-opened"] as const;
 export const myNoticeValuesIncludeSchema = z.preprocess(

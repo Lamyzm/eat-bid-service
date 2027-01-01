@@ -124,7 +124,7 @@ export class AccountReplayValues {
   }
 }
 
-/** 다른 계정의 사업장은 읽지 않는다. 다른 고객이 등록하거나 그만둬도 지난 공고의 값이 달라지지 않는다(ADR 0155). */
+/** 다른 계정의 사업장은 읽지 않는다. 다른 고객이 등록하거나 그만둬도 지난 공고의 값이 달라지지 않는다(ADR 0156). */
 function firmsOf(split: PastSplitSources, workspaceId: bigint): Promise<AccountFirms> {
   return split.snapshot.run(async (handle) => ({
     firms: pastFirmsOf(await split.businesses.list(handle, workspaceId)),

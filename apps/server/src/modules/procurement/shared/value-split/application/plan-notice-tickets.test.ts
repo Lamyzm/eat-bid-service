@@ -168,10 +168,25 @@ describe("차례와 이미 나간 번호", () => {
   });
 
   test("번호를 주기 전에 값을 본 사업장만 본 값을 지키고, 나머지는 그 값을 비켜 번호를 받는다", () => {
-    // 가나푸드는 0.9940배를 이미 봤다. 다른 고객의 K2 첫 칸과 같다.
+    // 첫 사업장은 0.9940배를 이미 봤다. 다른 고객의 K2 첫 칸과 같다.
     const plan = planOf({ shops: [GANA, NARAE, HAEDEUL], lists: [K2(GANA), FEW, K2(HAEDEUL)], shown: [shownValueOf(1n, GANA.firm!, "89.4600")] });
     expect([...plan.shown.keys()]).toEqual([GANA.number]);
     expect(givenOf(plan)).toEqual([[HAEDEUL.number, 9955, "learned"], [NARAE.number, 9970, "learned"]]);
+  });
+
+  test("한 사업장이 본 값이 둘이면 마지막 값만 지키고, 앞에 본 값도 다른 고객에게 주지 않는다", () => {
+    // 나중에 본 값이 앞에 온다. 0.9955배를 마지막에 봤고 그 전에 0.9940배를 봤다.
+    const shown = [shownValueOf(1n, GANA.firm!, "89.5950"), shownValueOf(1n, GANA.firm!, "89.4600")];
+    const plan = planOf({ shops: [GANA, NARAE, HAEDEUL], lists: [K2(GANA), FEW, K2(HAEDEUL)], shown });
+    expect([...plan.shown]).toEqual([[GANA.number, shown[0]!]]);
+    expect(givenOf(plan)).toEqual([[HAEDEUL.number, 9970, "learned"], [NARAE.number, 9985, "learned"]]);
+  });
+
+  test("이미 번호를 받은 사업장이 그 전에 본 값도 다른 고객에게 주지 않는다", () => {
+    const tickets = stored(planOf({ shops: [GANA], lists: [K2(GANA)] }));
+    const plan = planOf({ shops: [GANA, HAEDEUL], lists: [K2(GANA), K2(HAEDEUL)], tickets, shown: [shownValueOf(1n, GANA.firm!, "89.5950")] });
+    expect([...plan.shown.keys()]).toEqual([]);
+    expect(givenOf(plan)).toEqual([[HAEDEUL.number, 9970, "learned"]]);
   });
 
   test("두 고객이 이미 같은 값을 봤어도 그대로 둔다", () => {

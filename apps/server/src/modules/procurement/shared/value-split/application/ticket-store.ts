@@ -1,6 +1,6 @@
 /**
  * @module 책임: 번호표를 정하는 데 읽는 사실(공고, 자리에 든 계정, 사업자번호의 등록, 저장한 번호, 번호를 주기 전에 보인 값, K2 목록, 지난 투찰)과 번호를
- * 저장하는 port를 정의한다(ADR 0148 결정 3~8·10, ADR 0155).
+ * 저장하는 port를 정의한다(ADR 0148 결정 3~8·10, ADR 0156).
  *
  * 조회 수는 공고 수, 계정 수, 사업장 수에 따라 늘지 않는다. 메서드마다 문장 수가 정해져 있고 모두 목록을 한 번에 받는다.
  */
@@ -36,7 +36,7 @@ export interface NumberProfile {
   readonly businessNumber: string;
   /** 이 번호가 가리키는 업체다. 원본에 없거나 업체 둘을 가리키면 null이다. */
   readonly supplierPartyId: bigint | null;
-  /** 점검 계정을 뺀 모든 계정의 등록 기록이다. 묻지 않은 계정의 것도 든다. 번호를 주기 전에 본 값을 그 계정의 장부에서 찾는다. */
+  /** 점검 계정을 뺀 모든 계정의 등록 기록이다. 묻지 않은 계정의 것도 든다. */
   readonly registrations: readonly NumberRegistration[];
 }
 
@@ -71,7 +71,7 @@ export interface StoredTicket extends NewTicket {
   readonly ticketId: bigint;
 }
 
-/** 번호를 받지 않은 업체에 화면이 마지막으로 보인 값이다. 처음 남긴 장부 줄의 근거를 그대로 든다. */
+/** 고객 화면이 업체 하나에 보인 값 하나다. 처음 남긴 장부 줄의 근거를 그대로 든다. */
 export interface ShownValue {
   readonly auctionAttemptId: bigint;
   readonly supplierPartyId: bigint;
@@ -117,14 +117,15 @@ export interface TicketOpenings {
 
 export interface TicketStateQuery {
   readonly auctionAttemptIds: readonly bigint[];
-  /** 보인 값을 찾을 장부의 계정이다. */
-  readonly ledgerWorkspaceIds: readonly bigint[];
 }
 
 export interface TicketState {
   /** 이 공고들에서 저장한 번호 전부다. 지금 자리에서 빠진 사업장의 번호도 든다. 저장한 순서다. */
   readonly tickets: readonly StoredTicket[];
-  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도, 번호를 나눠 받지 않는 업체의 값도 든다. 번호를 주기 전에 본 값인지는 읽는 쪽이 정한다. */
+  /**
+   * 고객 화면이 보인 업체 값 전부이고, 나중에 보인 것이 앞이다. 한 업체가 본 값이 여럿일 수 있다. 번호를 받은 업체의 값도, 이용권이 끝났거나 자리에 들지 않은
+   * 고객이 본 값도 든다. 어느 것이 번호를 주기 전에 본 값인지는 읽는 쪽이 정한다.
+   */
   readonly shown: readonly ShownValue[];
 }
 

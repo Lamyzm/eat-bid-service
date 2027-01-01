@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Superseded-in-part-by: [ADR 0148](0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)(결정 2·3·5와 4·8·11·12 일부),
-  [ADR 0155](0155-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)(결정 10의 스위치와 `split-1`로 남아 있던 코드, 2027-01-01). 운영에서 켠 적이 없어 `split-1` 줄은 없다.
+  [ADR 0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)(결정 10의 스위치와 `split-1`로 남아 있던 코드, 2027-01-01). 운영에서 켠 적이 없어 `split-1` 줄은 없다.
 - Supersedes: [ADR 0118](0118-every-registered-business-gets-its-own-value.md) 결정 3(형제 사업장끼리 값을 비키지 않는다)과, 결정 2 가운데 "계정의 다른 사업장을 보지 않는다"와
   "같은 사업장은 어느 계정에서 봐도 같은 값"의 예외(아래 결정 2)를 더한다. 0118 결정 1(이용권 계정의 등록 사업장은 모두 값을 받는다)과, 다른 계정의 값을 보고 빼지 않는다는 규칙은 그대로다.
 - 관련 결정: [ADR 0068](0068-bid-display-ledger.md)(화면 장부), [ADR 0089](0089-account-pass-gates-values.md) 결정 5(중복 투찰 측정),

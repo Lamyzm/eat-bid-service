@@ -1,6 +1,6 @@
 /**
  * @module 책임: 번호표가 읽는 저장된 상태(자리에 든 계정과 이용권, 사업자번호의 등록, 저장한 번호, 번호를 주기 전에 보인 값)와 번호를 저장하는 SQL을
- * 소유한다(ADR 0148 결정 3·7·10, ADR 0155 결정 2·10). 새 번호를 정할 재료의 SQL은 `ticket-fact-queries.ts`에 있다.
+ * 소유한다(ADR 0148 결정 3·7·10, ADR 0156 결정 2·10). 새 번호를 정할 재료의 SQL은 `ticket-fact-queries.ts`에 있다.
  */
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
@@ -157,13 +157,15 @@ export type ShownValueRow = Readonly<{
 }>;
 
 /**
- * 이 계정들의 장부에서 (공고, 업체)마다 화면이 마지막으로 보인 업체 값이다. 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않는다. 계정을 함께 거는
- * 까닭은 장부 색인의 앞 열이 계정이라 공고만으로는 장부를 통째로 훑기 때문이다.
+ * 이 공고들에서 고객 화면이 보인 업체 값 전부이고, 나중에 보인 것이 앞이다. 이용권이 끝났거나 자리에 들지 않은 고객이 본 값도 든다. 그 금액으로 이미 넣었을 수
+ * 있어 새 번호가 비켜 가야 한다(ADR 0156 결정 6). 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않고, 점검 계정이 본 값도 세지 않는다.
+ *
+ * 값은 이용권이 있을 때만 보이므로 이용권을 가진 적이 있는 계정이 고객 전부다. 계정을 함께 거는 까닭은 장부 색인의 앞 열이 계정이라 공고만으로는 장부를
+ * 통째로 훑기 때문이다.
  */
 export function shownValuesQuery(query: TicketStateQuery): SQL {
   return sql`
-    select distinct on (record.auction_attempt_id, record.supplier_party_id)
-           record.auction_attempt_id::text as auction_attempt_id,
+    select record.auction_attempt_id::text as auction_attempt_id,
            record.supplier_party_id::text as supplier_party_id,
            record.method, record.method_version,
            record.floor_rate::text as floor_rate,
@@ -174,11 +176,12 @@ export function shownValuesQuery(query: TicketStateQuery): SQL {
            to_char(record.basis_observed_through at time zone 'utc', ${UTC_INSTANT_FORMAT}) as basis_observed_through,
            record.basis_count
       from app.bid_display_record record
-     where record.workspace_id = any(${bigintArrayLiteral(query.ledgerWorkspaceIds)}::bigint[])
+     where record.workspace_id = any(array(
+             select distinct period.workspace_id from app.account_pass period where ${notProbeWorkspace(sql`period.workspace_id`)}))
        and record.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
        and record.supplier_party_id is not null
        and record.method in ('learned', 'segment-pick', 'market-pick')
-     order by record.auction_attempt_id, record.supplier_party_id, record.last_served_at desc, record.bid_display_record_id desc`;
+     order by record.last_served_at desc, record.bid_display_record_id desc`;
 }
 
 /** 조회 하나의 줄 전부를 JSON 배열 한 칸으로 만든다. 꼴이 다른 두 조회를 한 문장에 담아 같은 시점에서 읽고, 요청의 SQL 수를 줄인다(ADR 0125). */

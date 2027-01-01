@@ -225,30 +225,39 @@ describe("번호표 PostgreSQL 경계", () => {
       expect(corrected.amounts[0]).not.toContain(joined.amounts[0]![0]);
       expect((await read(api, ticketInput(three, [ticketRow(notice, "8000000")]))).amounts).toEqual(corrected.amounts);
 
-      // 번호를 주기 전에 다른 계정에서 본 V6 값이다. 그 번호만 본 값을 그대로 보고, 나머지는 그 값을 비켜 번호를 받는다.
+      // 번호를 주기 전에 다른 계정에서 본 V6 값이다. 그 번호만 마지막에 본 값을 그대로 보고, 나머지는 고객이 본 값을 모두 비켜 번호를 받는다.
+      await rewrite(owner, `
+        insert into app.workspace (workspace_id, name, kind) overriding system value values (4, '이용권이 끝난 계정', 'customer'), (5, '점검 계정', 'probe');
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+        values (4, '2026-09-01T00:00:00Z', '2026-12-05T00:00:00Z', 'pilot', 1, '2026-09-01T00:00:00Z'),
+               (5, '2026-09-01T00:00:00Z', '2027-06-01T00:00:00Z', 'pilot', 1, '2026-09-01T00:00:00Z')`);
       await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
         values (2, ${GANA.number}, '2026-11-01T00:00:00Z', 1)`;
       await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
           first_base_relative_rate, single_base_relative_rate, basis_period, basis_count, first_served_at, last_served_at)
-        values (2, ${shownNotice}, ${GANA.firm}, 'market-pick', '2026-11-20', 90, 88.6410, 88.6410, '2026-08~2026-10', 90, '2026-12-04T05:00:00Z', '2026-12-04T05:00:00Z'),
+        values (2, ${shownNotice}, ${GANA.firm}, 'market-pick', '2026-11-20', 90, 89.5140, 89.5140, '2026-08~2026-10', 90, '2026-12-04T05:00:00Z', '2026-12-04T05:00:00Z'),
                (2, ${shownNotice}, ${GANA.firm}, 'segment-pick', '2026-12-01', 90, 89.8200, 89.8200, '2026-09~2026-11', 90, '2026-12-05T05:00:00Z', '2026-12-05T05:00:00Z'),
                -- 등록을 뺀 사업장이 본 값이다. 예시축산의 K2와 같은 금액이다.
-               (3, ${shownNotice}, ${TEN_SHOPS[9]!.firm}, 'learned', '0123456789ab', 90, 89.2800, null, '2025-06~2026-10', 300, '2026-12-05T06:00:00Z', '2026-12-05T06:00:00Z')`;
+               (3, ${shownNotice}, ${TEN_SHOPS[9]!.firm}, 'learned', '0123456789ab', 90, 89.2800, null, '2025-06~2026-10', 300, '2026-12-05T06:00:00Z', '2026-12-05T06:00:00Z'),
+               -- 지금은 이용권도 자리도 없는 고객이 본 값이다. 예시축산 K2의 둘째 금액이다.
+               (4, ${shownNotice}, ${TEN_SHOPS[8]!.firm}, 'learned', '0123456789ab', 90, 89.3970, null, '2025-06~2026-10', 300, '2026-12-04T04:30:00Z', '2026-12-04T04:30:00Z'),
+               -- 점검 계정이 본 값은 고객의 금액이 아니라 비키지 않는다. 넷째 금액이다.
+               (5, ${shownNotice}, ${TEN_SHOPS[8]!.firm}, 'learned', '0123456789ab', 90, 89.6310, null, '2025-06~2026-10', 300, '2026-12-04T04:30:00Z', '2026-12-04T04:30:00Z')`;
       const row = rowsOf([shownNotice])[0]!;
       const { values } = await read(api, ticketInput(three, [row]));
       expect(values.of(shownNotice, GANA.id)).toMatchObject({ method: "segment-pick", position: { baseRelativeRate: "89.8200" }, source: { kind: "unassigned" } });
       const others = [NARAE, DAON].map((shop) => values.of(shownNotice, shop.id));
       for (const value of others) expect(value).toMatchObject({ method: "learned", source: { kind: "assigned" } });
       expect(new Set([GANA, NARAE, DAON].map((shop) => amountOf(values.of(shownNotice, shop.id)))).size).toBe(3);
-      for (const value of others) expect(value).not.toMatchObject({ position: { baseRelativeRate: "89.2800" } });
       // 다시 보여도 장부 줄은 늘지 않는다.
       const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
       await ledger.record({ workspaceId: 2n, servedAt: TICKET_NOW, entries: businessValueLedgerEntries(row.auction, null, [values.of(shownNotice, GANA.id)]) });
       expect(await owner.unsafe(`select method, served_count::int as served from app.bid_display_record order by bid_display_record_id`)).toEqual<object[]>([
         { method: "market-pick", served: 1 }, { method: "segment-pick", served: 2 }, { method: "learned", served: 1 },
+        { method: "learned", served: 1 }, { method: "learned", served: 1 },
       ]);
-      expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice)).map((ticket) => [ticket.number, ticket.sequence]))
-        .toEqual([[NARAE.number, 1], [DAON.number, 2], [late.number, 3]]);
+      expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice)).map((ticket) => [ticket.number, ticket.sequence, ticket.cell]))
+        .toEqual([[NARAE.number, 1, 9959], [DAON.number, 2, 9972], [late.number, 3, 9985]]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

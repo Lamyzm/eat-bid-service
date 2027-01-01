@@ -1,28 +1,26 @@
 /**
  * @module 책임: 새 번호를 정할 재료(업체마다의 K2 값 목록, 공고의 올라온 시각·참가제한지역·품목, 업체의 지난 투찰)를 읽는 SQL을 소유한다
- * (ADR 0148 결정 1·2·5). 이미 번호가 모두 있는 요청은 이 조회를 하지 않는다.
+ * (ADR 0148 결정 1·2·5). 공고와 자리에 든 계정을 읽는 조회(`ticketOpeningsQuery`)는 마감 전 값을 물을 때마다 하고, 나머지는 번호를 새로 정할 때만 한다.
  */
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
-import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { KST_TIME_ZONE } from "../../../../domain/kst-month";
 import { activeMartBuildId } from "../../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
-import { inputsEqual, LEARNED_PICK_VALUE_MART } from "../../../../infrastructure/drizzle/learned-pick-queries";
-import { itemAtomCte, OPEN_AUCTION_SNAPSHOT } from "../../../../infrastructure/drizzle/open-auction-queries";
+import { inputsEqual, latestRevisionCte, LEARNED_PICK_VALUE_MART } from "../../../../infrastructure/drizzle/learned-pick-queries";
+import { OPEN_AUCTION_SNAPSHOT } from "../../../../infrastructure/drizzle/open-auction-queries";
 import { rowsAsJson, seatAccountsQuery, UTC_INSTANT_FORMAT, type SeatAccountRow } from "./ticket-queries";
 
-function latestRevisionCte(auctionAttemptIds: readonly bigint[]): SQL {
-  return sql`
-    latest_revision as materialized (
-      select distinct on (revision.auction_attempt_id) revision.*
-        from core.auction_revision revision
-       where revision.auction_attempt_id = any(${bigintArrayLiteral(auctionAttemptIds)}::bigint[])
-       order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
-    )`;
+/**
+ * 코드 하나가 품목 코드인가다. 코드마다 PK로 확인한다. 품목 코드의 집합과 조인으로 견주면 계획기가 코드 연결 표를 통째로 훑거나, 공고마다 코드 표를 처음부터
+ * 훑는 병합 조인을 고른다.
+ */
+function isItemCode(codeValueId: SQL): SQL {
+  return sql`(select value.code_scheme_id from core.code_value value where value.code_value_id = ${codeValueId})
+                = any(array(select scheme.code_scheme_id from core.code_scheme scheme where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}))`;
 }
 
 export type TicketListRow = Readonly<{
@@ -111,15 +109,14 @@ export type TicketNoticeRow = Readonly<{
  */
 export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
   return sql`
-    with ${itemAtomCte()},
-    ${latestRevisionCte(auctionAttemptIds)},
+    with ${latestRevisionCte(auctionAttemptIds)},
     notice as materialized (
       select latest.auction_attempt_id, latest.announced_at,
              array(select area.code_value_id from core.auction_revision_code_value area
                     where area.auction_revision_id = latest.auction_revision_id and area.role = ${ELIGIBILITY_AREA_ROLE}) as area_ids,
              array(select item.code_value_id from core.auction_revision_code_value item
                     where item.auction_revision_id = latest.auction_revision_id and item.role = 'item'
-                      and item.code_value_id in (select item_atom.code_value_id from item_atom)) as item_ids
+                      and ${isItemCode(sql`item.code_value_id`)}) as item_ids
         from latest_revision latest
     )
     select notice.auction_attempt_id::text as auction_attempt_id,
@@ -167,8 +164,7 @@ function askedCodes(asked: SQL): SQL {
  *
  * - 지역과 품목은 물은 공고들의 것만 남긴다. 업체가 넣은 지역의 짝을 모두 돌려주면 짝이 투찰 수에 가깝게 늘어 처음 읽는 요청이 몇 초 걸린다.
  * - 업체마다 따로 정렬한다. 열 곳의 한 해 기록을 한꺼번에 정렬하면 10만 줄을 넘는다(`largeSortRows`).
- * - 코드는 개정본마다 PK 앞 열로 찾고, 품목 코드인지는 코드마다 PK로 확인한다. 조인으로 붙이면 계획기가 코드 연결 표를 통째로 훑거나, 개정본마다 코드 표를
- *   처음부터 훑는 병합 조인을 고른다.
+ * - 코드는 개정본마다 PK 앞 열로 찾는다.
  */
 export function firmBidMonthsQuery(query: {
   readonly supplierPartyIds: readonly bigint[];
@@ -202,8 +198,7 @@ export function firmBidMonthsQuery(query: {
            from core.auction_revision_code_value code
           where code.auction_revision_id = revision.auction_revision_id and code.role = 'item'
             and cardinality(area.ids) > 0
-            and (select value.code_scheme_id from core.code_value value where value.code_value_id = code.code_value_id)
-                = any(array(select scheme.code_scheme_id from core.code_scheme scheme where scheme.namespace = ${CODE_SCHEME_NAMES.auctionItem}))
+            and ${isItemCode(sql`code.code_value_id`)}
        ) item
     ), month as (
       select own.supplier_party_id, own.opened_month, notice.area_ids, notice.item_ids, count(*)::integer as auction_count

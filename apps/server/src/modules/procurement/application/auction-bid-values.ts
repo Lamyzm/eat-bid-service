@@ -109,7 +109,7 @@ export class GetMyAuctionBidValues {
       this.decideLearnedPick.decideForWorkspace({
         workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: valuable ? [auction.auctionAttemptId] : [], withModels: input.includeValueModels === true,
       }),
-      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0155 결정 1).
+      // 순서가 권한 경계다: 계정의 이용권과 자리를 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1, ADR 0156 결정 1).
       // 판정 map에 빠진 공고는 받는다고 보지 않는다(넣을 공고와 같은 fail-closed).
       this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
         .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),

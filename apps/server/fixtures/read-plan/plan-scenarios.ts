@@ -663,10 +663,10 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurementFeature("auction-detail", "drizzle-before-opening-fact-reader.ts"),
-    name: "공고 상세 — 개찰 전 칸의 마감 전 마지막 값·넣은 금액·참여 수",
+    name: "공고 상세 — 개찰 전 칸의 마감 전 보인 값·넣은 금액·참여 수",
     run: async ({ database, samples }) => {
       const reader = new DrizzleBeforeOpeningFactReader(database);
-      await reader.lastServedBefore({
+      await reader.servedBefore({
         workspaceId: samples.workspaceId,
         auctionAttemptId: samples.auctionAttemptId,
         before: samples.anchor,
@@ -948,7 +948,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
       await database.execute(ticketOpeningsQuery({ auctionAttemptIds, at: samples.anchor }));
       await database.execute(numberProfilesQuery([samples.workspaceId]));
-      await database.execute(ticketStateQuery({ auctionAttemptIds, ledgerWorkspaceIds: [samples.workspaceId] }));
+      await database.execute(ticketStateQuery({ auctionAttemptIds }));
       await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));
       await database.execute(firmBidMonthsQuery({
         supplierPartyIds, ...windowBefore(samples, 365), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],

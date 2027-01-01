@@ -24,7 +24,7 @@ export interface NoticeCellAuction {
 
 /**
  * 값을 고른 사업장 칸이다. 자리 밖 공고는 `not-offered`로 답한다. 공개 계약에 넣을 공고 칸의 `out-of-area`가 없고, 강한 검사를 하는 옛 화면이 새 상태를
- * 거부하기 때문이다(ADR 0155 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
+ * 거부하기 때문이다(ADR 0156 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
  */
 export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "out-of-area" }>;
 
@@ -108,7 +108,7 @@ export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmou
  *   같은 응답의 사업장 칸이 `not-computed`로 말한다.
  * - 값이 있는 칸이 모두 같은 전국 규칙 값이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
  *   `national`이 아니라 `not-computed`다. 그 사업장에 자기 값이 있을 수 있어 "모두 전국 값"이라고 말할 수 없다(#1323).
- *   사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0155) 하나로 줄이지 않고 `business-range`다.
+ *   사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0156) 하나로 줄이지 않고 `business-range`다.
  * - 사업장 칸이 없으면(사업장 없는 계정, 고른 사업장 없음) 공고의 전국 값이다.
  * - 값이 하나도 없으면 까닭이다. 이용권 없음이 앞서고(계정 하나의 사실), 칸들의 까닭이 하나면 그것, 섞이면 `not-computed`(기다리면 오는 칸이
  *   있다)다. 하한율이 값을 내는 하한율이 아닌 공고는 모든 칸이 `floor-rate-excluded`라 그것이 된다.

@@ -135,7 +135,7 @@ async function prepareAccount(database: DisposableDatabase, now: Temporal.Instan
   for (const area of areas) {
     await owner`insert into app.workspace_region_preference_area (workspace_id, code_value_id) values (${account.workspace}::bigint, ${area.id}::bigint)`;
   }
-  // 값은 계정의 자리에 열린 공고에만 나온다(ADR 0155). 같은 다섯 지역의 자리에 넣는다.
+  // 값은 계정의 자리에 열린 공고에만 나온다(ADR 0156). 같은 다섯 지역의 자리에 넣는다.
   await seatAccount(owner, { workspaceId: account.workspace, principalId: account.principal, areaCodeValueIds: areas.map((area) => area.id) });
   const businessIds: bigint[] = [];
   for (const firm of firms) {

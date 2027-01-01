@@ -25,7 +25,7 @@ export const maxNoticeValueIds = 100;
  * - `no-pass`: 계정 이용권 없음(ADR 0089 결정 1). 이용권이 없으면 하한율 90% 공고는 값이 있든 없든 모두 이것이라 값 유무를 드러내지 않는다.
  * - `not-computed`: 기다리면 오는 값이다(기초금액·참여 수·하한율 미관측, 이용권 판정 실패).
  * - `not-offered`: 하한율 90% 공고인데 값 고르기가 서지 않는다(참여 수가 규칙 아래). 88%의 `–`와 다른 말이다.
- * - `not-opened`: 공고를 열어야 정해지던 값이다. 지금 서버는 내지 않는다(ADR 0155). 화면이 이 상태를 지운 뒤에 뺀다.
+ * - `not-opened`: 공고를 열어야 정해지던 값이다. 지금 서버는 내지 않는다(ADR 0156). 화면이 이 상태를 지운 뒤에 뺀다.
  */
 export const NOTICE_VALUE_ABSENT_REASONS = ["floor-rate-excluded", "no-pass", "not-computed", "not-offered", "not-opened"] as const;
 

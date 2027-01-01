@@ -186,7 +186,7 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(ledger.flat()).toEqual([]);
   });
 
-  test("자리 밖 공고는 기다려도 오는 값이 아니라 드리지 않는 값이고 장부에 남기지 않는다(ADR 0155)", async () => {
+  test("자리 밖 공고는 기다려도 오는 값이 아니라 드리지 않는 값이고 장부에 남기지 않는다(ADR 0156)", async () => {
     const ledger: BidDisplayEntry[][] = [];
     const outOfSeat = amountAccessGate({ withheld: new Map([[1n, "out-of-seat"]]) });
     expect(await run(subject({ ledger, access: outOfSeat }))).toMatchObject({ value: { kind: "not-offered" } });

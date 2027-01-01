@@ -1,5 +1,5 @@
 /**
- * @module 책임: 값을 묻는 입력(계정의 사업장, 공고 줄, 값을 묻는 때)의 꼴을 소유한다(ADR 0148·0155).
+ * @module 책임: 값을 묻는 입력(계정의 사업장, 공고 줄, 값을 묻는 때)의 꼴을 소유한다(ADR 0148·0156).
  */
 import type { BidRate, Money, Temporal } from "@eatbid/domain";
 
