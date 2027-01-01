@@ -339,7 +339,8 @@ test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 �
   expect(await top()).toBe(before);
 
   // 마지막 한 명은 주소를 옮기지 않고 넣는다. 시험용 서버는 앞에서 넣은 고객을 모르므로 주소를 옮기면 그 답이 표에 들어온다.
-  await cell(page, '경남 김해시 육류, 홍길동, 김가람').click();
+  // 칸은 지금 고른 고객을 먼저 적는다.
+  await cell(page, '경남 김해시 육류, 김가람, 홍길동').click();
   await page.waitForTimeout(AFTER_GUARD);
   await dialog(page).getByRole('button', { name: '고객 넣기', exact: true }).click();
   await page.waitForTimeout(AFTER_GUARD);
