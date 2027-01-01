@@ -313,11 +313,15 @@ test('빼기에서 Enter를 누르고 있어도 그 누름이 뜬 확인 창을 
   expect(writes).toEqual([]);
 });
 
-test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 골라 넣고, 이름이 모두 빠져도 표는 움직이지 않는다', async ({
+const unplacedList = (page: Page) => page.getByRole('list', { name: '맡은 지역이 없는 고객' });
+const tableTop = (page: Page) =>
+  page.getByRole('table').evaluate((table) => table.getBoundingClientRect().top);
+
+test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 골라 넣으면 이름이 빠진다', async ({
   page
 }) => {
   const writes = await openSeats(page);
-  const unplaced = page.getByRole('list', { name: '맡은 지역이 없는 고객' });
+  const unplaced = unplacedList(page);
   await expect(unplaced.getByRole('listitem')).toHaveCount(2);
   const kim = unplaced.getByRole('link', { name: '김가람, 맡은 지역 정하기' });
   await kim.click();
@@ -328,26 +332,36 @@ test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 �
   await expect(kim).toBeFocused();
   await expect(page.getByRole('switch', { name: '빈 지역도 보기' })).toBeChecked();
 
-  const top = () => page.getByRole('table').evaluate((table) => table.getBoundingClientRect().top);
-  const before = await top();
+  const before = await tableTop(page);
   await cell(page, '경남 김해시 육류, 홍길동').click();
   await page.waitForTimeout(AFTER_GUARD);
   await dialog(page).getByRole('button', { name: '김가람 고객 넣기' }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(kim).toBeHidden();
   await expect(unplaced.getByRole('listitem')).toHaveCount(1);
-  expect(await top()).toBe(before);
+  expect(await tableTop(page)).toBe(before);
+  expect(writes).toEqual(['넣기 21']);
+});
 
-  // 마지막 한 명은 주소를 옮기지 않고 넣는다. 시험용 서버는 앞에서 넣은 고객을 모르므로 주소를 옮기면 그 답이 표에 들어온다.
-  // 칸은 지금 고른 고객을 먼저 적는다.
-  await cell(page, '경남 김해시 육류, 김가람, 홍길동').click();
+test('창에서 마지막 고객까지 넣어 맨 위의 이름이 모두 빠져도 표는 움직이지 않는다', async ({
+  page
+}) => {
+  const writes = await openSeats(page);
+  await expect(unplacedList(page).getByRole('listitem')).toHaveCount(2);
+  const before = await tableTop(page);
+  await cell(page, '경남 김해시 육류, 홍길동').click();
   await page.waitForTimeout(AFTER_GUARD);
   await dialog(page).getByRole('button', { name: '고객 넣기', exact: true }).click();
-  await page.waitForTimeout(AFTER_GUARD);
-  await dialog(page).getByRole('button', { name: '이든, 고객 22 넣기' }).click();
+  for (const customer of ['김가람, 고객 21', '이든, 고객 22']) {
+    await page.waitForTimeout(AFTER_GUARD);
+    await dialog(page)
+      .getByRole('button', { name: `${customer} 넣기` })
+      .click();
+    await expect(dialog(page).getByRole('button', { name: `${customer} 빼기` })).toBeVisible();
+  }
   await closeDialog(page);
   await expect(page.getByText('이용 중인 고객은 모두 맡은 지역이 있어요')).toBeVisible();
-  expect(await top()).toBe(before);
+  expect(await tableTop(page)).toBe(before);
   expect(writes).toEqual(['넣기 21', '넣기 22']);
 });
 
