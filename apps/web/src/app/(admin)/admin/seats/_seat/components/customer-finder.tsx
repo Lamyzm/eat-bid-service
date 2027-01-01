@@ -5,7 +5,7 @@ import { useState, type RefObject } from 'react';
 
 import type { OperatorCustomerSummary } from '@/api/operator';
 import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
-import { seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
+import { customerNo, seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
 import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Icons } from '@/shared/ui/icons';
@@ -14,7 +14,7 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useCustomerSearch, type CustomerSearchState } from '../hooks/use-customer-search';
-import { customerHint, customerNo } from '../utils/present-seat';
+import { customerHint } from '../utils/present-seat';
 
 interface CustomerFinderProps {
   /** 찾는 칸이다. 찾기를 열거나 고객을 넣은 뒤 창이 초점을 이리로 보낸다. */

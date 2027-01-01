@@ -48,3 +48,8 @@ export function seatCustomerName(name: OperatorCustomerName): string {
 export function seatCustomerNoun(name: OperatorCustomerName): string {
   return name.kind === 'unnamed' ? '이름 없는 고객' : `${seatCustomerName(name)} 고객`;
 }
+
+/** 이름이 같은 고객이 둘일 수 있어 이름 옆에 적는 번호다. 고객 목록과 같은 꼴이다. */
+export function customerNo(workspaceId: string): string {
+  return `고객 ${workspaceId}`;
+}

@@ -199,6 +199,15 @@ describe("계정 자리 PostgreSQL 저장", () => {
       expect(all.counts).toMatchObject({ all: 3, active: 2, noArea: 1 });
       const noArea = await run(browse.list({ ...listing, state: "no-area" }));
       expect([noArea.total, noArea.items.map((item) => item.workspaceId)]).toEqual([1, [emptied.workspaceId]]);
+      // 점검 계정은 이용권이 있어도 지역을 정할 고객이 아니다(ADR 0151).
+      const probe = await customer(api, "list-probe");
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+        values (${probe.workspaceId.toString()}, '2026-12-01T00:00:00Z', '2027-01-31T15:00:00Z', 'payment', '2026-12-01T00:00:00Z')`;
+      expect((await run(browse.list({ ...listing, state: "no-area" }))).total).toBe(2);
+      await owner`update app.workspace set kind = 'probe' where workspace_id = ${probe.workspaceId.toString()}`;
+      const withProbe = await run(browse.list({ ...listing, state: "no-area" }));
+      expect([withProbe.total, withProbe.counts.noArea]).toEqual([1, 1]);
       // 끝보다 뒤 쪽은 줄이 없어 칩 수에서 전체 수를 읽는다.
       expect((await run(browse.list({ ...listing, state: "no-area", page: 2 }))).total).toBe(1);
     });

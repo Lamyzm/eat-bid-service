@@ -9,6 +9,7 @@ import {
   operatorBusinessAreaV1Operations,
   operatorCustomerPageSize,
   operatorCustomerV1Operations,
+  type OperatorCustomerListV1Response,
   type OperatorCustomerSummary,
   type OperatorSeatsV1Response
 } from '@eatbid/contracts/api/v1/operator';
@@ -21,6 +22,7 @@ export const SEATS_SESSION_COOKIE_VALUE = `${OWNER_SESSION_COOKIE_PREFIX}2-seats
 const AS_OF = '2026-12-20T03:00:00Z';
 const seatsOperation = operatorAccountSeatV1Operations.listOperatorSeats;
 const customersOperation = operatorCustomerV1Operations.listOperatorCustomers;
+const customerOperation = operatorCustomerV1Operations.getOperatorCustomer;
 const areasOperation = operatorBusinessAreaV1Operations.getOperatorBusinessAreas;
 
 type Occupied = OperatorSeatsV1Response['occupied'];
@@ -123,21 +125,55 @@ const customerRow = (workspaceId: string, text: string): OperatorCustomerSummary
 export function operatorSeatsResponse(request: Request): Response | undefined {
   const cookie = request.headers.get('cookie') ?? '';
   if (!cookie.includes(`${SESSION_COOKIE_NAME}=${SEATS_SESSION_COOKIE_VALUE}`)) return undefined;
-  const { pathname, searchParams } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   if (pathname === seatsOperation.openApiPath) {
     return Response.json(seatBoard(FIRST_OCCUPIED, request.url));
   }
-  if (pathname === areasOperation.openApiPath.replace('{workspaceId}', CUSTOMER_WORKSPACE_ID)) {
+  // 번호 7의 고객 요약은 `operator-customer-fixture.ts`가 답한다.
+  for (const workspaceId of [
+    CUSTOMER_WORKSPACE_ID,
+    ...SEAT_CUSTOMERS.map((it) => it.workspaceId)
+  ]) {
+    if (pathname !== areasOperation.openApiPath.replace('{workspaceId}', workspaceId)) continue;
     return Response.json(
       areasOperation.successResponses[200].schema.parse({
-        workspaceId: CUSTOMER_WORKSPACE_ID,
+        workspaceId,
         businesses: [],
         asOf: AS_OF
       })
     );
   }
+  for (const { workspaceId, text } of SEAT_CUSTOMERS) {
+    if (pathname !== customerOperation.openApiPath.replace('{workspaceId}', workspaceId)) continue;
+    const { name, createdAt, pass } = customerRow(workspaceId, text);
+    return Response.json(
+      customerOperation.successResponses[200].schema.parse({
+        workspaceId,
+        name,
+        operatorName: text,
+        createdAt,
+        members: [],
+        businesses: [],
+        pass,
+        asOf: AS_OF
+      })
+    );
+  }
   if (pathname !== customersOperation.openApiPath) return undefined;
-  const items = SEAT_CUSTOMERS.filter(({ text }) => text.includes(searchParams.get('q') ?? ''));
+  return Response.json(customerList(FIRST_OCCUPIED, request.url));
+}
+
+/** 이름으로 찾은 고객이다. 주소의 `state=no-area`로 물으면 어느 자리에도 들지 않은 고객만 싣는다. */
+export function customerList(occupied: Occupied, url: string): OperatorCustomerListV1Response {
+  const { searchParams } = new URL(url);
+  const seated = new Set(
+    occupied.flatMap((seat) => seat.accounts.map((account) => account.workspaceId))
+  );
+  const items = SEAT_CUSTOMERS.filter(
+    ({ workspaceId, text }) =>
+      text.includes(searchParams.get('q') ?? '') &&
+      !(searchParams.get('state') === 'no-area' && seated.has(workspaceId))
+  );
   const counts = {
     all: items.length,
     new: 0,
@@ -146,14 +182,12 @@ export function operatorSeatsResponse(request: Request): Response | undefined {
     expired: 0,
     noValue: 0
   };
-  return Response.json(
-    customersOperation.successResponses[200].schema.parse({
-      items: items.map(({ workspaceId, text }) => customerRow(workspaceId, text)),
-      total: items.length,
-      page: 1,
-      pageSize: operatorCustomerPageSize,
-      counts,
-      asOf: AS_OF
-    })
-  );
+  return customersOperation.successResponses[200].schema.parse({
+    items: items.map(({ workspaceId, text }) => customerRow(workspaceId, text)),
+    total: items.length,
+    page: 1,
+    pageSize: operatorCustomerPageSize,
+    counts,
+    asOf: AS_OF
+  });
 }

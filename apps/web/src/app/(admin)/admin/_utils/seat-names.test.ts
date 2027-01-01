@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { seatAreaParts, seatAreaText, seatCustomerName, seatCustomerNoun } from './seat-names';
+import {
+  customerNo,
+  seatAreaParts,
+  seatAreaText,
+  seatCustomerName,
+  seatCustomerNoun
+} from './seat-names';
 
 const area = (label: string | null) => ({ code: '15653', label });
 
@@ -27,5 +33,6 @@ describe('자리에 든 고객의 이름', () => {
   test('이름이 없는 고객은 문장에서 이름 없는 고객이라고 부른다', () => {
     expect(seatCustomerName({ kind: 'unnamed' })).toBe('이름 없음');
     expect(seatCustomerNoun({ kind: 'unnamed' })).toBe('이름 없는 고객');
+    expect(customerNo('12')).toBe('고객 12');
   });
 });

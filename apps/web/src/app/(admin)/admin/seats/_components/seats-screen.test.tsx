@@ -4,6 +4,7 @@ import { cleanup, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type {
+  OperatorCustomerListRead,
   OperatorSeatAccount,
   OperatorSeatPlace,
   OperatorSeatsRead,
@@ -24,7 +25,37 @@ let removed: string[];
 /** 켜면 서버가 저장한 뒤 답만 잃는다. */
 let losesAnswer: boolean;
 let refuses: boolean;
+/** 켜면 맡은 지역이 없는 고객을 읽지 못한다. */
+let losesUnplaced: boolean;
 const NAMES: Record<string, string> = { '12': '홍길동', '13': '김가람', '14': '이든' };
+
+interface ListInput {
+  readonly q?: string;
+  readonly state?: string;
+}
+
+/** 서버의 고객 목록이다. `no-area`는 지금 어느 자리에도 없는 고객만 준다. */
+function customerList({ q = '', state }: ListInput): OperatorCustomerListRead {
+  const seated = new Set(
+    occupied.flatMap((seat) => seat.accounts.map((account) => account.workspaceId))
+  );
+  const items = Object.entries(NAMES)
+    .filter(
+      ([workspaceId, text]) => text.includes(q) && !(state === 'no-area' && seated.has(workspaceId))
+    )
+    .map(([workspaceId, text]) => customerRow({ workspaceId, name: { kind: 'operator', text } }));
+  return {
+    kind: 'customers',
+    response: {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 50,
+      counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0 },
+      asOf: seatsResponse().asOf
+    }
+  };
+}
 
 const real = await import('@/api/operator');
 mock.module('@/api/operator', () => ({
@@ -39,15 +70,15 @@ mock.module('@/api/operator', () => ({
       }),
       staleTime: Number.POSITIVE_INFINITY
     }),
-    customerList: (input: { readonly q?: string }) => ({
+    customerList: (input: ListInput) => ({
       queryKey: ['operator', 'customers', 'list', input],
       queryFn: async () => {
-        const items = Object.entries(NAMES)
-          .filter(([, text]) => text.includes(input.q ?? ''))
-          .map(([workspaceId, text]) =>
-            customerRow({ workspaceId, name: { kind: 'operator', text } })
-          );
-        return { kind: 'customers', response: { items, total: items.length } };
+        if (input.state === 'no-area' && losesUnplaced) {
+          // 답이 한 박자 늦어야 읽는 동안의 화면이 그려진다.
+          await Bun.sleep(30);
+          throw new Error('읽지 못함');
+        }
+        return customerList(input);
       }
     })
   },
@@ -82,6 +113,7 @@ beforeEach(() => {
   removed = [];
   losesAnswer = false;
   refuses = false;
+  losesUnplaced = false;
 });
 
 const KIM: PickedCustomer = {
@@ -92,25 +124,92 @@ const KIM: PickedCustomer = {
 
 function open(customer: PickedCustomer | null = null, initialQuery = '') {
   const user = userEvent.setup();
-  const screen = render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (picked: PickedCustomer | null) => (
+    <QueryClientProvider client={client}>
       <SeatsScreen
         initial={{ kind: 'seats', response: seatsResponse({ occupied }) }}
-        customer={customer}
+        unplaced={losesUnplaced ? null : customerList({ state: 'no-area' })}
+        customer={picked}
         initialQuery={initialQuery}
       />
     </QueryClientProvider>
   );
+  const screen = render(view(customer));
+  /** 주소의 고객이 바뀌면 route가 같은 화면에 다른 고객을 준다. */
+  const pick = (picked: PickedCustomer) => screen.rerender(view(picked));
   const cell = (name: string) => screen.getByRole('button', { name });
   /** 창이 막 바뀐 뒤의 누름은 두 번 누르기로 보고 버린다. 사람처럼 그 시간이 지난 뒤에 누른다. */
   const press = async (button: HTMLElement) => {
     await Bun.sleep(doubleClickMs);
     await user.click(button);
   };
-  return { user, screen, cell, press };
+  return { user, screen, cell, press, pick };
 }
+
+describe('맡은 지역이 없는 고객', () => {
+  const list = (screen: ReturnType<typeof open>['screen']) =>
+    screen.queryByRole('list', { name: '맡은 지역이 없는 고객' });
+  const link = (screen: ReturnType<typeof open>['screen'], name: string) =>
+    screen.queryByRole('link', { name: `${name}, 맡은 지역 정하기` });
+
+  test('이름을 눌러 고객을 고르면 찾던 글은 비고, 누른 이름은 초점을 지킨다', async () => {
+    const { user, screen, pick } = open();
+    await user.type(screen.getByRole('searchbox', { name: '지역 이름 찾기' }), '김해');
+    const picked = link(screen, '김가람')!;
+    picked.focus();
+    pick(KIM);
+    expect(screen.getByText('김가람 고객을 넣을 지역과 품목을 고르세요')).toBeTruthy();
+    const search = screen.getByRole('searchbox', { name: '지역 이름 찾기' });
+    expect((search as HTMLInputElement).value).toBe('');
+    expect(document.activeElement).toBe(picked);
+    expect(picked.getAttribute('aria-current')).toBe('true');
+  });
+
+  test('맨 위에 이름과 수가 나오고, 이름마다 그 고객을 고른 자리 화면으로 간다', () => {
+    const { screen } = open(KIM);
+    expect(screen.getByText('이용 중인데 맡은 지역이 없는 고객 2명')).toBeTruthy();
+    expect(link(screen, '이든')?.getAttribute('href')).toBe('/admin/seats?customer=14');
+    expect(link(screen, '김가람')?.getAttribute('aria-current')).toBe('true');
+    expect(link(screen, '이든')?.getAttribute('aria-current')).toBeNull();
+    // 이미 자리가 있는 고객은 없다.
+    expect(link(screen, '홍길동')).toBeNull();
+    const tools = screen.getByRole('searchbox', { name: '지역 이름 찾기' });
+    expect(
+      list(screen)!.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  test('자리에 넣으면 이름이 빠지고, 모두 넣으면 다 있다고 말한다', async () => {
+    occupied = [
+      ...occupied,
+      { areaCodeValueId: CHANGWON.codeValueId, item: '육류', accounts: [seatAccount('14', '이든')] }
+    ];
+    const { user, screen, cell, press } = open(KIM);
+    expect(screen.getByText('이용 중인데 맡은 지역이 없는 고객 1명')).toBeTruthy();
+    await user.click(cell('경남 창원시 가금류, 고객 없음'));
+    await press(screen.getByRole('button', { name: '김가람 고객 넣기' }));
+    await screen.findByText('이용 중인 고객은 모두 맡은 지역이 있어요');
+    expect(list(screen)).toBeNull();
+  });
+
+  test('서버가 읽지 못했으면 다시 읽고, 그래도 못 읽으면 없다고 하지 않고 다시 시도하게 한다', async () => {
+    losesUnplaced = true;
+    const { user, screen } = open();
+    await screen.findByText(/맡은 지역이 없는 고객.*못했/u);
+    expect(screen.queryByText('이용 중인 고객은 모두 맡은 지역이 있어요')).toBeNull();
+    expect(screen.getByRole('table')).toBeTruthy();
+    // 다시 읽는 동안에도, 또 못 읽어도 누른 단추는 그 자리에 있다.
+    const retry = screen.getByRole('button', { name: '다시 시도' });
+    await user.click(retry);
+    await waitFor(() => expect(retry.getAttribute('aria-busy')).toBe('true'));
+    await waitFor(() => expect(retry.getAttribute('aria-busy')).toBeNull());
+    expect(document.activeElement).toBe(retry);
+    losesUnplaced = false;
+    await user.click(retry);
+    await waitFor(() => expect(link(screen, '김가람')).toBeTruthy());
+  });
+});
 
 describe('자리 화면', () => {
   test('칸을 누르면 그 자리의 고객이 보이고, 고객을 찾아 넣으면 창과 표에 함께 나온다', async () => {
@@ -259,7 +358,12 @@ describe('자리 화면', () => {
   test('볼 권한이 없으면 표 대신 그 말을 한다', () => {
     const screen = render(
       <QueryClientProvider client={new QueryClient()}>
-        <SeatsScreen initial={{ kind: 'forbidden' }} customer={null} initialQuery='' />
+        <SeatsScreen
+          initial={{ kind: 'forbidden' }}
+          unplaced={{ kind: 'forbidden' }}
+          customer={null}
+          initialQuery=''
+        />
       </QueryClientProvider>
     );
     expect(screen.getByText('이 화면을 볼 권한이 없어요')).toBeTruthy();

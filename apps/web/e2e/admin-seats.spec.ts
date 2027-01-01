@@ -4,13 +4,17 @@
  *
  * 쓰기 요청은 브라우저에서 가로채 누구를 어느 자리에 보냈는지 적는다. 자리와 고객은 fixture 서버의 합성 표본이다.
  */
-import { operatorAccountSeatV1Operations } from '@eatbid/contracts/api/v1/operator';
+import {
+  operatorAccountSeatV1Operations,
+  operatorCustomerV1Operations
+} from '@eatbid/contracts/api/v1/operator';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { hydrated } from './support/hydrated';
 import {
   FIRST_OCCUPIED,
   SEATS_SESSION_COOKIE_VALUE,
+  customerList,
   seatAccount,
   seatBoard
 } from './support/operator-seats-fixture';
@@ -19,6 +23,7 @@ import { signedInStorageState } from './support/session-fixture';
 test.use({ storageState: signedInStorageState('127.0.0.1', SEATS_SESSION_COOKIE_VALUE) });
 
 const SEATS_PATH = operatorAccountSeatV1Operations.listOperatorSeats.openApiPath;
+const CUSTOMERS_PATH = operatorCustomerV1Operations.listOperatorCustomers.openApiPath;
 /** 첫 묶음은 고객 번호, 둘째 묶음은 뺄 자리 번호다. */
 const WRITE_PATH = /\/customers\/(\d+)\/seats(?:\/(\d+))?$/u;
 /** 창이 막 바뀐 뒤의 누름을 버리는 시간(0.5초)이 지날 때까지다. 사람이 창을 보고 누르는 누름은 이보다 늦다. */
@@ -36,6 +41,10 @@ async function openSeats(page: Page, search = ''): Promise<readonly string[]> {
   await page.route(
     (url) => url.pathname === SEATS_PATH,
     (route) => route.fulfill({ json: seatBoard(occupied, route.request().url()) })
+  );
+  await page.route(
+    (url) => url.pathname === CUSTOMERS_PATH,
+    (route) => route.fulfill({ json: customerList(occupied, route.request().url()) })
   );
   await page.route(
     (url) => WRITE_PATH.test(url.pathname),
@@ -301,6 +310,40 @@ test('빼기에서 Enter를 누르고 있어도 그 누름이 뜬 확인 창을 
   await page.keyboard.up('Enter');
   await expect(confirm(page)).toBeVisible();
   expect(writes).toEqual([]);
+});
+
+test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 골라 차례로 넣고, 이름이 모두 빠져도 표는 움직이지 않는다', async ({
+  page
+}) => {
+  const writes = await openSeats(page);
+  const unplaced = page.getByRole('list', { name: '맡은 지역이 없는 고객' });
+  await expect(unplaced.getByRole('listitem')).toHaveCount(2);
+  for (const { workspaceId, text, seat } of [
+    { workspaceId: '21', text: '김가람', seat: '경남 김해시 육류, 홍길동' },
+    { workspaceId: '22', text: '이든', seat: '경남 김해시 육류, 홍길동, 김가람' }
+  ]) {
+    const link = unplaced.getByRole('link', { name: `${text}, 맡은 지역 정하기` });
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`\\?customer=${workspaceId}$`, 'u'));
+    await expect(page.getByText(`${text} 고객을 넣을 지역과 품목을 고르세요`)).toBeVisible();
+    await expect(link).toHaveAttribute('aria-current', 'true');
+    // 고객을 고르면 표는 처음 상태로 돌아가지만 누른 이름은 그대로 있어 키보드로 이어 쓴다.
+    await expect(link).toBeFocused();
+
+    const top = () =>
+      page.getByRole('table').evaluate((table) => table.getBoundingClientRect().top);
+    const before = await top();
+    await cell(page, seat).click();
+    await page.waitForTimeout(AFTER_GUARD);
+    await dialog(page)
+      .getByRole('button', { name: `${text} 고객 넣기` })
+      .click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(link).toBeHidden();
+    expect(await top()).toBe(before);
+  }
+  expect(writes).toEqual(['넣기 21', '넣기 22']);
+  await expect(page.getByText('이용 중인 고객은 모두 맡은 지역이 있어요')).toBeVisible();
 });
 
 test('지역마다 그 지역 공고 수와 도의 공통 공고 수를 따로 적고, 어느 폭에서도 가로로 넘치지 않는다', async ({

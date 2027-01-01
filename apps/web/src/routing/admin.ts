@@ -17,10 +17,13 @@ export type CustomerListRoute = '/admin/customers' | `/admin/customers?${string}
  */
 export const ACTIVE_CUSTOMERS_ROUTE: CustomerListRoute = '/admin/customers?state=active';
 
+/** 이용 중인데 맡은 지역이 없는 고객 목록이다. 자리 화면의 띠가 이름을 다 적지 못할 때 나머지를 보러 간다(#1600). */
+export const NO_AREA_CUSTOMERS_ROUTE: CustomerListRoute = '/admin/customers?state=no-area';
+
 export type SeatRoute = '/admin/seats' | `/admin/seats?${string}`;
 
 /**
- * 고객을 고른 채로 여는 `자리` 화면이다. 고객 화면의 `맡은 지역 정하기`와 고객 목록의 `지역 없음`이 쓴다(#1600). `area`를 주면 그 지역만 찾은 채로 연다.
+ * 고객을 고른 채로 여는 `자리` 화면이다. 고객 화면의 `맡은 지역 정하기`, 고객 목록의 `지역 없음`, 자리 화면 맨 위의 지역 없는 고객이 쓴다(#1600). `area`를 주면 그 지역만 찾은 채로 연다.
  * 주소 이름(`customer`, `area`)은 자리 화면의 주소 parser와 같아야 한다.
  */
 export function buildSeatRoute(input: {

@@ -1,10 +1,10 @@
 /** @module 책임: 자리에 들어 있는 고객 목록을 그린다 — 이름, 이용 상태, 넣은 날, `빼기`. 고객을 찾는 동안에는 위쪽에서 짧게 구른다(#1600). */
 import type { OperatorSeatAccount } from '@/api/operator';
-import { seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
+import { customerNo, seatCustomerName } from '@/app/(admin)/admin/_utils/seat-names';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
-import { accountHint, addedText, customerNo } from '../utils/present-seat';
+import { accountHint, addedText } from '../utils/present-seat';
 
 export function SeatAccounts({
   accounts,

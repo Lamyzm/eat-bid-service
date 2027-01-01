@@ -12,7 +12,6 @@ import type {
 } from '@/api/operator';
 import {
   seatAreaParts,
-  seatAreaText,
   seatCustomerName,
   seatSidoName
 } from '@/app/(admin)/admin/_utils/seat-names';

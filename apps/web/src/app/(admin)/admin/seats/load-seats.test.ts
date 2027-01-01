@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type {
   OperatorBusinessArea,
+  OperatorCustomerListRead,
   OperatorSeatCustomerRead,
   OperatorSeatsRead
 } from '@/api/operator';
@@ -11,8 +12,14 @@ import { BUSAN, CHANGWON, GIMHAE, GYEONGNAM, areaOf, seatsResponse } from './__f
 let board: OperatorSeatsRead;
 let customer: OperatorSeatCustomerRead;
 let asked: string[];
+let unplaced: () => Promise<OperatorCustomerListRead>;
+let askedLists: unknown[];
 mock.module('@/api/operator/server', () => ({
   listOperatorSeatsFromServer: async () => board,
+  listOperatorCustomersFromServer: async (input: unknown) => {
+    askedLists.push(input);
+    return await unplaced();
+  },
   getOperatorSeatCustomerFromServer: async (workspaceId: string) => {
     asked.push(workspaceId);
     return customer;
@@ -36,6 +43,8 @@ beforeEach(() => {
   board = { kind: 'seats', response: seatsResponse() };
   customer = { kind: 'customer', name: HONG, businessAreas: [] };
   asked = [];
+  askedLists = [];
+  unplaced = async () => ({ kind: 'forbidden' });
 });
 
 async function loaded(input: Parameters<typeof loadSeats>[0]) {
@@ -50,6 +59,21 @@ describe('자리 화면의 첫 자료', () => {
     expect(load.customer).toBeNull();
     expect(load.initialQuery).toBe('');
     expect(asked).toEqual([]);
+  });
+
+  test('맡은 지역이 없는 고객을 고객 목록의 `지역 없음`과 같은 거르기로 함께 읽는다', async () => {
+    const load = await loaded({ workspaceId: null, areaCodeValueId: null });
+    expect(askedLists).toEqual([{ state: 'no-area', sort: 'name' }]);
+    expect(load.unplaced).toEqual({ kind: 'forbidden' });
+  });
+
+  test('맡은 지역이 없는 고객을 읽지 못해도 자리 표는 연다', async () => {
+    unplaced = async () => {
+      throw new Error('읽지 못함');
+    };
+    const load = await loaded({ workspaceId: null, areaCodeValueId: null });
+    expect(load.unplaced).toBeNull();
+    expect(load.initial.kind).toBe('seats');
   });
 
   test('투찰한 지역을 자리 지역으로 모아 사업장이 많은 차례로 준다', async () => {

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 자리 화면을 불러오는 동안 같은 틀(제목·고객 띠·도구 줄·표)의 자리를 잡는 뼈대를 그린다. 고객 띠는 주소에 고객이 있을 때만 있다.
+ * @module 책임: 자리 화면을 불러오는 동안 같은 틀(제목·지역 없는 고객 띠·고른 고객 띠·도구 줄·표)의 자리를 잡는 뼈대를 그린다. 고른 고객 띠는 주소에 고객이 있을 때만 있다.
  */
 'use client';
 
@@ -10,6 +10,7 @@ import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { PickedBandSkeleton } from '../_board/components/picked-band';
+import { UnplacedBandSkeleton } from '../_unplaced/components/unplaced-band';
 
 export function SeatsScreenSkeleton() {
   return (
@@ -20,6 +21,7 @@ export function SeatsScreenSkeleton() {
       className='gap-5 pt-6 lg:pt-6'
     >
       <PageHeader id='seats-title-loading' title='자리' />
+      <UnplacedBandSkeleton />
       <Suspense fallback={null}>
         <PickedPlace />
       </Suspense>

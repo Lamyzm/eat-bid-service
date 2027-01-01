@@ -341,7 +341,7 @@ apps/web/src/app/(admin)/
 ### 7.3 자리 `/admin/seats`
 
 지역마다 한 행, 품목마다 한 칸인 표에서 칸을 눌러 고객을 넣고 뺀다. 고객을 넣고 빼는 곳은 이 화면 하나이고, 고객 화면과 고객 목록은 맡은 지역을 보여 주고 이
-화면을 연다. 화면의 규칙과 까닭은 [PDR-0049](decisions/0049-operator-seat-board.md)가, 자리의 뜻은 [ADR 0152](../adr/0152-operator-places-accounts-in-region-item-seats.md)가 소유한다.
+화면을 연다. 이용 중인데 맡은 지역이 없는 고객은 맨 위에 이름으로 나오고, 누르면 그 고객을 고른 채 칸을 고른다. 화면의 규칙과 까닭은 [PDR-0049](decisions/0049-operator-seat-board.md)가, 자리의 뜻은 [ADR 0152](../adr/0152-operator-places-accounts-in-region-item-seats.md)가 소유한다.
 
 ## 8. 중복 투찰 `/admin/overlap`
 

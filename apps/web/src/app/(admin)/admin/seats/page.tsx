@@ -21,9 +21,8 @@ async function SeatsLoader({ searchParams }: Props) {
   if (load.kind === 'customer-not-found') notFound();
   return (
     <SeatsScreen
-      // 다른 고객을 고르고 다시 들어오면 찾던 글과 연 칸을 이어받지 않는다.
-      key={`${customer ?? ''}/${area ?? ''}`}
       initial={load.initial}
+      unplaced={load.unplaced}
       customer={load.customer}
       initialQuery={load.initialQuery}
     />

@@ -1,12 +1,17 @@
 /**
- * @module 책임: 자리 화면을 조립한다 — 고르고 들어온 고객의 띠, 도구 줄, 자리 표, 칸을 누르면 열리는 창(#1600). 찾는 글, 시도, 빈 지역 보기,
+ * @module 책임: 자리 화면을 조립한다 — 맡은 지역이 없는 고객의 띠, 고르고 들어온 고객의 띠, 도구 줄, 자리 표, 칸을 누르면 열리는 창(#1600). 찾는 글, 시도, 빈 지역 보기,
  * 좁은 폭에서 고른 품목과 연 칸은 이 화면이 갖는다.
  */
 'use client';
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 
-import type { OperatorSeatItem, OperatorSeatsRead, OperatorSeatsV1Response } from '@/api/operator';
+import type {
+  OperatorCustomerListRead,
+  OperatorSeatItem,
+  OperatorSeatsRead,
+  OperatorSeatsV1Response
+} from '@/api/operator';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
@@ -27,19 +32,24 @@ import {
 } from '../_board/utils/present-seats';
 import { SeatDialog } from '../_seat/components/seat-dialog';
 import { dropHeldEnter } from '../_seat/hooks/use-click-guard';
+import { UnplacedBand } from '../_unplaced/components/unplaced-band';
+import { useUnplacedCustomers } from '../_unplaced/hooks/use-unplaced-customers';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
 const SEATS_TITLE_ID = 'seats-title';
 
 interface SeatsScreenProps {
   readonly initial: OperatorSeatsRead;
+  /** 이용 중인데 맡은 지역이 없는 고객이다. 서버가 읽지 못했으면 null이다. */
+  readonly unplaced: OperatorCustomerListRead | null;
   readonly customer: PickedCustomer | null;
   /** 찾는 칸에 처음부터 적어 둘 지역 이름이다. 없으면 비어 있다. */
   readonly initialQuery: string;
 }
 
-export function SeatsScreen({ initial, customer, initialQuery }: SeatsScreenProps) {
+export function SeatsScreen({ initial, unplaced, customer, initialQuery }: SeatsScreenProps) {
   const { read, failed } = useSeatBoard(initial);
+  const unplacedState = useUnplacedCustomers(unplaced);
   return (
     <PageFrame
       width='panels'
@@ -53,7 +63,10 @@ export function SeatsScreen({ initial, customer, initialQuery }: SeatsScreenProp
       ) : (
         // 칸과 창이 초점을 주고받으므로 한곳에서 버린다. 창은 다른 자리에 그려져도 React 트리를 따라 이 칸을 지난다.
         <div className='contents' onKeyDownCapture={dropHeldEnter}>
+          <UnplacedBand state={unplacedState} pickedId={customer?.workspaceId ?? null} />
           <SeatBoard
+            // 다른 고객을 고르면 찾던 글과 연 칸을 이어받지 않는다. 위의 띠는 그대로 두어 누른 이름이 초점을 잃지 않는다.
+            key={`${customer?.workspaceId ?? ''}/${initialQuery}`}
             seats={read.response}
             failed={failed}
             customer={customer}
@@ -75,7 +88,7 @@ function SeatBoard({
   failed,
   customer,
   initialQuery
-}: Omit<SeatsScreenProps, 'initial'> & {
+}: Omit<SeatsScreenProps, 'initial' | 'unplaced'> & {
   readonly seats: OperatorSeatsV1Response;
   readonly failed: boolean;
 }) {

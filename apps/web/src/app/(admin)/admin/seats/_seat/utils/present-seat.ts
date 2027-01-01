@@ -29,11 +29,6 @@ export function accountHint(name: OperatorCustomerName): string | null {
     : null;
 }
 
-/** 이름이 같은 고객이 둘일 수 있어 자리 창은 고객마다 번호를 함께 적는다. 고객 목록과 같은 꼴이다. */
-export function customerNo(workspaceId: string): string {
-  return `고객 ${workspaceId}`;
-}
-
 export type OccupiedSeats = OperatorSeatsV1Response['occupied'];
 
 export function hasCustomer(

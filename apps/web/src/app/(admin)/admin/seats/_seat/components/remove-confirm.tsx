@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from 'react';
 
 import type { OperatorSeatAccount } from '@/api/operator';
-import { seatCustomerNoun } from '@/app/(admin)/admin/_utils/seat-names';
+import { customerNo, seatCustomerNoun } from '@/app/(admin)/admin/_utils/seat-names';
 import {
   AppDialog,
   AppDialogClose,
@@ -16,7 +16,6 @@ import {
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { SeatCommands } from '../hooks/use-seat-commands';
-import { customerNo } from '../utils/present-seat';
 
 interface RemoveConfirmProps {
   /** `경남 김해시 육류` */
