@@ -93,10 +93,10 @@ test("느려진 버전과 느린지 아직 모르는 버전은 기준에 넣지 
   }
 });
 
-test("느려진 채로 열여섯 버전이 지나 비교할 빠른 버전이 다섯보다 적어지면 지금 속도로 기준을 새로 잡는다", () => {
+test("느려진 채로 열여섯 버전이 지나면 비교할 기준이 없어지고, 다섯 버전을 더 재면 지금 속도가 기준이 된다", () => {
   assert.equal(lastMeasure(slowedDown(16, true)).verdict, "slow");
-  const settled = slowedDown(17, true);
-  assert.equal(lastMeasure(settled).verdict, "no-baseline");
+  for (const count of [17, 21]) assert.equal(lastMeasure(slowedDown(count, true)).verdict, "no-baseline");
+  assert.equal(lastMeasure(slowedDown(22, true)).baselineMilliseconds, 2_000);
 });
 
 test("앞선 버전보다 느려지지 않고 예산만 넘긴 버전은 기준에 넣는다", () => {
