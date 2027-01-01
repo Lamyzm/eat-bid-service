@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from eatbid.cli import ops_access, ops_sql
@@ -78,6 +80,44 @@ def test_만료_전이라도_서버가_거절하면_갱신_명령을_알린다(�
 
     assert "받지 않습니다" in 까닭
     assert "pnpm ops:access" in 까닭
+
+
+@pytest.mark.parametrize(
+    ("실패", "까닭"),
+    [
+        (FileNotFoundError("kubectl"), "찾지 못했습니다"),
+        (subprocess.TimeoutExpired("kubectl", 60), "답하지 않았습니다"),
+    ],
+)
+def test_kubectl을_부르지_못해도_까닭으로_끝난다(
+    실패: Exception, 까닭: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def 실패한다(*_: object, **__: object) -> None:
+        raise 실패
+
+    monkeypatch.setattr(subprocess, "run", 실패한다)
+
+    assert ops_sql.main(["select 1"]) == 1
+    assert 까닭 in capsys.readouterr().err
+
+
+def test_DB가_연결을_받지_않으면_DB가_말한_까닭을_알린다(
+    폴더: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    폴더.mkdir()
+    ops_access.password_file().write_text("", encoding="utf-8")
+    monkeypatch.setattr(ops_access, "_port_forward", lambda: contextlib.nullcontext(5432))
+
+    def 거절한다(**_: object) -> None:
+        raise psycopg.OperationalError('role "eatbid_ops_read" is not permitted to log in')
+
+    monkeypatch.setattr(psycopg, "connect", 거절한다)
+
+    with (
+        pytest.raises(ops_access.ReadAccessError, match="not permitted to log in"),
+        ops_access.read_only_connection(),
+    ):
+        pass
 
 
 def test_ops_sql은_접속을_못_쓰면_까닭을_내고_실패로_끝난다(

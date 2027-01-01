@@ -64,10 +64,10 @@ describe('운영 변경 확인', () => {
     assert.match(opsConfirmReason('kubectl --context eatbid-prod-read delete pod x', null), /delete/);
     assert.match(opsConfirmReason('kubectl delete pod x', 'eatbid-prod-read'), /delete/);
     assert.match(opsConfirmReason('argo --context eatbid-prod-read submit --from workflowtemplate/x', null), /argo submit/);
-    for (const command of ['pnpm ops:access', 'pnpm -s run ops:access', 'uv run --project apps/dataplane python -m eatbid.cli.ops_access']) {
+    for (const command of ['pnpm ops:access', 'pnpm -s run ops:access', 'npm run ops:access', 'bun run ops:access', 'pnpm run "ops:access"', 'uv run --project apps/dataplane python -m eatbid.cli.ops_access', 'python apps/dataplane/src/eatbid/cli/ops_access.py']) {
       assert.match(opsConfirmReason(command, null), /새로 받/, command);
     }
-    for (const command of ['pnpm ops:status --json', 'pnpm ops:sql "select 1"', 'grep -rn ops:access docs', 'git commit -m "docs: pnpm ops:access 안내"']) {
+    for (const command of ['pnpm ops:status --json', 'pnpm ops:sql "select 1"', 'grep -rn ops:access docs', 'git diff -- apps/dataplane/src/eatbid/cli/ops_access.py', 'git commit -m "docs: pnpm ops:access 안내"']) {
       assert.equal(opsConfirmReason(command, 'eatbid-prod'), null, command);
     }
   });

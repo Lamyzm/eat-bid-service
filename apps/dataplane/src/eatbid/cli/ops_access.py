@@ -56,9 +56,14 @@ def password_file() -> Path:
 def kubectl(*args: str, context: str | None = READ_CONTEXT) -> subprocess.CompletedProcess[bytes]:
     """`context=None`은 kubeconfig만 읽고 쓰는 `kubectl config`에 쓴다."""
     selected = ["--context", context] if context else []
-    return subprocess.run(
-        ["kubectl", *selected, *args], capture_output=True, timeout=60, check=False
-    )
+    try:
+        return subprocess.run(
+            ["kubectl", *selected, *args], capture_output=True, timeout=60, check=False
+        )
+    except FileNotFoundError as error:
+        raise ReadAccessError("이 PC에서 kubectl을 찾지 못했습니다.") from error
+    except subprocess.TimeoutExpired as error:
+        raise ReadAccessError("운영 클러스터가 60초 안에 답하지 않았습니다.") from error
 
 
 def error_text(result: subprocess.CompletedProcess[bytes]) -> str:
@@ -115,6 +120,8 @@ def _port_forward() -> Iterator[int]:
         found = re.search(r"127\.0\.0\.1:(\d+)", line)
         if not found:
             assert process.stderr is not None
+            # 프로세스가 살아 있으면 stderr를 끝까지 읽을 수 없으므로 먼저 끝낸다.
+            process.terminate()
             reason = process.stderr.read().decode("utf-8", "replace").strip()[:200]
             raise ReadAccessError(f"DB로 port-forward를 열지 못했습니다: {reason}")
         yield int(found.group(1))
@@ -145,7 +152,8 @@ def read_only_connection() -> Iterator[psycopg.Connection[Any]]:
                 raise ReadAccessError(
                     f"DB가 `{DATABASE_ROLE}`의 비밀번호를 받지 않습니다(역할이 없거나 비밀번호가 바뀜). {RENEW_GUIDE}"
                 ) from error
-            raise
+            # 다시 시작하는 중, 연결 한도 초과, 로그인을 막은 역할이다. libpq 문구에는 비밀번호가 들지 않는다.
+            raise ReadAccessError(f"DB에 연결하지 못했습니다: {str(error).strip()[:300]}") from error
         with connection:
             yield connection
 
@@ -196,7 +204,8 @@ def renew_database_password() -> None:
     )
     if result.returncode != 0 or not result.stdout or result.stdout == b"<no value>":
         raise ReadAccessError(
-            f"Secret `{name}`의 `{key}`를 읽지 못했습니다. Infisical에 값이 있는지 확인하세요(accounts-and-secrets.md §5)."
+            f"Secret `{name}`의 `{key}`를 읽지 못했습니다. "
+            "Infisical에 값이 있고 operator가 그 경로를 읽는지 확인하세요(accounts-and-secrets.md §5)."
         )
     password = base64.b64decode(result.stdout).decode("utf-8")
     escaped = password.replace("\\", "\\\\").replace(":", "\\:")

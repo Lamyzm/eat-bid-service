@@ -221,10 +221,8 @@ begin
             'on app.account_pass to eatbid_ops_read';
     execute 'grant select (registered_business_id, workspace_id, registered_at, revoked_at) '
             'on app.registered_business to eatbid_ops_read';
-    execute 'grant select on app.learned_pick_value_target to eatbid_ops_read';
-    execute 'grant select (value_check_target_id, supplier_party_id, period_months, added_at, removed_at) '
-            'on app.value_check_target to eatbid_ops_read';
-    execute 'grant select (operator_event_id, workspace_id, kind, occurred_at) on app.operator_event to eatbid_ops_read';
+    -- 값을 계산하는 업체의 번호는 mart에도 있다. 그 업체가 어느 계정의 것인지 잇는 열은 열지 않는다.
+    execute 'grant select (supplier_party_id, target_since) on app.learned_pick_value_target to eatbid_ops_read';
   end if;
 
   foreach grantor in array array['eatbid_migrator', current_user] loop

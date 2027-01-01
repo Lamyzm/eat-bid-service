@@ -20,8 +20,9 @@
 2. **토큰은 30일 뒤 만료되고 `pnpm ops:access`로 다시 받는다.** 문맥 이름은 `eatbid-prod-read`다. ServiceAccount를 지우면 이미 내준 토큰이 모두
    무효가 되고 Argo CD가 계정을 다시 만든다.
 3. **DB는 조사용 읽기 역할 `eatbid_ops_read`로 읽는다.** `ingest`·`core`·`mart`·`monitoring`은 표를 모두 읽되, 기관 담당자의 연락처가 들 수 있는
-   `ingest.normalized_record.normalized_payload`는 뺀다. `app`은 진단에 쓰는 열만 적어서 연다. 이름, 이메일, 전화번호, 등록 번호, 세션과 사람이 쓴 글은
-   보이지 않는다. 표나 열이 늘어도 적기 전에는 보이지 않는다.
+   `ingest.normalized_record.normalized_payload`는 뺀다. `app`은 진단에 쓰는 열만 적어서 연다. 이름, 이메일, 전화번호, 세션, 사람이 쓴 글과 등록 번호
+   열은 보이지 않는다. 표나 열이 늘어도 적기 전에는 보이지 않는다. 값을 계산하는 업체의 번호(`supplier_party_id`)는 진단에 필요해 보이고, 그 업체의
+   공개 정보는 `core`에 있다. 그 업체가 어느 계정의 것인지 잇는 열은 `app`에서 열지 않는다.
 4. **DB까지는 postgres 파드로 가는 port-forward로 연결한다.** 연결은 명령이 도는 동안만 있고 DB를 밖으로 열지 않는다. postgres는
    `infra/base/postgres-hba.conf`를 써서 TCP로 온 접속 모두에 비밀번호를 요구한다.
 5. **연결할 수 있는 곳은 ValidatingAdmissionPolicy가 정한다.** RBAC은 파드 이름의 앞부분이나 Service proxy의 경로를 조건으로 쓸 수 없다. 정책

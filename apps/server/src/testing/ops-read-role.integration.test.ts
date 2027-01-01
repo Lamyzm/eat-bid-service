@@ -16,13 +16,9 @@ const diagnosisQueries = [...diagnosisMap.matchAll(/```sql\r?\n([\s\S]*?)```/gu)
 const readableAppColumns = [
   "account_pass.account_pass_id", "account_pass.canceled_at", "account_pass.created_at", "account_pass.ends_at",
   "account_pass.starts_at", "account_pass.workspace_id",
-  "learned_pick_value_target.registered_business_id", "learned_pick_value_target.source",
-  "learned_pick_value_target.supplier_party_id", "learned_pick_value_target.target_since", "learned_pick_value_target.workspace_id",
-  "operator_event.kind", "operator_event.occurred_at", "operator_event.operator_event_id", "operator_event.workspace_id",
+  "learned_pick_value_target.supplier_party_id", "learned_pick_value_target.target_since",
   "registered_business.registered_at", "registered_business.registered_business_id", "registered_business.revoked_at",
   "registered_business.workspace_id",
-  "value_check_target.added_at", "value_check_target.period_months", "value_check_target.removed_at",
-  "value_check_target.supplier_party_id", "value_check_target.value_check_target_id",
 ];
 
 describe("운영 조사용 읽기 역할", () => {

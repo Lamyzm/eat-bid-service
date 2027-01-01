@@ -22,7 +22,7 @@
   worktree의 web 빌드 결과물을 하루에 한 번 지운다(ADR 0132).
   판정 로직과 시험은 `tools/agent-hooks/`와 `tools/dev/`에 있다.
 - 운영을 조사할 때는 `pnpm ops:status`, `pnpm ops:sql "<sql>"`, `kubectl --context eatbid-prod-read`를 쓴다. 모두 보기 전용이다(ADR 0154).
-  `eatbid-prod`는 운영을 바꾸는 명령과 `pnpm ops:speed`에만 쓴다. 질의는 [`docs/operations/diagnosis-map.md`](docs/operations/diagnosis-map.md)에 있다.
+  `eatbid-prod`는 운영을 바꾸는 명령, `pnpm ops:speed`, 관측 화면 포트포워드에만 쓴다. 질의는 [`docs/operations/diagnosis-map.md`](docs/operations/diagnosis-map.md)에 있다.
 - Bash 명령을 `cd 경로; ...`·`cd 경로 && ...`처럼 cd로 시작하는 복합 명령으로 쓰지 않는다. 앱이 bypass 모드에서도
   승인 창을 띄워 병렬 세션이 사람을 기다리며 멈춘다(#351). 세션은 이미 자기 worktree에서 시작하므로 명령을 바로 쓰고,
   다른 폴더는 `git -C`, `pnpm --dir`·`--filter`, `uv run --project`, 절대 경로 인자로 가리킨다. 세션·서브에이전트에

@@ -81,7 +81,8 @@ Infisical에서 operator가 당겨 오는 것은 Infisical을 고치고 기다�
 
 한 번만 한다. 2~4단계는 운영을 바꾸므로 승인을 받아 한다.
 
-1. Infisical `prod:/tooling/ops-read`에 `OPS_READ_DB_PASSWORD`를 만든다. 비밀번호는 새로 만든 무작위 값이다.
+1. Infisical `prod:/tooling/ops-read`에 `OPS_READ_DB_PASSWORD`를 만든다. 비밀번호는 새로 만든 무작위 값이다. Infisical operator의 identity가
+   이 경로를 읽을 수 있는지도 확인한다. 배포 뒤 Secret `eatbid-ops-read-db`가 생기면 읽은 것이다.
 2. database 소유자로 역할을 만든다.
 
    ```sql

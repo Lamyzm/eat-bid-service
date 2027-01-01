@@ -70,7 +70,7 @@ function psqlWrites(segment) {
 export function opsConfirmReason(command, currentContext) {
   for (const segment of commandReadings(command).flatMap((reading) => segments(reading))) {
     // 안에서 `kubectl create token`을 부른다. 직접 부를 때와 똑같이 묻는다.
-    if (/\bpnpm\b.*\sops:access\b|\s-m\s+eatbid\.cli\.ops_access\b/.test(segment)) return '운영 클러스터의 보기 전용 접속을 새로 받으려 해요';
+    if (/\b(pnpm|npm|bun|yarn)\b.*[\s"']ops:access\b|\s-m\s+eatbid\.cli\.ops_access\b|\bpython[\d.]*(\.exe)?["']?\s.*\bops_access\.py\b/.test(segment)) return '운영 클러스터의 보기 전용 접속을 새로 받으려 해요';
     if (/\bkubectl(\.exe)?\b/.test(segment)) {
       if (!PROD_CONTEXTS.has(contextOf(segment, currentContext))) continue;
       const { verb, rest } = verbAfter(segment, segment.match(/\bkubectl(\.exe)?\b/)[0]);
