@@ -570,11 +570,11 @@ def test_값_명령은_인자를_적었을_때만_기다리는_업체가_있는_
     # 정규 회차(매시 54분, 17:10, 21:10)는 이 인자 없이 돌아야 한다. 기본값이 바뀌면 새 공고의 값이 멈춘다.
     regular = build_parser().parse_args(_명령("learned-pick-values"))
     waiting = build_parser().parse_args(
-        [*_명령("learned-pick-values"), "--only-if-firm-waiting"]
+        [*_명령("learned-pick-values"), "--only-if-waiting"]
     )
 
-    assert regular.only_if_firm_waiting is False
-    assert waiting.only_if_firm_waiting is True
+    assert regular.only_if_waiting is False
+    assert waiting.only_if_waiting is True
 
 
 def test_감시_command는_release에_매이지_않아_인수_없이_해석된다() -> None:

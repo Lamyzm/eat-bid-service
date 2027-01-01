@@ -361,8 +361,8 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     learned_values.add_argument("--build-sha", required=True, type=build_sha)
     learned_values.add_argument("--built-at", required=True, type=aware_datetime)
     learned_values.add_argument("--as-of", required=True, type=aware_datetime)
-    # 5분 회차만 준다(ADR 0148 결정 2). 활성 값 build가 다루지 않은 대상 업체가 없으면 지난 시장을 읽지 않고 끝난다.
-    learned_values.add_argument("--only-if-firm-waiting", action="store_true")
+    # 5분 회차만 준다(ADR 0148 결정 2). 새로 만들 값 줄(새 업체, 새 공고, 정정된 공고)이 없으면 지난 시장을 읽지 않고 끝난다.
+    learned_values.add_argument("--only-if-waiting", action="store_true")
     learned_values.add_argument("--result-dir", type=Path, default=None)
 
     # 운영자 entrypoint다(ADR 0076 2026-12 한시 보완). 이미지에 실린 연구 동결 모형 하나를 올린다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
