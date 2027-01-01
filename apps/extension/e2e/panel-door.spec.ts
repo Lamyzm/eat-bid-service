@@ -219,7 +219,7 @@ test('사이드 패널 자리가 없는 팝업 창에는 단추를 그리지 않
 });
 
 // 1242는 1366 창에서 크롬을 110%로 확대한 너비다.
-for (const [width, height] of [[1242, 597], [1366, 657], [1920, 969]] as const) {
+for (const [width, height] of [[1242, 597], [1366, 657], [1920, 969], [2560, 1329]] as const) {
   test(`${width} 창에서 단추와 숨기기가 입찰금액 칸과 추첨 번호와 입찰 단추를 가리지 않는다`, async ({}, testInfo) => {
     const eat = await openEat();
     await eat.setViewportSize({ width, height });

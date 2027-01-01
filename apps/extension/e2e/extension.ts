@@ -32,17 +32,12 @@ async function closeInstallTab(context: BrowserContext): Promise<readonly string
   return urls;
 }
 
-/**
- * `profile`을 주면 그 폴더에 설치를 남긴다. `--disable-extensions-except`로 실은 확장은 크롬을 켤 때마다 새로 설치한 것이 되므로, 이때는 확장을 막는
- * 기본 인자를 빼고 싣는다. `installed`는 그 폴더에 확장이 이미 설치돼 있어 안내 탭을 기다리지 않는다는 뜻이다.
- */
-export async function launchExtension(options: { readonly profile?: string; readonly installed?: boolean } = {}): Promise<ExtensionBrowser> {
-  const context = await chromium.launchPersistentContext(options.profile ?? '', {
+export async function launchExtension(): Promise<ExtensionBrowser> {
+  const context = await chromium.launchPersistentContext('', {
     // 확장은 새 headless 모드의 Chromium에서만 실린다.
     channel: 'chromium',
-    ignoreDefaultArgs: options.profile === undefined ? [] : ['--disable-extensions'],
     args: [
-      ...(options.profile === undefined ? [`--disable-extensions-except=${EXTENSION_DIRECTORY}`] : []),
+      `--disable-extensions-except=${EXTENSION_DIRECTORY}`,
       `--load-extension=${EXTENSION_DIRECTORY}`,
       // `updateExtension`이 확장을 다시 실을 때 쓴다.
       '--enable-unsafe-extension-debugging',
@@ -60,7 +55,7 @@ export async function launchExtension(options: { readonly profile?: string; read
     return route.abort('blockedbyclient');
   });
   const serviceWorker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-  const installTabs = options.installed === true ? [] : await closeInstallTab(context);
+  const installTabs = await closeInstallTab(context);
   return { context, serviceWorker, outsideRequests, extensionId: new URL(serviceWorker.url()).host, installTabs };
 }
 
