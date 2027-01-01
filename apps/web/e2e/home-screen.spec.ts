@@ -298,9 +298,35 @@ test.describe('화면 숫자', () => {
     }
     await drawRows(page, read);
     await more.press('Enter');
-    await expect(more).toHaveCount(0);
+    // 읽기에 실패해도 `더 보기`는 `다시 시도`로 바뀌어 없어진다. 다음 쪽이 없어 단추째 사라진 것만 받는다.
+    await expect(sheet(page).getByRole('button', { name: /더 보기$|^다시 시도$/ })).toHaveCount(0);
     await expect(rows.nth(1 + read).getByRole('button')).toBeFocused();
     await drawRows(page, missedWon);
+  });
+
+  test('eatbid 값이었다면 낙찰 표를 내리지 않고 `더 보기`를 잇달아 눌러 끝까지 불러와도 초점이 보던 자리의 다음 줄로 간다', async ({
+    page
+  }) => {
+    const { missedWon } = recountMethod(sourceOf(10), 'selected');
+    await openHome(page, { search: '?open=missed' });
+    const rows = sheet(page).getByRole('row');
+    const more = sheet(page).getByRole('button', { name: /건 더 보기$/ });
+    await drawRows(page, resultAuctionsPageSize);
+    await more.focus();
+    let read = resultAuctionsPageSize;
+    let drawn = 0;
+    for (; read < missedWon; read += resultAuctionsPageSize) {
+      await expect(more).toBeEnabled();
+      drawn = await rows.count();
+      const answered = page.waitForResponse((response) => response.url().includes('cursor='));
+      await page.keyboard.press('Enter');
+      await answered;
+    }
+    const next = rows.nth(drawn).getByRole('button');
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport();
+    // 초점 하나를 돌려주려고 건너뛴 줄까지 다 그리면 화면이 멈춘다.
+    expect(await rows.count()).toBeLessThan(read - resultAuctionsPageSize);
   });
 
   test('eatbid 값이었다면 낙찰 표는 보이는 줄과 그다음 한 화면만 먼저 그리고, 방향키로 내려가면 이어 그려 멈추지 않는다', async ({

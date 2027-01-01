@@ -40,20 +40,29 @@ export function AuctionsTable({
 }) {
   const { nameOf, isMany } = useHomeBusinesses();
   const rows = useRef<HTMLTableSectionElement>(null);
-  const { drawn, isAll, end } = useDrawnRows(auctions);
-  const asked = useRef<number | null>(null);
+  const { drawn, isAll, end, drawMore } = useDrawnRows(auctions);
+  /** 다음 쪽을 부른 때의 줄 수다. `read`는 읽은 줄, `drawn`은 그린 줄이다. */
+  const asked = useRef<{ readonly read: number; readonly drawn: number } | null>(null);
 
-  // 마지막 쪽을 부르면 단추가 사라져 초점이 갈 곳을 잃는다. 새로 나온 첫 줄이 이어받는다. 그사이 다른 곳을 눌렀으면 빼앗지 않는다.
+  // 마지막 쪽을 부르면 단추가 사라져 초점이 갈 곳을 잃는다. 누를 때 아직 그리지 않았던 첫 줄이 이어받는다. 그사이 초점을 다른 곳에 옮겼으면 빼앗지 않는다.
   useEffect(() => {
-    const first = asked.current;
-    if (first === null || drawn.length <= first) return;
+    const before = asked.current;
+    if (before === null || auctions.length <= before.read) return;
+    if (more !== null || document.activeElement !== document.body) {
+      asked.current = null;
+      return;
+    }
+    // 단추에 초점을 둔 채 잇달아 누르면 판이 내려가지 않아 목록 끝이 멀다. 끝이 가까워지기를 기다리면 초점이 돌아올 줄이 나오지 않는다.
+    if (drawn.length <= before.drawn) {
+      drawMore();
+      return;
+    }
     asked.current = null;
-    if (more === null && document.activeElement === document.body)
-      rows.current?.querySelectorAll('button')[first]?.focus();
-  }, [drawn.length, more]);
+    rows.current?.querySelectorAll('button')[before.drawn]?.focus();
+  }, [auctions.length, drawMore, drawn.length, more]);
 
   function loadMore() {
-    asked.current = auctions.length;
+    asked.current = { read: auctions.length, drawn: drawn.length };
     more?.load();
   }
 
