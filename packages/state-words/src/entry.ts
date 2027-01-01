@@ -41,7 +41,6 @@ export type HelpAnchor =
   | "value-pass-waiting"
   | "value-pass-ended"
   | "value-pass-ending"
-  | "value-area-unset"
   | "value-not-yet"
   | "value-not-offered"
   | "business-checking"

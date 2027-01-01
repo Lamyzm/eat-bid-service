@@ -152,7 +152,8 @@ describe("도움말 anchor", () => {
 
   test("값·사업장·확장 연결 표지만 도움말로 잇는다(화면 고장·단추로 풀리는 표지·빈 목록·첫 공고 안내는 잇지 않는다)", () => {
     for (const state of Object.values(CUSTOMER_STATES)) {
-      const solvable = /^(value|business|firm|eatbid|eat)\./u.test(state.code);
+      // `지역 미정`은 지금 서버가 내지 않는 상태라 고객이 이 표지로 도움말을 찾을 일이 없다(ADR 0156). 표지를 지우면 이 예외도 지운다(#1645).
+      const solvable = /^(value|business|firm|eatbid|eat)\./u.test(state.code) && state.code !== "value.area-unset";
       expect(state.help !== undefined, state.code).toBe(solvable);
     }
   });

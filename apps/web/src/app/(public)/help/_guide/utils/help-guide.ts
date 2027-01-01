@@ -60,7 +60,6 @@ function stateTitle(
   code:
     | 'value.not-yet'
     | 'value.not-offered'
-    | 'value.area-unset'
     | 'business.checking'
     | 'business.other-owner'
     | 'business.unregistered'
@@ -129,18 +128,13 @@ const VALUE_ARTICLES: readonly HelpArticleSource[] = [
     ],
     { contact: false }
   ),
-  // 값을 내지 않는 까닭은 하한율이나 참여 업체 수가 계산 규칙 밖이거나, 규칙 자리보다 뒤에 등록한 사업장인 경우다(decide-business-value).
-  // 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
+  // 값을 내지 않는 까닭은 셋이다(decide-business-value). 계약한 지역에 열린 공고가 아니거나, 하한율이 90%가 아니거나, 투찰 기록이 적은 사업장에
+  // 쓰는 전국 규칙이 참여 업체가 적은 공고를 계산하지 않는 경우다. 값이 없는 공고도 목록과 지난 기록에는 그대로 나온다(PDR-0050).
   article('value-not-offered', stateTitle('value.not-offered'), [
-    '하한율이나 참여 업체 수가 eatbid가 계산하는 범위 밖일 수 있어요.',
-    '공고 하나에 값을 드리는 사업장 수는 정해져 있어요. 그래서 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
-    '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
-  ]),
-  // 넣을 공고에서 넣을 지역을 아직 정하지 않은 사업장 표지(`지역 미정`)다. 넣을 지역은 지난 투찰에서 오고, 투찰 기록이 없으면 운영자가 정한다(#419·#502).
-  article('value-area-unset', stateTitle('value.area-unset'), [
-    '**넣을 공고** 화면에서 이름 옆에 **지역 미정**이라고 붙은 사업장은 넣을 지역이 아직 정해지지 않은 곳이에요.',
-    '지난 투찰 기록이 없는 사업장은 넣을 지역을 담당자가 정해요. 정해지면 연락드려요.',
-    '지역이 정해지면 그 사업장의 값 칸에 값이 나와요.'
+    '값은 계약한 지역의 공고에만 나와요.',
+    '계약한 지역이라도 하한율이 90%가 아닌 공고에는 값이 나오지 않아요. 참여 업체가 적은 공고에도 값이 없을 수 있어요.',
+    '공고 찾기와 지난 개찰 결과는 지역에 상관없이 전국을 볼 수 있어요.',
+    '값이 없는 공고는 eaT에서 금액을 직접 정해 넣어요.'
   ]),
   article('business-checking', stateTitle('business.checking'), [
     '담당자가 이 사업장을 확인하고 있어요.',
