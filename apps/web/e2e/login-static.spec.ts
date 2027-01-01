@@ -37,8 +37,8 @@ test('그림 코드를 끝내 받지 못해도 첫 그림이 그대로 서 있�
   await expect.poll(() => refused).toBeGreaterThan(0);
 
   await expect(page.locator('.login-poster')).toBeVisible();
-  // 장면이 없으면 장면을 고르는 좁은 칸도 없다.
-  await expect(page.getByRole('button', { name: '전국 투찰 보기' })).toHaveCount(0);
+  // 장면이 없으면 장면을 고르는 좁은 칸은 누를 수도, 키보드나 낭독기로 갈 수도 없다.
+  await expect(page.locator('.login-slot[inert]')).toHaveCount(2);
   const go = page.getByRole('button', { name: /^Google로/ });
   await go.click();
   await expect(go).toHaveText('Google로 이동 중…', { timeout: 500 });

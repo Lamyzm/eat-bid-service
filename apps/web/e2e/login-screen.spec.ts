@@ -40,6 +40,16 @@ async function pick(page: Page, name: string) {
   await page.mouse.move(0, 0);
 }
 
+/** 그림이 다 그려져 쉬는 동안 막대가 혼자 가는 움직임의 수다. 장면이 바뀔 때 막대 색이 바뀌는 전환은 세지 않는다. */
+const barRuns = (page: Page) =>
+  page
+    .locator('.login-bar-fill')
+    .evaluateAll(
+      (bars) =>
+        bars.flatMap((bar) => bar.getAnimations()).filter((run) => !(run instanceof CSSTransition))
+          .length
+    );
+
 /** 보기 좋은 폭 넷과, 넓은 꼴이 시작되는 창·낮은 창이다. */
 const WINDOWS = [
   { width: 1366, height: 768 },
@@ -83,6 +93,8 @@ for (const { width, height } of WINDOWS) {
     await pick(page, '전국 투찰 보기');
     await expect(caption(page)).toBeVisible();
 
+    // 가장 작은 창에서는 좁은 칸이 첫 화면 아래에 있어 누르러 내려갔다 온다.
+    await page.evaluate(() => window.scrollTo(0, 0));
     expect(await go(page).boundingBox()).toEqual(before);
     expect(
       await page.evaluate(() => (window as unknown as { eatbidShifts: number[] }).eatbidShifts)
@@ -155,7 +167,7 @@ test('장면이 다 그려져 쉬는 동안에는 그림을 다시 칠하지 않
   await alive(page);
   await pick(page, '전국 투찰 보기');
   // 막대가 혼자 가기 시작하면 그림은 다 그려진 것이다.
-  await expect.poll(() => bar.evaluate((element) => element.getAnimations().length)).toBe(1);
+  await expect.poll(() => barRuns(page)).toBe(1);
   const [paintsBefore, filledBefore] = [await paints(), await filled()];
   await expect.poll(filled).toBeGreaterThan(filledBefore + 10);
   expect(await paints()).toBe(paintsBefore);
@@ -174,14 +186,10 @@ test('좁은 칸을 두 번 눌러도 고른 장면에 서고, 그림 위에 마
   // 고른 장면의 제목을 낭독기에도 알린다.
   await expect(page.getByRole('status').filter({ hasText: '8,514,842건' })).toHaveCount(1);
   // 그림이 다 그려지고도 남을 때까지 기다려도 막대가 혼자 가지 않는다.
-  const running = () =>
-    page
-      .locator('.login-bar-fill')
-      .evaluateAll((bars) => bars.flatMap((bar) => bar.getAnimations()).length);
   await page.waitForTimeout(3_000);
-  expect(await running()).toBe(0);
+  expect(await barRuns(page)).toBe(0);
   await page.mouse.move(0, 0);
-  await expect.poll(running).toBe(1);
+  await expect.poll(() => barRuns(page)).toBe(1);
 });
 
 test('세션을 확인하는 동안 누른 단추도 바로 답하고, 서버가 끝내 답하지 않아도 이동 중인 채로 남는다', async ({
