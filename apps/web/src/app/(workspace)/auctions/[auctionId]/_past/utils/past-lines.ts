@@ -56,7 +56,7 @@ export function isOwnLine(key: string): boolean {
 export interface PastSource {
   readonly rounds: readonly Round[];
   /** 지난 공고에 한 번도 넣지 않은 사업장도 이번 값이 있으면 줄이 선다. */
-  readonly now: Pick<NowColumn, 'mine' | 'eatbid'> | null;
+  readonly now: Pick<NowColumn, 'mine' | 'eatbid' | 'others'> | null;
   readonly businesses: readonly OwnBusiness[];
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
@@ -108,6 +108,8 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
       : []
   );
   const grouped = others.length > OWN_LINES;
+  // 이번 공고에 넣은 값은 접힌 그림에서 이미 보였다. 그 사업장의 줄을 끈 채로 펼치면 값이 사라진다.
+  const bidNow = new Set(now?.others.flatMap(({ kind, party }) => (kind === 'own' ? party : [])));
   const national = (round: Round) =>
     pointOf(round, party) === null ? values.of(round.auctionId).national : null;
   const recommended = recommendedSeries(values);
@@ -150,7 +152,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
           firmLine(business.party, business.name, {
             key: ownKey(business.party),
             look: LOOKS.own,
-            on: isOn(ownKey(business.party), false)
+            on: isOn(ownKey(business.party), bidNow.has(business.party))
           })
         )),
     ...(grouped

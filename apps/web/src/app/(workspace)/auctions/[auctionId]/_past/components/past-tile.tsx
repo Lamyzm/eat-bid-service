@@ -20,7 +20,7 @@ import { PastFace } from './past-face';
 const PastFull = lazyFull(() => import('./past-full'));
 
 export function PastTile() {
-  const { notice } = useAuctionScope();
+  const { notice, asOf } = useAuctionScope();
   const rounds = useRounds();
   const read = useEatbidValues();
   const values = useOfferedValues(read);
@@ -34,6 +34,8 @@ export function PastTile() {
           <PastFace
             rounds={found}
             openId={notice.auctionId}
+            openedAt={notice.openedAt}
+            asOf={asOf}
             standing={standing}
             values={values}
             isReading={read.kind === 'pending'}

@@ -59,7 +59,7 @@ function PastBoard({
   const [hovered, setHovered] = useState<string | null>(null);
   const coming = useNowColumn();
 
-  const { rounds, newestFirst, choices, roster } = useShownRounds(view, timed, all);
+  const { rounds, newestFirst, span, choices, roster } = useShownRounds(view, timed, all);
   const { book, waiting, failed } = roster;
   const compare = view.mode === 'compare';
   const now = compare || !sharesItem(view.items, notice.items) ? null : coming;
@@ -85,11 +85,11 @@ function PastBoard({
   const isNow = (auctionId: string | null) => now !== null && auctionId === now.auctionId;
   const active = isNow(hovered ?? view.picked)
     ? rounds.length
-    : shownIndexOf(rounds, hovered, view.picked, notice.auctionId);
+    : shownIndexOf(rounds, [hovered, view.picked, notice.auctionId], notice.openedAt);
   const onNow = isNow(view.picked);
   const pickedRound = onNow
     ? undefined
-    : rounds[shownIndexOf(rounds, view.picked, notice.auctionId)];
+    : rounds[shownIndexOf(rounds, [view.picked, notice.auctionId], notice.openedAt)];
 
   const ownParty = standing?.supplierPartyId ?? null;
   const own = useMemo(
@@ -139,7 +139,8 @@ function PastBoard({
             all={choices.everyAwarded}
             timed={choices.awarded}
             compared={choices.compared}
-            openId={notice.auctionId}
+            span={span}
+            openedAt={notice.openedAt}
             active={pickedRound?.auctionId ?? null}
             firstItems={notice.items}
           />

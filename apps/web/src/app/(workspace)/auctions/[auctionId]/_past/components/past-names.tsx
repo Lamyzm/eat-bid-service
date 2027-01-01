@@ -111,7 +111,7 @@ export const PastNames = memo(function PastNames({
         )
       ) : nowDay !== null ? (
         <p className='px-2 py-6 text-center text-label text-ink-3'>
-          명단이 나오면 업체마다 값이 여기에 나와요.
+          명단이 나오면 업체마다 넣은 값이 여기에 나와요.
         </p>
       ) : (
         <ul>

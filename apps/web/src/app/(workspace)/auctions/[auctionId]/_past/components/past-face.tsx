@@ -22,6 +22,7 @@ import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/
 import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { yearBasis } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
 import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
@@ -54,6 +55,8 @@ const DATE_RISE = 17;
 export function PastFace({
   rounds,
   openId,
+  openedAt,
+  asOf,
   standing,
   values,
   isReading,
@@ -62,8 +65,10 @@ export function PastFace({
   onShow
 }: {
   readonly rounds: readonly Round[];
-  /** 지금 연 공고다. */
+  /** 지금 연 공고와 그 개찰 시각이다. */
   readonly openId: string;
+  readonly openedAt: string | null;
+  readonly asOf: string;
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
   /** 고른 사업장의 값을 아직 읽는 중이다. */
@@ -74,8 +79,8 @@ export function PastFace({
   readonly shown: PastView['shown'];
   readonly onShow: (key: string, on: boolean) => void;
 }) {
-  const recent = faceRounds(rounds, openId);
-  const last = recent[shownIndexOf(recent, openId)];
+  const recent = faceRounds(rounds, openedAt);
+  const last = recent[shownIndexOf(recent, [openId], openedAt)];
   if (last === undefined || last.win === null)
     return (
       <>
@@ -92,7 +97,7 @@ export function PastFace({
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
-        {recentDay(last, recent.at(-1))} {last.win.name} 낙찰
+        {recentDay(last, yearBasis(rounds, openedAt, asOf))} {last.win.name} 낙찰
         {last.floor === null
           ? null
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
@@ -115,6 +120,7 @@ export function PastFace({
               height={height}
               recent={recent}
               openId={openId}
+              openedAt={openedAt}
               all={series}
               now={now}
               isOn={isOn}
@@ -157,6 +163,7 @@ function FacePlot({
   height,
   recent,
   openId,
+  openedAt,
   all,
   now,
   isOn
@@ -165,6 +172,7 @@ function FacePlot({
   readonly height: number;
   readonly recent: readonly Round[];
   readonly openId: string;
+  readonly openedAt: string | null;
   /** 범례에 선 줄이다. 끈 줄도 들어 있다. */
   readonly all: readonly PastSeries[];
   readonly now: NowColumn | null;
@@ -175,12 +183,12 @@ function FacePlot({
   const right = narrow ? 70 : 150;
   const inner = { width: width - left - right, height: Math.max(20, height - FOOT) };
   const room = Math.max(3, Math.floor(inner.width / (narrow ? COLUMN_NARROW : COLUMN)));
-  const rounds = roundsAround(recent, openId, now === null ? room : Math.max(2, room - 1));
+  const rounds = roundsAround(recent, openedAt, now === null ? room : Math.max(2, room - 1));
   // 줄을 꺼도 축은 그대로여야 점이 오르내리지 않는다. 축은 모든 줄로 셈하고 그림에는 켠 줄만 선다.
   // 접힌 칸에는 다른 사업장의 줄이 없어 그 점은 늘 선다.
   const drawn = now === null ? null : drawNow(now, { isOn, isOwnOn: () => true });
   // 이번 열이 있으면 값표는 이번 값을 말하고, 지난 공고에는 띠를 두지 않는다.
-  const active = now === null ? shownIndexOf(rounds, openId) : -1;
+  const active = now === null ? shownIndexOf(rounds, [openId], openedAt) : -1;
   const seen = seenSeries(all, rounds);
   const series = seen.filter(({ key }) => isOn(key));
   const scale = pastScale({

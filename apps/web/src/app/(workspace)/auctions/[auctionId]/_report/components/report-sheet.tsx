@@ -7,7 +7,10 @@ import { kstDateTextOf, kstTimeOf } from '@/shared/lib/instant-clock';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 
 import { faceSeries } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-series';
-import { faceRounds } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
+import {
+  faceRounds,
+  shownIndexOf
+} from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { PAST_TILE } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/tile';
 import { regionTitle } from '@/app/(workspace)/auctions/[auctionId]/_region/utils/tile';
 import { noticeFacts } from '@/app/(workspace)/auctions/[auctionId]/_utils/facts';
@@ -125,7 +128,7 @@ function Past({ report }: { readonly report: Report }) {
   return (
     <Part title={PAST_TILE.title} state={report.rounds}>
       {(found) => {
-        const rounds = faceRounds(found, notice.auctionId);
+        const rounds = faceRounds(found, notice.openedAt);
         if (rounds.length === 0) return null;
         const series = faceSeries(rounds, standing, values, { now: null, isReading: false });
         const { heads, rows } = pastSheet(rounds, series);
@@ -134,7 +137,11 @@ function Past({ report }: { readonly report: Report }) {
             <h2>
               {PAST_TILE.title} {formatCount(rounds.length)}
             </h2>
-            <PastChart rounds={rounds} openId={notice.auctionId} series={series} />
+            <PastChart
+              rounds={rounds}
+              active={shownIndexOf(rounds, [notice.auctionId], notice.openedAt)}
+              series={series}
+            />
             <table data-part='past'>
               <thead>
                 <tr>

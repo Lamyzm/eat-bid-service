@@ -124,14 +124,14 @@ export function placeOf(rate: Rate, round: Round, skip: string | null): number |
   return placeAmong(rate, floor, points, skip);
 }
 
-/** 가장 최근 공고와 해가 다르면 해를 붙인다(`25년 6월 14일`). */
-export function recentDay(round: Round, last: Round | undefined): string {
+/** 견줄 시각과 해가 다르면 해를 붙인다(`25년 6월 14일`). 견줄 시각은 `rounds-window`의 `yearBasis`가 정한다. */
+export function recentDay(round: Round, basis: string | undefined): string {
   const year = yearOf(round);
-  return last === undefined || yearOf(last) === year
+  return basis === undefined || yearOf({ openedAt: basis }) === year
     ? round.monthDay
     : `${year.slice(2)}년 ${round.monthDay}`;
 }
 
-export function yearOf(round: Round): string {
+export function yearOf(round: Pick<Round, 'openedAt'>): string {
   return kstDateTextOf(instantMilliseconds(round.openedAt)).slice(0, 4);
 }

@@ -10,7 +10,6 @@ import { crowdPath } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/pa
 import { pastPlot } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
 import { pastScale } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-scale';
 import type { PastSeries } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-series';
-import { shownIndexOf } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { pastTags } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-tags';
 import { barAt, type MarketShape } from '@/app/(workspace)/auctions/[auctionId]/_region/utils/bars';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -21,17 +20,16 @@ const PLOT = { width: 660, height: 196, left: 46, right: 160 } as const;
 
 export function PastChart({
   rounds,
-  openId,
+  active,
   series
 }: {
   readonly rounds: readonly Round[];
-  /** 지금 연 공고다. 그림에 있으면 그 열을 고른다. */
-  readonly openId: string;
+  /** 값표가 말하는 열이다. */
+  readonly active: number;
   readonly series: readonly PastSeries[];
 }) {
   const { width, height, left, right } = PLOT;
   const inner = { width: width - left - right, height };
-  const active = shownIndexOf(rounds, openId);
   const scale = pastScale({ rounds, height, told: series });
   const plot = pastPlot({ width: inner.width, scale, rounds, series });
   const tags = pastTags({ scale, round: rounds[active], series, floor: true });

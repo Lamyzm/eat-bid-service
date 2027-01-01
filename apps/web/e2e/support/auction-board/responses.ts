@@ -39,7 +39,9 @@ import {
   BROKEN_ORGANIZATION_ID,
   BOARD_SCHOOL,
   FAILED_ID,
+  FAILED_LONG_AGO_ID,
   FAILED_NOT_ENTERED_ID,
+  LONG_AGO_ID,
   LOW_FLOOR_ID,
   LATE_ID,
   OPENED_ID,
@@ -111,6 +113,10 @@ function roundOf(auctionId: string): Round | undefined {
       id: auctionId,
       bids: sample.bids.filter(({ party }) => !isHousehold(party))
     };
+  if (auctionId === FAILED_LONG_AGO_ID) {
+    const beside = rounds.find(({ id }) => id === LONG_AGO_ID);
+    return beside && { ...beside, id: auctionId, bids: [] };
+  }
   if (auctionId === BROKEN_ID || auctionId === LATE_ID) return { ...sample, id: auctionId };
   return rounds.find((round) => round.id === auctionId);
 }

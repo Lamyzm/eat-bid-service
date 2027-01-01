@@ -75,7 +75,7 @@ test('이번 열을 고르면 명단 자리에 아직 나오지 않았다고 적
   await page.keyboard.press('End');
   const heading = tile(page, 'past').getByRole('heading', { name: /이번 공고$/ });
   await expect(heading).toBeVisible();
-  await expect(sheet(page)).toContainText('명단이 나오면 업체마다 값이 여기에 나와요');
+  await expect(sheet(page)).toContainText('명단이 나오면 업체마다 넣은 값이 여기에 나와요');
 
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
@@ -124,10 +124,22 @@ test('오래된 공고를 열면 그 앞뒤의 공고가 함께 서고 `최근`�
   expect(beside.after).toBeGreaterThan(0);
 
   await tile(page, 'past')
-    .getByRole('button', { name: /앞뒤 12건/ })
+    .getByRole('button', { name: /이 무렵 12건/ })
     .click();
-  await expect(page.getByRole('radio', { name: '이 공고 앞뒤 12건' })).toBeChecked();
-  await expect(page.getByText('이 공고가 든 2년의 낙찰', { exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: '이 무렵 12건' })).toBeChecked();
+  await expect(page.getByText('이 공고 무렵 2년 낙찰', { exact: true })).toBeVisible();
+});
+
+test('오래된 유찰 공고는 접힌 칸과 펼친 칸이 같은 공고를 세우고 `최근`이라고 부르지 않는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.failedLongAgo);
+  const caption = await tile(page, 'past').locator('[data-slot="tile-caption"]').innerText();
+  const [day] = /\d+월 \d+일/.exec(caption)!;
+  await pressTile(page, 'past');
+  await opened(page, 'past');
+  await expect(tile(page, 'past').getByRole('heading', { level: 3 }).first()).toContainText(day);
+  await expect(tile(page, 'past').getByRole('button', { name: /이 무렵 12건/ })).toBeVisible();
 });
 
 test.describe('휴대폰', () => {
