@@ -104,7 +104,8 @@ test('한 업체의 낙찰과 평균과 다음 순위가 세 화면에서 같다
 
   await page.goto(`/admin/firms/${id}`);
   await expect(main(page).locator('[data-tile-tone="amber"]')).toHaveText(counted[0]!);
-  await expect(main(page).locator('[data-tile-tone="sky"]')).toHaveText(counted[1]!);
+  // 업체 한 곳에는 추천이 나오는 공고의 비율이 한 줄 더 있다.
+  await expect(main(page).locator('[data-tile-tone="sky"]')).toContainText(counted[1]!);
 
   await page.goto('/admin/firms/find?group=all&place=all&contact=contacted');
   const listed = (await lines(page).first().getAttribute('data-firm'))!;

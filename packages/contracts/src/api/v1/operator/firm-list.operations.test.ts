@@ -4,7 +4,7 @@ import { operationBudgets } from "../../../operations/operation-budgets";
 import { publicHttpOperationRegistry } from "../../registry";
 import { maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { operatorFirmListV1Operations } from "./firm-list.operations";
-import { operatorFirmListRuleCommandSchema, operatorListedFirmSchema } from "./firm-list.resource";
+import { operatorFirmListRuleCommandSchema, operatorListedFirmSchema, operatorRecommendableBidsQuerySchema } from "./firm-list.resource";
 
 const at = "2027-01-02T01:00:00Z";
 // 예시 값이다. 실제 기준은 운영자가 화면에서 적는다.
@@ -16,6 +16,7 @@ const rule = {
   highBidFloorMultiplier: "1.2000",
   singleSeatShare: { value: "0.750000", unit: "ratio" },
   excludedAreaCodeValueIds: ["900"],
+  recommendableShareBelow: { value: "0.300000", unit: "ratio" },
 } as const;
 const firm = {
   supplierPartyId: "42",
@@ -58,6 +59,7 @@ describe("운영자 업체 목록 공개 계약", () => {
   test("기준은 가르지 못하는 0과 하한율 그대로인 배수를 받지 않는다", () => {
     expect<unknown>(operatorFirmListRuleCommandSchema.parse(rule)).toEqual(rule);
     expect(operatorFirmListRuleCommandSchema.safeParse({ ...rule, excludedAreaCodeValueIds: [] }).success).toBe(true);
+    expect(operatorFirmListRuleCommandSchema.safeParse({ ...rule, recommendableShareBelow: null }).success).toBe(true);
     for (const wrong of [
       { ...rule, minimumBidCount: 0 },
       { ...rule, minimumAverageAwardCount: "0.0" },
@@ -67,6 +69,9 @@ describe("운영자 업체 목록 공개 계약", () => {
       { ...rule, highBidFloorMultiplier: "1.0000" },
       { ...rule, excludedAreaCodeValueIds: ["예시도/예시시"] },
       { ...rule, changedByPrincipalId: "1" },
+      // 기준 전체를 바꾸는 명령이라 빠진 기준을 전 값으로 메우지 않는다.
+      { ...rule, recommendableShareBelow: undefined },
+      { ...rule, recommendableShareBelow: { value: "0.000000", unit: "ratio" } },
     ]) {
       expect(operatorFirmListRuleCommandSchema.safeParse(wrong).success).toBe(false);
     }
@@ -86,6 +91,18 @@ describe("운영자 업체 목록 공개 계약", () => {
       firms: [firm],
     };
     expect<unknown>(schema.parse(filled)).toEqual(filled);
+  });
+
+  test("추천을 받을 수 있는 공고의 수와 기준은 물은 요청에만 있어 없는 응답도 읽는다", () => {
+    const counted = { ...firm, recommendableBids: { bidCount: 40, unknownFloorBidCount: 1 }, setAside: ["few-recommendable"] };
+    expect<unknown>(operatorListedFirmSchema.parse(counted)).toEqual(counted);
+    expect(operatorListedFirmSchema.safeParse({ ...firm, recommendableBids: null }).success).toBe(true);
+    expect("recommendableBids" in operatorListedFirmSchema.parse(firm)).toBe(false);
+    const { recommendableShareBelow: _, ...before } = rule;
+    const { schema } = operatorFirmListV1Operations.getOperatorFirmList.successResponses[200];
+    expect(schema.shape.rule.safeParse({ ...before, changedAt: at }).success).toBe(true);
+    expect(operatorRecommendableBidsQuerySchema.safeParse({}).success).toBe(true);
+    expect(operatorRecommendableBidsQuerySchema.safeParse({ include: "phone" }).success).toBe(false);
   });
 
   test("업체들의 지역이 한 번에 고를 수 있는 지역 수보다 많아도 목록을 낸다", () => {

@@ -10,8 +10,9 @@ import type { FirmListSearch } from '@/app/(admin)/admin/firms/find/_utils/firm-
 
 import { contactsOf } from '../utils/contacts';
 import { bidAxis } from '../utils/dot-plot';
-import { findView, groupingOf, reasonsOf, type OccupiedPlaces } from '../utils/find-view';
+import { findView, groupingOf, type OccupiedPlaces } from '../utils/find-view';
 import { firmRows } from '../utils/firm-rows';
+import { countsRecommendable, reasonsOf } from '../utils/set-aside';
 
 export function useFindView(
   response: OperatorFirmListV1Response,
@@ -34,9 +35,10 @@ export function useFindView(
       findView({
         rows,
         grouping: groupingOf(response),
-        reasons: reasonsOf(response.rule),
+        reasons: reasonsOf(response),
         occupied,
         contactsRead: contacts !== null,
+        recommendableCounted: countsRecommendable(response),
         search
       }),
     [rows, response, occupied, contacts, search]

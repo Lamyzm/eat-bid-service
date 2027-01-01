@@ -14,6 +14,7 @@ import {
   operatorFirmListRuleCommandSchema,
   operatorFirmListRuleSchema,
   operatorListedFirmSchema,
+  operatorRecommendableBidsQuerySchema,
 } from "./firm-list.resource";
 
 /**
@@ -57,12 +58,12 @@ export const operatorFirmListV1Operations = {
     summary: "지난달까지 12달 동안 넣은 적이 있는 전국 업체를 업체마다 한 줄로, 목록을 나누는 기준과 함께 조회한다.",
     tags,
     pathSchema: z.undefined(),
-    querySchema: z.undefined(),
+    querySchema: operatorRecommendableBidsQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "업체 목록 조회 성공", schema: operatorFirmListV1ResponseSchema },
     },
-    problemResponses: operatorProblems,
+    problemResponses: { ...operatorProblems, 400: { description: "조건 형식 오류", schema: problemDetailsSchema } },
   }),
   setOperatorFirmListRule: defineOperation({
     method: "put",

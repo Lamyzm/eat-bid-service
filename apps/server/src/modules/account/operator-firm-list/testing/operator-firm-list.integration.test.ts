@@ -52,14 +52,14 @@ const builds = `
     next_rank_count, below_floor_count, awarded_amount, currency, last_opened_at,
     high_bid_floor_multiplier, high_bid_count, high_bid_awarded_count, high_bid_average_award_count,
     seat_area_code_value_ids, main_area_code_value_id, main_area_bid_count, single_item_bid_count, several_item_bid_count,
-    first_item_code_value_id, first_item_bid_count, second_item_code_value_id, second_item_bid_count)
+    first_item_code_value_id, first_item_bid_count, second_item_code_value_id, second_item_bid_count, recommendable_bid_count, unknown_floor_bid_count)
   values
     (901, ${linkedSupplierPartyId}, '2026-01-01', '2026-12-31', '예시푸드', 300, 2, 8.25, 3, 40, 2500000, 'KRW', '2026-12-30T15:30:00Z',
-     1.2, 10, 0, 0.25, '{${GIMHAE},${CHANGWON}}', ${GIMHAE}, 290, 200, 0, ${MEAT}, 195, ${POULTRY}, 5),
+     1.2, 10, 0, 0.25, '{${GIMHAE},${CHANGWON}}', ${GIMHAE}, 290, 200, 0, ${MEAT}, 195, ${POULTRY}, 5, 90, 1),
     (901, ${DECLINED_FIRM}, '2026-01-01', '2026-12-31', '예시축산', 30, 4, 3.05, 0, 0, null, null, '2026-12-20T02:00:00Z',
-     1.2, 0, 0, 0, '{${CHANGWON}}', ${CHANGWON}, 30, 30, 0, ${MEAT}, 20, ${POULTRY}, 10),
+     1.2, 0, 0, 0, '{${CHANGWON}}', ${CHANGWON}, 30, 30, 0, ${MEAT}, 20, ${POULTRY}, 10, 6, 0),
     (901, ${QUIET_FIRM}, '2026-01-01', '2026-12-31', '', 5, 0, 0.5, 0, 1, 0, 'KRW', '2026-02-02T02:00:00Z',
-     1.2, 0, 0, 0, '{}', null, null, 0, 0, null, null, null, null);
+     1.2, 0, 0, 0, '{}', null, null, 0, 0, null, null, null, null, null, null);
   update mart.build set status = 'verified', computed_at = '2026-12-31T16:00:00Z', row_count = 3 where build_id = 901;
   update mart.build set status = 'active', activated_at = '2026-12-31T16:01:00Z' where build_id = 901;
   insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme, status, as_of, started_at)
@@ -79,6 +79,7 @@ const rule: FirmListRule = {
   highBidFloorMultiplier: canonicalDecimal("1.3000", 4),
   singleSeatShare: ratio(canonicalDecimal("0.900000", 6)),
   excludedAreaCodeValueIds: [CHANGWON, CHANGWON],
+  recommendableShareBelow: ratio(canonicalDecimal("0.300000", 6)),
 };
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
@@ -114,7 +115,7 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
       await owner.unsafe(builds);
       const view = await run(setup(api, FIRST).list.read());
       expect(view.build).toMatchObject({ lineage: { buildId: 901n }, fromKst: "2026-01-01", throughKst: "2026-12-31", highBidFloorMultiplier: "1.2000" });
-      const response = wire.parse(toFirmListResponse(view));
+      const response = wire.parse(toFirmListResponse(view, { recommendableBids: false }));
       expect(response.firms.map((firm) => firm.supplierPartyId)).toEqual([linkedSupplierPartyId, DECLINED_FIRM, QUIET_FIRM].map(String));
       expect(response.firms[0]).toEqual({
         supplierPartyId: linkedSupplierPartyId.toString(),
@@ -138,6 +139,9 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
         ["예시축산", null, "known"], [null, { amount: "0.00", currency: "KRW" }, "unknown"],
       ]);
       expect(response.areas.map((area) => area.code)).toEqual(["15653", "15714"]);
+      // 물은 요청에만 추천을 받을 수 있는 공고의 수를 싣는다. 세지 않은 줄은 0건이 아니라 null이다.
+      expect(wire.parse(toFirmListResponse(view, { recommendableBids: true })).firms.map((firm) => firm.recommendableBids))
+        .toEqual([{ bidCount: 90, unknownFloorBidCount: 1 }, { bidCount: 6, unknownFloorBidCount: 0 }, null]);
     });
   }, 120_000);
 
@@ -168,10 +172,17 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
       // 예시푸드도 빼는 지역의 공고에 넣었지만 가장 많이 넣은 지역이 달라 남는다.
       expect(view.firms.map((firm) => [firm.totals.supplierPartyId, firm.placement])).toEqual([
         [linkedSupplierPartyId, { standing: { bidsMany: true, awardedFew: true, awardedPercentOfAverage: 24 }, setAside: ["customer"] }],
-        [DECLINED_FIRM, { standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 131 }, setAside: ["declined", "excluded-area"] }],
+        [DECLINED_FIRM, { standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 131 }, setAside: ["declined", "few-recommendable", "excluded-area"] }],
         [QUIET_FIRM, { standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: 0 }, setAside: ["inactive"] }],
       ]);
-      expect(wire.parse(toFirmListResponse(view)).countedHighBidFloorMultiplier).toBe("1.2000");
+      const asked = wire.parse(toFirmListResponse(view, { recommendableBids: true }));
+      expect(asked.countedHighBidFloorMultiplier).toBe("1.2000");
+      expect([asked.rule?.recommendableShareBelow, asked.firms[1]?.setAside])
+        .toEqual([{ value: "0.300000", unit: "ratio" }, ["declined", "few-recommendable", "excluded-area"]]);
+      // 묻지 않은 요청에는 옛 화면이 모르는 key와 까닭이 없다.
+      const notAsked = wire.parse(toFirmListResponse(view, { recommendableBids: false }));
+      expect(JSON.stringify(notAsked)).not.toMatch(/recommendable/);
+      expect(notAsked.firms[1]?.setAside).toEqual(["declined", "excluded-area"]);
 
       // 계정이 든 자리에만 넣는 업체는 지역을 빼지 않아도 까닭이 남는다. 뺀 자리는 세지 않는다.
       await owner.unsafe(`insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)

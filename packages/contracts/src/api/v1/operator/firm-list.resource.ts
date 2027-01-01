@@ -61,8 +61,9 @@ const thresholdAwardCountTextSchema = z.string()
  * - `highBidFloorMultiplier`: 하한율에 이 배수를 곱한 값보다 높은 투찰을 따로 센다. 밤 build가 세므로 바꾼 뒤 다음 build부터 반영된다.
  * - `singleSeatShare`: 넣은 공고의 이 몫 이상이 한 지역이고, 품목을 아는 공고의 이 몫 이상이 한 품목이면 그 자리에만 넣는 업체다.
  * - `excludedAreaCodeValueIds`: 가장 많이 넣은 자리 지역이 이 가운데 하나인 업체는 목록에서 뺀다.
+ * - `recommendableShareBelow`: 넣은 공고 가운데 추천을 받을 수 있는 공고의 몫이 이보다 적은 업체는 목록에서 뺀다. null이면 이 조건으로는 빼지 않는다.
  */
-export const operatorFirmListRuleCommandSchema = z.strictObject({
+const firmListRuleFields = z.strictObject({
   minimumBidCount: z.number().int().min(1).max(1_000_000),
   minimumAverageAwardCount: thresholdAwardCountTextSchema,
   awardShareBelow: thresholdShareSchema,
@@ -70,9 +71,16 @@ export const operatorFirmListRuleCommandSchema = z.strictObject({
   highBidFloorMultiplier: floorMultiplierTextSchema,
   singleSeatShare: thresholdShareSchema,
   excludedAreaCodeValueIds: z.array(positiveBigintTextSchema).max(maxEligibilityAreaSelection),
+});
+
+/** 기준 전체를 바꾸는 명령이라 빼먹은 칸을 전 값으로 메우지 않는다. 정하지 않는 기준은 null로 적는다. */
+export const operatorFirmListRuleCommandSchema = firmListRuleFields.safeExtend({
+  recommendableShareBelow: thresholdShareSchema.nullable(),
 }).meta({ id: "SetOperatorFirmListRuleCommand" });
 
-export const operatorFirmListRuleSchema = operatorFirmListRuleCommandSchema.safeExtend({
+export const operatorFirmListRuleSchema = firmListRuleFields.safeExtend({
+  // 목록에서는 `include=recommendable-bids`로 물은 요청에만 싣는다.
+  recommendableShareBelow: thresholdShareSchema.nullable().optional(),
   changedAt: instantTextSchema,
 }).meta({ id: "OperatorFirmListRule" });
 
@@ -89,11 +97,18 @@ export const operatorListedFirmItemsSchema = z.discriminatedUnion("kind", [
 /**
  * 처음에 목록에서 빼 두는 까닭이다. 화면이 까닭마다 켜고 끄며, 이름으로 찾을 때는 뺀 업체도 나온다.
  *
- * `customer`(우리 고객), `declined`(전화하지 않을 업체), `inactive`(요즘 넣은 공고가 없음), `excluded-area`(빼기로 한 지역에 넣음),
- * `occupied-seat`(고객이 있는 자리에만 넣음)다. 뒤의 셋은 기준을 정해야 나온다.
+ * `customer`(우리 고객), `declined`(전화하지 않을 업체), `inactive`(요즘 넣은 공고가 없음), `few-recommendable`(추천을 받을 수 있는 공고가 적음),
+ * `excluded-area`(빼기로 한 지역에 넣음), `occupied-seat`(고객이 있는 자리에만 넣음)다. 뒤의 넷은 기준을 정해야 나온다. `few-recommendable`은
+ * `include=recommendable-bids`로 물은 요청에만 싣는다.
  */
-export const operatorFirmSetAsideReasonSchema = z.enum(["customer", "declined", "inactive", "excluded-area", "occupied-seat"])
-  .meta({ id: "OperatorFirmSetAsideReason" });
+export const operatorFirmSetAsideReasonSchema = z.enum([
+  "customer",
+  "declined",
+  "inactive",
+  "few-recommendable",
+  "excluded-area",
+  "occupied-seat",
+]).meta({ id: "OperatorFirmSetAsideReason" });
 
 /**
  * 기준으로 나눈 자리다. 낙찰과 평균을 견줄 때는 너무 높게 넣은 투찰을 빼고, 화면에 적는 수는 빼지 않은 수다.
@@ -107,6 +122,23 @@ export const operatorListedFirmStandingSchema = z.strictObject({
   awardedFew: z.boolean().nullable(),
   awardedPercentOfAverage: nonNegativeCountSchema.nullable(),
 }).meta({ id: "OperatorListedFirmStanding" });
+
+/**
+ * eatbid 추천을 받을 수 있는 공고에 넣은 투찰과, 하한율을 몰라 받을 수 있는지 말할 수 없는 투찰이다. 둘 다 `bidCount`에 든 수라 비율의 분모는
+ * `bidCount`에서 모르는 수를 뺀 것이다.
+ */
+export const operatorRecommendableBidsSchema = z.strictObject({
+  bidCount: nonNegativeCountSchema,
+  unknownFloorBidCount: nonNegativeCountSchema,
+}).meta({ id: "OperatorRecommendableBids" });
+
+/**
+ * 추천을 받을 수 있는 공고의 수와 그 기준을 함께 묻는다. 배포가 겹치는 동안의 옛 화면은 모르는 key가 있으면 읽지 못하므로 물은 요청에만 싣는다
+ * (time-and-value-contracts §7). 이 query가 없던 서버는 목록과 통화 재료의 query를 읽지 않아 400이 아니라 무시한다.
+ */
+export const operatorRecommendableBidsQuerySchema = z.strictObject({
+  include: z.literal("recommendable-bids").optional(),
+}).meta({ id: "OperatorRecommendableBidsQuery" });
 
 /** 지난달까지 12달 동안 한 번이라도 넣은 업체 한 곳이다. 세는 공고는 결과가 정해진 것뿐이라 유찰은 투찰 수에도 들지 않는다. */
 export const operatorListedFirmSchema = supplierFirmSchema.pick({ supplierPartyId: true, supplierLabel: true }).safeExtend({
@@ -122,6 +154,8 @@ export const operatorListedFirmSchema = supplierFirmSchema.pick({ supplierPartyI
   lastOpenedOn: kstDateTextSchema,
   // 너무 높게 넣은 투찰과 그 가운데 낙찰이다. 기준을 정하지 않아 세지 않았으면 null이고 0건이 아니다.
   highBids: z.strictObject({ bidCount: nonNegativeCountSchema, awardedCount: nonNegativeCountSchema }).nullable(),
+  // `include=recommendable-bids`로 물은 요청에만 싣는다. 세기 전의 build면 null이고 0건이 아니다.
+  recommendableBids: operatorRecommendableBidsSchema.nullable().optional(),
   // 가장 많이 넣은 자리 지역이다. 도 `전체`로 열린 공고에만 넣었으면 null이다.
   mainAreaCodeValueId: positiveBigintTextSchema.nullable(),
   items: operatorListedFirmItemsSchema,
@@ -130,6 +164,7 @@ export const operatorListedFirmSchema = supplierFirmSchema.pick({ supplierPartyI
   setAside: z.array(operatorFirmSetAsideReasonSchema).max(operatorFirmSetAsideReasonSchema.options.length),
 }).meta({ id: "OperatorListedFirm" });
 
+export type OperatorRecommendableBidsQuery = z.output<typeof operatorRecommendableBidsQuerySchema>;
 export type OperatorFirmListRuleCommand = z.infer<typeof operatorFirmListRuleCommandSchema>;
 export type OperatorFirmListRule = z.infer<typeof operatorFirmListRuleSchema>;
 export type OperatorListedFirmItems = z.infer<typeof operatorListedFirmItemsSchema>;

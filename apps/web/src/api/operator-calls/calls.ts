@@ -57,6 +57,8 @@ export async function getOperatorCallSheetWith(
     const response = await request({
       operation: operations.getOperatorCallSheet,
       path: { supplierPartyId: input.supplierPartyId },
+      // 업체 목록과 같다. 옛 서버는 추천이 나오는 공고의 수만 빠진 통화 재료를 준다.
+      query: { include: 'recommendable-bids' },
       signal: input.signal
     });
     return { kind: 'sheet', response };

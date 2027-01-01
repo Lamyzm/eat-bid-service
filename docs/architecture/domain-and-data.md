@@ -510,7 +510,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 운영자가 전국 업체 목록을 나누고 거르는 기준의 권위다([ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md) 결정 4). 운영자 경로만 쓰고 더하기만 한다. 마지막 줄이 지금 기준이다.
 
 - 기준은 많이 넣는 업체의 투찰 수, 견줄 수 있는 평균 낙찰 수, 적은 업체로 보는 평균 대비 몫, 요즘 넣는 업체로 보는 날수, 하한율에 곱하는 배수, 자리 하나에만 넣는 업체로 보는 몫,
-  목록에서 빼는 자리 지역(업체가 가장 많이 넣은 지역이 여기 들면 뺀다)이다. 저장소가 공개라 숫자를 코드와 문서에 적지 않는다.
+  추천을 받을 수 있는 공고의 비율이 이보다 낮으면 빼는 몫(비워 두면 이 까닭으로 빼지 않는다), 목록에서 빼는 자리 지역(업체가 가장 많이 넣은 지역이 여기 들면 뺀다)이다. 저장소가 공개라 숫자를 코드와 문서에 적지 않는다.
 - 줄이 없으면 정하지 않은 것이다. 기본값으로 메우지 않고, 목록은 수만 내고 업체를 나누지 않는다.
 
 #### 업체와의 통화 (`app.operator_call`, `app.operator_firm_hold`, `app.operator_call_list_entry`, `app.operator_call_script_change`)
@@ -1007,7 +1007,7 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 | 표 | grain | 담는 것 |
 |---|---|---|
 | `mart.firm_round_entry` | `(build_id, supplier_party_id, opened_at, auction_attempt_id)` — 공고 하나에 업체 하나가 한 줄 | 기관, 낙찰 방식, 하한율, 품목 원자(하나일 때만), 명단 업체 수, 이 업체가 낸 투찰 수, 이 업체 값·개찰 뒤 하한선·낙찰 값(셋 다 기초금액 대비 투찰률), 결과 갈래(`awarded`·`above-floor`·`below-floor`·`not-awarded`·`unknown`), 낙찰 업체, 그 줄의 상호 원문 |
-| `mart.firm_period_summary` | `(build_id, supplier_party_id)` — 업체 하나가 한 줄 | 기간(지난달까지 12달)의 투찰·낙찰·다음 순위·하한미달 수, 참여 업체 평균(반올림하지 않은 합), 낙찰 금액, 마지막 개찰, 높은 투찰 수와 센 배수, 넣은 자리 지역과 주로 넣는 지역, 많이 나온 품목 둘, 최근 상호 원문 |
+| `mart.firm_period_summary` | `(build_id, supplier_party_id)` — 업체 하나가 한 줄 | 기간(지난달까지 12달)의 투찰·낙찰·다음 순위·하한미달 수, 참여 업체 평균(반올림하지 않은 합), 낙찰 금액, 마지막 개찰, 높은 투찰 수와 센 배수, 추천을 받을 수 있는 공고의 투찰 수와 하한율을 모르는 투찰 수(`mart-r17`), 넣은 자리 지역과 주로 넣는 지역, 많이 나온 품목 둘, 최근 상호 원문 |
 
 업체 하나의 기간은 PK 앞 열 `(build_id, supplier_party_id, opened_at)` 범위로, 기관 하나의 기간은 `(build_id, organization_id, opened_at desc)`
 인덱스로 읽는다. 업체 쪽 인덱스를 PK와 따로 두지 않는 것은 사본 크기 때문이다(ADR 0099 Consequences).

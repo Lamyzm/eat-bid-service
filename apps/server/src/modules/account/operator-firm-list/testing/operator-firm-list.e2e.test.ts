@@ -41,6 +41,7 @@ const rule = {
   highBidFloorMultiplier: "1.2000",
   singleSeatShare: { value: "0.750000", unit: "ratio" },
   excludedAreaCodeValueIds: [],
+  recommendableShareBelow: { value: "0.300000", unit: "ratio" },
 };
 
 describe("운영자 업체 목록 HTTP 경계", () => {
@@ -54,11 +55,14 @@ describe("운영자 업체 목록 HTTP 경계", () => {
   test("가르지 못하는 기준과 모르는 key는 400이고, DB에 닿지 못하면 빈 목록이 아니라 503이다", async () => {
     await withServer(true, async (server) => {
       const put = (body: object) => request(server).put(rulePath).set("Origin", origin).send(body);
-      for (const body of [{}, { ...rule, minimumBidCount: 0 }, { ...rule, highBidFloorMultiplier: "1.0000" }, { ...rule, changedByPrincipalId: "1" }]) {
+      for (const body of [{}, { ...rule, minimumBidCount: 0 }, { ...rule, highBidFloorMultiplier: "1.0000" }, { ...rule, changedByPrincipalId: "1" },
+        { ...rule, recommendableShareBelow: undefined }]) {
         expect((await put(body)).status).toBe(400);
       }
       expect((await put(rule)).status).toBe(503);
       expect((await request(server).get(list)).status).toBe(503);
+      expect((await request(server).get(list).query({ include: "recommendable-bids" })).status).toBe(503);
+      expect((await request(server).get(list).query({ include: "phone" })).status).toBe(400);
     });
   });
 });

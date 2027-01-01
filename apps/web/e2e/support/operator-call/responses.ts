@@ -79,10 +79,18 @@ function notFound(): Response {
   );
 }
 
+// 목록 요청에는 추천이 나오는 공고 수를 달라는 칸이 없어, 서버가 그 수를 빼고 보낸다.
+function callFirmOnListOf(id: string) {
+  const firm = callFirmOf(id);
+  if (firm.listed === null) return firm;
+  const { recommendableBids: _recommendableBids, ...listed } = firm.listed;
+  return { ...firm, listed };
+}
+
 export function callListOf(me: string) {
   return calls.getOperatorCallList.successResponses[200].schema.parse({
     ...sharedParts(me),
-    firms: currentOrder().map(callFirmOf),
+    firms: currentOrder().map(callFirmOnListOf),
     contactedFirms: contactedFirms()
   });
 }

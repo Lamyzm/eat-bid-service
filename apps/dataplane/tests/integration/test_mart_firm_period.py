@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from eatbid.learned_pick.target_notice import TARGET_FLOOR_RATE
 from eatbid.mart.firm_round import fill_firm_round_entry
 
 from .conftest import PipelineServices
@@ -335,6 +336,42 @@ def test_높은_투찰은_운영자가_배수를_정했을_때만_세고_쓸_수
             1,
             Decimal("1.50"),
         )
+
+
+def test_추천을_받을_수_있는_공고는_값을_내는_하한율만_세고_모르는_하한율은_따로_센다(
+    pipeline_services: PipelineServices,
+) -> None:
+    services = pipeline_services
+    firm = seed_evidence(services)
+    rival = seed_evidence(services)
+    school = seed_organization(services, "추천 공고 학교")
+    value_floor = Decimal(TARGET_FLOOR_RATE)
+    # 개찰일이 기간 밖이면 하한율이 맞아도 세지 않는다. 하한율을 모르는 공고는 낙찰일 때만 결과가 정해져 투찰 수에 든다.
+    for bidder, floor, opened_at in (
+        (rival, value_floor, FIRST_DAY),
+        (firm, value_floor, LAST_DAY),
+        (rival, value_floor, THIS_MONTH),
+        (rival, value_floor - 2, FIRST_DAY),
+        (firm, None, FIRST_DAY),
+        (rival, None, FIRST_DAY),
+    ):
+        bids = [(bidder, WON, None)]
+        if bidder is rival:
+            bids.append((firm, ABOVE, None))
+        seed_firm_round(
+            services,
+            bidder,
+            bids,
+            organization_id=school,
+            opened_at=opened_at,
+            awarded_rate=WON,
+            floor_rate=floor,
+        )
+
+    build_id = _build(services)
+
+    columns = "bid_count, recommendable_bid_count, unknown_floor_bid_count"
+    assert _summary(services, build_id, firm, columns) == (4, 2, 1)
 
 
 def test_회차가_기간에_하나도_없는_업체는_줄이_없다(

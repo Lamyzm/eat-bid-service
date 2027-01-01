@@ -41,15 +41,21 @@ export function areaNames(areas: OperatorFirmListV1Response['areas']): ReadonlyM
   );
 }
 
-/** 품목이 둘이면 두 곳이다. 비지 않는다. `text`는 업체 하나를 말할 때의 지역과 품목이다: `대전 김치류·곡류`. */
+/** 품목이 둘이면 두 곳이다. 비지 않는다. `area`와 `items`는 업체 하나를 말할 때의 지역과 품목이고, `text`는 둘을 이은 글이다: `대전 김치류·곡류`. */
 export function firmPlaces(
   firm: OperatorListedFirm,
   names: ReadonlyMap<string, string>
-): { readonly places: readonly FirmPlace[]; readonly text: string } {
+): {
+  readonly places: readonly FirmPlace[];
+  readonly area: string;
+  readonly items: string;
+  readonly text: string;
+} {
   const area = firm.mainAreaCodeValueId;
   const areaName = (area === null ? undefined : names.get(area)) ?? NO_AREA;
   const items: readonly PlaceItem[] =
     firm.items.kind === 'known' ? firm.items.items : [firm.items.kind];
+  const itemText = items.map(itemName).join('·');
   return {
     places: items.map((item) => ({
       key: placeKey(area, item),
@@ -57,6 +63,8 @@ export function firmPlaces(
       item,
       name: `${areaName} ${itemName(item)}`
     })),
-    text: `${areaName} ${items.map(itemName).join('·')}`
+    area: areaName,
+    items: itemText,
+    text: `${areaName} ${itemText}`
   };
 }

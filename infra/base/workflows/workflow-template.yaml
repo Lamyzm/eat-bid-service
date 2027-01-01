@@ -87,8 +87,10 @@ spec:
       # 규칙이다(#1359, ADR 0141) — 서버가 build 뒤의 투찰을 core에서 같은 규칙으로 읽으므로, 한쪽만 다르면 같은 투찰의 결과가 build를 지나며 바뀐다.
       # mart-r16은 업체 회차 build가 업체마다 지난달까지 12달의 합계를 함께 세고 지역 체계를 참가제한지역으로 선언하는 규칙이다(#845, ADR 0157) —
       # 옛 build에는 합계가 없어 업체 목록이 비므로 새 build로 전환한다.
+      # mart-r17은 그 합계가 eatbid가 값을 내는 하한율의 공고에 넣은 투찰 수를 함께 세는 규칙이다(#1696, ADR 0157) — 옛 build는 그 열이 비어
+      # 화면이 비율을 그리지 않으므로 새 build로 전환한다.
       - name: calc-version
-        value: mart-r16
+        value: mart-r17
       - name: start-date
         value: ""
       - name: end-date

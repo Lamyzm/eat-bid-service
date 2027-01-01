@@ -18,6 +18,7 @@ interface RuleRow {
   readonly high_bid_floor_multiplier: string;
   readonly single_seat_share: string;
   readonly excluded_area_code_value_ids: string;
+  readonly recommendable_share_below: string | null;
   readonly changed_at: string;
 }
 
@@ -29,6 +30,7 @@ export class DrizzleListedFirmStore implements ListedFirmStore {
       select minimum_bid_count, minimum_average_award_count::text, award_share_below::text, active_within_days,
              high_bid_floor_multiplier::text, single_seat_share::text,
              array_to_string(excluded_area_code_value_ids, ',') as excluded_area_code_value_ids,
+             recommendable_share_below::text,
              to_char(changed_at at time zone 'UTC', ${UTC_INSTANT_FORMAT}) as changed_at
         from app.operator_firm_list_rule_change
        order by operator_firm_list_rule_change_id desc
@@ -42,6 +44,7 @@ export class DrizzleListedFirmStore implements ListedFirmStore {
       highBidFloorMultiplier: canonicalDecimal(row.high_bid_floor_multiplier, 4),
       singleSeatShare: ratio(canonicalDecimal(row.single_seat_share, 6)),
       excludedAreaCodeValueIds: joinedBigints(row.excluded_area_code_value_ids),
+      recommendableShareBelow: row.recommendable_share_below === null ? null : ratio(canonicalDecimal(row.recommendable_share_below, 6)),
       changedAt: instantOf(row.changed_at),
     };
   }

@@ -4,7 +4,7 @@
 - Date: 2027-01-01
 - Supersedes: 없음.
 - 보충: [ADR 0099](0099-firm-lookup-reads-firm-round-mart.md) 결정 3의 `mart.firm_round_entry` build에 표 하나를 더한다. 그 표의 grain, 보존, 예약은 그대로다. [ADR 0152](0152-operator-places-accounts-in-region-item-seats.md) 결정 4의 자리 지역을 업체가 넣은 지역의 단위로도 쓴다.
-- 관련 작업: [#845](https://github.com/Lamyzm/eat-bid-service/issues/845)
+- 관련 작업: [#845](https://github.com/Lamyzm/eat-bid-service/issues/845), [#1696](https://github.com/Lamyzm/eat-bid-service/issues/1696)(결정 7)
 
 ## Context
 
@@ -34,6 +34,13 @@
    - `계정이 든 자리`로 빼 두는 것은 지역과 품목이 모두 같을 때뿐이다. 넣은 공고의 기준 몫 이상이 한 지역이고, 품목을 아는 공고의 기준 몫 이상이 한 품목이어야 한다. 여러 품목을 함께 사는 공고도 분모에 넣는다. 품목을 모르는 업체는 빼지 않는다.
    - 품목 이름을 적는 데 드는 최소 공고 수와 둘째 품목의 몫은 코드의 상수다. 업체를 나누는 기준이 아니라 표본이 적을 때 말하지 않으려는 것이다.
 6. **운영자에게만 연다.** 두 operation 모두 운영자 권한을 묻고, 업체의 합계와 기준은 고객 응답, 공개 응답, 운영 알림, 로그에 싣지 않는다.
+7. **eatbid 추천을 받을 수 있는 공고에 넣은 투찰을 따로 센다(2027-01-02에 더함, #1696).** 추천은 하한율 하나(`TARGET_FLOOR_RATE`, [ADR 0076](0076-learned-pick-as-recommended-amount-engine.md))의 공고에만 나간다. 합계 줄에 그 투찰 수(`recommendable_bid_count`)와 하한율을 모르는 투찰 수(`unknown_floor_bid_count`)를 더하고 계산 버전을 `mart-r17`로 올린다.
+   - 셈은 값을 내는 쪽의 상수를 그대로 읽는다. 여기에 하한율을 다시 적으면 추천을 내는 하한율이 늘 때 이 셈만 옛 범위에 남는다.
+   - 비율의 분모는 투찰 수에서 하한율을 모르는 투찰을 뺀 것이다. 모르는 공고는 어느 쪽인지 말할 수 없다.
+   - 모든 지역의 공고를 함께 센다. 추천은 계약한 지역의 공고에만 나가지만([ADR 0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)), 계약 전의 업체는 계약할 지역이 정해지지 않았다. 표 아래에 그렇게 적는다.
+   - 두 열은 null을 받는다. 배포 뒤 첫 밤 build까지는 `mart-r16`의 줄이 활성이고, 그 줄에서는 비율도 조건도 내지 않는다.
+   - 비율이 낮은 업체를 빼는 기준(`recommendable_share_below`)도 결정 4의 표에 둔다. 비워 두면 비율만 보이고 업체를 빼지 않는다. 비율을 셀 수 없는 업체는 이 까닭으로 빼지 않는다.
+   - 응답의 새 key는 `include=recommendable-bids`를 보낸 요청에만 싣는다. 배포가 겹치는 동안의 옛 화면은 모르는 key를 받으면 읽기에 실패한다.
 
 | operation | 하는 일 |
 |---|---|

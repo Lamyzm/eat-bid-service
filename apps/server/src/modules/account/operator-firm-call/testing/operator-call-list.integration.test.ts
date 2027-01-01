@@ -40,6 +40,8 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       expect(await add(505n)).toEqual({ kind: "added" });
 
       const response = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId, false));
+      // 목록을 여는 옛 화면은 이 key를 모른다.
+      expect(JSON.stringify(response)).not.toMatch(/recommendable/);
       expect(response).toMatchObject({ today: "2027-01-04", me: me.principalId.toString(), period: { fromKst: "2026-01-01", throughKst: "2026-12-31" } });
       expect(response.firms.map((firm) => [firm.supplierPartyId, firm.supplierLabel, firm.listed?.bidCount ?? null])).toEqual([
         ["503", "보기유통", 10], ["502", "예시축산", 20], ["501", "예시푸드", 30], ["505", null, null],

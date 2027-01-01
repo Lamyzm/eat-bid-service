@@ -38,7 +38,9 @@ export function ConditionSheet({
   viewPicker
 }: ConditionSheetProps) {
   const sortId = useId();
+  const countedId = useId();
   const { choices, value } = sortChoices(view);
+  const counted = switches.filter(({ count }) => count !== null);
   return (
     <Sheet>
       <SheetTrigger
@@ -56,14 +58,18 @@ export function ConditionSheet({
           aria-label='목록에 보일 업체'
           className='grid divide-y divide-line rounded-panel bg-panel px-4 py-1'
         >
-          {switches.map(({ id, label, on, disabled, toggle }) => (
-            <Label
-              key={id}
-              className='flex min-h-12 cursor-pointer items-center justify-between gap-3 py-2 text-control font-semibold has-data-disabled:cursor-default has-data-disabled:text-ink-3'
-            >
-              {label}
-              <Switch checked={on} disabled={disabled} onCheckedChange={() => onChange(toggle)} />
-            </Label>
+          {switches
+            .filter(({ count }) => count === null)
+            .map((item) => (
+              <SwitchRow key={item.id} item={item} onChange={onChange} />
+            ))}
+          {counted.length === 0 ? null : (
+            <p id={countedId} className='py-3 text-label text-ink-2'>
+              오른쪽 숫자는 조건을 켜면 빠지는 업체 수예요
+            </p>
+          )}
+          {counted.map((item) => (
+            <SwitchRow key={item.id} item={item} describedBy={countedId} onChange={onChange} />
           ))}
         </section>
         <section className='grid gap-1.5 rounded-panel bg-panel p-4'>
@@ -103,5 +109,31 @@ export function ConditionSheet({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function SwitchRow({
+  item: { label, on, disabled, count, toggle },
+  describedBy,
+  onChange
+}: {
+  readonly item: ConditionSwitch;
+  /** 옆의 숫자가 무엇인지 적은 문장의 id다. */
+  readonly describedBy?: string;
+  readonly onChange: (change: FirmListChange) => void;
+}) {
+  return (
+    <Label className='flex min-h-12 cursor-pointer items-center justify-between gap-3 py-2 text-control font-semibold has-data-disabled:cursor-default has-data-disabled:text-ink-3'>
+      <span className='min-w-0 flex-1 break-keep'>{label}</span>
+      {count === null ? null : (
+        <span className='shrink-0 text-ink-2 tabular-nums'>{formatCount(count, '곳')}</span>
+      )}
+      <Switch
+        checked={on}
+        disabled={disabled}
+        aria-describedby={describedBy}
+        onCheckedChange={() => onChange(toggle)}
+      />
+    </Label>
   );
 }
