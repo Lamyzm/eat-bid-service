@@ -22,6 +22,13 @@ function scrollerOf(end: HTMLElement): Element | null {
 export function useDrawnRows<Row>(rows: readonly Row[]) {
   const ready = useDeferredValue(rows);
   const [limit, setLimit] = useState(ROWS_AT_ONCE);
+  const drawMore = useCallback(
+    () =>
+      startTransition(() => {
+        setLimit(limit + ROWS_AT_ONCE);
+      }),
+    [limit]
+  );
   /** 목록 바로 아래 자리의 ref다. 줄을 붙일 때마다 다시 지켜봐, 아직 가까우면 또 붙인다. */
   const end = useCallback(
     (place: HTMLElement | null) => {
@@ -29,18 +36,15 @@ export function useDrawnRows<Row>(rows: readonly Row[]) {
       const observer = new IntersectionObserver(
         (entries) => {
           // 화면이 바쁘면 알림이 밀려 여럿이 함께 온다. 마지막이 지금이다. 처음 것만 보면 끝에 닿은 것을 놓쳐 더 그리지 않는다.
-          if (entries.at(-1)?.isIntersecting)
-            startTransition(() => {
-              setLimit(limit + ROWS_AT_ONCE);
-            });
+          if (entries.at(-1)?.isIntersecting) drawMore();
         },
         { root: scrollerOf(place), rootMargin: '0px 0px 100% 0px' }
       );
       observer.observe(place);
       return () => observer.disconnect();
     },
-    [limit]
+    [drawMore]
   );
   const isAll = limit >= ready.length;
-  return { drawn: isAll ? ready : ready.slice(0, limit), isAll, end };
+  return { drawn: isAll ? ready : ready.slice(0, limit), isAll, end, drawMore };
 }

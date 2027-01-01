@@ -1,11 +1,13 @@
 /** @module 책임: 펼친 목록의 공고 한 줄 — 학교와 품목, 기초금액이나 개찰 시각, 지금 할 말, 사업장마다의 값 — 을 그린다. 학교 줄을 누르면 그 공고로 간다. */
+'use client';
+
 import Link from 'next/link';
 
 import { OpenValueMark } from '@/entities/bid-value-cell/components/open-value-mark';
-import { buildAuctionRoute } from '@/routing/auction';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
+import { useAuctionRoute } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import type { LineNotice } from '../utils/day-notices';
 import { lineWords, type NoticeValues } from '../utils/day-values';
 import { noticeFact, resultWord } from '../utils/notice-word';
@@ -25,12 +27,13 @@ export function NoticeLine({
   readonly isMany: boolean;
   readonly nameOf: (businessId: string) => string;
 }) {
+  const auctionRoute = useAuctionRoute();
   const { auctionId, organization, subject } = notice;
   const fact = noticeFact(notice, today);
   return (
     <li className='border-t border-line pt-1.5 pb-2 first:border-t-0'>
       <Link
-        href={buildAuctionRoute({ auctionId })}
+        href={auctionRoute(auctionId)}
         // 하루 수십 줄이 한꺼번에 상세를 미리 받지 않게 한다.
         prefetch={false}
         className='flex min-h-11 items-center gap-2 rounded-row px-2 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid lg:min-h-10'

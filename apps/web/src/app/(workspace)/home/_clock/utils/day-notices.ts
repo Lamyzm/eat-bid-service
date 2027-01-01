@@ -58,7 +58,7 @@ export interface LineNotice {
 
 /** 그날 마감하는 공고다. */
 export interface DayNotice extends LineNotice {
-  /** 마감 시각이다. 시각 줄은 이 시각으로 공고를 묶는다. */
+  /** 마감 시각이다. 다이얼은 이 시각으로 공고를 묶는다. */
   readonly closesAt: string;
 }
 
@@ -247,7 +247,7 @@ export function dayNotices({
 }
 
 /**
- * 오늘 마감하지 않았는데 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. 개찰이 이른 것부터다. 마감 시각으로 묶는 시각 줄에는 설 자리가 없다.
+ * 오늘 마감하지 않았는데 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. 개찰이 이른 것부터다. 마감 시각으로 묶는 다이얼에는 설 자리가 없다.
  */
 export function otherOpenings(
   opening: readonly MyHomeRowWire[],

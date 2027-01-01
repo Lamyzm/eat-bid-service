@@ -40,25 +40,21 @@ import {
   BoardCell,
   BoardColumn,
   BoardRow,
-  BoardScreen,
-  BoardStrip
+  BoardScreen
 } from '@/shared/ui/expand-board/board-layout';
 import { OPEN_TILE_SEARCH_KEY } from '@/shared/ui/expand-board/open-tile-address';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { ClockLoader } from './_clock/components/clock-loader';
-import { DayStripSkeleton } from './_clock/components/day-strip';
+import { DayDialSkeleton } from './_clock/components/day-dial';
 import { CLOCK_TILE } from './_clock/utils/tile';
 import { HomeBoard } from './_components/home-board';
 import { HomeHeaderRow } from './_components/home-header-row';
 import { HomeProvider } from './_components/home-provider';
 import { HomeSkeleton, HomeTileSkeleton } from './_components/home-skeleton';
-import { CompareListLoader } from './_missed/components/compare-list-loader';
-import { CompareListSkeleton } from './_missed/components/compare-list-skeleton';
 import { MissedFaceSkeleton } from './_missed/components/missed-skeleton';
 import { MissedTile } from './_missed/components/missed-tile';
-import { COMPARE_SEARCH_KEY, compareGroupParser } from './_missed/utils/compare-search';
 import { MISSED_TILE } from './_missed/utils/tile';
 import { NationalFaceSkeleton } from './_national-board/components/national-face';
 import { NationalTile } from './_national-board/components/national-tile';
@@ -72,41 +68,46 @@ import { homeSearchParsers } from './_utils/home-search';
 import { startDay } from './load-day';
 import { loadHome, type HomeFirstReads } from './load-home';
 import { loadNational, type NationalFirstReads } from './load-national';
+import './_components/home-board.css';
 
 export const metadata = constructMetadata({ title: '홈' });
 
 type Props = PageProps<'/home'>;
 const loadSearch = createLoader({
   ...homeSearchParsers,
-  [COMPARE_SEARCH_KEY]: compareGroupParser,
   [OPEN_TILE_SEARCH_KEY]: parseAsString
 });
 
-/** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
+/**
+ * 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. 비율은 1366×700 창에서 시안의 칸 크기다. 휴대폰에서 1위 업체를 이번 달 뒤로 미루는 것은
+ * `home-board.css`다.
+ */
 function HomeTiles({
   clock,
   missed,
-  results,
   rank,
+  results,
   national
-}: Readonly<Record<'clock' | 'missed' | 'results' | 'rank' | 'national', ReactNode>>) {
+}: Readonly<Record<'clock' | 'missed' | 'rank' | 'results' | 'national', ReactNode>>) {
   return (
-    <BoardColumn share={1}>
-      <BoardStrip share={25} phone='27.5rem' tile={clock} />
-      <BoardRow share={75}>
-        <BoardCell share={71} phone='62.5rem' tile={missed} />
-        <BoardColumn share={29}>
-          <BoardCell share={1} phone='11.5rem' tile={results} />
-          <BoardCell share={1} phone='13.25rem' tile={rank} />
-          <BoardCell share={1} phone='11rem' tile={national} />
-        </BoardColumn>
-      </BoardRow>
-    </BoardColumn>
+    <BoardRow share={1}>
+      <BoardColumn share={975}>
+        <BoardRow share={372}>
+          <BoardCell share={372} phone='25rem' tile={clock} />
+          <BoardCell share={591} phone='23rem' tile={missed} />
+        </BoardRow>
+        <BoardRow share={248}>
+          <BoardCell share={372} phone='23rem' tile={rank} />
+          <BoardCell share={591} phone='23rem' tile={results} />
+        </BoardRow>
+      </BoardColumn>
+      <BoardCell share={307} phone='36rem' tile={national} />
+    </BoardRow>
   );
 }
 
 function ClockSkeleton() {
-  return <HomeTileSkeleton {...CLOCK_TILE} face={<DayStripSkeleton />} />;
+  return <HomeTileSkeleton {...CLOCK_TILE} face={<DayDialSkeleton />} />;
 }
 
 function HomeFallback() {
@@ -115,8 +116,8 @@ function HomeFallback() {
       <HomeTiles
         clock={<ClockSkeleton />}
         missed={<HomeTileSkeleton {...MISSED_TILE} face={<MissedFaceSkeleton />} />}
-        results={<HomeTileSkeleton {...RESULTS_TILE} />}
         rank={<HomeTileSkeleton {...RANK_TILE} />}
+        results={<HomeTileSkeleton {...RESULTS_TILE} />}
         national={<HomeTileSkeleton {...NATIONAL_TILE} face={<NationalFaceSkeleton />} />}
       />
     </HomeSkeleton>
@@ -142,7 +143,7 @@ function hydrationOf(
 }
 
 async function HomeLoader({ searchParams }: Props) {
-  const { biz, compare, open } = await loadSearch(searchParams);
+  const { biz, open } = await loadSearch(searchParams);
   // 여기서 기다리지 않는다. 시계 칸이 홈 집계를 받아 마저 읽는다.
   const loadDay = startDay(
     {
@@ -213,22 +214,9 @@ async function HomeLoader({ searchParams }: Props) {
                       <Suspense fallback={<ClockSkeleton />}>{clock}</Suspense>
                     )
                   }
-                  missed={
-                    <MissedTile
-                      list={
-                        <Suspense fallback={<CompareListSkeleton />}>
-                          <CompareListLoader
-                            owner={scope}
-                            businessIds={biz}
-                            home={home}
-                            group={compare}
-                          />
-                        </Suspense>
-                      }
-                    />
-                  }
-                  results={<ResultsTile />}
+                  missed={<MissedTile />}
                   rank={<RankTile />}
+                  results={<ResultsTile />}
                   national={<NationalTile />}
                 />
               </HomeBoard>

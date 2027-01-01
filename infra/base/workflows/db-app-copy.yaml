@@ -1,0 +1,227 @@
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: eatbid-db-app-copy
+  namespace: eatbid
+spec:
+  schedules:
+    # 5분마다. 매시 전체 백업(:05), history-marts(:40), 값 계산(2·4분 간격 예약)과 같은 분에 시작하지 않게 1분 비켜 둔다.
+    - "1-59/5 * * * *"
+  timezone: Asia/Seoul
+  suspend: false
+  # 앞 회차가 끝나지 않았으면 이번 회차는 건너뛴다. 사본 둘이 겹쳐 DB를 함께 누르지 않는다.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  workflowSpec:
+    serviceAccountName: eatbid-dataplane
+    entrypoint: copy
+    podGC:
+      strategy: OnPodSuccess
+    ttlStrategy:
+      # 하루 288회차라 성공한 Workflow 객체는 전체 백업보다 일찍 거둔다.
+      secondsAfterSuccess: 600
+      secondsAfterFailure: 86400
+      secondsAfterCompletion: 86400
+    templates:
+      # 고객이 만든 기록(`app`)은 다른 곳에 원본이 없어 매시 전체 백업(db-backup.yaml)보다 자주 복사한다(ADR 0103 결정 4).
+      # 묶음 하나(tar)에 `app` 덤프와, `app`이 외래 키 없이(또는 `core`로 가는 외래 키로) 가리키는 ID의 외부 식별자 대응표를
+      # 함께 담는다. 둘은 같은 snapshot에서 뜬다. 되살리는 절차는 docs/operations/backup-and-restore.md §4.4가 소유한다.
+      - name: copy
+        activeDeadlineSeconds: 240
+        volumes:
+          # `app`은 작아 파이프 없이 파일로 쓴다. 상한을 넘으면 파드가 쫓겨나고 감시가 사본이 늙는 것으로 알린다.
+          - name: work
+            emptyDir:
+              sizeLimit: 1Gi
+        containerSet:
+          volumeMounts:
+            - name: work
+              mountPath: /work
+          containers:
+            - name: dump
+              image: postgres:16-alpine
+              command: [sh, -c]
+              args:
+                - |
+                  set -eu
+                  mkdir -p /work/bundle
+                  # 아래 `refs`는 `app`에서 `app` 밖을 가리키는 열의 유일한 목록이다. `packages/db`의 schema에 그런 열이 생기면
+                  # `packages/db/src/app-copy-references.test.ts`가 실패한다. 되살리는 스크립트도 묶음의 refs.csv를 읽는다.
+                  cat > /work/copy.sql <<'SQL'
+                  \set ON_ERROR_STOP on
+                  set lock_timeout = '5s';
+                  set statement_timeout = '60s';
+                  -- pg_dump가 도는 동안 이 세션은 거래를 연 채 쉰다.
+                  set idle_in_transaction_session_timeout = '150s';
+                  create temp table refs (kind text, table_name text, column_name text, is_array boolean);
+                  create temp table referenced (kind text, id bigint);
+                  insert into refs values
+                    ('auction_attempt', 'auction_amount_assignment', 'auction_attempt_id', false),
+                    ('auction_attempt', 'bid_display_record', 'auction_attempt_id', false),
+                    ('auction_attempt', 'business_eat_observation', 'auction_attempt_id', false),
+                    ('auction_attempt', 'value_split_assignment', 'auction_attempt_id', false),
+                    ('supplier_party', 'bid_display_record', 'supplier_party_id', false),
+                    ('supplier_party', 'learned_pick_designation', 'supplier_party_id', false),
+                    ('supplier_party', 'learned_pick_enablement', 'supplier_party_id', false),
+                    ('supplier_party', 'operator_firm_phone', 'supplier_party_id', false),
+                    ('supplier_party', 'operator_follow_up_change', 'supplier_party_id', false),
+                    ('supplier_party', 'operator_note', 'supplier_party_id', false),
+                    ('supplier_party', 'operator_recent_firm', 'supplier_party_id', false),
+                    ('supplier_party', 'sales_decline_change', 'supplier_party_id', false),
+                    ('supplier_party', 'value_check_target', 'supplier_party_id', false),
+                    ('supplier_party', 'value_split_assignment', 'basis_supplier_party_id', false),
+                    ('code_value', 'market_seat', 'region_code_value_id', false),
+                    ('code_value', 'market_seat', 'item_code_value_id', false),
+                    ('code_value', 'account_seat', 'region_code_value_id', false),
+                    ('code_value', 'account_seat', 'item_code_value_id', false),
+                    ('code_value', 'registered_business_area_change', 'added_code_value_ids', true),
+                    ('code_value', 'registered_business_area_change', 'removed_code_value_ids', true),
+                    ('code_value', 'registered_business_eligibility_area', 'eligibility_area_code_value_id', false),
+                    ('code_value', 'workspace_filter_combination', 'sido_code_value_id', false),
+                    ('code_value', 'workspace_filter_combination_item', 'item_code_value_id', false),
+                    ('code_value', 'workspace_filter_combination_sigungu', 'code_value_id', false),
+                    ('code_value', 'workspace_region_preference_area', 'code_value_id', false),
+                    ('raw_observation', 'auction_amount_assignment', 'basis_observation_id', false);
+                  select string_agg(format('select %L::text as kind, %s as id from app.%I', kind,
+                    case when is_array then format('unnest(%I)', column_name) else format('%I', column_name) end, table_name),
+                    ' union all ') as app_references from refs \gset
+                  begin transaction isolation level repeatable read read only;
+                  select pg_export_snapshot() as snapshot \gset
+                  \setenv APP_SNAPSHOT :snapshot
+                  -- 덤프를 먼저 한다. 이 세션이 `app` 표를 읽어 잠금을 쥔 뒤에 덤프하면, 그 사이에 선 마이그레이션 뒤로
+                  -- 덤프가 줄을 서 서로 기다린다. pg_dump는 statement_timeout을 스스로 0으로 두므로 전체 시한은 파드가 진다.
+                  \! pg_dump --format=custom --schema=app --no-owner --no-privileges --lock-wait-timeout=5000 --snapshot="$APP_SNAPSHOT" --file=/work/bundle/app.dump
+                  \if :SHELL_ERROR
+                    \warn 'app 덤프에 실패했다'
+                    select 1 / 0;
+                  \endif
+                  insert into referenced select distinct kind, id from (:app_references) source where id is not null;
+                  analyze referenced;
+                  \o /work/bundle/refs.csv
+                  copy refs to stdout with (format csv, header);
+                  \o /work/bundle/referenced.csv
+                  copy (select kind, id from referenced order by kind, id) to stdout with (format csv, header);
+                  \o /work/bundle/map_auction_attempt.csv
+                  copy (
+                    select a.auction_attempt_id as id, a.source_system, a.external_bid_id
+                    from referenced r join core.auction_attempt a on a.auction_attempt_id = r.id
+                    where r.kind = 'auction_attempt' order by 1
+                  ) to stdout with (format csv, header);
+                  -- 업체는 사업자번호가 정체성이다. 번호가 없는 업체만 원천 계정 코드를 적는다.
+                  \o /work/bundle/map_supplier_party.csv
+                  copy (
+                    select p.supplier_party_id as id, 'business_number' as key_kind, s.namespace, v.code
+                    from referenced r
+                    join core.supplier_party p on p.supplier_party_id = r.id
+                    join core.code_value v on v.code_value_id = p.business_number_code_value_id
+                    join core.code_scheme s on s.code_scheme_id = v.code_scheme_id
+                    where r.kind = 'supplier_party'
+                    union all
+                    select p.supplier_party_id, 'account', s.namespace, v.code
+                    from referenced r
+                    join core.supplier_party p on p.supplier_party_id = r.id and p.business_number_code_value_id is null
+                    join core.source_supplier_account a on a.supplier_party_id = p.supplier_party_id
+                    join core.code_value v on v.code_value_id = a.account_code_value_id
+                    join core.code_scheme s on s.code_scheme_id = v.code_scheme_id
+                    where r.kind = 'supplier_party'
+                    order by 1, 2, 3, 4
+                  ) to stdout with (format csv, header);
+                  \o /work/bundle/map_code_value.csv
+                  copy (
+                    select v.code_value_id as id, s.namespace, v.code
+                    from referenced r
+                    join core.code_value v on v.code_value_id = r.id
+                    join core.code_scheme s on s.code_scheme_id = v.code_scheme_id
+                    where r.kind = 'code_value' order by 1
+                  ) to stdout with (format csv, header);
+                  \o /work/bundle/map_raw_observation.csv
+                  copy (
+                    select o.observation_id as id, o.source, o.content_sha256, o.fetched_at
+                    from referenced r join ingest.raw_observation o on o.observation_id = r.id
+                    where r.kind = 'raw_observation' order by 1
+                  ) to stdout with (format csv, header);
+                  \o /work/bundle/journal.csv
+                  copy (select hash, created_at from drizzle.__drizzle_migrations order by created_at desc limit 1)
+                    to stdout with (format csv, header);
+                  \o
+                  commit;
+                  SQL
+                  psql --no-psqlrc --quiet --output=/dev/null --file=/work/copy.sql
+                  tar -C /work/bundle -cf /work/app.tar .
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGPORT
+                  value: "5432"
+                # 전체 백업과 구분한다. migration은 `pg_dump`라는 이름의 세션이 잠금을 쥐면 백업이 끝날 때까지 미룬다
+                # (packages/db/src/lock-retry.ts). 몇 초짜리 사본 때문에 미룰 까닭은 없다.
+                - name: PGAPPNAME
+                  value: eatbid-app-copy
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-postgres-bootstrap
+                      key: POSTGRES_USER
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-postgres-bootstrap
+                      key: POSTGRES_PASSWORD
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-postgres-bootstrap
+                      key: POSTGRES_DB
+              resources:
+                requests:
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+            - name: upload
+              image: rclone/rclone:1.68
+              dependencies:
+                - dump
+              command: [sh, -c]
+              args:
+                - |
+                  set -eu
+                  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+                  root="r2:${R2_BUCKET}/backup/postgres/app"
+                  # 다 만든 파일을 올리므로 객체는 온전할 때만 생긴다. 전체 백업처럼 incoming/을 거치지 않는다.
+                  rclone copyto /work/app.tar "$root/recent/${stamp}.tar" --s3-no-check-bucket
+                  # KST로 그날 처음 성공한 회차를 하루 하나로 남긴다. 이미 있으면 건너뛴다.
+                  rclone copyto "$root/recent/${stamp}.tar" "$root/daily/$(TZ=Asia/Seoul date +%Y%m%d).tar" \
+                    --ignore-existing --s3-no-check-bucket
+                  # 보존은 전체 백업과 같다. 5분 간격 사본은 2일, 하루 하나는 30일이라 개인정보가 전체 백업보다 오래 남지 않는다.
+                  rclone delete "$root/recent" --min-age 48h
+                  rclone delete "$root/daily" --min-age 720h
+              env:
+                - name: RCLONE_CONFIG_R2_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_R2_PROVIDER
+                  value: Cloudflare
+                - name: RCLONE_CONFIG_R2_ENDPOINT
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-r2
+                      key: R2_ENDPOINT_URL
+                - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-r2
+                      key: R2_ACCESS_KEY_ID
+                - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-r2
+                      key: R2_SECRET_ACCESS_KEY
+                - name: R2_BUCKET
+                  valueFrom:
+                    secretKeyRef:
+                      name: eatbid-r2
+                      key: R2_BUCKET
+              resources:
+                requests:
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
