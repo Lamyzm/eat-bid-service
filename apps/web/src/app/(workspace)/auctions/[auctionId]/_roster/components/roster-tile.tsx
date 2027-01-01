@@ -19,8 +19,9 @@ const RosterFull = lazyFull(() => import('./roster-full'));
 
 export function RosterTile() {
   const { openId, open } = useBoard();
-  const { roster, standing, pick, floor, floorRate, absent } = useNoticeRoster();
+  const { roster, standing, pick, floor, floorRate, absent, values } = useNoticeRoster();
   const cells = useResultCells();
+  const hasReceived = cells.some(({ note }) => note?.tone === 'received');
   const title = standing?.name ?? ROSTER_TILE.title;
   const standingId = standing?.businessId ?? null;
   return (
@@ -41,13 +42,22 @@ export function RosterTile() {
               floor={floor}
               floorRate={floorRate}
               absent={absent}
+              received={values.received?.rate ?? null}
+              isTall={hasReceived}
               side={
                 cells.length === 0 ? null : (
                   <BusinessCells
                     cells={cells}
                     standingId={standingId}
-                    label='사업장마다 넣은 값과 등수'
-                    words={<span>넣은 값</span>}
+                    label={
+                      hasReceived ? '사업장마다 넣은 값, 등수, 추천' : '사업장마다 넣은 값과 등수'
+                    }
+                    words={
+                      <>
+                        <span>넣은 값</span>
+                        {hasReceived ? <span data-offer>추천</span> : null}
+                      </>
+                    }
                     tally={resultTally(rows, floor !== null)}
                     onPick={pick}
                     onMore={() => open(ROSTER_TILE.id)}

@@ -6,6 +6,9 @@ import {
   valuesOf
 } from '@/app/(workspace)/auctions/[auctionId]/__fixtures__/values';
 
+import { withReceived } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
+import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+
 import { pastLines } from './past-lines';
 import { faceSeries } from './past-series';
 import type { PastView } from './past-view';
@@ -33,6 +36,25 @@ describe('지난 낙찰의 eatbid 줄', () => {
     expect(ROUNDS.map((round) => recommended?.rateOf(round)?.text)).toEqual(['88.451', '88.452']);
     expect(ROUNDS.map((round) => recommended?.wonIn(round))).toEqual([false, true]);
     expect(ROUNDS.map((round) => recommended?.tagOf(round))).toEqual(['추천', '추천']);
+  });
+});
+
+describe('넣지 않은 이 공고에서 받은 추천', () => {
+  const values = withReceived(valuesOf([{ auctionId: '1', replay: '88.451' }]), '2', {
+    rate: rateOf('88.620'),
+    amount: '886200.00'
+  });
+  const [recommended] = pastLines(
+    { rounds: ROUNDS, businesses: [], standing: STANDING, values, region: null },
+    VIEW
+  ).filter(({ key }) => key === 'eatbid');
+  const [, opened] = ROUNDS;
+
+  test('그림에는 서지만 등수와 낙찰 건수에는 들지 않는다', () => {
+    expect(ROUNDS.map((round) => recommended?.rateOf(round)?.text)).toEqual(['88.451', '88.620']);
+    expect(ROUNDS.map((round) => recommended?.countedIn(round))).toEqual([true, false]);
+    expect(opened && recommended?.placeOf(opened)).toBeNull();
+    expect(opened && recommended?.wonIn(opened)).toBe(false);
   });
 });
 

@@ -9,6 +9,7 @@ import {
 
 import {
   NATIONAL_NAME,
+  offeredIn,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -28,14 +29,14 @@ export interface PastSeries {
   readonly tagOf: (round: Round) => string;
 }
 
-/** 서버가 추천으로 준 값의 줄이다. */
+/** 서버가 추천으로 준 값의 줄이다. 넣지 않은 이 공고에는 마감 전에 받은 추천이 선다. */
 export function recommendedSeries(values: EatbidValues): PastSeries {
   return {
     key: 'eatbid',
     name: RECOMMENDED_NAME,
     look: LOOKS.eatbid,
     joined: true,
-    rateOf: ({ auctionId }) => values.of(auctionId).picked?.rate ?? null,
+    rateOf: ({ auctionId }) => offeredIn(values.of(auctionId))?.rate ?? null,
     tagOf: () => RECOMMENDED_SHORT
   };
 }
