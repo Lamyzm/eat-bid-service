@@ -54,10 +54,10 @@ export const operatorFirmDeclineChangeSchema = z.discriminatedUnion("declined", 
 
 /**
  * 업체 전화번호를 어디서 얻었는지다. 상대가 물으면 답해야 해서 번호와 함께 남긴다. 고를 것이 없을 때만 `other`로 직접 적는다.
- * `naver-map` 네이버 지도, `website` 업체 홈페이지, `web-search` 인터넷 검색이다.
+ * `procurement-registry` 조달청 등록 정보, `naver-map` 네이버 지도, `website` 업체 홈페이지, `web-search` 인터넷 검색이다.
  */
 export const operatorFirmPhoneSourceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.enum(["naver-map", "website", "web-search"]) }),
+  z.strictObject({ kind: z.enum(["procurement-registry", "naver-map", "website", "web-search"]) }),
   z.strictObject({ kind: z.literal("other"), text: z.string().trim().min(1).max(operatorFirmPhoneSourceTextMaxLength) }),
 ]).meta({ id: "OperatorFirmPhoneSource" });
 
@@ -93,7 +93,7 @@ export const setOperatorFirmDeclineCommandSchema = z.discriminatedUnion("decline
 
 /**
  * 업체 전화번호 적기다. 화면은 사람이 적은 표기를 `phoneNumberInputSchema`로 맞춘 뒤 보낸다(고객 전화번호와 같은 계약).
- * 얻은 곳이 없으면 모르는 것으로 저장한다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다.
+ * 얻은 곳이 없으면 모르는 것으로 저장한다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. 확인한 날은 저장한 날(KST)로 서버가 적는다.
  */
 export const setOperatorFirmPhoneCommandSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema,

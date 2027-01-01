@@ -21,8 +21,8 @@ const LATER_DAY = kstDate("2027-01-20");
 /** 업체마다 번호를 적어 둔다. 통화를 시작하기 전에 적은 번호다. */
 async function givePhones(owner: Owner, principalId: bigint, firms: readonly bigint[]): Promise<void> {
   for (const firm of firms) {
-    await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, updated_by_principal_id, updated_at)
-      values (${firm}, '055-900-0000', 'website', ${principalId}, '2027-01-01T00:00:00Z')`);
+    await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, confirmed_on, updated_by_principal_id, updated_at)
+      values (${firm}, '055-900-0000', 'website', '2027-01-01', ${principalId}, '2027-01-01T00:00:00Z')`);
   }
 }
 
@@ -105,7 +105,7 @@ describe("업체 통화 PostgreSQL 경계", () => {
       }]);
       expect(sheet.firm).toMatchObject({
         supplierLabel: "예시푸드", nextContactOn: LATER_DAY, lastContact: { kind: "call", result: "later" }, openCall: null,
-        phone: { phoneNumber: "055-900-0000", source: { kind: "website" } },
+        phone: { phoneNumber: "055-900-0000", source: { kind: "website" }, confirmedOn: "2027-01-01" },
         seatRecordFirms: [{ supplierPartyId: MEATS.toString(), supplierLabel: "예시축산", sentOn: "2027-01-04" }],
       });
       // 같은 금액을 넣은 공고, 사이에 다른 업체가 있는 공고, 기간 밖의 공고를 건너뛰고 비율로 가장 가까운 것이다. 15:30Z는 KST로 다음 날이다.

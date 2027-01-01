@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "602cf7df-ac60-467d-b6bb-49e01696a7e6",
+  "id": "1851f578-9a95-4135-8f4b-fd07728bf980",
   "prevIds": [
     "3dd80f5d-f3c2-48c7-86ed-86ae3aad21e4"
   ],
@@ -8091,6 +8091,19 @@
       "generated": null,
       "identity": null,
       "name": "source_text",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_firm_phone"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "confirmed_on",
       "entityType": "columns",
       "schema": "app",
       "table": "operator_firm_phone"
@@ -22766,7 +22779,7 @@
       "table": "operator_firm_phone"
     },
     {
-      "value": "\"source\" in ('naver-map', 'website', 'web-search', 'other')",
+      "value": "\"source\" in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other')",
       "name": "operator_firm_phone_source_known",
       "entityType": "checks",
       "schema": "app",

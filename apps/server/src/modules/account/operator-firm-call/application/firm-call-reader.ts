@@ -13,6 +13,7 @@ export type FirmLastContact =
 export interface FirmPhone {
   readonly phoneNumber: string;
   readonly source: OperatorFirmPhoneSource | null;
+  readonly confirmedOn: KstDate | null;
   readonly updatedAt: Temporal.Instant;
 }
 

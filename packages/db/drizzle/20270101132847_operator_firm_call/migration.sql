@@ -38,6 +38,7 @@ CREATE TABLE "app"."operator_firm_hold" (
 --> statement-breakpoint
 ALTER TABLE "app"."operator_firm_phone" ADD COLUMN "source" varchar(24);--> statement-breakpoint
 ALTER TABLE "app"."operator_firm_phone" ADD COLUMN "source_text" text;--> statement-breakpoint
+ALTER TABLE "app"."operator_firm_phone" ADD COLUMN "confirmed_on" date;--> statement-breakpoint
 CREATE UNIQUE INDEX "operator_call_open_firm_key" ON "app"."operator_call" ("supplier_party_id") WHERE "ended_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "operator_call_open_principal_key" ON "app"."operator_call" ("principal_id") WHERE "ended_at" is null;--> statement-breakpoint
 CREATE INDEX "operator_call_supplier_party_idx" ON "app"."operator_call" ("supplier_party_id","operator_call_id");--> statement-breakpoint
@@ -46,6 +47,6 @@ ALTER TABLE "app"."operator_call" ADD CONSTRAINT "operator_call_note_fkey" FOREI
 ALTER TABLE "app"."operator_call_list_entry" ADD CONSTRAINT "operator_call_list_entry_added_by_fkey" FOREIGN KEY ("added_by_principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
 ALTER TABLE "app"."operator_call_script_change" ADD CONSTRAINT "operator_call_script_change_changed_by_fkey" FOREIGN KEY ("changed_by_principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
 ALTER TABLE "app"."operator_firm_hold" ADD CONSTRAINT "operator_firm_hold_principal_fkey" FOREIGN KEY ("principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
-ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('naver-map', 'website', 'web-search', 'other'));--> statement-breakpoint
+ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other'));--> statement-breakpoint
 ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_text_when_other" CHECK (case when "source" = 'other' then "source_text" is not null and char_length(btrim("source_text")) between 1 and 40
         else "source_text" is null end);

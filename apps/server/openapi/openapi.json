@@ -23192,6 +23192,14 @@
             "additionalProperties": false,
             "nullable": true,
             "properties": {
+              "confirmedOn": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/KstDateText"
+                  }
+                ],
+                "nullable": true
+              },
               "phoneNumber": {
                 "$ref": "#/components/schemas/PhoneNumberText"
               },
@@ -23210,6 +23218,7 @@
             "required": [
               "phoneNumber",
               "source",
+              "confirmedOn",
               "updatedAt"
             ],
             "type": "object"
@@ -25779,6 +25788,7 @@
             "properties": {
               "kind": {
                 "enum": [
+                  "procurement-registry",
                   "naver-map",
                   "website",
                   "web-search"

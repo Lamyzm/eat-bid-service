@@ -18,6 +18,7 @@ interface StateRow {
   readonly phone_number: string | null;
   readonly phone_source: string | null;
   readonly phone_source_text: string | null;
+  readonly phone_confirmed_on: string | null;
   readonly phone_updated_at: string | null;
   readonly next_contact_on: string | null;
   readonly next_contact_changed_at: string | null;
@@ -55,6 +56,7 @@ function stateOf(row: StateRow): FirmCallState {
       source: row.phone_source === null
         ? null
         : operatorFirmPhoneSourceSchema.parse({ kind: row.phone_source, ...row.phone_source_text === null ? {} : { text: row.phone_source_text } }),
+      confirmedOn: row.phone_confirmed_on === null ? null : kstDate(row.phone_confirmed_on),
       updatedAt: instantOf(row.phone_updated_at),
     },
     nextContactOn: row.next_contact_on === null ? null : kstDate(row.next_contact_on),
@@ -86,6 +88,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
              entry.supplier_party_id is not null as in_list,
              coalesce(decline.declined, false) as declined,
              phone.phone_number, phone.source as phone_source, phone.source_text as phone_source_text,
+             phone.confirmed_on::text as phone_confirmed_on,
              ${utc(sql`phone.updated_at`)} as phone_updated_at,
              follow_up.next_contact_on::text as next_contact_on,
              ${utc(sql`follow_up.changed_at`)} as next_contact_changed_at,

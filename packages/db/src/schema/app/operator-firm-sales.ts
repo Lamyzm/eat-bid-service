@@ -8,7 +8,7 @@
  * 전화번호는 운영자 화면에만 보인다. 텔레그램·로그·고객 화면·공개 API에 싣지 않는다(admin-area §9.2).
  */
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, foreignKey, index, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 import { appSchema } from "../namespaces.js";
 import { principal } from "./principals.js";
@@ -59,6 +59,8 @@ export const operatorFirmPhone = appSchema.table(
     source: varchar("source", { length: 24 }),
     // 고를 것이 없을 때만 직접 적은 글이다.
     sourceText: text("source_text"),
+    // 그 번호가 맞는 것을 마지막으로 확인한 날(KST)이다. 번호를 저장할 때마다 새로 적는다. 이 열이 생기기 전에 적은 번호는 null이다.
+    confirmedOn: date("confirmed_on", { mode: "string" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     updatedByPrincipalId: bigint("updated_by_principal_id", { mode: "bigint" }).notNull(),
   },
@@ -69,7 +71,7 @@ export const operatorFirmPhone = appSchema.table(
       foreignColumns: [principal.principalId],
     }),
     check("operator_firm_phone_present", sql`length(btrim(${table.phoneNumber})) > 0`),
-    check("operator_firm_phone_source_known", sql`${table.source} in ('naver-map', 'website', 'web-search', 'other')`),
+    check("operator_firm_phone_source_known", sql`${table.source} in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other')`),
     // 비교식만 두면 `source`가 null일 때 식이 null이 되어 글만 있는 줄이 통과한다.
     check(
       "operator_firm_phone_source_text_when_other",

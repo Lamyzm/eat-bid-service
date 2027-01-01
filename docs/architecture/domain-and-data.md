@@ -523,7 +523,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   있어 통화는 시작한 때로 읽는다.
 - 맡은 사람과 목록은 지금 값만 있다. 사흘이 지난 맡기와 한 시간이 지난 열린 통화는 지우지 않고 읽을 때 가른다.
 - 통화하면서 보는 글은 더하기만 한다. 저장소가 공개라 글을 코드와 문서에 적지 않는다.
-- 업체 번호(`app.operator_firm_phone`)는 지금 값 하나이고 찾은 곳을 함께 갖는다. 거절한 업체의 번호는 지운다. 그 밖의 보관 기간은 아직 정하지 않았다.
+- 업체 번호(`app.operator_firm_phone`)는 지금 값 하나이고 찾은 곳과 확인한 날을 함께 갖는다. 거절한 업체의 번호와 틀린 번호는 지운다. 나머지는 마지막 연락 뒤 1년까지 둔다(ADR 0158 결정 6).
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 

@@ -93,9 +93,11 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
       const { sales } = setup(api);
       const actor = await principal(api);
       expect((await run(sales.read(linkedSupplierPartyId))).phone).toBeNull();
-      await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "website" } }, actor));
+      await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "procurement-registry" } }, actor));
       const sources = async () => (await api.unsafe(`select source, source_text from app.operator_firm_phone`)).map((row) => [row.source, row.source_text]);
-      expect(await sources()).toEqual([["website", null]]);
+      expect(await sources()).toEqual([["procurement-registry", null]]);
+      // 저장한 날을 번호를 확인한 날로 적는다.
+      expect(await api.unsafe(`select confirmed_on = (now() at time zone 'Asia/Seoul')::date as today from app.operator_firm_phone`)).toEqual([{ today: true }] as never);
       const writtenAt = async () => (await api.unsafe(`select updated_at::text as at from app.operator_firm_phone`))[0]?.at;
       const firstWrittenAt = await writtenAt();
       await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "other", text: "예시 명부" } }, actor));

@@ -77,6 +77,8 @@ export const operatorCallFirmSchema = supplierFirmSchema.pick({ supplierPartyId:
     phoneNumber: phoneNumberTextSchema,
     // 얻은 곳을 함께 적기 전의 번호는 null이다.
     source: operatorFirmPhoneSourceSchema.nullable(),
+    // 번호가 맞는 것을 마지막으로 확인한 날이다. 확인한 날을 함께 적기 전의 번호는 null이다.
+    confirmedOn: kstDateTextSchema.nullable(),
     updatedAt: instantTextSchema,
   }).nullable(),
   nextContactOn: kstDateTextSchema.nullable(),
