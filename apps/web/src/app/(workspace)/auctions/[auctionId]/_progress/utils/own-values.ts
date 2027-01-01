@@ -106,15 +106,17 @@ function shownCell(shown: ShownValue, offered: boolean): EatbidCell {
   return { kind: shown.reason === 'outside-pass' ? 'locked' : 'not-computed' };
 }
 
-/** 유찰된 공고는 넣은 사업장만 보인다. eatbid 값은 그때 받은 값이다. */
+/** 유찰된 공고는 넣은 사업장과, 넣지 않았어도 마감 전에 추천을 받은 사업장을 보인다. */
 export function valuesAfter(
   outcome: Opened,
   businesses: readonly OwnBusiness[]
 ): readonly OwnValue[] {
-  const entered = outcome.rows.filter(({ bid }) => bid !== null);
-  const offered = entered.some(({ shownValue }) => shownValue.state === 'value');
+  const seen = outcome.rows.filter(
+    ({ bid, shownValue }) => bid !== null || shownValue.state === 'value'
+  );
+  const offered = seen.some(({ shownValue }) => shownValue.state === 'value');
   return named(
-    entered.map(({ businessId, bid, shownValue }) => ({
+    seen.map(({ businessId, bid, shownValue }) => ({
       businessId,
       bid: moneyRate(bid),
       eatbid: shownCell(shownValue, offered)

@@ -21,6 +21,7 @@ import {
   hasEntered,
   hasPass,
   hasSameValue,
+  hasSeen,
   isComputed,
   isOffered,
   readinessResponse
@@ -42,8 +43,10 @@ import {
   LATE_ID,
   OPENED_ID,
   LATE_ORGANIZATION_ID,
+  NOT_ENTERED_ID,
   WAITING_ID,
   firmName,
+  isHousehold,
   kstAt,
   minutesFromNow,
   modelRate,
@@ -99,6 +102,12 @@ function roundOf(auctionId: string): Round | undefined {
     return { ...sample, id: WAITING_ID, openedAt: minutesFromNow(-8), bids: sample.bids };
   if (auctionId === FAILED_ID)
     return { ...sample, id: FAILED_ID, openedAt: kstAt(-1, 11, 30), bids: sample.bids.slice(-3) };
+  if (auctionId === NOT_ENTERED_ID)
+    return {
+      ...sample,
+      id: auctionId,
+      bids: sample.bids.filter(({ party }) => !isHousehold(party))
+    };
   if (auctionId === BROKEN_ID || auctionId === LATE_ID) return { ...sample, id: auctionId };
   return rounds.find((round) => round.id === auctionId);
 }
@@ -184,6 +193,15 @@ function beforeOpening(request: Request, round: Round) {
   };
 }
 
+/** 이 사업장이 마감 전에 마지막으로 본 값이다. 넣었는지와 상관없이 싣는다. */
+function shownValue(request: Request, round: Round, party: string) {
+  if (!hasPass(request)) return { state: 'none' as const, reason: 'outside-pass' as const };
+  const value = hasSeen(request) ? offerRate(round, party) : null;
+  return value === null
+    ? { state: 'none' as const, reason: 'not-computed' as const }
+    : { state: 'value' as const, value: at(round, value), modelVersion: 'fixture-k2' };
+}
+
 function outcomeResponse(request: Request, round: Round) {
   const asOf = minutesFromNow(0);
   if (isBefore(round.id))
@@ -234,11 +252,11 @@ function outcomeResponse(request: Request, round: Round) {
                 of: round.bids.filter((line) => line.rate >= round.floor).length
               },
         gapPp: bid === undefined || winner === null ? null : rate(bid.rate - winner.rate),
-        shownValue: { state: 'none', reason: 'not-computed' },
+        shownValue: shownValue(request, round, party),
         sameAsShown: null
       };
     }),
-    meta: { calculationVersion: 'ledger-v1', roundSummaryBuildId: '88', learnedValueBuild: null }
+    meta: { calculationVersion: 'outcome-v1', roundSummaryBuildId: '88', learnedValueBuild: null }
   });
 }
 

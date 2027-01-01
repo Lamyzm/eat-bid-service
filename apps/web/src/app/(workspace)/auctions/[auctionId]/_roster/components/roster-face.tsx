@@ -13,6 +13,7 @@ import {
   StripAside,
   StripLead
 } from '@/app/(workspace)/auctions/[auctionId]/_components/notice-strip';
+import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { ownRowIn, type RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import { faceWords, type Floor } from '../utils/face-words';
 import { spotsOf } from '../utils/spots';
@@ -25,6 +26,8 @@ export function RosterFace({
   floor,
   floorRate,
   absent,
+  received,
+  isTall,
   side
 }: {
   readonly title: string;
@@ -34,10 +37,14 @@ export function RosterFace({
   readonly floorRate: number;
   /** 고른 사업장이 이 공고에 넣지 않았다. */
   readonly absent: boolean;
+  /** 고른 사업장이 넣지 않은 이 공고에서 마감 전에 받은 추천이다. */
+  readonly received: Rate | null;
+  /** 받은 추천이 있는 사업장이 하나라도 있다. 사업장을 바꿔도 큰 글이 오르내리지 않게 추천이 설 줄까지 늘 비워 둔다. */
+  readonly isTall: boolean;
   /** 셋째 자리다. 등록한 사업장이 없으면 자리를 두지 않는다. */
   readonly side: ReactNode;
 }) {
-  const { number, lines } = faceWords({ rows, standingId, floor, absent });
+  const { number, lines } = faceWords({ rows, standingId, floor, absent, received });
   const winner = rows.find(({ won }) => won) ?? null;
   const own = standingId === null ? null : ownRowIn(rows, standingId);
   const spots = spotsOf(rows, standingId, null);
@@ -56,7 +63,7 @@ export function RosterFace({
         </StripAside>
       )}
       <NoticeStrip isOpened>
-        <StripLead title={title} isLong={number.kind === 'word'} lines={lines}>
+        <StripLead title={title} isLong={number.kind === 'word'} isTall={isTall} lines={lines}>
           {number.kind === 'word' ? (
             number.text
           ) : (

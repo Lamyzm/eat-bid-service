@@ -4,6 +4,7 @@
  */
 import {
   NATIONAL_NAME,
+  offeredIn,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -25,8 +26,8 @@ export interface PastLine extends PastSeries {
   readonly placeOf: (round: Round) => number | null;
   /** 서버가 말한 낙찰이다. 업체는 낙찰 업체, 추천은 그 값이면 낙찰했을 공고다. */
   readonly wonIn: (round: Round) => boolean;
-  /** `낙찰 1/12건`을 세는 줄이다. */
-  readonly counted: boolean;
+  /** `낙찰 1/12건`의 분모에 드는 공고다. 넣지 않은 공고에서 받은 추천은 보이기만 하고 세지 않는다. */
+  readonly countedIn: (round: Round) => boolean;
   /** 뺄 수 있는 줄의 업체다. */
   readonly added?: { readonly party: string; readonly name: string };
   /** 띠로 그리는 줄의 아래, 가운데, 위다. */
@@ -54,6 +55,9 @@ export interface PastSource {
 
 const NO_PLACE = () => null;
 const NEVER = () => false;
+/** 등수를 말하지 않는 값도 하한미달이면 흐린다. */
+const lowOnly = (rate: Rate | null, { floor }: Round) =>
+  rate !== null && floor !== null && rate.at < floor.at ? 0 : null;
 
 function firmLine(
   party: string,
@@ -64,7 +68,7 @@ function firmLine(
     kind: 'value',
     name,
     joined: true,
-    counted: true,
+    countedIn: (round) => pointOf(round, party) !== null,
     rateOf: (round) => pointOf(round, party),
     tagOf: () => name,
     placeOf: (round) => {
@@ -95,6 +99,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
     pointOf(round, party) === null ? values.of(round.auctionId).national : null;
   const recommended = recommendedSeries(values);
   const picked = ({ auctionId }: Round) => values.of(auctionId).picked;
+  const offered = ({ auctionId }: Round) => offeredIn(values.of(auctionId));
 
   return [
     {
@@ -104,7 +109,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
       look: LOOKS.won,
       on: isOn('won', true),
       joined: true,
-      counted: false,
+      countedIn: NEVER,
       rateOf: (round) => round.win?.rate ?? null,
       tagOf: (round) => round.win?.name ?? '실제 낙찰',
       placeOf: NO_PLACE,
@@ -117,7 +122,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
       look: LOOKS.floor,
       on: isOn('floor', true),
       joined: false,
-      counted: false,
+      countedIn: NEVER,
       rateOf: (round) => round.floor,
       tagOf: () => '하한',
       placeOf: NO_PLACE,
@@ -144,7 +149,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
             look: LOOKS.own,
             on: isOn('own', true),
             joined: false,
-            counted: false,
+            countedIn: NEVER,
             rateOf: NO_PLACE,
             tagOf: () => '',
             placeOf: NO_PLACE,
@@ -153,16 +158,18 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
           }
         ]
       : []),
-    ...(rounds.some((round) => picked(round) !== null)
+    ...(rounds.some((round) => offered(round) !== null)
       ? [
           {
             ...recommended,
             kind: 'value' as const,
             on: isOn(recommended.key, true),
-            counted: true,
+            countedIn: (round: Round) => picked(round) !== null,
             placeOf: (round: Round) => {
               const value = picked(round);
-              return value === null ? null : placeOf(value.rate, round, party);
+              return value === null
+                ? lowOnly(offered(round)?.rate ?? null, round)
+                : placeOf(value.rate, round, party);
             },
             wonIn: (round: Round) => picked(round)?.won === true
           }
@@ -177,14 +184,11 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
             look: LOOKS.national,
             on: isOn('national', true),
             joined: false,
-            counted: false,
+            countedIn: NEVER,
             rateOf: national,
             tagOf: () => NATIONAL_NAME,
-            // 전국 값은 사업장의 값이 아니라 등수와 낙찰 건수를 말하지 않는다. 하한미달만 흐린다.
-            placeOf: (round: Round) => {
-              const rate = national(round);
-              return rate !== null && round.floor !== null && rate.at < round.floor.at ? 0 : null;
-            },
+            // 전국 값은 사업장의 값이 아니라 등수와 낙찰 건수를 말하지 않는다.
+            placeOf: (round: Round) => lowOnly(national(round), round),
             wonIn: NEVER
           }
         ]
@@ -204,7 +208,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
       look: LOOKS.crowd,
       on: isOn('crowd', true),
       joined: false,
-      counted: false,
+      countedIn: NEVER,
       rateOf: NO_PLACE,
       tagOf: () => '',
       placeOf: NO_PLACE,
@@ -220,7 +224,7 @@ export function pastLines(source: PastSource, view: LinePicks): readonly PastLin
             look: LOOKS.region,
             on: isOn('region', false),
             joined: false,
-            counted: false,
+            countedIn: NEVER,
             rateOf: (round: Round) => region.of(round)?.middle ?? null,
             bandOf: region.of,
             tagOf: () => region.name,

@@ -4,7 +4,14 @@ import { stripHeight, UNREAD_STRIP, type StripFacts } from './strip-height';
 
 const height = (facts: Partial<StripFacts>) =>
   Number.parseFloat(
-    stripHeight({ stage: 'before', count: 1, entered: 0, hasRebid: false, ...facts })
+    stripHeight({
+      stage: 'before',
+      count: 1,
+      entered: 0,
+      hasRebid: false,
+      hasReceived: false,
+      ...facts
+    })
   );
 
 describe('휴대폰의 파란 칸 높이', () => {
@@ -31,6 +38,12 @@ describe('휴대폰의 파란 칸 높이', () => {
     expect(height({ ...failed, hasRebid: true })).toBeGreaterThan(
       height({ ...failed, hasRebid: false })
     );
+  });
+
+  test('명단이 나온 공고에서 받은 추천이 있으면 첫 자리의 셋째 줄만큼 높다', () => {
+    const opened = { stage: 'opened', count: 3 } as const;
+    expect(height({ ...opened, hasReceived: true })).toBeGreaterThan(height(opened));
+    expect(height({ hasReceived: true })).toBe(height({}));
   });
 
   test('사업장 수를 모르는 동안에는 열 곳의 높이로 자리를 잡는다', () => {

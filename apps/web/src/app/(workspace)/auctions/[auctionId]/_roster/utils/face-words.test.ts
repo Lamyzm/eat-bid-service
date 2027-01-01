@@ -19,7 +19,7 @@ const rowOf = (party: string, rate: string, rest: Partial<RosterRow>): RosterRow
 });
 const FLOOR = { rate: rateOf('88.0'), amount: '7568000.00' };
 const wordsOf = (...rows: readonly RosterRow[]) =>
-  faceWords({ rows, standingId: '1', floor: FLOOR, absent: false });
+  faceWords({ rows, standingId: '1', floor: FLOOR, absent: false, received: null });
 
 describe('결과가 나온 공고의 첫 자리', () => {
   test('1등이 철회해 낙찰 업체보다 낮게 넣었으면 등수와 함께 낮은 값이라 말한다', () => {
@@ -58,11 +58,28 @@ describe('결과가 나온 공고의 첫 자리', () => {
   test('넣지 않은 것과 결과를 모르는 것을 나눈다', () => {
     const won = rowOf('나래', '88.4', { place: 1, won: true });
     const other = (absent: boolean) =>
-      faceWords({ rows: [won], standingId: '1', floor: FLOOR, absent });
+      faceWords({ rows: [won], standingId: '1', floor: FLOOR, absent, received: null });
     expect(other(true)).toEqual({
       number: { kind: 'word', text: '안 넣음' },
       lines: ['낙찰 88.400%']
     });
     expect(other(false).number).toEqual({ kind: 'word', text: '결과 모름' });
+  });
+
+  test('넣지 않은 사업장이 받은 추천은 낙찰과 견주고, 하한미달이었을 값은 하한과 견준다', () => {
+    const won = rowOf('나래', '88.4', { place: 1, won: true });
+    const linesOf = (rate: string, rows: readonly RosterRow[] = [won]) =>
+      faceWords({
+        rows,
+        standingId: '1',
+        floor: FLOOR,
+        absent: true,
+        received: rateOf(rate)
+      }).lines;
+    expect(linesOf('88.5')).toEqual(['낙찰 88.400%', '추천 88.500%', '낙찰보다 0.100%p 높은 값']);
+    expect(linesOf('88.3')[2]).toBe('낙찰보다 0.100%p 낮은 값');
+    expect(linesOf('88.4')[2]).toBe('낙찰과 같은 값');
+    expect(linesOf('87.9')[2]).toBe('하한보다 0.100%p 낮은 값');
+    expect(linesOf('88.5', [])).toEqual(['추천 88.500%']);
   });
 });

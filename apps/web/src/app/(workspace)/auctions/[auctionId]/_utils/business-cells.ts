@@ -4,7 +4,8 @@
  */
 import type { AuctionStage } from './stage';
 
-export type CellNoteTone = 'plain' | 'offer' | 'won';
+/** `received`는 넣지 않은 공고에서 받은 추천이다. 숫자는 추천의 색이고 옆의 `안 넣음`은 등수와 같은 색이다. */
+export type CellNoteTone = 'plain' | 'offer' | 'received' | 'won';
 
 export interface BusinessCell {
   readonly businessId: string;

@@ -14,6 +14,8 @@ export const NOTICE = {
   failed: '9304',
   otherFloor: '9305',
   oneBidder: '9306',
+  /** 내 사업장이 한 곳도 넣지 않은, 명단이 나온 공고다. */
+  notEntered: '9313',
   readFailure: '9308',
   slow: '9309'
 } as const;

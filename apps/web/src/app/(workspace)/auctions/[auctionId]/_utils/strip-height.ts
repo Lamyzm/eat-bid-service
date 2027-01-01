@@ -7,10 +7,13 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 import type { PhoneSize } from '@/shared/ui/expand-board/board-layout';
 
 import { isFew, MOST_CELLS, standsInCells } from './business-cells';
+import { receivedOf } from './eatbid-value';
 import { stageOf, type AuctionStage } from './stage';
 
 /** 안쪽 여백, 첫 자리, 가름선이다. */
 const LEAD = 8.25;
+/** 받은 추천이 첫 자리의 셋째 줄까지 쓴다. `notice-strip.css`의 줄 높이와 같다. */
+const RECEIVED_LINE = 1.3125;
 const VALUE = 9.375;
 const PLOT = 10.125;
 const STEPS = 6.125;
@@ -24,6 +27,8 @@ export interface StripFacts {
   readonly count: number;
   readonly entered: number;
   readonly hasRebid: boolean;
+  /** 명단이 나온 이 공고에 넣지 않고 추천만 받은 사업장이 있다. */
+  readonly hasReceived: boolean;
 }
 
 function gridHeight(count: number): number {
@@ -50,7 +55,8 @@ function sideHeight(facts: StripFacts): number {
 }
 
 export function stripHeight(facts: StripFacts): PhoneSize {
-  return `${LEAD + middleHeight(facts) + sideHeight(facts)}rem`;
+  const lead = LEAD + (facts.stage === 'opened' && facts.hasReceived ? RECEIVED_LINE : 0);
+  return `${lead + middleHeight(facts) + sideHeight(facts)}rem`;
 }
 
 /** 사업장 수를 모르는 동안에는 두 줄을 다 채운 열 곳의 높이다. */
@@ -58,7 +64,8 @@ export const UNREAD_STRIP = stripHeight({
   stage: null,
   count: MOST_CELLS,
   entered: 0,
-  hasRebid: false
+  hasRebid: false,
+  hasReceived: false
 });
 
 export function stripFacts(input: {
@@ -72,6 +79,9 @@ export function stripFacts(input: {
     count,
     entered:
       outcome?.state === 'opened' ? outcome.rows.filter(({ bid }) => bid !== null).length : 0,
-    hasRebid
+    hasRebid,
+    hasReceived:
+      outcome?.state === 'opened' &&
+      outcome.rows.some(({ businessId }) => receivedOf(outcome, businessId) !== null)
   };
 }
