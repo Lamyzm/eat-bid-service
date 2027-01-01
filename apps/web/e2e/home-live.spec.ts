@@ -55,50 +55,51 @@ const passedAt =
     return { ...answer, top: answer.top.toSpliced(rank - 1, 2, ...pair) };
   };
 
-const DAY_BARS = '[data-tile="results"] [data-slot="day-bars"] [data-slot="column-fill"]';
+const WAFFLE = '[data-tile="results"] [data-slot="waffle"]';
+const FILLING = '[data-tile="results"] [data-filling]';
 
-test('새 낙찰이 들어오면 그날의 막대와 낙찰 수만 이어 바뀌고 다른 칸은 그대로다', async ({
+test('새 낙찰이 들어오면 늘어난 네모만 채워지고 낙찰 수가 이어 바뀌며 다른 칸은 그대로다', async ({
   page
 }) => {
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   await still(page);
-  const lastDay = page.locator('[data-slot="day-bars"] > li').last();
-  // 낙찰이 없던 날에는 막대 위에 수를 쓰지 않는다.
-  const [wonText = '0'] = await lastDay.locator('[data-slot="day-count"]').allTextContents();
+  const squares = page.locator(`${WAFFLE} > *`);
+  const before = await squares.count();
   const seen = await movementOf(
     page,
     {
-      막대: { selector: DAY_BARS, read: 'translate' },
+      네모: { selector: FILLING, read: 'scale' },
       낙찰: { selector: `[data-tile="results"] ${BIG_DIGITS}`, read: 'digits' }
     },
     () => answers.arrive({ home: moreWon(1) })
   );
-  expect(seen.막대).toBeGreaterThanOrEqual(MOVING);
+  expect(seen.네모).toBeGreaterThanOrEqual(MOVING);
   expect(seen.낙찰).toBeGreaterThanOrEqual(MOVING);
-  await expect(lastDay.locator('[data-slot="day-count"]')).toHaveText(String(Number(wonText) + 1));
+  await expect(squares).toHaveCount(before + 1);
+  // 다 채운 네모는 표시를 지워야 다음 결과가 올 때 다시 채워지지 않는다.
+  await expect(page.locator(FILLING)).toHaveCount(0);
   await expect(page.locator('[data-tile="missed"]').locator(DIGITS)).toHaveCount(0);
 });
 
-test('하루에 낙찰이 몰려 가장 높은 날이 바뀌면 나머지 막대가 이어 줄고 화면은 밀리지 않는다', async ({
+test('낙찰이 몰려 네모의 열 수가 바뀌면 그림이 서서히 바뀌고 화면은 밀리지 않는다', async ({
   page
 }) => {
   const answers = await watchAnswers(page);
   await openHome(page, { account: ACCOUNT });
   await still(page);
   const shifted = await watchShifts(page);
-  const others = page.locator('[data-slot="day-bars"] > li:not(:last-child)');
-  const heights = () =>
-    others
-      .locator('[data-slot="column-fill"]')
-      .evaluateAll((bars) => bars.map((bar) => getComputedStyle(bar).translate));
-  const before = await heights();
-  const seen = await movementOf(page, { 막대: { selector: DAY_BARS, read: 'translate' } }, () =>
+  const columns = () =>
+    page
+      .locator(WAFFLE)
+      .evaluate((picture) => getComputedStyle(picture).gridTemplateColumns.split(' ').length);
+  const before = await columns();
+  const seen = await movementOf(page, { 그림: { selector: WAFFLE, read: 'opacity' } }, () =>
     answers.arrive({ home: moreWon(60) })
   );
   await still(page);
-  expect(await heights()).not.toEqual(before);
-  expect(seen.막대).toBeGreaterThanOrEqual(MOVING);
+  expect(await columns()).not.toBe(before);
+  expect(seen.그림).toBeGreaterThanOrEqual(MOVING);
   expect(await shifted()).toBe(0);
 });
 
@@ -284,7 +285,7 @@ test('다른 문서에서 뒤로 돌아와 홈을 새로 받아도 큰 숫자와
     page,
     {
       숫자: FIRST_ROLL,
-      '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
+      고리: { selector: '[data-tile="clock"] [data-slot="dial-fill"]', read: 'stroke-dashoffset' },
       막대: { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {

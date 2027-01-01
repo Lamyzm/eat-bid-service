@@ -8,6 +8,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
+import type { LongComputation } from "../../../../../../platform/event-loop/long-computation";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../../domain/learned-pick-table";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../../../../domain/market-position-pick";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
@@ -29,13 +30,14 @@ type NoticeRow = Readonly<{
 type ListRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string; ticket_multiples: readonly number[] }>;
 
 export class DrizzlePastNoticeReader implements PastNoticeReader {
-  async notices(snapshot: TransactionHandle, query: Parameters<PastNoticeReader["notices"]>[1]): Promise<readonly PastNotice[]> {
-    return (await rowsOf<NoticeRow>(snapshot, pastNoticesQuery(query))).map(noticeOf);
+  async notices(snapshot: TransactionHandle, query: Parameters<PastNoticeReader["notices"]>[1], work: LongComputation): Promise<readonly PastNotice[]> {
+    return work.map(await rowsOf<NoticeRow>(snapshot, pastNoticesQuery(query)), noticeOf);
   }
 
-  async lists(snapshot: TransactionHandle, query: Parameters<PastNoticeReader["lists"]>[1]): ReturnType<PastNoticeReader["lists"]> {
+  async lists(snapshot: TransactionHandle, query: Parameters<PastNoticeReader["lists"]>[1], work: LongComputation): ReturnType<PastNoticeReader["lists"]> {
     const found = new Map<bigint, Map<bigint, readonly number[]>>();
     for (const row of await rowsOf<ListRow>(snapshot, pastListsQuery(query))) {
+      if (work.due()) await work.turn();
       const auctionAttemptId = bigintValue(row.auction_attempt_id);
       const byFirm = found.get(auctionAttemptId) ?? new Map<bigint, readonly number[]>();
       byFirm.set(bigintValue(row.supplier_party_id), row.ticket_multiples);

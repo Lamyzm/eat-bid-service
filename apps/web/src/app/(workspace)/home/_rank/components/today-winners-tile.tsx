@@ -5,7 +5,7 @@
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
-import { TileBeside, TileFigure } from '@/shared/ui/expand-board/tile-face';
+import { TileFigure } from '@/shared/ui/expand-board/tile-face';
 
 import { EmptyFace } from '@/app/(workspace)/home/_components/empty-face';
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
@@ -34,15 +34,12 @@ function TodayWinnersFace({ view }: { readonly view: TodayWinnersView }) {
   switch (view.kind) {
     case 'no-results':
       return (
-        <TileBeside
-          figure={
-            <TileFigure>
-              <GhostRankBars />
-            </TileFigure>
-          }
-        >
+        <>
           <EmptyFace>{view.caption}</EmptyFace>
-        </TileBeside>
+          <TileFigure>
+            <GhostRankBars />
+          </TileFigure>
+        </>
       );
     case 'ranked':
       return <RankFace first={view.first} caption={view.caption} rows={view.rows} />;

@@ -46,36 +46,36 @@ export function candidatesOf(read: {
   readonly roster: readonly AuctionLedgerFactRecord[];
   readonly observed: readonly ObservedLedgerRoundRecord[];
 }): Candidate[] {
-  return mergedLedgerRowsOf({
+  return [...mergedLedgerRowsOf({
     ...read,
     rosterRow: (fact, registeredBusinessId) => {
       const facts = ledgerRowFacts(fact);
       return { registeredBusinessId, facts, result: myAuctionLedgerResultOf(facts, fact.rosterObserved), partyFact: fact, winnerOf: fact.winnerParty };
     },
     observedRow: observedCandidate,
-  });
+  })];
 }
 
 /**
  * 명단 줄과 확장 관측 줄을 (공고, 사업장) 하나로 합치는 규칙이다. 결과 장부의 줄(`candidatesOf`)과 결과 기간 집계가 이 한 규칙으로 줄을 고른다
- * — 둘이 따로 합치면 같은 달의 목록 수와 월별 실적 수가 어긋난다(#1174). 줄을 무엇으로 만들지는 부르는 쪽이 정한다.
+ * — 둘이 따로 합치면 같은 달의 목록 수와 월별 실적 수가 어긋난다(#1174). 줄을 무엇으로 만들지는 부르는 쪽이 정한다. 여러 해의 줄을 만드는 쪽이 사이에
+ * 쉴 수 있게 한 줄씩 내준다.
  */
-export function mergedLedgerRowsOf<Fact extends { readonly auctionAttemptId: bigint; readonly supplierPartyId: bigint }, Row>(read: {
+export function* mergedLedgerRowsOf<Fact extends { readonly auctionAttemptId: bigint; readonly supplierPartyId: bigint }, Row>(read: {
   readonly selected: readonly MyLedgerBusiness[];
   readonly roster: readonly Fact[];
   readonly observed: readonly ObservedLedgerRoundRecord[];
   readonly rosterRow: (fact: Fact, registeredBusinessId: bigint) => Row;
   readonly observedRow: (record: ObservedLedgerRoundRecord, supplierPartyId: bigint | null) => Row;
-}): Row[] {
-  const rows: Row[] = [];
+}): Generator<Row> {
   const seen = new Set<string>();
   for (const fact of read.roster) {
     for (const registeredBusinessId of rowKeysOf({ source: "roster", auctionAttemptId: fact.auctionAttemptId, supplierPartyId: fact.supplierPartyId }, read.selected)) {
       seen.add(keyText(fact.auctionAttemptId, registeredBusinessId));
-      rows.push(read.rosterRow(fact, registeredBusinessId));
+      yield read.rosterRow(fact, registeredBusinessId);
     }
   }
-  return [...rows, ...observedRowsOf(read.observed, read.selected, seen, read.observedRow)];
+  yield* observedRowsOf(read.observed, read.selected, seen, read.observedRow);
 }
 
 /** 확장 관측 줄이다. `seen`에 이미 있는 (공고, 사업장)은 건너뛰고, 낸 줄을 `seen`에 더한다. */

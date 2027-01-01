@@ -72,7 +72,7 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 
 ### 1.3 확장
 
-- **처음 설치할 때(`onInstalled`, reason `install`) 사이트 `/help#open-panel`을 새 탭으로 연다.** 그 글은 퍼즐 메뉴에서 고정 → eaT 공고 상세 열기(`eaT 열기` 링크) → 아이콘 눌러 패널 열기 → 패널에 `eatbid 로그인이 필요해요`가 뜨면 로그인 순서다. 연결 기록은 패널이 열려 있을 때만 남으므로(패널 controller가 eaT 관측을 보낸다) 마지막 단계가 패널 열기다. 갱신(`update`) 때는 열지 않는다. 지금의 `연습 화면` 메뉴 등록과 같은 리스너에서 한다.
+- **처음 설치할 때(`onInstalled`, reason `install`) 사이트 `/help#open-panel`을 새 탭으로 연다.** 그 글은 퍼즐 메뉴에서 고정 → eaT 공고 상세 열기(`eaT 열기` 링크) → 아이콘 눌러 패널 열기 → 패널에 `eatbid 로그인이 필요해요`가 뜨면 로그인 순서다. 연결 기록은 패널이 열려 있을 때만 남으므로(패널 controller가 eaT 관측을 보낸다) 마지막 단계가 패널 열기다. 갱신(`update`) 때는 열지 않는다(`background/first-install.ts`, #1629).
 - 사이트 origin은 확장 빌드의 서버 origin 설정에서 온다. 코드에 주소를 박지 않는다.
 - 패널의 고객 표지 옆에 `도움말` 링크를 하나 둔다. 그 표지의 도움말 글 anchor로 간다(§4).
 - 서버로 보내는 값은 늘지 않는다. 연결 사실은 이미 있는 eaT 관측 POST가 남긴다(ADR 0078 결정 7).

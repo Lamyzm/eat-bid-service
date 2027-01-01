@@ -6,9 +6,9 @@ import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
 import { ReadFace } from '@/app/(workspace)/auctions/[auctionId]/_components/read-face';
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
+import { useOfferedValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-offered-values';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { PAST_TILE } from '../utils/tile';
 import { PastFace } from './past-face';
 
@@ -16,18 +16,12 @@ const PastFull = lazyFull(() => import('./past-full'));
 
 export function PastTile() {
   const rounds = useRounds();
-  const values = useEatbidValues();
+  const values = useOfferedValues(useEatbidValues());
   const { standing } = useStanding();
   return (
     <BoardTile {...PAST_TILE} onIntent={PastFull.preload} full={<PastFull />}>
       <ReadFace state={rounds}>
-        {(found) => (
-          <PastFace
-            rounds={found}
-            standing={standing}
-            values={values.kind === 'ready' ? values.value : NO_VALUES}
-          />
-        )}
+        {(found) => <PastFace rounds={found} standing={standing} values={values} />}
       </ReadFace>
     </BoardTile>
   );

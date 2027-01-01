@@ -7,6 +7,7 @@ import { Effect } from "effect";
 
 import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import type { ReadinessReader } from "../../account/application/readiness-reader";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
@@ -129,36 +130,38 @@ export class GetMyHome {
 
   execute(input: GetMyHomeInput): Effect.Effect<MyHomeRecord, MyHomeFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input),
+      try: (signal) => this.read(input, new LongComputation(signal)),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(input: GetMyHomeInput): Promise<MyHomeRecord> {
+  private async read(input: GetMyHomeInput, work: LongComputation): Promise<MyHomeRecord> {
     // 요청당 한 번 읽는다. 기간·창·오늘·새 결과 기준 시각이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const month = kstMonthOf(asOf);
     const today = kstDateOf(asOf);
     const spans = homeSpans(month);
-    const facts = await this.readFacts(input, spans, asOf);
+    const facts = await this.readFacts(input, spans, asOf, work);
     const { selected, roundSummary } = facts.results;
-    const resultRows = resultRowsOf(facts.results);
+    const resultRows = await resultRowsOf(work, facts.results);
     const upcoming = facts.observed.filter(({ round }) => Temporal.Instant.compare(round.openedAt, asOf) >= 0);
     const opened = openedCandidatesOf({
       selected: facts.all, roster: facts.roster, observed: facts.observed.filter(({ round }) => Temporal.Instant.compare(round.openedAt, asOf) < 0),
     });
     // 숫자와 줄이 물을 공고를 모아 다시 계산한 값을 한 번만 묻는다. 두 쪽의 공고는 대부분 겹쳐서 따로 물으면 같은 답을 두 번 읽는다(#1586).
     // 값·커서·확장 연결은 서로 기다릴 까닭이 없다. 셋이 다른 연결을 쓰므로 요청 하나가 풀을 셋까지 쓴다.
+    const asked = await replayFactsOf(work, resultRows, "all");
     const [replay, cursor, readiness] = await Promise.all([
       this.replay.read({
         workspaceId: input.workspaceId,
-        facts: [...replayFactsOf(resultRows, "all"), ...opened.flatMap(({ partyFact }) => partyFact === null ? [] : [partyFact])],
+        facts: [...asked, ...opened.flatMap(({ partyFact }) => partyFact === null ? [] : [partyFact])],
+        work,
       }),
       this.cursors.readCursor({ workspaceId: input.workspaceId, principalId: input.principalId }),
       this.readiness.read(input.workspaceId),
     ]);
     // 숫자는 결과 화면과 같은 줄·같은 셈이다 — 같은 기간이면 같은 숫자다(ADR 0129 결정 1).
-    const tallies = talliesOf(resultRows, replay, { replayFor: "all" });
+    const tallies = await talliesOf(work, resultRows, replay, { replayFor: "all" });
     const lines = [...withReplay(opened, replay.values), ...upcomingRowsOf(upcoming)];
     const connectedAt = new Map(readiness.businesses.map((business) => [business.registeredBusinessId, business.firstEatObservedAt]));
     // 칸은 고른 사업장의 줄만 쓴다. 새 결과만 계정 사업장 전부의 줄로 센다(`situationOf` 호출 참고).
@@ -185,9 +188,9 @@ export class GetMyHome {
       thisMonth: monthOf(rows, month),
       replayWins: {
         span: spans.replay,
-        comparison: replayComparisonOf(tallies.auctions(spans.replay), "selected"),
-        months: kstMonthsBetween(spans.replay.fromMonth, spans.replay.throughMonth)
-          .map((each) => ({ month: each, comparison: replayComparisonOf(tallies.auctions({ fromMonth: each, throughMonth: each }), "selected") })),
+        comparison: await replayComparisonOf(work, tallies.auctions(spans.replay), "selected"),
+        months: await work.map(kstMonthsBetween(spans.replay.fromMonth, spans.replay.throughMonth), async (each) =>
+          ({ month: each, comparison: await replayComparisonOf(work, tallies.auctions({ fromMonth: each, throughMonth: each }), "selected") })),
       },
       ...(input.includeRegion ? { region: facts.region } : {}),
       ...(input.includeClosingToday ? { closingToday: closingTodayOf(rows, facts.closings, today) } : {}),
@@ -203,13 +206,13 @@ export class GetMyHome {
    * 홈 줄은 지난달 첫날부터 지금까지 개찰한 줄과 앞으로 31일 안에 개찰할 줄이고, 계정의 활성 사업장 전부로 읽는다 — 새 결과가 사업장 고르기와
    * 상관없이 계정 단위다.
    */
-  private readFacts(input: GetMyHomeInput, spans: ReturnType<typeof homeSpans>, asOf: Temporal.Instant): Promise<HomeFactsRecord> {
+  private readFacts(input: GetMyHomeInput, spans: ReturnType<typeof homeSpans>, asOf: Temporal.Instant, work: LongComputation): Promise<HomeFactsRecord> {
     const openedFrom = kstMonthStart(spans.rowsFrom);
     return this.snapshot.run(async (handle) => {
       const all = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, null);
       // 소유 판정(남의 사업장 403)을 사실 조회보다 먼저 한다.
       const selected = pickMyLedgerBusinesses(all, input.businessIds);
-      const results = await this.tallies.readFacts(handle, { selected, span: spans.replay, asOf });
+      const results = await this.tallies.readFacts(handle, { work, selected, span: spans.replay, asOf });
       if (results.roundSummary === null || all.length === 0) return { results, all, region: null, closings: new Map(), roster: [], observed: [] };
       const supplierPartyIds = partiesOf(all);
       const roster = supplierPartyIds.length === 0 ? [] : await this.rows.findRosterFacts(handle, { openedFrom, openedBefore: asOf, supplierPartyIds });

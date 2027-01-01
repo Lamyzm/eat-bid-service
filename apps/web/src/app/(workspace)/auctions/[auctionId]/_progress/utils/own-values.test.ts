@@ -84,4 +84,18 @@ describe('명단이 나오기 전 내 사업장의 값', () => {
     expect(rows.map(({ eatbid: { kind } }) => kind)).toEqual(['value', 'locked', 'not-computed']);
     expect(after([missing('3', 'not-computed')])[0]?.eatbid.kind).toBe('none');
   });
+
+  test('유찰된 공고는 넣지 않았어도 추천을 받은 사업장을 보이고, 둘 다 없는 사업장은 뺀다', () => {
+    const value = { rate: { value: '90.100' }, amount: { amount: '1000' } };
+    const rows = valuesAfter(
+      {
+        rows: [
+          { businessId: '1', bid: null, shownValue: { state: 'value', value } },
+          { businessId: '2', bid: null, shownValue: { state: 'none', reason: 'not-computed' } }
+        ]
+      } as unknown as Parameters<typeof valuesAfter>[0],
+      businesses
+    );
+    expect(rows.map(({ name, bid: mine }) => [name, mine])).toEqual([['가나푸드', null]]);
+  });
 });

@@ -172,7 +172,7 @@ test('결과가 나온 공고에 넣지 않은 사업장은 안 넣음 목록에
   await expect(page).toHaveURL(/biz=314/);
   await close(page);
   await expect(leadNumber(page)).toHaveText('안 넣음');
-  await expect(pickedCell(page)).toContainText(/여울목수산\s*안 넣음/);
+  await expect(pickedCell(page)).toContainText(/여울목수산\s*추천\s*88\.720\s*안 넣음/);
 });
 
 test('다른 칸을 펼쳐도 고른 사업장의 값과 복사, 마감까지 남은 시간이 오른쪽 위에 남는다', async ({
@@ -193,16 +193,24 @@ test('다른 칸을 펼쳐도 고른 사업장의 값과 복사, 마감까지 �
   await opened(page, 'past');
 });
 
-test('유찰 공고는 재공고 날짜와 넣은 사업장의 값을 보이고, 넣지 않은 사업장에 값을 지어내지 않는다', async ({
+test('유찰 공고는 재공고 날짜와 넣은 사업장의 값을 보이고, 넣지 않은 사업장에는 마감 전에 받은 추천을 보인다', async ({
   page
 }) => {
   await openNotice(page, NOTICE.failed);
   await expect(standingValue(page)).toContainText(/재공고\s*\d{1,2}월 \d{1,2}일/);
   await expect(standingValue(page)).toContainText(/요일 \d{2}:\d{2} 개찰/);
-  await expect(pickedCell(page)).toContainText(/온누리미트\s*87\.880\s*넣음/);
-  await expect(businessCell(page, '해오름푸드')).toContainText('–');
+  await expect(pickedCell(page)).toContainText(/온누리미트\s*88\.334\s*추천\s*87\.880\s*넣음/);
+  await expect(businessCell(page, '해오름푸드')).toContainText(/88\.802\s*추천/);
   await pickStanding(page, '해오름푸드');
   await expect(page).toHaveURL(/biz=301/);
+});
+
+test('유찰 공고에서 마감 전에 추천을 본 적이 없는 사업장에는 값을 지어내지 않는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.failed, { account: '10-usual-unseen' });
+  await expect(pickedCell(page)).toContainText(/온누리미트.*87\.880\s*넣음/);
+  await expect(businessCell(page, '해오름푸드')).toContainText('–');
 });
 
 test('휴대폰에서 칸 다섯이 모두 보이고, 사업장 칸과 칸 안의 복사를 손가락으로 누를 수 있다', async ({

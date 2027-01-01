@@ -226,9 +226,9 @@ function harness(options: Options = {}) {
   });
   const clock = fixedClock(options.now ?? NOW);
   const replay: ReplayValueReader = {
-    read: (input) => {
+    read: (input, work) => {
       replayCalls.push(input);
-      return (options.replay ?? REPLAY).read(input);
+      return (options.replay ?? REPLAY).read(input, work);
     },
   };
   const tallies = new MyResultTallyReader(registered, ledger, ledgerRows, results, new AccountReplayValues(replay));

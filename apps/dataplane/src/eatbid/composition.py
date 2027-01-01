@@ -97,6 +97,7 @@ from eatbid.monitoring.runner import (
     ViolationProbe,
     run_expectation_check,
 )
+from eatbid.monitoring.screen_speed import evaluate_screen_speed, screen_speed_key
 from eatbid.monitoring.state import decode_state
 from eatbid.monitoring.status_cluster import METRICS_QUERY_URL
 from eatbid.monitoring.status_collect import StatusSources
@@ -1206,11 +1207,13 @@ class _MonitoringRunner:
         connection: Any,
         state_store: Any,
         backup_lister: Any,
+        screen_speed_store: Any,
         config: ApplicationSettings,
     ) -> None:
         self._connection = connection
         self._state_store = state_store
         self._backup_lister = backup_lister
+        self._screen_speed_store = screen_speed_store
         self._config = config
 
     def _run_query(
@@ -1301,6 +1304,7 @@ class _MonitoringRunner:
         probes: list[ViolationProbe] = [
             lambda: evaluate_backups(self._list_backup_objects),
             lambda: evaluate_cluster(self._list_cluster_resources),
+            lambda: evaluate_screen_speed(self._screen_speed_store.read),
         ]
         if self._config.github_repository is not None:
             probes.append(lambda: evaluate_workflows(self._fetch_workflow_runs))
@@ -1376,13 +1380,15 @@ def _build_monitoring(
 ) -> _MonitoringRunner | None:
     if config.telegram_bot_token is None or config.telegram_chat_id is None:
         return None
-    state_store = R2StateStore(
-        endpoint_url=str(config.r2_endpoint_url),
-        bucket=config.r2_bucket,
-        access_key_id=config.r2_access_key_id.get_secret_value(),
-        secret_access_key=config.r2_secret_access_key.get_secret_value(),
-        key=f"monitoring/{config.environment_name}/expectation-state.json",
-    )
+    def json_document(key: str) -> R2StateStore:
+        return R2StateStore(
+            endpoint_url=str(config.r2_endpoint_url),
+            bucket=config.r2_bucket,
+            access_key_id=config.r2_access_key_id.get_secret_value(),
+            secret_access_key=config.r2_secret_access_key.get_secret_value(),
+            key=key,
+        )
+
     backup_lister = R2BackupLister(
         endpoint_url=str(config.r2_endpoint_url),
         bucket=config.r2_bucket,
@@ -1391,8 +1397,11 @@ def _build_monitoring(
     )
     return _MonitoringRunner(
         connection=connection,
-        state_store=state_store,
+        state_store=json_document(
+            f"monitoring/{config.environment_name}/expectation-state.json"
+        ),
         backup_lister=backup_lister,
+        screen_speed_store=json_document(screen_speed_key(config.environment_name)),
         config=config,
     )
 
