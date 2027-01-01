@@ -25790,6 +25790,7 @@
                 "enum": [
                   "procurement-registry",
                   "naver-map",
+                  "kakao-map",
                   "website",
                   "web-search"
                 ],

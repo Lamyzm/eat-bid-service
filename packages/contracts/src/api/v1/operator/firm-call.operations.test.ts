@@ -50,6 +50,7 @@ describe("운영자 업체 통화 공개 계약", () => {
   test("번호를 찾은 곳은 고른 것이고, 고를 것이 없을 때만 글로 적는다", () => {
     const parse = (source: unknown) => setOperatorFirmPhoneCommandSchema.safeParse({ phoneNumber: "055-900-0000", source }).success;
     expect(parse({ kind: "web-search" })).toBe(true);
+    expect(parse({ kind: "kakao-map" })).toBe(true);
     expect(parse({ kind: "other", text: "예시 협회 명부" })).toBe(true);
     expect(parse({ kind: "other" })).toBe(false);
     expect(parse({ kind: "web-search", text: "예시" })).toBe(false);

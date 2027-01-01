@@ -71,7 +71,7 @@ export const operatorFirmPhone = appSchema.table(
       foreignColumns: [principal.principalId],
     }),
     check("operator_firm_phone_present", sql`length(btrim(${table.phoneNumber})) > 0`),
-    check("operator_firm_phone_source_known", sql`${table.source} in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other')`),
+    check("operator_firm_phone_source_known", sql`${table.source} in ('procurement-registry', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')`),
     // 비교식만 두면 `source`가 null일 때 식이 null이 되어 글만 있는 줄이 통과한다.
     check(
       "operator_firm_phone_source_text_when_other",
