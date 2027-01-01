@@ -23070,6 +23070,117 @@
           }
         ]
       },
+      "OperatorAccountSeat": {
+        "additionalProperties": false,
+        "properties": {
+          "accountSeatId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "addedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "addedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "area": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          },
+          "item": {
+            "$ref": "#/components/schemas/AuctionItemAtom"
+          },
+          "otherAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSeatAccount"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "accountSeatId",
+          "area",
+          "item",
+          "addedAt",
+          "addedByPrincipalId",
+          "otherAccounts"
+        ],
+        "type": "object"
+      },
+      "OperatorAccountSeatChange": {
+        "additionalProperties": false,
+        "properties": {
+          "actorPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "area": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          },
+          "changedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "item": {
+            "$ref": "#/components/schemas/AuctionItemAtom"
+          },
+          "kind": {
+            "enum": [
+              "added",
+              "removed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "area",
+          "item",
+          "changedAt",
+          "actorPrincipalId"
+        ],
+        "type": "object"
+      },
+      "OperatorAccountSeats": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAccountSeatChange"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "changesTruncated": {
+            "type": "boolean"
+          },
+          "seats": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAccountSeat"
+            },
+            "maxItems": 1600,
+            "type": "array"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "seats",
+          "changes",
+          "changesTruncated",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorAccountSeatsV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorAccountSeats"
+          }
+        ]
+      },
       "OperatorBusinessArea": {
         "additionalProperties": false,
         "properties": {
@@ -24880,6 +24991,31 @@
         ],
         "type": "string"
       },
+      "OperatorOccupiedSeat": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSeatAccount"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "areaCodeValueId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "item": {
+            "$ref": "#/components/schemas/AuctionItemAtom"
+          }
+        },
+        "required": [
+          "areaCodeValueId",
+          "item",
+          "accounts"
+        ],
+        "type": "object"
+      },
       "OperatorRecentFirm": {
         "additionalProperties": false,
         "properties": {
@@ -24976,6 +25112,197 @@
         "required": [
           "workspaceId",
           "operatorName"
+        ],
+        "type": "object"
+      },
+      "OperatorSeatAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "accountSeatId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "addedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "name": {
+            "$ref": "#/components/schemas/OperatorCustomerName"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "accountSeatId",
+          "workspaceId",
+          "name",
+          "active",
+          "addedAt"
+        ],
+        "type": "object"
+      },
+      "OperatorSeatAreaGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "sido": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          }
+        },
+        "required": [
+          "sido",
+          "areas"
+        ],
+        "type": "object"
+      },
+      "OperatorSeatAuctionCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "areaCodeValueId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "auctionCount": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                }
+              },
+              "required": [
+                "areaCodeValueId",
+                "auctionCount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "lineage": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          },
+          "period": {
+            "additionalProperties": false,
+            "properties": {
+              "fromKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "throughKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "fromKst",
+              "throughKst"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "period",
+          "lineage",
+          "areas"
+        ],
+        "type": "object"
+      },
+      "OperatorSeatsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "areaGroups": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSeatAreaGroup"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "auctionCounts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorSeatAuctionCounts"
+              }
+            ],
+            "nullable": true
+          },
+          "occupied": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorOccupiedSeat"
+            },
+            "maxItems": 1600,
+            "type": "array"
+          }
+        },
+        "required": [
+          "areaGroups",
+          "occupied",
+          "auctionCounts",
+          "asOf"
         ],
         "type": "object"
       },
@@ -43332,6 +43659,279 @@
         ]
       }
     },
+    "/api/v1/operator/customers/{workspaceId}/seats": {
+      "get": {
+        "operationId": "getOperatorAccountSeats",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAccountSeatsV1Response"
+                }
+              }
+            },
+            "description": "계정 자리 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정 하나가 든 자리(지역과 품목)와 같은 자리의 다른 계정, 자리를 바꾼 기록을 조회한다.",
+        "tags": [
+          "운영자 계정 자리"
+        ]
+      },
+      "post": {
+        "operationId": "addOperatorAccountSeats",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAccountSeatsV1Response"
+                }
+              }
+            },
+            "description": "넣은 뒤의 계정 자리"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류 또는 자리로 고를 수 없는 지역"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정을 고른 지역과 품목의 모든 짝에 넣고, 넣은 뒤의 자리를 돌려준다. 이미 든 자리는 그대로이고 다른 계정이 있어도 막지 않는다.",
+        "tags": [
+          "운영자 계정 자리"
+        ]
+      }
+    },
+    "/api/v1/operator/customers/{workspaceId}/seats/{accountSeatId}": {
+      "delete": {
+        "operationId": "removeOperatorAccountSeat",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "accountSeatId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAccountSeatsV1Response"
+                }
+              }
+            },
+            "description": "뺀 뒤의 계정 자리"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없거나 그 계정의 자리가 아님"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정을 자리 하나에서 빼고, 뺀 뒤의 자리를 돌려준다. 줄을 지우지 않고 뺀 때와 운영자를 남긴다. 이미 뺀 자리면 바뀌지 않는다.",
+        "tags": [
+          "운영자 계정 자리"
+        ]
+      }
+    },
     "/api/v1/operator/customers/{workspaceId}/shared-customers": {
       "get": {
         "operationId": "listOperatorCustomerSharedCustomers",
@@ -45395,6 +45995,67 @@
         ]
       }
     },
+    "/api/v1/operator/seats": {
+      "get": {
+        "operationId": "listOperatorSeats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSeatsV1Response"
+                }
+              }
+            },
+            "description": "고를 자리 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "자리로 고를 수 있는 지역을 시도 묶음으로, 지금 계정이 든 자리를 그 계정들과 함께, 지역마다 최근 12달 공고 수를 조회한다.",
+        "tags": [
+          "운영자 계정 자리"
+        ]
+      }
+    },
     "/api/v1/operator/tasks": {
       "get": {
         "operationId": "listOperatorTasks",
@@ -46532,6 +47193,17 @@
           },
           {
             "in": "query",
+            "name": "around",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "include",
             "schema": {
               "items": {
@@ -46618,7 +47290,7 @@
             "description": "데이터베이스를 사용할 수 없음"
           }
         },
-        "summary": "구매기관 하나의 지난 24달(또는 12달) 회차마다 품목·하한·결과·낙찰 업체·참여 수를 개찰 늦은 순으로 내고, 최근 회차의 명단 점(업체 id와 기초금액 대비 %)과 품목별 건수를 opt-in으로 싣는다.",
+        "summary": "구매기관 하나의 지난 24달(또는 12달) 회차마다 품목·하한·결과·낙찰 업체·참여 수를 개찰 늦은 순으로 내고(기간은 around로 한 시각의 앞뒤로 옮긴다), 최근(또는 그 시각에 가까운) 회차의 명단 점(업체 id와 기초금액 대비 %)과 품목별 건수를 opt-in으로 싣는다.",
         "tags": [
           "공고와 분석"
         ]

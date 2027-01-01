@@ -79,6 +79,7 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/firm-detail-queries";
 import { DrizzleMyAuctionLedgerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
+import { eligibilityAreaYearCountsQuery } from "../../src/modules/procurement/infrastructure/drizzle/eligibility-area-sql";
 import { DrizzleResultPeriodReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-supplier-party-label-reader";
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
@@ -463,6 +464,7 @@ export const planScenarios: readonly PlanScenario[] = [
       itemFilter: { kind: "atoms", atoms: ["육류"], unknown: false },
       // 화면이 부르는 꼴처럼 하한율을 걸지 않는다 — 거르면 읽는 회차가 줄어 계획이 가볍게 나온다.
       floorRate: null,
+      around: null,
       limit: 200,
       pointsLimit: 12,
     }),
@@ -875,6 +877,8 @@ export const planScenarios: readonly PlanScenario[] = [
         windowStart: samples.anchor.subtract({ hours: 24 * 90 }),
         codeValueIds: [samples.eligibilityAreaCodeValueId],
       });
+      // 합성 DB에는 활성 build가 없어 `yearCounts`가 계보 조회에서 끝난다. 줄을 읽는 SQL은 따로 돌린다.
+      await database.execute(eligibilityAreaYearCountsQuery(1n));
     },
   },
   {

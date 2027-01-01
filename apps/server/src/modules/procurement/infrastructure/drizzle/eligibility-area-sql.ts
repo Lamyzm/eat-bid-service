@@ -125,7 +125,8 @@ export function eligibilityAreaCodeCte(): SQL {
 
 /**
  * 시도 `전체` 코드(같은 체계의 `앞 두 자리 + '000'`)마다 한 줄이다. 넣을 공고 facet의 시도 수가 공고를 시도 접두사로 묶고 이 코드로 돌려준다
- * (#1246). `eligibility_area_code` CTE가 `with` 목록에 있어야 한다. 자릿수를 읽는 규칙은 이 파일에 둔다(ADR 0048 결정 2).
+ * (#1246). `eligibility_area_code` CTE가 `with` 목록에 있어야 한다. SQL에서 자릿수를 읽는 규칙은 이 파일에 둔다(ADR 0048 결정 2). 자리 지역을
+ * 정하는 규칙은 `packages/domain`의 `geo/seat-area.ts`가 갖는다(ADR 0152 결정 4).
  */
 export function eligibilitySidoCte(): SQL {
   return sql`
@@ -163,7 +164,7 @@ export function eligibilityAreasLateral(revisionColumn: SQL, alias: string): SQL
 }
 
 /**
- * 선택 화면이 그리는 시도 묶음이다. 계층을 만드는 자리는 여기 하나뿐이다.
+ * 선택 화면이 그리는 시도 묶음이다. 계층을 만드는 자리는 여기 하나뿐이다. 자리 지역(ADR 0152)은 이 묶음을 받아 `packages/domain`의 규칙으로 거른다.
  *
  * `앞 두 자리 + '000'`이 그 시도의 `전체` 코드라는 것은 **이 체계 하나의 소스 형식 사실**이다
  * (`15000 경남/전체`, `15653 경남/김해시`). 다른 체계로 옮겨 쓰지 않는다 — 특히 eaT `SGG_CD`의 뒤 세
@@ -198,4 +199,18 @@ export function eligibilityAreaCatalogQuery(): SQL {
      where whole.code = whole.sido_prefix || '000'
      order by whole.code
   `;
+}
+
+/**
+ * 참가제한지역 mart build 하나가 최근 12달을 코드마다 미리 센 줄이다. 줄이 없는 코드는 그 기간에 개찰한 공고가 없다. 부르는 쪽이 코드 글로 자리를
+ * 맞추므로 체계도 함께 확인한다. 공고지역 체계에도 같은 글의 코드가 있다(AGENTS 6).
+ */
+export function eligibilityAreaYearCountsQuery(buildId: bigint): SQL {
+  return sql`
+    select code.code, summary.round_count, summary.period_from_kst::text as from_kst, summary.period_through_kst::text as through_kst
+      from mart.eligibility_area_period_summary summary
+      join core.code_value code on code.code_value_id = summary.eligibility_area_code_value_id
+      join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id and scheme.namespace = 'eat:eligibility-area'
+     where summary.build_id = ${buildId} and summary.period = '12m'
+     order by code.code`;
 }
