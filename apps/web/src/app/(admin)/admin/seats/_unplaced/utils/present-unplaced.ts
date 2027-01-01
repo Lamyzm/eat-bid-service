@@ -8,8 +8,11 @@ import { customerNo, seatCustomerName } from '@/app/(admin)/admin/_utils/seat-na
 /** 고객 목록의 `지역 없음`과 같은 거르기라 두 화면의 수가 같다. 켜지 않았거나 끝난 고객과 점검 계정은 서버가 뺀다. */
 export const UNPLACED_QUERY = { state: 'no-area', sort: 'name' } as const;
 
-/** 띠에 이름으로 적는 고객의 끝이다. 긴 상호만 있어도 1366 폭에서 한 줄에 드는 수이고, 나머지는 고객 목록에서 본다. */
-export const maxNamedCustomers = 5;
+/**
+ * 띠에 이름으로 적는 고객의 끝이다. 긴 상호만 있어도 1366 폭에서 한 줄에 드는 수이고, 나머지는 고객 목록에서 본다. 이름이 같아 번호까지 붙은 고객이 둘이면 조금
+ * 넘쳐 옆으로 넘긴다.
+ */
+export const maxNamedCustomers = 4;
 
 type CustomerList = Extract<OperatorCustomerListRead, { readonly kind: 'customers' }>['response'];
 

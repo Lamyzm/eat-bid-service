@@ -68,9 +68,9 @@ export function BoardTools({ sidos, view, onView, occupiedCount }: BoardToolsPro
             <ToggleGroup
               aria-label='시도'
               value={[view.sidoId ?? EVERY_SIDO]}
-              // 켜진 단추를 다시 누르면 빈 배열이 온다. 그때는 모든 시도로 돌아간다.
+              // 켜진 단추를 다시 누르면 빈 배열이 온다. 그때는 모든 시도로 돌아간다. 적어 둔 이름은 비운다. 그 시도에 없는 이름이면 표가 빈다.
               onValueChange={([next]) =>
-                onView({ sidoId: next === undefined || next === EVERY_SIDO ? null : next })
+                onView({ q: '', sidoId: next === undefined || next === EVERY_SIDO ? null : next })
               }
               className='gap-1 @lg/tools:w-full @lg/tools:flex-wrap'
             >

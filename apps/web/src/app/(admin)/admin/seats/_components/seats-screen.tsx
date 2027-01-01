@@ -4,14 +4,10 @@
  */
 'use client';
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import type {
-  OperatorCustomerListRead,
-  OperatorSeatItem,
-  OperatorSeatsRead,
-  OperatorSeatsV1Response
-} from '@/api/operator';
+import type { OperatorSeatItem, OperatorSeatsRead, OperatorSeatsV1Response } from '@/api/operator';
+import { cn } from '@/shared/lib/cn';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
@@ -33,6 +29,7 @@ import {
 import { SeatDialog } from '../_seat/components/seat-dialog';
 import { dropHeldEnter } from '../_seat/hooks/use-click-guard';
 import { UnplacedBand } from '../_unplaced/components/unplaced-band';
+import { useCustomerMove } from '../_unplaced/hooks/use-customer-move';
 import { useUnplacedCustomers } from '../_unplaced/hooks/use-unplaced-customers';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
@@ -40,16 +37,15 @@ const SEATS_TITLE_ID = 'seats-title';
 
 interface SeatsScreenProps {
   readonly initial: OperatorSeatsRead;
-  /** 이용 중인데 맡은 지역이 없는 고객이다. 서버가 읽지 못했으면 null이다. */
-  readonly unplaced: OperatorCustomerListRead | null;
   readonly customer: PickedCustomer | null;
   /** 찾는 칸에 처음부터 적어 둘 지역 이름이다. 없으면 비어 있다. */
   readonly initialQuery: string;
 }
 
-export function SeatsScreen({ initial, unplaced, customer, initialQuery }: SeatsScreenProps) {
+export function SeatsScreen({ initial, customer, initialQuery }: SeatsScreenProps) {
   const { read, failed } = useSeatBoard(initial);
-  const unplacedState = useUnplacedCustomers(unplaced);
+  const unplacedState = useUnplacedCustomers();
+  const { movingTo, moveTo } = useCustomerMove();
   return (
     <PageFrame
       width='panels'
@@ -63,15 +59,29 @@ export function SeatsScreen({ initial, unplaced, customer, initialQuery }: Seats
       ) : (
         // 칸과 창이 초점을 주고받으므로 한곳에서 버린다. 창은 다른 자리에 그려져도 React 트리를 따라 이 칸을 지난다.
         <div className='contents' onKeyDownCapture={dropHeldEnter}>
-          <UnplacedBand state={unplacedState} pickedId={customer?.workspaceId ?? null} />
-          <SeatBoard
-            // 다른 고객을 고르면 찾던 글과 연 칸을 이어받지 않는다. 위의 띠는 그대로 두어 누른 이름이 초점을 잃지 않는다.
-            key={`${customer?.workspaceId ?? ''}/${initialQuery}`}
-            seats={read.response}
-            failed={failed}
-            customer={customer}
-            initialQuery={initialQuery}
+          <UnplacedBand
+            state={unplacedState}
+            pickedId={movingTo ?? customer?.workspaceId ?? null}
+            onPick={moveTo}
+            headingId={SEATS_TITLE_ID}
           />
+          {/* 고른 고객이 오기 전에 칸을 누르면 앞 고객을 넣는 창이 열린다. 올 때까지 표와 도구를 막는다. */}
+          <div
+            inert={movingTo !== null}
+            aria-busy={movingTo !== null || undefined}
+            className={cn(
+              'flex min-w-0 flex-col gap-5 transition-opacity',
+              // 대개는 금방 온다. 늦을 때만 흐려져야 고를 때마다 표가 깜빡이지 않는다.
+              movingTo !== null && 'opacity-60 delay-200'
+            )}
+          >
+            <SeatBoard
+              seats={read.response}
+              failed={failed}
+              customer={customer}
+              initialQuery={initialQuery}
+            />
+          </div>
         </div>
       )}
     </PageFrame>
@@ -88,7 +98,7 @@ function SeatBoard({
   failed,
   customer,
   initialQuery
-}: Omit<SeatsScreenProps, 'initial' | 'unplaced'> & {
+}: Omit<SeatsScreenProps, 'initial'> & {
   readonly seats: OperatorSeatsV1Response;
   readonly failed: boolean;
 }) {
@@ -99,6 +109,20 @@ function SeatBoard({
   // 창이 닫히는 동안에도 내용이 남아 있도록 연 칸과 열림을 따로 둔다. 창은 여는 때마다 처음 상태로 시작한다.
   const [place, setPlace] = useState<(Place & { readonly turn: number }) | null>(null);
   const [open, setOpen] = useState(false);
+  // 다른 고객을 고르면 좁혀 둔 지역(찾던 글과 시도)을 풀고 창을 닫는다. 남기면 그 고객이 투찰한 다른 시도의 지역이 말없이 빠진다. 빈 지역 보기는
+  // 그대로 두어 여러 고객을 차례로 넣을 때 다시 켜지 않는다.
+  const arrival = `${customer?.workspaceId ?? ''}/${initialQuery}`;
+  const [lastArrival, setLastArrival] = useState<string | null>(arrival);
+  if (arrival !== lastArrival) {
+    setLastArrival(arrival);
+    setView((last) => ({ q: initialQuery, sidoId: null, showEmpty: last.showEmpty }));
+    setOpen(false);
+  }
+  // 떠난 화면은 지워지지 않고 숨는다(Activity). 지역을 눌러 들어온 화면은 숨을 때 처음으로 돌려, 같은 링크로 다시 와도 그 지역이 보인다.
+  useEffect(() => {
+    if (initialQuery === '') return;
+    return () => setLastArrival(null);
+  }, [initialQuery]);
 
   // 적는 글이 먼저 보이고 표는 뒤따라 바뀐다. 지역이 많으면 글자마다 표를 기다리게 된다.
   const drawnView = useDeferredValue(view);
@@ -147,6 +171,8 @@ function SeatBoard({
         )}
       </div>
       <SeatDialog
+        // 창을 연 채 뒤로 가면 고객만 바뀐다. 앞 고객을 넣다 생긴 실패나 저장 중인 표시를 이어받지 않는다.
+        key={arrival}
         open={open}
         seat={
           row === undefined || cell === undefined

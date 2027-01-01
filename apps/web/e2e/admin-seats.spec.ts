@@ -79,7 +79,8 @@ async function openSeats(page: Page, search = ''): Promise<readonly string[]> {
       });
     }
   );
-  await page.setViewportSize({ width: 1366, height: 768 });
+  // 창은 화면 가운데에 열린다. 이 높이라야 창의 `넣기`가 설 자리에 표의 머리가 아니라 칸이 깔려 두 번 누르기를 잴 수 있다.
+  await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(`/admin/seats${search}`);
   const showEmpty = page.getByRole('switch', { name: '빈 지역도 보기' });
   await hydrated(showEmpty);
@@ -312,38 +313,73 @@ test('빼기에서 Enter를 누르고 있어도 그 누름이 뜬 확인 창을 
   expect(writes).toEqual([]);
 });
 
-test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 골라 차례로 넣고, 이름이 모두 빠져도 표는 움직이지 않는다', async ({
+test('맡은 지역이 없는 고객은 맨 위의 이름을 누르고 칸을 골라 넣고, 이름이 모두 빠져도 표는 움직이지 않는다', async ({
   page
 }) => {
   const writes = await openSeats(page);
   const unplaced = page.getByRole('list', { name: '맡은 지역이 없는 고객' });
   await expect(unplaced.getByRole('listitem')).toHaveCount(2);
-  for (const { workspaceId, text, seat } of [
-    { workspaceId: '21', text: '김가람', seat: '경남 김해시 육류, 홍길동' },
-    { workspaceId: '22', text: '이든', seat: '경남 김해시 육류, 홍길동, 김가람' }
-  ]) {
-    const link = unplaced.getByRole('link', { name: `${text}, 맡은 지역 정하기` });
-    await link.click();
-    await expect(page).toHaveURL(new RegExp(`\\?customer=${workspaceId}$`, 'u'));
-    await expect(page.getByText(`${text} 고객을 넣을 지역과 품목을 고르세요`)).toBeVisible();
-    await expect(link).toHaveAttribute('aria-current', 'true');
-    // 고객을 고르면 표는 처음 상태로 돌아가지만 누른 이름은 그대로 있어 키보드로 이어 쓴다.
-    await expect(link).toBeFocused();
+  const kim = unplaced.getByRole('link', { name: '김가람, 맡은 지역 정하기' });
+  await kim.click();
+  await expect(page).toHaveURL(/\?customer=21$/u);
+  await expect(page.getByText('김가람 고객을 넣을 지역과 품목을 고르세요')).toBeVisible();
+  await expect(kim).toHaveAttribute('aria-current', 'true');
+  // 고객이 바뀌어도 누른 이름은 그대로 있어 키보드로 이어 쓴다. 켜 둔 빈 지역 보기도 남는다.
+  await expect(kim).toBeFocused();
+  await expect(page.getByRole('switch', { name: '빈 지역도 보기' })).toBeChecked();
 
-    const top = () =>
-      page.getByRole('table').evaluate((table) => table.getBoundingClientRect().top);
-    const before = await top();
-    await cell(page, seat).click();
-    await page.waitForTimeout(AFTER_GUARD);
-    await dialog(page)
-      .getByRole('button', { name: `${text} 고객 넣기` })
-      .click();
-    await expect(dialog(page)).toBeHidden();
-    await expect(link).toBeHidden();
-    expect(await top()).toBe(before);
-  }
-  expect(writes).toEqual(['넣기 21', '넣기 22']);
+  const top = () => page.getByRole('table').evaluate((table) => table.getBoundingClientRect().top);
+  const before = await top();
+  await cell(page, '경남 김해시 육류, 홍길동').click();
+  await page.waitForTimeout(AFTER_GUARD);
+  await dialog(page).getByRole('button', { name: '김가람 고객 넣기' }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(kim).toBeHidden();
+  await expect(unplaced.getByRole('listitem')).toHaveCount(1);
+  expect(await top()).toBe(before);
+
+  // 마지막 한 명은 주소를 옮기지 않고 넣는다. 시험용 서버는 앞에서 넣은 고객을 모르므로 주소를 옮기면 그 답이 표에 들어온다.
+  await cell(page, '경남 김해시 육류, 홍길동, 김가람').click();
+  await page.waitForTimeout(AFTER_GUARD);
+  await dialog(page).getByRole('button', { name: '고객 넣기', exact: true }).click();
+  await page.waitForTimeout(AFTER_GUARD);
+  await dialog(page).getByRole('button', { name: '이든, 고객 22 넣기' }).click();
+  await closeDialog(page);
   await expect(page.getByText('이용 중인 고객은 모두 맡은 지역이 있어요')).toBeVisible();
+  expect(await top()).toBe(before);
+  expect(writes).toEqual(['넣기 21', '넣기 22']);
+});
+
+test('이름을 누른 뒤 서버가 늦게 답하는 동안에는 칸이 눌리지 않아 앞 고객을 넣는 창이 열리지 않는다', async ({
+  page
+}) => {
+  const writes = await openSeats(page, '?customer=22');
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(
+    (url) => url.searchParams.has('_rsc') && url.searchParams.get('customer') === '21',
+    async (route) => {
+      await held;
+      await route.continue();
+    }
+  );
+  const gimhae = cell(page, '경남 김해시 육류, 홍길동');
+  await gimhae.scrollIntoViewIfNeeded();
+  const kim = page.getByRole('link', { name: '김가람, 맡은 지역 정하기' });
+  await kim.click();
+  // 누른 이름이 곧바로 고른 것으로 보인다. 표는 아직 앞 고객을 들고 있다.
+  await expect(kim).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByText('이든 고객을 넣을 지역과 품목을 고르세요')).toBeVisible();
+  const box = (await gimhae.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(AFTER_GUARD);
+  await expect(dialog(page)).toBeHidden();
+
+  answer();
+  await expect(page.getByText('김가람 고객을 넣을 지역과 품목을 고르세요')).toBeVisible();
+  await gimhae.click();
+  await expect(dialog(page).getByRole('button', { name: '김가람 고객 넣기' })).toBeVisible();
+  expect(writes).toEqual([]);
 });
 
 test('지역마다 그 지역 공고 수와 도의 공통 공고 수를 따로 적고, 어느 폭에서도 가로로 넘치지 않는다', async ({
