@@ -1,6 +1,12 @@
 /* `최근 1년` 칸의 크기다(#1547). 접은 칸은 창이 낮아져도 막대가 남게 글의 자리를 옮긴다. 펼친 왼쪽은 숫자와 금액을 뺀 나머지 높이를 막대가 다 쓰고, 오른쪽
    사업장 표는 판에 남은 높이를 줄 수로 나눈다. */
 @layer components {
+  /* 낮은 노트북 창에서는 글이 많은 아래 두 칸에 높이를 더 준다. 이 칸은 아래 규칙으로 낮아도 그림이 남는다. */
+  @media (width >= 1024px) and (height <= 700px) {
+    [data-slot='board-cell']:has(> [data-tile='rec']) {
+      flex-grow: 41;
+    }
+  }
   [data-slot='year-face'] {
     display: flex;
     min-height: 0;
