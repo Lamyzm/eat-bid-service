@@ -111,6 +111,7 @@ import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-
 import { closedNoticesQuery } from "../../src/modules/procurement/panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
+import { DrizzleFirmPeriodReader, firmPeriodQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
   DrizzleReplayValueReader,
@@ -1184,6 +1185,15 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.expiring(window, page);
       await reader.expired(window, page);
       await reader.standing(window);
+    },
+  },
+  {
+    reader: "apps/server/src/modules/procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader.ts",
+    name: "운영자 업체 목록(전국 업체의 12달 합계)",
+    // 표본 DB에는 업체 회차의 활성 build가 없어 reader만 부르면 계보만 묻고 끝난다. 목록을 읽는 문장은 따로 보낸다.
+    run: async ({ database, unitOfWork }) => {
+      await unitOfWork.run((snapshot) => new DrizzleFirmPeriodReader().readBuild(snapshot));
+      await database.execute(firmPeriodQuery(1n));
     },
   },
   {

@@ -40,6 +40,7 @@ dataplane이 `app`을 읽는 곳은 다섯이다. `app`에는 쓰지 않는다.
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 - 값을 계산할 공고를 고르려고 계정의 자리 `app.account_seat`의 계정, 지역, 넣은 시각, 뺀 시각 네 열을 SELECT한다([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 14).
   품목과 넣은 운영자는 열지 않는다. 값이 빠졌는지 보는 감시도 같은 열을 읽는다.
+- 밤 업체 build가 너무 높게 넣은 투찰을 따로 세려고 업체 목록 기준 `app.operator_firm_list_rule_change`의 줄 번호와 배수 두 열을 SELECT한다([ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md) 결정 3).
 - 값 도달 감시(`value-coverage`, `value-target-drift`)가 view를 거치지 않고 견주려고 등록 사업장과 이용권 표에서 판정에 드는 열만 SELECT한다([ADR 0119](../adr/0119-pipeline-reliability-invariants.md) 결정 2).
 
 수집이 "정상이면 어떠해야 하나"는 `ingest.collection_source`가 소유한다([ADR 0092](../adr/0092-collection-expectations-in-one-ingest-table.md)).
@@ -503,6 +504,14 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - 기간, 상태, 결제 조건이 없다. 이용권이 끝나도 자리는 남는다.
 - **앞으로 넣을 공고의 값은 이 자리의 지역에 열린 공고에만 나간다**([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)). 읽는 곳은 서버 `entitlement/shared/notice-seats`(공고가 자리에 열렸는가), 서버의
   번호표(한 공고의 번호를 누가 나눠 받는가), dataplane의 값 계산(어느 공고를 계산하는가) 셋이고, 자리의 품목은 값에 쓰지 않는다. 공고 목록과 기록과 분석은 자리로 막지 않는다.
+
+#### 업체 목록 기준 (`app.operator_firm_list_rule_change`)
+
+운영자가 전국 업체 목록을 나누고 거르는 기준의 권위다([ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md) 결정 4). 운영자 경로만 쓰고 더하기만 한다. 마지막 줄이 지금 기준이다.
+
+- 기준은 많이 넣는 업체의 투찰 수, 견줄 수 있는 평균 낙찰 수, 적은 업체로 보는 평균 대비 몫, 요즘 넣는 업체로 보는 날수, 하한율에 곱하는 배수, 자리 하나에만 넣는 업체로 보는 몫,
+  목록에서 빼는 자리 지역이다. 저장소가 공개라 숫자를 코드와 문서에 적지 않는다.
+- 줄이 없으면 정하지 않은 것이다. 기본값으로 메우지 않고, 목록은 수만 내고 업체를 나누지 않는다.
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -986,6 +995,7 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 | 표 | grain | 담는 것 |
 |---|---|---|
 | `mart.firm_round_entry` | `(build_id, supplier_party_id, opened_at, auction_attempt_id)` — 공고 하나에 업체 하나가 한 줄 | 기관, 낙찰 방식, 하한율, 품목 원자(하나일 때만), 명단 업체 수, 이 업체가 낸 투찰 수, 이 업체 값·개찰 뒤 하한선·낙찰 값(셋 다 기초금액 대비 투찰률), 결과 갈래(`awarded`·`above-floor`·`below-floor`·`not-awarded`·`unknown`), 낙찰 업체, 그 줄의 상호 원문 |
+| `mart.firm_period_summary` | `(build_id, supplier_party_id)` — 업체 하나가 한 줄 | 기간(지난달까지 12달)의 투찰·낙찰·다음 순위·하한미달 수, 참여 업체 평균(반올림하지 않은 합), 낙찰 금액, 마지막 개찰, 높은 투찰 수와 센 배수, 넣은 자리 지역과 주로 넣는 지역, 많이 나온 품목 둘, 최근 상호 원문 |
 
 업체 하나의 기간은 PK 앞 열 `(build_id, supplier_party_id, opened_at)` 범위로, 기관 하나의 기간은 `(build_id, organization_id, opened_at desc)`
 인덱스로 읽는다. 업체 쪽 인덱스를 PK와 따로 두지 않는 것은 사본 크기 때문이다(ADR 0099 Consequences).
@@ -1002,6 +1012,8 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 - **값**은 예정가격 ÷ 기초금액이 0.5~2 밖이면 셋 다 없음이다(EAT-365). 사정률 절댓값이 10,000 이상인 투찰은 원천이 다른 값을 적은 것이라
   그 업체 값만 없음이고 줄과 판정은 남는다.
 - **상호**는 그 줄 명단의 원문이다. 상호가 바뀐 업체도 숫자 id 하나로 묶이고, 줄마다 그때의 상호를 갖는다(ADR 0063). 이름으로 묶지 않는다(AGENTS 2).
+- **12달 합계(`mart.firm_period_summary`, [ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md))**는 위 줄에서 같은 build가 센다. 결과가 `awarded`·`above-floor`·`below-floor`인 공고만 세고, 지역은
+  공고의 참가제한지역을 자리 지역(ADR 0152)으로 옮겨 센다. 전국 업체 목록과 업체 한 곳의 12달 합계는 이 줄 하나를 읽는다.
 
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
 아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다

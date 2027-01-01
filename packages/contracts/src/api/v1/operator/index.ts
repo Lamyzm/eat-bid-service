@@ -23,6 +23,8 @@ export * from "./business-slots.resource";
 export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./firm-ledger.operations";
+export * from "./firm-list.operations";
+export * from "./firm-list.resource";
 export * from "./firm-ledger.resource";
 export * from "./learned-firm-designation.operations";
 export * from "./learned-firm-designation.resource";

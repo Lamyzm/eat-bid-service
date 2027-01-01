@@ -63,5 +63,7 @@ import { OperatorTaskController } from "./presentation/http/operator-task.contro
       ) => new ListOperatorTasks(tasks, passes, areas, shared, clock, operatorTaskPageSize, maxOperatorTaskFirmCustomers),
     },
   ],
+  // 업체 목록(ADR 0157)이 우리 고객을 같은 판정으로 가르려고 쓴다.
+  exports: [OperatorSharedCustomers],
 })
 export class OperatorTaskModule {}

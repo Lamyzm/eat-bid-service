@@ -34,6 +34,7 @@ _MART_COMPANION_DELETES: Mapping[MartName, tuple[str, ...]] = {
     "eligibility_round": (
         "delete from mart.eligibility_area_period_summary where build_id = %s",
     ),
+    "firm_round_entry": ("delete from mart.firm_period_summary where build_id = %s",),
 }
 
 # 어느 mart든 build마다 함께 적는 부속 표(보유율·제외·모르는 낱말·읽은 낱말 표)다. 재개·회수가 build의 행을 지울 때 함께 지운다 — 하나라도

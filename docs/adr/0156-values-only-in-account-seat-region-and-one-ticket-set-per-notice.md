@@ -75,7 +75,7 @@ ADR 0148은 공고마다 값을 한 장씩 나누되, 나누는 범위를 운영
     - 자리를 새로 받거나 지역이 늘면 그 지역의 공고가 `기다리는 공고`가 되어 다음 5분 회차가 채운다(0148 결정 2의 2027-01-01 보완). 그때까지 그 공고는 `계산 전`이다. 자리에서 빠진 짝은 다음 정규 회차가 만드는 build에 옮겨 적지 않는다.
       그 전에도 서버가 자리로 막으므로 값은 나가지 않는다.
     - 지난 성적의 재생(`value_check`)은 이 범위로 좁히지 않는다. 지난 공고의 값은 전국 그대로다(결정 9).
-    - 지역 규칙은 서버가 `packages/domain`의 `seatAreasOfNotice`로, dataplane이 `learned_pick/seat_target.py`의 SQL로 갖는다. 언어가 달라 두 벌이지만 표본 파일 `seat-area-cases.json` 하나로 두 쪽을 함께 시험한다. dataplane 안에서는 대상
+    - 지역 규칙은 서버가 `packages/domain`의 `seatAreasOfNotice`로, dataplane이 `core/seat_area.py`의 SQL로 갖는다. 언어가 달라 두 벌이지만 표본 파일 `seat-area-cases.json` 하나로 두 쪽을 함께 시험한다. dataplane 안에서는 대상
       공고, 5분 회차가 기다리는 공고, 값이 빠졌거나 늦은 것을 찾는 감시 셋이 같은 SQL을 쓴다.
     - dataplane은 `app.account_seat`의 계정, 지역 코드, 넣은 시각, 뺀 시각 네 열만 읽는다. 품목과 넣은 운영자는 읽지 못한다.
 

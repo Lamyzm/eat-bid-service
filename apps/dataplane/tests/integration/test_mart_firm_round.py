@@ -14,11 +14,11 @@ from eatbid.mart.firm_round import fill_firm_round_entry
 from eatbid.mart.org_round_summary import fill_org_round_summary
 
 from .conftest import PipelineServices
-from .mart_seed import SeededEvidence, seed_evidence, seed_organization, seed_round
+from .mart_firm_seed import seed_firm_round
+from .mart_seed import seed_evidence, seed_organization
 from .mart_support import build_mart, create_source_release, fetch_all, mart_plan
 
 # `MART_AS_OF`(2026-08-29 14:00 KST) 기준이다. 24달 창은 개찰 KST 날짜 2024-08-30부터 그날까지다.
-OPENED = datetime(2026, 5, 12, 1, 0, tzinfo=UTC)
 FIRST_DAY_IN_WINDOW = datetime(2024, 8, 29, 15, 30, tzinfo=UTC)  # 2024-08-30 00:30 KST
 LAST_DAY_OUT_OF_WINDOW = datetime(
     2024, 8, 29, 14, 30, tzinfo=UTC
@@ -43,77 +43,6 @@ def _build(
     return build_id
 
 
-def _latest_revision(services: PipelineServices, attempt_id: int) -> int:
-    ((revision_id,),) = fetch_all(
-        services,
-        "select max(auction_revision_id) from core.auction_revision where auction_attempt_id = %s",
-        (attempt_id,),
-    )
-    return int(revision_id)
-
-
-def _roster(
-    services: PipelineServices,
-    attempt_id: int,
-    bids: list[tuple[SeededEvidence, Decimal, str | None]],
-    *,
-    opened_at: datetime,
-) -> None:
-    """최신 개정본에 명단 줄을 순서대로 심는다. 첫 줄이 순번 0 — `seed_round`의 낙찰 결정이 가리키는 줄이다."""
-    revision_id = _latest_revision(services, attempt_id)
-    with services.connection.cursor() as cursor:
-        for ordinal, (supplier, bid_rate, label) in enumerate(bids):
-            cursor.execute(
-                """
-                insert into core.bid_submission
-                  (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
-                   source_supplier_account_id, supplier_party_id, amount, currency, bid_rate,
-                   source_status_code_value_id, observation_id, supplier_label)
-                values (%s, %s, %s, %s, %s, %s, 1000000, 'KRW', %s, %s, %s, %s)
-                """,
-                (
-                    revision_id,
-                    attempt_id,
-                    opened_at,
-                    ordinal,
-                    supplier.source_supplier_account_id,
-                    supplier.supplier_party_id,
-                    bid_rate,
-                    supplier.status_code_value_id,
-                    supplier.observation_id,
-                    label,
-                ),
-            )
-    services.connection.commit()
-
-
-def _round(
-    services: PipelineServices,
-    awardee: SeededEvidence,
-    bids: list[tuple[SeededEvidence, Decimal, str | None]],
-    *,
-    organization_id: int,
-    opened_at: datetime = OPENED,
-    awarded_rate: Decimal | None = None,
-    planned_amount: Decimal = Decimal("990000.00"),
-    floor_rate: Decimal | None = Decimal("90.000"),
-    external_bid_id: str | None = None,
-) -> int:
-    attempt_id = seed_round(
-        services,
-        awardee,
-        organization_id=organization_id,
-        opened_at=opened_at,
-        awarded_rate=awarded_rate,
-        planned_amount=planned_amount,
-        floor_rate=floor_rate,
-        external_bid_id=external_bid_id,
-    )
-    if bids:
-        _roster(services, attempt_id, bids, opened_at=opened_at)
-    return attempt_id
-
-
 def _rows(
     services: PipelineServices, build_id: int, firms: list[int]
 ) -> dict[tuple[int, int], tuple]:
@@ -135,7 +64,7 @@ def test_결과_갈래와_값을_업체마다_기초금액_대비_투찰률_축�
     below = seed_evidence(pipeline_services)
     school = seed_organization(pipeline_services, "결과 갈래 학교")
     # 하한율 90, 예정가격 = 기초금액 × 0.99 → 하한선 89.1000. 낙찰 사정률 90.5 → 낙찰 값 89.5950.
-    awarded = _round(
+    awarded = seed_firm_round(
         pipeline_services,
         winner,
         [
@@ -146,14 +75,14 @@ def test_결과_갈래와_값을_업체마다_기초금액_대비_투찰률_축�
         organization_id=school,
         awarded_rate=Decimal("90.500"),
     )
-    not_awarded = _round(
+    not_awarded = seed_firm_round(
         pipeline_services,
         winner,
         [(above, Decimal("90.100"), "위상회")],
         organization_id=school,
     )
     # 낙찰은 다른 업체인데 하한율이 없으면 하한 위아래를 가를 근거가 없다.
-    no_floor = _round(
+    no_floor = seed_firm_round(
         pipeline_services,
         winner,
         [(winner, Decimal("90.500"), None), (above, Decimal("91.000"), None)],
@@ -199,14 +128,14 @@ def test_이름_바뀐_업체는_한_정체성으로_묶이고_줄마다_그때�
     renamed = seed_evidence(pipeline_services)
     namesake = seed_evidence(pipeline_services)
     school = seed_organization(pipeline_services, "상호 변경 학교")
-    before = _round(
+    before = seed_firm_round(
         pipeline_services,
         renamed,
         [(renamed, Decimal("90.400"), "옛상호축산")],
         organization_id=school,
         opened_at=datetime(2025, 3, 4, 1, 0, tzinfo=UTC),
     )
-    after = _round(
+    after = seed_firm_round(
         pipeline_services,
         renamed,
         [
@@ -236,7 +165,7 @@ def test_한_업체가_여러_번_낸_공고는_한_줄이고_낙찰된_투찰�
     firm = seed_evidence(pipeline_services)
     other = seed_evidence(pipeline_services)
     school = seed_organization(pipeline_services, "여러 번 낸 학교")
-    attempt = _round(
+    attempt = seed_firm_round(
         pipeline_services,
         firm,
         [
@@ -272,7 +201,7 @@ def test_최신_개정본_명단만_읽고_낙찰자는_같은_core의_회차_�
     school = seed_organization(pipeline_services, "개정본 학교")
     external = f"firm-round-revision-{stale.supplier_party_id}"
     # 옛 개정본 명단에는 stale 업체만 있고 그 업체가 낙찰이다. 새 개정본은 명단과 낙찰이 current 업체로 바뀌었다.
-    _round(
+    seed_firm_round(
         pipeline_services,
         stale,
         [(stale, Decimal("90.300"), "옛명단상회")],
@@ -280,7 +209,7 @@ def test_최신_개정본_명단만_읽고_낙찰자는_같은_core의_회차_�
         awarded_rate=Decimal("90.300"),
         external_bid_id=external,
     )
-    attempt = _round(
+    attempt = seed_firm_round(
         pipeline_services,
         current,
         [
@@ -323,21 +252,21 @@ def test_24달_창_밖과_개찰이_45일_넘게_늦은_공고는_싣지_않는�
 ) -> None:
     firm = seed_evidence(pipeline_services)
     school = seed_organization(pipeline_services, "기간 경계 학교")
-    inside = _round(
+    inside = seed_firm_round(
         pipeline_services,
         firm,
         [(firm, Decimal("90.500"), None)],
         organization_id=school,
         opened_at=FIRST_DAY_IN_WINDOW,
     )
-    _round(
+    seed_firm_round(
         pipeline_services,
         firm,
         [(firm, Decimal("90.500"), None)],
         organization_id=school,
         opened_at=LAST_DAY_OUT_OF_WINDOW,
     )
-    gap = _round(
+    gap = seed_firm_round(
         pipeline_services,
         firm,
         [(firm, Decimal("90.500"), None)],
@@ -363,7 +292,7 @@ def test_자리값이_섞인_사정률은_값만_비우고_줄과_판정은_남�
     winner = seed_evidence(pipeline_services)
     garbled = seed_evidence(pipeline_services)
     school = seed_organization(pipeline_services, "자리값 학교")
-    attempt = _round(
+    attempt = seed_firm_round(
         pipeline_services,
         winner,
         [
@@ -374,7 +303,7 @@ def test_자리값이_섞인_사정률은_값만_비우고_줄과_판정은_남�
         awarded_rate=Decimal("90.500"),
     )
     # 기초금액과 예정가격이 다른 단위인 회차는 기초금액 축 값을 만들지 않는다(EAT-365).
-    incomparable = _round(
+    incomparable = seed_firm_round(
         pipeline_services,
         winner,
         [(winner, Decimal("90.500"), None)],

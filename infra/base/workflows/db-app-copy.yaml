@@ -74,6 +74,7 @@ spec:
                     ('code_value', 'market_seat', 'item_code_value_id', false),
                     ('code_value', 'account_seat', 'region_code_value_id', false),
                     ('code_value', 'account_seat', 'item_code_value_id', false),
+                    ('code_value', 'operator_firm_list_rule_change', 'excluded_area_code_value_ids', true),
                     ('code_value', 'registered_business_area_change', 'added_code_value_ids', true),
                     ('code_value', 'registered_business_area_change', 'removed_code_value_ids', true),
                     ('code_value', 'registered_business_eligibility_area', 'eligibility_area_code_value_id', false),

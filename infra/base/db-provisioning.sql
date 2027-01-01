@@ -94,7 +94,7 @@ begin
   execute 'grant usage, select, update on all sequences in schema ingest, core, mart '
           'to eatbid_dataplane';
   execute 'grant select on all tables in schema drizzle to eatbid_dataplane';
-  -- app에서 읽는 자리는 여섯이다. 첫째는 학습 맞춤 스위치다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
+  -- app에서 읽는 자리는 일곱이다. 첫째는 학습 맞춤 스위치다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
   -- 읽어야 하고, 그 밖의 사용자 작성 상태에는 여전히 닿지 않는다 -- schema 전체 grant나 default privilege를 주면
   -- app에 표가 늘 때마다 dataplane이 저절로 읽게 된다. 쓰기는 주지 않는다. 마이그레이션 전에 이 스크립트가 돌 수
   -- 있으므로 표가 있을 때만 준다.
@@ -135,6 +135,12 @@ begin
   -- 넣고 뺀 운영자와 품목 열은 열지 않는다. 쓰기는 주지 않는다.
   if to_regclass('app.account_seat') is not null then
     execute 'grant select (workspace_id, region_code_value_id, added_at, removed_at) on app.account_seat to eatbid_dataplane';
+  end if;
+  -- 일곱째 자리는 운영자가 정한 업체 목록 기준이다(ADR 0157 결정 4). 밤 업체 build가 높은 투찰을 따로 셀 배수 하나를 읽는다. 나머지 기준은 서버가
+  -- 목록을 낼 때 쓰므로 열지 않는다. 쓰기는 주지 않는다.
+  if to_regclass('app.operator_firm_list_rule_change') is not null then
+    execute 'grant select (operator_firm_list_rule_change_id, high_bid_floor_multiplier) '
+            'on app.operator_firm_list_rule_change to eatbid_dataplane';
   end if;
   -- 발행 제외 원장(ingest.publication_exclusion, ADR 0061)을 validate가 쓰는 권한도 위 ingest 전체 DML과
   -- 아래 migrator default privilege가 준다. 표마다 따로 주지 않는 이유는 수집 단계가 ingest의 어느 표에나 쓰는

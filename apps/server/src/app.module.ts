@@ -27,6 +27,7 @@ import type { ResultSeenCursorReader, ResultSeenCursorStore } from "./modules/ac
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
+import { OperatorFirmListModule } from "./modules/account/operator-firm-list/operator-firm-list.module";
 import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
@@ -106,6 +107,7 @@ export class AppModule {
         ExtensionModule,
         AccountModule,
         OperatorTaskModule,
+        OperatorFirmListModule,
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,
