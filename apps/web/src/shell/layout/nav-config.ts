@@ -62,6 +62,7 @@ export const adminMenu: readonly NavGroup[] = [
     items: [
       { title: '할 일', url: '/admin', icon: 'inbox', exact: true },
       { title: '고객', url: '/admin/customers', icon: 'teams' },
+      { title: '업체', url: '/admin/firms', icon: 'store' },
       { title: '자리', url: '/admin/seats', icon: 'mapPin' },
       { title: '값 배정', url: '/admin/value-orders', icon: 'galleryVerticalEnd' },
       { title: '수집', url: '/admin/collection', icon: 'clock' },
