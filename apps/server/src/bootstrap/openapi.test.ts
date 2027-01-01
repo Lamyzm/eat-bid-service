@@ -134,6 +134,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
+      "/api/v1/me/organizations/{organizationId}/bids",
       // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
       "/api/v1/me/organizations/{organizationId}/record",
       // 확장 패널이 공고를 열지 않은 화면에 보이는 오늘 넣을 공고다(#1556).
@@ -231,6 +232,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/organizations/{organizationId}",
       "/api/v1/organizations/{organizationId}/award-points",
       "/api/v1/organizations/{organizationId}/bidders",
+      "/api/v1/organizations/{organizationId}/round-history",
       // 공고 상세 `이 학교 지난 낙찰`의 학교 회차와 최근 회차 명단 점이다(#1245).
       "/api/v1/organizations/{organizationId}/rounds",
       // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
@@ -347,6 +349,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listMyNoticeValueStates",
         "listMyOpeningDays",
+        "listMyOrganizationBids",
         "listMyPanelTodayNotices",
         "listMyRecentBidAreas",
         "listMyResultAuctions",
@@ -371,6 +374,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",
+        "listOrganizationRoundHistory",
         "listOrganizationRounds",
         "listTodayIntake",
         "listValueCheckTargets",

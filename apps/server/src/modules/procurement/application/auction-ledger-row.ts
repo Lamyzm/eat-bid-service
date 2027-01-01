@@ -134,16 +134,25 @@ export function ledgerAmount(baseAmount: Money, rate: BaseRelativeBidRate): Mone
   return krw(canonicalDecimal(`${won}.00`, 2));
 }
 
+/** 사정률 10,000%를 소수 셋째 자리 정수로 적은 것이다. 회차 요약 mart가 투찰률 축 낙찰률을 비우는 경계와 같다. */
+const RATE_LIMIT = 10_000n * 1_000n;
+
+/** 기초금액 대비 100,000%를 소수 넷째 자리 정수로 적은 것이다. 공개 계약의 `baseRelativeBidRate`가 담는 끝이다. */
+const BASE_RELATIVE_LIMIT = 100_000n * 10_000n;
+
 /**
  * 투찰률(예정가격 대비 %, 소수 셋째)을 기초금액 대비 %(소수 넷째)로 옮긴다: 투찰률 × 예정가격 ÷ 기초금액, 반올림. 하한율도 같은 길로
  * 이 공고 하한이 된다. 기초금액이 0이거나 예정가격이 기초금액과 같은 축의 금액이 아니면(단가 계약 공고처럼 예정가격이 단가로 적힌
- * 공고, #905) 옮길 수 없다 — 0.0x% 하한을 내느니 값 없음으로 둔다.
+ * 공고, #905) 옮길 수 없다 — 0.0x% 하한을 내느니 값 없음으로 둔다. 원천에 드물게 있는 음수나 10,000 이상의 사정률도 값 없음이다(domain-and-data.md). 그대로 옮기면 그
+ * 회차 하나 때문에 응답 전체가 실패한다.
  */
 export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: Money): BaseRelativeBidRate | null {
   if (!plannedComparableToBase(plannedAmount.amount, baseAmount.amount)) return null;
+  const observed = scaled(rate, 3);
+  if (observed < 0n || observed >= RATE_LIMIT) return null;
   const base = scaled(baseAmount.amount, 2);
   // 소수 셋째 × 10 = 소수 넷째. 반올림은 2배 더해 나누는 정수 산술이다.
-  const numerator = scaled(rate, 3) * scaled(plannedAmount.amount, 2) * 10n;
+  const numerator = observed * scaled(plannedAmount.amount, 2) * 10n;
   const coefficient = (numerator * 2n + base) / (base * 2n);
   return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
 }
@@ -151,6 +160,7 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
 /**
  * 관측한 투찰 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
  * 다시 셈하면 올림 때문에 사장님이 넣은 금액과 1원이 달라진다. 기초금액이 0이면 %를 셀 수 없어 null이다.
+ * 공개 계약이 담는 정수부 다섯 자리를 넘는 %도 null이다. 그런 줄 하나 때문에 응답 전체가 실패하지 않게 한다.
  */
 export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue | null {
   const base = scaled(baseAmount.amount, 2);
@@ -158,6 +168,7 @@ export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue 
   // 금액과 기초금액이 같은 소수 둘째 계수라 나누면 비율이다. × 100(%) × 10^4(소수 넷째)를 분자에 둔다.
   const numerator = scaled(amount.amount, 2) * 100n * 10_000n;
   const coefficient = (numerator * 2n + base) / (base * 2n);
+  if (coefficient >= BASE_RELATIVE_LIMIT) return null;
   return { rate: baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4)), amount };
 }
 
@@ -216,8 +227,8 @@ export function sameRate(left: string, right: string): boolean {
 /**
  * 결과는 관측을 먼저, 계산을 나중에 읽는다(AGENTS 3).
  *
- * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 결과 기간 집계 reader는 이 순서에 기대어 결정이 있는 회차의 명단을
- *    훑지 않는다(#1174) — 이 단계 앞에 명단 칸을 읽는 판정을 넣으면 그 reader도 함께 고친다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
+ * 1. eaT가 낸 낙찰 결정이 이 revision에 관측돼 있으면 그것이 결과다. 결과 기간 집계 reader(#1174)와 학교의 처음 회차부터 읽는 reader(#1612)는
+ *    이 순서에 기대어 결정이 있는 회차의 명단을 훑지 않는다 — 이 단계 앞에 명단 칸을 읽는 판정을 넣으면 그 reader들도 함께 고친다. 하한 위 최저는 최저가(003) 공고의 근사일 뿐이고, 적격심사
  *    공고·1순위 포기로 승계된 공고는 명단 열로 낙찰자를 설명하지 못한다(최저가 공고에서도 하한 위 최저가 지고 다른 업체가 낙찰된
  *    회차가 관측됐다, EAT-200). 관측된 결정을 계산으로 덮으면 우리 해석이 원천 사실을 이긴다.
  * 2. 결정이 관측되지 않았으면 계산한다. 하한율을 모르거나 명단을 관측하지 못했으면 하한 위가 무엇인지 모르므로 가리지 않는다.

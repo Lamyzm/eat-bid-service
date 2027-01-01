@@ -80,6 +80,9 @@ describe("공고 장부 값 환산", () => {
     // 89.001 × 990,000 / 1,000,000 = 88.11099
     expect(baseRelativeOf("89.001", money("990000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("88.1110", 4)));
     expect(baseRelativeOf("90.000", money("990000.00"), money("0.00"))).toBeNull();
+    // 음수나 10,000% 이상인 사정률은 던지지 않고 값 없음이다. 하나가 던지면 그 회차가 든 응답 전체가 실패한다.
+    for (const rate of ["-0.001", "10000.000"]) expect(baseRelativeOf(rate, money("990000.00"), money("1000000.00"))).toBeNull();
+    expect(baseRelativeOf("9999.999", money("1000000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("9999.9990", 4)));
   });
 
   // 운영 attempt 6970195(국방부 적격심사, 2026-12-13 읽기 전용 조회): 기초금액 81,304,000원에 예정가격이 단가 14,509원으로 적혔다.
@@ -234,6 +237,13 @@ describe("명단에 적힌 금액으로 만드는 투찰 값", () => {
     const row = ledgerRow(fact({ ...notice, ownLowestRate: sourceRate(8_901_234), ownLowestAmount: null }), 3n, none);
     // 90.155 × 9,873,211 ÷ 10,000,000 = 89.0119%, 올림(10,000,000 × 89.0119%) = 8,901,190원이다.
     expect(wire(row.own!.value)).toEqual(["89.0119", "8901190.00"]);
+  });
+
+  test("금액이 기초금액의 1,000배에 이르는 줄은 그 값만 모름이다", () => {
+    // 공개 계약의 %는 정수부가 다섯 자리까지다. 넘는 값을 그대로 내면 그 공고가 든 응답 전체가 실패한다.
+    expect(wire(submittedValueOf(money("9999999000.00"), notice.baseAmount))).toEqual(["99999.9900", "9999999000.00"]);
+    const row = ledgerRow(fact({ ...notice, ownLowestRate: rate("90.155"), ownLowestAmount: money("10000000000.00") }), 3n, none);
+    expect(row.own).toEqual({ value: null, belowFloor: false, won: false });
   });
 
   test("낙찰 값은 낙찰 결정이 가리키는 줄의 금액이고, 결정이 없으면 하한 위 최저 줄의 금액이다", () => {

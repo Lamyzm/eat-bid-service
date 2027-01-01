@@ -1,6 +1,6 @@
 /**
  * @module 책임: 학교의 지난 회차(`listOrganizationRounds`)와 자주 넣는 업체(`listOrganizationBidders`)가 함께 받는 기간·품목 거름과 각자의
- * 덧붙일 칸 query를 소유한다(#1245).
+ * 덧붙일 칸 query, 같은 품목 거름을 받는 처음 회차부터의 조회(`listOrganizationRoundHistory`) query를 소유한다(#1245, #1612).
  */
 import { z } from "zod";
 
@@ -73,6 +73,9 @@ export const organizationRoundsQuerySchema = z.strictObject({
   pointsLimit: z.coerce.number().int().min(1).max(maxOrganizationRoundPoints).optional(),
 }).check(roundsRule).check(itemRule).meta({ id: "OrganizationRoundsQuery" });
 
+/** 기간은 받지 않는다 — 늘 처음 회차부터 지금까지다. 품목 거름은 펼친 칸에서 고른 품목의 회차만 그릴 때 쓴다. */
+export const organizationRoundHistoryQuerySchema = z.strictObject(itemFilterFields).check(itemRule).meta({ id: "OrganizationRoundHistoryQuery" });
+
 export const ORGANIZATION_BIDDER_INCLUDES = ["floor-split", "collected"] as const;
 
 /**
@@ -87,4 +90,5 @@ export const organizationBiddersQuerySchema = z.strictObject({
 }).check(itemRule).meta({ id: "OrganizationBiddersQuery" });
 
 export type OrganizationRoundsQuery = z.output<typeof organizationRoundsQuerySchema>;
+export type OrganizationRoundHistoryQuery = z.output<typeof organizationRoundHistoryQuerySchema>;
 export type OrganizationBiddersQuery = z.output<typeof organizationBiddersQuerySchema>;
