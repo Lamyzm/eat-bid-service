@@ -44,8 +44,8 @@ export const NoticeRow = memo(function NoticeRow({
           {line.school}
         </Button>
         <p data-slot='notice-under'>
-          <span data-wide>{subject}</span>
-          <span data-narrow>{brief}</span>
+          <span data-wide>{subject},</span>
+          <span data-narrow>{brief},</span>
           <span data-rest>{rest}</span>
         </p>
       </div>

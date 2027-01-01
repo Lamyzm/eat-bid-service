@@ -54,13 +54,15 @@ export function NoticeCard({
   const organizationId = settled.organization?.organizationId ?? null;
   const deadline = presentDeadline(notice, today, now);
   const lines = own.kind === 'ready' ? own.lines : null;
+  const { subject, rest } = cardFacts(notice);
   return (
     <>
       <header data-slot='card-head'>
-        <div>
-          {title}
-          <p data-slot='card-facts'>{cardFacts(notice)}</p>
-        </div>
+        {title}
+        <p data-slot='card-facts'>
+          <span>{subject},</span>
+          <span>{rest}</span>
+        </p>
         <a
           href={EAT_SITE_URL}
           target='_blank'

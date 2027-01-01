@@ -32,6 +32,7 @@ export function BusinessLines({
   // 넣은 곳이 하나도 없으면 위의 제목이 한 번만 말한다.
   const isMixed = enteredCount(lines) > 0;
   const done = lines.find((line) => copied === copyKey(line));
+  const taken = done === undefined ? null : ownFace(done.own, biddable).copy;
   return (
     <>
       <ul
@@ -55,7 +56,7 @@ export function BusinessLines({
                 }}
               >
                 <span data-slot='line-name'>{name}</span>
-                <LineValue face={face} isMixed={isMixed} />
+                <LineValue face={face} isMixed={isMixed} isCopied={isDone} />
                 <span data-slot='line-amount'>{face.amount}</span>
               </Button>
               {face.copy === null ? null : (
@@ -63,6 +64,7 @@ export function BusinessLines({
                   variant='ghost'
                   data-slot='line-copy'
                   aria-label={`${name} 추천 ${face.copy.text} 복사`}
+                  title='추천 복사'
                   onClick={() => {
                     if (face.copy !== null) copy(face.copy.digits, copyKey(line));
                   }}
@@ -79,7 +81,7 @@ export function BusinessLines({
         })}
       </ul>
       <span role='status' className='sr-only'>
-        {done === undefined ? '' : `${done.name} 추천을 복사했어요`}
+        {done === undefined || taken === null ? '' : `${done.name} 추천 ${taken.text}을 복사했어요`}
       </span>
     </>
   );
@@ -91,10 +93,13 @@ const copyKey = (line: OwnLine) =>
 
 function LineValue({
   face: { main, other, isEntered },
-  isMixed
+  isMixed,
+  isCopied
 }: {
   readonly face: OwnFace;
   readonly isMixed: boolean;
+  /** 옆의 금액은 넣은 금액이다. 방금 복사한 것이 추천 금액임을 그 줄이 말한다. */
+  readonly isCopied: boolean;
 }) {
   switch (main.kind) {
     case 'absent':
@@ -111,7 +116,9 @@ function LineValue({
     case 'value':
       return (
         <span data-slot='line-value' data-offer={!isEntered || undefined}>
-          {other === null ? null : <small>추천 {withoutPercent(other.percent)}</small>}
+          {other === null ? null : (
+            <small>추천 {isCopied ? '복사됨' : withoutPercent(other.percent)}</small>
+          )}
           <b>{main.kind === 'unknown' ? '넣음' : withoutPercent(main.percent)}</b>
           {isMixed && main.kind === 'value' ? <em>{isEntered ? '넣음' : '추천'}</em> : null}
         </span>

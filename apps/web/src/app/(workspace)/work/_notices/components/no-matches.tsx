@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button';
 import { NoNotices } from '@/app/(workspace)/work/_components/no-notices';
 import { useNoticeFilter } from '@/app/(workspace)/work/_hooks/use-notice-filter';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
+import { focusNoticesHeading } from '@/app/(workspace)/work/_utils/notices-heading';
 import { EVERY_NOTICE } from '@/entities/open-notice/utils/notice-search';
 
 export function NoMatches() {
@@ -20,14 +21,24 @@ export function NoMatches() {
       {open.total === 0 ? null : (
         <p>
           {areas.kind !== 'recent' && basis.recent.length > 0 ? (
-            <Button variant='neutral' className='h-10 px-4 max-lg:h-11' onClick={clear}>
+            <Button
+              variant='neutral'
+              className='h-10 px-4 max-lg:h-11'
+              onClick={() => {
+                focusNoticesHeading();
+                clear();
+              }}
+            >
               최근 넣은 지역 보기
             </Button>
           ) : null}
           <Button
             variant='neutral'
             className='h-10 px-4 max-lg:h-11'
-            onClick={() => change(EVERY_NOTICE)}
+            onClick={() => {
+              focusNoticesHeading();
+              change(EVERY_NOTICE);
+            }}
           >
             전체 {formatCount(open.total)} 보기
           </Button>

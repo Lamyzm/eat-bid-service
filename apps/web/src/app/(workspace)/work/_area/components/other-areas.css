@@ -74,7 +74,7 @@
     color: inherit;
     font-size: 1.0625rem;
     text-align: left;
-    &:hover {
+    @variant hover {
       background-color: var(--eb-tile-blue-hover);
       color: inherit;
     }

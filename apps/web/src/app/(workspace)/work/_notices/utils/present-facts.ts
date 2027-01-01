@@ -30,25 +30,31 @@ export function rowFacts(line: NoticeLine): RowFacts {
   return {
     subject,
     brief,
-    rest: [
-      `, ${areas === UNKNOWN ? '지역 모름' : areas}`,
-      change === null ? '' : `, ${change}`
-    ].join(''),
+    rest: ` ${[areas === UNKNOWN ? '지역 모름' : areas, ...(change === null ? [] : [change])].join(', ')}`,
     base: won(baseAmount),
     floor: `하한율 ${floorRate}`
   };
 }
 
-export function cardFacts(notice: OpenAuction): string {
+export interface CardFacts {
+  /** 자리가 모자라면 이 글만 줄인다. */
+  readonly subject: string;
+  readonly rest: string;
+}
+
+export function cardFacts(notice: OpenAuction): CardFacts {
   const areas = areaNames(notice) ?? [];
   const more = areas.length - AREAS_SHOWN;
   const base = won(baseDigits(notice));
-  return [
-    itemsOf(notice) ?? notice.title ?? '품목 미표시',
+  const rest = [
     base.startsWith('기초금액') ? base : `기초금액 ${base}`,
     `하한율 ${floorRateText(notice)}`,
     areas.length === 0
       ? '참가제한지역 모름'
       : `${areas.slice(0, AREAS_SHOWN).join(', ')}${more > 0 ? ` 외 ${more}곳` : ''}`
-  ].join(', ');
+  ];
+  return {
+    subject: itemsOf(notice) ?? notice.title ?? '품목 미표시',
+    rest: ` ${rest.join(', ')}`
+  };
 }

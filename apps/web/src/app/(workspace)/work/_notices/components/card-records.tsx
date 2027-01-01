@@ -24,7 +24,7 @@ export function CardRecords({
 }: {
   readonly mode: CardMode;
   readonly firms: number;
-  /** 사업장이 한 곳이면 위의 큰 값이 전부라 줄을 두지 않는다. */
+  /** 사업장이 한 곳이면 위의 큰 값이 전부라 줄을 두지 않는다. 값을 읽지 못했으면 null이고, 그때는 빈 탭 대신 지난 기록이 선다. */
   readonly lines: ReactNode;
   readonly past: ReactNode;
   readonly bidders: ReactNode;
@@ -32,7 +32,8 @@ export function CardRecords({
   readonly isWaiting: boolean;
 }) {
   const [picked, setPicked] = useState('firms');
-  const isTabbed = firms > 1 && mode === 'tabs';
+  const hasLines = firms > 1 && lines !== null;
+  const isTabbed = hasLines && mode === 'tabs';
   const records: readonly Tab[] = [
     { value: 'past', name: '지난 낙찰', content: past },
     { value: 'bidders', name: '자주 넣는 업체', content: bidders }
@@ -40,7 +41,7 @@ export function CardRecords({
   if (mode === 'both')
     return (
       <>
-        {firms > 1 ? lines : null}
+        {hasLines ? lines : null}
         <div data-slot='card-both' aria-busy={isWaiting}>
           {records.map(({ value, name, content }) => (
             <section key={value} aria-label={name}>
@@ -57,12 +58,12 @@ export function CardRecords({
   const shown = tabs.some(({ value }) => value === picked) ? picked : tabs[0]?.value;
   return (
     <>
-      {firms > 1 && !isTabbed ? lines : null}
+      {hasLines && !isTabbed ? lines : null}
       <Tabs
         value={shown}
         onValueChange={(value) => setPicked(String(value))}
         data-slot='card-records'
-        data-below={(firms > 1 && !isTabbed) || undefined}
+        data-below={(hasLines && !isTabbed) || undefined}
         className='gap-0'
       >
         <TabsList aria-label='고른 공고' data-slot='card-tabs'>

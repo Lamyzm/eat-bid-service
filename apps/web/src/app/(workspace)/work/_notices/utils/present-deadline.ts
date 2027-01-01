@@ -10,8 +10,8 @@ export interface Deadline {
   readonly main:
     | { readonly kind: 'left'; readonly closesAt: string }
     | { readonly kind: 'word'; readonly text: string };
-  /** `10:00 마감, 11:00 개찰` */
-  readonly note: string;
+  /** `10:00 마감`, `11:00 개찰` */
+  readonly note: readonly string[];
   /** 마감이 지났다. 넣을 데가 없어 복사를 두지 않는다. */
   readonly isOver: boolean;
 }
@@ -32,11 +32,11 @@ export function presentDeadline(
     return {
       title: '마감',
       main: { kind: 'word', text: UNKNOWN },
-      note: openText(opensAt, null, today),
+      note: [openText(opensAt, null, today)],
       isOver: false
     };
   const day = kstDayOf(closesAt);
-  const note = `${timeText(closesAt)} 마감, ${openText(opensAt, day, today)}`;
+  const note = [`${timeText(closesAt)} 마감`, openText(opensAt, day, today)];
   if (instantMilliseconds(closesAt) <= now)
     return { title: '마감 시각', main: { kind: 'word', text: '지남' }, note, isOver: true };
   if (day === today)

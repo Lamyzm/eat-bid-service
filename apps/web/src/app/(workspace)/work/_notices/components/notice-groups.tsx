@@ -60,7 +60,7 @@ export function NoticeGroups({
       <div ref={root} data-slot='notice-groups' data-marks={shape}>
         {groups.map(({ key, title, count, times }) => (
           <section key={key} aria-label={title}>
-            <div data-slot='day-head'>
+            <div data-slot='notice-day'>
               <h4>
                 {title}
                 {count === null ? null : <small>{formatCount(count)}</small>}

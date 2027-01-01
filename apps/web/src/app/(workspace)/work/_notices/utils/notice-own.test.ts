@@ -95,6 +95,18 @@ describe('공고 하나의 사업장 줄(notice-own)', () => {
     expect(standingLine(lines, '9')?.businessId).toBe('2');
   });
 
+  test('앞선 사업장의 값이 아직 계산 전이면 넣을 값이 있는 사업장이 먼저 선다', () => {
+    const cells = { '1': { state: 'not-computed' }, '2': value('90', '9000') };
+    const lines = ownLines(row({ state: 'not-computed' }, cells), NONE_ENTERED, FIRMS);
+    expect(standingLine(lines, null)?.businessId).toBe('2');
+    const waiting = ownLines(
+      row({ state: 'not-computed' }, { '1': cells['1'] }),
+      NONE_ENTERED,
+      FIRMS.slice(0, 1)
+    );
+    expect(standingLine(waiting, null)?.businessId).toBe('1');
+  });
+
   test('모두 넣었으면 첫 사업장이 서고 더 넣을 값은 없다', () => {
     const entered = new Map(
       FIRMS.map(({ businessId }) => [businessId, { percent: null, won: null }])

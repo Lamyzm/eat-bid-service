@@ -11,6 +11,10 @@ import { useNoticeFilter } from '@/app/(workspace)/work/_hooks/use-notice-filter
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
+import {
+  focusNoticesHeading,
+  NOTICES_HEADING
+} from '@/app/(workspace)/work/_utils/notices-heading';
 import { EVERY_NOTICE, hasConditions } from '@/entities/open-notice/utils/notice-search';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 import { useShownBusinesses } from '../hooks/use-notice-own';
@@ -33,13 +37,14 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
   const refreshing = state.kind === 'ready' && state.refreshing;
   const isWide = summary !== null && widenedByChoice(summary);
   const toFirst = () => {
+    focusNoticesHeading();
     written.reset();
     clear();
   };
   return (
     <>
       <header data-slot='notices-head'>
-        <h3>
+        <h3 id={NOTICES_HEADING} tabIndex={-1}>
           {summary === null ? (
             '마감 전'
           ) : (
@@ -82,7 +87,8 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
             초기화
           </Button>
         ) : null}
-        {firms > 1 ? (
+        {/* 공고가 없으면 색으로 말하는 칸도 없다. */}
+        {firms > 1 && summary?.total !== 0 ? (
           <p data-slot='mark-legend'>
             <i data-mark='entered' />
             넣음
@@ -124,6 +130,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
             data-slot='notices-every'
             className='h-8 px-1 text-table font-bold text-ink-2 max-lg:h-11'
             onClick={() => {
+              focusNoticesHeading();
               written.reset();
               change(EVERY_NOTICE);
             }}

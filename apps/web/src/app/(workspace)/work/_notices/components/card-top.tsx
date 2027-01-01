@@ -1,6 +1,8 @@
 /** @module 책임: 카드의 큰 두 숫자 — 마감까지 남은 시간과 고른 사업장의 값 — 를 나란히 세운다. 값을 읽는 동안에도 아래가 밀리지 않게 같은 높이를 비워 둔다. */
 'use client';
 
+import { Fragment } from 'react';
+
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { OfferValue } from '@/entities/own-value/components/offer-value';
 import { offerFace, type OfferWords } from '@/entities/own-value/utils/offer-face';
@@ -45,7 +47,14 @@ export function CardTop({
         <p data-slot='time-main' data-word={main.kind === 'word' || undefined}>
           {main.kind === 'left' ? <TimeLeft at={main.closesAt} now={now} asOf={asOf} /> : main.text}
         </p>
-        <p data-slot='time-note'>{note}</p>
+        <p data-slot='time-note'>
+          {note.map((part, index) => (
+            <Fragment key={part}>
+              {index === 0 ? null : ' '}
+              <span>{index < note.length - 1 ? `${part},` : part}</span>
+            </Fragment>
+          ))}
+        </p>
       </div>
       <Value own={own} standing={standing} biddable={!isOver} floorRate={floorRate} />
     </div>

@@ -92,13 +92,14 @@ export const canEnter = (lines: readonly OwnLine[]): boolean => lines.some(hasOf
 export const enteredCount = (lines: readonly OwnLine[]): number =>
   lines.filter(({ own }) => own.entered !== null).length;
 
-/** 앞에 세울 사업장이다. 직접 고른 사업장, 아직 넣지 않은 첫 사업장, 첫 사업장의 차례다. */
+/** 앞에 세울 사업장이다. 직접 고른 사업장, 넣을 값이 있는 첫 사업장, 아직 넣지 않은 첫 사업장, 첫 사업장의 차례다. */
 export function standingLine(
   lines: readonly OwnLine[],
   pickedId: string | null
 ): OwnLine | undefined {
   return (
     (pickedId === null ? undefined : lines.find(({ businessId }) => businessId === pickedId)) ??
+    lines.find(hasOffer) ??
     lines.find(({ own }) => own.entered === null) ??
     lines[0]
   );

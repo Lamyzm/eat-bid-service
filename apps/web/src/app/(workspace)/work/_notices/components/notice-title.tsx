@@ -22,7 +22,7 @@ export function NoticeTitle({
         auctionId: notice.auctionAttemptId,
         businessIds: businessId === null ? [] : [businessId]
       })}
-      data-slot='notice-title'
+      data-slot='notice-heading'
       // 글줄은 그대로 두고 누름 자리만 위아래로 넓힌다. 손가락으로 누르는 좁은 창에서는 44px이 넘는다.
       className='relative inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-focus underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-1.5 max-lg:after:-inset-y-2.5 hover:underline focus-visible:outline-2 focus-visible:outline-tile-ink focus-visible:outline-solid'
     >

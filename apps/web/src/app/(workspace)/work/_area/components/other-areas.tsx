@@ -10,6 +10,7 @@ import { ReadFace } from '@/app/(workspace)/work/_components/read-face';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import { areaToggle } from '@/app/(workspace)/work/_utils/notice-change';
+import { focusNoticesHeading } from '@/app/(workspace)/work/_utils/notices-heading';
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import { otherAreas } from '../utils/present-other-areas';
 import './other-areas.css';
@@ -27,28 +28,33 @@ function Places({ summary }: { readonly summary: NoticeSummary }) {
   const { change } = useNoticeSearch();
   const { title, places } = otherAreas(summary);
   const most = places[0]?.count ?? 1;
+  if (places.length === 0)
+    return (
+      <section>
+        <p>{summary.areas.kind === 'nationwide' ? '전국에 없어요' : '다른 지역에도 없어요'}</p>
+      </section>
+    );
   return (
     <section>
       <h3>{title}</h3>
-      {places.length === 0 ? (
-        <p>{summary.areas.kind === 'nationwide' ? '전국에 없어요' : '다른 지역에도 없어요'}</p>
-      ) : (
-        <ol>
-          {places.map(({ area, name, count }) => (
-            <li key={area.id}>
-              <Button
-                variant='ghost'
-                aria-label={`${name} ${formatCount(count)} 보기`}
-                onClick={() => change(areaToggle(summary, area))}
-              >
-                <span>{name}</span>
-                <i style={{ '--ratio': count / most } as CSSProperties} />
-                <b>{formatCount(count)}</b>
-              </Button>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol>
+        {places.map(({ area, name, count }) => (
+          <li key={area.id}>
+            <Button
+              variant='ghost'
+              aria-label={`${name} ${formatCount(count)} 보기`}
+              onClick={() => {
+                focusNoticesHeading();
+                change(areaToggle(summary, area));
+              }}
+            >
+              <span>{name}</span>
+              <i style={{ '--ratio': count / most } as CSSProperties} />
+              <b>{formatCount(count)}</b>
+            </Button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

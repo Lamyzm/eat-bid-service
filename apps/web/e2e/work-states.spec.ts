@@ -297,6 +297,20 @@ test('서버가 목록을 못 읽은 첫 화면도 빈 목록으로 말하지 �
 test('값만 못 읽으면 줄은 모름, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({ page }) => {
   await visit(page, '3-novalue');
   await expect(card(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
+  // 흰 상자 안의 글이 카드의 흰 글자색을 물려받으면 보이지 않는다.
+  const box = card(page).locator('[data-failed] [data-slot="empty-state"]').first();
+  await expect(box).toContainText('eatbid 값을 불러오지 못했어요');
+  const { ink, ground } = await box.evaluate((node) => {
+    const { color, backgroundColor } = getComputedStyle(node);
+    return { ink: color, ground: backgroundColor };
+  });
+  expect(ink).not.toBe(ground);
+  // 채울 줄이 없는 사업장 탭 대신 지난 기록이 선다.
+  await expect(card(page).getByRole('tab', { name: /^사업장/ })).toHaveCount(0);
+  await expect(card(page).getByRole('tab', { name: '지난 낙찰' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
   await expect(rows(page)).toHaveCount(recount(RECENT).length);
   await expect(rows(page).first().locator('[data-slot="notice-marks"]')).toHaveText('모름');
 });

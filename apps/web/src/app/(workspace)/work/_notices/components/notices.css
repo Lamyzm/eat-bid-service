@@ -32,6 +32,9 @@
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      &:focus {
+        outline: none;
+      }
     }
   }
   /* 작은 칸과 값의 색이 무엇인지 말한다. */
@@ -54,6 +57,10 @@
         margin-left: 0.375rem;
       }
     }
+  }
+  /* 목록을 읽지 못하면 색으로 말하는 칸도 없다. */
+  [data-alone] [data-slot='mark-legend'] {
+    display: none;
   }
   :is([data-slot='mark-legend'], [data-slot='mark-cells']) > i {
     background-color: var(--eb-tile-grey-track);
@@ -119,6 +126,10 @@
     &:last-child {
       margin-left: calc(-0.375rem - 1px);
     }
+    /* 조건을 읽는 동안에는 칩이 없다. 끝의 표지가 줄 앞으로 나가면 넘길 칩이 없는데도 단추가 뜬다. */
+    & + & {
+      margin-left: 0;
+    }
   }
   [data-slot='chips-turn'] {
     position: absolute;
@@ -182,7 +193,7 @@
       --marks: 8rem;
     }
   }
-  [data-slot='day-head'] {
+  [data-slot='notice-day'] {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -207,7 +218,7 @@
       font-size: 0.8125rem;
     }
   }
-  section:first-child > [data-slot='day-head'] {
+  section:first-child > [data-slot='notice-day'] {
     padding-top: 0.375rem;
   }
   [data-slot='time-group'] {
@@ -256,8 +267,10 @@
       border-radius: 0.625rem;
       content: '';
     }
-    &:hover::before {
-      background-color: var(--eb-surface);
+    @variant hover {
+      &::before {
+        background-color: var(--eb-surface);
+      }
     }
     &[data-selected]::before {
       background-color: var(--eb-brand-weak);
@@ -282,9 +295,12 @@
     > [data-wide] {
       display: none;
     }
-    /* 품목 이름이 길면 그 글만 줄고 지역은 남는다. */
+    /* 품목 이름이 먼저 줄고 지역은 남는다. 지역이 길어도 품목은 서너 글자가 보인다. */
     > [data-rest] {
+      overflow: hidden;
+      max-width: calc(100% - 3.5em);
       flex: none;
+      text-overflow: ellipsis;
       white-space: pre;
     }
   }
@@ -350,7 +366,7 @@
       text-overflow: ellipsis;
     }
   }
-  [data-slot='day-head'] [data-slot='mark-columns'] {
+  [data-slot='notice-day'] [data-slot='mark-columns'] {
     font-size: 0.75rem;
     > * + * {
       padding-left: 0.25rem;
@@ -419,8 +435,8 @@
       inset: 0;
       display: grid;
       grid-template-columns: minmax(0, 52.5fr) minmax(0, 47.5fr);
-      /* 마감 전인 공고가 아예 없으면 다른 지역에도 없다. 거름 때문에 없을 때는 폭을 그대로 두어 목록이 밀리지 않는다. */
-      &[data-empty] {
+      /* 마감 전인 공고가 아예 없거나 목록을 읽지 못했으면 옆에 세울 것이 없다. 거름 때문에 없을 때는 폭을 그대로 두어 목록이 밀리지 않는다. */
+      &[data-alone] {
         grid-template-columns: minmax(0, 1fr);
         > [data-slot='notices-sheet'] {
           margin-right: 0.625rem;
@@ -458,7 +474,7 @@
     }
   }
   @media (width >= 1800px) {
-    [data-slot='notices-full']:not([data-empty]) {
+    [data-slot='notices-full']:not([data-alone]) {
       grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
     }
     [data-slot='notice-groups'] {
@@ -483,7 +499,7 @@
       align-items: center;
       gap: 1rem;
     }
-    [data-slot='day-head'] [data-slot='mark-columns'] {
+    [data-slot='notice-day'] [data-slot='mark-columns'] {
       font-size: 0.8125rem;
     }
     [data-slot='notice-under'] {
@@ -580,7 +596,7 @@
     [data-slot='notice-base'] {
       display: none;
     }
-    [data-slot='day-head'] {
+    [data-slot='notice-day'] {
       padding-inline: 0.25rem;
     }
     [data-slot='time-group'] > h5 {
@@ -606,6 +622,8 @@
     height: auto;
     min-height: 0;
     overflow: hidden;
+    /* 방향 글쇠로 옮길 때 상자가 단추의 글만 보고 멈추지 않고 줄 전체를 보인다. */
+    scroll-margin-block: 0.75rem 2rem;
     border-radius: 0;
     background: none;
     padding: 0;

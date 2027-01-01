@@ -8,6 +8,7 @@ import { Toggle } from '@/shared/ui/toggle';
 
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
 import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
+import { focusNoticesHeading } from '@/app/(workspace)/work/_utils/notices-heading';
 import { appliedChips, itemUnknownChip } from '../utils/present-chips';
 import { HeldCount } from './held-count';
 
@@ -30,7 +31,10 @@ export function NoticeChips({
           className={SIZE}
           data-chip={key}
           aria-label={`${label} 조건 빼기`}
-          onClick={() => onChange(patch)}
+          onClick={() => {
+            focusNoticesHeading();
+            onChange(patch);
+          }}
         >
           {label}
           <Icons.close aria-hidden />

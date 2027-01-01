@@ -131,27 +131,31 @@ export function NoticesFull({
       />
     );
   const none = list !== null && notices.length === 0;
+  const isFailed = state.kind === 'failed';
+  const side = () => {
+    if (isFailed) return null;
+    if (none) return otherAreas;
+    return (
+      <aside data-slot='notice-card' aria-label='고른 공고'>
+        {notice === null
+          ? (state.kind === 'pending' || shown === 'waiting') && <CardWaiting />
+          : card(
+              <h3 ref={heading} tabIndex={-1}>
+                {title}
+              </h3>
+            )}
+      </aside>
+    );
+  };
   return (
-    <div data-slot='notices-full' data-empty={list?.openTotal === 0 || undefined}>
+    <div data-slot='notices-full' data-alone={isFailed || list?.openTotal === 0 || undefined}>
       <section data-slot='notices-sheet' aria-label='공고 목록'>
         {tools}
         <div ref={scroll} data-slot='notices-scroll'>
           {rows()}
         </div>
       </section>
-      {none ? (
-        otherAreas
-      ) : (
-        <aside data-slot='notice-card' aria-label='고른 공고'>
-          {notice === null
-            ? (state.kind === 'pending' || shown === 'waiting') && <CardWaiting />
-            : card(
-                <h3 ref={heading} tabIndex={-1}>
-                  {title}
-                </h3>
-              )}
-        </aside>
-      )}
+      {side()}
       {/* 색 이름은 판 안의 칸에만 걸린다. 판 밖에 그려지는 이 판에는 따로 단다. */}
       <Sheet open={sheet && notice !== null} onOpenChange={setSheet}>
         <SheetContent side='bottom' data-notice-sheet='' data-tile-tone='blue'>

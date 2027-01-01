@@ -1,5 +1,5 @@
 /* 고른 공고의 카드다(#1557). 넓은 창에서는 파란 칸의 오른쪽이고, 휴대폰에서는 아래에서 올라오는 같은 색의 판이다. 큰 두 숫자 아래를 사업장 줄, 지난 낙찰,
-   자주 넣는 업체가 나눠 쓴다. */
+   자주 넣는 업체가 나눠 쓴다. 여기의 높이를 바꾸면 그림을 함께 세울 창을 정하는 `utils/card-mode.ts`의 높이도 맞춘다. */
 @reference '../../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
@@ -10,36 +10,49 @@
     --act-width: 7rem;
     color: var(--tile-ink);
     font-variant-numeric: tabular-nums;
+    /* 읽지 못한 칸은 흰 상자다. */
+    [data-failed] {
+      color: var(--eb-ink-1);
+    }
   }
   [data-slot='card-head'] {
-    display: flex;
+    display: grid;
     flex: none;
-    align-items: flex-start;
-    gap: 0.75rem;
-    > div {
-      min-width: 0;
-      flex: 1;
-    }
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 0.75rem;
     h3 {
       font-size: 1.5rem;
       line-height: 1.25;
       font-weight: 800;
       letter-spacing: -0.035em;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
       &:focus {
         outline: none;
       }
     }
   }
   [data-slot='card-facts'] {
+    /* 글이 길어도 한 줄이라 공고를 옮길 때 아래 숫자가 밀리지 않는다. 품목부터 줄고 기초금액과 하한율은 남는다. 단추 아래까지 다 쓴다. */
+    display: flex;
+    order: 1;
+    grid-column: 1 / -1;
     margin-top: 0.1875rem;
-    /* 품목과 지역이 길어 두 줄이 되는 공고로 옮겨도 아래 숫자가 밀리지 않는다. */
-    overflow: hidden;
     color: var(--tile-sub);
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: pre;
+      &:last-child {
+        max-width: calc(100% - 3.5em);
+        flex: none;
+      }
+    }
   }
   [data-slot='card-top'] {
     --number: clamp(2.25rem, 10.5cqw, 3.75rem);
@@ -360,19 +373,49 @@
   /* 노트북을 확대한 폭이다. 두 숫자가 나란히 서려면 한 단 작아야 한다. */
   @media (1024px <= width <= 1240px) {
     [data-slot='card-top'] {
-      --number: 2rem;
+      --number: clamp(1.75rem, 8cqw, 2rem);
       --number-line: 2.25rem;
-      gap: 0 0.75rem;
+      gap: 0 0.5rem;
       > :last-child:not(:first-child) {
-        padding-left: 0.75rem;
+        padding-left: 0.625rem;
       }
     }
     [data-slot='card-time'] {
-      min-width: 9.5rem;
+      min-width: 8.125rem;
     }
-    /* 단추 옆에서도 학교 이름이 한 줄에 선다. */
-    [data-slot='card-head'] h3 {
-      font-size: 1.1875rem;
+    [data-slot='time-note'] {
+      font-size: 0.75rem;
+    }
+    [data-slot='card-head'] {
+      --act-height: 2rem;
+      --act-width: 6rem;
+      gap: 0 0.5rem;
+      h3 {
+        font-size: 1.0625rem;
+      }
+      [data-slot='card-facts'] {
+        font-size: 0.8125rem;
+      }
+    }
+    /* 여덟 자리 금액 옆에도 단추가 다 들어간다. */
+    [data-slot='card-top'] [data-slot='notice-value'] {
+      --act-width: 3rem;
+      > [data-slot='value-money'] {
+        gap: 0.375rem;
+        font-size: 0.9375rem;
+      }
+      [data-slot='value-reason'] {
+        font-size: 0.8125rem;
+      }
+    }
+    [data-slot='line-value'] {
+      > b {
+        font-size: 1rem;
+      }
+      > small {
+        margin-right: 0.375rem;
+        font-size: 0.75rem;
+      }
     }
   }
   @variant max-lg {
@@ -383,16 +426,20 @@
       container: card / inline-size;
     }
     [data-notice-sheet] [data-slot='card-head'] {
-      flex-direction: column;
-      > div {
-        width: 100%;
-      }
+      grid-template-columns: minmax(0, 1fr);
       > a {
         --act-height: 2.75rem;
-        width: 100%;
+        order: 1;
+        margin-top: 0.75rem;
       }
     }
     [data-slot='card-facts'] {
+      display: block;
+      > span {
+        white-space: normal;
+      }
+    }
+    :is([data-slot='card-facts'], [data-slot='value-reason']) {
       white-space: normal;
       word-break: keep-all;
     }
@@ -409,10 +456,28 @@
       --act-height: 2.75rem;
       --money-height: 3rem;
     }
+    /* 두 줄이 되면 쉼표 뒤에서 바뀐다. */
     [data-slot='time-note'] {
       white-space: normal;
       line-height: 1.35;
-      word-break: keep-all;
+      > span {
+        white-space: nowrap;
+      }
+    }
+    /* 휴대폰에서도 두 숫자와 `복사`가 판 안에 다 들어간다. */
+    @media (width < 440px) {
+      [data-slot='card-top'] {
+        --number: clamp(1.875rem, 9.3cqw, 2.5rem);
+        --number-line: 2.5rem;
+        grid-template-columns: 8.75rem minmax(0, 1fr);
+      }
+      [data-slot='card-top'] [data-slot='notice-value'] {
+        --act-width: 3rem;
+        > [data-slot='value-money'] {
+          gap: 0.375rem;
+          font-size: 0.9375rem;
+        }
+      }
     }
     [data-slot='business-lines'],
     [data-slot='business-lines'][data-fixed] {
@@ -420,6 +485,23 @@
       grid-template-rows: none;
       grid-auto-rows: 2.75rem;
       overflow: visible;
+      > li {
+        grid-template-columns: minmax(0, 1fr) 2.75rem;
+      }
+    }
+    /* 추천 값이 아래 줄로 내려가 이름과 금액이 설 폭을 남긴다. */
+    [data-slot='line-value'] {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: baseline;
+      justify-content: end;
+      line-height: 1.25;
+      > small {
+        order: 1;
+        grid-column: 1 / -1;
+        margin-right: 0;
+        font-size: 0.75rem;
+      }
     }
     /* 문서처럼 흐르는 판이라 그림의 높이를 공고 수로 정한다. */
     [data-slot='card-records'] {
@@ -436,6 +518,12 @@
 @layer utilities {
   [data-slot='card-eat'][data-slot] {
     color: var(--eb-tile-blue-on-past);
+  }
+  @media (1024px <= width <= 1240px) {
+    [data-slot='business-lines'] > li > button[aria-pressed][aria-pressed][data-slot] {
+      grid-template-columns: minmax(0, 1fr) auto 5.25rem;
+      gap: 0.375rem;
+    }
   }
   /* 판 부품의 여백과 바탕을 이 카드의 것으로 바꾼다. 오른쪽은 닫기 단추 자리라 긴 학교 이름이 비켜 선다. */
   [data-notice-sheet][data-slot] {
@@ -460,7 +548,7 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-    grid-template-columns: minmax(4.25rem, auto) minmax(0, 1fr) 5.75rem;
+    grid-template-columns: minmax(0, 1fr) auto 5.75rem;
     align-items: center;
     gap: 0.5rem;
     border-radius: 0.5rem;
@@ -469,8 +557,10 @@
     color: inherit;
     font-variant-numeric: tabular-nums;
     text-align: left;
-    &:not([aria-pressed='true']):hover {
-      background-color: var(--eb-tile-blue-hover);
+    &:not([aria-pressed='true']) {
+      @variant hover {
+        background-color: var(--eb-tile-blue-hover);
+      }
     }
     &:focus-visible {
       outline: 2px solid var(--tile-ink);
@@ -491,7 +581,7 @@
     background: none;
     padding: 0;
     color: var(--tile-ink);
-    &:hover {
+    @variant hover {
       background-color: var(--eb-tile-blue-hover);
     }
     &:focus-visible {
@@ -502,7 +592,7 @@
   }
   [data-slot='business-lines'] > li:has([aria-pressed='true']) > button[data-slot='line-copy'] {
     color: var(--eb-tile-blue-on-past);
-    &:hover {
+    @variant hover {
       background-color: var(--eb-brand-weak);
     }
   }
@@ -527,7 +617,7 @@
       &::after {
         content: none;
       }
-      &:hover {
+      @variant hover {
         background-color: var(--eb-tile-blue-hover);
         color: var(--tile-ink);
       }
@@ -603,6 +693,15 @@
     }
     :is(th, td):last-child {
       width: 3rem;
+    }
+  }
+  @variant max-lg {
+    [data-slot='business-lines'] > li > button[data-slot='line-copy'][data-slot] {
+      width: 2.75rem;
+    }
+    [data-slot='card-tabs'][data-slot],
+    [data-slot='card-tabs'][data-slot] > [data-slot='tabs-trigger'] {
+      height: 2.75rem;
     }
   }
 }

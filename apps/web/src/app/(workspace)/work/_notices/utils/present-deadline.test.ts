@@ -11,7 +11,7 @@ describe('카드의 마감(present-deadline)', () => {
     expect(presentDeadline(notice('1'), TODAY, MORNING)).toEqual({
       title: '마감까지',
       main: { kind: 'left', closesAt: '2026-12-24T01:00:00Z' },
-      note: '10:00 마감, 11:00 개찰',
+      note: ['10:00 마감', '11:00 개찰'],
       isOver: false
     });
   });
@@ -25,7 +25,7 @@ describe('카드의 마감(present-deadline)', () => {
     const tomorrow = { closesAt: '2026-12-25T01:00:00Z', opensAt: '2026-12-28T01:00:00Z' };
     expect(presentDeadline(notice('1', tomorrow), TODAY, MORNING)).toMatchObject({
       main: { kind: 'word', text: '내일' },
-      note: '10:00 마감, 28일 10:00 개찰'
+      note: ['10:00 마감', '28일 10:00 개찰']
     });
   });
 
@@ -33,7 +33,7 @@ describe('카드의 마감(present-deadline)', () => {
     const unknown = presentDeadline(notice('1', { closesAt: null, opensAt: null }), TODAY, MORNING);
     expect(unknown).toMatchObject({
       main: { kind: 'word', text: '모름' },
-      note: '개찰 시각 모름',
+      note: ['개찰 시각 모름'],
       isOver: false
     });
   });
