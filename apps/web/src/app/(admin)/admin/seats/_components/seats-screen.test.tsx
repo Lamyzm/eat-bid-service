@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { Activity, type ContextType, type ReactNode } from 'react';
 
@@ -112,6 +111,9 @@ mock.module('@/api/operator', () => ({
   }
 }));
 
+const navigation = await import('next/navigation');
+mock.module('next/navigation', () => ({ ...navigation, useRouter: () => router }));
+
 const { SeatsScreen } = await import('./seats-screen');
 const { operatorQueries } = await import('@/api/operator');
 
@@ -133,17 +135,16 @@ const router = {
     pushed.push(href);
     return moveHeld;
   },
-  prefetch: async () => {}
+  prefetch: async () => {},
+  refresh: () => undefined
 };
 
-/** 링크는 route 안에 있을 때만 이동을 알린다. 시험 실행기는 `next/link`를 pages 링크로 읽어 그쪽 route도 함께 둔다. */
+/** 링크는 route 안에 있을 때만 이동을 알린다. 시험 실행기는 `next/link`를 pages 링크로 읽어 그쪽 route를 둔다. */
 function Route({ children }: { readonly children: ReactNode }) {
   return (
-    <AppRouterContext.Provider value={router as unknown as ContextType<typeof AppRouterContext>}>
-      <RouterContext.Provider value={router as unknown as ContextType<typeof RouterContext>}>
-        {children}
-      </RouterContext.Provider>
-    </AppRouterContext.Provider>
+    <RouterContext.Provider value={router as unknown as ContextType<typeof RouterContext>}>
+      {children}
+    </RouterContext.Provider>
   );
 }
 
