@@ -42,6 +42,8 @@ const context = await chromium.launchPersistentContext("", {
   viewport: null,
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
 });
+// 확장을 처음 설치할 때 열리는 안내 탭(#1629)은 상태 목록을 가리므로 닫는다.
+context.on("page", (page) => void page.waitForURL(`${E2E_SITE_ORIGIN}/help**`, { timeout: 3000 }).then(() => page.close(), () => undefined));
 const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
 const extensionId = new URL(worker.url()).host;
 const control = (route) => context.request.get(`${E2E_SITE_ORIGIN}${route}`);
@@ -79,15 +81,22 @@ await list.exposeFunction("openSite", async () => {
   const page = await context.newPage();
   await page.goto(`${E2E_SITE_ORIGIN}/eat-open`);
 });
+// eaT 공고 화면의 `eatbid 열기` 단추를 누르는 자리다(ADR 0155). 단추와 진짜 사이드 패널은 보통 창에만 있어 아래 상태들의 팝업 창으로는 볼 수 없다.
+await list.exposeFunction("openEat", async () => {
+  const page = await context.newPage();
+  await page.goto(`${E2E_FAKE_EAT_ORIGIN}/eat/detail`);
+});
 await control("/login");
 await list.setContent(`<!doctype html><meta charset="utf-8"><title>패널 상태</title><body style="font:15px sans-serif;line-height:2">
 <h1 style="font-size:18px">사이트에서 공고 열기</h1><p><button data-site="open">eaT에서 열기를 눌러 보는 자리</button></p>
+<h1 style="font-size:18px">eaT 공고 화면에서 패널 열기</h1><p><button data-site="eat">eatbid 열기를 눌러 보는 자리</button></p>
 <h1 style="font-size:18px">확정 시안의 상태</h1><ol>${rows(CONFIRMED_STATES)}</ol>
 <h2 style="font-size:18px">시안에 그림이 없는 상태</h2><ol>${rows(states.slice(CONFIRMED_STATES.length))}</ol></body>`);
 await list.evaluate(() => document.addEventListener("click", (event) => {
   const name = event.target instanceof HTMLButtonElement ? event.target.dataset.name : undefined;
   if (name !== undefined) void window.openState(name);
   else if (event.target instanceof HTMLButtonElement && event.target.dataset.site === "open") void window.openSite();
+  else if (event.target instanceof HTMLButtonElement && event.target.dataset.site === "eat") void window.openEat();
 }));
 console.log("상태 목록을 열었습니다. 목록 창을 닫으면 끝납니다.");
 if (process.env.EATBID_FAKE_HEADLESS === "1") {

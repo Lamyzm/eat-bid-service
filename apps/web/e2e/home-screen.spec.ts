@@ -313,15 +313,20 @@ test.describe('화면 숫자', () => {
     const more = sheet(page).getByRole('button', { name: /건 더 보기$/ });
     await drawRows(page, resultAuctionsPageSize);
     await more.focus();
+    // 누르기 직전까지도 줄이 이어 그려진다. 시험이 먼저 세면 그사이 늘어난 줄을 놓치므로, 누른 순간 화면 안에서 센다.
+    const table = sheet(page).getByRole('table');
+    await table.evaluate((element: HTMLTableElement) => {
+      const count = () => element.setAttribute('data-rows-at-press', String(element.rows.length));
+      document.addEventListener('click', count, { capture: true });
+    });
     let read = resultAuctionsPageSize;
-    let drawn = 0;
     for (; read < missedWon; read += resultAuctionsPageSize) {
       await expect(more).toBeEnabled();
-      drawn = await rows.count();
       const answered = page.waitForResponse((response) => response.url().includes('cursor='));
       await page.keyboard.press('Enter');
       await answered;
     }
+    const drawn = Number(await table.getAttribute('data-rows-at-press'));
     const next = rows.nth(drawn).getByRole('button');
     await expect(next).toBeFocused();
     await expect(next).toBeInViewport();

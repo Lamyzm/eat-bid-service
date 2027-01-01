@@ -26,6 +26,7 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 | DB 읽기 | `kubectl --context eatbid-prod -n eatbid exec deployment/postgres -- psql -U eatbid -d eatbid -Atc "<sql>"` |
 | 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
 | API 속도 | `pnpm ops:speed`(아래 "API가 느리다") |
+| 로그인한 화면의 속도 | 예약 `eatbid-speed-probe`의 회차 로그에 남는 표, 결과 파일 R2 `monitoring/prod/speed-probe.json`. 알림 대응은 [화면 속도 점검](speed-probe.md) 6절 |
 | 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
 | Argo | `kubectl --context eatbid-prod -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
 

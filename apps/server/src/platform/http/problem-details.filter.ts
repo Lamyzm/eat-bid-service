@@ -11,6 +11,7 @@ import type { Request, Response } from "express";
 import { PRIVATE_CACHE_CONTROL } from "../auth/private-response.middleware";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
+import { stoppedByDisconnect } from "./disconnect-signal";
 import { completionLogClaimed, routeTemplate } from "./request-completion-log";
 import { InvalidFieldsException } from "./standard-schema.pipe";
 
@@ -93,6 +94,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
+    // 떠난 클라이언트의 계산을 멈춘 것은 결함이 아니고 답을 보낼 곳도 없다. 완료 로그는 연결이 닫힐 때 이미 남았다.
+    if (stoppedByDisconnect(exception, response)) return;
     const requestedStatus = exception instanceof HttpException
       ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;

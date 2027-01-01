@@ -43,7 +43,7 @@ export function useProgress(outcome: MyAuctionOutcomeV1Response) {
     bidderCount: outcome.state === 'opened' ? outcome.bidderCount : null,
     isMany: businesses.length > 1
   });
-  const { biddable } = progress;
+  const { biddable, failed } = progress;
   const standingId = standing?.businessId ?? null;
   const { floorRate } = notice;
   const strip = useMemo(
@@ -56,9 +56,10 @@ export function useProgress(outcome: MyAuctionOutcomeV1Response) {
         businesses,
         standingId,
         biddable,
+        isOver: failed,
         floorRate
       }),
-    [outcome, businesses, standingId, biddable, floorRate]
+    [outcome, businesses, standingId, biddable, failed, floorRate]
   );
   return {
     progress,

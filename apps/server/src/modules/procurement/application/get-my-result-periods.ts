@@ -7,6 +7,7 @@ import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../platform/event-loop/long-computation";
 import { RegisteredBusinessForbidden } from "../../account/application/account-repository";
 import { kstMonth, kstMonthSpan, kstMonthsBetween, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
@@ -132,12 +133,13 @@ export class GetMyResultPeriods {
     readonly include?: MyResultPeriodsIncludes;
   }): Effect.Effect<MyResultPeriodsRecord, MyResultPeriodsFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input.workspaceId, input.businessIds, input.range ?? WHOLE_RECORD, input.daysOfMonth ?? null, input.include ?? NO_RESULT_PERIODS_INCLUDES),
+      try: (signal) => this.read(new LongComputation(signal), input.workspaceId, input.businessIds, input.range ?? WHOLE_RECORD, input.daysOfMonth ?? null, input.include ?? NO_RESULT_PERIODS_INCLUDES),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
   private async read(
+    work: LongComputation,
     workspaceId: bigint,
     businessIds: readonly bigint[] | null,
     range: ResultPeriodsRange,
@@ -150,24 +152,24 @@ export class GetMyResultPeriods {
     const span = servedSpan(record, range);
     // 방식 값은 선정 값과 같은 재생 읽기에서 고르므로 점의 방식 값을 물어도 읽기가 늘지 않는다.
     const withMethods = include.points && include.pointMethods;
-    const read = await this.tallies.read(this.snapshot, { workspaceId, businessIds, span, asOf, withModels: withMethods });
-    const nearMiss = include.nearMiss ? nearMissPeriodsOf(read.tallies, span) : null;
+    const read = await this.tallies.read(this.snapshot, { work, workspaceId, businessIds, span, asOf, withModels: withMethods });
+    const nearMiss = include.nearMiss ? await nearMissPeriodsOf(work, read.tallies, span) : null;
     return {
       asOf,
       calculationVersion: splitCalculationVersion(RESULT_PERIODS_CALCULATION_VERSION, read.splitRule),
       span,
-      ...resultPeriodsOf(read.tallies, span, undefined, include.wonAmount),
+      ...await resultPeriodsOf(work, read.tallies, span, undefined, include.wonAmount),
       // 센 구간의 칸에서 낸다 — 같은 달 숫자(`months`)와 같은 줄이라 날짜를 더하면 그 달 숫자다.
       daysOfMonth: daysOfMonth === null ? null : { month: daysOfMonth, days: read.tallies.daysOf(daysOfMonth, undefined, include.wonAmount) },
       // 확정 리포트 보관(`app.report_*`, #743)이 아직 없어 발행된 달이 없다. 보관이 생기면 그 port로 이 자리를 채운다.
       reports: kstMonthsBetween(span.fromMonth, span.throughMonth).map((month) => ({ month, report: "not-issued" as const })),
-      businesses: read.selected.map((business) => ({
+      businesses: await work.map(read.selected, async (business) => ({
         registeredBusinessId: business.registeredBusinessId,
         linked: business.supplierPartyId !== null,
-        ...resultPeriodsOf(read.tallies, span, [business.registeredBusinessId], include.wonAmount),
+        ...await resultPeriodsOf(work, read.tallies, span, [business.registeredBusinessId], include.wonAmount),
       })),
       nearMiss: nearMiss === null ? null : await this.withOrganizations(nearMiss, { span, asOf, selected: read.selected }),
-      points: include.points ? resultPointsOf(read.tallies, span, { withMethods }) : null,
+      points: include.points ? await resultPointsOf(work, read.tallies, span, { withMethods }) : null,
       roundSummaryBuildId: read.roundSummary?.buildId ?? null,
       replayBuild: read.replayBuild,
     };

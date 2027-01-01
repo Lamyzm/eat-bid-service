@@ -9,11 +9,12 @@ export type ServedValueMethod = "learned" | "segment-pick" | "market-pick" | "na
 
 /**
  * 장부 한 줄이다. 업체 칸(학습·구간·업체 맞춤)은 그 업체 줄이고, 전국 규칙은 업체 없는 계정 줄이다. `baseRelativeRate`는 화면에 보인 기초금액 대비
- * %다(규칙 줄은 1순위).
+ * %다(규칙 줄은 1순위). `methodVersion`은 그 값을 낸 모형이나 규칙의 판이다.
  */
 export interface ServedValueRecord {
   readonly supplierPartyId: bigint | null;
   readonly method: ServedValueMethod;
+  readonly methodVersion: string;
   readonly baseRelativeRate: BaseRelativeBidRate;
   readonly lastServedAt: Temporal.Instant;
 }

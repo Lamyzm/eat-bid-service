@@ -10,6 +10,7 @@ import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../platform/event-loop/long-computation";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
 import type { KstDate } from "../../domain/kst-day";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
@@ -27,7 +28,6 @@ import {
   compareKindOf,
   countsOf,
   daysOf,
-  latestFirst,
   matchesCompare,
   matchesSearch,
   type ResultAuctionCompare,
@@ -36,6 +36,7 @@ import {
 } from "./result-auction-list";
 import type { ResultAuctionLabelReader } from "./result-auction-label-reader";
 import { resultAuctionRowOf, type ResultAuctionRowRecord } from "./result-auction-row";
+import { openingOrder } from "../../shared/result-tally/application/opening-order";
 import { splitCalculationVersion } from "../../shared/value-split/application/account-replay-values";
 
 /** 한 쪽의 공고 수다. 공개 계약 `resultAuctionsPageSize`와 같다. */
@@ -86,6 +87,7 @@ export class ResultAuctionCursorUnknown extends Error {
 export type ListMyResultAuctionsFailure = ProcurementDependencyUnavailable | RegisteredBusinessForbidden | ResultAuctionCursorUnknown;
 
 interface ListContext {
+  readonly work: LongComputation;
   readonly span: ResultSpan;
   readonly asOf: Temporal.Instant;
   readonly selected: readonly MyLedgerBusiness[];
@@ -116,40 +118,43 @@ export class ListMyResultAuctions {
 
   execute(input: ListMyResultAuctionsInput): Effect.Effect<MyResultAuctionsRecord, ListMyResultAuctionsFailure> {
     return Effect.tryPromise({
-      try: () => this.read(input),
+      try: (signal) => this.read(input, new LongComputation(signal)),
       catch: (cause) => cause instanceof RegisteredBusinessForbidden || cause instanceof ResultAuctionCursorUnknown
         ? cause
         : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(input: ListMyResultAuctionsInput): Promise<MyResultAuctionsRecord> {
+  private async read(input: ListMyResultAuctionsInput, work: LongComputation): Promise<MyResultAuctionsRecord> {
     // 요청당 한 번 읽는다. 창의 끝과 이번 달이 같은 시각을 쓴다(AGENTS 17).
     const { asOf, span: record } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
     const span = servedSpan(record, input.range);
     // 공고 고르기·결과 말은 결과 기간 집계와 같은 칸이다. 소유 판정(403)도 여기서 먼저 한다.
-    const rows = await this.tallies.readRows(this.snapshot, { workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf });
-    const context: ListContext = { span, asOf, selected: rows.selected };
-    if (input.ids !== null) return this.reread(rows, context, new Set(input.ids));
+    const rows = await this.tallies.readRows(this.snapshot, {
+      work, workspaceId: input.workspaceId, businessIds: input.businessIds, span, asOf, ...(input.ids === null ? {} : { auctionAttemptIds: input.ids }),
+    });
+    const context: ListContext = { work, span, asOf, selected: rows.selected };
+    if (input.ids !== null) return this.reread(rows, context);
 
     // 비교 거름과 건수는 구간 전체의 재생 값이 있어야 센다. 둘 다 없으면 쪽을 정한 뒤 그 공고만 묻는다.
     const replayAll = input.compare !== null || input.withCounts;
-    const whole = await this.tallies.readTallies(rows, replayAll ? { withModels: true, replayFor: "all" } : { replayFor: new Set() });
-    let auctions = [...whole.tallies.auctions(span)].sort(latestFirst);
+    const whole = await this.tallies.readTallies(work, rows, replayAll ? { withModels: true, replayFor: "all" } : { replayFor: new Set() });
+    // 개찰 늦은 순, 같은 시각이면 공고 id 큰 순이다.
+    let auctions: readonly ResultTallyAuction[] = (await openingOrder(work, whole.tallies.auctions(span))).reverse();
     if (input.search !== null) {
       const search = input.search;
       const ids = auctions.map((auction) => auction.auctionAttemptId);
-      const names = await this.snapshot.run((handle) => this.names.findLabels(handle, ids));
-      auctions = auctions.filter((auction) => {
+      const names = await this.snapshot.run((handle) => this.names.findLabels(handle, ids, work));
+      auctions = await work.filter(auctions, (auction) => {
         const name = names.get(auction.auctionAttemptId);
         return name !== undefined && matchesSearch(name, search);
       });
     }
-    const filtered = auctions.filter((auction) => matchesFilters(auction, input));
+    const filtered = await work.filter(auctions, (auction) => matchesFilters(auction, input));
     const start = input.cursor === null ? 0 : filtered.findIndex((auction) => auction.auctionAttemptId === input.cursor) + 1;
     if (start === 0 && input.cursor !== null) throw new ResultAuctionCursorUnknown();
     const pageIds = filtered.slice(start, start + RESULT_AUCTIONS_PAGE_SIZE).map((auction) => auction.auctionAttemptId);
-    const valued = replayAll ? whole : await this.tallies.readTallies(rows, { withModels: true, replayFor: new Set(pageIds) });
+    const valued = replayAll ? whole : await this.tallies.readTallies(work, rows, { withModels: true, replayFor: new Set(pageIds) });
     const page = pickAuctions(valued.tallies.auctions(span), pageIds);
     const pageLabels = await this.labels(context, page);
     const last = pageIds.at(-1);
@@ -157,7 +162,7 @@ export class ListMyResultAuctions {
       asOf,
       calculationVersion: splitCalculationVersion(RESULT_AUCTIONS_CALCULATION_VERSION, valued.splitRule),
       span,
-      counts: input.withCounts ? { results: countsOf(auctions), compare: compareCountsOf(auctions) } : null,
+      counts: input.withCounts ? { results: await countsOf(work, auctions), compare: await compareCountsOf(work, auctions) } : null,
       rows: rowsOf(page, pageLabels),
       days: daysOf(filtered, page),
       nextCursor: last !== undefined && start + pageIds.length < filtered.length ? last : null,
@@ -166,10 +171,10 @@ export class ListMyResultAuctions {
     };
   }
 
-  /** 고른 공고만 다시 읽는다. 구간 안에서 내 사업장이 넣은 공고만 싣고 쪽은 없다. */
-  private async reread(rows: MyResultRowsRecord, context: ListContext, wanted: ReadonlySet<bigint>): Promise<MyResultAuctionsRecord> {
-    const valued = await this.tallies.readTallies(rows, { withModels: true, replayFor: wanted });
-    const page = [...valued.tallies.auctions(context.span)].filter((auction) => wanted.has(auction.auctionAttemptId)).sort(latestFirst);
+  /** 고른 공고만 다시 읽는다. `rows`가 이미 그 공고의 줄뿐이다. 구간 안에서 내 사업장이 넣은 공고만 싣고 쪽은 없다. */
+  private async reread(rows: MyResultRowsRecord, context: ListContext): Promise<MyResultAuctionsRecord> {
+    const valued = await this.tallies.readTallies(context.work, rows, { withModels: true, replayFor: "all" });
+    const page = (await openingOrder(context.work, valued.tallies.auctions(context.span))).reverse();
     const labels = await this.labels(context, page);
     return {
       asOf: context.asOf,

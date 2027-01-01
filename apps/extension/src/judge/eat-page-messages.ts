@@ -1,6 +1,6 @@
 /**
- * @module 책임: eaT 탭의 content script와 사이드 패널이 주고받는 메시지 이름과 넣기 답의 모양을 소유한다. 두 칸(eat-adapter, panel)이 모두 judge만
- * 부를 수 있어 이름을 여기 한 곳에 둔다.
+ * @module 책임: eaT 탭의 content script가 사이드 패널·background와 주고받는 메시지 이름과 넣기 답의 모양을 소유한다. 세 칸(eat-adapter, panel,
+ * background)이 모두 judge만 부를 수 있어 이름을 여기 한 곳에 둔다.
  */
 
 /** 패널이 지금 탭의 eaT 읽기를 묻는다. 답은 `EatPageReading`이다. */
@@ -20,6 +20,18 @@ export const EAT_AMOUNT_CHANGED = 'eatbid:eat-amount-changed';
  * 공고번호와 다시 맞춘다. 답은 `FillReply`다.
  */
 export const FILL_EAT_AMOUNT = 'eatbid:fill-eat-amount';
+
+/** content script가 이 창에서 패널을 열 수 있는지 background에 묻는다. 답은 참·거짓이고, 참일 때만 `eatbid 열기` 단추를 그린다. */
+export const ASK_PANEL_DOOR = 'eatbid:ask-panel-door';
+
+/** 사용자가 eaT 화면의 `eatbid 열기` 단추를 눌렀다고 background에 알린다. 답은 패널을 열었는지다. */
+export const OPEN_PANEL = 'eatbid:open-panel';
+
+/**
+ * 패널이 보고 있는 eaT 탭에 이어 두는 통로의 이름이다. 통로로 값을 보내지 않는다. 통로가 이어져 있는 동안이 패널이 열려 있는 동안이고, 패널이
+ * 닫히면 크롬이 통로를 끊는다.
+ */
+export const PANEL_PRESENCE = 'eatbid:panel-presence';
 
 /**
  * 넣기 부탁의 답이다. `reason`은 기록용이다. 값이 우리 것과 같게 들어갔는지는 이 답이 아니라 칸을 다시 읽어 판정한다(조건 4).
