@@ -4,13 +4,16 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import {
+  recordFirmsText,
+  type CallFirm
+} from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { FirmTile } from '@/app/(admin)/admin/firms/_listed-firm/components/firm-tile';
 import { buildFirmPhoneRoute, buildFirmRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { recordFirmsText, type CallFirm } from '../utils/present-call-list';
 import { StartCallButton } from './start-call-button';
 
 const MAIN =

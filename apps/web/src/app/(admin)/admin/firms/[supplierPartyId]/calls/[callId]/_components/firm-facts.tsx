@@ -3,7 +3,7 @@ import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import {
   recordFirmsText,
   type CallFirm
-} from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
+} from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { AwardTile } from '@/app/(admin)/admin/firms/_listed-firm/components/award-tile';
 import { NextRankTile } from '@/app/(admin)/admin/firms/_listed-firm/components/next-rank-tile';
 import { periodName } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';

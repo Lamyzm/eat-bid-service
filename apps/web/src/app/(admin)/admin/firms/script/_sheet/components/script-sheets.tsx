@@ -2,11 +2,11 @@
 import type { CSSProperties } from 'react';
 
 import type { OperatorCallScript, OperatorCallScriptRevision } from '@/api/operator-calls';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import {
   DIFFICULTIES,
   DIFFICULTY_TEXT
-} from '@/app/(admin)/admin/firms/_call-list/utils/difficulty-text';
+} from '@/app/(admin)/admin/firms/_call-firm/utils/difficulty-text';
 import { scriptBlanks } from '@/app/(admin)/admin/firms/_script/utils/fill-script';
 import { dateText, kstDayOf } from '@/shared/lib/kst-text';
 

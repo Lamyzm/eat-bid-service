@@ -3,8 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import type { OperatorCallFirm } from '@/api/operator-calls';
 import { callFirm, callListResponse } from '@/app/(admin)/admin/firms/__fixtures__/calls';
 import { CHUNCHEON, firm } from '@/app/(admin)/admin/firms/__fixtures__/firms';
+import { recordFirmsText } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 
-import { blockRecordText, presentCallList, recordFirmsText, seatBlocks } from './present-call-list';
+import { blockRecordText, presentCallList, seatBlocks } from './present-call-list';
 import { moved } from './reorder';
 
 const present = (...firms: OperatorCallFirm[]) => presentCallList(callListResponse({ firms }));

@@ -2,7 +2,7 @@
  * @module 책임: 주소의 통화에 내가 결과를 남길 수 있는지 정한다. 이미 결과를 남긴 통화와 다른 담당자의 통화를 다시 쓰지 않게 한다(#1693).
  */
 import type { OperatorCallResult, OperatorCallSheetV1Response } from '@/api/operator-calls';
-import { callerName } from '@/app/(admin)/admin/firms/_call-list/utils/call-standing';
+import { callerName } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
 
 export type CallAccess =
   /** 통화 중이거나, 결과를 남기지 않고 나온 내 통화다. */

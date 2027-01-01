@@ -14,10 +14,10 @@ import {
   recordOperatorCallResult,
   type RecordOperatorCallResultCommand
 } from '@/api/operator-calls';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import type { FirmToAdd } from '@/app/(admin)/admin/firms/_call-list/hooks/use-add-firm';
 import { useCallRefresh } from '@/app/(admin)/admin/firms/_call-list/hooks/use-call-refresh';
 import { useStartCall } from '@/app/(admin)/admin/firms/_call-list/hooks/use-start-call';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
 import { buildCallListRoute, CALL_LIST_ROUTE } from '@/routing/admin';
 import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';

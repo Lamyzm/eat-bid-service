@@ -9,13 +9,13 @@ import Link from 'next/link';
 import type { OperatorFirmV1Response } from '@/api/operator';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
-import { HolderTag } from '@/app/(admin)/admin/firms/_call-list/components/holder-tag';
-import { StartCallButton } from '@/app/(admin)/admin/firms/_call-list/components/start-call-button';
+import type { Holder } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
 import {
   presentCallFirm,
   recordFirmsText
-} from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
-import type { Holder } from '@/app/(admin)/admin/firms/_call-list/utils/call-standing';
+} from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
+import { HolderTag } from '@/app/(admin)/admin/firms/_call-list/components/holder-tag';
+import { StartCallButton } from '@/app/(admin)/admin/firms/_call-list/components/start-call-button';
 import { firmName } from '@/capabilities/operator-firm-browse';
 import { CALL_LIST_ROUTE } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';

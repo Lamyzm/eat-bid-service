@@ -8,7 +8,7 @@ import { useEffect, useId, useRef } from 'react';
 
 import { maxOperatorNoteBodyLength } from '@/api/operator';
 import type { NextFirm } from '@/app/(admin)/admin/firms/[supplierPartyId]/calls/[callId]/_utils/next-firm';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import { SavingLock } from '@/app/(admin)/admin/firms/_components/saving-lock';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
 import { FormFieldError, fieldMessages } from '@/shared/ui/form';

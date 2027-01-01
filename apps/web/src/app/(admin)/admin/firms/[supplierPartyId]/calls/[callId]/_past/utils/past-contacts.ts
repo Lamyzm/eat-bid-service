@@ -4,12 +4,11 @@
 import type { OperatorNote } from '@/api/operator';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import { CHANNEL_TEXT } from '@/app/(admin)/admin/_notes/utils/present-note';
-import { callerName } from '@/app/(admin)/admin/firms/_call-list/utils/call-standing';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { callerName } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
+import { DIFFICULTY_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/difficulty-text';
 import { compareInstants } from '@/shared/lib/instant-clock';
 import { kstDayOf, pastDayName } from '@/shared/lib/kst-text';
-
-import { DIFFICULTY_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/difficulty-text';
 
 export interface PastContact {
   readonly key: string;

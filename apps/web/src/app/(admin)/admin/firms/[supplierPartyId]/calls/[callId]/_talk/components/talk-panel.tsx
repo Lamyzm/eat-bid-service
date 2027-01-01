@@ -7,7 +7,7 @@ import { useId, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { OperatorCallResult, OperatorCallScript } from '@/api/operator-calls';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import { fillScript, type ScriptValues } from '@/app/(admin)/admin/firms/_script/utils/fill-script';
 import { Button } from '@/shared/ui/button';
 import { Segments } from '@/shared/ui/segments';

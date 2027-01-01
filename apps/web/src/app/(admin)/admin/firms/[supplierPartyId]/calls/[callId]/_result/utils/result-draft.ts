@@ -8,7 +8,7 @@ import type {
   OperatorCallResult,
   RecordOperatorCallResultCommand
 } from '@/api/operator-calls';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 
 import type { CallPhone } from './call-phone';
 

@@ -1,6 +1,6 @@
 /** @module 책임: 통화 화면의 머리를 그린다. 나가기, 누구에게 거는지, 크게 읽는 번호, 전화할 곳에서의 차례와 대본·결과 칸을 바꾸는 단추가 선다(#1693). */
-import type { CallFirm } from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';

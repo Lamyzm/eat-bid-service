@@ -15,7 +15,7 @@ import type {
 import {
   presentCallFirm,
   type CallFirm
-} from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
+} from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import type { FirmToAdd } from '@/app/(admin)/admin/firms/_call-list/hooks/use-add-firm';
 import { useCallSheet } from '@/app/(admin)/admin/firms/[supplierPartyId]/_firm/hooks/use-call-sheet';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';

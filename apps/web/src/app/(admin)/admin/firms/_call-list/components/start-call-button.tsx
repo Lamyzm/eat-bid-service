@@ -3,6 +3,7 @@
 
 import Link from 'next/link';
 
+import type { NextStep } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
 import { buildFirmCallRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
@@ -10,7 +11,6 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { FirmToAdd } from '../hooks/use-add-firm';
 import { useStartCall } from '../hooks/use-start-call';
-import type { NextStep } from '../utils/call-standing';
 import { SeatTakenDialog } from './seat-taken-dialog';
 
 interface StartCallButtonProps {

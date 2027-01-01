@@ -2,12 +2,11 @@
 'use client';
 
 import type { OperatorCallDifficulty } from '@/api/operator-calls';
-import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
-
 import {
   DIFFICULTIES,
   DIFFICULTY_TEXT
-} from '@/app/(admin)/admin/firms/_call-list/utils/difficulty-text';
+} from '@/app/(admin)/admin/firms/_call-firm/utils/difficulty-text';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
 interface DifficultyFieldProps {
   readonly labelledBy: string;

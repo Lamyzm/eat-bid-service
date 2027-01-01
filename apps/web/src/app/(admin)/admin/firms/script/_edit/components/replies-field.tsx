@@ -4,7 +4,7 @@
 import { useId, useRef } from 'react';
 
 import { operatorCallScriptLimits as limits, type OperatorCallResult } from '@/api/operator-calls';
-import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
