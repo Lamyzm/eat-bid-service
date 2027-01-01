@@ -21,6 +21,7 @@ import {
   revokeOperatorCustomerBusinessWith,
   type OperatorCustomerListInput
 } from './customers';
+import { getOperatorFirmListWith } from './firm-list';
 import { getOperatorFirmWith } from './firm-sales';
 import { searchOperatorFirmsWith } from './firms';
 import {
@@ -82,6 +83,8 @@ export const operatorQueryKeys = {
     ] as const,
   // 업체 한 곳 화면의 판들이다(#712). 업체 갈래 하나 아래 두어, `영업 안 함`을 켜 다시 연락할 날이 비면 연락 기록 판도 함께 다시 읽는다.
   firms: () => [...operatorQueryKeys.all(), 'firms'] as const,
+  // 업체 한 곳의 명령이 업체 갈래를 무효화할 때마다 전국 목록을 다시 받지 않게 따로 둔다. 목록은 화면에 들어올 때 다시 읽는다.
+  firmList: () => [...operatorQueryKeys.all(), 'firm-list'] as const,
   firmBoard: (supplierPartyId: string) => [...operatorQueryKeys.firms(), supplierPartyId] as const,
   firm: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'board'] as const,
@@ -208,6 +211,16 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerBusinessAreas(workspaceId),
         queryFn: ({ signal }) => getOperatorBusinessAreasWith(request, { workspaceId, signal })
+      });
+    },
+    firmList() {
+      return queryOptions({
+        queryKey: operatorQueryKeys.firmList(),
+        queryFn: ({ signal }) => getOperatorFirmListWith(request, { signal }),
+        // 업체 화면에서 `전화하지 않을 업체`로 정하고 돌아오면 그 업체가 목록에서 빠져 있어야 한다.
+        staleTime: queryFreshness.operatorFirm,
+        // 전국 업체를 한 번에 싣는 큰 답이고 수는 밤에 한 번 바뀐다. 창을 오갈 때마다 다시 받지 않는다.
+        refetchOnWindowFocus: false
       });
     },
     seatBoard() {
