@@ -2,7 +2,7 @@
 id: PRODUCT-EXTENSION-NEXT-PLAN
 status: draft
 canonical_for: extension-next-version-plan
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-16
 review_trigger: extension-panel-state-or-eat-screen-change
 ---
 
@@ -11,6 +11,8 @@ review_trigger: extension-panel-state-or-eat-screen-change
 결정은 [PDR-0023](../decisions/0023-extension-panel-per-eat-screen.md)(Proposed)이 소유한다. 이 문서는 그 결정의 까닭과 사용자 흐름,
 조사를 적는다. 화면·계약·구현 순서는 [`spec.md`](spec.md)에 있다. 지금 확장의 동작은 [`apps/extension/README.md`](../../../apps/extension/README.md)가
 정본이다.
+
+패널에 어느 공고·어느 사업장 값인지와 이번 달 선정 모델을 더하는 기획은 [`panel-model-and-context.md`](panel-model-and-context.md)(#967)에 있다.
 
 ## 1. 가치 — 한 문장
 
