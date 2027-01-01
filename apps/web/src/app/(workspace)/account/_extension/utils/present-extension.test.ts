@@ -9,10 +9,10 @@ const business = (businessId: string, firstEatObservedAt: string | null) => ({
 const OBSERVED = '2026-12-15T01:00:00Z';
 
 describe('크롬 확장 칸의 상태', () => {
-  test('연결된 사업장이 없으면 연결 전이고, 추가하면 무엇이 나오는지 말한다', () => {
+  test('연결된 사업장이 없으면 연결 전이고, 설치하면 무엇이 나오는지 말한다', () => {
     expect(extensionView([])).toMatchObject({ isConnected: false, name: '연결 전' });
     expect(extensionView([business('1', null)]).caption).toBe(
-      '추가하면 eaT 공고 옆에 eatbid 값이 나와요'
+      '설치하면 eaT 공고 옆에 eatbid 값이 나와요'
     );
   });
 
