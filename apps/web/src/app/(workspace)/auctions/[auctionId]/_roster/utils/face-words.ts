@@ -2,6 +2,7 @@
  * @module 책임: 결과가 나온 공고의 첫 자리가 고른 사업장의 결과를 말하는 글 — 큰 글(낙찰, 등수, 하한미달, 안 넣음)과 그 아래 줄 — 을 명단에서 정한다. 차이는 두 값에서만
  * 내고, 금액 차이는 두 금액이 다 있을 때만 말한다. 넣지 않은 사업장은 마감 전에 받은 추천을 낙찰값 아래에 적는다.
  */
+import { withJosa } from '@/shared/lib/josa';
 import { formatValuePercent, formatWon } from '@/shared/lib/number-format';
 
 import { toUnits } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
@@ -119,13 +120,20 @@ function receivedLines(
   floor: Floor | null
 ): readonly (string | null)[] {
   const offer = `추천 ${ratePercent(received)}`;
-  // 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 차이가 맞는다.
-  const shown = (rate: Rate) => rateOf(rateDigits(rate));
   if (floor !== null && received.at < floor.rate.at)
-    return [offer, gapText('하한', gapOf(shown(received), shown(floor.rate)))];
+    return [offer, writtenGapText('하한', received, floor.rate)];
   if (won === null) return [offer];
   if (winsIn(winningRoomOf(floor?.rate ?? null, won), received))
     return [offer, '넣었으면 낙찰인 값'];
-  const gap = gapOf(shown(received), shown(won));
-  return [offer, Number(gapDigits(gap)) === 0 ? '낙찰과 같은 값' : gapText('낙찰', gap)];
+  // 하한을 모르면 낙찰보다 낮은 값이 어느 자리였는지도 모른다.
+  return received.at < won.at ? [offer] : [offer, writtenGapText('낙찰', received, won)];
+}
+
+/** 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 맞고, 적힌 글만 같은 두 값은 같은 값이라 하지 않는다. */
+function writtenGapText(subject: string, rate: Rate, other: Rate): string {
+  if (rate.at === other.at) return `${withJosa(subject, '와/과')} 같은 값`;
+  const gap = gapOf(rateOf(rateDigits(rate)), rateOf(rateDigits(other)));
+  return Number(gapDigits(gap)) === 0
+    ? `${withJosa(subject, '와/과')} 차이 0.001%p 미만`
+    : gapText(subject, gap);
 }
