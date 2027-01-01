@@ -167,6 +167,9 @@ export function HelpScreen({
       data-on={place?.screen === id ? '' : undefined}
       aria-labelledby={labelledBy}
       tabIndex={-1}
+      // 첫 그림 전에 `shared/lib/named-view.ts`가 이 칸에 표지를 단다.
+      data-named-view=''
+      suppressHydrationWarning
     >
       {children}
     </section>
@@ -194,6 +197,9 @@ export function HelpShelf({
       role='group'
       aria-label={label}
       tabIndex={id === undefined ? undefined : -1}
+      // 이름이 있는 묶음에는 첫 그림 전에 `shared/lib/named-view.ts`가 표지를 단다.
+      data-named-view={id === undefined ? undefined : ''}
+      suppressHydrationWarning={id !== undefined}
     >
       {children}
     </div>

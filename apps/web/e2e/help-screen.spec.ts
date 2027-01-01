@@ -62,6 +62,33 @@ for (const width of [390, 1024, 1366, 1920, 2560]) {
   });
 }
 
+for (const [name, slot, id] of [
+  ['묶음이', 'help-shelf', 'start'],
+  ['글이', 'help-screen', 'extend']
+] as const) {
+  test(`바닥글을 읽기 전에 이미 주소의 ${name} 골라져 있다`, async ({ page }) => {
+    // 첫 그림이 언제 나올지는 기기마다 달라, 바닥글이 문서에 들어온 바로 그때 보이는 칸을 적어 둔다.
+    await page.addInitScript((selector) => {
+      const target = window as unknown as { eatbidShown?: string };
+      new MutationObserver((_, observer) => {
+        if (document.querySelector('[data-slot="site-footer"]') === null) return;
+        observer.disconnect();
+        // 같은 순간에 도는 화면의 표지 script까지 끝난 뒤, 그림이 나오기 전에 읽는다.
+        queueMicrotask(() => {
+          target.eatbidShown = [...document.querySelectorAll(selector)]
+            .filter((view) => getComputedStyle(view).display !== 'none')
+            .map((view) => view.id)
+            .join('+');
+        });
+      }).observe(document, { childList: true, subtree: true });
+    }, `[data-slot="${slot}"]`);
+    await page.goto(`/help#${id}`);
+    expect(
+      await page.evaluate(() => (window as unknown as { eatbidShown?: string }).eatbidShown)
+    ).toBe(id);
+  });
+}
+
 test('브라우저가 붙기 전에도 주소의 글이 첫 그림부터 보인다', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
