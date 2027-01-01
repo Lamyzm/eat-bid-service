@@ -123,9 +123,9 @@ def test_회차_실패를_알리지_않는_cron은_백업_신선도_판정이_�
     judged: dict[str, str] = {}
     for path in workflows.glob("*.yaml"):
         text = path.read_text(encoding="utf-8")
-        document = yaml.safe_load(text)
-        if document["kind"] == "CronWorkflow" and document["metadata"]["name"] in FRESHNESS_JUDGED_CRONS:
-            judged[document["metadata"]["name"]] = text
+        for document in yaml.safe_load_all(text):
+            if document["kind"] == "CronWorkflow" and document["metadata"]["name"] in FRESHNESS_JUDGED_CRONS:
+                judged[document["metadata"]["name"]] = text
 
     assert judged.keys() == FRESHNESS_JUDGED_CRONS
     # 그 cron이 올리는 접두사를 보는 신선도 기대가 있어야 한다.

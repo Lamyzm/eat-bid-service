@@ -168,7 +168,6 @@ def judge_backups(
         violations.append(
             Violation(
                 key=f"{expectation.key}:too-small",
-                severity=expectation.severity,
                 title=f"{expectation.title} — 마지막 백업이 너무 작다",
                 runbook=expectation.runbook,
                 detail=(
