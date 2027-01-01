@@ -22,7 +22,7 @@ export function useRegisterForm({
   const client = useQueryClient();
   const { scope } = useAccountScope();
   const refresh = useRefreshBusinesses();
-  // 까닭은 실패한 때의 목록으로 한 번 정한다. 그릴 때마다 정하면 그 사업장을 뺀 뒤 다른 까닭으로 바뀐다.
+  // 까닭은 실패한 때의 목록으로 한 번 정한다. 그릴 때마다 정하면 그 사업장을 삭제한 뒤 다른 까닭으로 바뀐다.
   const [failureText, setFailureText] = useState<string | null>(null);
   const register = useMutation({
     mutationFn: (businessNumber: string) => registerMyBusiness({ businessNumber }),

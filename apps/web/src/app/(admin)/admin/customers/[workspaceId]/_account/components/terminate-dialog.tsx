@@ -1,6 +1,6 @@
 /**
  * @module 책임: 계정 끄기 창을 그린다 — 끄는 날(지금·고른 날), 값이 끊기는 사업장 수, 사유(기본 없음), 고객 번호를 적어야 눌리는 단추
- * (admin-area §7.1). 운영 화면에서 확인 창은 이것 하나뿐이다. 폼과 명령은 `useTerminateForm`이 가진다.
+ * (admin-area §7.1). 폼과 명령은 `useTerminateForm`이 가진다.
  */
 'use client';
 

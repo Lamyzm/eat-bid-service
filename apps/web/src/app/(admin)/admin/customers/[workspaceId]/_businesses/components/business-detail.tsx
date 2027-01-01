@@ -1,6 +1,6 @@
 /**
  * @module 책임: 사업장 하나의 자세한 것을 그린다 — 등록일, 같은 번호를 등록한 고객, 넣을 지역, 함께 넣은 고객, 그 업체의 값과 성적으로 가는 길,
- * 사업장 빼기(admin-area §6). 고른 사업장 판과 새 고객 표의 펼친 줄이 함께 쓰며, 자리가 넓으면 함께 넣은 고객을 오른쪽에 나란히 둔다.
+ * 사업장 삭제(admin-area §6). 고른 사업장 판과 새 고객 표의 펼친 줄이 함께 쓰며, 자리가 넓으면 함께 넣은 고객을 오른쪽에 나란히 둔다.
  */
 'use client';
 
@@ -23,8 +23,8 @@ import { RevokeBusiness } from './revoke-business';
 interface BusinessDetailProps {
   readonly workspaceId: string;
   readonly business: OperatorCustomerBusiness;
-  /** 사업장을 빼면 이 자리가 사라진다. 초점을 보낼 사업장 제목이다. */
-  readonly headingId: string;
+  /** 삭제하면 이 자리가 사라진다. 알림과 초점은 부르는 쪽이 맡는다. */
+  readonly onRemoved: (businessNumber: string) => void;
   readonly today: Temporal.PlainDate;
   /** 등록일 위에 더할 줄(`DetailRow`)이다. */
   readonly children?: ReactNode;
@@ -58,7 +58,7 @@ export function DetailRow({
 export function BusinessDetail({
   workspaceId,
   business,
-  headingId,
+  onRemoved,
   today,
   children
 }: BusinessDetailProps) {
@@ -104,12 +104,7 @@ export function BusinessDetail({
           today={today}
         />
         <div className='grid @min-[34rem]:col-span-2'>
-          <RevokeBusiness
-            workspaceId={workspaceId}
-            registeredBusinessId={registeredBusinessId}
-            businessLabel={name}
-            headingId={headingId}
-          />
+          <RevokeBusiness workspaceId={workspaceId} business={business} onRemoved={onRemoved} />
         </div>
       </div>
     </div>

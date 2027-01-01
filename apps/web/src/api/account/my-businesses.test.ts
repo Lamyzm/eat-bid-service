@@ -13,6 +13,7 @@ import {
 import {
   clearMyBusinessLocationWith,
   registerMyBusinessWith,
+  revokeMyBusinessWith,
   setMyBusinessLocationWith
 } from './my-businesses';
 
@@ -109,5 +110,25 @@ describe('계정 Problem 변환', () => {
 
       expect(problem.matches(failure)).toBe(true);
     }
+  });
+});
+
+describe('등록 사업자 삭제', () => {
+  test('이미 삭제된 등록이라는 404는 끝난 것으로 보고, 다른 거절은 실패로 둔다', async () => {
+    const inputs: unknown[] = [];
+    await revokeMyBusinessWith(requestDouble(inputs, { status: 404, code: 'NOT_FOUND' }), {
+      businessId: '7'
+    });
+    expect(inputs).toHaveLength(1);
+
+    // bun 1.2의 `rejects`는 기다림을 놓친다.
+    const refused = await revokeMyBusinessWith(
+      requestDouble([], { status: 403, code: 'FORBIDDEN' }),
+      { businessId: '7' }
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(isAccountForbiddenError(refused)).toBe(true);
   });
 });

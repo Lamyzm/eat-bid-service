@@ -47,7 +47,6 @@ import { setOperatorBusinessSlotsWith } from './business-slots';
 import {
   dismissOperatorNewCustomerWith,
   renameOperatorCustomerWith,
-  revokeOperatorCustomerBusinessWith,
   type DismissNewCustomerResult
 } from './customers';
 import {
@@ -229,13 +228,6 @@ export function renameOperatorCustomer(
   name: string | null
 ): Promise<OperatorCustomerV1Response> {
   return renameOperatorCustomerWith(browserRequest, { workspaceId, name });
-}
-
-export function revokeOperatorCustomerBusiness(
-  workspaceId: string,
-  registeredBusinessId: string
-): Promise<OperatorCustomerV1Response> {
-  return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
 }
 
 /** 고객이나 업체에 연락 기록 한 줄을 남긴다. 같은 `requestId`를 다시 보내면 처음 남긴 줄이 그대로다. */

@@ -1,7 +1,7 @@
 /**
  * @module 책임: 운영 고객 한 명 화면(`/admin/customers/7`)을 브라우저에서 검사한다 — 칸을 넘은 계정의 띠와 사업장 칸, 고른 사업장의 `성적 보기`가
  * 옛 성적 화면(`/review?firm=`)이 아니라 운영 업체 성적 자리로 가는지, 업체와 이어지지 않은 사업장에는 그 링크가 없는지, 연락받을 사람의
- * 이름이 번호와 함께 보이는지, 맡은 지역이 그 고객을 고른 자리 화면으로 가는지(#1176, #1090, #1445, #1600). 고객과 이용권은 fixture 서버의 합성 표본이다.
+ * 이름이 번호와 함께 보이는지, 맡은 지역이 그 고객을 고른 자리 화면으로 가는지, 사업장을 삭제한 알림이 보이는 자리에서 초점을 받는지(#1176, #1090, #1445, #1600, #1683). 고객과 이용권은 fixture 서버의 합성 표본이다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -93,4 +93,57 @@ test('맡은 지역은 지역마다 한 줄이고, 줄과 지역 정하기는 �
     'href',
     '/admin/seats?customer=7'
   );
+});
+
+test('사업장 삭제는 확인 창에서 한 번 더 묻고, 삭제한 알림이 머리에 가리지 않은 채 초점을 받는다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/admin/customers/7');
+  // fixture 서버는 삭제를 기억하지 않는다. 삭제한 뒤의 답만 지금 고객으로 대신한다.
+  let sent = 0;
+  await page.route('**/customers/7/businesses/*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    sent += 1;
+    const customer = await page.request.get(
+      route
+        .request()
+        .url()
+        .replace(/\/businesses\/.*$/u, '')
+    );
+    return route.fulfill({ json: await customer.json() });
+  });
+  // 확인 창이 열리면 뒤의 제목은 접근성 나무에서 숨는다. 그래도 자리를 잰다.
+  const heading = page.getByRole('heading', { name: '사업장', exact: true, includeHidden: true });
+  const remove = page.getByRole('button', { name: /^사업장 삭제, /u });
+  const confirm = page.getByRole('alertdialog');
+  // 화면이 붙은 뒤에 눌러야 창이 열린다.
+  await expect(async () => {
+    await remove.click();
+    await expect(confirm).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  expect(sent).toBe(0);
+
+  // 삭제 단추까지 내려온 화면에서는 제목 줄이 붙박이 머리(64px) 뒤에 걸친다.
+  await heading.evaluate((element) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - 20);
+  });
+  await remove.click();
+  await page.waitForTimeout(600);
+  const top = await heading.evaluate((element) => element.getBoundingClientRect().top);
+  expect(top).toBeGreaterThan(0);
+  expect(top).toBeLessThan(40);
+  await confirm.getByRole('button', { name: '삭제' }).dblclick();
+  const notice = page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 삭제했어요$/u);
+  await expect(notice).toBeFocused();
+  await expect(confirm).toHaveCount(0);
+  const covered = await notice.evaluate((element) => {
+    const { left, top, height } = element.getBoundingClientRect();
+    return !element.contains(document.elementFromPoint(left + 4, top + height / 2));
+  });
+  expect(covered).toBe(false);
+  expect(sent).toBe(1);
 });
