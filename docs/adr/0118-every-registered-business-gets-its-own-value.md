@@ -4,6 +4,8 @@
 - Date: 2026-12-11
 - Superseded-in-part-by: [0124](0124-value-model-month-selection-rule.md) — 결정 1의 값 차례(K2 → B0 → 전국 규칙)를 "이번 달 선정 모델 → 그 업체 B0 → 전국 규칙"으로 바꾼다(2026-12-17, #1004).
   [0142](0142-opened-businesses-in-one-account-get-different-values.md) — 결정 3(형제 사업장끼리 비키지 않음)과 결정 2의 "계정의 다른 사업장을 보지 않는다", "어느 계정에서 봐도 같은 값"(이어받을 값이 그 계정에 이미 나갔을 때만 다름)을 바꾼다(2026-12-25, #1347).
+  [0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) — 결정 1과 5 가운데 이용권만 있으면 모든 공고의 값을 계산하고 주는 것을 바꾼다(2027-01-01, #1594). 계정이 든 자리의 지역에
+  열린 공고의 값만 계산하고 준다. 결정 5의 view는 그대로 쓴다.
 - Supersedes:
   - [ADR 0089](0089-account-pass-gates-values.md) 결정 4 — "학습 맞춤은 계정의 한 업체, 나머지 사업장은 그 업체를 뺀 집 안 조율 값"과
     "학습 지정 표가 값 모양을 정한다". 지정 표는 남기되 값 판정·장부·계산 대상에 쓰지 않는다(결정 4).

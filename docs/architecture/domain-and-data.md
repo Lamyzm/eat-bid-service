@@ -26,7 +26,7 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
-dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
+dataplane이 `app`을 읽는 곳은 다섯이다. `app`에는 쓰지 않는다.
 
 - 학습 맞춤 값을 계산할 업체를 고르려고 계산 대상 view `app.learned_pick_value_target`을 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 6).
   view는 이용권 × 등록 × 사업자번호 대조 × 학습 지정을 묶어 "이용권 계정의 학습 업체"를 내고, 소유자 권한으로 바닥 표를 읽으므로
@@ -38,6 +38,9 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
   넣고 뺀 것은 운영자 API만 쓰고, 계산 상태는 dataplane이 app에 적지 않고 성적 build 원장에서 파생한다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
+- 값을 계산할 공고를 고르려고 계정의 자리 `app.account_seat`의 계정, 지역, 넣은 시각, 뺀 시각 네 열을 SELECT한다([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 14).
+  품목과 넣은 운영자는 열지 않는다. 값이 빠졌는지 보는 감시도 같은 열을 읽는다.
+- 값 도달 감시(`value-coverage`, `value-target-drift`)가 view를 거치지 않고 견주려고 등록 사업장과 이용권 표에서 판정에 드는 열만 SELECT한다([ADR 0119](../adr/0119-pipeline-reliability-invariants.md) 결정 2).
 
 수집이 "정상이면 어떠해야 하나"는 `ingest.collection_source`가 소유한다([ADR 0092](../adr/0092-collection-expectations-in-one-ingest-table.md)).
 (source, mode)마다 예약 주기, 최소 건수(0건 성공 판정), 공고가 실제로 나온 마지막 회차 기준의 신선도와 판정 창을 분 단위 정수로 적고,
@@ -388,7 +391,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **grain은 (워크스페이스, 공고, 업체, 방법, 판, 하한율, 금액)이다.** 같은 값을 다시 내보내면 마지막 시각과 횟수만 고치고, 금액이나
   업체가 바뀌면 새 줄이다. 근거 열은 처음 내보낸 때의 것이다.
 - **업체(`supplier_party_id`)는 업체 하나에 보인 값에만 채운다**(학습 맞춤과 그 업체가 물러선 맞춤. 규칙 줄은 /work·확장 모두 ADR 0093 배포 전까지 비어 있다). 계정 전체에 보인
-  값(ADR 0093 배포 전의 전국 공식·이번 달 맞춤·아침 갱신)과 이 열이 생기기 전 줄은 비어 있다. ADR 0093 배포 뒤로는 이 셋도 값 받는 사업장
+  값(ADR 0093 배포 전의 전국 공식·이번 달 맞춤·아침 갱신)과 이 열이 생기기 전 줄은 비어 있다. 업체로 이어지지 않은 사업장이 받은 번호도 줄을 남기며 비어 있다. ADR 0093 배포 뒤로는 이 셋도 값 받는 사업장
   하나에 보이므로 그 업체를 채운다(업체로 이어지지 않은 받는 사업장이면 비어 있다). 빈 줄의 두 뜻은 판(`method_version`)으로 가른다. 한 계정의 사업장 여럿이 같은 금액을 받아도 업체마다 줄이
   갈려 중복 투찰을 업체 단위로 센다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 5). 공고 번호처럼 FK는 걸지 않는다.
 - **"내보냈다"이지 "넣었다"가 아니다.** 사용자가 eaT에 넣은 값은 `core.bid_submission` 관측만이 권위다. 장부와 개찰 명단을
@@ -412,6 +415,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **처음 읽는 요청이 그 공고의 번호를 한꺼번에 쓴다.** 목록·상세·확장이 같은 관문(`DecideTicketValues`)에 묻고, 관문은 공고를 번호 순서로 잠근 뒤 다시 읽어 없는 번호만 더한다. 쓰기에 실패한
   공고는 값을 내지 않는다. 마감된 공고에는 쓰지 않는다. 목록을 계산하는 중인 계정은 빼고 쓰고, 그 계정은 목록이 생긴 뒤 다음 번호를 받는다.
 - 번호를 받기 전에 업체 값을 본 번호는 화면 장부의 값을 마감까지 쓰고 이 표에 줄이 없다. 나머지 번호는 그 금액을 피한다.
+- **이 표에 번호가 있다는 것은 그 고객이 값을 봤다는 뜻이 아니다.** 마감 뒤 화면은 이 계정의 화면 장부에 방식과 비율이 같은 줄이 있는 번호만 `마감 전에 본 값`으로 낸다(ADR 0156 결정 2).
 - 차례는 공고가 올라온 시각, 등록·이용권 시각, K2가 있는지, 지난 투찰로만 정한다. 누가 언제 어느 화면에서 읽었는지와 언제 자리에 들었는지는 쓰지 않는다. 뒤에 들어온 사업장은 가장 큰 순번의 다음을 받는다.
 - 번호의 값을 언제 고정하는지는 `value-split/domain/ticket-fixing.ts` 하나가 정한다. 지금은 처음 쓸 때다. 옮기려면(#1540) 유일 제약에 회차를 더해야 같은 순번의 값을 한 줄 더 쓸 수 있다.
 - `ordering_bid_count`는 순서를 정할 때 센, 공고의 참가제한지역·품목에 넣은 투찰 수다(ADR 0148 결정 5).
@@ -491,8 +495,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   광주 다섯 구 코드는 이 자리에 든다. 규칙은 `packages/domain`의 `geo/seat-area.ts`가 갖는다. FK는 `code_value`까지만 막으므로 체계와 단위 검사는 서버가 진다.
   품목은 `eatbid:auction-item` 원자만이고 `품목 제한 없음`은 받지 않는다.
 - 기간, 상태, 결제 조건이 없다. 이용권이 끝나도 자리는 남는다.
-- **앞으로 넣을 공고의 값은 이 자리의 지역에 열린 공고에만 나간다**([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)). 읽는 곳은 서버 `entitlement/shared/notice-seats`(공고가 자리에 열렸는가)와
-  번호표(한 공고의 번호를 누가 나눠 받는가) 둘이고, 자리의 품목은 값에 쓰지 않는다.
+- **앞으로 넣을 공고의 값은 이 자리의 지역에 열린 공고에만 나간다**([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)). 읽는 곳은 서버 `entitlement/shared/notice-seats`(공고가 자리에 열렸는가), 서버의
+  번호표(한 공고의 번호를 누가 나눠 받는가), dataplane의 값 계산(어느 공고를 계산하는가) 셋이고, 자리의 품목은 값에 쓰지 않는다. 공고 목록과 기록과 분석은 자리로 막지 않는다.
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -553,7 +557,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **계산 대상 view(`app.learned_pick_value_target`, #379, #827):** 이용권이 지금 살아 있는 계정(`[시작, 끝)`, 취소 안 됨)의 업체로 이어진
   등록 사업장마다 한 줄(계정, 등록 사업장, 업체, 늘 `registered`인 `source`, `target_since`)이다(ADR 0118). 사업자번호는 서버와 같은 두 표기 정확 대조로 업체에 잇고, 업체가 둘
   이상이거나 아직 관측되지 않은 번호는 건너뛴다. 같은 번호가 다른 계정에 있어도 빼지 않는다(#473). 표가 아니라 view인 이유는 등록 뒤
-  처음 관측된 업체와 기간이 끝난 이용권이 쓰기 없이도 다음 읽기에 반영돼야 해서다. dataplane은 업체를 중복 없이 골라 계산한다.
+  처음 관측된 업체와 기간이 끝난 이용권이 쓰기 없이도 다음 읽기에 반영돼야 해서다. dataplane은 업체를 중복 없이 골라, 그 계정이 지금 든 자리의 지역에 열린 공고만 계산한다. 자리가 없는 계정의 업체는
+  view에 있어도 계산하지 않는다(ADR 0156 결정 14).
 - **사업장마다의 값(ADR 0118·0148·0156):** 자리에 열린 공고에서 등록 사업장은 모두 위 번호표의 값을 받는다. 순서는 K2 → 전국 규칙 둘이고, 한 공고의 사업장은 계정이 달라도 서로 다른
   금액을 받는다. 같은 사업자번호는 어느 계정에서 봐도 같은 값이다.
 - **값 모델 V6(ADR 0122, 2026-12-16, 계산만):** 서버가 B0와 같은 업체 자기 공고 창에서 기초금액 대역 × 예상 참여 수 대역 칸마다 따로 고른
@@ -1057,8 +1062,8 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 | `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` — 고른 배수와 값 20개의 목록 `ticket_multiples` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄. 목록은 서버가 번호를 줄 때 읽는다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)) |
 | `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
-값 표는 계산 대상 업체(이용권 계정의 학습 업체)와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
-값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
+값 표는 이용권 계정에 등록된 업체와, 그 계정이 든 자리의 지역에 열린 마감 전 하한 90% 공고의 짝만 담는다([ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 14). 계산하는 공고 수가 고객
+수와 함께 늘지 않게 한다. 자리를 새로 받거나 지역이 늘면 다음 5분 회차가 그 지역의 공고를 채운다. 한 업체에 줄이 없는 공고는 자리 밖일 수 있으므로, 줄 수를 업체끼리 견주지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
 

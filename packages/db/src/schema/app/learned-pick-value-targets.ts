@@ -7,6 +7,9 @@
  * 계산되므로, 표가 아니라 view로 둔다. dataplane은 이 view의 SELECT만 받는다 — view는 소유자 권한으로 바닥 표를 읽으므로 dataplane이
  * 이용권·사업장 표 자체에 닿지 않는다(`infra/base/db-provisioning.sql`).
  *
+ * 이 view는 이용권과 등록까지만 안다. 값을 만들 공고는 dataplane이 계정의 자리(`app.account_seat`)를 이어 그 지역에 열린 것만 고르고, 자리가 없는
+ * 계정의 업체는 여기에 있어도 계산하지 않는다(ADR 0156 결정 14).
+ *
  * 규칙의 권위는 서버다. 사업자번호→업체 대조는 `registered-business-queries.ts`의 `readBusinesses`(두 표기 정확 대조, 업체가 둘 이상이면
  * 잇지 않음, ADR 0032 §7), 이용권은 `drizzle-account-pass-store.ts`의 판정(취소 안 됨, `[시작, 끝)`)이다. 같은 번호가 다른 계정에 있어도
  * 빼지 않는다(#473). 둘 중 하나를 바꾸면 이 view와 둘을 묶는 서버 통합 시험을 같은 변경에서 고친다.
