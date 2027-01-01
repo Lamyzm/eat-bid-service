@@ -31,6 +31,7 @@ _도구 = REPOSITORY_ROOT / "tools/ops"
 _APP_표_행수 = (
     "principal",
     "workspace",
+    "account_seat",
     "market_seat",
     "auction_amount_assignment",
     "operator_recent_firm",
@@ -272,6 +273,11 @@ def test_전체_백업_뒤의_app_사본을_덮어도_행이_남고_외부_식�
             workspace,
             region,
             item,
+        )
+        connection.execute(
+            b"insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at,"
+            b" added_by_principal_id) values (%s, %s, %s, now(), %s)",
+            (workspace, region, item, principal),
         )
         old_attempt = _공고(connection, "BID-OLD")
         old_party = _업체(connection, "NUMBER-OLD")
