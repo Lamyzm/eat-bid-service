@@ -75,6 +75,9 @@ describe("공고 장부 값 환산", () => {
     // 89.001 × 990,000 / 1,000,000 = 88.11099
     expect(baseRelativeOf("89.001", money("990000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("88.1110", 4)));
     expect(baseRelativeOf("90.000", money("990000.00"), money("0.00"))).toBeNull();
+    // 음수나 10,000% 이상인 사정률은 던지지 않고 값 없음이다. 하나가 던지면 그 회차가 든 응답 전체가 실패한다.
+    for (const rate of ["-0.001", "10000.000"]) expect(baseRelativeOf(rate, money("990000.00"), money("1000000.00"))).toBeNull();
+    expect(baseRelativeOf("9999.999", money("1000000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("9999.9990", 4)));
   });
 
   // 운영 attempt 6970195(국방부 적격심사, 2026-12-13 읽기 전용 조회): 기초금액 81,304,000원에 예정가격이 단가 14,509원으로 적혔다.
