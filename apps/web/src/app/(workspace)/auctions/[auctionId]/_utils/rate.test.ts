@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { gapOf, gapPhrase, gapSigned, gapSize, rateDigits, rateOf, ratePercent } from './rate';
+import {
+  gapDigits,
+  gapOf,
+  gapPhrase,
+  gapSigned,
+  gapSize,
+  rateDigits,
+  rateOf,
+  ratePercent
+} from './rate';
 
 describe('기초금액 대비 % 글자', () => {
   test('누구의 값이든 셋째 자리에서 버리고, 표에 쓰는 글자는 % 기호만 다르다', () => {
@@ -21,6 +30,13 @@ describe('기초금액 대비 % 글자', () => {
     expect(gapSigned(gapOf(rateOf('89.0121'), rateOf('89.0125')))).toBe('0.001%p 미만');
     expect(gapSigned(gapOf(rateOf('89.0121'), rateOf('89.0121')))).toBe('0.000%p');
     expect(gapSigned(gapOf(rateOf('89.0129'), rateOf('88.9990')))).toBe('+0.013%p');
+  });
+
+  test('좁은 칸의 차이는 단위를 떼고, 다른 값이면 0 대신 0.001보다 작다고 적는다', () => {
+    const floor = rateOf('88.9990');
+    expect(gapDigits(gapOf(rateOf('89.0129'), floor))).toBe('+0.013');
+    expect(gapDigits(gapOf(rateOf('88.9994'), floor))).toBe('<0.001');
+    expect(gapDigits(gapOf(floor, floor))).toBe('0.000');
   });
 
   test('견준 값과의 차이를 문장으로 말한다', () => {

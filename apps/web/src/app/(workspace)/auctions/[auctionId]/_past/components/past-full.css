@@ -28,7 +28,11 @@
     align-items: center;
     gap: 0.375rem 0.5rem;
   }
-  [data-slot='past-read'] [data-part] {
+  [data-slot='past-join'] {
+    display: flex;
+  }
+  [data-slot='past-read'] [data-part],
+  [data-slot='past-join'][data-idle] {
     display: none;
   }
   [data-slot='past-stage'] {
@@ -57,7 +61,7 @@
   /* 줄 끝 요약(`낙찰 1 / 11건`)이 보이는 폭이다. */
   @media (768px <= width < 1024px) {
     [data-slot='past-stage'] {
-      grid-template-columns: 6.5rem minmax(0, 1fr) 6rem;
+      grid-template-columns: 7.25rem minmax(0, 1fr) 6rem;
     }
   }
   @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
@@ -96,6 +100,11 @@
       }
       [data-slot='past-tools'] {
         flex-wrap: nowrap;
+      }
+      /* 한 줄에 설 때는 오른쪽 끝에 맞춰 서므로, 쓰지 않는 스위치의 자리를 비워 둬야 다른 단추가 움직이지 않는다. */
+      [data-slot='past-join'][data-idle] {
+        display: flex;
+        visibility: hidden;
       }
     }
   }

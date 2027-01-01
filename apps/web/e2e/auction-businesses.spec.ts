@@ -193,6 +193,25 @@ test('다른 칸을 펼쳐도 고른 사업장의 값과 복사, 마감까지 �
   await opened(page, 'past');
 });
 
+test('오른쪽 위로 비킨 칸은 줄 수가 다른 사업장으로 바꿔도 제목과 숫자가 제자리다', async ({
+  page
+}) => {
+  const tops = async (notice: string, business: string) => {
+    await openNotice(page, `${notice}?open=past&biz=${business}`, { account: '3-mixed' });
+    await opened(page, 'past');
+    return tile(page, 'roster').evaluate((aside) =>
+      ['tile-title', 'tile-number'].map((slot) =>
+        Math.round(aside.querySelector(`[data-slot="${slot}"]`)!.getBoundingClientRect().top)
+      )
+    );
+  };
+  for (const notice of [NOTICE.opened, NOTICE.upcoming, NOTICE.upcomingOtherFloor]) {
+    const first = await tops(notice, '301');
+    for (const business of ['302', '303'])
+      expect(await tops(notice, business), `${notice} ${business}`).toEqual(first);
+  }
+});
+
 test('유찰 공고는 재공고 날짜와 넣은 사업장의 값을 보이고, 넣지 않은 사업장에는 마감 전에 받은 추천을 보인다', async ({
   page
 }) => {

@@ -4,7 +4,9 @@ import { cn } from '@/shared/lib/cn';
 import { PlotMark } from '@/app/(workspace)/auctions/[auctionId]/_components/plot-mark';
 import type { PastLine } from '../utils/past-lines';
 
-export function LineIcon({ line }: { readonly line: PastLine }) {
+export type IconLine = Pick<PastLine, 'kind' | 'look' | 'on'>;
+
+export function LineIcon({ line }: { readonly line: IconLine }) {
   return (
     <svg
       viewBox='0 0 18 18'
@@ -16,7 +18,7 @@ export function LineIcon({ line }: { readonly line: PastLine }) {
   );
 }
 
-function Shape({ line: { kind, look } }: { readonly line: PastLine }) {
+function Shape({ line: { kind, look } }: { readonly line: IconLine }) {
   switch (kind) {
     case 'floor':
       return <path d='M2 9h14' className={look.stroke} strokeWidth={3.5} strokeLinecap='round' />;

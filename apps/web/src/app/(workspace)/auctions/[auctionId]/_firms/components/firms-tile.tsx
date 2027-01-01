@@ -11,6 +11,8 @@ import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-s
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { FIRMS_TILE } from '../utils/tile';
 import { FirmsFace } from './firms-face';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './firms-full.css';
 
 const FirmsFull = lazyFull(() => import('./firms-full'));
 

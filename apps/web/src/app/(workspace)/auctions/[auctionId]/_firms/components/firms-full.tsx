@@ -23,7 +23,6 @@ import type { ItemCounts } from '../utils/item-counts';
 import { RANKED_NOTICES } from '../utils/firm-rows';
 import { FirmRecord } from './firm-record';
 import { RankTable } from './rank-table';
-import './firms-full.css';
 
 const SHEET = '누가 몇 등이었나';
 const SORTS = [

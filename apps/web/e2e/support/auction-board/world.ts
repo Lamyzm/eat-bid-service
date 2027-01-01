@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 상세(#1181·#1183) 브라우저 시험이 쓰는 지어낸 학교 하나의 두 해치 회차와 명단을 만든다. 같은 씨앗이라 실행마다 같은 값이고, 날짜만 오늘을
+ * @module 책임: 공고 상세(#1181·#1183) 브라우저 시험이 쓰는 지어낸 학교 하나의 일곱 해치 회차와 명단을 만든다. 같은 씨앗이라 실행마다 같은 값이고, 날짜만 오늘을
  * 따라 움직인다. 학교·업체 이름과 번호는 모두 지어낸 것이다.
  */
 import type { AuctionItemAtom } from '@eatbid/contracts/api/v1/auctions';
@@ -303,6 +303,36 @@ export function schoolRounds(): readonly Round[] {
   ].toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
 }
 
+/** 두 해보다 오래된 공고다. 열두 날마다 하나이고 셋 가운데 하나가 육류다. 한 해는 육류 공고가 없다. 첫 공고는 일곱 해쯤 앞이다. */
+const OLDER_COUNT = 210;
+const OLDER_FROM = 9_600;
+const OLDER_ID = /^9[67]\d\d$/;
+let older: { readonly day: string; readonly rounds: readonly Round[] } | null = null;
+
+/** 공고마다 명단을 지어내느라 느려 하루에 한 번만 만든다. */
+function olderRounds(): readonly Round[] {
+  const day = kstAt(0);
+  if (older?.day === day) return older.rounds;
+  const rounds = Array.from({ length: OLDER_COUNT }, (_unused, index) => {
+    const isMeat = index % 3 === 0 && (index < 90 || index >= 120);
+    return round({
+      id: String(OLDER_FROM + index),
+      seed: 4_001 + index * 19,
+      openedAt: kstAt(-800 - index * 12),
+      items: isMeat ? ['육류'] : OTHER_ITEMS[index % OTHER_ITEMS.length]!,
+      floorRate: index % 11 === 6 ? '88.000' : '90.000'
+    });
+  });
+  older = { day, rounds };
+  return rounds;
+}
+
+/** 지난 회차의 공고 하나를 찾는다. 오래된 공고는 그 번호를 물을 때만 만든다. */
+export function pastRound(auctionId: string): Round | undefined {
+  const rounds = OLDER_ID.test(auctionId) ? olderRounds() : schoolRounds();
+  return rounds.find(({ id }) => id === auctionId);
+}
+
 function withoutHousehold(target: Round): Round {
   return {
     ...target,
@@ -313,7 +343,7 @@ function withoutHousehold(target: Round): Round {
 
 /** 그 학교의 지난 회차다. 학교가 달라도 어제 개찰한 공고 하나만 다르다. */
 export function roundsOf(organizationId: string | null): readonly Round[] {
-  const rounds = schoolRounds();
+  const rounds = [...schoolRounds(), ...olderRounds()];
   return organizationId === NOT_ENTERED_ORGANIZATION_ID
     ? rounds.map((target) => (target.id === OPENED_ID ? withoutHousehold(target) : target))
     : rounds;

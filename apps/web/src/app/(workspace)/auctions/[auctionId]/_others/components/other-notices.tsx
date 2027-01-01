@@ -1,5 +1,5 @@
 /**
- * @module 책임: 다른 공고로 옮겨 가는 창을 연다. 같은 날 이 학교의 공고가 있고, 개찰 전에는 내 지역의 열린 공고도 고른다. 보일 것이 없으면 단추도 없다.
+ * @module 책임: 다른 공고로 옮겨 가는 창을 연다. 같은 날 이 학교의 공고가 있고, 개찰 전에는 내 지역의 열린 공고도 고른다. 보일 것이 없으면 단추의 자리만 비워 둔다.
  */
 'use client';
 
@@ -27,11 +27,12 @@ export function OtherNotices() {
   const [picked, setPicked] = useState<Which>('same');
   // 지역은 기준 사업장의 것이라 사업장이 없으면 고를 지역도 없다.
   const near = before === true ? standing : null;
-  if (notices.length === 0 && near === null) return null;
+  const isEmpty = notices.length === 0 && near === null;
   const which = notices.length === 0 ? 'near' : near === null ? 'same' : picked;
   return (
     <Popover>
-      <PopoverTrigger appearance='bare' className={HEADER_TRIGGER}>
+      {/* 개찰한 공고는 화면이 선 뒤에야 같은 날 공고를 안다. 그때 단추를 세우면 옆의 `공고 정보`를 민다. 처음부터 세우고 눈과 읽기 도구에서만 감춘다. */}
+      <PopoverTrigger appearance='bare' className={cn(HEADER_TRIGGER, isEmpty && 'invisible')}>
         다른 공고
       </PopoverTrigger>
       <PopoverContent

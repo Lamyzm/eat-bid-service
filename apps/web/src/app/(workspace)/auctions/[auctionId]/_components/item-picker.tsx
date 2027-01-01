@@ -23,6 +23,7 @@ export function ItemPicker({
   items,
   amount,
   note,
+  isEmptyPickable = false,
   className,
   onItems,
   onReset,
@@ -35,6 +36,8 @@ export function ItemPicker({
   readonly amount: string;
   /** 무엇을 센 건수인지다(`이 학교 최근 2년 낙찰`). */
   readonly note: string;
+  /** 센 기간보다 넓게 보는 칸이 켠다. 센 기간에는 없어도 그 밖에는 있을 수 있어 0건인 품목도 고른다. */
+  readonly isEmptyPickable?: boolean;
   readonly className?: string;
   readonly onItems: (items: readonly ItemPick[]) => void;
   readonly onReset: () => void;
@@ -65,7 +68,7 @@ export function ItemPicker({
           <PickRow
             key={item}
             checked={items.includes(item)}
-            disabled={count === 0 && !items.includes(item)}
+            disabled={count === 0 && !isEmptyPickable && !items.includes(item)}
             count={formatCount(count)}
             onToggle={() => onItems(toggleItem(items, item))}
           >

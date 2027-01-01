@@ -45,6 +45,11 @@ export function narrowDatedText(instant: string, basis: string | undefined): str
   return isPastYear(instant, basis) ? dotDateOf(instant) : monthDayText(instant);
 }
 
+/** 고른 공고의 날짜다. 여러 해의 공고가 함께 있으면 해를 붙인다(`25.11.20`). */
+export function pickedDayText(instant: string, year: boolean): string {
+  return year ? dotDateOf(instant) : monthDayText(instant);
+}
+
 /** 앞으로 개찰할 공고는 해가 바뀌어도 해를 붙이지 않는다. */
 function isPastYear(instant: string, basis: string | undefined): boolean {
   return basis !== undefined && yearText(instant) < yearText(basis);
