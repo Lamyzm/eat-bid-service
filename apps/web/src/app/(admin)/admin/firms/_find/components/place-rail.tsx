@@ -102,7 +102,7 @@ export function PlaceRail({ view, onPlace, onRetryOccupied }: PlaceRailProps) {
 }
 
 const LINE =
-  'h-auto min-h-11 w-full items-center rounded-nav px-2.5 py-1 text-start text-control font-semibold text-ink-1 aria-[current=true]:bg-brand-weak-2 aria-[current=true]:text-brand-strong';
+  'h-auto min-h-11 w-full items-center rounded-nav px-2.5 py-1 text-start whitespace-normal text-control font-semibold text-ink-1 aria-[current=true]:bg-brand-weak-2 aria-[current=true]:text-brand-strong';
 
 function PlaceLine({
   row,
@@ -125,14 +125,9 @@ function PlaceLine({
         className={cn(LINE, 'grid grid-cols-[minmax(0,1fr)_2.75rem_3rem] gap-1.5')}
       >
         <span className='min-w-0'>
-          <span className='block truncate' title={row.name}>
-            {row.name}
-          </span>
+          <span className='block break-keep wrap-anywhere'>{row.name}</span>
           {row.customers === null ? null : (
-            <span
-              className='block truncate text-label font-normal text-ink-2'
-              title={row.customers}
-            >
+            <span className='block text-label font-normal break-keep wrap-anywhere text-ink-2'>
               고객 {row.customers}
             </span>
           )}

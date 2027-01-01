@@ -66,12 +66,14 @@ export function firmColumns({
       sortDescFirst: false,
       header: '상호',
       cell: ({ row: { original } }) => (
-        <FirmLink id={original.firm.supplierPartyId} name={original.name} />
+        // 짧은 상호는 한 줄로 두고, 이 폭을 넘는 상호만 줄을 바꾼다.
+        <div className='w-max max-w-51 whitespace-normal @max-2xl/panel:max-w-44'>
+          <FirmLink id={original.firm.supplierPartyId} name={original.name} />
+        </div>
       ),
       meta: {
         headClassName: `${TEXT.headClassName} sticky start-0 z-2 bg-surface ps-5`,
-        cellClassName:
-          'sticky start-0 z-1 max-w-56 bg-panel ps-5 group-hover/firm:bg-surface @max-2xl/panel:max-w-36'
+        cellClassName: 'sticky start-0 z-1 bg-panel ps-5 group-hover/firm:bg-surface'
       }
     }),
     ...(showPlace

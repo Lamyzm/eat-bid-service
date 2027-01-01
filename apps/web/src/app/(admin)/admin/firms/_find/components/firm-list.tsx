@@ -81,9 +81,7 @@ function FirmLine({
       <div className='min-w-0'>
         <FirmLink id={firm.supplierPartyId} name={name} />
         {note === null ? null : (
-          <p className='truncate text-label text-ink-2' title={note}>
-            {note}
-          </p>
+          <p className='text-label break-keep wrap-anywhere text-ink-2'>{note}</p>
         )}
       </div>
       <p className='text-control tabular-nums @2xl/panel:text-end @max-2xl/panel:text-ink-2'>
@@ -96,12 +94,12 @@ function FirmLine({
   );
 }
 
+/** 상호는 뒤쪽이 서로 다르다. 길어도 자르지 않고 줄을 바꾼다. */
 export function FirmLink({ id, name }: { readonly id: string; readonly name: string }) {
   return (
     <Link
       href={buildFirmRoute(id)}
-      title={name}
-      className='block truncate text-body font-bold underline-offset-4 hover:underline'
+      className='block text-body font-bold break-keep wrap-anywhere underline-offset-4 hover:underline'
     >
       {name}
     </Link>

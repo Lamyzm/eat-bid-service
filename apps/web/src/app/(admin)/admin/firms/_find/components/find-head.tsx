@@ -46,31 +46,31 @@ export function FindHead({
   const placeName = view.place?.name ?? '전체';
   return (
     <div className='flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2.5 ps-5 pe-4 @max-2xl/panel:px-4'>
-      {view.searching ? (
-        <h2 className='text-section font-extrabold tabular-nums'>찾은 업체 {count}</h2>
-      ) : (
-        <>
-          <PlaceSheet
-            name={placeName}
-            count={count}
-            renderPlaces={renderPlaces}
-            className={railHidden ? undefined : '@4xl/find:hidden'}
-          />
-          {railHidden ? null : (
-            <h2 className='hidden text-section font-extrabold tabular-nums @4xl/find:block'>
-              {placeName} {count}
-            </h2>
-          )}
-        </>
-      )}
-      {note === null ? null : (
-        <p
-          className='min-w-0 flex-1 truncate text-control text-ink-2 @max-2xl/panel:order-last @max-2xl/panel:basis-full'
-          title={note}
-        >
-          {note}
-        </p>
-      )}
+      {/* 한 줄에 다 들어가지 않으면 글이 이름 아래로 내려간다. 좁은 판에서는 늘 맨 아랫줄이다. */}
+      <div className='flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-3 @max-2xl/panel:contents'>
+        {view.searching ? (
+          <h2 className='text-section font-extrabold tabular-nums'>찾은 업체 {count}</h2>
+        ) : (
+          <>
+            <PlaceSheet
+              name={placeName}
+              count={count}
+              renderPlaces={renderPlaces}
+              className={railHidden ? undefined : '@4xl/find:hidden'}
+            />
+            {railHidden ? null : (
+              <h2 className='hidden text-section font-extrabold tabular-nums @4xl/find:block'>
+                {placeName} {count}
+              </h2>
+            )}
+          </>
+        )}
+        {note === null ? null : (
+          <p className='text-control text-ink-2 @max-2xl/panel:order-last @max-2xl/panel:basis-full'>
+            {note}
+          </p>
+        )}
+      </div>
       <div className='ms-auto flex flex-wrap items-center gap-2'>
         {changed.slice(0, SHOWN_CONDITIONS).map(({ id, label, undo }) => (
           <Button
@@ -112,9 +112,11 @@ function PlaceSheet({
       <h2 className={cn('max-w-full min-w-0', className)}>
         <SheetTrigger
           render={<Button variant='secondary' size='sm' />}
-          className='h-11 max-w-full text-section font-extrabold tabular-nums'
+          className='h-auto min-h-11 max-w-full py-1 text-start text-section font-extrabold whitespace-normal tabular-nums'
         >
-          <span className='truncate'>{name}</span> {count}
+          <span className='min-w-0 break-keep wrap-anywhere'>
+            {name} {count}
+          </span>
           <Icons.chevronDown aria-hidden />
         </SheetTrigger>
       </h2>

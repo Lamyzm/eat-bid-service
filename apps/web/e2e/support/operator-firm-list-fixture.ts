@@ -30,7 +30,7 @@ const AREAS = [
   '경북/안동시',
   '제주/제주시',
   '전남/목포시',
-  '충남/천안시'
+  '충북/청주시 흥덕구'
 ].map((label, index) => ({
   codeValueId: `9${10_000 + index}`,
   scheme: 'eat:eligibility-area',
@@ -48,6 +48,9 @@ export const FIRM_RULE: OperatorFirmListRule = {
   excludedAreaCodeValueIds: [AREAS[6]!.codeValueId],
   changedAt: '2026-12-18T01:00:00Z'
 };
+
+/** 상호가 길어 뒤쪽이 잘리기 쉬운 업체다. 앞은 처음 화면의 첫 줄에, 뒤는 뺀 까닭이 둘인 업체라 찾을 때만 나온다. */
+const LONG_NAMED = new Set([588, 318]);
 
 /** 같은 차례로 늘 같은 수를 준다. 시험을 다시 돌려도 목록이 바뀌지 않는다. */
 function roll(seed: number, salt: number): number {
@@ -72,7 +75,10 @@ function listedFirm(index: number): OperatorListedFirm {
   const name = ['예시푸드', '예시축산', '보기유통'][index % 3]!;
   return {
     supplierPartyId: `${5_000 + index}`,
-    supplierLabel: index === 11 ? null : `${name} ${index + 1}`,
+    supplierLabel:
+      index === 11
+        ? null
+        : `${LONG_NAMED.has(index) ? '농업회사법인 주식회사 ' : ''}${name} ${index + 1}`,
     bidCount,
     awardedCount,
     averageAwardCount: average.toFixed(1),

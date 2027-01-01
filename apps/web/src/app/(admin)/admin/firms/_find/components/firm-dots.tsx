@@ -41,6 +41,10 @@ export function FirmDots({ view, axis, rule, periodName, pinnedId, onPin }: Firm
             그 밖의 업체 {formatCount(scope.length - listed.length, '곳')}
           </DotKey>
         )}
+        <span className='flex items-center gap-1.5'>
+          <span aria-hidden className='h-0.5 w-4 bg-ink-4' />
+          참여 업체 평균
+        </span>
         <span className='ms-auto'>세로: 참여 업체 평균 대비 낙찰</span>
       </p>
       {/* 1366×768에서 고른 업체 한 줄까지 한눈에 들어오는 높이다. 넓은 판에서만 키운다. */}
@@ -61,7 +65,6 @@ export function FirmDots({ view, axis, rule, periodName, pinnedId, onPin }: Firm
               width={width}
               height={height}
               frame={frame}
-              groupText={group === 'all' ? null : groupText}
               pinnedId={pinnedId}
               onPin={onPin}
             />

@@ -34,6 +34,21 @@ async function open(page: Page, search = '') {
   await hydrated(main(page).getByRole('searchbox', { name: '상호명으로 검색' }));
 }
 
+/** 칸보다 길어 뒤가 잘린 글이다. 낭독기만 읽는 1px 글은 뺀다. */
+function clippedTexts(page: Page) {
+  return main(page).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>('*')]
+      .filter(
+        (node) =>
+          node.clientWidth > 1 &&
+          [...node.childNodes].some(({ nodeType }) => nodeType === Node.TEXT_NODE) &&
+          getComputedStyle(node).overflow !== 'visible' &&
+          (node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1)
+      )
+      .map(({ textContent }) => textContent)
+  );
+}
+
 /** 읽기 응답을 이 자료로 바꾼다. 자료의 기준이 없거나 아직 세지 않은 때를 만든다. */
 async function answer(page: Page, body: ReturnType<typeof firmList>) {
   await page.route(
@@ -143,7 +158,34 @@ test('점을 누르면 그 업체가 그림 아래에 나오고 1366 화면에 �
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(lines(page)).not.toHaveAttribute('data-firm', first!);
+
+  // 선과 칠한 자리의 이름은 범례에만 적는다. 그림 안에 적으면 그 밑의 점이 보이지 않는다.
+  await expect(panel(page).getByText('참여 업체 평균', { exact: true })).not.toHaveCount(0);
+  await expect(dots.getByText('참여 업체 평균', { exact: true })).toHaveCount(0);
+  await expect(dots.getByText('많이 넣고 낙찰은 적은 업체')).toHaveCount(0);
 });
+
+for (const width of [390, 1366]) {
+  test(`${width}px에서 긴 상호와 뺀 까닭과 제목 옆 글이 잘리지 않고 상호는 두 줄 안에 든다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const search = `q=${encodeURIComponent('농업회사법인 주식회사')}&shown=inactive`;
+    for (const view of ['list', 'table']) {
+      await open(page, `?${search}&view=${view}`);
+      await expect(panel(page).getByText('목록에서 뺀 업체도 함께 찾아요')).toBeVisible();
+      const names = panel(page).getByRole('link', { name: /^농업회사법인 주식회사/u });
+      await expect(names).toHaveCount(2);
+      expect(await clippedTexts(page), view).toEqual([]);
+      const lineCounts = await names.evaluateAll((links) =>
+        links.map((link) =>
+          Math.round(link.clientHeight / Number.parseFloat(getComputedStyle(link).lineHeight))
+        )
+      );
+      expect(Math.max(...lineCounts), view).toBeLessThanOrEqual(2);
+    }
+  });
+}
 
 test('전체 표의 머리글을 누르면 그 열의 순서로 서고 주소에 남는다', async ({ page }) => {
   await open(page, '?place=all&view=table');
@@ -246,7 +288,7 @@ test('높은 투찰을 아직 세지 않았으면 낙찰이 적은 업체를 나
 });
 
 for (const width of [390, 768, 1366, 1920, 2560]) {
-  test(`${width}px에서 세 가지 보기가 옆으로 넘치지 않는다`, async ({ page }) => {
+  test(`${width}px에서 세 가지 보기가 옆으로 넘치지 않고 잘린 글이 없다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     for (const view of ['list', 'dots', 'table']) {
       await open(page, `?place=all&view=${view}`);
@@ -254,6 +296,7 @@ for (const width of [390, 768, 1366, 1920, 2560]) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect(over, view).toBeLessThanOrEqual(0);
+      expect(await clippedTexts(page), view).toEqual([]);
     }
   });
 }
