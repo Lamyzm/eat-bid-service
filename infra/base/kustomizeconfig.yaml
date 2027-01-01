@@ -6,3 +6,10 @@ images:
   # (2026-09-11 감시 첫 회차 실측, EAT-170). WorkflowTemplate 경로만으로는 덮이지 않는다.
   - path: spec/workflowSpec/templates[]/container/image
     kind: CronWorkflow
+# generator가 이름 뒤에 붙인 해시를 CronWorkflow의 volume에도 옮긴다. 이 경로가 없으면 파드가 해시 없는 이름의 ConfigMap을 찾다 시작하지 못한다.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/workflowSpec/templates/volumes/configMap/name
+        kind: CronWorkflow
