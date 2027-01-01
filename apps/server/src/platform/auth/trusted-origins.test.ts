@@ -4,16 +4,15 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { createTestAuthOn, openSessionBrowser, signInThroughAdapter, TEST_ORIGIN } from "../../../fixtures/auth-session.fixture";
 import { AUTH_BASE_PATH } from "./auth-instance";
 
+// provider는 자기 주소(`baseURL`)의 origin을 목록과 상관없이 받는다. 목록을 보려면 그것과 다른 웹 origin이 있어야 한다.
+const OTHER_WEB = "https://admin.example.com";
 const EXTENSION = `chrome-extension://${"p".repeat(32)}`;
 const OTHER_EXTENSION = `chrome-extension://${"a".repeat(32)}`;
 
 type Row = Record<string, unknown>;
 const store: Record<string, Row[]> = Object.fromEntries(Object.values(authTableNames).map((name) => [name, []]));
-const { auth } = createTestAuthOn({ adapter: memoryAdapter(store), schemaOptions: authSchemaOptions }, [TEST_ORIGIN, EXTENSION]);
-const context = await auth.$context;
-const { sessionConfig: { expiresIn, updateAge }, authCookies } = context;
-// provider는 시험 환경에서 Origin 검사를 끈다. 켜지 않으면 아래 시험이 모두 아무것도 확인하지 않는다.
-context.skipOriginCheck = false;
+const { auth } = createTestAuthOn({ adapter: memoryAdapter(store), schemaOptions: authSchemaOptions }, [TEST_ORIGIN, OTHER_WEB, EXTENSION]);
+const { sessionConfig: { expiresIn, updateAge }, authCookies } = await auth.$context;
 const sessions = () => store[authTableNames.session]!;
 const secondsLeft = () => ((sessions()[0]!.expiresAt as Date).getTime() - Date.now()) / 1000;
 
@@ -34,15 +33,17 @@ function writingPaths(): readonly string[] {
 
 describe("인증 provider가 받는 origin", () => {
   test("허용 목록의 확장은 세션 확인의 답이 권하면 저장된 만료와 세션 쿠키 수명을 함께 늘린다", async () => {
-    const check = openSessionBrowser(auth, await signInPastWindow(), EXTENSION);
+    const signedIn = await signInPastWindow();
+    const check = openSessionBrowser(auth, signedIn, EXTENSION);
 
     expect((await check("GET")).answer?.needsRefresh).toBe(true);
     const renewed = await check("POST");
 
     expect(secondsLeft()).toBeGreaterThan(expiresIn - 60);
     expect(renewed.issuedMaxAges.get(authCookies.sessionToken.name)).toBe(expiresIn);
-    // 늘어난 뒤에는 권하지 않으므로 같은 날 패널을 다시 열어도 확장이 갱신을 보내지 않는다.
-    expect((await check("GET")).answer?.needsRefresh ?? false).toBe(false);
+    // 늘어난 뒤에는 권하지 않으므로 같은 날 패널을 다시 열어도 확장이 갱신을 보내지 않는다. 사본 쿠키로 답하면 `needsRefresh` 칸 자체가 없어
+    // 저장소의 판정을 볼 수 없으므로, 사본이 없는 브라우저로 묻는다.
+    expect((await openSessionBrowser(auth, signedIn, EXTENSION)("GET")).answer?.needsRefresh).toBe(false);
   });
 
   test("허용 목록에 없는 확장의 갱신은 403이고 저장된 만료가 그대로다", async () => {
@@ -80,7 +81,7 @@ describe("인증 provider가 받는 origin", () => {
 
     const response = await auth.handler(new Request(`${TEST_ORIGIN}${AUTH_BASE_PATH}/sign-out`, {
       method: "POST",
-      headers: { origin: TEST_ORIGIN, cookie: signedIn.headers.get("cookie")!, "content-type": "application/json", "cf-connecting-ip": "203.0.113.20" },
+      headers: { origin: OTHER_WEB, cookie: signedIn.headers.get("cookie")!, "content-type": "application/json", "cf-connecting-ip": "203.0.113.20" },
       body: "{}",
     }));
 

@@ -1,6 +1,8 @@
 /**
  * @module 책임: 패널을 쓰는 동안 사이트 로그인의 연장을 언제 부탁할지 정한다. 정말 늘릴지는 Server의 답을 본 background가 정한다.
  */
+import type { Temporal } from '@eatbid/domain';
+
 import type { PanelFacts } from '../judge/panel-facts';
 
 /**
@@ -10,10 +12,10 @@ import type { PanelFacts } from '../judge/panel-facts';
  * 까닭이 없다. 부탁한 날은 이 패널만 기억한다 — 확장은 브라우저 저장소에 아무것도 두지 않는다. 실패해도 알리지 않고 다음 날이나 다음에 열 때 다시 한다.
  */
 export function createSignInRenewal(renew: () => void): (facts: Pick<PanelFacts, 'session' | 'now'>) => void {
-  let askedOn: string | null = null;
+  let askedOn: Temporal.PlainDate | null = null;
   return ({ session, now }) => {
-    const today = now.toPlainDate().toString();
-    if (session?.kind !== 'signed-in' || askedOn === today) return;
+    const today = now.toPlainDate();
+    if (session?.kind !== 'signed-in' || askedOn?.equals(today)) return;
     askedOn = today;
     renew();
   };

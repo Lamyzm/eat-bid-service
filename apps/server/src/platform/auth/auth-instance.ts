@@ -15,6 +15,9 @@ import { trustedOriginsByRequest } from "./trusted-origins";
 
 export const AUTH_BASE_PATH = "/api/auth";
 
+/** GET은 세션을 읽기만 하고 만료는 POST가 늘린다(`deferSessionRefresh`). */
+export const SESSION_PATH = `${AUTH_BASE_PATH}/get-session`;
+
 /**
  * 돌아갈 주소를 모르는 로그인 실패가 가는 화면이다. 로그인을 시작할 때 준 주소는 state에 들어 있어, state를 잃거나 오래 지나면
  * provider가 그 주소를 모른다. 정하지 않으면 랜딩(`/`)으로 보내 실패한 사실이 보이지 않는다(#1450).
@@ -122,9 +125,11 @@ export function createAuthInstance(input: AuthInstanceInput) {
         },
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
-    trustedOrigins: trustedOriginsByRequest(input.trustedOrigins, `${AUTH_BASE_PATH}/get-session`),
+    trustedOrigins: trustedOriginsByRequest(input.trustedOrigins, SESSION_PATH),
     plugins: [readOnlySessionPlugin(), sessionRefreshPlugin()],
     advanced: {
+      // provider는 시험 환경에서 Origin 검사를 스스로 끈다. 어디서나 켜서 시험도 배포와 같은 검사를 지나게 한다.
+      disableOriginCheck: false,
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.
       useSecureCookies: environment.useSecureCookies,

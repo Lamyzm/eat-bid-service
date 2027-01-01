@@ -56,7 +56,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensionVersion: string): ServerClient {
-  async function send(path: string, body?: object): Promise<ServerResult> {
+  async function send(path: string, body?: RecordBusinessEatObservationCommand | Record<string, never>): Promise<ServerResult> {
     try {
       // 개인 응답이라 브라우저 캐시를 거치지 않는다. 서버도 `private, no-store`를 붙인다(ADR 0032 §1).
       const response = await fetchImpl(new URL(path, siteOrigin).toString(), {
