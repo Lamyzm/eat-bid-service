@@ -1,0 +1,39 @@
+/* 홈 판의 두 가지다(#1592): 휴대폰에서 칸이 서는 차례와, 창이 커질 때 접힌 칸의 글이 커지는 정도. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 큰 창에서는 `낙찰 1위 업체`가 `이번 달 낙찰`의 왼쪽이라 먼저 적혀 있지만, 휴대폰에서는 내 결과를 먼저 보인다. */
+  @variant max-lg {
+    [data-slot='board-cell']:has([data-tile='rank'], [data-tile='national']) {
+      order: 1;
+    }
+  }
+
+  /*
+   * 공용 글자 배율(`window-scale.css`)은 1920×945까지 그대로라, 칸만 커지고 제목과 범례는 작게 남는다. 접힌 칸은 큰 수와 그림뿐이어서 글도 1366×700을 넘는 만큼 함께
+   * 키운다. 머리와 펼친 칸의 표는 공용 배율을 그대로 따르고, 1366×700과 그보다 작은 창도 그대로다.
+   */
+  @media (width > 1366px) and (height > 700px) {
+    [data-slot='expand-board'] {
+      --home-text: max(
+        1rem,
+        min(16px + (100vw - 1366px) * 0.0072, 16px + (100dvh - 700px) * 0.012, 25px)
+      );
+      [data-slot='tile-title'] {
+        font-size: var(--home-text);
+      }
+      [data-slot='tile-face'] {
+        [data-slot='tile-caption'] {
+          font-size: max(0.875rem, 0.8125 * var(--home-text));
+        }
+        [data-slot='tile-legend'] {
+          font-size: calc(0.8125 * var(--home-text));
+        }
+        [data-slot='tile-facts'] dt {
+          font-size: max(0.84375rem, 0.8125 * var(--home-text));
+        }
+      }
+    }
+  }
+}

@@ -9,12 +9,12 @@ import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
 import { stopRewriting, watchAnswers } from './support/home/home-intake';
 import { looksDuring, watchShifts } from './support/home/home-motion';
-import { openHome, sheet, pressTile } from './support/home/home-page';
+import { frame, openHome, sheet, pressTile } from './support/home/home-page';
 import { COLLECTED_THROUGH, USUAL_THROUGH } from './support/national/scene';
 
 const ACCOUNT = '10-off';
-/** 시계 칸의 오늘 넣을 공고 수와, 들어온 결과를 세는 줄이다. */
-const CLOCK_LINES = '[data-tile="clock"] [data-slot="strip-count"]';
+/** 시계 칸의 큰 수 옆에서, 들어온 결과를 어디까지 읽었는지 말하는 글이다. */
+const CLOCK_NOTE = '[data-tile="clock"] [data-slot="day-note"]';
 const NUMBERS = {
   '이번 달 낙찰': '[data-tile="results"] [data-slot="tile-number"]',
   전국: '[data-tile="national"] [data-slot="national-counts"]'
@@ -26,11 +26,12 @@ const OPENED_NUMBERS = {
 } as const;
 const ROLLING = ':is(number-flow-react, [data-slot="flow-step"], [data-digit])';
 /**
- * 글의 폭을 따라 자리가 정해지는 셋이다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를 따라 넓어지며, `새 결과` 표지는 칸의 설명 글
- * 바로 뒤에 선다. 글이 다른 문장으로 바뀌면 함께 옮겨진다.
+ * 글의 길이를 따라 자리가 정해지는 다섯이다. 머리에는 `수집 늦음`이 찾기 칸 왼쪽에 서고, 소식 단추는 건수의 자릿수를 따라 넓어지며, 이번 달 칸의 설명 글은 큰
+ * 수 바로 옆에, `새 결과` 표지는 그 글 바로 뒤에 선다. 시계의 한마디는 큰 수의 아래 끝에 맞춰 서서 줄 수가 달라지면 첫 줄이 옮겨진다. 글이 다른 문장으로 바뀔 때만
+ * 그렇고, 칸과 제목이 제자리인지는 `STAYING`이 본다.
  */
 const FOLLOWS_TEXT =
-  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"], [data-slot="new-badge"])';
+  ':is([data-slot="workspace-header-inner"] > div, [data-slot="news-picker"], [data-slot="results-head"] > *, [data-slot="new-badge"], [data-slot="day-note"])';
 /** 숫자가 바뀌는 동안 제자리에 있어야 하는 것들이다. */
 const STAYING = {
   칸: { selector: '[data-slot="board-tile"]', read: 'box' },
@@ -165,9 +166,9 @@ test('수집이 다시 돌고 새 건수를 읽는 동안에는 칸을 여닫아
   await page.keyboard.press('Escape');
   await expect(number).toContainText('–');
   // 방금 수집한 시각을 읽지 못한 건수 곁에 쓰지 않는다.
-  await expect(page.locator(CLOCK_LINES)).toContainText('결과 마지막 수집어제 18:30');
+  await expect(page.locator(CLOCK_NOTE)).toHaveText('결과 마지막 수집 어제 18:30');
   slowAnswer.resolve();
   await arrived;
   await expect(number).toHaveText(read);
-  await expect(page.locator(CLOCK_LINES)).not.toContainText('마지막 수집');
+  await expect(frame(page, 'clock')).not.toContainText('마지막 수집');
 });

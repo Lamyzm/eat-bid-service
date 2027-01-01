@@ -49,24 +49,27 @@ const tile = (page: Page, name: string) =>
 test.use({ viewport: { width: 1366, height: 633 } });
 
 test.describe('건수', () => {
-  test('접힌 칸의 새 공고·결과 건수와 펼친 지도에 시도마다 적힌 수가 원천 줄을 센 수와 같다', async ({
+  test('접힌 칸의 새 공고·결과 건수와 접히거나 펼친 지도에 시도마다 적힌 수가 원천 줄을 센 수와 같다', async ({
     page
   }) => {
     await openHome(page);
     const { notices, results } = countsOf();
     const counts = board(page).locator('[data-slot="national-counts"]');
     await expect(counts.locator('.sr-only')).toHaveText([items(notices), items(results)]);
-    // 접힌 지도는 색의 짙기만 보인다.
-    await expect(sidoLabels(page)).toHaveCount(0);
+    const eachSido = async () => {
+      for (const { name } of FIXTURE_SIDOS) {
+        const inSido = countsOf(regionOf(name));
+        await expect(sidoLabels(page).filter({ hasText: name })).toHaveText(
+          `${name}${inSido.notices + inSido.results}`
+        );
+      }
+    };
+    await eachSido();
+    // 접힌 지도는 보기만 한다. 고르는 단추는 펼쳐야 나온다.
     await expect(board(page).getByRole('button', { name: '전국', exact: true })).toHaveCount(0);
     await toggle(page, 'national').click();
     await homeReady(page);
-    for (const { name } of FIXTURE_SIDOS) {
-      const inSido = countsOf(regionOf(name));
-      await expect(sidoLabels(page).filter({ hasText: name })).toHaveText(
-        `${name}${inSido.notices + inSido.results}`
-      );
-    }
+    await eachSido();
   });
 
   test('볼 소식마다 단추의 건수 = 지도의 합 + 지역 미표시 = 목록 묶음의 합이다', async ({

@@ -44,25 +44,17 @@ export function SidoPicker({
       <SidoFrame
         sidos={sidos}
         counted={counted}
-        labels={
-          <SidoLabels
-            sidos={sidos}
-            look={look}
-            picked={picked}
-            focused={focused}
-            onPress={onSido}
-          />
-        }
+        labels={<SidoLabels sidos={sidos} choice={{ look, picked, focused, onPress: onSido }} />}
       >
         <SidoMap
           label='시도 고르기'
           selected={picked}
           onSelect={onSido}
           onKeyboardFocus={setFocused}
-          items={sidos.map(({ id, name, countText, shapeKeys, step }) => ({
+          items={sidos.map(({ id, name, countText, shapeKeys, heat }) => ({
             id,
             shapeKeys,
-            ...shapeFill({ step }),
+            ...shapeFill({ heat }),
             label: `${name} ${countText}`
           }))}
         >

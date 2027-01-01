@@ -213,7 +213,7 @@ for (const { id, name } of HOME_TILES) {
     await delayLateStyles(page, `/home?open=${id}`);
     await openGuardScreen(page, `/home?open=${id}`);
     await expect(page.locator(`[data-tile="${id}"]`)).toHaveAttribute('data-expanded');
-    expect(await countDelayedTiles(page), '뼈대부터 보인 칸').toBeGreaterThan(0);
+    expect(await countDelayedTiles(page), '뼈대부터 보인 칸').toBe(HOME_TILES.length - 1);
     // 마지막 그림의 밀림은 그 다음 프레임에 알려 온다.
     const shifts = await page.evaluate(async () => {
       await new Promise((resolve) =>
