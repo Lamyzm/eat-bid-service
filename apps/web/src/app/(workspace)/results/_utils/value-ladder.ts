@@ -34,14 +34,14 @@ export interface LadderLine {
 type LadderRow = Pick<ResultAuctionRowWire, 'floor' | 'winning' | 'mine' | 'methods'>;
 
 /** 같은 값끼리 묶는다. 처음 나온 차례를 지킨다. */
-function byRate<Item>(
+function grouped<Item>(
   items: readonly Item[],
-  rateOf: (item: Item) => string
+  keyOf: (item: Item) => string
 ): readonly (readonly [string, readonly [Item, ...Item[]]])[] {
   const groups = new Map<string, [Item, ...Item[]]>();
   for (const item of items) {
-    const group = groups.get(rateOf(item));
-    if (group === undefined) groups.set(rateOf(item), [item]);
+    const group = groups.get(keyOf(item));
+    if (group === undefined) groups.set(keyOf(item), [item]);
     else group.push(item);
   }
   return [...groups];
@@ -83,9 +83,12 @@ export function ladderLines(
   const entered = mine.flatMap((entry) =>
     entry.value === null || entry === winner ? [] : [{ ...entry, rate: entry.value.rate.value }]
   );
-  for (const [rate, group] of byRate(entered, (entry) => entry.rate))
+  // 하한에 몇 원 모자란 값은 하한을 넘긴 값과 %가 같을 수 있다. 결과가 다른 둘을 한 줄로 묶지 않는다.
+  const places = grouped(entered, ({ rate, result }) => `${rate}-${result === 'below-floor'}`);
+  for (const [place, group] of places) {
+    const { rate } = group[0];
     lines.push({
-      key: `mine-${rate}`,
+      key: `mine-${place}`,
       name: together(mineName(group[0].businessId), group.length),
       rate,
       gap: gapOf(rate),
@@ -93,11 +96,12 @@ export function ladderLines(
       below: group[0].result === 'below-floor',
       picked: false
     });
+  }
   const valued = shownMethods(sole).flatMap((method) => {
     const found = methods[method];
     return found === null ? [] : [{ method, found }];
   });
-  for (const [rate, group] of byRate(valued, ({ found }) => found.value.rate.value)) {
+  for (const [rate, group] of grouped(valued, ({ found }) => found.value.rate.value)) {
     const own = group.find(({ method }) => method === mergedMethod(picked, sole));
     lines.push({
       key: `method-${rate}`,

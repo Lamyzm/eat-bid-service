@@ -34,6 +34,14 @@ function gapText(subject: string, gap: Rate): string {
   return `${subject}보다 ${gapSize(gap)} ${gap.at < 0 ? '낮은' : '높은'} 값`;
 }
 
+/**
+ * 하한에 몇 원 모자라면 %가 하한과 같다. 이때는 차이를 말하지 않는다. 하한 금액도 그 %에서 셈한 값이라 몇 원 차이를 가르지 못한다(#1637).
+ */
+function shortOfFloor(mine: RosterRow, floor: Floor): readonly string[] {
+  const gap = gapOf(mine.rate, floor.rate);
+  return gap.at === 0 ? [] : present([gapText('하한', gap), amountGap(mine.amount, floor.amount)]);
+}
+
 function present(lines: readonly (string | null)[]): readonly string[] {
   return lines.filter((line) => line !== null);
 }
@@ -61,13 +69,7 @@ export function faceWords(input: {
   if (mine.low)
     return {
       number: { kind: 'word', text: '하한미달' },
-      lines:
-        floor === null
-          ? []
-          : present([
-              gapText('하한', gapOf(mine.rate, floor.rate)),
-              amountGap(mine.amount, floor.amount)
-            ])
+      lines: floor === null ? [] : shortOfFloor(mine, floor)
     };
   if (mine.won) return { number: { kind: 'word', text: '낙찰' }, lines: winnerLines(rows, mine) };
   return {

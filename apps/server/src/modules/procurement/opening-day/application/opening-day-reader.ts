@@ -33,9 +33,11 @@ export interface OpeningDayRoundRecord extends OpeningDayStateFacts {
   readonly belowFloorCount: number | null;
   /** 낙찰이고 `floorBaseRate`가 있는 공고에만 점이 있다. */
   readonly submittedPoints: OpeningDayPoints;
-  /** 낙찰 줄의 업체 이름과 낙찰값의 기초금액 대비 %다. 낙찰 결정이 없거나 관측하지 못했으면 null이다. */
+  /** 낙찰 줄의 업체 이름과, 회차 요약이 투찰률에서 환산해 둔 기초금액 대비 %다. 낙찰 결정이 없거나 관측하지 못했으면 null이다. */
   readonly awardName: string | null;
   readonly awardBaseRate: BaseRelativeBidRate | null;
+  /** 낙찰 줄에 적힌 금액이다. 명단이 금액을 주지 않았으면 null이다. */
+  readonly awardAmount: Money | null;
 }
 
 /** 하한과 같은 금액은 `aboveFloor`의 거리 0이다. */

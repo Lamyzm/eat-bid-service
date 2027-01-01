@@ -30,8 +30,8 @@ export function bidRateOf(text: string, belowFloor: boolean | null | undefined):
 }
 
 /**
- * 하한미달인가다. 명단의 투찰은 서버의 판정을 쓴다. 하한에 몇 원 모자란 투찰은 %가 하한과 같아져 여기서 견주면 하한 이상이 된다. 판정이 없는 eatbid 값만
- * %로 견준다.
+ * 하한미달인가다. 명단의 투찰은 서버의 판정을 쓴다. 하한에 몇 원 모자란 투찰은 %가 하한과 같아져 여기서 견주면 하한 이상이 된다. 판정이 없는 값(eatbid 값,
+ * 판정을 싣지 않는 옛 서버의 명단)은 %로 견준다.
  */
 export function isLow(rate: Rate, floor: Rate | null): boolean {
   return floor !== null && (rate.low ?? rate.at < floor.at);

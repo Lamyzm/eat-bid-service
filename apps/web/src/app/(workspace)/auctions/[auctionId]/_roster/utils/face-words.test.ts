@@ -48,6 +48,11 @@ describe('결과가 나온 공고의 첫 자리', () => {
     expect(wordsOf(rowOf('우리', '88.2', {})).number).toEqual({ kind: 'word', text: '등수 모름' });
   });
 
+  test('하한에 몇 원 모자라 %가 하한과 같으면 하한미달만 말하고 차이를 지어내지 않는다', () => {
+    const short = rowOf('우리', '88.0000', { low: true, amount: '7567997' });
+    expect(wordsOf(short)).toEqual({ number: { kind: 'word', text: '하한미달' }, lines: [] });
+  });
+
   test('낙찰 업체와의 금액 차이는 명단의 두 금액을 원 단위까지 뺀 값이다', () => {
     const won = rowOf('나래', '88.4', { place: 1, won: true, amount: '7602420' });
     const mine = rowOf('우리', '88.6', { place: 2, amount: '7604135' });

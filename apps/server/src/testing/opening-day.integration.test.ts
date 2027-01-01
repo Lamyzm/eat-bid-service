@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import request from "supertest";
 import {
   auctionLedgerV1Operations,
+  auctionRostersV1Operations,
   intakeOpeningsV1Operations,
   meV1Operations,
   myOpeningDayV1Operations,
@@ -87,13 +88,18 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
           ["106", "roster-pending"], ["113", "roster-pending"], ["107", "roster-pending"], ["108", "scheduled"],
         ]);
 
+        // 낙찰 %는 명단에 적힌 9,012,000.50원 ÷ 기초금액이다. 투찰률 90.573%에서 환산하면 90.1201이라 명단의 %와 어긋난다.
         // eaT 판정을 그대로 낸다. 하한 이상 최저가(8,960,000원)로 다시 셈하지 않는다. 철회한 업체도 세고, 금액을 관측하지 못한 줄은 그 수를 따로 낸다.
         expect(rows.get("101")).toEqual({
           state: "awarded", auctionId: "101", title: "합성 공고 101", organizationLabel: "가온중학교", itemLabel: "육류",
           sidoCodeValueId: "11", sigunguCodeValueId: "21", scheduledOpeningAt: "2026-09-10T00:00:00Z",
           baseAmount: krw("10000000.00"), floorRate: percent("90.000"), floorBaseRate: percent("89.5500"),
-          bidderCount: 7, unobservedAmountCount: 1, belowFloorCount: 1, award: { name: "업체 라", baseRate: percent("90.1201") },
+          bidderCount: 7, unobservedAmountCount: 1, belowFloorCount: 1, award: { name: "업체 라", baseRate: percent("90.1200") },
         });
+        // 그림은 명단에서 낙찰 줄을 이 %로 찾는다.
+        const rosters = await request(server).get(auctionRostersV1Operations.listAuctionRosters.buildPath({ path: undefined, query: { ids: ["101"] } }));
+        const awardedRow = (rosters.body.rosters[0].rows as { name: string; rate: unknown }[]).find((row) => row.name === "업체 라")!;
+        expect(rows.get("101")!.award).toMatchObject({ baseRate: awardedRow.rate });
         const points = pointsById(response.body);
         // 하한 8,955,000원에서 100원이 한 칸이다. 위: 20(철회), 50(둘이 한 칸), 570.005→570, 1450. 아래: 50.
         expect(points.get("101")).toEqual(["20,30,520,880", "50"]);
@@ -190,9 +196,10 @@ describe("개찰 하루 HTTP(PostgreSQL)", () => {
           path: { businessId }, query: { fromMonth: "2026-09", throughMonth: "2026-09", include: ["replay"] },
         }));
         expect(ledger.status).toBe(200);
-        const ledgerRow = (ledger.body.rows as (AuctionRow & { floor: { rate: unknown } })[]).find((row) => row.auctionId === "101")!;
+        const ledgerRow = (ledger.body.rows as (AuctionRow & { floor: { rate: unknown }; outcome: { winning: { rate: unknown } } })[]).find((row) => row.auctionId === "101")!;
         expect(own.body.rows[0]).toMatchObject({ own: ledgerRow.own, replay: ledgerRow.replay });
         expect(rows.get("101")!.floorBaseRate).toEqual(ledgerRow.floor.rate);
+        expect(rows.get("101")!.award).toMatchObject({ baseRate: ledgerRow.outcome.winning.rate });
 
         // 내 달력은 명단이 공개된 내 공고만 센다. 107은 아직 공개 전이라 세지 않는다.
         const mine = await request(server).get(myDaysPath());

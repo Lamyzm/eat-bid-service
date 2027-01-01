@@ -6,6 +6,7 @@ import type { BaseRelativeBidRate, Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
+import { submittedValueOf } from "../../application/auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { KstDate } from "../../domain/kst-day";
 import type { OpeningDayFactsRecord, OpeningDayPoints, OpeningDayReader, OpeningDayRoundRecord } from "./opening-day-reader";
@@ -16,7 +17,7 @@ import { OpeningDayBeforeList, openingDayListWindow, OpeningDayNotOnCalendar, op
  * 상태 판정·건수·점 셈·공고를 고르는 규칙의 판이다. 하나라도 바꾸면 올린다(AGENTS 7). ETag에도 들어가 화면이 옛 셈의 본문을 계속 쓰지 않는다.
  * 개찰일 목록도 같은 판을 쓴다.
  */
-export const OPENING_DAY_CALCULATION_VERSION = "opening-day-2";
+export const OPENING_DAY_CALCULATION_VERSION = "opening-day-3";
 
 /** 개찰 전에도 공고문에 있는 사실이다. 명단에서 온 값은 여기 두지 않는다. */
 export type OpeningDayNoticeRecord = Pick<
@@ -102,11 +103,20 @@ function auctionOf(round: OpeningDayRoundRecord, asOf: Temporal.Instant): Openin
       ...notice,
       state,
       result: resultOf(round),
-      award: { name: round.awardName, baseRate: round.awardBaseRate },
+      award: { name: round.awardName, baseRate: awardRateOf(round) },
       submittedPoints: round.submittedPoints,
     };
   }
   return state === "unknown" ? { ...notice, state, result: resultOf(round) } : { ...notice, state };
+}
+
+/**
+ * 낙찰 %는 명단 줄의 %와 같은 셈(금액 ÷ 기초금액)이다. 화면은 명단에서 낙찰 줄을 이 %로 찾으므로 셈이 다르면 낙찰 표시가 사라진다. 회차 요약의 %는
+ * 투찰률에서 환산한 값이라 0~0.001 낮고, 금액이 없을 때만 쓴다(#1604). 요약이 null인 단가 공고는 금액이 있어도 %로 옮길 수 없다.
+ */
+function awardRateOf({ awardBaseRate, awardAmount, baseAmount }: OpeningDayRoundRecord): BaseRelativeBidRate | null {
+  if (awardBaseRate === null || awardAmount === null) return awardBaseRate;
+  return submittedValueOf(awardAmount, baseAmount)?.rate ?? null;
 }
 
 /** 칸을 하나씩 옮긴다. 펼침(`...round`)으로 옮기면 reader에 칸이 늘 때 마감 전 응답 재료에 값이 따라 들어온다. */

@@ -262,6 +262,7 @@ function wonBy(fact: LedgerResultFacts, outcome: LedgerOutcome): boolean {
   if (outcome.state !== "awarded") return false;
   if (fact.awardDecision !== null) return fact.awardDecision.supplierPartyId === fact.supplierPartyId;
   // 한 업체가 여러 줄을 냈으면 가장 낮은 줄이 하한 아래여도 다른 줄이 하한 위 최저일 수 있다. 낙찰은 하한 위 줄로 가린다.
+  // 투찰률이 셋째 자리까지 같고 금액만 몇 원 다른 두 업체는 둘 다 낙찰로 읽힌다. 결정이 없는 회차의 승패 규칙은 #1604에서 바꾸지 않았다.
   return fact.ownLowestValidRate !== null && fact.lowestValidRate !== null && sameRate(fact.ownLowestValidRate, fact.lowestValidRate);
 }
 

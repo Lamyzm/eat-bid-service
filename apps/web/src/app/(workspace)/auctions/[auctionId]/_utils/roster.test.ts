@@ -72,7 +72,7 @@ describe('이 공고의 명단', () => {
   });
 
   test('%가 하한과 같아도 서버가 하한미달이라 한 줄은 하한미달이고 등수와 낙찰에서 빠진다', () => {
-    const short = rosterOf(['b', '88.0000', true], ['c', '88.0000', false]);
+    const short = rosterOf(['c', '88.0000', false], ['b', '88.0000', true]);
     const rows = presentRoster(short, openedOf(awarded('88.0000')), businesses);
     expect(rows.map(({ party, low, place, won }) => [party, low, place, won])).toEqual([
       ['b', true, null, false],
