@@ -1,5 +1,5 @@
 /**
- * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 한 곳 운영 판·업체 장부·확인 대상과 다시 계산한 성적·수집 관제·값 배정 순서를
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 한 곳 운영 판·업체 장부·확인 대상과 다시 계산한 성적·수집 관제·값 배정 순서·지역과 품목 자리를
  * 읽는다. 운영자 데이터라 캐시하지 않는다.
  */
 import 'server-only';
@@ -13,6 +13,12 @@ import type {
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
 import { privateServerHeavyRequest } from '../_transport/private-server-request.server';
+import {
+  getOperatorSeatCustomerWith,
+  listOperatorSeatsWith,
+  type OperatorSeatCustomerRead,
+  type OperatorSeatsRead
+} from './account-seats';
 import {
   getCollectionBoardWith,
   getCollectionSourceWith,
@@ -103,6 +109,16 @@ export async function getOperatorCustomerFromServer(
   return await getOperatorCustomerWith(privateServerRequest, { workspaceId });
 }
 
+export async function listOperatorSeatsFromServer(): Promise<OperatorSeatsRead> {
+  return await listOperatorSeatsWith(privateServerRequest, {});
+}
+
+export async function getOperatorSeatCustomerFromServer(
+  workspaceId: string
+): Promise<OperatorSeatCustomerRead> {
+  return await getOperatorSeatCustomerWith(privateServerRequest, { workspaceId });
+}
+
 export async function getOperatorContactSettingFromServer(): Promise<OperatorContactSettingRead> {
   return await getOperatorContactSettingWith(privateServerRequest);
 }
@@ -159,3 +175,5 @@ export async function listFirstOperatorValueOrderNoticesFromServer(
     ...FIRST_VALUE_ORDER_PAGE
   });
 }
+
+export { operatorQueryKeys } from './queries';

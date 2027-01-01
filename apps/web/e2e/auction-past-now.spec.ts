@@ -147,16 +147,15 @@ test('오래된 유찰 공고는 같은 날짜의 다른 공고에 흰 띠를 �
   await expect(band(page)).toHaveCount(0);
 });
 
-test('휴대폰의 지난 낙찰에도 세로 눈금이 서고, 한 달에 두 번 낸 공고는 날짜로 부른다', async ({
-  page
-}) => {
+// 한 달에 두 번 낸 공고를 날짜로 부르는 것은 `round-head.test.ts`가 본다. 시험의 오늘(`test-clock.ts`)에는 그런 달이 없다.
+test('휴대폰의 지난 낙찰에도 세로 눈금이 서고 열마다 달을 적는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openNotice(page, NOTICE.upcoming);
   const plot = figure(page, 'past');
   for (const tick of ['88', '89', '90'])
     await expect(plot.getByText(tick, { exact: true })).toBeVisible();
-  await expect(plot.getByText('12.1', { exact: true })).toBeVisible();
-  await expect(plot.getByText('12.31', { exact: true })).toBeVisible();
+  for (const month of ['11월', '12월'])
+    await expect(plot.getByText(month, { exact: true })).toBeVisible();
 });
 
 test('오래된 유찰 공고는 접힌 칸과 펼친 칸이 같은 공고를 세우고 `최근`이라고 부르지 않는다', async ({

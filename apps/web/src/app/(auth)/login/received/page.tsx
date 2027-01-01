@@ -8,8 +8,8 @@ import { constructMetadata } from '@/shell/site/metadata';
 import { ApplicationSteps } from '../_progress/components/application-steps';
 import { ReceivedPanel } from '../_progress/components/received-panel';
 import { readApplicationDoor } from '../_progress/utils/application-door.server';
-import { LoginShapes } from '../_components/login-shapes';
 import { LoginStage } from '../_components/login-stage';
+import { LoginTile } from '../_components/login-tile';
 import { ReceivedScreenSkeleton } from './_components/received-screen-skeleton';
 
 export const metadata = constructMetadata({ title: '이용 신청' });
@@ -22,9 +22,9 @@ async function ReceivedLoader() {
   return (
     <LoginStage
       figure={
-        <LoginShapes>
+        <LoginTile>
           <ApplicationSteps />
-        </LoginShapes>
+        </LoginTile>
       }
     >
       <ReceivedPanel email={door.email} />

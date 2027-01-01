@@ -86,6 +86,7 @@ const read = (items: OperatorCustomerSummary[]): OperatorCustomerListRead => ({
       expired: 0,
       noValue: 0,
       over: 0,
+      noArea: 0,
       unobserved: 0
     },
     asOf: '2026-12-30T01:00:00Z'

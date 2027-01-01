@@ -126,10 +126,10 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
     },
   ]);
 
-  // 사이트의 그 공고 상세는 우리 숫자 id로 연다. 공고번호 글자는 주소에 싣지 않는다.
+  // 사이트의 그 공고 상세는 우리 숫자 id로 연다. 공고번호 글자는 주소에 싣지 않고, 보던 사업장도 숫자 id로만 넘긴다(#1615).
   const [detail] = await Promise.all([browser.context.waitForEvent('page'), panel.getByTestId('panel-open-auction').click()]);
   await detail.waitForLoadState();
-  expect(detail.url()).toBe(`${siteOrigin}/auctions/2797346`);
+  expect(detail.url()).toBe(`${siteOrigin}/auctions/2797346?biz=41`);
   await detail.close();
   // 사업자번호는 맞추기에만 쓴다. Server로 가는 요청 어디에도 싣지 않는다.
   expect(requests.filter((request) => request.search.includes('9000000016'))).toEqual([]);

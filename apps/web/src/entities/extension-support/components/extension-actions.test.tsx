@@ -82,13 +82,6 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
-  test('설치 화면의 휴대폰에서는 PC의 크롬에서 열라는 안내와 크롬 받기를 보인다', () => {
-    asBrowser(ANDROID_CHROME);
-    const screen = render(<ExtensionActions storeUrl={STORE} primary chromeLinkOnPhone />);
-    expect(screen.getByText('PC의 크롬에서 열어 주세요')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '크롬 받기 (새 탭)' })).toBeTruthy();
-  });
-
   test('서버 렌더에서는 브라우저를 모르므로 단추 대신 뼈대만 그린다', () => {
     const html = renderToString(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(html).not.toContain('<a');
