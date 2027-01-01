@@ -22,7 +22,7 @@ type BackgroundRequest =
   | { readonly type: 'eatbid:eat-observation'; readonly businessId: string; readonly observation: unknown }
   | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'account'; readonly businessNumber?: string }
   | { readonly type: 'eatbid:open-help'; readonly anchor: string }
-  | ({ readonly type: 'eatbid:open-work' } & ({ readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }));
+  | ({ readonly type: 'eatbid:open-work' } & Parameters<PanelPorts['openWork']>[0]);
 
 /** 이 모듈이 쓰는 크롬 API의 최소 모양이다. 시험에서 가짜를 넣을 수 있게 전역 대신 인자로 받는다. */
 export interface PanelBrowserHost {
