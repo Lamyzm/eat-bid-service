@@ -12,6 +12,8 @@ import {
 
 import { OTHER_CALLER_SESSION_COOKIE_VALUE } from '../operator-firm-list-fixture';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
+import { callResponse } from './calls';
+import { callScriptResponse } from './script';
 import {
   AREAS,
   ME,
@@ -88,25 +90,11 @@ export function callListOf(me: string) {
 function sheetOf(id: string, me: string) {
   const order = currentOrder();
   const at = order.indexOf(id) + 1;
-  const { lastContact } = factsOf(id);
   return calls.getOperatorCallSheet.successResponses[200].schema.parse({
     ...sharedParts(me),
     firm: callFirmOf(id),
     place: at === 0 ? null : { at, of: order.length },
-    calls:
-      lastContact?.kind === 'call'
-        ? [
-            {
-              callId: '8700',
-              principalId: lastContact.principalId,
-              startedAt: lastContact.at,
-              endedAt: lastContact.at,
-              result: lastContact.result,
-              difficulties: [],
-              noteId: null
-            }
-          ]
-        : [],
+    calls: factsOf(id).calls,
     closestNextRank:
       (listedOf(id)?.nextRankCount ?? 0) === 0
         ? null
@@ -283,5 +271,10 @@ export async function operatorCallResponse(request: Request): Promise<Response |
   const sheet = firmIn(pathname, calls.getOperatorCallSheet);
   if (sheet !== null && method === 'GET')
     return isKnownFirm(sheet) ? Response.json(sheetOf(sheet, me)) : notFound();
-  return firmPanelResponse(request, pathname);
+  const started = method === 'POST' ? firmIn(pathname, calls.startOperatorCall) : null;
+  return (
+    (await callResponse(request, me, started)) ??
+    (await callScriptResponse(request, me)) ??
+    (await firmPanelResponse(request, pathname))
+  );
 }

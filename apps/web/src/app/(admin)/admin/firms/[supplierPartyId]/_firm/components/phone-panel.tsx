@@ -24,8 +24,8 @@ import { MapLink, PhoneSearch } from './phone-search';
 
 const TOAST = 'operator-firm-phone';
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
-const NOT_SAVED = '다른 담당자가 먼저 번호를 바꿔서 저장하지 않았어요';
-const NOT_CLEARED = '다른 담당자가 먼저 번호를 바꿔서 지우지 않았어요';
+const NOT_SAVED = '다른 담당자가 번호를 먼저 바꿔서 저장하지 못했어요';
+const NOT_CLEARED = '다른 담당자가 번호를 먼저 바꿔서 지우지 못했어요';
 
 type Phone = NonNullable<OperatorCallFirm['phone']>;
 

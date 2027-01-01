@@ -11,6 +11,7 @@ import { Button, buttonVariants } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { recordFirmsText, type CallFirm } from '../utils/present-call-list';
+import { StartCallButton } from './start-call-button';
 
 const MAIN =
   'h-auto min-h-13 min-w-0 w-full bg-tile-mark py-2 text-subhead leading-tight break-keep wrap-anywhere whitespace-normal text-(--eb-tile-blue) hover:bg-tile-sub focus-visible:ring-tile-sub';
@@ -44,11 +45,9 @@ export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroP
       </p>
       <div className='mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2'>
         <MainAction firm={firm} onHold={onHold} holding={holding} />
-        {firm.next.kind === 'ready' ? null : (
-          <Link href={buildFirmRoute(firm.id)} className={cn(buttonVariants(), SIDE)}>
-            업체 보기
-          </Link>
-        )}
+        <Link href={buildFirmRoute(firm.id)} className={cn(buttonVariants(), SIDE)}>
+          업체 보기
+        </Link>
       </div>
     </FirmTile>
   );
@@ -118,10 +117,15 @@ function MainAction({ firm, onHold, holding }: Pick<CallHeroProps, 'firm' | 'onH
         </Link>
       );
     case 'ready':
+    case 'resume':
       return (
-        <Link href={buildFirmRoute(id)} className={cn(buttonVariants(), MAIN, 'col-span-full')}>
-          업체 보기
-        </Link>
+        <StartCallButton
+          // 펼친 업체를 바꾸면 앞 업체에 물던 창과 처리 중 표시를 물려받지 않는다.
+          key={id}
+          firm={{ supplierPartyId: id, name: firm.name, placeText: firm.placeText }}
+          next={next}
+          className={MAIN}
+        />
       );
   }
 }

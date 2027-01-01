@@ -1,0 +1,88 @@
+/** @module 책임: 통화 대본을 고치는 칸을 조립한다. 저장, 그만두기, 그사이 바뀐 대본을 고르는 일을 폼과 잇는다(#1693). */
+'use client';
+
+import { useState } from 'react';
+
+import type { OperatorCallScriptRevision } from '@/api/operator-calls';
+import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
+import { blankToken } from '@/app/(admin)/admin/firms/_script/utils/fill-script';
+import { Button } from '@/shared/ui/button';
+
+import { useSaveScript } from '../hooks/use-save-script';
+import { useScriptForm } from '../hooks/use-script-form';
+import { ChangedDialog } from './changed-dialog';
+import { RepliesField } from './replies-field';
+import { StepsField } from './steps-field';
+
+interface ScriptEditorProps {
+  /** 고치기 시작한 대본이다. 처음 쓰면 null이다. */
+  readonly basis: OperatorCallScriptRevision | null;
+  readonly onSaved: (revision: OperatorCallScriptRevision) => void;
+  readonly onCancel: () => void;
+  /** 고치던 것을 버리고, 그사이 저장된 대본에서 다시 시작한다. */
+  readonly onLoadChanged: (revision: OperatorCallScriptRevision) => void;
+}
+
+/** 고치기 시작하면 누른 단추가 사라진다. 고치는 칸의 첫 제목에서 이어 읽게 한다. */
+const focusOnOpen = (heading: HTMLElement | null) => heading?.focus({ preventScroll: true });
+
+export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: ScriptEditorProps) {
+  const { saving, changed, keepEditing, save } = useSaveScript(onSaved);
+  const form = useScriptForm({
+    script: basis?.script ?? null,
+    onSubmit: (script) => save({ basedOnChangeId: basis?.changeId ?? null, script })
+  });
+  const [asking, setAsking] = useState(false);
+  return (
+    <form.AppForm>
+      <form.FormFrame
+        blocked={saving}
+        aria-label='통화 대본 고치기'
+        // 초점을 옮긴 칸이 위 머리나 아래 저장 줄에 가리지 않게 한다.
+        className='grid gap-3 [&_input]:scroll-my-28 [&_textarea]:scroll-my-28'
+      >
+        <p className='text-control break-keep text-ink-2'>
+          {blankToken('업체 이름')}처럼 업체 정보를 넣어 두면 통화할 때 그 업체의 내용으로 바뀌어요.
+        </p>
+        <div className='grid items-start gap-3 lg:grid-cols-2'>
+          <StepsField form={form} headingRef={focusOnOpen} />
+          <RepliesField form={form} />
+        </div>
+        <div className='sticky bottom-3 z-10 flex justify-end gap-2 rounded-panel bg-panel p-3 shadow-float'>
+          <Button
+            variant='ghost'
+            className='h-11'
+            disabled={saving}
+            onClick={() => {
+              if (form.state.isDefaultValue) onCancel();
+              else setAsking(true);
+            }}
+          >
+            그만두기
+          </Button>
+          <form.SubmitButton loading={saving} className='h-11'>
+            저장
+          </form.SubmitButton>
+        </div>
+      </form.FormFrame>
+      <DiscardDialog
+        title='고친 대본을 저장하지 않았어요'
+        description='그만두면 고친 내용이 사라져요.'
+        stayLabel='계속 고치기'
+        leaveLabel='저장하지 않고 그만두기'
+        open={asking}
+        onStay={() => setAsking(false)}
+        onLeave={onCancel}
+      />
+      <ChangedDialog
+        changed={changed}
+        saving={saving}
+        onKeepEditing={keepEditing}
+        onLoad={onLoadChanged}
+        onSaveMine={({ changeId }) =>
+          save({ basedOnChangeId: changeId, script: form.state.values })
+        }
+      />
+    </form.AppForm>
+  );
+}

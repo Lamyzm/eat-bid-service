@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업체 한 곳 화면의 머리를 그린다. 뒤로 가기, 상호와 주로 넣는 지역·품목, 통화하기 전에 알아야 할 고객, 기록을 보낸 업체, 맡은 사람과
- * 전화할 곳의 차례가 한 줄에 선다(#1689).
+ * @module 책임: 업체 한 곳 화면의 머리를 그린다. 뒤로 가기, 상호와 주로 넣는 지역·품목, 통화하기 전에 알아야 할 고객, 기록을 보낸 업체, 맡은 사람,
+ * 전화할 곳의 차례와 전화하기가 한 줄에 선다(#1689·#1693).
  */
 'use client';
 
@@ -10,6 +10,7 @@ import type { OperatorFirmV1Response } from '@/api/operator';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 import { HolderTag } from '@/app/(admin)/admin/firms/_call-list/components/holder-tag';
+import { StartCallButton } from '@/app/(admin)/admin/firms/_call-list/components/start-call-button';
 import {
   presentCallFirm,
   recordFirmsText
@@ -47,6 +48,7 @@ export function FirmHead({ titleId, initialFirm, initialSheet }: FirmHeadProps) 
   const name = firmName(firm);
   const call = presentCallFirm(sheet.firm, sheet);
   const records = recordFirmsText(sheet.firm.seatRecordFirms);
+  const toCall = { supplierPartyId: call.id, name, placeText: call.placeText };
   // 상호가 없으면 제목이 이미 사업자번호다.
   const businessNumber =
     firm.supplierLabel !== null && firm.businessNumber !== null
@@ -89,11 +91,10 @@ export function FirmHead({ titleId, initialFirm, initialSheet }: FirmHeadProps) 
         </div>
       )}
       <HolderNote holder={call.holder} />
-      <CallPlace
-        firm={{ supplierPartyId: call.id, name, placeText: call.placeText }}
-        declined={sheet.firm.declined}
-        place={sheet.place}
-      />
+      <CallPlace firm={toCall} declined={sheet.firm.declined} place={sheet.place} />
+      {call.next.kind === 'ready' || call.next.kind === 'resume' ? (
+        <StartCallButton firm={toCall} next={call.next} />
+      ) : null}
     </header>
   );
 }

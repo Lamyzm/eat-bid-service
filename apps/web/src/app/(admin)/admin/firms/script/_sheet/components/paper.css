@@ -1,0 +1,203 @@
+/*
+ * 통화 대본의 종이 배치다(#1693). 화면의 종이는 인쇄할 종이를 그대로 줄인 것이라, 모든 크기를 종이의 1mm인 `--mm`의 배수로 적는다.
+ * 화면이 넓으면 두 쪽을 나란히 놓고 그만큼 줄인다.
+ */
+@page call-script {
+  size: A4;
+  margin: 13mm 14mm 11mm;
+}
+@layer components {
+  [data-slot='call-script-papers'] {
+    container-type: inline-size;
+  }
+  [data-slot='call-script-papers'] > div {
+    --mm: 0.8mm;
+    display: grid;
+    gap: 1.5rem;
+    justify-content: center;
+    grid-template-columns: minmax(0, calc(var(--mm) * 210));
+  }
+  [data-slot='call-script-paper'] {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: calc(var(--mm) * 297);
+    padding: calc(var(--mm) * 13) min(calc(var(--mm) * 14), 1.25rem) calc(var(--mm) * 11);
+    font-size: calc(var(--mm) * 4.8);
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  @container (min-width: 50rem) {
+    [data-slot='call-script-papers'] > div {
+      --mm: 1mm;
+    }
+    [data-slot='call-script-paper'] {
+      padding: calc(var(--mm) * 13) calc(var(--mm) * 14) calc(var(--mm) * 11);
+    }
+  }
+  @container (min-width: 60rem) {
+    [data-slot='call-script-papers'] > div {
+      --mm: min(1mm, calc((100cqi - 1.5rem) / 420));
+      grid-template-columns: repeat(2, calc(var(--mm) * 210));
+    }
+  }
+
+  [data-slot='call-script-paper'] > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 calc(var(--mm) * 4);
+    padding-bottom: calc(var(--mm) * 2.5);
+    border-bottom: calc(var(--mm) * 0.53) solid;
+  }
+  [data-slot='call-script-paper'] h2 {
+    font-size: calc(var(--mm) * 7.8);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+  [data-slot='call-script-paper'] > header p {
+    font-size: calc(var(--mm) * 4.2);
+    color: var(--eb-ink-2);
+  }
+  [data-slot='call-script-paper'] h3 {
+    font-size: calc(var(--mm) * 5.3);
+    font-weight: 800;
+  }
+  [data-slot='call-script-paper'] [data-part='blank'] {
+    display: inline-block;
+    min-width: calc(var(--mm) * 18);
+    padding-inline: calc(var(--mm) * 1);
+    border-bottom: calc(var(--mm) * 0.44) solid;
+    font-size: 0.8em;
+    color: var(--eb-ink-2);
+    text-align: center;
+  }
+
+  /*
+   * 글자 크기 `--size`(mm)는 글이 한 쪽에 들어가게 `paper-fit.ts`가 고른다. 차례와 답의 간격은 그 크기에 비례하는 em으로 적는다.
+   * 여기의 간격과 줄 높이를 바꾸면 그 파일의 셈도 함께 바꾼다.
+   */
+  [data-slot='call-script-paper'] :is([data-part='steps'], [data-part='replies']) {
+    font-size: calc(var(--mm) * var(--size));
+  }
+
+  /* 앞면: 쪽에 남는 자리를 차례마다 똑같이 나눠, 바꿔 말할 문장을 손으로 적는 자리로 쓴다. */
+  [data-slot='call-script-paper'] [data-part='steps'] {
+    display: grid;
+    flex: 1;
+    align-content: stretch;
+  }
+  [data-slot='call-script-paper'] [data-part='steps'] > li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22em;
+    padding: 0.75em 0 0.6em;
+    border-bottom: calc(var(--mm) * 0.26) solid var(--eb-line-2);
+    break-inside: avoid;
+  }
+  [data-slot='call-script-paper'] [data-part='steps'] h3 {
+    font-size: 0.79em;
+    color: var(--eb-brand-strong);
+  }
+  [data-slot='call-script-paper'] [data-part='say'] {
+    font-weight: 600;
+    white-space: pre-line;
+  }
+  [data-slot='call-script-paper'] [data-part='rewrite'] {
+    display: flex;
+    align-items: flex-end;
+    gap: calc(var(--mm) * 3);
+    height: 1.34em;
+    margin-top: auto;
+    color: var(--eb-ink-2);
+  }
+  [data-slot='call-script-paper'] [data-part='rewrite'] > span {
+    font-size: calc(var(--mm) * 4.2);
+    line-height: 1.1;
+  }
+  [data-slot='call-script-paper'] [data-part='rewrite']::after {
+    content: '';
+    flex: 1;
+    border-bottom: calc(var(--mm) * 0.26) dotted;
+  }
+  [data-slot='call-script-paper'] [data-part='after-call'] {
+    display: grid;
+    gap: calc(var(--mm) * 2);
+    padding-top: calc(var(--mm) * 4.5);
+    break-inside: avoid;
+  }
+  [data-slot='call-script-paper'] [data-part='after-call'] dl > div {
+    display: grid;
+    grid-template-columns: calc(var(--mm) * 34) minmax(0, 1fr);
+  }
+  [data-slot='call-script-paper'] dt {
+    font-weight: 800;
+  }
+
+  /* 뒷면: 답이 적으면 쪽 높이에 고루 퍼진다. */
+  [data-slot='call-script-paper'] [data-part='replies'] {
+    display: grid;
+    flex: 1;
+    align-content: space-between;
+  }
+  [data-slot='call-script-paper'] [data-part='replies'] > div {
+    display: grid;
+    grid-template-columns: calc(var(--mm) * 47) minmax(0, 1fr);
+    gap: calc(var(--mm) * 4);
+    align-items: center;
+    min-height: 3.82em;
+    padding: 0.4em 0;
+    border-bottom: calc(var(--mm) * 0.26) solid var(--eb-line);
+    break-inside: avoid;
+  }
+  [data-slot='call-script-paper'] [data-part='replies'] > div:last-child {
+    border-bottom: 0;
+  }
+  [data-slot='call-script-paper'] [data-part='replies'] dt {
+    font-size: 0.94em;
+  }
+  [data-slot='call-script-paper'] [data-part='replies'] dd {
+    white-space: pre-line;
+  }
+
+  @media print {
+    /* 쪽 이름은 문서 전체에 준다. 종이에만 주면 앞뒤의 다른 요소 때문에 이름 없는 빈 쪽이 더 나온다. */
+    body:has([data-slot='call-script-papers']) {
+      page: call-script;
+    }
+    body:has([data-slot='call-script-papers']),
+    [data-admin-shell]:has([data-slot='call-script-papers']) {
+      min-height: 0 !important;
+      background: none !important;
+    }
+    /* 크기를 가두는 container는 쪽을 나눌 수 없는 한 덩이가 된다. */
+    [data-slot='call-script-papers'] {
+      container-type: normal;
+      color-scheme: light;
+    }
+    .dark [data-slot='call-script-papers'] {
+      --eb-ink-2: CanvasText;
+      --eb-brand-strong: CanvasText;
+      --eb-line: GrayText;
+      --eb-line-2: GrayText;
+    }
+    [data-slot='call-script-papers'] > div {
+      --mm: 1mm;
+      display: block;
+    }
+    /* 여백은 쪽이 갖는다. 글이 한 쪽을 넘쳐도 잘리지 않고 같은 여백의 다음 쪽으로 이어진다. */
+    [data-slot='call-script-paper'] {
+      min-height: 272mm;
+      padding: 0;
+      background: none !important;
+      box-shadow: none !important;
+      color: CanvasText;
+    }
+    [data-slot='call-script-paper'] + [data-slot='call-script-paper'] {
+      break-before: page;
+    }
+  }
+}

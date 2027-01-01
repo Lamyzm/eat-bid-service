@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자가 통화하려고 담은 업체 목록과 업체 한 곳의 통화 재료를 읽고, 담기·빼기·차례 바꾸기·맡기를 계약으로 검증하고 transport 독립으로
- * 수행한다(ADR 0158).
+ * @module 책임: 운영자가 통화하려고 담은 업체 목록과 업체 한 곳의 통화 재료를 읽고, 담기·빼기·차례 바꾸기·맡기와 통화의 시작·나가기·결과 남기기를
+ * 계약으로 검증하고 transport 독립으로 수행한다(ADR 0158).
  */
 import {
   operatorFirmCallV1Operations,
@@ -8,8 +8,11 @@ import {
   type OperatorCallListOrderOutcome,
   type OperatorCallListRemoveOutcome,
   type OperatorCallListV1Response,
+  type OperatorCallRecordOutcome,
   type OperatorCallSheetV1Response,
-  type OperatorFirmHoldOutcome
+  type OperatorCallStartOutcome,
+  type OperatorFirmHoldOutcome,
+  type RecordOperatorCallResultCommand
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -105,5 +108,36 @@ export function holdOperatorFirmWith(
   return request({
     operation: operations.holdOperatorFirm,
     path: { supplierPartyId: input.supplierPartyId }
+  });
+}
+
+/** `seatConfirmed`는 담기와 같은 뜻이다. 이미 담은 업체면 서버가 고객을 다시 묻지 않는다. */
+export function startOperatorCallWith(
+  request: ContractRequest,
+  input: { readonly supplierPartyId: string; readonly seatConfirmed: boolean }
+): Promise<OperatorCallStartOutcome> {
+  return request({
+    operation: operations.startOperatorCall,
+    path: { supplierPartyId: input.supplierPartyId },
+    body: { seatConfirmed: input.seatConfirmed }
+  });
+}
+
+/** 결과를 남기지 않고 통화에서 나간다. 이미 끝난 통화여도 성공한다. */
+export async function leaveOperatorCallWith(
+  request: ContractRequest,
+  input: { readonly callId: string }
+): Promise<void> {
+  await request({ operation: operations.leaveOperatorCall, path: { callId: input.callId } });
+}
+
+export function recordOperatorCallResultWith(
+  request: ContractRequest,
+  input: { readonly callId: string; readonly command: RecordOperatorCallResultCommand }
+): Promise<OperatorCallRecordOutcome> {
+  return request({
+    operation: operations.recordOperatorCallResult,
+    path: { callId: input.callId },
+    body: input.command
   });
 }
