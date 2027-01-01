@@ -1,5 +1,5 @@
-/** @module 책임: 계정 query key 계층을 principal·workspace로 격리하고 계정 전환·로그아웃의 개인 캐시 폐기를 소유한다. */
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+/** @module 책임: 계정 query key 계층을 principal·workspace로 격리하고 계정 전환·로그아웃의 개인 캐시 폐기와 사업장 삭제 명령의 정책을 소유한다. */
+import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { shouldRetryRead } from '@/shared/lib/request-failure';
@@ -15,7 +15,7 @@ import {
   type MyBidObservationsInput
 } from './find-my-bid-observations';
 import { getCurrentSessionWith } from './get-current-session';
-import { listMyBusinessesWith } from './my-businesses';
+import { listMyBusinessesWith, revokeMyBusinessWith } from './my-businesses';
 import { listFilterCombinationsWith } from './filter-combinations';
 import { getMyContactPhoneWith, getMyOperatorContactWith } from './contact';
 import type { MyNoticeValuesRead } from './notices';
@@ -91,6 +91,14 @@ export function createAccountQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: accountQueryKeys.businesses(scope.principalId, scope.workspaceId),
         queryFn: ({ signal }) => listMyBusinessesWith(request, { signal })
+      });
+    },
+    /** 인터넷이 끊겨도 기다리지 않고 실패로 끝낸다. 기다리는 동안에는 확인 창을 닫을 수 없다. */
+    revokeBusiness() {
+      return mutationOptions({
+        mutationFn: ({ businessId }: { readonly businessId: string }) =>
+          revokeMyBusinessWith(request, { businessId }),
+        networkMode: 'always'
       });
     },
     /** 내 계정 전화번호다. 개인 하위 트리 아래라 계정 전환·로그아웃의 폐기가 그대로 적용된다. */

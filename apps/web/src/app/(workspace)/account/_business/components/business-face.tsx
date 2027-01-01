@@ -24,7 +24,7 @@ export function BusinessFace({
   action
 }: {
   readonly rows: readonly BusinessRow[];
-  /** 방금 등록하거나 뺐다는 글이다. 읽기 도구에는 칸이 따로 알린다. */
+  /** 방금 등록하거나 삭제했다는 글이다. 읽기 도구에는 칸이 따로 알린다. */
   readonly notice: string | null;
   /** 방금 한 일에 이어서 누를 것이다. 칸 전체가 펼침 단추라 부르는 쪽이 `TileActions`에 담아 준다. */
   readonly action: ReactNode;

@@ -2,8 +2,7 @@
 import {
   meV1Operations,
   type MyBusinessesV1Response,
-  type MyBusinessV1Response,
-  type MyBusinessRevocationV1Response
+  type MyBusinessV1Response
 } from '@eatbid/contracts/api/v1/me';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -69,19 +68,23 @@ export async function setMyBusinessLocationWith(
   }
 }
 
-/** 등록을 내 워크스페이스에서 뺀다. 서버는 행을 지우지 않고 회수 시각을 남기며, 같은 번호는 다시 등록할 수 있다. */
+/**
+ * 등록을 내 워크스페이스에서 뺀다. 서버는 행을 지우지 않고 회수 시각을 남기며, 같은 번호는 다시 등록할 수 있다. 앞 요청의 답만 받지 못했거나 다른
+ * 창에서 이미 뺀 등록이면 서버가 404로 답하는데, 바란 대로 된 것이라 실패로 보지 않는다.
+ */
 export async function revokeMyBusinessWith(
   request: ContractRequest,
   input: { readonly businessId: string; readonly signal?: AbortSignal }
-): Promise<MyBusinessRevocationV1Response> {
+): Promise<void> {
   const path = meV1Operations.revokeMyBusiness.pathSchema.parse({ businessId: input.businessId });
   try {
-    return await request({
+    await request({
       operation: meV1Operations.revokeMyBusiness,
       path,
       signal: input.signal
     });
   } catch (error) {
+    if (request.isProblem(error) && error.status === 404) return;
     throw mapAccountResourceError(request, error);
   }
 }
