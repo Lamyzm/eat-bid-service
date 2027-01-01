@@ -108,7 +108,7 @@ const sourceSchema = z.object({
  */
 const EXTENSION_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/u;
 
-/** 확장 origin이 아닌 웹 origin만이다. 인증 provider의 콜백·CSRF 판정은 웹 화면에만 쓴다. */
+/** 확장 origin이 아닌 웹 origin만이다. 인증 provider는 세션 갱신 말고는 이것만 받는다(`trustedOriginsByRequest`). */
 export function webOrigins(origins: readonly string[]): readonly string[] {
   return origins.filter((origin) => !EXTENSION_ORIGIN.test(origin));
 }

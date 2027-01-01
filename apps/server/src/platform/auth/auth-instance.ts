@@ -11,6 +11,7 @@ import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
 import { readOnlySessionPlugin } from "./read-only-session";
 import { sessionRefreshPlugin } from "./session-refresh";
+import { trustedOriginsByRequest } from "./trusted-origins";
 
 export const AUTH_BASE_PATH = "/api/auth";
 
@@ -49,7 +50,7 @@ const REQUEST_LIMITS = {
 export interface AuthInstanceInput {
   readonly environment: AuthEnvironment;
   readonly database: AuthDatabaseBinding;
-  /** 상태 변경과 콜백 리디렉션을 허용할 origin 집합이다. 서버가 이미 검증한 CORS origin 하나를 재사용한다. */
+  /** 서버가 이미 검증한 `CORS_ORIGINS` 그대로다. 그중 확장 origin을 어디까지 받을지는 `trustedOriginsByRequest`가 정한다. */
   readonly trustedOrigins: readonly string[];
   readonly logger: RedactingJsonLogger;
 }
@@ -121,7 +122,7 @@ export function createAuthInstance(input: AuthInstanceInput) {
         },
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
-    trustedOrigins: [...input.trustedOrigins],
+    trustedOrigins: trustedOriginsByRequest(input.trustedOrigins, `${AUTH_BASE_PATH}/get-session`),
     plugins: [readOnlySessionPlugin(), sessionRefreshPlugin()],
     advanced: {
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
