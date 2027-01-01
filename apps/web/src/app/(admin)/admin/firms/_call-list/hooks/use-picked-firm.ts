@@ -3,17 +3,18 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useQueryState } from 'nuqs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { operatorCallQueryKeys } from '@/api/operator-calls';
 import { parseAsFirmId } from '@/app/(admin)/admin/firms/_utils/call-list-search';
+import { notifyFailure } from '@/shared/ui/notify';
 
 import { pickedFirm, type PickedFirm, type PlacedFirm } from '../utils/picked-firm';
 import type { CallFirm } from '../utils/present-call-list';
 
 export function usePickedFirm(
   firms: readonly CallFirm[],
-  /** 목록을 마지막으로 읽었거나 읽다 실패한 때다. */
+  /** 목록을 읽은 때다. */
   readAt: number,
   leaving: ReadonlySet<string>
 ): { readonly picked: PickedFirm; readonly pick: (id: string) => void } {
@@ -36,17 +37,22 @@ export function usePickedFirm(
     setLast({ firm: picked.firm, at: picked.at });
   }
   const awaiting = picked.kind === 'awaiting';
+  const awaited = useRef<string | null>(null);
   useEffect(() => {
     if (!awaiting) return;
+    awaited.current = wantedId;
     void client.refetchQueries(
       { queryKey: operatorCallQueryKeys.list() },
       { cancelRefetch: false }
     );
-  }, [awaiting, client]);
+  }, [awaiting, wantedId, client]);
   const shownId = picked.kind === 'shown' ? picked.firm.id : null;
   // 새로 읽은 목록에도 주소의 업체가 없어 다른 업체를 폈으면 주소도 그 업체로 고친다. 그대로 두면 누가 그 업체를 다시 담을 때 번호가 말없이 바뀐다.
   useEffect(() => {
-    if (wantedId !== null && shownId !== null && wantedId !== shownId) void setWantedId(shownId);
+    if (wantedId === null || shownId === null || wantedId === shownId) return;
+    // 열려던 업체 대신 다른 업체가 펼쳐졌다. 말하지 않으면 그 번호로 전화한다.
+    if (awaited.current === wantedId) notifyFailure('전화할 곳에서 빠진 업체예요');
+    void setWantedId(shownId);
   }, [wantedId, shownId, setWantedId]);
   return { picked, pick: (id) => void setWantedId(id) };
 }

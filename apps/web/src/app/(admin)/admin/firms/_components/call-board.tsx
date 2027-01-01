@@ -46,7 +46,7 @@ export function CallBoard({
   readonly response: OperatorCallListV1Response;
   /** 이 목록보다 새 목록을 불러오지 못했다. */
   readonly behind: boolean;
-  /** 이 목록을 마지막으로 읽었거나 읽다 실패한 때다. */
+  /** 이 목록을 읽은 때다. */
   readonly readAt: number;
 }) {
   const order = useCallOrder(useMemo(() => presentCallList(response), [response]));
@@ -59,7 +59,7 @@ export function CallBoard({
   const list = useRef<HTMLElement>(null);
   const orderButton = useRef<HTMLButtonElement>(null);
   const { moveInPlace, dropMissed } = useMoveInPlace(list, order.move);
-  const dropSecondPress = useShiftGuard(firms);
+  const dropSecondPress = useShiftGuard(firms, remove.sending);
   const [said, setSaid] = useState('');
 
   const nameOf = (id: string) => firms.find((firm) => firm.id === id)?.name ?? '';

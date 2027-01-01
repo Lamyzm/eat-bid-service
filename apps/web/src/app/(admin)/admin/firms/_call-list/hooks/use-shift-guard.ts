@@ -11,7 +11,9 @@ import { isSamePlace, type PressPlace } from '../utils/same-place';
 
 /** 목록 전체를 감싼 자리의 `onClickCapture`에 둔다. */
 export function useShiftGuard(
-  firms: readonly { readonly id: string }[]
+  firms: readonly { readonly id: string }[],
+  /** 이 화면에서 빼는 중인 업체들이다. */
+  leaving: ReadonlySet<string>
 ): (event: MouseEvent) => void {
   const guard = useClickGuard();
   // 하나를 빼는 사이 다른 업체가 담기면 수는 같다. 차례만 바뀐 것은 `useMoveInPlace`가 맡는다.
@@ -20,11 +22,16 @@ export function useShiftGuard(
     .toSorted()
     .join();
   const before = useRef(listed);
+  const byOthers = useRef(false);
   useLayoutEffect(() => {
     if (before.current === listed) return;
+    const [was, now] = [new Set(before.current.split(',')), new Set(listed.split(','))];
+    byOthers.current =
+      [...was].some((id) => !now.has(id) && !leaving.has(id)) ||
+      [...now].some((id) => !was.has(id));
     before.current = listed;
     guard.start();
-  }, [listed, guard]);
+  }, [listed, leaving, guard]);
   const last = useRef<PressPlace | null>(null);
   return useCallback(
     (event) => {
@@ -33,11 +40,11 @@ export function useShiftGuard(
       const { clientX, clientY } = event;
       const again = last.current !== null && isSamePlace(last.current, event);
       last.current = { clientX, clientY };
-      // 다른 줄로 손을 옮겨 누른 것은 이어 누른 것이 아니다.
-      if (!again || !guard.covers(event)) return;
+      // 내가 뺀 뒤 다른 줄로 손을 옮겨 누른 것은 이어 누른 것이 아니다. 저절로 밀린 목록에서는 첫 누름도 다른 업체에 떨어진다.
+      if ((!again && !byOthers.current) || !guard.covers(event)) return;
       guard.swallow(event);
       // 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다.
-      guard.start();
+      if (again) guard.start();
     },
     [guard]
   );

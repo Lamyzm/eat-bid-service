@@ -202,6 +202,15 @@ test('다른 담당자가 맡은 업체를 빼면 되돌려도 맡은 것은 돌
   await expect(firmLine(page, id).getByRole('button', { name: /^내가 맡기/u })).toBeVisible();
 });
 
+test('빠진 업체의 링크로 들어오면 빠졌다고 알리고 펼친 업체에 맞춰 주소를 고친다', async ({
+  page
+}) => {
+  await openCallList(page, `?firm=${NOT_LISTED}`);
+  await expect(page.locator('[data-slot=toast]')).toContainText('전화할 곳에서 빠진 업체예요');
+  const [first] = await ids(page);
+  await expect(page).toHaveURL(new RegExp(`firm=${first}$`, 'u'));
+});
+
 test('펼쳐 둔 업체를 다른 담당자가 빼면 다른 업체로 바꾸지 않고 빠졌다고 알린다', async ({
   page
 }) => {

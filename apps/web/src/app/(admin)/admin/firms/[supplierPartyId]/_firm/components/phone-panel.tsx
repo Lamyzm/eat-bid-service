@@ -38,6 +38,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
   /** 적기 시작할 때의 번호다. 적지 않으면 null이다. 적는 사이 다른 운영자가 번호를 바꿔도 칸과 적던 글이 사라지지 않는다. */
   const [draftOf, setDraftOf] = useState<{ readonly phone: Phone | null } | null>(null);
   const { phone } = draftOf ?? { phone: latest };
+  const changedElsewhere = latest?.updatedAt !== phone?.updatedAt;
   const [asking, setAsking] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const busy = save.isPending || clear.isPending;
@@ -84,6 +85,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
       ) : (
         <>
           <PhoneSearch search={search} />
+          {changedElsewhere && !busy ? <PhoneElsewhere phone={latest} /> : null}
           <PhoneForm
             // 번호를 지우면 빈 칸에서 다시 시작한다.
             key={showing}
@@ -105,7 +107,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
           {SAVE_FAILED}
         </p>
       ) : null}
-      {showing === 'edit' ? (
+      {showing === 'edit' || changedElsewhere ? (
         <div className='grid grid-cols-2 gap-2'>
           <Button
             variant='ghost'
@@ -118,15 +120,17 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
           >
             그대로 두기
           </Button>
-          <LoadingButton
-            variant='ghost'
-            className='text-ink-2'
-            loading={clear.isPending}
-            disabled={save.isPending}
-            onClick={() => setAsking(true)}
-          >
-            번호 지우기
-          </LoadingButton>
+          {phone === null ? null : (
+            <LoadingButton
+              variant='ghost'
+              className='text-ink-2'
+              loading={clear.isPending}
+              disabled={save.isPending}
+              onClick={() => setAsking(true)}
+            >
+              번호 지우기
+            </LoadingButton>
+          )}
         </div>
       ) : null}
       {phone === null ? null : (
@@ -143,6 +147,22 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
         />
       )}
     </section>
+  );
+}
+
+/** 지금 적는 번호를 저장하면 이 번호를 덮는다. */
+function PhoneElsewhere({ phone }: { readonly phone: Phone | null }) {
+  return (
+    <p role='status' className='text-control text-caution'>
+      {phone === null ? (
+        '다른 곳에서 번호를 지웠어요'
+      ) : (
+        <>
+          다른 곳에서 먼저 저장한 번호{' '}
+          <span className='inline-block font-semibold tabular-nums'>{phone.phoneNumber}</span>
+        </>
+      )}
+    </p>
   );
 }
 

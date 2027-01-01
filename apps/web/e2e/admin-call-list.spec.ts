@@ -32,6 +32,7 @@ test.afterEach(async ({ request }, testInfo) => {
   await request.post(`${testInfo.config.metadata.fixtureOrigin}/__reset`);
 });
 
+const isList = (url: URL) => url.pathname === CALL_LIST_PATH;
 const phone = (page: Page) => main(page).getByRole('region', { name: '전화번호' });
 const numbersIn = async (target: Locator) =>
   ((await target.textContent()) ?? '').match(/[\d,.]+(?=건)/gu) ?? [];
@@ -128,13 +129,8 @@ test('업체 한 곳에서 담고 바로 전화할 곳을 열면 다른 업체�
   await expect(page).toHaveURL(new RegExp(`/admin/firms/${id}$`, 'u'));
   const name = (await main(page).getByRole('heading', { level: 1 }).textContent())!;
 
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  await page.route(
-    (url) => url.pathname === CALL_LIST_PATH,
-    async (route) => {
-      await held;
-      await route.continue();
-    }
+  await page.route(isList, (route) =>
+    route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' })
   );
   await main(page).getByRole('button', { name: '전화할 곳에 담기' }).click();
   await main(page)
@@ -143,9 +139,12 @@ test('업체 한 곳에서 담고 바로 전화할 곳을 열면 다른 업체�
   const wanted = new RegExp(`/admin/firms\\?firm=${id}$`, 'u');
   await expect(page).toHaveURL(wanted);
   await expect(lines(page).filter({ visible: true }).first()).toBeVisible();
+  await expect(main(page).getByText('최신 목록을 불러오지 못했어요')).toBeVisible();
   await expect(tiles(page)).toHaveCount(0);
 
-  release();
+  await page.unroute(isList);
+  // 다른 창에 다녀오면 다시 읽는다.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(tiles(page)).toContainText(name);
   await expect(page).toHaveURL(wanted);
 });

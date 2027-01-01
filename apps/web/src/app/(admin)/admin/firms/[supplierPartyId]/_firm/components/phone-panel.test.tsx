@@ -157,19 +157,25 @@ describe('업체 전화번호 판', () => {
     const input = () => screen.getByLabelText('업체 전화번호') as HTMLInputElement;
     await user.type(input(), '0420000');
     await changeElsewhere(PHONE);
+    const elsewhere = await screen.findByText(/^다른 곳에서 먼저 저장한 번호/u);
+    expect(elsewhere.textContent).toContain(PHONE.phoneNumber);
     expect(input().value).toBe('0420000');
 
-    await user.clear(input());
+    // 적던 것을 버리면 그사이 저장된 번호를 보인다.
+    await user.click(screen.getByRole('button', { name: '그대로 두기' }));
+    expect(screen.getByText(PHONE.phoneNumber)).toBeTruthy();
+    expect(screen.queryByText(/^다른 곳에서/u)).toBeNull();
     screen.unmount();
+
     const other = show(PHONE);
     await user.click(other.getByRole('button', { name: '번호 고치기' }));
     const editing = other.getByLabelText('업체 전화번호') as HTMLInputElement;
     await user.type(editing, '9');
     const typed = editing.value;
     await changeElsewhere(null);
+    expect(await other.findByText('다른 곳에서 번호를 지웠어요')).toBeTruthy();
     expect((other.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe(typed);
 
-    // 적던 것을 버리면 그사이 바뀐 번호를 보인다.
     await user.click(other.getByRole('button', { name: '그대로 두기' }));
     expect((other.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe('');
   });
