@@ -32,6 +32,15 @@ export function median(values) {
 /** 홈의 칸 구성이 바뀌어 첫 칸이 달라졌으면 앞선 회차와 비교할 수 없다. */
 const isSame = (left) => (right) => left.screen === right.screen && left.kind === right.kind && left.tile === right.tile;
 
+/** 보이는 자료의 양이 달라지면 걸린 시간을 비교해도 버전의 차이를 알 수 없다. */
+const isDifferentAmount = (rows, usualRows) => Math.abs(rows - usualRows) > usualRows * ROW_CHANGE_RATIO;
+
+/**
+ * 기준으로 쓸 수 있는 회차인가. 느려진 버전을 기준에 넣으면 느린 채로 버전이 몇 개만 이어져도 그 속도가 보통이 되어, 고치지 않았는데 풀렸다고
+ * 알린다. 다시 재기 전에 다음 버전이 나와 `suspect`로 끝난 회차도 같다.
+ */
+const isUsual = ({ reasons, verdict }) => verdict === "steady" || !reasons.includes("slower");
+
 /** 느리다고 볼 까닭의 목록이다. 비어 있으면 느리지 않다. */
 function slowReasons({ kind, milliseconds }, baselineMilliseconds) {
   const middle = median(milliseconds);
@@ -49,11 +58,10 @@ function slowReasons({ kind, milliseconds }, baselineMilliseconds) {
 
 function judge(measure, rounds) {
   const earlier = rounds.flatMap((round) => round.measures.filter(isSame(measure)));
-  const compared = earlier.slice(-BASELINE_ROUNDS);
+  const compared = earlier.filter(isUsual).slice(-BASELINE_ROUNDS);
   const isComparable = compared.length === BASELINE_ROUNDS;
   const usualRows = isComparable ? median(compared.map(({ rows }) => rows)) : null;
-  // 보이는 자료의 양이 달라지면 걸린 시간을 비교해도 버전의 차이를 알 수 없다.
-  const isDataChanged = usualRows !== null && Math.abs(measure.rows - usualRows) > usualRows * ROW_CHANGE_RATIO;
+  const isDataChanged = usualRows !== null && isDifferentAmount(measure.rows, usualRows);
   const baselineMilliseconds =
     isComparable && !isDataChanged ? median(compared.map(({ medianMilliseconds }) => medianMilliseconds)) : null;
   const reasons = slowReasons(measure, baselineMilliseconds);
@@ -91,8 +99,9 @@ export function addRecheck(history, measures) {
   const checked = last.measures.map((measure) => {
     if (!isWaiting(last)(measure)) return measure;
     const again = measures.find(isSame(measure));
-    // 표본이나 칸이 사라져 다시 재지 못했다. 빈 값을 적어 두지 않으면 회차마다 같은 화면을 끝없이 다시 잰다.
-    if (again === undefined) return { ...measure, recheck: null };
+    // 표본이나 칸이 사라졌거나, 그사이 공고 목록이 바뀌어 자료의 양이 다른 공고가 열렸다. 빈 값을 적어 두지 않으면 회차마다 같은 화면을 끝없이
+    // 다시 잰다.
+    if (again === undefined || isDifferentAmount(again.rows, measure.rows)) return { ...measure, recheck: null };
     const isStillSlow = slowReasons(again, measure.baselineMilliseconds).length > 0;
     return {
       ...measure,

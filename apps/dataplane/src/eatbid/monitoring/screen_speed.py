@@ -61,7 +61,7 @@ def _explanation(measure: Mapping[str, Any]) -> Explanation:
     now = _seconds(measure["recheck"]["medianMilliseconds"])
     baseline = measure["baselineMilliseconds"]
     usual = (
-        f", 앞선 다섯 버전은 {_seconds(baseline)}였습니다"
+        f", 느려지기 전 다섯 버전은 {_seconds(baseline)}였습니다"
         if baseline is not None
         else ""
     )
@@ -71,11 +71,24 @@ def _explanation(measure: Mapping[str, Any]) -> Explanation:
     )
 
 
+def _is_settled(round_: Mapping[str, Any]) -> bool:
+    return not any(
+        measure["verdict"] == "suspect" and "recheck" not in measure
+        for measure in round_["measures"]
+    )
+
+
 def judge_screen_speed(history: Mapping[str, Any]) -> list[Violation]:
-    """마지막 회차만 본다. 다음 버전이 빨라지거나 다시 재면 위반이 사라져 풀림으로 알린다. 기록만 하는 회차는 알리지 않는다."""
+    """다시 재기까지 끝난 마지막 회차만 본다. 그 회차가 느리지 않으면 위반이 사라져 풀림으로 알린다. 기록만 하는 회차는 알리지 않는다.
+
+    왜 끝난 회차만 보는가: 새 버전의 첫 측정과 다시 재기 사이에 이 감시가 여러 번 돈다. 그동안 위반을 비우면 계속 느린 화면이
+    풀렸다는 글과 새로 느려졌다는 글이 버전마다 한 번씩 간다.
+    """
     if history["schemaVersion"] != SCHEMA_VERSION:
         raise ValueError(f"결과 파일의 판이 다르다: {history['schemaVersion']}")
-    rounds = history["rounds"]
+    rounds = list(history["rounds"])
+    while rounds and not _is_settled(rounds[-1]):
+        rounds.pop()
     if not rounds or rounds[-1]["recordOnly"]:
         return []
     builds = " → ".join(str(item["build"])[:7] for item in rounds[-2:])

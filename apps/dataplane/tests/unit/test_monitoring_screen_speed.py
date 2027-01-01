@@ -73,7 +73,7 @@ def test_알림에는_화면과_이번_값과_기준과_느린_API와_두_버전
     문구 = format_message("prod", judge_screen_speed(_기록()))
 
     assert "새 버전에서 홈 화면을 처음 여는 데 1.8초 걸립니다" in 문구
-    assert "앞선 다섯 버전은 1.0초였습니다" in 문구
+    assert "느려지기 전 다섯 버전은 1.0초였습니다" in 문구
     assert "버전 build-9 → feedbee" in 문구
     assert "느린 API=/api/v1/me/home 420ms" in 문구
     assert "대응: docs/operations/speed-probe.md" in 문구
@@ -87,7 +87,7 @@ def test_비교할_기준이_없어도_예산을_넘은_화면은_알린다() ->
     [위반] = judge_screen_speed(기록)
 
     assert 위반.explanation is not None
-    assert "앞선 다섯 버전" not in 위반.explanation.what
+    assert "다섯 버전" not in 위반.explanation.what
 
 
 def test_기록만_하는_회차는_느리거나_재지_못했어도_알리지_않는다() -> None:
@@ -103,6 +103,30 @@ def test_다음_버전이_느리지_않고_모두_쟀으면_위반이_사라진�
     다음["measures"][0]["verdict"] = "steady"
     다음["unmeasured"] = []
     기록["rounds"].append(다음)
+
+    assert judge_screen_speed(기록) == []
+
+
+def test_의심한_화면을_아직_다시_재지_않은_회차는_건너뛰고_그_앞_회차의_위반을_유지한다() -> None:
+    # 새 버전의 첫 측정이 끝난 뒤 다시 잴 때까지 감시가 여러 번 돈다. 그사이 위반을 지우면 느린 화면이 풀렸다가 다시 알려진다.
+    기록 = _기록()
+    앞선_위반 = judge_screen_speed(기록)
+    for _ in range(2):
+        다음 = copy.deepcopy(기록["rounds"][-1])
+        다음["build"] = "c0ffee0"
+        다음["measures"][0]["verdict"] = "suspect"
+        다음["measures"][0].pop("recheck", None)
+        다음["unmeasured"] = []
+        기록["rounds"].append(다음)
+
+        assert judge_screen_speed(기록) == 앞선_위반
+
+
+def test_의심한_화면을_아직_다시_재지_않은_회차뿐이면_위반이_없다() -> None:
+    기록 = _기록()
+    기록["rounds"] = 기록["rounds"][-1:]
+    기록["rounds"][0]["measures"][0]["verdict"] = "suspect"
+    del 기록["rounds"][0]["measures"][0]["recheck"]
 
     assert judge_screen_speed(기록) == []
 

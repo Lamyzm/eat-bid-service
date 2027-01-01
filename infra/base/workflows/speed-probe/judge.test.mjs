@@ -75,6 +75,44 @@ test("한 번 느린 것은 의심으로만 적고, 다음 회차에 그 화면�
   assert.deepEqual(nextWork(recovered, "new"), { kind: "none" });
 });
 
+/** 느린 버전 `count`개를 이어서 배포한 기록이다. `isRechecked`가 아니면 다시 재기 전에 다음 버전이 나온 것이다. */
+function slowedDown(count, isRechecked) {
+  let history = recorded(10);
+  for (let index = 0; index < count; index += 1) {
+    history = addRound(history, round(`slow-${index}`, home(steady(2_000))));
+    if (isRechecked) history = addRecheck(history, [home(steady(2_000))]);
+  }
+  return history;
+}
+
+test("느려진 버전과 느린지 아직 모르는 버전은 기준에 넣지 않아, 느린 채로 버전이 이어져도 풀리지 않는다", () => {
+  for (const [isRechecked, verdict] of [[true, "slow"], [false, "suspect"]]) {
+    const { measures } = slowedDown(8, isRechecked).rounds.at(-1);
+    assert.equal(measures[0].baselineMilliseconds, 1_000);
+    assert.equal(measures[0].verdict, verdict);
+  }
+});
+
+test("느려진 채로 열여섯 버전이 지나 비교할 빠른 버전이 다섯보다 적어지면 지금 속도로 기준을 새로 잡는다", () => {
+  assert.equal(lastMeasure(slowedDown(16, true)).verdict, "slow");
+  const settled = slowedDown(17, true);
+  assert.equal(lastMeasure(settled).verdict, "no-baseline");
+});
+
+test("앞선 버전보다 느려지지 않고 예산만 넘긴 버전은 기준에 넣는다", () => {
+  assert.equal(lastMeasure(recorded(8, 3_200)).baselineMilliseconds, 3_200);
+});
+
+test("다시 잰 화면에 보이는 줄 수가 처음과 30% 넘게 다르면 다시 잰 값으로 정하지 않고 재지 못했다고 적는다", () => {
+  const history = addRound(recorded(10), round("new", home(steady(1_800))));
+  for (const [milliseconds, rows] of [[1_000, 20], [2_500, 90]]) {
+    const other = addRecheck(history, [home(steady(milliseconds), { rows })]);
+    assert.equal(lastMeasure(other).verdict, "suspect");
+    assert.deepEqual(other.rounds.at(-1).unmeasured, [{ screen: "home", label: "홈", reason: "no-recheck" }]);
+    assert.deepEqual(nextWork(other, "new"), { kind: "none" });
+  }
+});
+
 test("첫 접속이 3초를 넘으면 기준이 없거나 기준만큼 느려도 의심한다", () => {
   assert.deepEqual(lastMeasure(recorded(1, 3_200)).reasons, ["over-budget"]);
   assert.deepEqual(lastMeasure(recorded(8, 3_200)).reasons, ["over-budget"]);
