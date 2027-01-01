@@ -261,6 +261,66 @@ test('이용권을 기다리는 사람이 로그인 화면을 열면 신청 상�
   await expect(page).toHaveURL(new RegExp(`${DASHBOARD_HOME_PATH}$`));
 });
 
+test('신청 상태 화면의 첫째 단추는 확장 설치하기이고 스크롤 없이 눌러 설치 화면이 열린다', async ({
+  page,
+  context,
+  baseURL
+}) => {
+  await context.addCookies([
+    { name: SESSION_COOKIE_NAME, value: 'fixture-home-2-nopass', url: baseURL! }
+  ]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/login/received');
+  const install = page.getByRole('main').getByRole('link', { name: '확장 설치하기' });
+  const home = page.getByRole('main').getByRole('link', { name: '내 홈으로' });
+  await expect(install).toBeInViewport({ ratio: 1 });
+  await expect(home).toBeInViewport({ ratio: 1 });
+  expect((await install.boundingBox())!.y).toBeLessThan((await home.boundingBox())!.y);
+  await install.click();
+  await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeVisible();
+});
+
+// 흰 칸은 창 높이에서 로고를 뺀 만큼이라, 낮거나 옆으로 긴 창에서 두 단추를 쌓으면 아래 글이 둥근 모서리 밖으로 나간다(#1630).
+for (const [width, height] of [
+  [1366, 633],
+  [1920, 860],
+  [2560, 1080]
+] as const) {
+  test(`${width}×${height}에서 신청 상태 화면의 단추와 계정 바꾸기가 흰 칸 안에 선다`, async ({
+    page,
+    context,
+    baseURL
+  }) => {
+    await context.addCookies([
+      { name: SESSION_COOKIE_NAME, value: 'fixture-home-2-nopass', url: baseURL! }
+    ]);
+    await page.setViewportSize({ width, height });
+    await page.goto('/login/received');
+    // 로딩 뼈대의 `main`에는 단추가 없어, 본문이 뜬 뒤에 재지 않으면 빈 목록으로 통과한다.
+    await expect(page.getByRole('main').getByRole('link', { name: '확장 설치하기' })).toBeVisible();
+    // 로고가 펼쳐지는 동안에는 흰 칸이 확대돼 있어 무엇이든 안에 있는 것으로 잰다.
+    await page.addStyleTag({ content: '*{animation:none!important}' });
+    const outside = await page.getByRole('main').evaluate((main) => {
+      const sheet = main.closest('.login-stage')!.querySelector('.login-sheet')!;
+      const card = sheet.getBoundingClientRect();
+      const radius = parseFloat(getComputedStyle(sheet).borderBottomLeftRadius);
+      const inside = (x: number, y: number) => {
+        const dy = y - (card.bottom - radius);
+        if (dy <= 0) return x >= card.left && x <= card.right;
+        const dx = Math.max(card.left + radius - x, x - (card.right - radius), 0);
+        return dx * dx + dy * dy <= radius * radius + 1;
+      };
+      return [...main.querySelectorAll('a, button')]
+        .filter((node) => {
+          const box = node.getBoundingClientRect();
+          return !inside(box.left, box.bottom) || !inside(box.right, box.bottom);
+        })
+        .map((node) => node.textContent);
+    });
+    expect(outside).toEqual([]);
+  });
+}
+
 test('이용권이 있는 사람과 로그인하지 않은 사람은 신청 상태 화면에 서지 않는다', async ({
   page,
   context,

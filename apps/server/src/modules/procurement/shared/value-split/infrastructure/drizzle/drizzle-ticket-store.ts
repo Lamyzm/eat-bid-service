@@ -6,6 +6,7 @@ import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal, type Bas
 import type { SQL } from "drizzle-orm";
 
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../../../platform/event-loop/long-computation";
 import { kstMonth } from "../../../../domain/kst-month";
 import { learnedPickVersion } from "../../../../domain/learned-pick-table";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
@@ -52,8 +53,8 @@ export class DrizzleTicketStore implements TicketStore {
     return { shown: shown.map(shownValueOf), tickets: await this.readTickets(transaction, query) };
   }
 
-  async readTickets(transaction: TransactionHandle, query: TicketQuery): Promise<readonly StoredTicket[]> {
-    return (await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query))).map(ticketOf);
+  async readTickets(transaction: TransactionHandle, query: TicketQuery, work = new LongComputation()): Promise<readonly StoredTicket[]> {
+    return work.map(await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query)), ticketOf);
   }
 
   async firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null> {
@@ -74,24 +75,28 @@ export class DrizzleTicketStore implements TicketStore {
     return lists;
   }
 
-  async readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>> {
+  async readNotices(
+    transaction: TransactionHandle, auctionAttemptIds: readonly bigint[], work = new LongComputation(),
+  ): Promise<ReadonlyMap<bigint, TicketNotice>> {
     const found = await rowsOf<TicketNoticeRow>(transaction, ticketNoticesQuery(auctionAttemptIds));
-    return new Map(found.map((row) => [bigintValue(row.auction_attempt_id), {
+    return new Map(await work.map(found, (row): [bigint, TicketNotice] => [bigintValue(row.auction_attempt_id), {
       postedAt: optionalInstant(row.posted_at), areaIds: row.area_ids.map(bigintValue), itemIds: row.item_ids.map(bigintValue),
     }]));
   }
 
-  async readBidMonths(transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1]): Promise<readonly FirmBidMonth[]> {
+  async readBidMonths(
+    transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1], work = new LongComputation(),
+  ): Promise<readonly FirmBidMonth[]> {
     if (query.supplierPartyIds.length === 0) return [];
     const found = await rowsOf<FirmBidMonthsRow>(transaction, firmBidMonthsQuery(query));
-    return found.flatMap((row) => row.months.map((month) => ({
+    return work.map(found.flatMap((row) => row.months.map((month) => ({ row, month }))), ({ row, month }) => ({
       supplierPartyId: bigintValue(row.supplier_party_id),
       openedMonth: kstMonth(month.opened_month),
       areaIds: month.area_ids?.map(bigintValue) ?? null,
       itemIds: month.item_ids?.map(bigintValue) ?? null,
       auctionCount: month.auction_count,
       firstOpenedAt: Temporal.Instant.from(month.first_opened_at),
-    })));
+    }));
   }
 
   async lock(transaction: TransactionHandle, query: Parameters<TicketStore["lock"]>[1]): Promise<void> {

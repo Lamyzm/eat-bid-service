@@ -32,7 +32,7 @@ import { bigintValue, moneyValue } from "./postgres-row-values";
 
 const ids = (values: readonly bigint[]): SQL => sql`${bigintArrayLiteral(values)}::bigint[]`;
 /** 고른 공고만 읽는 조건이다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`가 그 업체가 딴 공고만 장부 사실로 읽는다 — 구간 전체를 읽지 않는다. */
-const attemptFilter = (column: SQL, attemptIds: readonly bigint[] | undefined): SQL =>
+export const attemptFilter = (column: SQL, attemptIds: readonly bigint[] | undefined): SQL =>
   attemptIds === undefined ? sql`` : sql`and ${column} = any(${ids(attemptIds)})`;
 
 const soloJoin = sql`left join latest_solo_bid solo_bid on solo_bid.auction_attempt_id = summary.auction_attempt_id`;

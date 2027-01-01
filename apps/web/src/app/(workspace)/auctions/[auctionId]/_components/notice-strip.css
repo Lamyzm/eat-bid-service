@@ -92,7 +92,11 @@
     width: 10.75rem;
   }
   [data-slot='notice-lines'] {
-    min-height: calc(2 * 0.875rem * 1.5);
+    --lines: 2;
+    min-height: calc(var(--lines) * 0.875rem * 1.5);
+    &[data-tall] {
+      --lines: 3;
+    }
     margin-top: 0.25rem;
     color: var(--tile-sub);
     font-size: 0.875rem;

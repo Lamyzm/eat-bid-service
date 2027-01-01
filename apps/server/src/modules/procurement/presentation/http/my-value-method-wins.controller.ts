@@ -19,6 +19,7 @@ import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator"
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import { PrincipalGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { DisconnectSignal } from "../../../../platform/http/disconnect-signal";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
@@ -61,6 +62,7 @@ export class MyValueMethodWinsController {
   async methodWins(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(methodWins.querySchema)) query: MyValueMethodWinsQuery,
+    @DisconnectSignal() signal: AbortSignal,
   ): Promise<MyValueMethodWinsV1Response> {
     try {
       return toMyValueMethodWinsResponse(await this.runner.run(this.getMethodWins.execute({
@@ -79,7 +81,7 @@ export class MyValueMethodWinsController {
           years: query.include?.includes("years") === true,
           selectedSource: query.include?.includes("selected-source") === true,
         },
-      })), { title: query.include?.includes("title") === true });
+      }), { signal }), { title: query.include?.includes("title") === true });
     } catch (error) {
       throw httpFailure(error);
     }

@@ -5,6 +5,7 @@
  * 넘으므로, 이름만 회차 요약에서 따로 읽는다. 줄의 다른 값(하한·낙찰·내 값)은 쪽에 든 공고만 장부 사실로 읽는다.
  */
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
+import type { LongComputation } from "../../../../platform/event-loop/long-computation";
 
 export interface ResultAuctionLabelRecord {
   readonly organizationLabel: string | null;
@@ -15,5 +16,5 @@ export interface ResultAuctionLabelRecord {
 
 export interface ResultAuctionLabelReader {
   /** 활성 회차 요약의 그 회차 이름 칸이다. 격리됐거나 요약에 없는 회차는 열쇠가 없다. 셈 칸과 같은 스냅샷에서 부른다. */
-  findLabels(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ResultAuctionLabelRecord>>;
+  findLabels(snapshot: TransactionHandle, auctionAttemptIds: readonly bigint[], work: LongComputation): Promise<ReadonlyMap<bigint, ResultAuctionLabelRecord>>;
 }

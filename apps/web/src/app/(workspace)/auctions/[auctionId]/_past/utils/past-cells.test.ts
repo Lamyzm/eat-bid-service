@@ -19,7 +19,7 @@ const roundOf = (cohort: string, floorRate: string, win: string) =>
 const won = {
   key: 'won',
   kind: 'value',
-  counted: false,
+  countedIn: () => false,
   rateOf: (round: Round) => round.win?.rate ?? null
 } as unknown as PastLine;
 

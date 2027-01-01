@@ -70,12 +70,13 @@ export function sumOf(line: PastLine, rounds: readonly Round[], offset: boolean)
     const won = rounds.filter(({ win }) => win?.party != null && parties.includes(win.party));
     return { label: '낙찰', value: String(won.length), of: bid.length };
   }
-  if (line.counted) {
-    const bid = rounds.filter((round) => line.rateOf(round) !== null);
-    if (bid.length === 0) return null;
-    const won = bid.filter(line.wonIn);
-    return { label: '낙찰', value: String(won.length), of: bid.length };
-  }
+  const counted = rounds.filter(line.countedIn);
+  if (counted.length > 0)
+    return {
+      label: '낙찰',
+      value: String(counted.filter(line.wonIn).length),
+      of: counted.length
+    };
   if (line.key !== 'won' && line.key !== 'floor') return null;
   const gaps = offset && line.key === 'won';
   if (isMixed(rounds) && !gaps) return null;
