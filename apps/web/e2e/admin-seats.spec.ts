@@ -23,6 +23,8 @@ const SEATS_PATH = operatorAccountSeatV1Operations.listOperatorSeats.openApiPath
 const WRITE_PATH = /\/customers\/(\d+)\/seats(?:\/(\d+))?$/u;
 /** 창이 막 바뀐 뒤의 누름을 버리는 시간(0.5초)이 지날 때까지다. 사람이 창을 보고 누르는 누름은 이보다 늦다. */
 const AFTER_GUARD = 700;
+/** 두 번 누르기로 보는 가장 긴 간격이다. 화면도 창이 바뀐 뒤 이 시간 동안의 누름을 버린다. */
+const DOUBLE_CLICK = 500;
 /** 둘째 누름까지의 시간이다. 창이 그려지기 전, 그려진 직후, 느린 두 번 누르기다. */
 const DOUBLE_CLICK_GAPS = [0, 90, 200, 380] as const;
 
@@ -112,6 +114,22 @@ async function cellPointUnder(page: Page, button: Locator) {
 const covers = (button: Locator, point: { x: number; y: number }) =>
   button.evaluate((node, { x, y }) => node.contains(document.elementFromPoint(x, y)), point);
 
+/**
+ * 같은 점을 두 번 누르고, 브라우저가 받은 두 누름의 간격이 두 번 누르기 안인지 돌려준다. 시험 기계가 바쁘면 둘째 누름이 기다린 시간보다 늦게 닿는다.
+ * 그때의 누름은 창을 보고 누른 것과 같으므로 부르는 쪽이 화면을 새로 열고 다시 누른다.
+ */
+async function clickTwice(page: Page, point: { x: number; y: number }, gap: number) {
+  const times = await page.evaluateHandle(() => {
+    const seen: number[] = [];
+    window.addEventListener('click', (event) => seen.push(event.timeStamp), { capture: true });
+    return seen;
+  });
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(gap);
+  await page.mouse.click(point.x, point.y);
+  return await times.evaluate(([first, second], limit) => second! - first! < limit, DOUBLE_CLICK);
+}
+
 /** 초점이 온 단추에서 Enter를 짧게 여덟 번 누르거나, 1.2초 동안 누르고 있는다. */
 const ENTERS = {
   '연달아 누르기': async (page: Page) => {
@@ -137,16 +155,14 @@ test.describe('빠르게 두 번 누르기', () => {
     test(`칸을 두 번 눌러도 그 자리에 열린 창의 '${button}'는 눌리지 않고, 창을 보고 누르면 한 번만 보낸다`, async ({
       page
     }) => {
-      const writes = await openSeats(page, search);
+      let writes = await openSeats(page, search);
       await cell(page, '경남 거제시 육류, 고객 없음').click();
       const target = dialog(page).getByRole('button', { name: button, exact: true });
       await expect(target).toBeVisible();
       const point = await cellPointUnder(page, target);
 
       for (const gap of DOUBLE_CLICK_GAPS) {
-        await page.mouse.click(point.x, point.y);
-        await page.waitForTimeout(gap);
-        await page.mouse.click(point.x, point.y);
+        while (!(await clickTwice(page, point, gap))) writes = await openSeats(page, search);
         await page.waitForTimeout(300);
         expect(writes, `둘째 누름이 ${gap}ms 뒤에 와서 저장됐다`).toEqual([]);
         expect(await covers(target, point), '둘째 누름이 단추에 닿지 않았다').toBe(true);
@@ -168,18 +184,18 @@ test.describe('빠르게 두 번 누르기', () => {
     page
   }) => {
     for (const gap of [90, 200, 380]) {
-      const writes = await openSeats(page);
-      await cell(page, '경남 김해시 육류, 홍길동').click();
-      await page.waitForTimeout(AFTER_GUARD);
-      await dialog(page).getByRole('button', { name: '고객 넣기', exact: true }).click();
-      const put = dialog(page).getByRole('button', { name: '이든, 고객 22 넣기' });
-      const box = (await put.boundingBox())!;
-      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      await page.waitForTimeout(AFTER_GUARD);
-
-      await page.mouse.click(point.x, point.y);
-      await page.waitForTimeout(gap);
-      await page.mouse.click(point.x, point.y);
+      let writes: readonly string[];
+      let point: { x: number; y: number };
+      do {
+        writes = await openSeats(page);
+        await cell(page, '경남 김해시 육류, 홍길동').click();
+        await page.waitForTimeout(AFTER_GUARD);
+        await dialog(page).getByRole('button', { name: '고객 넣기', exact: true }).click();
+        const put = dialog(page).getByRole('button', { name: '이든, 고객 22 넣기' });
+        const box = (await put.boundingBox())!;
+        point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await page.waitForTimeout(AFTER_GUARD);
+      } while (!(await clickTwice(page, point, gap)));
       await expect(dialog(page).getByRole('button', { name: '이든, 고객 22 빼기' })).toBeVisible();
       await page.waitForTimeout(300);
       expect(writes, `둘째 누름이 ${gap}ms 뒤에 와서 다른 고객이 저장됐다`).toEqual(['넣기 22']);
