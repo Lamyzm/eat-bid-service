@@ -134,7 +134,7 @@ test('목록을 읽는 중이면 목록은 움직이지 않고 지도와 기다�
   expect((await runs()).some((times) => times > 0)).toBe(true);
 });
 
-test('볼 소식을 바꾸면 고른 표시가 옮겨 가고 지도의 색이 이어서 바뀌며, 새 소식처럼 번쩍이지 않는다', async ({
+test('볼 소식을 바꾸면 고른 표시가 옮겨 가고 지도의 짙기가 이어서 바뀌며, 새 소식처럼 번쩍이지 않는다', async ({
   page
 }) => {
   await openBoard(page, OPEN);
@@ -146,7 +146,7 @@ test('볼 소식을 바꾸면 고른 표시가 옮겨 가고 지도의 색이 �
         selector: `${BOARD} [data-slot="news-picker"] [data-slot="picked-mark"]`,
         read: 'box'
       },
-      지도: { selector: `${BOARD} .sido-map use`, read: 'fill' }
+      지도: { selector: `${BOARD} .sido-map use`, read: 'fill-opacity' }
     },
     () => newsButton(page, '결과').click()
   );

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 다섯 칸을 함께 놓은 창의 칸 크기에서 막대 위 건수가 붙거나 갈라지지 않는지, 크롬을 크게 확대한
+ * @module 책임: 새 홈(`/home`, #1179)의 칸이 좁고 낮아질 때를 확인한다 — 다섯 칸을 함께 놓은 창의 칸 크기에서 누적 곡선의 수와 달 이름이 닿거나 갈라지지 않는지, 크롬을 크게 확대한
  * 노트북의 낮은 창에서 펼친 칸이 좌우로 나뉘어 다 보이는지, 그 사이 폭에서 표의 열·달 이름·달력의 글·밀려난 칸의 제목이 잘리거나 닿지 않는지.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -9,7 +9,7 @@ import { expectWindowFit } from './support/window-fit';
 
 test.use({ viewport: { width: 1366, height: 700 } });
 
-/** 접은 칸의 달마다 막대가 서로 다른 폭을 갖는 창이다. */
+/** 접은 칸의 누적 곡선이 서로 다른 폭과 높이를 갖는 창이다. */
 const FACE_WINDOWS = [
   { width: 3440, height: 1305 },
   { width: 2560, height: 1305 },
@@ -22,63 +22,74 @@ const FACE_WINDOWS = [
   { width: 390, height: 664 }
 ] as const;
 
-/** 쌍 막대에 보이는 건수와 달 이름의 자리를 읽는다. `hundred`면 건수를 모두 세 자리로 바꾼다. */
-const readBars = (page: Page, hundred: boolean) =>
-  frame(page, 'missed').evaluate((tile, more) => {
-    const bars = tile.querySelector<HTMLElement>('[data-slot="year-pairs"]')!;
-    if (more) {
-      bars.dataset.digits = '3';
-      for (const [index, count] of bars.querySelectorAll('[data-slot="pair-over"]').entries())
-        count.textContent = String(120 + index);
+/** 누적 곡선에 보이는 수와 달 이름의 자리를 읽는다. `more`면 수를 한 자리씩 늘린다(중간은 세 자리, 끝은 네 자리). */
+const readRise = (page: Page, more: boolean) =>
+  frame(page, 'missed').evaluate((tile, isMore) => {
+    const rise = tile.querySelector<HTMLElement>('[data-slot="rise"]')!;
+    const counts = [...rise.querySelectorAll<HTMLElement>('[data-slot="rise-count"]')];
+    const totals = [...rise.querySelectorAll<HTMLElement>('[data-slot="rise-totals"] > b')];
+    if (isMore) {
+      for (const [index, count] of counts.entries()) count.textContent = String(320 + index);
+      for (const [index, total] of totals.entries()) total.textContent = `1,23${index}`;
     }
     const box = tile.getBoundingClientRect();
     const range = document.createRange();
-    const seen = (slot: string) =>
-      [...bars.querySelectorAll(`[data-slot="${slot}"]`)]
-        .filter((text) => text.checkVisibility({ visibilityProperty: true }))
-        .map((text) => {
-          range.selectNodeContents(text);
-          const { left, right } = range.getBoundingClientRect();
-          // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
-          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
-          return { left, right, lines: new Set(tops).size };
-        });
-    const texts = [seen('pair-over'), seen('pair-month')];
-    return {
-      counts: texts[0]!.length,
-      months: texts[1]!.length,
-      lines: Math.max(...texts.flat().map(({ lines }) => lines)),
-      gap: Math.min(
-        ...texts.flatMap((row) => row.slice(1).map(({ left }, index) => left - row[index]!.right))
-      ),
-      inside: texts.flat().every(({ left, right }) => left >= box.left && right <= box.right),
-      tallest: Math.max(
-        ...[...bars.querySelectorAll('[data-slot="column-fill"].bg-tile-mark')].map(
-          (bar) => bar.getBoundingClientRect().height
-        )
-      ),
-      font: parseFloat(getComputedStyle(bars.querySelector('li')!).fontSize)
+    const placeOf = (text: HTMLElement) => {
+      range.selectNodeContents(text);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      // 글을 감싼 상자도 네모 하나로 나오므로 네모가 아니라 줄의 자리를 센다.
+      const tops = [...range.getClientRects()].map((line) => Math.round(line.top));
+      return { text: text.textContent, left, right, top, bottom, lines: new Set(tops).size };
     };
-  }, hundred);
+    const seen = (all: HTMLElement[]) =>
+      all.filter((text) => text.checkVisibility({ visibilityProperty: true })).map(placeOf);
+    const months = seen([...rise.querySelectorAll<HTMLElement>('[data-slot="rise-name"]')]);
+    const numbers = seen([...counts, ...totals]);
+    const texts = [...months, ...numbers];
+    return {
+      months: months.map(({ text }) => text),
+      numbers: numbers.length,
+      lines: Math.max(...texts.map(({ lines }) => lines)),
+      touching: texts.flatMap((one, index) =>
+        texts
+          .slice(index + 1)
+          .filter(
+            (other) =>
+              Math.min(one.right, other.right) - Math.max(one.left, other.left) > -1 &&
+              Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 1
+          )
+          .map((other) => `${one.text} ${other.text}`)
+      ),
+      inside: texts.every(({ left, right }) => left >= box.left && right <= box.right),
+      height: rise.getBoundingClientRect().height,
+      font: Math.min(
+        ...[...rise.querySelectorAll('[data-slot]')].map((text) =>
+          Number.parseFloat(getComputedStyle(text).fontSize)
+        )
+      )
+    };
+  }, more);
 
-test('접은 칸의 달마다 막대는 창이 좁아도 서고, 건수와 달 이름은 한 줄이며 이웃과 떨어져 있다', async ({
+test('접은 칸의 누적 곡선은 창이 좁아도 열두 달을 모두 적고, 수와 달 이름은 한 줄이며 서로 닿지 않는다', async ({
   page
 }) => {
   await openHome(page);
-  // 세 자리로 바꾼 글은 창을 바꿔도 남으므로 두 자리를 모두 잰 뒤에 바꾼다.
-  for (const hundred of [false, true])
+  // 자릿수를 늘린 글은 창을 바꿔도 남으므로 있는 그대로를 모두 잰 뒤에 늘린다.
+  for (const more of [false, true])
     for (const size of FACE_WINDOWS) {
-      const window = `${size.width}×${size.height} ${hundred ? '세 자리' : '두 자리'}`;
+      const window = `${size.width}×${size.height}${more ? ' 한 자리 늘림' : ''}`;
       await page.setViewportSize(size);
       await settled(page);
-      const bars = await readBars(page, hundred);
-      expect(bars.months, window).toBeGreaterThanOrEqual(6);
-      expect(bars.lines, window).toBe(1);
-      expect(bars.gap, window).toBeGreaterThanOrEqual(1.5);
-      expect(bars.inside, window).toBe(true);
-      expect(bars.tallest, window).toBeGreaterThanOrEqual(24);
-      expect(bars.font, window).toBeGreaterThanOrEqual(12);
-      if (size.width === 3440 && !hundred) expect(bars.counts, window).toBe(24);
+      const rise = await readRise(page, more);
+      expect(rise.months, window).toEqual(
+        Array.from({ length: 12 }, (_, index) => (index === 0 ? '1월' : String(index + 1)))
+      );
+      expect(rise.numbers, window).toBeGreaterThanOrEqual(4);
+      expect(rise.lines, window).toBe(1);
+      expect(rise.touching, window).toEqual([]);
+      expect(rise.inside, window).toBe(true);
+      expect(rise.height, window).toBeGreaterThanOrEqual(48);
+      expect(rise.font, window).toBeGreaterThanOrEqual(12);
     }
 });
 
@@ -297,7 +308,6 @@ test('휴대폰의 접힌 파란 칸은 어느 날이나 마지막 줄까지 칸
   page
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // 오늘 남은 마감이 없는 날에는 시각 줄 위에 글이 하나 더 선다.
   for (const account of ['10-usual', '10-tomorrow', '10-done', '10-nopass', '0-usual']) {
     await openHome(page, { account });
     const left = await frame(page, 'clock').evaluate((tile) => {
@@ -305,7 +315,11 @@ test('휴대폰의 접힌 파란 칸은 어느 날이나 마지막 줄까지 칸
       const inner =
         body.getBoundingClientRect().bottom -
         Number.parseFloat(getComputedStyle(body).paddingBottom);
-      const rows = [...tile.querySelectorAll('[data-slot="day-strip"] :is(p, dd, label, button)')]
+      const texts = [
+        '[data-slot="dial-label"]',
+        '[data-slot="register-face"] :is(p, dd, label, button)'
+      ];
+      const rows = [...tile.querySelectorAll(texts.join())]
         .filter((row) => row.checkVisibility())
         .map((row) => row.getBoundingClientRect().bottom);
       return inner - Math.max(...rows);

@@ -14,6 +14,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { FlowText } from '@/shared/ui/flow-number';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { useAuctionRoute } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import { dayTitle } from '@/app/(workspace)/home/_utils/kst-text';
 import type { EarlierGroups, FeedRead, FeedState } from '../hooks/use-feed';
 import { useGrowingGroups } from '../hooks/use-growing-groups';
@@ -86,6 +87,7 @@ function HeldFeed({
   const { drawn, isTurned, shown, waiting, added, showWaiting, topRef, listRef, hover } =
     useHeldGroups(latest);
   const { asked, groups, listedDay, today } = drawn;
+  const auctionRoute = useAuctionRoute();
   const grownGroups = useGrowingGroups(shown);
   const isAllGrown = grownGroups.length === shown.length;
   const arrived = waiting > 0 ? waiting : added;
@@ -139,7 +141,13 @@ function HeldFeed({
         ) : (
           // `days`에 새 객체를 만들어 넘기면 이미 붙은 묶음까지 매번 다시 그린다.
           grownGroups.map((group) => (
-            <FeedGroup key={groupKey(group)} group={group} asked={asked} days={drawn} />
+            <FeedGroup
+              key={groupKey(group)}
+              group={group}
+              asked={asked}
+              days={drawn}
+              auctionRoute={auctionRoute}
+            />
           ))
         )}
       </ArrivingList>

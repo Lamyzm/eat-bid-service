@@ -8,7 +8,7 @@ export function NewBadge({ news }: { readonly news: NewCount }) {
   return (
     <span
       data-slot='new-badge'
-      className='flex h-7 items-center rounded-chip bg-panel px-2.5 text-table font-bold whitespace-nowrap text-brand-strong tabular-nums'
+      className='flex items-center rounded-chip bg-brand-strong px-2 font-bold whitespace-nowrap text-panel tabular-nums'
     >
       <FlowText>{newCountText(news)}</FlowText>
     </span>

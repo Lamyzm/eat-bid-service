@@ -3,7 +3,6 @@
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
-import { useTilePick } from '@/shared/ui/expand-board/use-tile-pick';
 
 import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
@@ -21,7 +20,6 @@ export function ResultsTile() {
   const state = useHome();
   const home = state.kind === 'ready' ? state.value : null;
   const { lanes: unreadLanes } = useUnread(home === null ? null : homeBuilt(home));
-  const { picked, pick } = useTilePick(RESULTS_TILE.id);
   return (
     <BoardTile
       {...RESULTS_TILE}
@@ -30,17 +28,12 @@ export function ResultsTile() {
       onIntent={ResultsFull.preload}
       full={
         state.kind === 'ready' && resultsView(state.value).kind === 'month' ? (
-          <ResultsFull
-            home={state.value}
-            unreadLanes={unreadLanes}
-            refreshing={state.refreshing}
-            firstPick={picked}
-          />
+          <ResultsFull home={state.value} unreadLanes={unreadLanes} refreshing={state.refreshing} />
         ) : null
       }
     >
       <ReadFace state={state}>
-        {(value) => <ResultsFace home={value} unreadLanes={unreadLanes} onPick={pick} />}
+        {(value) => <ResultsFace home={value} unreadLanes={unreadLanes} />}
       </ReadFace>
     </BoardTile>
   );

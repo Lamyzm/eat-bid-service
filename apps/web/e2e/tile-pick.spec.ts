@@ -227,7 +227,9 @@ for (const viewport of WINDOWS)
       ).toHaveCount(1);
     });
 
-    test('홈의 순위 줄과 달마다 막대도 누른 업체와 달이 골라진 채 펼쳐진다', async ({ page }) => {
+    test('홈의 순위 줄과 누적 곡선의 달도 누른 업체와 달이 골라진 채 펼쳐진다', async ({
+      page
+    }) => {
       await openHome(page);
       const rank = frame(page, 'rank');
       const lines = (await pressable(rank)).slice(-2);
@@ -252,10 +254,10 @@ for (const viewport of WINDOWS)
 
       const missed = frame(page, 'missed');
       const bars = await pressable(missed);
-      // 휴대폰의 막대는 손가락으로 고르기에 너무 좁아 누르면 칸만 열린다.
+      // 휴대폰의 한 달은 손가락으로 고르기에 너무 좁아 누르면 칸만 열린다.
       if (viewport.width < 768) {
         expect(bars).toEqual([]);
-        await missed.locator('[data-slot="year-pairs"]').click({ force: true });
+        await missed.locator('[data-slot="rise"]').click({ force: true });
         await expect(missed).toHaveAttribute('data-expanded', 'true');
         await expect(page).not.toHaveURL(/m=/);
         return;
