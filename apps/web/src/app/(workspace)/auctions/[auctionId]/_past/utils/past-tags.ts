@@ -85,7 +85,8 @@ export function nowTags(input: {
   );
 }
 
-function stackTags(
+/** 값표가 겹치지 않게 아래로 밀고, 넘치면 끌어올린다. */
+export function stackTags(
   tags: readonly Omit<PastTag, 'at'>[],
   height: number,
   top: number

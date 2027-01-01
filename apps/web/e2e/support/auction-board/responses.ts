@@ -26,6 +26,7 @@ import {
   isOffered,
   readinessResponse
 } from './account-scene';
+import { ownBidsResponse, roundHistoryResponse } from './history-responses';
 import { nearResponse } from './near-responses';
 import { SIDO, SIGUNGU, regionResponse } from './region-responses';
 import { chosenMethod, recommendedRate, valueVersion } from './value-source';
@@ -55,6 +56,7 @@ import {
   modelRate,
   offerRate,
   organizationOf,
+  pastRound,
   replayRank,
   roundsOf,
   schoolRounds,
@@ -115,7 +117,7 @@ function roundOf(auctionId: string): Round | undefined {
     return beside && { ...beside, id: auctionId, bids: [] };
   }
   if (auctionId === BROKEN_ID || auctionId === LATE_ID) return { ...sample, id: auctionId };
-  return rounds.find((round) => round.id === auctionId);
+  return pastRound(auctionId);
 }
 
 function auctionResponse(round: Round, withRebid: boolean) {
@@ -525,12 +527,17 @@ function unavailable(): Response {
 /** 학교 하나를 묻는 조회의 기관 번호다. */
 function askedOrganization(url: URL): string | null {
   return (
-    /^\/api\/v1\/organizations\/(\d+)\/(?:rounds|bidders)$/.exec(url.pathname)?.[1] ??
-    url.searchParams.get('organizationId')
+    /^\/api\/v1\/(?:organizations\/(\d+)\/(?:rounds|round-history|bidders)|me\/organizations\/(\d+)\/bids)$/
+      .exec(url.pathname)
+      ?.slice(1)
+      .find((id) => id !== undefined) ?? url.searchParams.get('organizationId')
   );
 }
 
-function schoolResponse(url: URL): Response | undefined {
+function schoolResponse(request: Request, url: URL): Response | undefined {
+  const organizationId = askedOrganization(url) ?? '';
+  if (url.pathname.endsWith('/round-history')) return roundHistoryResponse(organizationId, url);
+  if (url.pathname.endsWith('/bids')) return ownBidsResponse(organizationId, request);
   if (url.pathname.endsWith('/rounds')) return Response.json(roundsResponse(url));
   if (url.pathname.endsWith('/bidders')) return Response.json(biddersResponse(url));
   return regionResponse(url);
@@ -552,13 +559,13 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
     arrived = pathname === BOARD_ROSTER_ARRIVE_PATH;
     return new Response(null, { status: 204 });
   }
-  const auction = /^\/api\/v1\/auctions\/(9[345]\d\d|80\d{4})$/.exec(pathname);
+  const auction = /^\/api\/v1\/auctions\/(9[3-7]\d\d|80\d{4})$/.exec(pathname);
   if (auction !== null) {
     const round = askedRound(auction[1]!);
     if (round === undefined) return undefined;
     return Response.json(auctionResponse(round, searchParams.get('include') === 'rebid'));
   }
-  const outcome = /^\/api\/v1\/me\/auctions\/(9[345]\d\d|80\d{4})\/outcome$/.exec(pathname);
+  const outcome = /^\/api\/v1\/me\/auctions\/(9[3-7]\d\d|80\d{4})\/outcome$/.exec(pathname);
   if (outcome !== null) {
     const round = askedRound(outcome[1]!);
     return round === undefined ? undefined : Response.json(outcomeResponse(request, round));
@@ -575,11 +582,11 @@ export function auctionBoardResponse(request: Request): Response | Promise<Respo
   switch (askedOrganization(url)) {
     case BOARD_ORGANIZATION_ID:
     case NOT_ENTERED_ORGANIZATION_ID:
-      return schoolResponse(url);
+      return schoolResponse(request, url);
     case BROKEN_ORGANIZATION_ID:
       return unavailable();
     case LATE_ORGANIZATION_ID: {
-      const found = schoolResponse(url);
+      const found = schoolResponse(request, url);
       return found === undefined ? undefined : Bun.sleep(LATE_MILLISECONDS).then(() => found);
     }
     default:

@@ -6,10 +6,11 @@
  * - 머리띠 위치 — 화면 틀(`data-page-frame`)의 첫 칸 왼쪽 x. 새 화면의 뼈대가 선 뒤로는 다 뜬 화면과 같아야 한다.
  * - 보이는 폭(`clientWidth`) — 스크롤바가 생기고 사라지면 바뀐다. 옮기는 내내 같아야 한다.
  * - CLS — 옮기는 사이 모든 프레임에서 0이어야 한다.
- * 홈의 칸을 펼친 주소로 바로 열 때 본문이 밀리지 않는지도 여기서 잰다(#1355).
+ * 홈과 공고 상세의 칸을 펼친 주소로 바로 열 때 본문이 밀리지 않는지도 여기서 잰다(#1355, #1547).
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { DETAIL_TILES, NOTICE } from './support/auction-board/board-page';
 import { HOME_TILES } from './support/home/home-page';
 import {
   compareWithBaseline,
@@ -176,52 +177,102 @@ for (const width of WIDTHS) {
   });
 }
 
+interface Shift {
+  readonly value: number;
+  readonly at: readonly string[];
+}
+
+/** 첫 그림부터 밀린 크기와 자리를 모은다. 화면을 열기 전에 건다. */
+async function recordShifts(page: Page): Promise<void> {
+  // 글꼴이 도착하는 때는 실행마다 달라, 그때 생기는 밀림까지 세면 결과가 실행마다 바뀐다. 글꼴을 막고 CSS와 이어받기가 만드는 밀림만 센다.
+  await page.route('**/*.woff2', (route) => route.abort());
+  await page.addInitScript(() => {
+    const target = window as unknown as { eatbidGuardShifts: { value: number; at: string[] }[] };
+    target.eatbidGuardShifts = [];
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        sources: { node: Node | null }[];
+      })[]) {
+        const moved = entry.sources.map(({ node }) =>
+          node instanceof Element ? node : (node?.parentElement ?? null)
+        );
+        // 위 머리의 밀림은 어느 화면에서나 같아 이 시험이 아니라 머리의 일이다. 모두 머리 안에서 밀렸을 때만 뺀다.
+        const isHeaderOnly =
+          moved.length > 0 &&
+          moved.every((element) => element?.closest('[data-slot="workspace-header"]'));
+        if (isHeaderOnly) continue;
+        target.eatbidGuardShifts.push({
+          value: entry.value,
+          at: moved.map((element) =>
+            element === null
+              ? '사라진 요소'
+              : (element.closest('[data-slot]')?.getAttribute('data-slot') ?? '이름 없음')
+          )
+        });
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+
+/** 마지막 그림의 밀림은 그 다음 프레임에 알려 온다. */
+async function recordedShifts(page: Page): Promise<readonly Shift[]> {
+  return page.evaluate(async () => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))
+    );
+    return (window as unknown as { eatbidGuardShifts: { value: number; at: string[] }[] })
+      .eatbidGuardShifts;
+  });
+}
+
 for (const { id, name } of HOME_TILES) {
   test(`홈의 ${name} 칸을 펼친 채 열어도 흔들리지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 680 });
-    // 글꼴이 도착하는 때는 실행마다 달라, 그때 생기는 밀림까지 세면 결과가 실행마다 바뀐다. 글꼴을 막고 CSS와 이어받기가 만드는 밀림만 센다.
-    await page.route('**/*.woff2', (route) => route.abort());
-    // 첫 그림부터 세야 하므로 화면을 열기 전에 건다.
-    await page.addInitScript(() => {
-      const target = window as unknown as { eatbidGuardShifts: { value: number; at: string[] }[] };
-      target.eatbidGuardShifts = [];
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries() as (PerformanceEntry & {
-          value: number;
-          sources: { node: Node | null }[];
-        })[]) {
-          const moved = entry.sources.map(({ node }) =>
-            node instanceof Element ? node : (node?.parentElement ?? null)
-          );
-          // 위 머리의 밀림은 어느 화면에서나 같아 이 시험이 아니라 머리의 일이다. 모두 머리 안에서 밀렸을 때만 뺀다.
-          const isHeaderOnly =
-            moved.length > 0 &&
-            moved.every((element) => element?.closest('[data-slot="workspace-header"]'));
-          if (isHeaderOnly) continue;
-          target.eatbidGuardShifts.push({
-            value: entry.value,
-            at: moved.map((element) =>
-              element === null
-                ? '사라진 요소'
-                : (element.closest('[data-slot]')?.getAttribute('data-slot') ?? '이름 없음')
-            )
-          });
-        }
-      }).observe({ type: 'layout-shift', buffered: true });
-    });
+    await recordShifts(page);
     await delayTileContents(page);
     await delayLateStyles(page, `/home?open=${id}`);
     await openGuardScreen(page, `/home?open=${id}`);
     await expect(page.locator(`[data-tile="${id}"]`)).toHaveAttribute('data-expanded');
     expect(await countDelayedTiles(page), '뼈대부터 보인 칸').toBe(HOME_TILES.length - 1);
-    // 마지막 그림의 밀림은 그 다음 프레임에 알려 온다.
-    const shifts = await page.evaluate(async () => {
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))
-      );
-      return (window as unknown as { eatbidGuardShifts: { value: number; at: string[] }[] })
-        .eatbidGuardShifts;
-    });
-    expect(shifts, '밀린 크기와 자리').toEqual([]);
+    expect(await recordedShifts(page), '밀린 크기와 자리').toEqual([]);
   });
 }
+
+/** 공고 상세의 파란 칸은 명단이 나오기 전과 나온 뒤에 펼친 내용이 다르다. */
+const DETAIL_ADDRESSES = [
+  ...DETAIL_TILES.map((id) => ({ notice: NOTICE.opened, id, stage: '명단이 나온' })),
+  { notice: NOTICE.upcoming, id: 'roster', stage: '개찰 전' }
+] as const;
+
+const DETAIL_SIZES = [
+  [1366, 680],
+  [390, 844]
+] as const;
+
+for (const [width, height] of DETAIL_SIZES)
+  test(`유찰된 공고를 열어도 재공고 날짜가 서면서 흔들리지 않는다 (${width}px)`, async ({
+    page
+  }) => {
+    const path = `/auctions/${NOTICE.failed}`;
+    await page.setViewportSize({ width, height });
+    await recordShifts(page);
+    await delayLateStyles(page, path);
+    await openGuardScreen(page, path);
+    await expect(page.locator('[data-rebid]')).toContainText(/\d{1,2}월 \d{1,2}일/);
+    expect(await recordedShifts(page), '밀린 크기와 자리').toEqual([]);
+  });
+
+for (const { notice, id, stage } of DETAIL_ADDRESSES)
+  for (const [width, height] of DETAIL_SIZES)
+    test(`${stage} 공고의 ${id} 칸을 펼친 주소로 바로 열어도 흔들리지 않는다 (${width}px)`, async ({
+      page
+    }) => {
+      const path = `/auctions/${notice}?open=${id}`;
+      await page.setViewportSize({ width, height });
+      await recordShifts(page);
+      await delayLateStyles(page, path);
+      await openGuardScreen(page, path);
+      await expect(page.locator(`[data-tile="${id}"]`)).toHaveAttribute('data-expanded');
+      expect(await recordedShifts(page), '밀린 크기와 자리').toEqual([]);
+    });

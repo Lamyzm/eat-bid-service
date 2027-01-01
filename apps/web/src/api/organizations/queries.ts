@@ -7,17 +7,24 @@ import {
   type OrganizationBiddersInput
 } from './list-organization-bidders';
 import {
+  listOrganizationRoundHistoryWith,
+  type OrganizationRoundHistoryInput
+} from './list-organization-round-history';
+import {
   listOrganizationRoundsWith,
   type OrganizationRoundsInput
 } from './list-organization-rounds';
 
 type RoundsQuery = OrganizationRoundsInput['query'];
+type HistoryQuery = OrganizationRoundHistoryInput['query'];
 type BiddersQuery = OrganizationBiddersInput['query'];
 
 export const organizationQueryKeys = {
   all: () => ['organizations'] as const,
   rounds: (organizationId: string, query: RoundsQuery) =>
     [...organizationQueryKeys.all(), organizationId, 'rounds', query ?? null] as const,
+  history: (organizationId: string, query: HistoryQuery) =>
+    [...organizationQueryKeys.all(), organizationId, 'history', query ?? null] as const,
   bidders: (organizationId: string, query: BiddersQuery) =>
     [...organizationQueryKeys.all(), organizationId, 'bidders', query ?? null] as const
 };
@@ -30,6 +37,15 @@ export function createOrganizationQueries(request: ContractRequest) {
         queryKey: organizationQueryKeys.rounds(organizationId, query),
         queryFn: ({ signal }) =>
           listOrganizationRoundsWith(request, { organizationId, query, signal }),
+        placeholderData: keepPreviousData
+      });
+    },
+    /** 처음 회차부터의 낙찰값과 하한이다. 펼친 칸에서 전체 기간을 고를 때만 읽는다. */
+    history(organizationId: string, query?: HistoryQuery) {
+      return queryOptions({
+        queryKey: organizationQueryKeys.history(organizationId, query),
+        queryFn: ({ signal }) =>
+          listOrganizationRoundHistoryWith(request, { organizationId, query, signal }),
         placeholderData: keepPreviousData
       });
     },

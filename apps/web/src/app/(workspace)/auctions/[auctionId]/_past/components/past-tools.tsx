@@ -8,13 +8,13 @@ import { Switch } from '@/shared/ui/switch';
 import { BoardSegments } from '@/app/(workspace)/auctions/[auctionId]/_components/board-segments';
 import { ItemPicker } from '@/app/(workspace)/auctions/[auctionId]/_components/item-picker';
 import { hasItem } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
-import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { formatCount } from '@/shared/lib/number-format';
 import type { PastPicks } from '../hooks/use-past-view';
-import type { PastSpan } from '../utils/past-span';
-import { RECENT_COUNT, toCompare, type PastView } from '../utils/past-view';
+import type { RoundChoices } from '../hooks/use-round-choices';
+import { RECENT_COUNT, seesWhole, toCompare, type PastView } from '../utils/past-view';
+import { cutNote, wholeCount, type WholeHistory } from '../utils/whole-history';
 import { ComparePicker } from './compare-picker';
-import { RecentPick } from './recent-pick';
+import { ReachPick } from './reach-pick';
 
 const MODES = [
   { value: 'time', text: '날짜순' },
@@ -28,19 +28,15 @@ const AXES = [
 export const PastTools = memo(function PastTools({
   view,
   change,
-  all,
-  timed,
-  compared,
-  span,
+  choices: { awarded, everyAwarded: all, compared, span },
+  whole = null,
   openedAt,
   active,
   firstItems
 }: Pick<PastPicks, 'view' | 'change'> & {
-  readonly all: readonly Round[];
-  /** 날짜순에서 고른 품목의 공고다. */
-  readonly timed: readonly Round[];
-  readonly compared: readonly string[];
-  readonly span: PastSpan;
+  readonly choices: RoundChoices;
+  /** 전체 기간을 읽은 뒤에만 있다. */
+  readonly whole?: WholeHistory | null;
   /** 지금 연 공고의 개찰 시각이다. */
   readonly openedAt: string | null;
   readonly active: string | null;
@@ -49,6 +45,12 @@ export const PastTools = memo(function PastTools({
   const joinId = useId();
   const countOf = (items: PastView['items']) => all.filter((round) => hasItem(round, items)).length;
   const total = countOf(view.items);
+  const isWhole = seesWhole(view);
+  const texts = {
+    few: span.few,
+    window: `2년 ${formatCount(total)}`,
+    whole: '전체 기간'
+  };
   return (
     <div data-slot='past-tools'>
       <BoardSegments
@@ -57,7 +59,7 @@ export const PastTools = memo(function PastTools({
         options={MODES}
         onPick={(mode) =>
           change(
-            mode === 'compare' ? toCompare(view, timed, { openedAt, active }) : { mode: 'time' }
+            mode === 'compare' ? toCompare(view, awarded, { openedAt, active }) : { mode: 'time' }
           )
         }
       />
@@ -71,16 +73,26 @@ export const PastTools = memo(function PastTools({
         <ItemPicker
           countOf={(item) => countOf(item === null ? [] : [item])}
           items={view.items}
-          amount={view.recent && total > RECENT_COUNT ? span.few : formatCount(total)}
-          note={span.period}
+          amount={
+            isWhole
+              ? whole === null
+                ? texts.whole
+                : wholeCount(whole)
+              : view.reach === 'few' && total > RECENT_COUNT
+                ? span.few
+                : formatCount(total)
+          }
+          // 품목마다의 건수는 읽어 둔 2년에서 센다. 전체 기간에서는 무엇을 센 것인지 밝히고, 2년 안에 없던 품목도 고른다.
+          note={isWhole ? `건수는 ${span.period} 기준` : span.period}
+          isEmptyPickable={isWhole}
           onItems={(items) => change({ items })}
-          onReset={() => change({ items: firstItems, recent: true })}
+          onReset={() => change({ items: firstItems, reach: 'few' })}
         >
-          <RecentPick
-            recent={view.recent}
-            few={span.few}
-            total={total}
-            onRecent={(recent) => change({ recent })}
+          <ReachPick
+            reach={view.reach}
+            texts={texts}
+            note={isWhole && whole !== null ? cutNote(whole) : null}
+            onReach={(reach) => change({ reach })}
           />
         </ItemPicker>
       )}
@@ -92,7 +104,10 @@ export const PastTools = memo(function PastTools({
       />
       <label
         htmlFor={joinId}
-        className='flex h-10.5 shrink-0 cursor-pointer items-center gap-2 px-1 text-label font-semibold text-tile-ink'
+        // 전체 기간은 잇는 선을 그리지 않는다. 숨기는 법은 줄이 접히는가에 따라 달라 `past-full.css`가 정한다.
+        data-slot='past-join'
+        data-idle={isWhole || undefined}
+        className='h-10.5 shrink-0 cursor-pointer items-center gap-2 px-1 text-label font-semibold text-tile-ink'
       >
         <Switch
           id={joinId}

@@ -16,6 +16,8 @@ import { useNowColumn } from '../hooks/use-now-column';
 import { usePastView } from '../hooks/use-past-view';
 import { PAST_TILE } from '../utils/tile';
 import { PastFace } from './past-face';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './past-full.css';
 
 const PastFull = lazyFull(() => import('./past-full'));
 

@@ -55,6 +55,25 @@ test('낙찰하지 못한 1등은 낙찰로 칠하거나 세지 않는다', () =
   expect(sumOf(mine, rounds, false)).toEqual({ label: '낙찰', value: '0', of: 1 });
 });
 
+test('지역 낙찰을 읽는 동안에도 줄의 자리를 세우고 칸은 비워 두며, 다 읽은 뒤에 값이 없는 칸만 없다고 적는다', () => {
+  const round = roundOf('육류|90', '90', '88.2');
+  const regionText = (waiting: boolean) => {
+    const line = pastLines(
+      {
+        rounds: [round],
+        now: null,
+        businesses: [],
+        standing: null,
+        values: NO_VALUES,
+        region: { name: '경남 육류 낙찰', waiting, of: () => null }
+      },
+      { mode: 'time', shown: {}, added: [] } as unknown as PastView
+    ).find(({ key }) => key === 'region');
+    return line && cellOf(line, round, { offset: false, places: false }).text;
+  };
+  expect([regionText(true), regionText(false)]).toEqual(['', '–']);
+});
+
 describe('지난 낙찰 표의 줄 끝 요약', () => {
   const beef = [roundOf('육류|90', '90', '88.2'), roundOf('육류|90', '90', '88.6')];
   const mixed = [...beef, roundOf('김치류|90', '90', '89.9')];

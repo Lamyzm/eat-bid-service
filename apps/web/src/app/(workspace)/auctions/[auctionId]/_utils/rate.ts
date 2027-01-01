@@ -2,11 +2,7 @@
  * @module 책임: 기초금액 대비 % 하나를 글과 그림 좌표로 함께 갖는 값의 꼴과 그 글자를 정한다. 글자와 차이는 서버가 준 십진 글에서만 만들고, 숫자는 점의 자리와
  * 앞뒤를 견줄 때만 쓴다(AGENTS 15).
  */
-import {
-  formatPercentPointDelta,
-  formatValuePercent,
-  withoutPercent
-} from '@/shared/lib/number-format';
+import { formatValuePercent, withoutPercent } from '@/shared/lib/number-format';
 import { withJosa } from '@/shared/lib/josa';
 import { shownGap, shownGapText, TINY_GAP, withoutSign } from '@/shared/lib/value-gap';
 
@@ -62,9 +58,10 @@ export function gapPhrase(subject: string, gap: Rate): string {
   return `${subject}보다 ${size} ${gap.at < 0 ? '낮은' : '높은'} 값`;
 }
 
-/** 단위를 뗀 차이다(`+0.595`). 단위는 축과 머리글이 말한다. */
+/** 단위를 뗀 차이다(`+0.595`). 단위는 축과 머리글이 말한다. 적힌 글은 같지만 다른 값이면 `<0.001`이다. 표의 칸에는 `0.001 미만`이 서지 않는다. */
 export function gapDigits(gap: Rate): string {
-  return formatPercentPointDelta(gap.text).replace('%p', '');
+  const text = gapSigned(gap);
+  return text === TINY_GAP ? '<0.001' : text.replace('%p', '');
 }
 
 export function ratePercent({ text }: Rate): string {

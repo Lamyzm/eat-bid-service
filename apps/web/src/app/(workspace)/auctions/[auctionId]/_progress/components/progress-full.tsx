@@ -20,7 +20,6 @@ import { placeMarks, valueSheet } from '../utils/value-sheet';
 import { OfferValue } from './offer-value';
 import { PastWins } from './past-wins';
 import { PlacePlot } from './place-plot';
-import './progress-full.css';
 import { ProgressSteps } from './progress-steps';
 import { isLongTime, ProgressTime } from './progress-time';
 import { ValueTable } from './value-table';

@@ -46,12 +46,19 @@ export interface PastPlace {
   readonly beyond: 'up' | 'down' | null;
 }
 
+/** 세로축의 눈금 하나다. */
+export interface AxisTick {
+  readonly value: number;
+  readonly y: number;
+  readonly text: string;
+}
+
 export interface PastScale {
   readonly height: number;
   readonly top: number;
   readonly bottom: number;
   readonly offset: boolean;
-  readonly ticks: readonly { readonly value: number; readonly y: number; readonly text: string }[];
+  readonly ticks: readonly AxisTick[];
   /** 하한을 모르는 공고는 하한과 차이를 낼 수 없어 null이다. */
   readonly place: (rate: Rate, round: Round) => PastPlace | null;
   /** 명단이 나오기 전 이번 값의 자리다. 하한을 몰라 하한과 차이 보기에서는 null이다. */
@@ -67,8 +74,29 @@ export function wholeTicks(ticks: PastScale['ticks']): PastScale['ticks'] {
     .map((tick) => ({ ...tick, text: String(tick.value) }));
 }
 
+/** 눈금 사이가 좁으면 정수에만 긋는다. 하한과의 차이 보기에서는 부호를 붙인다. */
+export function axisTicks(input: {
+  readonly low: number;
+  readonly high: number;
+  readonly offset: boolean;
+  readonly toPixel: (value: number) => number;
+  /** 축이 차지한 높이다. */
+  readonly room: number;
+}): readonly AxisTick[] {
+  const { low, high, offset, toPixel, room } = input;
+  const step = ((high - low) * TICK_SPACE) / room > 0.5 ? 1 : 0.5;
+  const first = Math.ceil(low / step);
+  return Array.from({ length: Math.max(0, Math.floor(high / step) - first + 1) })
+    .map((_, index) => (first + index) * step)
+    .map((value) => ({
+      value,
+      y: toPixel(value),
+      text: `${offset && value > 0 ? '+' : ''}${value.toFixed(1).replace('-', '\u2212')}`
+    }));
+}
+
 /** 값이 축에서 서는 수다. */
-export function shiftOf(rate: Rate, round: Round, offset: boolean): number | null {
+export function shiftOf(rate: Rate, round: Pick<Round, 'floor'>, offset: boolean): number | null {
   if (!offset) return rate.at;
   return round.floor === null ? null : rate.at - round.floor.at;
 }
@@ -193,16 +221,9 @@ export function pastScale(input: {
     y: toPixel(Math.max(low, Math.min(high, value))),
     beyond: value > high ? 'up' : value < low ? 'down' : null
   });
-  const step = ((high - low) * TICK_SPACE) / (height - top - bottom) > 0.5 ? 1 : 0.5;
-  const first = Math.ceil(low / step);
-  const ticks = Array.from({ length: Math.max(0, Math.floor(high / step) - first + 1) })
-    .map((_, index) => (first + index) * step)
-    .map((value) => ({
-      value,
-      y: toPixel(value),
-      text: `${offset && value > 0 ? '+' : ''}${value.toFixed(1).replace('-', '\u2212')}`
-    }))
-    .filter(({ y }) => y < height - bottom - 4);
+  const ticks = axisTicks({ low, high, offset, toPixel, room: height - top - bottom }).filter(
+    ({ y }) => y < height - bottom - 4
+  );
   return {
     height,
     top,

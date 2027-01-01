@@ -34,7 +34,8 @@ export function AuctionHeaderRow({
           </li>
         ))}
       </ul>
-      <div className='flex shrink-0 items-center gap-1 max-lg:-ml-2.5 max-lg:flex-1 max-sm:gap-0'>
+      {/* 작은 창은 왼쪽부터 서므로 차례를 뒤집는다. `다른 공고`가 비워 둔 자리가 앞에 오면 단추 줄이 빈 채로 시작한다. */}
+      <div className='flex shrink-0 items-center gap-1 max-lg:-ml-2.5 max-lg:flex-1 max-lg:flex-row-reverse max-lg:justify-end max-sm:gap-0'>
         {actions}
       </div>
       {primary}

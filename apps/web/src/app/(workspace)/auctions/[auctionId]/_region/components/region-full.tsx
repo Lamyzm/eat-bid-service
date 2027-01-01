@@ -30,7 +30,6 @@ import { spreadSentence } from '../utils/spread';
 import { ConditionColumn } from './condition-column';
 import { MonthStage } from './month-stage';
 import { SpreadChart } from './spread-chart';
-import './region-full.css';
 
 const CHARTS: readonly { readonly value: RegionChart; readonly text: string }[] = [
   { value: 'spread', text: '분포' },

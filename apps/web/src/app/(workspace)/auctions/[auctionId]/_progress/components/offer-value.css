@@ -33,6 +33,8 @@
     }
   }
   [data-slot='value-main'] {
+    /* 재공고의 날짜를 읽는 동안 글이 없어도 한 줄의 자리를 둔다. 날짜가 서면서 아래 줄과 사업장 칸이 밀리지 않는다. */
+    min-height: calc(var(--value-size) * 1.1);
     font-size: var(--value-size);
     line-height: 1.1;
     font-weight: 800;
