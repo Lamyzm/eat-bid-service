@@ -51,9 +51,11 @@ export class OrganizationRoundsController {
     @Query(new StandardSchemaPipe(rounds.querySchema)) query: OrganizationRoundsQuery,
   ): Promise<OrganizationRoundsV1Response> {
     let before: Temporal.Instant | null;
+    let around: Temporal.Instant | null;
     try {
       // 계약이 순간 글 꼴을 이미 검증했다. 변환이 던지면 transport 400 경계 안에서 닫는다.
       before = query.before === undefined ? null : Temporal.Instant.from(query.before);
+      around = query.around === undefined ? null : Temporal.Instant.from(query.around);
     } catch {
       throw new BadRequestException({ code: "VALIDATION_ERROR" });
     }
@@ -64,6 +66,7 @@ export class OrganizationRoundsController {
         itemFilter: itemFilterOf(query),
         floorRate: query.floorRate ?? null,
         before,
+        around,
         pointsLimit: query.include?.includes("points") === true ? query.pointsLimit ?? DEFAULT_ROUND_POINTS : 0,
       })), { collected: query.include?.includes("collected") === true });
     } catch (error) {
