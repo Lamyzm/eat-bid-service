@@ -1,5 +1,5 @@
 /* 펼친 `eatbid 값이었다면 낙찰` 칸의 크기다(#1546). 왼쪽은 스크롤하지 않으므로 숫자와 단추를 뺀 나머지 높이를 막대가 다 쓰고, 오른쪽 표는 판 높이에 여덟 줄이
-   들게 줄 높이를 정한다. 그림이 스스로 정하는 것은 `year-pairs.css`, 접은 칸의 목록은 `compare-list.css`가 갖는다. */
+   들게 줄 높이를 정한다. 그림이 스스로 정하는 것은 `year-pairs.css`가 갖는다. */
 @layer components {
   [data-tile='missed'] [data-slot='tile-side'] {
     gap: 0;
@@ -32,10 +32,6 @@
       white-space: nowrap;
     }
   }
-  /* 펼친 판의 머리가 이미 여백을 갖는다. */
-  [data-slot='tile-sheet-lead'] > [data-slot='compare-tabs'] {
-    padding: 0;
-  }
   [data-slot='value-gauge'] {
     --band-top: 2.75rem;
     --band: 1.75rem;
@@ -44,19 +40,36 @@
   [data-slot='tile-sheet-scroll'] {
     --compared-row: 3.25rem;
   }
-  /* 표의 열 폭이다. 노트북에서는 학교 이름에 폭을 몰아주고, 표가 넓어지면 늘어난 폭을 모든 열이 나눠 가져 줄 가운데가 비지 않는다(이웃한 두 글 사이는 판
-     폭의 1/4까지, screen-system §4). */
-  [data-slot='compared-table'] th[scope='col'] {
-    --spare: max(0rem, 100cqi - 33.5rem);
-    &:nth-child(2) {
-      width: calc(6.75rem + 0.12 * var(--spare));
+  /* 표의 열 폭이다. 남는 폭은 학교 이름과 자가 갖고, 표가 아주 넓어지면 숫자 열도 조금씩 나눠 가져 줄 가운데가 비지 않는다. */
+  [data-slot='compared-table'] {
+    --track-edge: 0.5rem;
+    th[scope='col'] {
+      --spare: max(0rem, 100cqi - 33.6rem);
+      &[data-col='track'] {
+        width: calc(6.25rem + 0.4 * var(--spare));
+      }
+      &[data-col='value'] {
+        width: calc(4.375rem + 0.1 * var(--spare));
+      }
+      &[data-col='amount'] {
+        width: calc(6.25rem + 0.1 * var(--spare));
+      }
     }
-    &:nth-child(3),
-    &:nth-child(4) {
-      width: calc(4.375rem + 0.27 * var(--spare));
+    /* 자를 넘은 값은 점 대신 바깥을 가리키는 세모다. */
+    [data-beyond='below'] {
+      clip-path: polygon(0 50%, 90% 0, 90% 100%);
     }
-    &:nth-child(5) {
-      width: calc(7rem + 0.18 * var(--spare));
+    [data-beyond='above'] {
+      clip-path: polygon(100% 50%, 10% 0, 10% 100%);
+    }
+  }
+  /* 자가 설 폭이 없는 표다. 자가 숫자 아래에 한 줄로 서고 줄이 그만큼 높아진다. */
+  @container table (width < 29.5rem) {
+    [data-slot='compared-table'] {
+      --compared-row: 5.25rem;
+      th[scope='col'][data-col='track'] {
+        width: 0;
+      }
     }
   }
   /* 휴대폰에서는 칸이 통째로 스크롤해 판의 높이를 표가 정한다. 높이를 재는 상자는 큰 창에서만 세운다. */
@@ -65,7 +78,7 @@
       container: compared-sheet / size;
     }
     [data-slot='tile-sheet-scroll']:has([data-slot='compared-table']) {
-      --compared-row: max(2.5rem, min(4.75rem, (100cqh - 7.5rem) / 8));
+      --compared-row: max(2.875rem, min(4.75rem, (100cqh - 7.5rem) / 8));
     }
   }
   @media (width >= 1024px) and (height <= 700px) {

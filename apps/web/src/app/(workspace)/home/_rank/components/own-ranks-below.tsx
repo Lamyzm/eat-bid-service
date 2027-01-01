@@ -22,11 +22,14 @@ const TOGGLE = '-ml-2 gap-1 px-2 text-ink-2 max-lg:h-11';
 export function OwnRanksBelow({
   own,
   picked,
+  isPickedBelow,
   children
 }: {
   readonly own: OwnRanks;
   /** 고른 업체다. 접은 칸에서 내 사업장을 눌러 왔을 때 여기 있다. */
   readonly picked: string | null;
+  /** 고른 업체가 상위 열 줄에 없어 이 목록에만 있다. */
+  readonly isPickedBelow: boolean;
   /** 상위 열 줄이다. 남는 높이를 다 쓴다. */
   readonly children: ReactNode;
 }) {
@@ -35,8 +38,16 @@ export function OwnRanksBelow({
   const fold = useRef<HTMLButtonElement>(null);
   // 1위는 늘 보이는 자리라, 접은 칸에서 아래쪽 줄을 골라 온 때만 옮겨진다.
   const reveal = useRevealPick(picked !== null);
+  const isDue = useRef(isPickedBelow);
   const isPicked = ({ supplierPartyId }: OwnRank) =>
     supplierPartyId !== null && supplierPartyId === picked;
+
+  /** 휴대폰에서는 흰 판이 아니라 칸 전체가 스크롤해 `useRevealPick`이 닿지 않는다. 골라 온 줄이 화면 아래에 있으면 그만큼만 한 번 내린다. */
+  function showPicked(line: HTMLLIElement | null) {
+    if (line === null || !isDue.current) return;
+    isDue.current = false;
+    line.scrollIntoView({ block: 'nearest' });
+  }
 
   /**
    * 초점은 누를 때만 옮긴다. 단추가 그려질 때마다 옮기면 사업장을 바꾸거나 달을 넘기는 동안 다른 곳의 초점을 빼앗는다. 옮겨 갈 단추가 보인 뒤라야 초점을 받고,
@@ -55,7 +66,12 @@ export function OwnRanksBelow({
         {own.first.length === 0 ? null : (
           <ul aria-label='내 사업장 순위' className={cn(LIST, 'border-t border-line pt-1.5')}>
             {own.first.map((each) => (
-              <OwnLine key={each.businessId} own={each} picked={isPicked(each)} />
+              <OwnLine
+                key={each.businessId}
+                own={each}
+                picked={isPicked(each)}
+                onPicked={showPicked}
+              />
             ))}
             {own.rest.length === 0 ? null : (
               <li>
@@ -101,16 +117,20 @@ export function OwnRanksBelow({
 
 function OwnLine({
   own: { name, rank, count },
-  picked
+  picked,
+  onPicked
 }: {
   readonly own: OwnRank;
   readonly picked: boolean;
+  /** 고른 줄이 그려지면 그 줄을 받는다. */
+  readonly onPicked?: (line: HTMLLIElement | null) => void;
 }) {
   return (
     <li
+      ref={picked ? onPicked : undefined}
       aria-current={picked || undefined}
       className={cn(
-        'flex h-7 min-w-0 items-center gap-1.5 rounded-chip',
+        'flex h-7 min-w-0 scroll-mb-6 items-center gap-1.5 rounded-chip',
         picked && 'outline-2 outline-offset-2 outline-brand-strong'
       )}
     >

@@ -1,4 +1,4 @@
-/** @module 책임: 고른 묶음(eatbid 값만·내 값만·둘 다)을 주소(`compare`)에서 읽고 바꾼다. 접은 칸에서 고른 묶음이 펼친 칸에도 이어진다. */
+/** @module 책임: 고른 묶음(eatbid 값만·내 값만·둘 다)을 주소(`compare`)에서 읽고 바꾼다. 칸을 닫았다 열거나 주소를 다시 열어도 고른 묶음이 남는다. */
 'use client';
 
 import { useQueryState } from 'nuqs';

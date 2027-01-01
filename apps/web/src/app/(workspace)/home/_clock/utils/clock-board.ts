@@ -1,6 +1,6 @@
 /**
- * @module 책임: 시계 칸 하나가 보일 것 — 시각 줄, 다음 마감이나 개찰, 오른쪽의 수와 줄, 한 줄 알림 — 을 오늘과 다음 마감일의 재료에서 정한다. 접힌 칸과 펼친 칸이 같은
- * 것을 쓴다.
+ * @module 책임: 시계 칸 하나가 보일 것 — 다이얼, 다음 마감이나 개찰, 큰 수와 줄, 한 줄 알림 — 을 오늘과 다음 마감일의 재료에서 정한다. 접힌 칸과 펼친 칸이 같은 것을
+ * 쓴다.
  */
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
@@ -19,8 +19,9 @@ import {
   type NextStop
 } from './day-board';
 import type { DaySummary, TodayCount } from './day-count';
-import { dayTotal, type DayTotal, type UnreadLanes } from './day-lines';
+import { dayTotal, RECOMMEND, type DayTotal, type UnreadLanes } from './day-lines';
 import type { DayNotice, LineNotice } from './day-notices';
+import { NO_PASS } from './notice-word';
 
 export interface ClockBoard {
   /** `day`가 어느 때인가다. 다음 마감일을 보이면 `off`이고, 그때도 오늘 개찰은 남아 있을 수 있어 `next`와 `others`가 말한다. */
@@ -32,17 +33,17 @@ export interface ClockBoard {
   /** 이 판의 수를 센 사업장이다. */
   readonly businessIds: readonly string[];
   readonly today: string;
-  /** 시각 줄과 목록이 보이는 날이다. 오늘 마감이 없으면 다음 마감일이다. */
+  /** 다이얼과 목록이 보이는 날이다. 오늘 마감이 없으면 다음 마감일이다. */
   readonly day: string;
   readonly slots: readonly HourSlot[];
   readonly notices: readonly DayNotice[];
-  /** 시각 줄에 없는, 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. */
+  /** 다이얼에 없는, 오늘 개찰하는 내 공고다. 어제까지 마감했거나 마감 시각을 모른다. */
   readonly others: readonly LineNotice[];
   readonly next: NextStop | null;
   readonly total: DayTotal;
   /** 오늘 개찰한 내 공고 수다. */
   readonly opened: number;
-  /** 시각 줄 위의 한마디다. 없으면 null이다. */
+  /** 큰 수 옆의 한마디다. 없으면 null이다. */
   readonly message: string | null;
 }
 
@@ -105,6 +106,20 @@ export function clockBoard({
   };
 }
 
+/**
+ * 접힌 칸의 큰 수 옆 한마디다. 자리가 하나라 먼저 말할 것 하나만 고른다. 수집이 멈췄다는 말은 숫자를 언제까지의 것으로 읽을지 말하므로 맨 앞이다. 없으면 null이다.
+ */
+export function faceNote({ message, total, notices }: ClockBoard): string | null {
+  const key = total.lines.find(({ isKey }) => isKey);
+  const line = key === undefined ? null : `${key.label} ${key.value}`;
+  if (key?.isStopped) return line;
+  if (message !== null || line !== null) return message ?? line;
+  // 개찰이 시작되면 줄은 결과를 센다. 이용권이 없다는 말은 그 뒤에도 남긴다.
+  return notices.some(({ isOpen, valueState }) => isOpen && valueState === 'no-pass')
+    ? `${RECOMMEND} ${NO_PASS}`
+    : null;
+}
+
 /** 펼친 칸의 제목 아래 한 줄이다. */
 export function sideNote({ message, phase, opened }: ClockBoard): string {
   if (message !== null) return message;
@@ -127,7 +142,7 @@ export function nextText({ next, day, today, phase }: ClockBoard): NextText {
     return {
       title: next.kind === 'closing' ? '다음 마감까지' : '다음 개찰까지',
       main: null,
-      // 옆의 시각 줄이 다음 마감일을 보이면 이 시각은 오늘 것이라고 밝힌다.
+      // 다이얼이 다음 마감일을 보이면 이 시각은 오늘 것이라고 밝힌다.
       sub:
         phase === 'before' || next.at === null
           ? null

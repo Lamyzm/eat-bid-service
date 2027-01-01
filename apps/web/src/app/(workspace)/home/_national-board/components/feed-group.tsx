@@ -12,6 +12,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
+import type { AuctionRouteOf } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import { timeText } from '@/app/(workspace)/home/_utils/kst-text';
 import { useGroupRest, type GroupRest } from '../hooks/use-group-rest';
 import { NEWS_NAME } from '../utils/news';
@@ -26,16 +27,21 @@ const TALL_HIDES = 'tall:hidden';
 export const FeedGroup = memo(function FeedGroup({
   group,
   asked,
-  days
+  days,
+  auctionRoute
 }: {
   readonly group: IntakeFeedGroup;
   readonly asked: IntakeFeedInput;
   readonly days: FeedDays;
+  /** 목록이 한 번 읽어 넘긴다. 묶음이 주소를 직접 읽으면 칸을 여닫을 때마다 이미 붙은 줄까지 다시 그린다. */
+  readonly auctionRoute: AuctionRouteOf;
 }) {
   const [open, setOpen] = useState(false);
   const { kind, arrivedAt, count } = group;
   const rest = useGroupRest(group, asked, open && count > group.rows.length);
-  const rows = uniqueRows([group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days)));
+  const rows = uniqueRows(
+    [group, ...rest.parts].flatMap((part) => rowsOf(part, asked, days, auctionRoute))
+  );
   const first = firstRowsOf(count);
   const list = useRef<HTMLUListElement>(null);
   const keepPlace = useFocusOnNext(list);
@@ -141,18 +147,33 @@ function uniqueRows(rows: readonly DrawnRow[]): readonly DrawnRow[] {
 function rowsOf(
   part: IntakeFeedGroup,
   asked: IntakeFeedInput,
-  days: FeedDays
+  days: FeedDays,
+  auctionRoute: AuctionRouteOf
 ): readonly DrawnRow[] {
   switch (part.kind) {
     case 'notices':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <NoticeRow row={row} asked={asked} today={days.today} />
+        row: (
+          <NoticeRow
+            row={row}
+            href={auctionRoute(row.auctionAttemptId)}
+            asked={asked}
+            today={days.today}
+          />
+        )
       }));
     case 'results':
       return part.rows.map((row) => ({
         id: row.auctionAttemptId,
-        row: <ResultRow row={row} asked={asked} listedDay={days.listedDay} />
+        row: (
+          <ResultRow
+            row={row}
+            href={auctionRoute(row.auctionAttemptId)}
+            asked={asked}
+            listedDay={days.listedDay}
+          />
+        )
       }));
   }
 }
