@@ -8,7 +8,15 @@ import { operatorCallScriptV1Operations } from '@eatbid/contracts/api/v1/operato
 import { expect, test, type Page } from '@playwright/test';
 
 import { hydrated } from './support/hydrated';
-import { AS_CALLER, main, openCallList, tiles } from './support/operator-call/pages';
+import {
+  AS_CALLER,
+  button,
+  main,
+  openCallList,
+  pressUntil,
+  tiles
+} from './support/operator-call/pages';
+import { editor, item, openEditor, spoken } from './support/operator-call/script-pages';
 import { FIRST_SCRIPT } from './support/operator-call/script';
 
 test.use(AS_CALLER);
@@ -18,23 +26,8 @@ test.afterEach(async ({ request }, testInfo) => {
   await request.post(`${testInfo.config.metadata.fixtureOrigin}/__reset`);
 });
 
-const button = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true });
-const editor = (page: Page) => main(page).getByRole('form', { name: '통화 대본 고치기' });
-const item = (page: Page, name: string) =>
-  editor(page)
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name, exact: true }) });
-const spoken = (page: Page, at: number) =>
-  item(page, `${at}번 할 말`).getByRole('textbox', { name: '할 말', exact: true });
 const changed = (page: Page) =>
   page.getByRole('alertdialog', { name: '고치는 사이에 대본이 바뀌었어요' });
-
-async function openEditor(page: Page) {
-  await page.goto('/admin/firms/script');
-  await hydrated(button(page, '고치기'));
-  await button(page, '고치기').click();
-  await expect(editor(page).getByRole('heading', { name: '통화 순서' })).toBeFocused();
-}
 
 /** 고치는 사이에 다른 담당자가 먼저 저장한 것과 같다. */
 const saveByOther = (page: Page, text: string) =>
@@ -90,16 +83,15 @@ test('고치다 그만두면 묻고, 그만두면 고치기 전의 대본이 남
   await spoken(page, 1).fill('버릴 글이에요');
   await button(page, '그만두기').click();
   const asking = page.getByRole('alertdialog', { name: '고친 대본을 저장하지 않았어요' });
-  await asking.getByRole('button', { name: '계속 고치기' }).click();
-  await expect(asking).toBeHidden();
+  await pressUntil(asking.getByRole('button', { name: '계속 고치기' }), () =>
+    expect(asking).toBeHidden({ timeout: 500 })
+  );
   await expect(spoken(page, 1)).toHaveValue('버릴 글이에요');
 
   await button(page, '그만두기').click();
-  // 창을 연 두 번 누르기의 둘째 누름은 버리므로 창이 닫힐 때까지 누른다.
-  await expect(async () => {
-    await asking.getByRole('button', { name: '저장하지 않고 그만두기' }).click({ timeout: 1000 });
-    await expect(asking).toBeHidden({ timeout: 500 });
-  }).toPass();
+  await pressUntil(asking.getByRole('button', { name: '저장하지 않고 그만두기' }), () =>
+    expect(asking).toBeHidden({ timeout: 500 })
+  );
   await expect(button(page, '고치기')).toBeFocused();
   await expect(main(page).getByText('버릴 글이에요')).toHaveCount(0);
 });
@@ -111,16 +103,17 @@ test('고치는 사이 다른 대본이 저장되면 묻고, 불러오면 바뀐
   await spoken(page, 1).fill('내가 고친 글이에요');
   await saveByOther(page, '다른 담당자의 글이에요');
   await button(page, '저장').click();
-  await expect(changed(page)).toBeVisible();
-
-  // 바로 고르지 않고 닫으면 고치던 글이 그대로다.
-  await page.keyboard.press('Escape');
+  // 두 대본 가운데 하나를 지우는 단추가 아니라 그대로 두는 단추에서 시작한다.
+  await expect(changed(page).getByRole('button', { name: '계속 고치기' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(changed(page)).toBeHidden();
   await expect(spoken(page, 1)).toHaveValue('내가 고친 글이에요');
 
   await button(page, '저장').click();
-  await changed(page).getByRole('button', { name: '바뀐 대본 불러오기' }).click();
-  await expect(changed(page)).toBeHidden();
+  await pressUntil(changed(page).getByRole('button', { name: '바뀐 대본 불러오기' }), () =>
+    expect(changed(page)).toBeHidden({ timeout: 500 })
+  );
+  await expect(main(page).getByText('통화 대본을 저장했어요')).toHaveCount(0);
   await expect(spoken(page, 1)).toHaveValue('다른 담당자의 글이에요');
   await expect(item(page, '2번 할 말')).toHaveCount(0);
 });
@@ -130,8 +123,9 @@ test('고치는 사이 다른 대본이 저장돼도 내 대본을 골라 저장
   await spoken(page, 1).fill('내가 고친 글이에요');
   await saveByOther(page, '다른 담당자의 글이에요');
   await button(page, '저장').click();
-  await changed(page).getByRole('button', { name: '내가 고친 대본으로 저장' }).click();
-  await expect(button(page, '고치기')).toBeFocused();
+  await pressUntil(changed(page).getByRole('button', { name: '내 대본으로 덮어쓰기' }), () =>
+    expect(button(page, '고치기')).toBeFocused({ timeout: 2000 })
+  );
   await expect(main(page).getByText('내가 고친 글이에요')).toBeVisible();
   await page.reload();
   await expect(main(page).getByText('내가 고친 글이에요')).toBeVisible();

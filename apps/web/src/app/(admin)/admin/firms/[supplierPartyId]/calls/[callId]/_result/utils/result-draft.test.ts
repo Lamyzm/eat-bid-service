@@ -75,9 +75,16 @@ describe('저장할 통화 결과', () => {
   });
 
   test('번호를 지우는 결과는 저장하기 전에 알린다', () => {
-    expect(resultEffect('wrong-number')).toContain('번호가 지워져요');
-    expect(resultEffect('refused')).toContain('번호가 지워지고');
-    expect(resultEffect('later')).toBeNull();
+    expect(resultEffect('wrong-number', 'dialled')).toContain('번호가 지워져요');
+    expect(resultEffect('refused', 'dialled')).toContain('번호가 지워지고');
+    expect(resultEffect('later', 'dialled')).toBeNull();
+  });
+
+  test('지울 번호가 없으면 지워진다고 하지 않는다', () => {
+    expect(resultEffect('wrong-number', 'none')).toBeNull();
+    expect(resultEffect('wrong-number', 'replaced')).toBeNull();
+    expect(resultEffect('refused', 'none')).not.toContain('번호');
+    expect(resultEffect('refused', 'replaced')).toContain('번호가 지워지고');
   });
 });
 

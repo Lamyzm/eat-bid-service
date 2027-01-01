@@ -164,6 +164,10 @@
   }
 
   @media print {
+    /* 화면을 어둡게 쓰면 배경까지 인쇄할 때 종이 전체가 검게 나온다. 화면 모드는 `<html>`에 직접 적혀 있어 덮어써야 한다. */
+    html:has([data-slot='call-script-papers']) {
+      color-scheme: light !important;
+    }
     /* 쪽 이름은 문서 전체에 준다. 종이에만 주면 앞뒤의 다른 요소 때문에 이름 없는 빈 쪽이 더 나온다. */
     body:has([data-slot='call-script-papers']) {
       page: call-script;

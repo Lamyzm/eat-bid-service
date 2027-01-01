@@ -5,8 +5,10 @@ import { useState } from 'react';
 
 import type { OperatorCallScriptRevision } from '@/api/operator-calls';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
+import { SavingLock } from '@/app/(admin)/admin/firms/_components/saving-lock';
 import { blankToken } from '@/app/(admin)/admin/firms/_script/utils/fill-script';
 import { Button } from '@/shared/ui/button';
+import { useHoldLeaving } from '@/shell/layout/leave-guard';
 
 import { useSaveScript } from '../hooks/use-save-script';
 import { useScriptForm } from '../hooks/use-script-form';
@@ -32,7 +34,14 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
     script: basis?.script ?? null,
     onSubmit: (script) => save({ basedOnChangeId: basis?.changeId ?? null, script })
   });
-  const [asking, setAsking] = useState(false);
+  /** 저장하지 않고 떠날지 묻는 중이다. `go`는 떠나기로 하면 이어서 할 이동이다. */
+  const [leaving, setLeaving] = useState<{ readonly go: () => void } | null>(null);
+  const leave = (go: () => void) => {
+    if (form.state.isDefaultValue) return false;
+    setLeaving({ go });
+    return true;
+  };
+  useHoldLeaving(leave);
   return (
     <form.AppForm>
       <form.FormFrame
@@ -42,20 +51,19 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
         className='grid gap-3 [&_input]:scroll-my-28 [&_textarea]:scroll-my-28'
       >
         <p className='text-control break-keep text-ink-2'>
-          {blankToken('업체 이름')}처럼 업체 정보를 넣어 두면 통화할 때 그 업체의 내용으로 바뀌어요.
+          {blankToken('업체 이름')}처럼 적힌 자리는 통화할 때 그 업체의 정보로 바뀌어 나와요.
         </p>
-        <div className='grid items-start gap-3 lg:grid-cols-2'>
+        <SavingLock saving={saving} className='grid items-start gap-3 lg:grid-cols-2'>
           <StepsField form={form} headingRef={focusOnOpen} />
           <RepliesField form={form} />
-        </div>
+        </SavingLock>
         <div className='sticky bottom-3 z-10 flex justify-end gap-2 rounded-panel bg-panel p-3 shadow-float'>
           <Button
             variant='ghost'
             className='h-11'
             disabled={saving}
             onClick={() => {
-              if (form.state.isDefaultValue) onCancel();
-              else setAsking(true);
+              if (!leave(() => {})) onCancel();
             }}
           >
             그만두기
@@ -70,9 +78,12 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
         description='그만두면 고친 내용이 사라져요.'
         stayLabel='계속 고치기'
         leaveLabel='저장하지 않고 그만두기'
-        open={asking}
-        onStay={() => setAsking(false)}
-        onLeave={onCancel}
+        open={leaving !== null}
+        onStay={() => setLeaving(null)}
+        onLeave={() => {
+          onCancel();
+          leaving?.go();
+        }}
       />
       <ChangedDialog
         changed={changed}

@@ -15,7 +15,7 @@ const MOVES = [
 
 export interface ItemActions {
   readonly onMove: (index: number, direction: MoveDirection) => void;
-  readonly onRemove: (index: number) => void;
+  readonly onRemove: (index: number, name: string) => void;
 }
 
 interface ScriptItemProps extends ItemActions {
@@ -44,7 +44,9 @@ export function ScriptItem({
   return (
     <li data-item={index} className='grid content-start gap-3 rounded-control bg-surface p-3.5'>
       <div className='flex items-center justify-between gap-2'>
-        <h3 className='text-control font-bold'>{name}</h3>
+        <h3 tabIndex={-1} className='scroll-my-28 text-control font-bold outline-none'>
+          {name}
+        </h3>
         <div className='-me-1.5 flex gap-1'>
           {MOVES.map(({ direction, label, Icon }) => (
             <Button
@@ -66,7 +68,7 @@ export function ScriptItem({
             <Button
               variant='ghost'
               className='h-11 text-control text-ink-2'
-              onClick={() => onRemove(index)}
+              onClick={() => onRemove(index, name)}
             >
               빼기
               <span className='sr-only'> {name}</span>

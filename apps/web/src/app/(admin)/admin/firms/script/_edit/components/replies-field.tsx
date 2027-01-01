@@ -21,9 +21,15 @@ const RESULT_CHOICES = { [NO_RESULT]: '정하지 않음', ...CALL_RESULT_TEXT };
 type ResultChoice = OperatorCallResult | typeof NO_RESULT;
 
 export function RepliesField({ form }: { readonly form: ScriptForm }) {
-  const { list, moveItem, removeItem, addItem } = useItemMoves({
+  const { list, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
     move: (from, to) => form.moveFieldValues('replies', from, to),
-    remove: (index) => void form.removeFieldValue('replies', index),
+    remove: (index) => {
+      const removed = form.state.values.replies[index];
+      void form.removeFieldValue('replies', index);
+      return () => {
+        if (removed !== undefined) void form.insertFieldValue('replies', index, removed);
+      };
+    },
     add: () => form.pushFieldValue('replies', EMPTY_REPLY)
   });
   return (
@@ -33,6 +39,7 @@ export function RepliesField({ form }: { readonly form: ScriptForm }) {
           id='call-script-replies'
           title='상대가 이렇게 말하면'
           listRef={list}
+          onPressCapture={dropRepeat}
           addLabel='답 추가'
           full={count >= limits.replies}
           onAdd={addItem}

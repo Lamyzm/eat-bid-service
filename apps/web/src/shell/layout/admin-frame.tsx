@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 
 import { AdminNav, AdminNavLink } from './admin-nav';
 import SearchInput from './command-palette/search-input';
+import { useGuardedLink } from './leave-guard';
 import { adminMenu, ownerHome } from './nav-config';
 import { SkipLink } from './skip-link';
 
@@ -26,11 +27,13 @@ function SidebarBody({
   readonly collapsed: boolean;
   readonly onNavigate?: () => void;
 }) {
+  const holdHome = useGuardedLink('/admin');
   return (
     <nav aria-label='운영 메뉴' className='flex h-full flex-col gap-4 px-2 pb-3'>
       <Link
         href='/admin'
         onClick={onNavigate}
+        onNavigate={holdHome}
         className={cn(
           'pressable flex h-16 shrink-0 items-center gap-2 px-2.5 text-body font-extrabold tracking-tight text-ink-1',
           collapsed && 'justify-center px-0'

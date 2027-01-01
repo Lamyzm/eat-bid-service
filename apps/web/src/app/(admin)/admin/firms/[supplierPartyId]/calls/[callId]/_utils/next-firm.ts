@@ -10,13 +10,20 @@ function callable({ firm, next }: CallFirm, today: string): boolean {
   return firm.nextContactOn === null || firm.nextContactOn <= today;
 }
 
-/** 지금 업체의 다음부터 찾고, 끝까지 없으면 맨 앞부터 이어서 찾는다. 전화할 업체가 없으면 null이다. */
+export type NextFirm =
+  /** 전화할 곳을 아직 읽는 중이다. */
+  | { readonly kind: 'reading' }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'firm'; readonly firm: CallFirm };
+
+/** 지금 업체의 다음부터 찾고, 끝까지 없으면 맨 앞부터 이어서 찾는다. */
 export function nextFirmAfter(
   firms: readonly CallFirm[],
   supplierPartyId: string,
   today: string
-): CallFirm | null {
+): NextFirm {
   const at = firms.findIndex((firm) => firm.id === supplierPartyId);
   const ahead = [...firms.slice(at + 1), ...firms.slice(0, Math.max(at, 0))];
-  return ahead.find((firm) => callable(firm, today)) ?? null;
+  const firm = ahead.find((candidate) => callable(candidate, today));
+  return firm === undefined ? { kind: 'none' } : { kind: 'firm', firm };
 }

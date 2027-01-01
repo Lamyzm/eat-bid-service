@@ -204,6 +204,10 @@ describe('업체 전화번호 판', () => {
     expect(stored).toEqual(PHONE);
     expect(input().value).toBe('0420000002');
 
+    // 알림이 뜨자마자 이어 누른 것은 그 번호를 보고 누른 것이 아니다.
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+    expect(stored).toEqual(PHONE);
+    await new Promise((resolve) => setTimeout(resolve, doubleClickMs));
     await user.click(screen.getByRole('button', { name: '번호 저장' }));
     await screen.findByRole('button', { name: '번호 고치기' });
     expect(stored?.phoneNumber).toBe('042-000-0002');

@@ -10,6 +10,8 @@ import type {
 } from '@/api/operator-calls';
 import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
 
+import type { CallPhone } from './call-phone';
+
 /** `picked`는 담당자가 직접 고른 날이다. 결과를 바꿔도 그대로 둔다. */
 export interface ContactDay {
   readonly on: string | null;
@@ -74,15 +76,17 @@ export function quickDays(today: string): {
 export const RESULTS = Object.keys(CALL_RESULT_TEXT) as readonly OperatorCallResult[];
 
 /** 저장하면 목록, 번호, 업체 표시가 어떻게 바뀌는지다. 바뀌는 것이 없으면 null이다. */
-export function resultEffect(result: OperatorCallResult | null): string | null {
+export function resultEffect(result: OperatorCallResult | null, phone: CallPhone): string | null {
   switch (result) {
     case 'record-sent':
     case 'not-interested':
       return '저장하면 전화할 곳에서 빠져요';
     case 'wrong-number':
-      return '저장하면 적어 둔 번호가 지워져요';
+      return phone === 'dialled' ? '저장하면 적어 둔 번호가 지워져요' : null;
     case 'refused':
-      return '저장하면 번호가 지워지고 전화하지 않을 업체로 표시돼요';
+      return phone === 'none'
+        ? '저장하면 전화하지 않을 업체로 표시돼요'
+        : '저장하면 번호가 지워지고 전화하지 않을 업체로 표시돼요';
     case 'later':
     case 'no-answer':
     case null:

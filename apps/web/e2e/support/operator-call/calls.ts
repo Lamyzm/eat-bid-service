@@ -68,6 +68,15 @@ function end(
   change(firm, { openCall: null, calls: [call, ...ended] });
 }
 
+function changedSinceStart(
+  { phone, openCall, calls: ended }: ReturnType<typeof factsOf>,
+  callId: string
+) {
+  const startedAt =
+    openCall?.startedAt ?? ended.find((call) => call.callId === callId)?.startedAt ?? NOW;
+  return phone !== null && Date.parse(phone.updatedAt) > Date.parse(startedAt);
+}
+
 async function recordResponse(request: Request, callId: string, me: string): Promise<Response> {
   const command = calls.recordOperatorCallResult.bodySchema.parse(await request.json());
   const firm = callOwner(callId);
@@ -96,7 +105,11 @@ async function recordResponse(request: Request, callId: string, me: string): Pro
         ...before.notes
       ]
     }),
-    ...((command.result === 'wrong-number' || command.result === 'refused') && { phone: null }),
+    // 번호가 틀렸다면 통화를 시작할 때 있던 번호만 지운다. 통화하는 사이 바꾼 번호는 남는다.
+    ...((command.result === 'refused' ||
+      (command.result === 'wrong-number' && !changedSinceStart(before, callId))) && {
+      phone: null
+    }),
     ...(command.result === 'refused' && {
       changes: [
         {

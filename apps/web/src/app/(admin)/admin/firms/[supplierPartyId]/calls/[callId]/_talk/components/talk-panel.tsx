@@ -3,7 +3,8 @@
  */
 'use client';
 
-import { useId } from 'react';
+import { useId, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { OperatorCallResult, OperatorCallScript } from '@/api/operator-calls';
 import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
@@ -11,13 +12,19 @@ import { fillScript, type ScriptValues } from '@/app/(admin)/admin/firms/_script
 import { Button } from '@/shared/ui/button';
 import { Segments } from '@/shared/ui/segments';
 
-import { speechAt, stepName, type TalkPosition } from '../utils/talk-position';
+import { speechAt, stepName, type Speech, type TalkPosition } from '../utils/talk-position';
 import { SpeechTile, TALK_STACK } from './speech-tile';
 
 const MAIN =
   'h-11 w-full min-w-0 bg-tile-mark text-subhead text-(--eb-tile-blue) hover:bg-tile-sub focus-visible:ring-tile-sub';
 const SIDE =
   'h-11 w-full min-w-0 bg-(--eb-tile-blue-action) text-subhead text-tile-ink hover:bg-(--eb-tile-blue-action-hover) focus-visible:ring-tile-sub';
+
+/** 읽는 글 아래의 단추 하나다. */
+interface Act {
+  readonly label: string;
+  readonly press: () => void;
+}
 
 interface TalkPanelProps {
   readonly script: OperatorCallScript;
@@ -32,29 +39,41 @@ export function TalkPanel({ script, values, position, onMove, onEnd }: TalkPanel
   const id = useId();
   const speech = speechAt(script, position);
   const { step } = position;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const end = (result: OperatorCallResult): Act => ({
+    label: CALL_RESULT_TEXT[result],
+    press: () => onEnd(result)
+  });
+  const [main, side] = acts(speech, {
+    next: { label: '다음', press: () => onMove({ step: step + 1, reply: null }) },
+    end,
+    backTo: (at) => ({
+      label: `${at}번으로 돌아가기`,
+      press: () => {
+        // 누른 단추가 사라질 수 있다. 돌아온 글의 제목에서 이어 읽게 한다.
+        flushSync(() => onMove({ step, reply: null }));
+        heading.current?.focus({ preventScroll: true });
+      }
+    })
+  });
   return (
     <div className={TALK_STACK}>
       <SpeechTile
+        headingRef={heading}
         heading={speech.kind === 'reply' ? `“${speech.heading}”` : speech.heading}
         parts={fillScript(speech.text, values)}
         actions={
-          speech.kind === 'reply' ? (
-            <>
-              {speech.result === null ? null : <EndButton result={speech.result} onEnd={onEnd} />}
-              <Button
-                className={speech.result === null ? MAIN : SIDE}
-                onClick={() => onMove({ step, reply: null })}
-              >
-                {speech.back}번으로 돌아가기
-              </Button>
-            </>
-          ) : speech.last ? (
-            <EndButton result='record-sent' onEnd={onEnd} />
-          ) : (
-            <Button className={MAIN} onClick={() => onMove({ step: step + 1, reply: null })}>
-              다음
+          <>
+            {/* 차례가 바뀌어도 같은 단추라 글만 바뀐다. 키보드로 이어 누르던 자리를 잃지 않는다. */}
+            <Button className={MAIN} onClick={main.press}>
+              {main.label}
             </Button>
-          )
+            {side === undefined ? null : (
+              <Button className={SIDE} onClick={side.press}>
+                {side.label}
+              </Button>
+            )}
+          </>
         }
       />
       <Segments
@@ -92,16 +111,25 @@ export function TalkPanel({ script, values, position, onMove, onEnd }: TalkPanel
   );
 }
 
-function EndButton({
-  result,
-  onEnd
-}: {
-  readonly result: OperatorCallResult;
-  readonly onEnd: (result: OperatorCallResult) => void;
-}) {
-  return (
-    <Button className={MAIN} onClick={() => onEnd(result)}>
-      {CALL_RESULT_TEXT[result]}
-    </Button>
-  );
+/** 첫째가 주 단추다. */
+function acts(
+  speech: Speech,
+  {
+    next,
+    end,
+    backTo
+  }: {
+    readonly next: Act;
+    readonly end: (result: OperatorCallResult) => Act;
+    readonly backTo: (step: number) => Act;
+  }
+): readonly [main: Act, side?: Act] {
+  switch (speech.kind) {
+    case 'reply':
+      return speech.result === null
+        ? [backTo(speech.back)]
+        : [end(speech.result), backTo(speech.back)];
+    case 'step':
+      return [speech.last ? end('record-sent') : next];
+  }
 }

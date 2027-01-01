@@ -19,9 +19,15 @@ interface StepsFieldProps {
 }
 
 export function StepsField({ form, headingRef }: StepsFieldProps) {
-  const { list, moveItem, removeItem, addItem } = useItemMoves({
+  const { list, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
     move: (from, to) => form.moveFieldValues('steps', from, to),
-    remove: (index) => void form.removeFieldValue('steps', index),
+    remove: (index) => {
+      const removed = form.state.values.steps[index];
+      void form.removeFieldValue('steps', index);
+      return () => {
+        if (removed !== undefined) void form.insertFieldValue('steps', index, removed);
+      };
+    },
     add: () => form.pushFieldValue('steps', EMPTY_STEP)
   });
   return (
@@ -32,6 +38,7 @@ export function StepsField({ form, headingRef }: StepsFieldProps) {
           title='통화 순서'
           headingRef={headingRef}
           listRef={list}
+          onPressCapture={dropRepeat}
           addLabel='할 말 추가'
           full={count >= limits.steps}
           onAdd={addItem}

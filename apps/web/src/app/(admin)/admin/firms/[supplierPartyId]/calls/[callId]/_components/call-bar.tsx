@@ -1,6 +1,7 @@
 /** @module 책임: 통화 화면의 머리를 그린다. 나가기, 누구에게 거는지, 크게 읽는 번호, 전화할 곳에서의 차례와 대본·결과 칸을 바꾸는 단추가 선다(#1693). */
 import type { CallFirm } from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { LoadingButton } from '@/shared/ui/loading-button';
@@ -19,6 +20,8 @@ interface CallBarProps {
 }
 
 const NO_PHONE = '번호 없음';
+/** 이보다 긴 상호는 글자를 줄여 두 줄까지 보인다. 통화하며 읽는 이름이라 자르지 않는다. */
+const LONG_NAME = 10;
 
 export function CallBar({
   titleId,
@@ -46,7 +49,13 @@ export function CallBar({
       <div className='min-w-0 flex-1'>
         <h1
           id={titleId}
-          className='truncate text-stat-name leading-tight font-extrabold tracking-tight max-sm:text-body'
+          tabIndex={-1}
+          className={cn(
+            'line-clamp-2 leading-tight font-extrabold tracking-tight break-keep wrap-anywhere outline-none',
+            firm.name.length > LONG_NAME
+              ? 'text-body max-sm:text-control'
+              : 'text-stat-name max-sm:text-body'
+          )}
         >
           {firm.name}
         </h1>
@@ -58,7 +67,10 @@ export function CallBar({
           {phoneNumber === null ? (
             NO_PHONE
           ) : (
-            <a href={`tel:${phoneNumber}`} className='text-brand-strong underline'>
+            <a
+              href={`tel:${phoneNumber}`}
+              className='-my-0.5 inline-flex min-h-9 min-w-30 items-center text-brand-strong underline'
+            >
               {phoneNumber}
             </a>
           )}
@@ -68,7 +80,7 @@ export function CallBar({
         {phoneNumber ?? NO_PHONE}
       </p>
       {place === null ? null : (
-        <p className='shrink-0 rounded-chip bg-press px-2.5 py-1.5 text-control font-bold tabular-nums max-md:hidden'>
+        <p className='shrink-0 rounded-chip bg-press px-2.5 py-1.5 text-control font-bold tabular-nums max-lg:hidden'>
           {place.of}곳 중 {place.at}번째
         </p>
       )}

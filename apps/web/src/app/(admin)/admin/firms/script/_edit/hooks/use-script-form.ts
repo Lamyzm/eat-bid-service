@@ -1,9 +1,10 @@
 /** @module 책임: 고치는 중인 통화 대본의 값을 폼 하나가 갖게 하고, 저장하지 않은 채 창을 닫으려 하면 브라우저가 묻게 한다(#1693). */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { OperatorCallScript } from '@/api/operator-calls';
+import { useUnloadWarning } from '@/app/(admin)/admin/firms/_hooks/use-unload-warning';
 import { useAppForm } from '@/shared/ui/form';
 
 import { scriptDraft } from '../utils/script-draft';
@@ -17,13 +18,7 @@ interface ScriptFormOptions {
 export function useScriptForm({ script, onSubmit }: ScriptFormOptions) {
   const [defaultValues] = useState(() => scriptDraft(script));
   const form = useAppForm({ defaultValues, onSubmit: ({ value }) => onSubmit(value) });
-  useEffect(() => {
-    const ask = (leaving: BeforeUnloadEvent) => {
-      if (!form.state.isDefaultValue) leaving.preventDefault();
-    };
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [form]);
+  useUnloadWarning(() => !form.state.isDefaultValue);
   return form;
 }
 

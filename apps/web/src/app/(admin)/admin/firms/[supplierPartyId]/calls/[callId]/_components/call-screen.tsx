@@ -5,29 +5,34 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type {
   OperatorCallResult,
   OperatorCallScript,
   OperatorCallSheetV1Response
 } from '@/api/operator-calls';
-import { useCallList } from '@/app/(admin)/admin/firms/_call-list/hooks/use-call-list';
 import {
   presentCallFirm,
-  presentCallList,
   type CallFirm
 } from '@/app/(admin)/admin/firms/_call-list/utils/present-call-list';
+import type { FirmToAdd } from '@/app/(admin)/admin/firms/_call-list/hooks/use-add-firm';
 import { useCallSheet } from '@/app/(admin)/admin/firms/[supplierPartyId]/_firm/hooks/use-call-sheet';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
+import { useDropRepeatAfter } from '@/app/(admin)/admin/firms/_hooks/use-repeat-press';
+import { useUnloadWarning } from '@/app/(admin)/admin/firms/_hooks/use-unload-warning';
 import { CALL_SCRIPT_ROUTE } from '@/routing/admin';
+import { dropHeldEnter } from '@/shared/lib/use-click-guard';
 import { buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 
+import { useNextFirm } from '../_hooks/use-next-firm';
+import { useStageFocus } from '../_hooks/use-stage-focus';
 import { PastContactsPanel } from '../_past/components/past-contacts-panel';
 import { ResultPanel } from '../_result/components/result-panel';
 import { useFinishCall } from '../_result/hooks/use-finish-call';
 import { useResultForm } from '../_result/hooks/use-result-form';
+import { callPhone } from '../_result/utils/call-phone';
 import { isWritten, promisedDay } from '../_result/utils/result-draft';
 import { PhoneSourceForm } from '../_talk/components/phone-source-form';
 import { TalkPanel } from '../_talk/components/talk-panel';
@@ -35,7 +40,6 @@ import { scriptValues } from '../_talk/utils/script-values';
 import { TALK_START } from '../_talk/utils/talk-position';
 import { callAccess } from '../_utils/call-access';
 import { callStage, type CallSide } from '../_utils/call-stage';
-import { nextFirmAfter } from '../_utils/next-firm';
 import { CallBar } from './call-bar';
 import { CallClosed } from './call-closed';
 import { FirmFacts } from './firm-facts';
@@ -60,13 +64,6 @@ export function CallScreen({ callId, sheet, script }: CallScreenProps) {
   );
 }
 
-function useNextFirm(supplierPartyId: string): CallFirm | null {
-  const list = useCallList();
-  return list.kind === 'ready'
-    ? nextFirmAfter(presentCallList(list.response), supplierPartyId, list.response.today)
-    : null;
-}
-
 function OpenCall({
   callId,
   initial,
@@ -83,25 +80,29 @@ function OpenCall({
   const [side, setSide] = useState<CallSide>('talk');
   const [position, setPosition] = useState(TALK_START);
   const [asking, setAsking] = useState(false);
+  const finish = useFinishCall({ callId, supplierPartyId });
   const draft = useResultForm({
     promised: promisedDay(initial.firm.nextContactOn, initial.today),
     today: initial.today,
-    onSubmit: (command, to) =>
+    onSubmit: (command, to, onDayRefused) =>
       finish.save({
         command,
         to,
-        next:
-          next === null
-            ? null
-            : { supplierPartyId: next.id, name: next.name, placeText: next.placeText }
+        next: next.kind === 'firm' ? toAdd(next.firm) : null,
+        onDayRefused
       })
   });
-  const finish = useFinishCall({ callId, supplierPartyId, onDayRefused: draft.clearDay });
+  const unsaved = () => isWritten(draft.form.state.values);
+  useUnloadWarning(unsaved);
   const end = (result: OperatorCallResult) => {
     draft.pickResult(result);
     setSide('result');
   };
   const stage = callStage(side, phone, script);
+  const talk = useRef<HTMLDivElement>(null);
+  useStageFocus({ titleId: TITLE_ID, panel: talk, stage: stage.kind });
+  // 칸이나 차례가 바뀌면 누른 자리에 다른 단추가 온다. 두 번 누르기가 그 단추까지 누르지 않게 한다.
+  const dropRepeat = useDropRepeatAfter(`${stage.kind} ${position.step} ${position.reply}`);
   const renderStage = () => {
     switch (stage.kind) {
       case 'result':
@@ -109,6 +110,7 @@ function OpenCall({
           <ResultPanel
             draft={draft}
             today={initial.today}
+            phone={callPhone(sheet, callId)}
             next={next}
             saving={finish.saving}
             blocked={finish.leaving}
@@ -140,6 +142,8 @@ function OpenCall({
   return (
     <CallFrame
       titleId={TITLE_ID}
+      onPressCapture={dropRepeat}
+      onKeyDown={dropHeldEnter}
       bar={
         <CallBar
           titleId={TITLE_ID}
@@ -149,11 +153,12 @@ function OpenCall({
           onSide={setSide}
           leaving={finish.leaving}
           blocked={finish.saving || finish.leaving}
-          onLeave={() => (isWritten(draft.form.state.values) ? setAsking(true) : finish.leave())}
+          onLeave={() => (unsaved() ? setAsking(true) : finish.leave())}
         />
       }
     >
       <CallColumns
+        talkRef={talk}
         talk={renderStage()}
         facts={
           <>
@@ -177,6 +182,12 @@ function OpenCall({
     </CallFrame>
   );
 }
+
+const toAdd = ({ id, name, placeText }: CallFirm): FirmToAdd => ({
+  supplierPartyId: id,
+  name,
+  placeText
+});
 
 function NoScript() {
   return (

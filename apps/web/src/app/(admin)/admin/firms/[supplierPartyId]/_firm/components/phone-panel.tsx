@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { OperatorCallFirm } from '@/api/operator-calls';
 import { FIRM_PHONE_ANCHOR } from '@/routing/admin';
 import { dateText } from '@/shared/lib/kst-text';
+import { useClickGuard } from '@/shared/lib/use-click-guard';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { notifyFailure } from '@/shared/ui/notify';
@@ -45,6 +46,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
   const changedElsewhere = latest?.updatedAt !== phone?.updatedAt;
   const [asking, setAsking] = useState(false);
   const panel = useRef<HTMLElement>(null);
+  const justTold = useClickGuard();
   const busy = save.isPending || clear.isPending;
   const showing = phone === null ? 'new' : draftOf === null ? 'number' : 'edit';
   const { replacement, expectChange, forgetChange } = useReplacementFocus(showing);
@@ -58,6 +60,7 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
       if (kind === 'written') return setDraftOf(null);
       // 적던 번호는 그대로 둔다. 판이 지금 번호를 알리고, 다시 누르면 그 번호를 보고 덮는 것이 된다.
       forgetChange();
+      justTold.start();
       notifyFailure(notWritten, { id: TOAST });
     },
     onError: forgetChange
@@ -108,6 +111,8 @@ export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePane
             blocked={busy}
             onEdit={() => setDraftOf((started) => started ?? { phone })}
             onSubmit={(next) => {
+              // 알림이 뜨자마자 이어 누른 Enter는 그 번호를 보고 누른 것이 아니다.
+              if (justTold.covers({ timeStamp: performance.now() })) return;
               clear.reset();
               expectChange();
               save.mutate({ phone: next, seenUpdatedAt }, settle(NOT_SAVED));

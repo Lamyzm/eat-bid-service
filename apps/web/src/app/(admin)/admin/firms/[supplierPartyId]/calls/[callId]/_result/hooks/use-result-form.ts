@@ -19,7 +19,12 @@ interface ResultFormOptions {
   /** 이 통화 전에 잡아 둔, 아직 지나지 않은 다시 연락할 날이다. */
   readonly promised: string | null;
   readonly today: string;
-  readonly onSubmit: (command: RecordOperatorCallResultCommand, to: AfterSave) => void;
+  readonly onSubmit: (
+    command: RecordOperatorCallResultCommand,
+    to: AfterSave,
+    /** 다시 연락할 날을 잡을 수 없다는 답을 받으면 부른다. 나머지 칸은 그대로 둔다. */
+    clearDay: () => void
+  ) => void;
 }
 
 export function useResultForm({ promised, today, onSubmit }: ResultFormOptions) {
@@ -32,17 +37,17 @@ export function useResultForm({ promised, today, onSubmit }: ResultFormOptions) 
     defaultValues,
     onSubmit: ({ value }) => {
       const command = resultCommand(value);
-      if (command !== null) onSubmit(command, value.to);
+      if (command !== null) onSubmit(command, value.to, clearDay);
     }
   });
+  const clearDay = () => form.setFieldValue('day', { on: null, picked: false });
   return {
     form,
     /** 결과를 고르면 그 결과에 맞는 다시 연락할 날도 함께 잡힌다. */
     pickResult: (result: OperatorCallResult) => {
       form.setFieldValue('result', result);
       form.setFieldValue('day', (day) => dayForResult(day, result, promised, today));
-    },
-    clearDay: () => form.setFieldValue('day', { on: null, picked: false })
+    }
   };
 }
 

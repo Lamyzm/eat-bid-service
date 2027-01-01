@@ -11,8 +11,10 @@ import { presentCallList } from '@/app/(admin)/admin/firms/_call-list/utils/pres
 
 import { nextFirmAfter } from './next-firm';
 
-const nextOf = (id: string, ...firms: OperatorCallFirm[]) =>
-  nextFirmAfter(presentCallList(callListResponse({ firms })), id, TODAY)?.id ?? null;
+const nextOf = (id: string, ...firms: OperatorCallFirm[]) => {
+  const next = nextFirmAfter(presentCallList(callListResponse({ firms })), id, TODAY);
+  return next.kind === 'firm' ? next.firm.id : null;
+};
 
 describe('이어서 전화할 업체', () => {
   test('지금 업체의 바로 다음이다', () => {

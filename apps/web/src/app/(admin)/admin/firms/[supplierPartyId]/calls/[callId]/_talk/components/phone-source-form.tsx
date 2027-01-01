@@ -30,11 +30,15 @@ export function PhoneSourceForm({ supplierPartyId, phone }: PhoneSourceFormProps
         aria-label='번호 출처 저장'
         className='grid content-start gap-3 p-4.5'
       >
-        <h2 id={`${id}-title`} className='text-section font-extrabold tracking-tight'>
+        <h2
+          id={`${id}-title`}
+          tabIndex={-1}
+          className='text-section font-extrabold tracking-tight outline-none'
+        >
           번호 출처 고르기
         </h2>
         <p className='text-control text-ink-2'>
-          {phone.phoneNumber}의 출처가 없어요. 출처를 고르면 통화 대본이 나와요.
+          {phone.phoneNumber}의 출처를 아직 고르지 않았어요. 출처를 고르면 통화 대본이 나와요.
         </p>
         <form.AppField
           name='source'

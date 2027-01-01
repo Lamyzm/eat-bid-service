@@ -2,7 +2,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { useTheme } from 'next-themes';
 import {
@@ -15,6 +14,7 @@ import {
   CommandList,
   CommandShortcut
 } from '@/shared/ui/command';
+import { useGuardedPush } from '../leave-guard';
 import { adminNavGroups, type NavGroup } from '../nav-config';
 import {
   CommandPaletteContext,
@@ -151,14 +151,11 @@ export default function CommandPalette({
   children: React.ReactNode;
   groups?: readonly NavGroup[];
 }) {
-  const router = useRouter();
+  const push = useGuardedPush();
   const { theme, setTheme } = useTheme();
   const actions = useMemo(
-    () => [
-      ...createNavigationActions(groups, (url) => router.push(url)),
-      ...createThemeActions({ theme, setTheme })
-    ],
-    [groups, router, setTheme, theme]
+    () => [...createNavigationActions(groups, push), ...createThemeActions({ theme, setTheme })],
+    [groups, push, setTheme, theme]
   );
 
   return <CommandPaletteRoot actions={actions}>{children}</CommandPaletteRoot>;

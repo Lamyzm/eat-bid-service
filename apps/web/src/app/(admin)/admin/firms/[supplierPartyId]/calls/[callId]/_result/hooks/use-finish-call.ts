@@ -6,7 +6,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useEffect, useRef, useTransition } from 'react';
 
 import { operatorQueryKeys } from '@/api/operator';
 import {
@@ -31,21 +31,29 @@ interface Finish {
   readonly to: AfterSave;
   /** 이어서 전화할 업체다. 목록으로 가면 이 업체를 펼쳐 둔다. */
   readonly next: FirmToAdd | null;
+  /** 통화하는 사이 전화하지 않을 업체로 표시돼 다시 연락할 날을 잡을 수 없다. */
+  readonly onDayRefused: () => void;
 }
 
 interface FinishCallOptions {
   readonly callId: string;
   readonly supplierPartyId: string;
-  /** 통화하는 사이 전화하지 않을 업체로 표시돼 다시 연락할 날을 잡을 수 없다. */
-  readonly onDayRefused: () => void;
 }
 
-export function useFinishCall({ callId, supplierPartyId, onDayRefused }: FinishCallOptions) {
+export function useFinishCall({ callId, supplierPartyId }: FinishCallOptions) {
   const router = useRouter();
   const client = useQueryClient();
   const refresh = useCallRefresh();
   const nextCall = useStartCall();
   const [moving, startMoving] = useTransition();
+  // 답이 오기 전에 뒤로 간 사람을 다시 데려오거나, 보지 않는 사이에 다음 통화를 시작하지 않는다.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const toList = (firm: string | null) =>
     startMoving(() => router.replace(firm === null ? CALL_LIST_ROUTE : buildCallListRoute(firm)));
   const reread = () => {
@@ -56,11 +64,11 @@ export function useFinishCall({ callId, supplierPartyId, onDayRefused }: FinishC
 
   const record = useSingleMutation({
     mutationFn: ({ command }: Finish) => recordOperatorCallResult(callId, command),
-    onSuccess: async (outcome, { to, next }) => {
+    onSuccess: async (outcome, { to, next, onDayRefused }) => {
       if (outcome.kind === 'declined') {
-        notifyFailure('전화하지 않을 업체라 다시 연락할 날을 잡을 수 없어요', {
+        notifyFailure('방금 전화하지 않을 업체로 바뀌었어요', {
           id: TOAST,
-          description: '다시 연락할 날을 지웠어요. 다시 저장해 주세요.'
+          description: '다시 연락할 날은 지웠어요. 나머지를 저장하려면 한 번 더 눌러 주세요.'
         });
         onDayRefused();
         await refresh(supplierPartyId);
@@ -72,9 +80,10 @@ export function useFinishCall({ callId, supplierPartyId, onDayRefused }: FinishC
           id: TOAST,
           description: `저장된 결과: ${CALL_RESULT_TEXT[outcome.result]}`
         });
-        toList(next?.supplierPartyId ?? null);
+        if (here.current) toList(next?.supplierPartyId ?? null);
         return;
       }
+      if (!here.current) return;
       if (to === 'next-call' && next !== null) {
         const started = await nextCall.start(next, 'replace');
         if (started?.kind === 'started') return;

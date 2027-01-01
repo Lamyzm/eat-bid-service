@@ -1,13 +1,25 @@
 /**
  * @module 책임: 통화 화면(`/admin/firms/[id]/calls/[callId]`)에서 전화를 시작해 결과를 저장하고 다음 업체로 넘어가는 길이 이어지는지, 번호 출처가 비어 있거나
- * 다른 담당자의 통화일 때 대본을 먼저 보이지 않는지, 적던 것과 다른 담당자가 바꾼 것을 말없이 잃지 않는지 브라우저에서 검사한다(#1693).
+ * 다른 담당자의 통화일 때 대본을 먼저 보이지 않는지 브라우저에서 검사한다(#1693). 적던 것을 잃지 않는지는 `admin-call-keep.spec.ts`가 본다.
  */
 import { operatorFirmSalesV1Operations } from '@eatbid/contracts/api/v1/operator';
 import { expect, test, type Page } from '@playwright/test';
 
 import { hydrated } from './support/hydrated';
 import { watchShifts } from './support/layout-shifts';
-import { AS_CALLER, ids, lines, main, openCallList, tiles } from './support/operator-call/pages';
+import {
+  AS_CALLER,
+  button,
+  callOf,
+  ids,
+  lines,
+  main,
+  openCallList,
+  pressUntil,
+  result,
+  startFirst,
+  tiles
+} from './support/operator-call/pages';
 import {
   FIRMS_SESSION_COOKIE_VALUE,
   OTHER_CALLER_SESSION_COOKIE_VALUE
@@ -22,20 +34,7 @@ test.afterEach(async ({ request }, testInfo) => {
   await request.post(`${testInfo.config.metadata.fixtureOrigin}/__reset`);
 });
 
-const callOf = (id: string) => new RegExp(`/admin/firms/${id}/calls/\\d+$`, 'u');
 const firmName = (page: Page) => main(page).getByRole('heading', { level: 1 });
-const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name });
-const result = (page: Page) => main(page).getByRole('form', { name: '통화 결과 저장' });
-
-/** 목록의 첫 업체다. 번호가 있고 담당자 1이 맡았다. */
-async function startFirst(page: Page): Promise<string> {
-  await openCallList(page);
-  const id = (await ids(page))[0]!;
-  await tiles(page).getByRole('button', { name: '전화하기' }).click();
-  await expect(page).toHaveURL(callOf(id));
-  await hydrated(button(page, '통화 끝'));
-  return id;
-}
 
 const setPhone = (page: Page, id: string, data: Readonly<Record<string, unknown>>) =>
   page.request.put(
@@ -51,9 +50,12 @@ test('통화 결과를 저장하면 다음 업체와 이어서 통화하고 끝�
   await expect(page.getByRole('navigation', { name: '운영 메뉴' })).toHaveCount(0);
 
   await button(page, '다음').click();
-  await button(page, '다음').click();
-  await expect(button(page, '다음')).toHaveCount(0);
-  await button(page, '기록 보냄').click();
+  await pressUntil(button(page, '다음'), () =>
+    expect(button(page, '다음')).toHaveCount(0, { timeout: 500 })
+  );
+  await pressUntil(button(page, '기록 보냄'), () =>
+    expect(result(page)).toBeVisible({ timeout: 500 })
+  );
   await expect(result(page).getByRole('heading', { name: '통화 결과' })).toBeFocused();
   await expect(result(page).getByRole('radio', { name: '기록 보냄' })).toBeChecked();
   await expect(result(page)).toContainText('저장하면 전화할 곳에서 빠져요');
@@ -115,18 +117,17 @@ test('적던 결과가 있으면 나가기 전에 묻고, 나가면 통화가 �
   await result(page).getByRole('textbox', { name: '한 줄 메모' }).fill('지어낸 메모');
   await button(page, '나가기').click();
   const asking = page.getByRole('alertdialog', { name: '통화 결과를 저장하지 않았어요' });
-  await asking.getByRole('button', { name: '계속 적기' }).click();
-  await expect(asking).toBeHidden();
+  await pressUntil(asking.getByRole('button', { name: '계속 적기' }), () =>
+    expect(asking).toBeHidden({ timeout: 500 })
+  );
   await expect(result(page).getByRole('textbox', { name: '한 줄 메모' })).toHaveValue(
     '지어낸 메모'
   );
 
   await button(page, '나가기').click();
-  // 창을 연 두 번 누르기의 둘째 누름은 버리므로 창이 닫힐 때까지 누른다.
-  await expect(async () => {
-    await asking.getByRole('button', { name: '저장하지 않고 나가기' }).click({ timeout: 1000 });
-    await expect(asking).toBeHidden({ timeout: 500 });
-  }).toPass();
+  await pressUntil(asking.getByRole('button', { name: '저장하지 않고 나가기' }), () =>
+    expect(asking).toBeHidden({ timeout: 500 })
+  );
   await expect(page).toHaveURL(new RegExp(`/admin/firms\\?firm=${id}$`, 'u'));
   await expect(tiles(page).getByRole('button', { name: '전화하기' })).toBeVisible();
 });
@@ -167,10 +168,9 @@ test('고객이 있는 지역·품목의 업체는 전화하기 전에 묻는다
   await button(page, '전화하기').click();
   const dialog = page.getByRole('alertdialog', { name: '이미 고객이 있는 지역·품목이에요' });
   await expect(dialog.getByRole('button', { name: '전화하지 않기' })).toBeFocused();
-  await expect(async () => {
-    await dialog.getByRole('button', { name: '전화하기' }).click({ timeout: 1000 });
-    await expect(dialog).toBeHidden({ timeout: 2000 });
-  }).toPass();
+  await pressUntil(dialog.getByRole('button', { name: '전화하기' }), () =>
+    expect(dialog).toBeHidden({ timeout: 2000 })
+  );
   await expect(page).toHaveURL(callOf(id));
 });
 
