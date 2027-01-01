@@ -23,6 +23,8 @@ export interface OrganizationRoundsInput {
   readonly signal?: AbortSignal;
 }
 
+const BELOW_FLOOR = 'below-floor';
+
 export async function listOrganizationRoundsWith(
   request: ContractRequest,
   input: OrganizationRoundsInput
@@ -38,6 +40,18 @@ export async function listOrganizationRoundsWith(
     return { kind: 'rounds', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    // 하한미달 판정을 모르는 옛 서버는 400으로 답한다. 판정만 빼고 한 번 더 묻는다.
+    const include = input.query?.include;
+    if (
+      request.isProblem(error) &&
+      error.status === 400 &&
+      Array.isArray(include) &&
+      include.includes(BELOW_FLOOR)
+    )
+      return await listOrganizationRoundsWith(request, {
+        ...input,
+        query: { ...input.query, include: include.filter((part) => part !== BELOW_FLOOR) }
+      });
     throw error;
   }
 }

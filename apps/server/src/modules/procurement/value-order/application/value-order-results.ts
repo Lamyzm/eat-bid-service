@@ -105,7 +105,8 @@ function resultOfBid(
   assignedAmount: Money,
 ): { readonly result: ValueOrderResult; readonly bid: ValueOrderBid | null } {
   const facts = ledgerRowFacts({
-    ...round, supplierPartyId, ownBidCount: bid.bidCount, ownLowestRate: bid.lowestRate, ownLowestValidRate: bid.lowestValidRate,
+    ...round, supplierPartyId, ownBidCount: bid.bidCount, ownLowestRate: bid.lowestRate, ownLowestAmount: bid.lowestAmount,
+    ownLowestValidRate: bid.lowestValidRate,
   });
   const ledger = myAuctionLedgerResultOf(facts, round.rosterObserved);
   // 한 업체가 여러 번 넣었으면 낙찰은 하한 이상에서 가장 낮은 투찰이 정한다. 그 밖에는 장부가 판정한 가장 낮은 투찰이다.

@@ -5,8 +5,10 @@
 import type { AuctionRostersV1Response } from '@eatbid/contracts/api/v1/auctions';
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { compareDecimals } from '@/shared/lib/decimal-sum';
+
 import { firmNameOf, type OwnBusiness } from './names';
-import { rateOf, type Rate } from './rate';
+import { bidRateOf, isLow, rateOf, type Rate } from './rate';
 import { placeAmong } from './round';
 
 export interface RosterRow {
@@ -53,6 +55,20 @@ function winnerOf(
   return parties.size === 1 && only !== undefined ? only : null;
 }
 
+type Priced = {
+  readonly row: { readonly amount: { readonly amount: string } | null };
+  readonly rate: Rate;
+};
+
+/** 낮은 값부터다. 몇 원 차이는 %가 같아진다. 그때는 하한미달을 먼저 두고, 그다음 금액이 낮은 줄을 먼저 둔다. */
+function byValue(left: Priced, right: Priced): number {
+  const apart = left.rate.at - right.rate.at;
+  if (apart !== 0) return apart;
+  const low = Number(right.rate.low === true) - Number(left.rate.low === true);
+  if (low !== 0 || left.row.amount === null || right.row.amount === null) return low;
+  return compareDecimals(left.row.amount.amount, right.row.amount.amount);
+}
+
 export function presentRoster(
   response: AuctionRostersV1Response,
   outcome: Opened,
@@ -67,13 +83,15 @@ export function presentRoster(
   );
   const floor = outcome.floor === null ? null : rateOf(outcome.floor.rate.value);
   const rows = roster.rows
-    .flatMap((row) => (row.rate === null ? [] : [{ row, rate: rateOf(row.rate.value) }]))
-    .toSorted((left, right) => left.rate.at - right.rate.at);
+    .flatMap((row) =>
+      row.rate === null ? [] : [{ row, rate: bidRateOf(row.rate.value, row.belowFloor) }]
+    )
+    .toSorted(byValue);
   const points = rows.map(({ row, rate }) => ({ party: row.supplierPartyId, rate }));
-  const isLow = (rate: Rate) => floor !== null && rate.at < floor.at;
-  const winner = winnerOf(outcome, points, businesses);
+  const standing = points.filter(({ rate }) => !isLow(rate, floor));
+  const winner = winnerOf(outcome, standing, businesses);
   // 낙찰 업체가 여러 번 적혔으면 하한 이상인 가장 낮은 줄이 낙찰이다.
-  const winning = points.findIndex(({ party, rate }) => party === winner && !isLow(rate));
+  const winning = points.findIndex(({ party, rate }) => party === winner && !isLow(rate, floor));
   return rows.map(({ row, rate }, index): RosterRow => {
     return {
       key: `${row.supplierPartyId}-${index}`,
@@ -82,8 +100,10 @@ export function presentRoster(
       rate,
       amount: row.amount?.amount ?? null,
       place:
-        floor === null || isLow(rate) ? null : placeAmong(rate, floor, points, row.supplierPartyId),
-      low: isLow(rate),
+        floor === null || isLow(rate, floor)
+          ? null
+          : placeAmong(rate, floor, points, row.supplierPartyId),
+      low: isLow(rate, floor),
       won: index === winning,
       businessId: own.get(row.supplierPartyId) ?? null
     };

@@ -49,8 +49,10 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Part
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.002"),
+    ownLowestAmount: null,
     ownLowestValidRate: observedBidRate("90.002"),
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -204,7 +206,7 @@ describe("공고 장부 use case", () => {
       facts: [
         fact(1n, 7701n),
         fact(2n, 7701n, { floorRate: bidRate(canonicalDecimal("88.000", 3)) }),
-        fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null }),
+        fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null }),
       ],
       passPeriods: [pass],
     });
@@ -249,7 +251,7 @@ describe("공고 장부 use case", () => {
   });
 
   test("같은 (공고, 사업장)은 사업장별로 읽어도 기관별로 읽어도 같은 줄이다", async () => {
-    const facts = [fact(1n, 7701n), fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null })];
+    const facts = [fact(1n, 7701n), fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null })];
     const options = { businesses: [linked(3n, 7701n), linked(5n, 7702n)], facts };
     const byBusiness = await harness(options).run(businessScope());
     const byOrganization = await harness(options).run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });

@@ -48,6 +48,21 @@ describe('결과가 나온 공고의 첫 자리', () => {
     expect(wordsOf(rowOf('우리', '88.2', {})).number).toEqual({ kind: 'word', text: '등수 모름' });
   });
 
+  test('하한에 몇 원 모자라면 %가 하한과 같든 넷째 자리에서 갈리든 0.001%p 미만이라 하고 금액 차이를 지어내지 않는다', () => {
+    for (const rate of ['88.0000', '87.9999', '87.9996'])
+      expect(wordsOf(rowOf('우리', rate, { low: true, amount: '7567997' }))).toEqual({
+        number: { kind: 'word', text: '하한미달' },
+        lines: ['하한과 차이 0.001%p 미만']
+      });
+  });
+
+  test('낙찰값과 넷째 자리에서 갈리면 0.000%p 높다고 하지 않고 금액 차이는 그대로 말한다', () => {
+    const won = rowOf('나래', '88.4000', { place: 1, won: true, amount: '7602400' });
+    const mine = rowOf('우리', '88.4004', { place: 2, amount: '7602434' });
+    expect(wordsOf(won, mine).lines).toEqual(['낙찰값과 차이 0.001%p 미만', '34원 차이']);
+    expect(wordsOf(won, { ...mine, rate: won.rate }).lines[0]).toBe('낙찰값과 같은 값');
+  });
+
   test('낙찰 업체와의 금액 차이는 명단의 두 금액을 원 단위까지 뺀 값이다', () => {
     const won = rowOf('나래', '88.4', { place: 1, won: true, amount: '7602420' });
     const mine = rowOf('우리', '88.6', { place: 2, amount: '7604135' });
@@ -85,9 +100,9 @@ describe('결과가 나온 공고의 첫 자리', () => {
   });
 
   test('추천과 낙찰의 차이는 넷째 자리를 버리고 적은 두 값의 차이다', () => {
-    const linesOf = (rate: string, floor: string | null = '88.0') =>
+    const linesOf = (rate: string, floor: string | null = '88.0', won = '88.4') =>
       faceWords({
-        rows: [rowOf('나래', '88.4', { place: 1, won: true })],
+        rows: [rowOf('나래', won, { place: 1, won: true })],
         standingId: '1',
         floor: floor === null ? null : { ...FLOOR, rate: rateOf(floor) },
         absent: true,
@@ -95,6 +110,11 @@ describe('결과가 나온 공고의 첫 자리', () => {
       }).lines.slice(1);
     expect(linesOf('88.5006')).toEqual(['추천 88.500%', '낙찰값보다 0.100%p 높은 값']);
     expect(linesOf('88.4006')).toEqual(['추천 88.400%', '낙찰값과 차이 0.001%p 미만']);
+    // 낙찰은 반올림해 88.401%로 적힌다. 더 높은 추천을 낙찰값보다 낮다고 하지 않는다.
+    expect(linesOf('88.4009', '88.0', '88.4007')).toEqual([
+      '추천 88.400%',
+      '낙찰값과 차이 0.001%p 미만'
+    ]);
     expect(linesOf('87.9996')).toEqual(['추천 87.999%', '하한보다 0.001%p 낮은 값']);
     expect(linesOf('88.0242', '88.0244')).toEqual(['추천 88.024%', '하한과 차이 0.001%p 미만']);
     // 하한을 모르면 낙찰보다 낮은 추천이 낙찰이었을 값인지 하한미달이었을 값인지 말하지 않는다.

@@ -158,8 +158,14 @@ import { DrizzleRecentBidAreaReader } from "./notice-board/infrastructure/drizzl
 import { ListMyEnteredAuctions } from "./notice-board/application/list-my-entered-auctions";
 import { DrizzleEnteredAuctionReader } from "./notice-board/infrastructure/drizzle/drizzle-entered-auction-reader";
 import { NoticeBoardController } from "./notice-board/presentation/http/notice-board.controller";
+import { ListMyOrganizationBids } from "./organization-detail/application/list-my-organization-bids";
+import { ListOrganizationRoundHistory } from "./organization-detail/application/list-organization-round-history";
 import { ListOrganizationRounds } from "./organization-detail/application/list-organization-rounds";
+import { DrizzleOrganizationOwnBidReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-own-bid-reader";
+import { DrizzleOrganizationRoundHistoryReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-history-reader";
 import { DrizzleOrganizationRoundReader } from "./organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
+import { MyOrganizationBidsController } from "./organization-detail/presentation/http/my-organization-bids.controller";
+import { OrganizationRoundHistoryController } from "./organization-detail/presentation/http/organization-round-history.controller";
 import { OrganizationRoundsController } from "./organization-detail/presentation/http/organization-rounds.controller";
 import { ListAuctionRosters } from "./auction-roster/application/list-auction-rosters";
 import { DrizzleAuctionDrawReader } from "./auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
@@ -795,6 +801,20 @@ const listOrganizationRoundsProvider = {
   useFactory: (database: Database, clock: Clock) => new ListOrganizationRounds(new DrizzleOrganizationRoundReader(database), clock),
 };
 
+// 펼친 지난 낙찰의 전체 기간과 그 학교에 넣은 내 값이다(#1612).
+const listOrganizationRoundHistoryProvider = {
+  provide: ListOrganizationRoundHistory,
+  inject: [DATABASE, CLOCK],
+  useFactory: (database: Database, clock: Clock) => new ListOrganizationRoundHistory(new DrizzleOrganizationRoundHistoryReader(database), clock),
+};
+
+const listMyOrganizationBidsProvider = {
+  provide: ListMyOrganizationBids,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, clock: Clock) =>
+    new ListMyOrganizationBids(snapshot, businesses, new DrizzleOrganizationOwnBidReader(), clock),
+};
+
 const listAuctionRostersProvider = {
   provide: ListAuctionRosters,
   inject: [DATABASE, CLOCK],
@@ -1052,6 +1072,8 @@ const findMyBidObservationsProvider = {
     MyBidObservationsController,
     NoticeBoardController,
     OrganizationRoundsController,
+    OrganizationRoundHistoryController,
+    MyOrganizationBidsController,
     AuctionRostersController,
     AnalysisMonthlyController,
     AnalysisOptionsController,
@@ -1117,6 +1139,8 @@ const findMyBidObservationsProvider = {
     findMyBidObservationsProvider,
     getMyNoticeValuesProvider,
     listOrganizationRoundsProvider,
+    listOrganizationRoundHistoryProvider,
+    listMyOrganizationBidsProvider,
     listAuctionRostersProvider,
     findAnalysisMonthlyProvider,
     findAnalysisRegionOptionsProvider,

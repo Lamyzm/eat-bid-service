@@ -1,6 +1,6 @@
 /**
- * @module 책임: 학교(구매기관) 상세의 operation 넷 — 공개 머리·요약, 자주 넣는 업체, 지난 낙찰 점과 개인 성적 — 의 semantic route·입력·상태별
- * schema를 소유한다.
+ * @module 책임: 학교(구매기관) 상세의 operation — 공개 머리·요약, 자주 넣는 업체, 지난 낙찰 점, 지난 회차, 처음 회차부터의 값과 개인 성적·넣은 값 — 의
+ * semantic route·입력·상태별 schema를 소유한다.
  */
 import { z } from "zod";
 
@@ -11,7 +11,8 @@ import { awardPointsQuerySchema, awardPointsV1ResponseSchema } from "../analysis
 import { organizationBiddersV1ResponseSchema } from "./bidders.response";
 import { myOrganizationRecordV1ResponseSchema } from "./my-record.response";
 import { organizationProfileV1ResponseSchema } from "./profile.response";
-import { organizationBiddersQuerySchema, organizationRoundsQuerySchema } from "./rounds.query";
+import { myOrganizationBidsV1ResponseSchema, organizationRoundHistoryV1ResponseSchema } from "./round-history.response";
+import { organizationBiddersQuerySchema, organizationRoundHistoryQuerySchema, organizationRoundsQuerySchema } from "./rounds.query";
 import { organizationRoundsV1ResponseSchema } from "./rounds.response";
 
 /** 기관은 `core.organization`의 숫자 id다. 이름·기관 코드 문자열은 받지 않는다(AGENTS 2). */
@@ -105,6 +106,35 @@ export const organizationDetailV1Operations = {
     },
     problemResponses: publicProblems,
   }),
+  /**
+   * 공고 상세 `지난 낙찰`을 펼쳤을 때만 부르는 전체 기간이다(#1612). `listOrganizationRounds`는 회차마다 명단을 세므로 기간을 늘리면 첫 화면이 함께 느려진다.
+   * 이 조회는 차트에 찍을 값만 읽고, 고른 회차의 결과와 명단은 `listOrganizationRounds`와 `listAuctionRosters`가 낸다.
+   */
+  listOrganizationRoundHistory: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "organizations", segments: [pathParameter("organizationId"), "round-history"] },
+    operationId: "listOrganizationRoundHistory",
+    implementationOwner: "server",
+    summary: "구매기관 하나의 처음 회차부터 지금까지 회차마다 공고 id, 개찰 시각, 기초금액 대비 낙찰값과 하한을 개찰 늦은 순으로 조회한다. 품목으로 거른다.",
+    tags: ["공고와 분석"],
+    pathSchema: organizationPathSchema,
+    querySchema: organizationRoundHistoryQuerySchema.default({}),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "조회 성공. 활성 build가 없거나 회차가 없으면 빈 목록이며 meta가 기준 build를 말한다", schema: organizationRoundHistoryV1ResponseSchema },
+    },
+    problemResponses: publicProblems,
+  }),
+} as const;
+
+const personalProblems = {
+  400: { description: "기관 id가 유효하지 않음", schema: problemDetailsSchema },
+  ...unauthenticatedProblemResponse,
+  403: { description: "계정 초기화 미완료", schema: problemDetailsSchema },
+  404: { description: "기관을 찾을 수 없음", schema: problemDetailsSchema },
+  500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+  503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
 } as const;
 
 /**
@@ -125,14 +155,27 @@ export const myOrganizationV1Operations = {
     successResponses: {
       200: { description: "조회 성공", schema: myOrganizationRecordV1ResponseSchema },
     },
-    problemResponses: {
-      400: { description: "기관 id가 유효하지 않음", schema: problemDetailsSchema },
-      ...unauthenticatedProblemResponse,
-      403: { description: "계정 초기화 미완료", schema: problemDetailsSchema },
-      404: { description: "기관을 찾을 수 없음", schema: problemDetailsSchema },
-      500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
-      503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
+    problemResponses: personalProblems,
+  }),
+  /**
+   * 전체 기간 차트에 얹는 내 값이다(#1612). 기관 장부(`getOrganizationAuctionLedger`)는 지난 12달만 싣고 줄마다 eatbid 값까지 계산해, 처음 회차부터의 넣은 값을
+   * 읽을 조회가 없다.
+   */
+  listMyOrganizationBids: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["organizations", pathParameter("organizationId"), "bids"] },
+    operationId: "listMyOrganizationBids",
+    implementationOwner: "server",
+    summary: "구매기관 하나의 처음 회차부터 지금까지 내 워크스페이스 사업장마다 넣은 공고 id와 기초금액 대비 넣은 값을 개찰 늦은 순으로 조회한다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: organizationPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "조회 성공. 넣은 공고가 없는 사업장은 빈 목록이다", schema: myOrganizationBidsV1ResponseSchema },
     },
+    problemResponses: personalProblems,
   }),
 } as const;
 
@@ -141,8 +184,10 @@ export const organizationDetailV1OperationRegistry = createOperationRegistry([
   organizationDetailV1Operations.listOrganizationBidders,
   organizationDetailV1Operations.listOrganizationAwardPoints,
   organizationDetailV1Operations.listOrganizationRounds,
+  organizationDetailV1Operations.listOrganizationRoundHistory,
 ] as const);
 
 export const myOrganizationV1OperationRegistry = createOperationRegistry([
   myOrganizationV1Operations.getMyOrganizationRecord,
+  myOrganizationV1Operations.listMyOrganizationBids,
 ] as const);

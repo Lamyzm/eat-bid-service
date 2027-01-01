@@ -4,7 +4,7 @@
  */
 import type { Money } from "@eatbid/domain";
 
-import { baseRelativeOf, belowFloorAmount, compareAmounts, compareBidRates, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
+import { belowFloorAmount, compareAmounts, compareBaseRelativeRates, rosterValueOf, type LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { AuctionRosterRecord, RosterSubmissionRecord } from "../../application/auction-roster-reader";
 
@@ -21,6 +21,8 @@ export interface OpenedRoster {
 interface StandingBid {
   readonly row: RosterSubmissionRecord;
   readonly amount: Money;
+  /** 사이트의 명단과 같은 셈(`rosterValueOf`)으로 옮긴 값이다. */
+  readonly value: LedgerValue;
 }
 
 const belowOf = (roster: OpenedRoster, row: RosterSubmissionRecord) => roster.belowFloor.get(row.rosterOrdinal) ?? null;
@@ -30,7 +32,11 @@ function standingBids(roster: OpenedRoster): readonly StandingBid[] | null {
   const { rows } = roster;
   if (rows.length > 0 && rows.every((row) => belowOf(roster, row) === null)) return null;
   return rows
-    .flatMap((row) => (row.effectiveAmount !== null && belowOf(roster, row) === false ? [{ row, amount: row.effectiveAmount }] : []))
+    .flatMap((row) => {
+      const value = rosterValueOf(row.effectiveAmount, row.bidRate, roster.floorFacts);
+      if (row.effectiveAmount === null || value === null || belowOf(roster, row) !== false) return [];
+      return [{ row, amount: row.effectiveAmount, value }];
+    })
     .sort((left, right) => compareAmounts(left.amount, right.amount));
 }
 
@@ -48,24 +54,21 @@ export function ownBelowFloor(roster: OpenedRoster, supplierPartyId: bigint): bo
 }
 
 /**
- * 하한 이상 가운데 낮은 투찰률부터 센 등수다. 나보다 낮게 넣은 다른 업체 수에 1을 더하고, 투찰률이 같으면 같은 등수다. 사이트의 공고 상세(`placeAmong`)와
- * 같은 셈이다. 금액으로 견주면 투찰률이 같은 두 업체가 사이트에서는 공동 1등, 패널에서는 1등과 2등이 된다.
+ * 하한 이상 가운데 기초금액 대비 %가 낮은 값부터 센 등수다. 나보다 낮게 넣은 다른 업체 수에 1을 더하고, %가 같으면 같은 등수다. 사이트의 공고
+ * 상세(`placeAmong`)와 같은 셈이다. 원천 투찰률이나 금액으로 견주면 한 공고의 등수가 사이트와 패널에서 갈린다.
  */
 export function placeOf(roster: OpenedRoster, supplierPartyId: bigint): number | null {
   const standing = standingBids(roster);
   const own = standing?.find(({ row }) => row.supplierPartyId === supplierPartyId);
   if (standing === null || own === undefined) return null;
-  const ahead = standing.filter(({ row }) => row.supplierPartyId !== supplierPartyId && compareBidRates(row.bidRate, own.row.bidRate) < 0);
+  const ahead = standing.filter(({ row, value }) => row.supplierPartyId !== supplierPartyId && compareBaseRelativeRates(value.rate, own.value.rate) < 0);
   return 1 + new Set(ahead.map(({ row }) => row.supplierPartyId)).size;
 }
 
-/** 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다. 값은 낙찰값과 같은 길(투찰률 × 예정가격 ÷ 기초금액)로 만든다. */
+/** 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다. */
 export function runnerUpOf(roster: OpenedRoster, winnerPartyId: bigint): { readonly name: string | null; readonly value: LedgerValue } | null {
   const next = standingBids(roster)?.find(({ row }) => row.supplierPartyId !== winnerPartyId);
-  const { plannedAmount, baseAmount } = roster.floorFacts;
-  if (next === undefined || plannedAmount === null) return null;
-  const rate = baseRelativeOf(next.row.bidRate, plannedAmount, baseAmount);
-  return rate === null ? null : { name: next.row.supplierName, value: { rate, amount: ledgerAmount(baseAmount, rate) } };
+  return next === undefined ? null : { name: next.row.supplierName, value: next.value };
 }
 
 /**

@@ -144,6 +144,26 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         "8101:below-floor", "8104:won", "8105:failed", "8106:below-floor", "8108:failed", "8109:failed", "8301:won",
       ]);
 
+      // 두 SQL은 같은 줄의 금액을 읽는다(#1604) — 내가 넣은 금액, 결정이 가리키는 명단 줄의 금액, 결정이 없는 회차의 하한 위 최저 금액.
+      const amounts = (facts: typeof resultFacts) => facts.map((fact) => [
+        fact.auctionAttemptId,
+        [fact.ownLowestAmount, fact.awardDecision?.awardedAmount, fact.awardDecision === null ? fact.lowestValidAmount : null].map((money) => String(money?.amount)),
+      ] as const).sort(([left], [right]) => Number(left - right));
+      expect(amounts(resultFacts)).toEqual(amounts(ledgerFacts));
+      const amountsOf = new Map(amounts(resultFacts));
+      expect(amountsOf.get(8104n)).toEqual(["43120180.00", "43120180.00", "undefined"]);
+      expect(amountsOf.get(8301n)).toEqual(["450000.00", "undefined", "450000.00"]);
+      // 낙찰 줄은 공고마다 한 번만 찾는다. 두 업체가 함께 넣은 8104에서 두 줄 모두 그 금액을 받는다.
+      const both = { ...window, supplierPartyIds: [MY_SUPPLIER_PARTY_ID, 7702n] };
+      const shared = (facts: Parameters<typeof amounts>[0]) => facts.filter((fact) => fact.auctionAttemptId === 8104n)
+        .map((fact) => `${fact.supplierPartyId}:${fact.awardDecision?.awardedAmount?.amount}`).sort();
+      const [sharedLedger, sharedResult] = await snapshot.run(async (handle) =>
+        [await ledgerRows.findRosterFacts(handle, both), await results.findRosterResultFacts(handle, both)] as const);
+      // 결정이 없는 8301에서는 하한 위 최저와 업체 수도 두 줄 모두 받아야 결과 말이 장부와 같다.
+      expect(sharedResult.map(label).sort()).toEqual(sharedLedger.map(label).sort());
+      expect(sharedResult.filter((fact) => fact.auctionAttemptId === 8301n)).toHaveLength(2);
+      expect([shared(sharedLedger), shared(sharedResult)]).toEqual(Array.from({ length: 2 }, () => [`${MY_SUPPLIER_PARTY_ID}:43120180.00`, "7702:43120180.00"]));
+
       // 공고를 고르면 구간 전체를 읽은 줄 가운데 그 공고의 줄만 같은 값으로 온다(#1451). 명단을 훑는 회차(8301)와 결정 회차(8104)를 함께 고른다.
       for (const auctionAttemptIds of [[8104n, 8301n], [8105n], [9999n], []]) {
         const chosen = await snapshot.run((handle) => results.findRosterResultFacts(handle, { ...input, auctionAttemptIds }));

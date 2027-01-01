@@ -4486,6 +4486,10 @@
             ],
             "nullable": true
           },
+          "belowFloor": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 512,
             "minLength": 1,
@@ -18178,6 +18182,94 @@
         ],
         "type": "object"
       },
+      "MyOrganizationBidsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/MyOrganizationBusinessBids"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "openedBefore": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "openedBefore",
+              "roundSummaryBuildId"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "businesses",
+          "meta"
+        ],
+        "type": "object"
+      },
+      "MyOrganizationBusinessBids": {
+        "additionalProperties": false,
+        "properties": {
+          "bids": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "auctionId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "rate": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BaseRelativeBidRate"
+                    }
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "auctionId",
+                "rate"
+              ],
+              "type": "object"
+            },
+            "maxItems": 3000,
+            "type": "array"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "sampleCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "businessId",
+          "linked",
+          "bids",
+          "sampleCount"
+        ],
+        "type": "object"
+      },
       "MyOrganizationRecordBusiness": {
         "additionalProperties": false,
         "properties": {
@@ -26953,6 +27045,40 @@
         ],
         "type": "object"
       },
+      "OrganizationHistoryRound": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "winning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "auctionId",
+          "openedAt",
+          "winning",
+          "floor"
+        ],
+        "type": "object"
+      },
       "OrganizationPeriod": {
         "enum": [
           "12m",
@@ -27294,9 +27420,134 @@
         ],
         "type": "object"
       },
+      "OrganizationRoundHistoryV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "collected": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "publicationsAfterBuild": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "resultsThrough": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "resultsThrough",
+                  "publicationsAfterBuild"
+                ],
+                "type": "object"
+              },
+              "lineage": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              },
+              "openedBefore": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "sampleCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "asOf",
+              "openedBefore",
+              "lineage",
+              "sampleCount",
+              "collected"
+            ],
+            "type": "object"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationHistoryRound"
+            },
+            "maxItems": 3000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rounds",
+          "meta"
+        ],
+        "type": "object"
+      },
       "OrganizationRoundPoint": {
         "additionalProperties": false,
         "properties": {
+          "belowFloor": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "rate": {
             "$ref": "#/components/schemas/BaseRelativeBidRate"
           },
@@ -33614,6 +33865,21 @@
                 "$ref": "#/components/schemas/PositiveBigintText"
               },
               "maxItems": 48,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "below-floor"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
               "minItems": 1,
               "type": "array"
             }
@@ -40130,6 +40396,98 @@
           }
         },
         "summary": "기관 하나의 지난 12달(이번 KST 달 포함) 개찰 공고를 내 워크스페이스 사업장마다 한 줄씩, 사업장별 장부와 같은 규칙으로 싣는다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/organizations/{organizationId}/bids": {
+      "get": {
+        "operationId": "listMyOrganizationBids",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "organizationId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrganizationBidsV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 넣은 공고가 없는 사업장은 빈 목록이다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "기관 id가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정 초기화 미완료"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "기관을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "구매기관 하나의 처음 회차부터 지금까지 내 워크스페이스 사업장마다 넣은 공고 id와 기초금액 대비 넣은 값을 개찰 늦은 순으로 조회한다.",
         "tags": [
           "내 계정과 조건"
         ]
@@ -47183,6 +47541,111 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/round-history": {
+      "get": {
+        "operationId": "listOrganizationRoundHistory",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "organizationId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "items",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AuctionItemAtom"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemUnknown",
+            "schema": {
+              "enum": [
+                "include",
+                "only"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationRoundHistoryV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 활성 build가 없거나 회차가 없으면 빈 목록이며 meta가 기준 build를 말한다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "기관 id나 query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "기관을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스를 사용할 수 없음"
+          }
+        },
+        "summary": "구매기관 하나의 처음 회차부터 지금까지 회차마다 공고 id, 개찰 시각, 기초금액 대비 낙찰값과 하한을 개찰 늦은 순으로 조회한다. 품목으로 거른다.",
+        "tags": [
+          "공고와 분석"
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/rounds": {
       "get": {
         "operationId": "listOrganizationRounds",
@@ -47271,11 +47734,12 @@
               "items": {
                 "enum": [
                   "points",
+                  "below-floor",
                   "collected"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }

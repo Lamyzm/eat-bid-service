@@ -150,6 +150,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     path: { organizationId: id(context.samples.organizationId) },
     query: { period: "24m", items: ["육류"], include: ["points"], pointsLimit: 12 },
   }),
+  // 펼친 지난 낙찰이 품목을 고르지 않고 부르는 꼴이다(#1612). 품목을 고르면 읽는 회차가 줄어든다.
+  listOrganizationRoundHistory: (context) => ({ path: { organizationId: id(context.samples.organizationId) }, query: {} }),
   listOrganizationAwardPoints: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   // 두 글자 검색어가 가장 흔하고 가장 넓다(업체 찾기 기획).
   searchFirms: () => ({ query: { q: "합성" } }),
@@ -256,6 +258,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     },
   }),
   getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  listMyOrganizationBids: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   getBusinessAreaAnalysis: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },
     query: { fromMonth: context.monthYearAgo, throughMonth: context.month, floorRate: context.samples.floorRate },

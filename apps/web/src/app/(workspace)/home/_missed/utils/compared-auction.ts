@@ -5,6 +5,7 @@
  */
 import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { isBidBelowFloor } from '@/entities/auction-ledger/utils/ledger-result';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
@@ -15,6 +16,7 @@ export interface BusinessBid {
   readonly businessId: string;
   /** 기초금액 대비 %다. */
   readonly rate: string;
+  readonly isBelowFloor: boolean;
 }
 
 export interface ComparedAuction {
@@ -29,7 +31,12 @@ export interface ComparedAuction {
   readonly businessId: string;
   /** 그 사업장이 넣은 값이다. 명단에서 읽지 못했으면 null이다. */
   readonly mine: string | null;
-  readonly eatbid: { readonly rate: string; readonly amount: string } | null;
+  readonly isMineBelowFloor: boolean;
+  readonly eatbid: {
+    readonly rate: string;
+    readonly amount: string;
+    readonly isBelowFloor: boolean;
+  } | null;
   readonly floor: string | null;
   readonly winning: string | null;
   /** 넣은 값이 낙찰값이다. */
@@ -86,18 +93,29 @@ export function comparedAuction(row: ResultAuctionRowWire): ComparedAuction {
     baseAmount: row.baseAmount.amount,
     businessId: shown.businessId,
     mine: shown.value?.rate.value ?? null,
+    isMineBelowFloor: isBidBelowFloor(shown, row.floor),
     eatbid:
       eatbid === null
         ? null
-        : { rate: eatbid.value.rate.value, amount: eatbid.value.amount.amount },
+        : {
+            rate: eatbid.value.rate.value,
+            amount: eatbid.value.amount.amount,
+            isBelowFloor: eatbid.belowFloor === true
+          },
     floor: row.floor?.rate.value ?? null,
     winning: row.winning?.rate.value ?? null,
     isMineWinning: isWon(shown),
     winnerName: row.winner?.name ?? null,
-    others: row.mine.flatMap(({ businessId, value }) =>
-      value === null || businessId === shown.businessId
+    others: row.mine.flatMap((entry) =>
+      entry.value === null || entry.businessId === shown.businessId
         ? []
-        : [{ businessId, rate: value.rate.value }]
+        : [
+            {
+              businessId: entry.businessId,
+              rate: entry.value.rate.value,
+              isBelowFloor: isBidBelowFloor(entry, row.floor)
+            }
+          ]
     )
   };
 }

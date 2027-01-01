@@ -2,8 +2,12 @@
 // 직후에도 다음 build 뒤에도 그 수가 같은지는 화면마다 자기 조회를 불러 봐야 안다(ADR 0140, 0141).
 import { describe, expect, test } from "bun:test";
 import { firmProfileV1ResponseSchema } from "@eatbid/contracts/api/v1/firms";
-import { organizationBiddersV1ResponseSchema, organizationRoundsV1ResponseSchema } from "@eatbid/contracts/api/v1/organizations";
-import { fixedClock, Temporal } from "@eatbid/domain";
+import {
+  organizationBiddersV1ResponseSchema,
+  organizationRoundHistoryV1ResponseSchema,
+  organizationRoundsV1ResponseSchema,
+} from "@eatbid/contracts/api/v1/organizations";
+import { fixedClock, Temporal, type BaseRelativeBidRate } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
@@ -25,8 +29,13 @@ import { DrizzleOrganizationDetailReader } from "../modules/procurement/infrastr
 import { DrizzleReplayValueReader } from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 import { DrizzleResultPeriodReader } from "../modules/procurement/infrastructure/drizzle/drizzle-result-period-reader";
 import { DrizzleValueCheckScoreReader } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+import { ListMyOrganizationBids } from "../modules/procurement/organization-detail/application/list-my-organization-bids";
+import { ListOrganizationRoundHistory } from "../modules/procurement/organization-detail/application/list-organization-round-history";
 import { ListOrganizationRounds } from "../modules/procurement/organization-detail/application/list-organization-rounds";
+import { DrizzleOrganizationOwnBidReader } from "../modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-own-bid-reader";
+import { DrizzleOrganizationRoundHistoryReader } from "../modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-history-reader";
 import { DrizzleOrganizationRoundReader } from "../modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
+import { toOrganizationRoundHistoryResponse } from "../modules/procurement/organization-detail/presentation/http/organization-round-history.presenter";
 import { toOrganizationRoundsResponse } from "../modules/procurement/organization-detail/presentation/http/organization-rounds.presenter";
 import { toFirmProfileResponse } from "../modules/procurement/presentation/http/firm-detail.presenter";
 import { toOrganizationBiddersResponse } from "../modules/procurement/presentation/http/organization-detail.presenter";
@@ -56,6 +65,7 @@ describe("화면마다 다른 조회로 세는 같은 이름의 수(PostgreSQL)"
         // 만든 시각이 다른 두 mart를 읽어도 담은 결과의 범위는 같다.
         basis: Array.from({ length: 3 }, () => ({ resultsThrough, publicationsAfterBuild })),
         itemUnread: entered,
+        history: { roundsDiffering: [], entered, basis: { resultsThrough, publicationsAfterBuild } },
       });
       // 내 업체의 낙찰은 101, 102, 104이고 다른 업체의 낙찰은 106, 113, 114, 115다.
       expect(await screens("2026-12-14T13:30:00Z")).toEqual(same(7, 3, 4, EVENING_AT, 2));
@@ -76,6 +86,19 @@ describe("화면마다 다른 조회로 세는 같은 이름의 수(PostgreSQL)"
     await expectOwnedContainersCleanedUp();
   });
 });
+
+interface RoundValues {
+  readonly id: bigint;
+  readonly winning: BaseRelativeBidRate | null;
+  readonly floor: BaseRelativeBidRate | null;
+}
+
+/** 한쪽에만 있거나 값이 다른 공고의 번호다. */
+function roundsDiffering(left: readonly RoundValues[], right: readonly RoundValues[]): readonly string[] {
+  const values = ({ id, winning, floor }: RoundValues) => `${id} ${winning} ${floor}`;
+  const all = [...left.map(values), ...right.map(values)];
+  return all.filter((value) => all.indexOf(value) === all.lastIndexOf(value)).sort();
+}
 
 const MY_PARTY_ID = BigInt(MY_PARTY);
 const OTHER_PARTY_ID = BigInt(OTHER_PARTY);
@@ -110,6 +133,10 @@ async function registeredScreens(api: TestSql) {
     const itemUnread = await Effect.runPromise(school.bidders(organizationId, { months: 12, itemFilter: { kind: "unknown" }, floorSplit: false }));
     const schoolRounds = await Effect.runPromise(new ListOrganizationRounds(new DrizzleOrganizationRoundReader(database), clock)
       .execute({ organizationId, months: 12, itemFilter: { kind: "all" }, floorRate: null, before: null, around: null, pointsLimit: 0 }));
+    const history = await Effect.runPromise(new ListOrganizationRoundHistory(new DrizzleOrganizationRoundHistoryReader(database), clock)
+      .execute({ organizationId, itemFilter: { kind: "all" } }));
+    const ownBids = await Effect.runPromise(new ListMyOrganizationBids(snapshot, businesses, new DrizzleOrganizationOwnBidReader(), clock)
+      .execute({ workspaceId, organizationId }));
     const periods = await Effect.runPromise(new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock).execute({ workspaceId, businessIds: null, daysOfMonth: null }));
     const firm = await Effect.runPromise(new GetFirmDetail(new DrizzleFirmDetailReader(database), { holdsPass: async () => true }, clock).profile({
       workspaceId, supplierPartyId: MY_PARTY_ID, scope: { period: "12m", awardMethodId: null, floorRate: null }, mostEnteredByDefault: false,
@@ -142,6 +169,17 @@ async function registeredScreens(api: TestSql) {
       ],
       // 품목을 적지 않은 공고뿐인 자료라, build가 읽기 전의 공고까지 모두 `품목 미확인`이다.
       itemUnread: itemUnread.auctionCount,
+      // 공고 상세의 펼친 차트다. 지난 회차 목록과 낙찰값이나 하한이 다른 공고가 있으면 그 번호를 적는다.
+      history: {
+        roundsDiffering: roundsDiffering(
+          history.rounds.map((row) => ({ id: row.auctionAttemptId, winning: row.winning, floor: row.floor })),
+          rounds.map((row) => ({
+            id: row.auctionAttemptId, winning: row.outcome.state === "awarded" ? row.outcome.winning?.rate ?? null : null, floor: row.floor?.rate ?? null,
+          })),
+        ),
+        entered: ownBids.businesses[0]?.sampleCount,
+        basis: organizationRoundHistoryV1ResponseSchema.parse(toOrganizationRoundHistoryResponse(history)).meta.collected,
+      },
     };
   };
 }

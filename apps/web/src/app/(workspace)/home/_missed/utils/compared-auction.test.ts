@@ -6,8 +6,8 @@ import { comparedAuction, shortDay, wholeWon } from './compared-auction';
 
 type Entry = ResultAuctionRowWire['mine'][number];
 
-const methods = (rate: string | null, won = false): Entry['methods'] => ({
-  selected: rate === null ? null : { value: value(rate), won, belowFloor: false },
+const methods = (rate: string | null, won = false, belowFloor = false): Entry['methods'] => ({
+  selected: rate === null ? null : { value: value(rate), won, belowFloor },
   k2: null,
   b0: null,
   v6: null
@@ -56,7 +56,34 @@ describe('결과 공고 한 줄에서 보일 사업장의 짝', () => {
       isMineWinning: true,
       eatbid: { rate: '90.0200' }
     });
-    expect(shown.others).toEqual([{ businessId: '1', rate: '90.5000' }]);
+    expect(shown.others).toEqual([{ businessId: '1', rate: '90.5000', isBelowFloor: false }]);
+  });
+
+  test('하한미달은 %로 견주지 않고 서버의 판정을 옮긴다', () => {
+    const floor = '89.4100';
+    const shown = comparedAuction(
+      row(
+        [
+          entry('1', floor, { result: 'below-floor', methods: methods(floor, false, true) }),
+          entry('2', floor, { result: 'below-floor' }),
+          entry('3', floor)
+        ],
+        { methods: methods(floor, false, true) }
+      )
+    );
+    expect(shown).toMatchObject({ isMineBelowFloor: true, eatbid: { isBelowFloor: true } });
+    expect(shown.others.map(({ isBelowFloor }) => isBelowFloor)).toEqual([true, false]);
+  });
+
+  test('유찰된 공고는 서버가 유찰이라고만 답하므로 하한미달을 %로 가린다', () => {
+    const failed = (businessId: string, rate: string) =>
+      entry(businessId, rate, { result: 'failed' });
+    const mine = [failed('1', '89.4099'), failed('2', '89.4100')];
+    const shown = comparedAuction(row(mine, { winning: null, winner: null, result: 'failed' }));
+    expect(shown.isMineBelowFloor).toBe(true);
+    expect(shown.others).toEqual([{ businessId: '2', rate: '89.4100', isBelowFloor: false }]);
+    // 하한을 모르면 하한미달이라고 하지 않는다.
+    expect(comparedAuction(row(mine, { floor: null })).isMineBelowFloor).toBe(false);
   });
 
   test('eatbid 값만 낙찰이면 낙찰이 되는 값 가운데 가장 낮은 사업장이다', () => {
