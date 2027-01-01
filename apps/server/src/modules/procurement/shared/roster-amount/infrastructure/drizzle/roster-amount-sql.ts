@@ -30,30 +30,39 @@ export function awardedBidAmount(bid: SQL, award: SQL): SQL {
   return sql`max(${bid}.effective_amount) filter (where ${bid}.roster_ordinal = ${award}.awarded_roster_ordinal)`;
 }
 
+/** 한 회차의 줄을 나누는 열이다. 업체 몫을 묶는 순서와 같아야 planner가 묶으며 세운 순서를 그대로 쓰고 다시 정렬하지 않는다. */
+function ofRound(rows: SQL): SQL {
+  return sql`partition by ${rows}.auction_attempt_id, ${rows}.auction_revision_id, ${rows}.opened_at`;
+}
+
+/** 회차 안에서 몇째 업체 줄인지 세는 칸이다. (공고, 개정본, 개찰 시각, 업체)로 묶는 CTE에 둔다. */
+export function shareTurn(round: SQL, party: SQL): SQL {
+  return sql`row_number() over (${ofRound(round)} order by ${party}.supplier_party_id) as share_turn`;
+}
+
 /**
- * 같은 금액을 명단을 훑지 않는 조회에 붙이는 세 조각이다. 바깥은 (회차, 업체)마다 한 줄이라 그대로 붙이면 같은 낙찰 줄을 사업장 수만큼 다시 찾는다.
- * 회차의 첫 업체 줄에서만 찾고 그 회차의 다른 줄에 나눠 준다.
+ * 같은 금액을 명단을 훑지 않는 조회에 붙인다. `shares`는 (회차, 업체)마다 한 줄이고 `shareTurn` 칸을 갖는 CTE의 별칭이다. 그 줄에 `award_amount`를 더해
+ * 낸다. 그대로 붙이면 같은 낙찰 줄을 사업장 수만큼 다시 찾으므로, 회차의 첫 업체 줄에서만 찾고 그 회차의 다른 줄에 나눠 준다.
  *
- * 회차마다 한 줄인 관계에 먼저 붙이면 읽는 수는 같지만 planner가 회차 수를 크게 보아 추정 비용이 두 배가 되고, JIT 최적화 문턱(50만)을 넘는다.
- * 명단을 훑는 조회에는 `awardedBidAmount`를 쓴다. 이 조각을 쓰면 색인을 한 번 더 읽어 읽기 상한을 넘긴다(`operation-budgets.ts`).
+ * 회차마다 한 줄인 관계에 먼저 붙이면 읽는 수는 같지만 planner의 추정 비용이 두 배가 되어 JIT 최적화 문턱(50만)을 넘는다(지어낸 10만 줄). 명단을
+ * 훑는 조회에는 `awardedBidAmount`를 쓴다. 이 조각을 쓰면 색인을 한 번 더 읽어 읽기 상한을 넘긴다(`operation-budgets.ts`).
  */
-export const awardedBidOnce = {
-  /** (회차, 업체)로 묶는 CTE의 칸이다. 회차 안에서 몇째 업체 줄인지 센다. */
-  turnColumn: (round: SQL, party: SQL): SQL =>
-    sql`row_number() over (partition by ${round}.auction_revision_id order by ${party}.supplier_party_id) as round_turn`,
-  /**
-   * 그 CTE(`own`)와 낙찰 결정(`award`) 뒤에 붙인다. 첫 줄이 아니면 조건이 바깥 줄만 보고 거짓이 되어 색인을 읽지 않는다. `limit 1`은 답을 바꾸지
-   * 않고, planner가 명단 표 전체를 훑는 계획을 고르지 못하게 한다.
-   */
-  join: (own: SQL, award: SQL): SQL => sql`
-      left join lateral (
-        select awarded.effective_amount
-          from core.bid_submission awarded
-         where ${own}.round_turn = 1
-           and awarded.auction_revision_id = ${award}.auction_revision_id
-           and awarded.roster_ordinal = ${award}.awarded_roster_ordinal
-           and awarded.opened_at = ${own}.opened_at
-         limit 1
-      ) awarded_bid on true`,
-  amount: (own: SQL): SQL => sql`max(awarded_bid.effective_amount) over (partition by ${own}.auction_revision_id)`,
-} as const;
+export function sharesWithAwardedBid(shares: SQL): SQL {
+  return sql`
+      select ${shares}.*, max(awarded_bid.effective_amount) over (${ofRound(shares)}) as award_amount
+        from ${shares}
+        left join lateral (
+          select awarded.effective_amount
+            from core.bid_submission awarded
+           -- 첫 줄이 아니면 바깥 줄만 보고 거짓이 되어 색인을 읽지 않는다.
+           where ${shares}.share_turn = 1
+             and awarded.auction_revision_id = ${shares}.auction_revision_id
+             and awarded.opened_at = ${shares}.opened_at
+             -- join으로 적으면 planner가 명단 줄을 차례로 읽으며 순번을 맞춘다. 값으로 주면 색인에서 그 한 줄만 읽는다.
+             and awarded.roster_ordinal = (
+               select decision.awarded_roster_ordinal from core.award_decision decision where decision.auction_revision_id = ${shares}.auction_revision_id
+             )
+           -- 답을 바꾸지 않는다. planner가 명단 표 전체를 훑는 계획을 고르지 못하게 한다.
+           limit 1
+        ) awarded_bid on true`;
+}
