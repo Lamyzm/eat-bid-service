@@ -298,7 +298,7 @@ Accepted ADR을 우선하고 같은 변경에서 이 문서를 정정한다.
 ## 10. 품질 요구사항
 
 최우선은 silent loss 0, raw 추적성, deterministic replay, idempotency, atomic publication이다.
-영업시간 열린 공고 source-to-core p95 35분을 초기 SLO로 측정한다(ADR 0115(Accepted)를 구현하면 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 365일 p95 10분·p99 30분" 하나로 바뀐다). 사용자 상태 RPO 1시간,
+영업시간 열린 공고 source-to-core p95 35분을 초기 SLO로 측정한다(ADR 0115(Accepted)를 구현하면 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 365일 p95 10분·p99 30분" 하나로 바뀐다). 사용자 상태 RPO 5분,
 핵심 서비스 RTO 4시간은 백업 기반 초기 목표이며 실제 달성 여부를 운영 지표로 공개한다.
 
 구체적인 시나리오와 합격 조건은 [product-and-quality.md](product-and-quality.md)에 있다.
