@@ -94,6 +94,8 @@ export function HelpSelection({
     function onPopState() {
       const left = seen.current;
       seen.current = readHelpHash();
+      // `본문으로 건너뛰기`는 화면을 바꾸지 않는다. 초점은 브라우저가 옮긴 자리에 둔다.
+      if (seen.current === left) return;
       window.requestAnimationFrame(() => {
         const { screen, group } = helpPlaceOf(readHelpHash(), names);
         if (screen === HELP_HOME_ID) focusReturned(group ?? screen, left);

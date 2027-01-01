@@ -113,7 +113,7 @@
     gap: calc(0.25 * var(--g));
     border-radius: 0.25rem;
     padding-right: calc(0.75 * var(--g));
-    font-size: calc(1.125 * var(--g));
+    font-size: max(0.875rem, calc(1.125 * var(--g)));
     font-weight: 700;
     color: var(--eb-ink-2);
     @variant hover {

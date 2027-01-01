@@ -77,7 +77,7 @@ function sign(code: FixedTitleCode, where: string): HelpSign {
 }
 
 /**
- * 만료 표지는 패널이 값 아래에 칩(`label`)으로 그리므로 칩 글을 쓴다. 날짜는 오늘부터 7일 안의 보기 날짜이고, 글 꼴은 사전이 만든다.
+ * 만료 표지는 패널이 사업장 이름 줄 끝에 칩(`label`)으로 그리므로 칩 글을 쓴다. 날짜는 오늘부터 7일 안의 보기 날짜이고, 글 꼴은 사전이 만든다.
  */
 export function passEndingSign(today: Temporal.PlainDate): string {
   const copy = customerStateCopy('value.pass-ending', { expiresOn: today.add({ days: 6 }), today });

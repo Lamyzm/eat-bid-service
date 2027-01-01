@@ -33,7 +33,7 @@ export function HelpHome({
       </h1>
       <HelpPick to={HELP_GUIDE_ANCHORS.install} data-slot='help-install'>
         <h2>{HELP_INSTALL_TITLE}</h2>
-        <p>eaT 공고 옆에 eatbid 추천이 나와요</p>
+        <p>eaT 공고 옆에 eatbid 추천값이 나와요</p>
         <span data-slot='help-install-button'>사진 보며 설치하기</span>
         <EatWindow />
       </HelpPick>

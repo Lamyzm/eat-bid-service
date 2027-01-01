@@ -61,7 +61,7 @@ export function InstallAdd({
             {edge ? '엣지에 추가' : '크롬에 추가'}
           </BigLink>
           <p>
-            <StepSentence text='새 탭이 열려요. **1번과 2번을 누르고 이 탭으로 돌아와요.**' />
+            <StepSentence text='새 탭이 열려요. **1번과 2번대로 하고 이 화면으로 돌아와요.**' />
           </p>
         </>
       );

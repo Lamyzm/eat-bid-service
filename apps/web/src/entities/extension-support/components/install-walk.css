@@ -12,7 +12,13 @@
     scroll-margin-top: var(--workspace-header-height);
   }
   [data-slot='walk-answers'] {
+    border-radius: 0.25rem;
     outline: none;
+    /* 글쇠로 넘어온 사람에게 초점이 이 묶음에 왔음을 보인다. 답 단추의 테보다 옅다. */
+    &:focus-visible {
+      outline: 2px solid var(--eb-ink-3);
+      outline-offset: 0.375rem;
+    }
   }
   [data-slot='walk-intro'],
   [data-slot='wide-walk-bar'],
@@ -105,7 +111,7 @@
       margin-top: 0.5rem;
     }
     [data-slot='install-map'] {
-      width: 19rem;
+      width: min(19rem, 100%);
       margin: 1rem auto 0;
     }
     [data-slot='pin-fallback'] {

@@ -104,6 +104,16 @@ test('보고 있는 글을 옆 목록에서 다시 눌러도 뒤로 가기 한 �
   await expect(shelf).toBeVisible();
 });
 
+test('글을 읽다가 본문으로 건너뛰어도 그 글이 그대로 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help#extend');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('link', { name: '본문으로 건너뛰기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main-content$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('연장');
+});
+
 test('묶음마다 글을 모두 열 수 있고 연 글에는 할 일이 있다', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/help');

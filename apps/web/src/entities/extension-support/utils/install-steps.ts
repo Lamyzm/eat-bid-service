@@ -101,9 +101,9 @@ type SixSteps = readonly [
 export const INSTALL_STEPS: SixSteps = [
   {
     title: 'Chrome에 추가를 눌러요',
-    text: '새로 열린 탭 오른쪽에 있어요.',
+    text: '새로 열린 화면 오른쪽에 있어요.',
     photo: STORE,
-    edge: { text: '탭 위쪽의 **다른 스토어의 확장 허용**부터 눌러요.' },
+    edge: { text: '화면 위쪽에서 **다른 스토어의 확장 허용**을 먼저 눌러요.' },
     narrow: {
       text: 'PC에서 **크롬에 추가**를 누르면 열리는 탭에 있어요.',
       photo: { ...STORE, crop: [560, 50, 790, 362], lens: 1.4 }
@@ -120,13 +120,13 @@ export const INSTALL_STEPS: SixSteps = [
   },
   {
     title: '주소창 옆에서 파란\u00a0e\u00a0단추를 찾아요',
-    text: 'eatbid를 여는 단추예요. 보이는지 골라 주세요.',
+    text: '찾았으면 **보여요**, 못\u00a0찾았으면 **안\u00a0보여요**를 눌러요.',
     photo: photo('check', [900, 528], CHECK_ALT, [426, 135, 102, 102]),
     place: 'check',
     edge: { photo: photo('edge-check', [900, 528], CHECK_ALT, [147, 129, 96, 96]) },
     narrow: {
       title: '파란\u00a0e\u00a0단추를 찾아요',
-      text: '주소창 옆에 있어요. 보이는지 골라 주세요.'
+      text: '주소창 옆에서 찾았으면 **보여요**, 못\u00a0찾았으면 **안\u00a0보여요**를 눌러요.'
     }
   },
   {
@@ -138,7 +138,7 @@ export const INSTALL_STEPS: SixSteps = [
   },
   {
     title: 'eatbid 옆 압정을 눌러요',
-    text: '퍼즐 단추 아래에 열린 목록에 있어요.',
+    text: '퍼즐 단추를 누르면 나오는 목록에 있어요.',
     photo: PIN,
     place: 'pin',
     edge: {
@@ -171,7 +171,7 @@ export const PIN_FALLBACK = {
 
 export const OPEN_PANEL_COPY = {
   login: '패널에 **eatbid 로그인**이 보이면 눌러서 로그인해요.',
-  promise: '입찰금액 칸은 단추를 누를 때만 채워지고, 제출은 eaT에서 직접 해요.',
+  promise: '입찰금액 칸은 패널의 단추를 눌러야 채워져요. 제출은 eaT에서 직접 해요.',
   picture: 'eaT 공고 옆에 eatbid 추천이 나온 예시 화면'
 } as const;
 
