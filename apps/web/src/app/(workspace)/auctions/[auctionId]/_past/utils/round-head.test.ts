@@ -40,6 +40,8 @@ describe('접힌 그림의 열 이름', () => {
       '12월 88%',
       '12월 88%'
     ]);
+    const open = columnOn('d', 12, '31', '88%');
+    expect(columnNames([dec!, last, open], 'd')).toEqual(['12.1', '12.31 88%', '이 공고']);
   });
 });
 

@@ -32,7 +32,11 @@ export function columnNames(
   const months = columns
     .filter(({ round }) => round.auctionId !== openId)
     .map(({ round }) => round.month);
-  const isNoted = (index: number) => (columns[index]?.note ?? null) !== null;
+  /** `이 공고` 열에는 표지를 적지 않는다. */
+  const isNoted = (index: number) => {
+    const column = columns[index];
+    return column !== undefined && column.note !== null && column.round.auctionId !== openId;
+  };
   return columns.map(({ round, note }, index) => {
     if (round.auctionId === openId) return OPEN_NOTICE;
     const isTwice = months.filter((month) => month === round.month).length > 1;

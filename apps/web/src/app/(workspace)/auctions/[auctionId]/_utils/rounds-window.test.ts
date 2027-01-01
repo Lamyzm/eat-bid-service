@@ -59,6 +59,11 @@ describe('회차의 날짜에 붙는 해', () => {
     expect(datedText('2027-01-04T02:00:00Z', '2026-12-30T02:00:00Z')).toBe('1월 4일');
   });
 
+  test('해는 한국 날짜로 견준다', () => {
+    expect(datedText('2025-12-31T15:30:00Z', TODAY)).toBe('1월 1일');
+    expect(datedText('2025-12-31T14:30:00Z', TODAY)).toBe('25년 12월 31일');
+  });
+
   test('견줄 회차가 없으면 날짜만 적는다', () => {
     expect(yearBasis([], null, TODAY)).toBeUndefined();
     expect(recentDay(openedOn('2025-01-20T02:00:00Z', '1월 20일'), undefined)).toBe('1월 20일');
