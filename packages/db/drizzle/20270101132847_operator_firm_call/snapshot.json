@@ -22779,7 +22779,7 @@
       "table": "operator_firm_phone"
     },
     {
-      "value": "\"source\" in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other')",
+      "value": "\"source\" in ('procurement-registry', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')",
       "name": "operator_firm_phone_source_known",
       "entityType": "checks",
       "schema": "app",

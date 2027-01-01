@@ -1,12 +1,16 @@
-import { describe, expect, mock, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
+import { useState } from 'react';
 
 import { accountQueries, type MyReadinessV1Response } from '@/api/account';
 import type { AccountSessionView } from '@/capabilities/account';
+import { doubleClickMs } from '@/shared/lib/use-click-guard';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
+
+import type { BusinessChange } from '../_business/utils/business-change';
 
 let view: AccountSessionView = {
   session: undefined,
@@ -26,6 +30,29 @@ mock.module('@/capabilities/account', () => ({
 
 mock.module('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
+let revoked: string[] = [];
+let refuses = false;
+const api = await import('@/api/account');
+// 바꿔 끼운 뒤에는 `api`도 바뀐 것을 준다.
+const revokeBusiness = api.accountQueries.revokeBusiness();
+mock.module('@/api/account', () => ({
+  ...api,
+  accountQueries: {
+    ...api.accountQueries,
+    revokeBusiness: () => ({
+      ...revokeBusiness,
+      mutationFn: async ({ businessId }: { readonly businessId: string }) => {
+        revoked.push(businessId);
+        if (refuses) throw new Error('끊김');
+      }
+    })
+  }
+}));
+beforeEach(() => {
+  revoked = [];
+  refuses = false;
+});
+
 const { AccountScreen } = await import('./account-screen');
 const { AccountScopeContext } = await import('../_hooks/use-account-scope');
 const { RegisterForm } = await import('../_business/components/register-form');
@@ -43,7 +70,7 @@ const registered = {
   businessNumber: '9000000035',
   registeredAt: '2026-09-09T00:00:00Z',
   supplier: { kind: 'linked' as const, supplierPartyId: '9007199254740995' },
-  supplierLabel: '가나푸드',
+  supplierLabel: '예시푸드',
   location: null
 };
 const done: MyReadinessV1Response = {
@@ -211,9 +238,9 @@ describe('사업장 추가 폼', () => {
 describe('등록한 사업장 표', () => {
   const row = {
     businessId: '7',
-    name: '가나푸드',
-    businessNumber: '9000000035',
-    number: '900-00-00035',
+    name: '예시푸드',
+    businessNumber: '9000010023',
+    number: '900-00-10023',
     status: null,
     supplierPartyId: '9007199254740995',
     figures: { entered: 1203, won: 4 },
@@ -221,78 +248,108 @@ describe('등록한 사업장 표', () => {
     isConnected: true
   };
 
-  test('이름은 업체 상세로 가고, 빼기는 한 번 더 물은 뒤 누른 자리에서 그만둘 수 있다', async () => {
-    const screen = inScope(
+  /** 삭제했다는 알림을 실제 화면처럼 표 위의 칸이 든다. */
+  function Sheet() {
+    const [change, setChange] = useState<BusinessChange | null>(null);
+    return (
       <BusinessSheet
         board={{ rows: [row], retryFigures: null }}
-        change={null}
-        announce={() => undefined}
+        change={change}
+        announce={setChange}
       />
     );
-    const user = userEvent.setup();
+  }
 
-    expect(screen.getByRole('link', { name: '가나푸드' }).getAttribute('href')).toContain(
+  /** 확인 창을 열고, 두 번 누르기로 보는 시간이 지난 뒤의 창을 준다. */
+  async function openConfirm(screen: ReturnType<typeof inScope>) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '예시푸드 삭제' }));
+    const confirm = within(screen.getByRole('alertdialog', { name: '예시푸드 삭제' }));
+    await Bun.sleep(doubleClickMs);
+    return { user, confirm };
+  }
+
+  test('이름은 업체 상세로 가고, 삭제는 어느 사업장인지와 달라지는 것을 먼저 묻는다', async () => {
+    const screen = inScope(<Sheet />);
+    expect(screen.getByRole('link', { name: '예시푸드' }).getAttribute('href')).toContain(
       '/firms/9007199254740995'
     );
     expect(screen.container.textContent).toContain('1,203');
 
-    await user.click(screen.getByRole('button', { name: '가나푸드 빼기' }));
-    expect(screen.getByRole('button', { name: '가나푸드 정말 빼기' })).toBeTruthy();
-    expect(screen.getByText(/^빼면 이 사업장의 값과 성적이/).getAttribute('role')).toBe('status');
+    const { user, confirm } = await openConfirm(screen);
+    expect(confirm.getByText('900-00-10023')).toBeTruthy();
+    expect(
+      confirm.getByText('삭제하면 이 사업장의 값과 성적이 나오지 않아요. 다시 등록할 수 있어요.')
+    ).toBeTruthy();
 
-    await user.tab();
-    expect(screen.getByRole('button', { name: '가나푸드 빼기' })).toBeTruthy();
+    await user.click(confirm.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '예시푸드 삭제' }));
+    expect(revoked).toEqual([]);
   });
 
-  test('두 번 이어 눌러도 빼지 않고, Esc는 확인만 거둔다', async () => {
-    let cleared = 0;
-    const screen = inScope(
-      <BusinessSheet
-        board={{ rows: [row], retryFigures: null }}
-        change={null}
-        announce={() => {
-          cleared += 1;
-        }}
-      />
-    );
+  test('막 열린 창의 삭제까지 이어 누르면 삭제하지 않고, Esc는 창만 닫는다', async () => {
+    const screen = inScope(<Sheet />);
     const user = userEvent.setup();
     let boardSawEscape = false;
     const listen = (event: KeyboardEvent) => {
       boardSawEscape = event.key === 'Escape' && !event.defaultPrevented;
     };
-    document.addEventListener('keydown', listen);
+    window.addEventListener('keydown', listen);
 
-    await user.dblClick(screen.getByRole('button', { name: '가나푸드 빼기' }));
-    expect(screen.getByRole('button', { name: '가나푸드 정말 빼기' })).toBeTruthy();
-    // 확인을 물을 때 앞 알림을 한 번 거둔다. 명령까지 보냈다면 한 번 더 거둔다.
-    expect(cleared).toBe(1);
+    await user.click(screen.getByRole('button', { name: '예시푸드 삭제' }));
+    const confirm = within(screen.getByRole('alertdialog'));
+    await user.click(confirm.getByRole('button', { name: '삭제' }));
+    expect(revoked).toEqual([]);
 
     await user.keyboard('{Escape}');
-    document.removeEventListener('keydown', listen);
-    expect(screen.getByRole('button', { name: '가나푸드 빼기' })).toBeTruthy();
+    window.removeEventListener('keydown', listen);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(boardSawEscape).toBe(false);
+    expect(revoked).toEqual([]);
   });
 
-  test('방금 뺐다는 글은 사라진 초점을 받아 읽힌다', () => {
-    const screen = inScope(
-      <BusinessSheet
-        board={{ rows: [row], retryFigures: null }}
-        change={{ kind: 'removed', businessNumber: '9000000026' }}
-        announce={() => undefined}
-      />
-    );
-    expect(document.activeElement).toBe(screen.getByText('900-00-00026 사업장을 뺐어요'));
+  test('창의 삭제를 두 번 눌러도 한 번만 보내고, 삭제했다는 글이 초점을 받는다', async () => {
+    const screen = inScope(<Sheet />);
+    const { user, confirm } = await openConfirm(screen);
+    await user.dblClick(confirm.getByRole('button', { name: '삭제' }));
+
+    const done = await screen.findByText('900-00-10023 사업장을 삭제했어요');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(document.activeElement).toBe(done);
+    expect(revoked).toEqual(['7']);
   });
 
-  test('관리자가 아니면 빼기 칸이 없다', () => {
-    const screen = inScope(
-      <BusinessSheet
-        board={{ rows: [row], retryFigures: null }}
-        change={null}
-        announce={() => undefined}
-      />,
-      false
+  test('삭제하지 못하면 창에서 말하고, 닫았다 열면 그 말이 남지 않는다', async () => {
+    refuses = true;
+    const screen = inScope(<Sheet />);
+    const { user, confirm } = await openConfirm(screen);
+    await user.click(confirm.getByRole('button', { name: '삭제' }));
+    expect((await confirm.findByRole('alert')).textContent).toBe(
+      '삭제하지 못했어요. 다시 시도해 주세요.'
     );
-    expect(screen.queryByRole('button', { name: /빼기/ })).toBeNull();
+
+    await user.click(confirm.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: '예시푸드 삭제' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('인터넷이 끊겨 있으면 다시 이어질 때까지 기다리지 않고 실패로 끝낸다', async () => {
+    refuses = true;
+    const screen = inScope(<Sheet />);
+    const { user, confirm } = await openConfirm(screen);
+    onlineManager.setOnline(false);
+    try {
+      await user.click(confirm.getByRole('button', { name: '삭제' }));
+      expect(await confirm.findByRole('alert')).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('관리자가 아니면 삭제 칸이 없다', () => {
+    const screen = inScope(<Sheet />, false);
+    expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull();
   });
 });

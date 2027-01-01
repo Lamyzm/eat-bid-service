@@ -13,9 +13,11 @@ import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useBusinessAreas } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-business-areas';
 
 import { useAreaTarget } from '../hooks/use-area-target';
+import { useRemovedNotice } from '../hooks/use-removed-notice';
 import { businessTilesOf, emptyCountOf, openBusinessOf } from '../utils/present-tiles';
 import { BusinessDetail, DetailRow } from './business-detail';
 import { BusinessTiles } from './business-tiles';
+import { RemovedNotice } from './removed-notice';
 
 const HEADING_ID = 'business-title';
 
@@ -41,12 +43,17 @@ export function BusinessBoard({
   const areas = read.kind === 'ready' ? read.areas : null;
   const target = useAreaTarget(businesses, areas);
   const open = openBusinessOf(businesses, picked, target);
+  const { removedNumber, noticeRef, announceRemoved } = useRemovedNotice();
   return (
     <div className='grid gap-x-7 gap-y-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_26rem]'>
       <section aria-labelledby={HEADING_ID} className='grid min-w-0 content-start gap-3'>
-        <h2 id={HEADING_ID} tabIndex={-1} className='text-section font-bold outline-none'>
-          사업장
-        </h2>
+        {/* 알림은 제목 옆에 서서 칸을 밀지 않는다. */}
+        <div className='flex flex-wrap items-baseline gap-x-3'>
+          <h2 id={HEADING_ID} className='text-section font-bold'>
+            사업장
+          </h2>
+          <RemovedNotice ref={noticeRef} number={removedNumber} />
+        </div>
         {businesses.length === 0 ? (
           <p className='text-body text-ink-3'>등록한 사업장이 없어요</p>
         ) : null}
@@ -77,7 +84,7 @@ export function BusinessBoard({
             key={open.registeredBusinessId}
             workspaceId={workspaceId}
             business={open}
-            headingId={HEADING_ID}
+            onRemoved={announceRemoved}
             today={today}
           >
             <DetailRow label='이번 달 넣은 공고'>{open.monthBidCount}건</DetailRow>

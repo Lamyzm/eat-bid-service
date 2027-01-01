@@ -47,6 +47,6 @@ ALTER TABLE "app"."operator_call" ADD CONSTRAINT "operator_call_note_fkey" FOREI
 ALTER TABLE "app"."operator_call_list_entry" ADD CONSTRAINT "operator_call_list_entry_added_by_fkey" FOREIGN KEY ("added_by_principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
 ALTER TABLE "app"."operator_call_script_change" ADD CONSTRAINT "operator_call_script_change_changed_by_fkey" FOREIGN KEY ("changed_by_principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
 ALTER TABLE "app"."operator_firm_hold" ADD CONSTRAINT "operator_firm_hold_principal_fkey" FOREIGN KEY ("principal_id") REFERENCES "app"."principal"("principal_id");--> statement-breakpoint
-ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('procurement-registry', 'naver-map', 'website', 'web-search', 'other'));--> statement-breakpoint
+ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('procurement-registry', 'naver-map', 'kakao-map', 'website', 'web-search', 'other'));--> statement-breakpoint
 ALTER TABLE "app"."operator_firm_phone" ADD CONSTRAINT "operator_firm_phone_source_text_when_other" CHECK (case when "source" = 'other' then "source_text" is not null and char_length(btrim("source_text")) between 1 and 40
         else "source_text" is null end);
