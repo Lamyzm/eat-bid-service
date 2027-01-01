@@ -2,7 +2,7 @@
 id: BACKUP-AND-RESTORE
 status: active
 canonical_for: postgres-backup-schedule-and-restore-procedure
-last_reviewed: 2026-10-07
+last_reviewed: 2027-01-01
 review_trigger: backup-schedule-retention-r2-layout-or-postgres-major-change
 ---
 
@@ -16,6 +16,9 @@ R2 `eatbid-lake` 버킷의 `backup/postgres/`에 둔다. 손실 허용치(RPO)�
 `mart`·`ingest`의 현재 상태 사본이다. 원본에서 다시 만들 수 없는 것은 `app`(사용자 상태)뿐이므로 백업의
 진짜 목적은 `app` 보존이고, 나머지는 복구 시간을 줄이는 용도다.
 
+고객이 만든 기록(`app`)은 `eatbid-db-app-copy` CronWorkflow가 5분마다 따로 복사한다(#1619,
+[ADR 0103](../adr/0103-single-host-operations-baseline-before-customers.md) 결정 4). 되살리는 순서는 §4.4다.
+
 WAL 기반 지속 백업(wal-g)은 postgres 이미지 교체가 필요해 다중 노드·CloudNativePG 전환과 함께 다룬다.
 
 ## 2. R2 배치와 보존
@@ -25,6 +28,17 @@ WAL 기반 지속 백업(wal-g)은 postgres 이미지 교체가 필요해 다중
 | `backup/postgres/hourly/<UTC stamp>.dump` | 매시 | 2일(48h 지난 객체를 매 실행이 지움) |
 | `backup/postgres/daily/<UTC stamp>.dump` | KST 03시 회차만 | 30일 |
 | `backup/postgres/incoming/<UTC stamp>.dump` | 매시(올리는 동안만) | 덤프 성공 시 hourly로 옮겨짐, 남은 것은 6h 뒤 지움 |
+| `backup/postgres/app/recent/<UTC stamp>.tar` | 5분마다 | 2일 |
+| `backup/postgres/app/daily/<KST 날짜>.tar` | 그날 처음 성공한 회차 | 30일 |
+
+`app` 사본 하나는 `app.dump`(schema와 데이터), 대응표 CSV(`map_*.csv`), 가리키는 ID 목록(`referenced.csv`·`refs.csv`), 마지막
+migration(`journal.csv`)을 묶은 tar다. 덤프와 대응표는 같은 snapshot에서 뜬다. 저장 위치, 저장 시 암호화(R2 기본), 자격,
+지우는 방식은 전체 백업과 같다. 보존도 같아서 지운 개인정보가 전체 백업보다 오래 남지 않는다. 5분 간격 사본은 2일이면 576개다.
+같은 간격으로 30일을 두면 8,640개가 되고, 이틀보다 앞선 시점을 5분 단위로 고를 일은 없어 하루 하나만 남긴다.
+
+사본은 잠금을 5초까지만 기다리므로 배포의 migration과 겹치면 그 회차만 실패하고 다음 회차가 다시 뜬다. 전체 백업과는
+읽기 잠금끼리라 서로 막지 않는다. `app` 밖을 가리키는 열의 목록은 `db-app-copy.yaml`의 `refs`가 소유하고, 그런 열이 새로 생기면
+`packages/db/src/app-copy-references.test.ts`가 실패한다.
 
 **덤프는 노드 디스크에 쓰지 않는다(2026-10-07, EAT-301).** dump 컨테이너가 emptyDir의 이름 있는 파이프에
 쓰고 upload 컨테이너가 그 파이프를 읽어 `rclone rcat`으로 바로 R2에 올린다. 예전처럼 덤프 파일을 다 쓴 뒤
@@ -51,6 +65,9 @@ hourly가 2일인 이유: 손실 허용치가 1시간이므로 시간 단위로 
 role을 만들어야 해 후속이다.
 
 ## 3. 백업이 실제로 되는지 보기
+
+감시(`eatbid-expectation-check`)는 전체 백업이 3시간, `app` 사본이 20분 넘게 새것이 없으면 알린다. 알림에는 마지막 성공 시각이
+실린다. `app` 사본의 회차 실패 하나는 따로 알리지 않는다.
 
 ```powershell
 kubectl --context eatbid-prod -n eatbid get cronwf eatbid-db-backup
@@ -110,6 +127,40 @@ tools/ops/restore-drill.sh cleanup
 3. 최신 덤프를 받아 postgres 파드로 복사하고 superuser로 `pg_restore --clean --if-exists --no-owner --no-privileges`.
 4. Argo CD sync 한 번. provisioning Job이 권한을 세우고 server readiness가 통과한다.
 5. `app`만 살리고 나머지를 R2에서 다시 만들고 싶으면 `pg_restore --schema=app`으로 좁힌 뒤 replay를 쓴다.
+
+### 4.4 `app` 사본 덮기
+
+전체 백업을 먼저 되살리고, 그보다 나중의 `app` 사본을 덮은 뒤, 대응표로 연결을 확인한다. `app`만 망가졌고 `core`가 멀쩡하면
+2번을 건너뛴다.
+
+1. **예약을 모두 멈춘 채로 둔다**([`collection-runbook.md`](collection-runbook.md) §4.3.3). `eatbid-db-app-copy`도 멈춘다 —
+   되살리기 전의 빈 `app`이 같은 자리에 올라가고 그날의 `daily/` 사본이 될 수 있다. 수집이 먼저 돌면 새 공고가 사본이
+   쓰던 ID를 받아, 5번이 아무것도 바꾸지 않고 멈춘다. 화면도 열지 않는다.
+2. §4.2대로 전체 백업을 되살리고 migration Job까지 끝낸다. 사본보다 schema가 앞선 판이면 5번이 거절한다.
+3. 쓸 사본을 고른다. 사고 시각 바로 앞의 것을 `backup/postgres/app/recent/`에서, 이틀보다 지났으면 `daily/`에서 받는다.
+4. 사본과 `tools/ops/`의 `app-copy-restore.sh`, `app-copy-prepare.sql`, `app-copy-link.sql`을 postgres 파드의 한 폴더에 복사한다.
+5. 파드 안에서 superuser로 실행한다. `app`의 모든 표를 사본 내용으로 바꾸고, 외부 식별자로 ID를 확인하거나 다시 잇고, `core`
+   sequence를 사본이 쓴 ID 뒤로 옮긴다. 한 거래라 실패하면 행은 바뀌지 않는다. sequence는 앞으로만 옮겨진 채 남는다.
+
+   ```bash
+   PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD" PGDATABASE="$POSTGRES_DB" sh app-copy-restore.sh load <사본.tar>
+   ```
+
+6. `<사본.tar>.unresolved.csv`를 읽는다. 사본에는 있고 되살린 DB에는 없는 공고·업체·코드를 가리키는 참조다. 행은 지우지 않고
+   그대로 남는다. 화면에서는 그 대상이 비어 보인다. 원본 관측(`raw_observation`)은 같은 것을 다시 만들 수 없어 목록에
+   계속 남는다. 끝내 돌아오지 않는 `code_value`를 FK로 가리키는 행이 남은 DB는 전체 백업을 다시 되살릴 때 그 제약을 만들지
+   못하므로, 운영에 되돌리기 전에 그 행을 사람이 정리한다.
+7. 수집 예약을 켜 빠진 공고를 다시 받은 뒤, 같은 폴더에서 `load` 대신 `link`로 다시 실행한다. `link`는 `app`을 덮지 않고
+   다시 잇기만 하므로 여러 번 돌려도 된다.
+8. **목록에 남은 공고와, 사본 시각부터 사고까지 확인하지 못한 시간대에 걸린 공고는 사람이 확인하기 전까지 새 값을 배정하지
+   않는다.** 값 계산 예약(`eatbid-learned-pick-values`, `eatbid-learned-pick-waiting-firms`, `eatbid-value-check-replay`)을
+   멈춘 채 두고, 금액을 이미 보인 기록(`app.auction_amount_assignment`, `app.bid_display_record`)과 대조한 뒤 켠다. 화면 요청도
+   값을 배정하므로 확인이 끝나기 전에는 사이트를 열지 않는다.
+
+끝나면 파드와 PC에 남은 사본 파일과 `.unresolved.csv`를 지운다. 사업자번호를 담고 있어 보관 기간보다 오래 남기지 않는다.
+
+일회용 DB에서의 재현은 `apps/dataplane/tests/integration/test_app_copy_restore.py`가 CI에서 돌린다. 운영 사본으로 한 리허설은
+아직 없다.
 
 ## 4.9 실행 로그는 파드보다 오래 산다
 

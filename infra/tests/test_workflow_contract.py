@@ -200,7 +200,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 업체 회차 mart는 2026-12-14에 더했다 — 업체 상세의 공고×업체 이력을 밤에 한 번 만든다(#935, ADR 0099).
     # 기다리는 업체 회차는 2026-12-30에 더했다 — 막 등록한 업체가 다음 정규 회차를 기다리지 않고 값을 받는다(#1535, ADR 0148).
     # 화면 속도 점검은 2027-01-01에 더했다 — 새 버전이 나온 뒤 로그인한 화면의 속도를 재고 직전 버전들과 비교한다(#1562, ADR 0153).
-    assert manifests.kinds.count("CronWorkflow") == 18
+    # 고객 기록 5분 사본은 2027-01-01에 더했다 — 원본이 없는 `app`을 전체 백업보다 자주 복사한다(#1619, ADR 0103).
+    assert manifests.kinds.count("CronWorkflow") == 19
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -454,6 +455,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         if _metadata(cron)["name"]
         not in {
             "eatbid-db-backup",
+            "eatbid-db-app-copy",
             "eatbid-expectation-check",
             "eatbid-mart-reap",
             "eatbid-history-marts",
@@ -756,6 +758,45 @@ def test_DB_백업은_덤프를_노드_디스크에_쓰지_않고_성공한_덤�
     assert upload.index('[ "$status" != "ok" ]') < upload.index('rclone moveto "$incoming" "$hourly"')
     # daily는 hourly 사본이다. 로컬 덤프 파일은 이제 없다.
     assert 'rclone copyto "$hourly"' in upload
+
+
+def test_app_사본_CronWorkflow는_전체_백업의_수단으로_겹치지_않게_돌고_보존이_전체_백업보다_길지_않다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: `app`은 다른 곳에 원본이 없어 전체 백업보다 자주 복사한다. 수단(이미지·계정·비밀·버킷)이 전체 백업과 달라지거나
+    개인정보가 담긴 사본이 전체 백업보다 오래 남으면 안 된다(ADR 0103 결정 4)."""
+    copy = manifests.named("CronWorkflow", "eatbid-db-app-copy")
+    backup = manifests.named("CronWorkflow", "eatbid-db-backup")
+    spec = _spec(copy)
+    assert spec["schedules"] == ["1-59/5 * * * *"]
+    assert spec["concurrencyPolicy"] == "Forbid"
+    workflow_spec = _mapping(spec["workflowSpec"])
+    assert workflow_spec["serviceAccountName"] == _mapping(_spec(backup)["workflowSpec"])["serviceAccountName"]
+    rendered = yaml.safe_dump(copy)
+    assert "semaphore" not in rendered and "mutex" not in rendered
+
+    def containers(document: object) -> dict[str, dict[str, object]]:
+        template = _mapping(_sequence(_mapping(_spec(_mapping(document))["workflowSpec"])["templates"])[0])
+        return {
+            str(_mapping(item)["name"]): _mapping(item)
+            for item in _sequence(_mapping(template["containerSet"])["containers"])
+        }
+
+    mine, full = containers(copy), containers(backup)
+    for name in ("dump", "upload"):
+        assert mine[name]["image"] == full[name]["image"]
+    assert mine["upload"]["env"] == full["upload"]["env"]
+    dump_env = [item for item in _sequence(mine["dump"]["env"]) if _mapping(item)["name"] != "PGAPPNAME"]
+    assert dump_env == full["dump"]["env"]
+    # 다 만든 파일만 올리고, 올리기는 덤프가 성공한 뒤다.
+    assert mine["upload"]["dependencies"] == ["dump"]
+    dump_script = "".join(str(item) for item in _sequence(mine["dump"]["args"]))
+    assert "--schema=app" in dump_script and "--snapshot=" in dump_script
+    assert "lock_timeout" in dump_script and "statement_timeout" in dump_script
+    upload_script = "".join(str(item) for item in _sequence(mine["upload"]["args"]))
+    full_upload = "".join(str(item) for item in _sequence(full["upload"]["args"]))
+    for age in ("--min-age 48h", "--min-age 720h"):
+        assert age in upload_script and age in full_upload
 
 
 def test_WorkflowTemplate은_성공_파드를_즉시_지우고_끝난_Workflow를_TTL로_거둔다(
@@ -1692,6 +1733,8 @@ def test_업체_회차_mart_예약은_밤에_한_번_같은_mutex를_학습_맞�
     }
     mine = minutes.pop("eatbid-firm-marts")
     minutes.pop("eatbid-poll-open")
+    # `app` 사본은 5분마다 몇 초 동안 작은 표만 읽는다. 어느 분을 골라도 하루 한 번짜리 예약 하나와는 겹친다.
+    minutes.pop("eatbid-db-app-copy")
     for name, other in minutes.items():
         assert mine.isdisjoint(other), name
 
@@ -1970,7 +2013,7 @@ def test_database_credential은_cross_assignment_없이_consumer별로_분리된
     assert _secret_ref(_env(dataplane, "DATABASE_URL"))[0] == "eatbid-database-dataplane"
 
     rendered = yaml.safe_dump_all(manifests.documents)
-    # db-provisioning(소유자 권한 회수)과 db-backup(database 전체를 읽는 덤프)은 database 소유자
+    # db-provisioning(소유자 권한 회수), db-backup(database 전체를 읽는 덤프), db-app-copy(app 사본)는 database 소유자
     # 자격이 필요해 postgres bootstrap Secret을 읽는다. 나머지 조합은 여기서 계속 막는다.
     for kind, name, assigned in (
         ("Deployment", "postgres", "eatbid-postgres-bootstrap"),
@@ -1978,6 +2021,7 @@ def test_database_credential은_cross_assignment_없이_consumer별로_분리된
         ("Job", "eatbid-migration", "eatbid-database-migrator"),
         ("Job", "eatbid-db-provisioning", "eatbid-postgres-bootstrap"),
         ("CronWorkflow", "eatbid-db-backup", "eatbid-postgres-bootstrap"),
+        ("CronWorkflow", "eatbid-db-app-copy", "eatbid-postgres-bootstrap"),
     ):
         document = manifests.named(kind, name)
         text = yaml.safe_dump(document)
@@ -2439,11 +2483,11 @@ def test_확인_대상_재생_예약은_5분마다_다른_예약과_다른_분�
         assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
 
 
-def test_기다리는_업체_예약은_5분마다_정규_값_계산과_같은_mutex와_우선순위로_같은_명령을_좁혀_부른다(
+def test_기다리는_값_예약은_5분마다_정규_값_계산과_같은_mutex와_우선순위로_같은_명령을_좁혀_부른다(
     manifests: ManifestSet,
 ) -> None:
     """왜: 이 회차가 계산할 때 읽는 양은 정규 값 회차와 같다. 다른 mutex를 잡거나 다른 명령을 부르면 두 회차가 활성 build 하나를
-    동시에 갈아 끼운다. 정규 회차 쪽에 `--only-if-firm-waiting`가 섞이면 새 공고의 값이 멈춘다(#1535, ADR 0148 결정 2)."""
+    동시에 갈아 끼운다. 정규 회차 쪽에 `--only-if-waiting`이 섞이면 지난 회차 수정 같은 안전망이 사라진다(#1535, ADR 0148 결정 2)."""
     cron = manifests.named("CronWorkflow", "eatbid-learned-pick-waiting-firms")
     spec = _spec(cron)
     assert spec["schedules"] == ["4-59/5 * * * *"]
@@ -2492,8 +2536,8 @@ def test_기다리는_업체_예약은_5분마다_정규_값_계산과_같은_mu
         str(_sequence(regular_container["args"])[0]), SAMPLE_STAGE_ENV
     )
     assert argv[0:2] == regular_argv[0:2] == ["eatbid", "learned-pick-values"]
-    assert build_parser().parse_args(argv[1:]).only_if_firm_waiting is True
-    assert build_parser().parse_args(regular_argv[1:]).only_if_firm_waiting is False
+    assert build_parser().parse_args(argv[1:]).only_if_waiting is True
+    assert build_parser().parse_args(regular_argv[1:]).only_if_waiting is False
 
 
 def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않는다(

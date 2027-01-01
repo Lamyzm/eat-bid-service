@@ -67,15 +67,16 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 `mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
-업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
+업체 집합)이 같고 새로 만들 줄이 없으면 다시 만들지 않는다 — 그렇지 않으면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
 물린 build의 키와 겹치지 않게 한다. 새 build를 만들 때 활성 build가 같은 규칙의 것이면 관측 입력이 같은 공고의 줄은 옮겨 적고 새 공고·입력이 바뀐 공고·새
 업체만 활성 모형으로 계산한다. 개찰 달은 묻지 않아 다음 달에 개찰하는 공고도 계산하고, 모형이 바뀌어도 이미 만든 줄은 그대로 둔다([ADR 0148](../adr/0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md) 결정 2). 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
 읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
 돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 
-막 등록한 업체는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다 먼저
-값을 만든다(#1535, ADR 0148 결정 2). 같은 명령에 `--only-if-firm-waiting`을 더해 부르며, 계산 대상 view에는 있는데 활성 값 build의
-`mart.learned_pick_value_firm`에 없는 업체가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build를 묻는 짧은 조회 셋만 하고 끝난다.
+막 등록한 업체와 새 공고는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다
+먼저 값을 만든다(#1535, #1614, ADR 0148 결정 2). 같은 명령에 `--only-if-waiting`을 더해 부르며, 활성 값 build에 없는 대상 업체가 있거나 그 build가
+값을 만든 업체에게 옮겨 적을 줄이 없는 대상 공고(새 공고·정정된 공고)가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build·대상
+공고·그 build의 줄을 읽고 끝나며 지난 시장은 읽지 않는다.
 mutex·priority·실행 시간 상한이 정규 회차와 같아 두 회차가 함께 계산하지 않는다. 뒤에 mutex를 잡은 회차는 앞 회차가 만든 build를 보고 할 일이 없음을
 확인한다. 과거 기록 mart나 월 학습이 mutex를 쓰는 동안에는 이 회차 하나만 기다리고 다음 회차들은 만들어지지 않는다(`Forbid`). 이어서 실패해도 감시 알림은
 발생과 해소 한 번씩이다. 그러려고 끝난 실패 회차를 둘 남긴다(`failedJobsHistoryLimit: 2`). 마감이 12시간 안인데 값이 없는 공고는 기대
@@ -971,12 +972,15 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
 - `app` 사용자 상태는 raw로 재생성할 수 없으므로 최우선 복구 대상이다.
+- `app`: 전체 백업과 따로 `eatbid-db-app-copy` CronWorkflow가 5분마다 R2 `backup/postgres/app/`에 복사한다(#1619, ADR 0103
+  결정 4). `app` 덤프와, `app`이 가리키는 내부 ID의 외부 식별자 대응표를 같은 snapshot에서 묶는다. 감시는 마지막 사본이 20분을
+  넘으면 알린다.
 - `core`는 raw+version으로 재구성 가능하지만 복구시간 단축을 위해 DB backup에도 포함한다.
 - `mart`는 DB 복구 후 재생성 가능하다.
 - restore drill은 새 namespace/임시 DB에서 수행하고 실제 query/count/freshness 검증까지 완료한다.
 
-초기 복구 목표는 **사용자 상태 RPO 1시간 이내, 핵심 서비스 RTO 4시간 이내**다. RPO 1시간은 매시간
-덤프로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
+초기 복구 목표는 **사용자 상태 RPO 5분 이내, 핵심 서비스 RTO 4시간 이내**다. 사용자 상태는 5분 `app` 사본으로,
+나머지는 매시간 덤프(1시간)로 충족하고, RTO는 R2에서 새 클러스터를 세우는 재해 복구 절차(EAT-131)가 리허설로 증명하기 전까지
 목표로 표시한다.
 
 ## 10. 도입 순서와 보류 스택
