@@ -40,7 +40,11 @@ export function BusinessTable({
             <TableHead scope='col' className='@md/table:w-[16%]'>
               내 낙찰
             </TableHead>
-            <TableHead scope='col' className='@md/table:w-[24%]'>
+            {/* 좁은 판에서는 두 줄로 접어 이름의 자리를 남긴다. */}
+            <TableHead
+              scope='col'
+              className='@max-md/table:break-keep @max-md/table:whitespace-normal @md/table:w-[24%]'
+            >
               {REPLAY_NAME}
             </TableHead>
             <TableHead scope='col' className={GAP}>
@@ -90,7 +94,11 @@ function BusinessLine({
           className='h-auto max-w-full justify-start rounded-focus p-0 text-control font-bold text-ink-1 hover:bg-transparent after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:rounded-row focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand'
           onClick={() => onPick(businessId)}
         >
-          <span className='truncate' title={name}>
+          {/* 휴대폰에는 마우스를 올려 볼 이름이 없어 두 줄까지 다 적는다. */}
+          <span
+            className='truncate max-lg:line-clamp-2 max-lg:text-left max-lg:break-all max-lg:whitespace-normal'
+            title={name}
+          >
             {name}
           </span>
         </Button>
