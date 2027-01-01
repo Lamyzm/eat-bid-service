@@ -21,14 +21,13 @@ export interface ServedValueRecord {
 
 export interface BeforeOpeningFactReader {
   /**
-   * 그 계정 화면에 `before` 전에 보인 값 전부이고, 나중에 보인 것이 앞이다. 물은 업체의 줄과 업체가 빈 줄을 읽는다. 마지막 값만 내지 않는 까닭은 받은 번호의
-   * 값이 보인 적이 있는지도 여기서 찾기 때문이다.
+   * 그 계정 화면에 `before` 전에 보인 값 전부이고, 나중에 보인 것이 앞이다. 계정의 모든 업체의 줄과 업체가 빈 줄을 읽는다. 마지막 값이나 물은 사업장의 줄만
+   * 내지 않는 까닭은 이 계정이 받은 번호를 보인 적이 있는지도 여기서 찾기 때문이다.
    */
   servedBefore(input: {
     readonly workspaceId: bigint;
     readonly auctionAttemptId: bigint;
     readonly before: Temporal.Instant;
-    readonly supplierPartyIds: readonly bigint[];
   }): Promise<readonly ServedValueRecord[]>;
   /** 사업장마다 확장이 이 공고에서 본 가장 나중 넣은 금액이다. 본 적 없는 사업장은 map에 없다. */
   submittedAmounts(input: {

@@ -25,7 +25,7 @@ import {
 } from "../../shared/notice-value/application/notice-value-rows";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
 import type { ReceivedValues } from "../../shared/value-split/application/received-values";
-import { isSeenTicket } from "../../shared/value-split/application/seen-ticket";
+import { hasSeenAnyTicket, isSeenTicket } from "../../shared/value-split/application/seen-ticket";
 import { isSplitMethodVersion } from "../../shared/value-split/domain/plan-tickets";
 import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
@@ -81,6 +81,8 @@ interface SeenValue {
 }
 
 interface SeenBeforeClose {
+  /** 이 계정의 화면이 번호를 하나라도 보였는가. 아니면 저장된 번호는 다른 고객이 공고를 열어 정해진 것이라 없는 것으로 본다(ADR 0156 결정 2). */
+  readonly opened: boolean;
   /** 이 사업장이 봤다고 말할 수 있는 값이다. */
   readonly seen: ReadonlyMap<bigint, SeenValue>;
   /** 번호도 자기 줄도 없는 사업장이다. 계정의 전국 줄을 봤을 수 있다. */
@@ -141,11 +143,11 @@ export class DecideBeforeOpeningValues {
     const closesAt = auction.deadlineAt;
     if (closesAt === null || businesses.length === 0) return new Map();
     const auctionAttemptId = BigInt(auction.auctionId);
-    const { seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
+    const { opened, seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
     const lines = new Map([...seen].map(([id, { line }]) => [id, line] as const));
     if (national === undefined || undecided.size === 0) return lines;
     const asked = businesses.filter(({ registeredBusinessId }) => undecided.has(registeredBusinessId));
-    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, asked, true);
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, asked, { opened, ignoresAccess: true });
     for (const id of undecided) if (isNational(chosen.get(id) ?? NOT_COMPUTED)) lines.set(id, national);
     return lines;
   }
@@ -173,7 +175,7 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      purpose: "open",
+      purpose: { kind: "open" },
     });
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
     return cellsOf(computed.rows[0]?.businesses ?? [], "live");
@@ -185,13 +187,14 @@ export class DecideBeforeOpeningValues {
    * 2. 그 업체의 줄이 있으면 마지막에 보인 값이다.
    * 3. 번호도 업체 줄도 없고 계정에 전국 줄이 있으면, 마감 시각 기준으로도 전국 값인 사업장만 그 줄의 값을 봤다고 본다. 전국 줄은 계정 안 어느 사업장이 봤다는
    *    사실일 뿐이다. 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다.
-   * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른 결과 그대로다(`at-close`). 보지 않은 번호도 여기에 든다(ADR 0156 결정 2). 재료를 읽지
-   *    못했거나 값이 없는 칸은 전국 줄로 메우지 않는다. 자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308·#1551).
+   * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른 결과 그대로다(`at-close`). 이 계정이 번호를 하나라도 본 공고면 보지 않은 형제의 번호도
+   *    여기에 든다. 하나도 보지 않은 공고는 번호가 없는 공고와 똑같이 고른다(ADR 0156 결정 2). 재료를 읽지 못했거나 값이 없는 칸은 전국 줄로 메우지 않는다.
+   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308·#1551).
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
     const { auction: { baseAmount }, businesses } = input;
-    const { seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
-    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses, false);
+    const { opened, seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses, { opened });
     return new Map(businesses.map(({ registeredBusinessId }) => {
       const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
       const reason = isNational(cell) ? cell.nationalReason : null;
@@ -208,37 +211,33 @@ export class DecideBeforeOpeningValues {
     auctionAttemptId: bigint,
     closesAt: Temporal.Instant,
   ): Promise<SeenBeforeClose> {
-    const [shown, receivedOf] = await Promise.all([
-      this.facts.servedBefore({
-        workspaceId,
-        auctionAttemptId,
-        before: closesAt,
-        supplierPartyIds: businesses.flatMap((business) => (business.supplierPartyId === null ? [] : [business.supplierPartyId])),
-      }),
+    const [shown, received] = await Promise.all([
+      this.facts.servedBefore({ workspaceId, auctionAttemptId, before: closesAt }),
       this.received.read({ workspaceId, auctionAttemptId, baseAmount: auction.baseAmount }),
     ]);
+    const opened = hasSeenAnyTicket(shown, received.all);
     const seen = new Map<bigint, SeenValue>();
     const undecided = new Set<bigint>();
     for (const { registeredBusinessId, supplierPartyId } of businesses) {
-      const ticket = receivedOf(registeredBusinessId);
+      const ticket = opened ? received.of(registeredBusinessId) : undefined;
       const ofTicket = ticket === undefined ? undefined : shown.find((line) => isSeenTicket(line, ticket, supplierPartyId));
       const line = ofTicket ?? (supplierPartyId === null ? undefined : shown.find((entry) => entry.supplierPartyId === supplierPartyId));
       if (line !== undefined) seen.set(registeredBusinessId, { line, assigned: ofTicket !== undefined });
       else if (ticket === undefined) undecided.add(registeredBusinessId);
     }
-    return { seen, undecided, national: shown.find(isAccountNational) };
+    return { opened, seen, undecided, national: shown.find(isAccountNational) };
   }
 
   /**
-   * 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. `ignoresAccess`가
-   * 참이면 지금의 이용권과 자리를 묻지 않는다. 고른 금액을 화면에 내지 않고 전국 값이었는지만 볼 때 쓴다.
+   * 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. `ignoresAccess`면
+   * 지금의 이용권과 자리를 묻지 않는다. 고른 금액을 화면에 내지 않고 전국 값이었는지만 볼 때 쓴다.
    */
   private async chooseAtClose(
     input: Pick<BeforeOpeningInput, "workspaceId" | "auction">,
     auctionAttemptId: bigint,
     closesAt: Temporal.Instant,
     businesses: readonly MyLedgerBusiness[],
-    ignoresAccess: boolean,
+    { opened, ...access }: { readonly opened: boolean; readonly ignoresAccess?: true },
   ): Promise<EatbidByBusiness> {
     const participation = await this.facts.participationBefore({ auctionAttemptId, before: closesAt });
     const auction: NoticeValueAuction = {
@@ -256,8 +255,8 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      purpose: "closed",
-      ...(ignoresAccess ? { ignoresAccess: true as const } : {}),
+      purpose: { kind: "closed", opened },
+      ...access,
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }

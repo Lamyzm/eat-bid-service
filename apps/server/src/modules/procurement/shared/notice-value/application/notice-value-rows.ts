@@ -63,6 +63,9 @@ export interface NoticeValueRowRecord {
   readonly valueModels?: readonly BusinessValueModelsRecord[];
 }
 
+/** 값을 묻는 때다. 공고를 연 사업장은 `businessIds`에서 알아 따로 적지 않는다. */
+export type NoticeValuePurpose = { readonly kind: "open" } | Exclude<AccountValuePurpose, { readonly kind: "open" }>;
+
 export interface NoticeValueRowsInput {
   readonly workspaceId: bigint;
   /** 학습 맞춤 값을 고를 KST 달이다. 지금 보이는 값은 지금의 달, 마감 시각 기준 값은 마감 시각의 달이다. */
@@ -78,8 +81,8 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
-  /** 값을 묻는 까닭이다. `closed`가 아니면 번호가 없는 사업장에 번호를 저장한다(ADR 0148). */
-  readonly purpose: AccountValuePurpose["kind"];
+  /** `closed`가 아니면 번호가 없는 사업장에 번호를 저장한다(ADR 0148). */
+  readonly purpose: NoticeValuePurpose;
   /**
    * 참이면 지금의 이용권과 자리를 묻지 않고 모두 볼 수 있는 것으로 고른다. 지난 공고에서 화면 장부의 전국 줄을 이 사업장이 본 것인지 가릴 때만 쓴다. 이렇게
    * 고른 금액은 응답에 싣지 않는다.
@@ -135,7 +138,7 @@ export class ComputeNoticeValueRows {
       asOf: input.asOf,
       valued,
       rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
-      purpose: input.purpose === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : { kind: input.purpose },
+      purpose: input.purpose.kind === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : input.purpose,
     });
     const base = auctions.map((auction) => {
       const rule = ruleFor(auction);

@@ -10,6 +10,7 @@ import { TICKET_NOW, ticketInput, ticketRow, type TicketShop } from "../../../..
 import { createUnitOfWork, type TransactionDriver } from "../../../../../platform/database/unit-of-work";
 import { DrizzleRegisteredBusinessReader } from "../../../../account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { AuctionRecord } from "../../../application/auction-reader";
+import { ruleDisplayEntry } from "../../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { DecideBeforeOpeningValues } from "../../../auction-detail/application/before-opening-values";
 import { DrizzleBeforeOpeningFactReader } from "../../../auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
@@ -322,7 +323,12 @@ describe("번호표 PostgreSQL 경계", () => {
       expect(await servedTo(1n, [GANA, unlinked].map((shop) => ({ registeredBusinessId: shop.id, supplierPartyId: shop.firm }))))
         .toEqual([[GANA.id, rateIn(values.of(notice, GANA.id))], [unlinked.id, rateIn(received)]]);
       expect(await servedTo(2n, [{ registeredBusinessId: 1001n, supplierPartyId: null }])).toEqual([]);
+      // 첫 투찰이 명단에 실려 업체로 이어진 뒤에도 본 값이다.
+      expect(await servedTo(1n, [{ registeredBusinessId: unlinked.id, supplierPartyId: NARAE.firm }])).toEqual([[unlinked.id, rateIn(received)]]);
 
+      // 마감 뒤에 상세를 열어 남은 전국 규칙 줄은 마감 전에 본 값이 아니다.
+      await ledger.record({ workspaceId: 1n, servedAt: auction.deadlineAt!, entries: [ruleDisplayEntry(notice, row.auction.floorRate!, row.rule!)!] });
+      expect(await owner`select count(*)::int as lines from app.bid_display_record where workspace_id = 1`).toMatchObject([{ lines: 3 }]);
       const seen = (workspaceId: bigint) => snapshot.run((transaction) => new DrizzleTicketStore().readSeenLines(transaction, { workspaceId, auctionAttemptIds: [notice] }));
       expect((await seen(1n)).map((line) => [line.supplierPartyId, line.method, String(line.baseRelativeRate)]).sort()).toEqual([
         [GANA.firm, "learned", rateIn(values.of(notice, GANA.id))], [null, "learned", rateIn(received)],

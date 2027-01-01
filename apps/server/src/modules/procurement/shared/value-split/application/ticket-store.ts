@@ -156,7 +156,7 @@ export interface TicketStore {
     readonly auctionAttemptIds: readonly bigint[];
     readonly businessNumbers: readonly string[];
   }, work?: LongComputation): Promise<readonly StoredTicket[]>;
-  /** 이 계정의 화면이 이 공고들에서 보인 K2와 전국 규칙 줄이다. 이미 개찰한 공고에서 받은 번호를 이 계정이 봤는지 가릴 때 쓴다. */
+  /** 이 계정의 화면이 이 공고들에서 마감 전에 보인 K2와 전국 규칙 줄이다. 이미 개찰한 공고에서 받은 번호를 이 계정이 봤는지 가릴 때 쓴다. */
   readSeenLines(transaction: TransactionHandle, query: {
     readonly workspaceId: bigint;
     readonly auctionAttemptIds: readonly bigint[];

@@ -59,6 +59,8 @@ describe("지난 공고에서 받은 번호", () => {
     expect(ticketsIn(roundOf([ticket], target))).toEqual([null, null, null]);
     expect(ticketsIn(roundOf([ticket], target, [seenLineOf(ticket, 71n)]))).toEqual([null, null, null]);
     expect(ticketsIn(roundOf([ticket], target, [seenLineOf(ticket, 72n)]))).toEqual([null, 9976, null]);
+    // 업체로 이어지기 전에 본 번호의 줄은 업체가 비어 있다. 첫 투찰이 명단에 실려 이어진 뒤에도 본 값이다.
+    expect(ticketsIn(roundOf([ticket], target, [{ ...seenLineOf(ticket, 72n), supplierPartyId: null }]))).toEqual([null, 9976, null]);
     // 보지 않은 번호도 이 공고에서 나간 값이라 다른 업체의 값을 정할 때는 비켜 간다.
     expect(roundOf([ticket], target).givenCells).toEqual([9976]);
     // K2가 있는 업체의 번호는 본 적이 없어도 그대로 낸다. 값이 있다는 사실이 새로 드러나지 않는다.

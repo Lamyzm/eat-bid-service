@@ -64,7 +64,7 @@ async function sharedRounds(store: RoundsStore, transaction: TransactionHandle, 
   return chosen.map(({ target, notice, sharing }) => ({ target, notice, ...known.get(sharing)! }));
 }
 
-/** 마감 뒤다. 번호를 새로 주지 않으므로 묻는 계정의 사업장만 본다. 이용권이나 자리가 없어진 계정도 이미 받은 값은 본다. */
+/** 마감 뒤다. 번호를 새로 주지 않으므로 묻는 계정의 사업장만 본다. */
 function closedRounds({ workspaceId, targets, valued, asked }: RoundsQuery): readonly TicketRound[] {
   const members = valued.businesses.map(({ businessNumber, registeredBusinessId, supplierPartyId }): GroupMember => ({
     businessNumber, registeredBusinessId, supplierPartyId, workspaceId, accountIds: [workspaceId], enteredAt: () => null,

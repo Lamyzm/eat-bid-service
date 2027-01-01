@@ -17,8 +17,13 @@ export interface ReceivedValue {
   readonly baseRelativeRate: BaseRelativeBidRate;
 }
 
-/** 사업장이 받은 번호의 값이다. 번호를 받지 않았으면 없다. */
-export type ReceivedValueOf = (registeredBusinessId: bigint) => ReceivedValue | undefined;
+/** 계정 하나가 공고 하나에서 받은 번호들이다. */
+export interface AccountReceivedValues {
+  /** 이 사업장이 받은 번호의 값이다. 번호를 받지 않았으면 없다. */
+  of(registeredBusinessId: bigint): ReceivedValue | undefined;
+  /** 계정의 모든 사업장이 받은 값이다. */
+  readonly all: readonly ReceivedValue[];
+}
 
 export class ReceivedValues {
   constructor(private readonly ports: {
@@ -28,17 +33,16 @@ export class ReceivedValues {
   }) {}
 
   /** 마감 뒤에는 번호를 새로 저장하지 않으므로, 결과를 읽은 시점과 따로 읽어도 답이 같다. */
-  async read(input: { readonly workspaceId: bigint; readonly auctionAttemptId: bigint; readonly baseAmount: Money }): Promise<ReceivedValueOf> {
+  async read(input: { readonly workspaceId: bigint; readonly auctionAttemptId: bigint; readonly baseAmount: Money }): Promise<AccountReceivedValues> {
     const { snapshot, businesses, tickets } = this.ports;
     return snapshot.run(async (transaction) => {
       const numbers = new Map((await businesses.list(transaction, input.workspaceId)).map((business) => [business.registeredBusinessId, business.businessNumber]));
       const given = latestByNumber(await tickets.readTickets(transaction, {
         auctionAttemptIds: [input.auctionAttemptId], businessNumbers: [...new Set(numbers.values())],
       }), input.baseAmount);
-      return (registeredBusinessId) => {
-        const ticket = given.get(numbers.get(registeredBusinessId) ?? "");
-        return ticket === undefined ? undefined : { method: ticket.method, baseRelativeRate: cellValueOf(ticket.cell, input.baseAmount).rate };
-      };
+      const values = new Map([...given].map(([number, ticket]): [string, ReceivedValue] =>
+        [number, { method: ticket.method, baseRelativeRate: cellValueOf(ticket.cell, input.baseAmount).rate }]));
+      return { of: (registeredBusinessId) => values.get(numbers.get(registeredBusinessId) ?? ""), all: [...values.values()] };
     });
   }
 }

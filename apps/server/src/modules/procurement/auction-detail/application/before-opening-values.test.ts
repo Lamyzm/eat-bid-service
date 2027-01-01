@@ -28,7 +28,7 @@ const auction = {
 } as unknown as AuctionRecord;
 
 /** 사업장 셋이다. 1·2는 업체로 이어졌고 3은 이어지지 않았다. */
-const BUSINESSES = [
+const BUSINESSES: readonly { readonly registeredBusinessId: bigint; readonly supplierPartyId: bigint | null }[] = [
   { registeredBusinessId: 1n, supplierPartyId: 7701n },
   { registeredBusinessId: 2n, supplierPartyId: 7702n },
   { registeredBusinessId: 3n, supplierPartyId: null },
@@ -61,6 +61,8 @@ function harness(options: {
   readonly cells?: Readonly<Record<string, NoticeValueCellRecord>>;
   /** 사업장이 받은 번호다. 적지 않으면 `cells`에서 번호의 칸인 사업장이 그 값을 받았다. */
   readonly tickets?: Readonly<Record<string, ReceivedValue>>;
+  /** 화면이 묻는 사업장이다. 적지 않으면 셋 다 묻는다. */
+  readonly asked?: typeof BUSINESSES;
 }) {
   const participationAsks: Temporal.Instant[] = [];
   const computeCalls: NoticeValueRowsInput[] = [];
@@ -106,8 +108,9 @@ function harness(options: {
     },
   };
   const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input.entries); } };
+  const ticketFor = (id: bigint) => options.tickets === undefined ? ticketOfCell(options.cells?.[id.toString()]) : options.tickets[id.toString()];
   const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger, {
-    read: async () => (id) => options.tickets === undefined ? ticketOfCell(options.cells?.[id.toString()]) : options.tickets[id.toString()],
+    read: async () => ({ of: ticketFor, all: [1n, 2n, 3n].flatMap((id) => ticketFor(id) ?? []) }),
   });
   const input = {
     workspaceId: 11n,
@@ -115,7 +118,7 @@ function harness(options: {
       ...auction,
       ...(options.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
     } as AuctionRecord,
-    businesses: BUSINESSES,
+    businesses: options.asked ?? BUSINESSES,
   };
   const read = async () => (await subject.decide({ ...input, asOf: Temporal.Instant.from(options.now) })).rows;
   /** 명단이 나온 뒤에 묻는 받은 값이다. 사업장마다 `판 %`로 줄인다. */
@@ -181,15 +184,17 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
   });
 
   test("배정해 기록한 값은 계정 장부의 전국 줄보다 앞서고, 배정하지 않은 전국 값은 앞서지 않는다(#1347)", async () => {
+    // 1의 번호를 봤으므로 이 계정이 연 공고다.
     const served: ServedValueRecord[] = [
+      { supplierPartyId: 7701n, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.1000"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
       { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
-    const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assignedCell("national-rule", "88.5500") };
+    const cells = { 1: assignedCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assignedCell("national-rule", "88.5500") };
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells });
     const rows = await read();
     expect(rows.map((row) => row.eatbid.kind === "value" ? String(row.eatbid.position.baseRelativeRate) : row.eatbid.kind))
       .toEqual(["88.1000", "88.0500", "88.5500"]);
-    expect(computeCalls[0]).toMatchObject({ purpose: "closed", businessIds: [1n, 2n, 3n] });
+    expect(computeCalls[0]).toMatchObject({ purpose: { kind: "closed", opened: true }, businessIds: [1n, 2n, 3n] });
   });
 
   test("장부에 업체 줄이 있어도 배정해 기록한 값을 먼저 내고 배정한 값임을 알린다(#1416)", async () => {
@@ -226,10 +231,49 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const cells = { "1": assignedCell("learned", "88.5500"), "2": assignedCell("national-rule", "88.0500"), "3": assignedCell("learned", "88.0700") };
     const shownWith = async (seen: readonly ServedValueRecord[]) => (await harness({ now: "2026-12-01T01:00:00Z", served: seen, cells }).read())
       .map((row) => row.eatbid.kind === "value" ? `${row.eatbid.position.baseRelativeRate} ${row.eatbid.basis}` : row.eatbid.kind);
-    expect(await shownWith([served(7701n, "88.5600"), served(null, "88.0700")]))
-      .toEqual(["88.5600 served-before-close", "88.0500 at-close", "88.0700 at-close"]);
+    const third = { ...served(null, "88.0700"), method: "learned" as const };
+    expect(await shownWith([served(7701n, "88.5600"), third]))
+      .toEqual(["88.5600 served-before-close", "88.0500 at-close", "88.0700 served-before-close"]);
     expect(await shownWith([served(7701n, "88.5600"), served(null, "88.0700"), served(7701n, "88.5500"), served(null, "88.0500")]))
       .toEqual(["88.5500 served-before-close", "88.0500 served-before-close", "88.0700 at-close"]);
+  });
+
+  test("이 계정이 번호를 하나도 보지 않은 공고는 저장된 번호가 있어도 번호가 없는 공고와 똑같이 답한다. 그 번호는 다른 고객이 연 공고에만 있다(#1594)", async () => {
+    const national: ServedValueRecord = {
+      supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0700"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z"),
+    };
+    const own: ServedValueRecord = { ...national, supplierPartyId: 7701n, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.5600") };
+    const cells = { "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0500"), "3": valueCell("national-rule", "88.0500") };
+    // 비율이 본 줄과 같아도 방식이 다르면 본 번호가 아니다.
+    const tickets: Record<string, ReceivedValue> = {
+      "1": { method: "learned", baseRelativeRate: rate("88.5500") }, "2": { method: "learned", baseRelativeRate: rate("88.0700") }, "3": { method: "national-rule", baseRelativeRate: rate("88.0900") },
+    };
+    for (const lines of [[], [national], [own], [own, national]]) {
+      const [given, untouched] = [tickets, {}].map((of) => harness({ now: "2026-12-01T01:00:00Z", served: lines, cells, tickets: of })) as [ReturnType<typeof harness>, ReturnType<typeof harness>];
+      expect(await given.read()).toEqual(await untouched.read());
+      expect([...await given.served()]).toEqual([...await untouched.served()]);
+      expect(given.computeCalls.map((call) => call.purpose)).toEqual(given.computeCalls.map(() => ({ kind: "closed", opened: false })));
+    }
+  });
+
+  test("묻지 않은 형제의 번호를 봤어도 이 계정이 연 공고다. 물은 사업장은 그 공고의 번호대로 답한다(#1594)", async () => {
+    const sibling: ServedValueRecord = {
+      supplierPartyId: 7702n, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.6600"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z"),
+    };
+    const cells = { "1": assignedCell("learned", "88.5500"), "2": assignedCell("learned", "88.6600") };
+    const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served: [sibling], cells, asked: [BUSINESSES[0]!] });
+    expect((await read()).map((row) => row.eatbid.kind === "value" ? `${row.eatbid.position.baseRelativeRate} ${row.eatbid.basis}` : row.eatbid.kind)).toEqual(["88.5500 at-close"]);
+    expect(computeCalls.map((call) => call.purpose)).toEqual([{ kind: "closed", opened: true }]);
+  });
+
+  test("업체로 이어지기 전에 본 번호는 첫 투찰이 명단에 실려 업체로 이어진 뒤에도 본 값이다(#1594)", async () => {
+    const line: ServedValueRecord = {
+      supplierPartyId: null, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.0700"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z"),
+    };
+    const linked = [{ registeredBusinessId: 3n, supplierPartyId: 7703n }];
+    const { read, served } = harness({ now: "2026-12-01T01:00:00Z", served: [line], cells: { "3": assignedCell("learned", "88.0700") }, asked: linked });
+    expect((await read())[0]?.eatbid).toMatchObject({ kind: "value", modelId: "k2", basis: "served-before-close", assigned: true });
+    expect([...await served()]).toEqual([[3n, "learned-1 88.0700"]]);
   });
 
   test("업체로 이어지지 않은 사업장도 받은 번호를 이 계정이 봤으면 마감 뒤에 그 값을 본다(#1594)", async () => {
@@ -342,7 +386,7 @@ describe("명단이 나온 뒤 사업장이 마감 전에 본 값(#1617)", () =>
     const cells = { "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0700") };
     const { served, computeCalls } = harness({ now: OPENED, served: [NATIONAL], cells });
     expect([...await served()].sort(([a], [b]) => Number(a - b))).toEqual([[2n, "national-1 88.0500"], [3n, "national-1 88.0500"]]);
-    expect(computeCalls.map((call) => [call.purpose, call.businessIds])).toEqual([["closed", [1n, 2n, 3n]]]);
+    expect(computeCalls.map((call) => [call.purpose, call.businessIds])).toEqual([[{ kind: "closed", opened: false }, [1n, 2n, 3n]]]);
   });
 
   test("그때 본 전국 값은 지금의 이용권과 자리가 달라져도 남도록, 전국 값이었는지 가릴 때 지금의 이용권과 자리를 묻지 않는다(#1594)", async () => {

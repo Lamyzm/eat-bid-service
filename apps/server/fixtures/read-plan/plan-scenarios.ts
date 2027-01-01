@@ -670,7 +670,6 @@ export const planScenarios: readonly PlanScenario[] = [
         workspaceId: samples.workspaceId,
         auctionAttemptId: samples.auctionAttemptId,
         before: samples.anchor,
-        supplierPartyIds: [samples.supplierPartyId],
       });
       await reader.submittedAmounts({ registeredBusinessIds: [1n, 2n, 3n], auctionAttemptId: samples.auctionAttemptId });
       await reader.participationBefore({ auctionAttemptId: samples.auctionAttemptId, before: samples.anchor });

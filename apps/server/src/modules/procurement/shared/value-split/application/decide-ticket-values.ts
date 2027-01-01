@@ -40,6 +40,8 @@ interface Resolved {
   readonly facts: TicketFacts | null;
 }
 
+const NOTHING_GIVEN: TicketState = { tickets: [], shown: [] };
+
 export class DecideTicketValues implements AccountValueGate {
   constructor(
     private readonly transactions: UnitOfWork,
@@ -79,11 +81,12 @@ export class DecideTicketValues implements AccountValueGate {
 
   /** 저장한 번호를 읽고, 물은 사업장에 번호가 없는 공고만 재료를 읽어 다시 계획한다. 모두 번호가 있으면 재료를 읽지 않는다. */
   private resolve(input: DecideAccountValuesInput, targets: readonly TicketTarget[], work: LongComputation): Promise<Resolved> {
+    const { purpose } = input;
     return this.transactions.run(async (transaction) => {
       const rounds = await ticketRoundsOf(this.store, transaction, { ...input, asked: askedNumbersOf(input), targets });
       if (rounds.length === 0) return { planned: [], facts: null };
-      const states = await this.readStates(transaction, rounds);
-      const closed = input.purpose.kind === "closed";
+      const closed = purpose.kind === "closed";
+      const states = closed && !purpose.opened ? () => NOTHING_GIVEN : await this.readStates(transaction, rounds);
       const planAll = (chosen: readonly TicketRound[], facts: TicketFacts | null) => work.map(chosen, (round): PlannedRound => ({
         round, plan: planNoticeTickets({ ...round, state: states(round), closed, facts }),
       }));
@@ -109,7 +112,7 @@ export class DecideTicketValues implements AccountValueGate {
     transaction: Transaction, asOf: Temporal.Instant, undecided: readonly PlannedRound[], given: TicketState["tickets"],
   ): Promise<TicketFacts> {
     const rounds = undecided.map((entry) => entry.round);
-    // 첫 번호를 받은 사업장이 자리에서 빠졌어도 뒤 사업장은 그 목록에서 이어 받는다(ADR 0148 결정 6).
+    // 첫 번호를 받은 사업장이 자리에서 빠졌어도, 그 목록이 활성 값 build에 남아 있는 동안 뒤 사업장은 그 목록에서 이어 받는다(ADR 0148 결정 6).
     const bases = given.flatMap((ticket) => ticket.basisSupplierPartyId ?? []);
     const lists = await this.store.readLists(transaction, {
       auctionAttemptIds: auctionsOf(rounds), supplierPartyIds: distinct([...partiesOf(rounds), ...bases]),

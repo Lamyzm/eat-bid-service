@@ -186,14 +186,31 @@ describe("저장하지 못했을 때와 번호를 주지 않는 공고", () => {
   test("마감 뒤에 물으면 저장하지 않고, 받은 번호가 있으면 그 값, 없으면 그 업체의 K2를 낸다", async () => {
     const store = storeOf([GANA, NARAE]);
     await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [ticketRow(1n)]));
-    const values = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [ticketRow(1n), ticketRow(2n)], { purpose: { kind: "closed" } }));
+    const values = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [ticketRow(1n), ticketRow(2n)], { purpose: { kind: "closed", opened: true } }));
     expect(values.of(1n, NARAE.id)).toMatchObject({ source: { kind: "assigned" } });
     expect(values.of(2n, NARAE.id)).toMatchObject({ position: { baseRelativeRate: "89.4960" }, source: { kind: "unassigned" } });
     expect(store.calls.append).toBe(1);
     // 마감 때 이용권이 없던 계정도 원래 받을 값은 안다.
     store.profiles = [];
-    expect((await ticketAccountValues(store).decide(ticketInput([NARAE], [ticketRow(2n)], { purpose: { kind: "closed" } }))).of(2n, NARAE.id))
+    expect((await ticketAccountValues(store).decide(ticketInput([NARAE], [ticketRow(2n)], { purpose: { kind: "closed", opened: true } }))).of(2n, NARAE.id))
       .toMatchObject({ position: { baseRelativeRate: "89.4960" } });
+  });
+
+  test("마감 전에 번호를 본 적이 없는 계정에는 다른 고객이 열어 정해진 번호와 본 값을 쓰지 않는다. 번호가 없는 공고와 답이 같다(#1594)", async () => {
+    const store = storeOf([GANA, NARAE, shopOf(4, { workspaceId: 5n })]);
+    await ticketAccountValues(store).decide(ticketInput([shopOf(4, { workspaceId: 5n })], [ticketRow(1n)]));
+    expect(store.tickets).toHaveLength(3);
+    // 예시축산을 함께 등록한 다른 고객이 번호를 주기 전에 본 값이다.
+    store.shown.push(shownValueOf(3n, NARAE.firm!, "89.0100"));
+    const rows = [1n, 2n, 3n].map((id) => ticketRow(id));
+    const values = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], rows, { purpose: { kind: "closed", opened: false } }));
+    for (const [shop, rate] of [[GANA, "89.4600"], [NARAE, "89.4960"]] as const) {
+      for (const id of [1n, 2n, 3n]) expect(values.of(id, shop.id)).toMatchObject({ method: "learned", position: { baseRelativeRate: rate }, source: { kind: "unassigned" } });
+    }
+    // 번호를 본 계정이라면 정해진 번호의 값이다.
+    const opened = await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], rows, { purpose: { kind: "closed", opened: true } }));
+    expect(opened.of(1n, NARAE.id)).toMatchObject({ source: { kind: "assigned" } });
+    expect(amountOf(opened.of(1n, NARAE.id))).not.toBe(amountOf(values.of(1n, NARAE.id)));
   });
 });
 
@@ -272,7 +289,7 @@ describe("같은 공고를 보는 다른 고객", () => {
 
   test("자리 밖 공고는 마감 뒤에도 번호를 찾지 않는다. 그때 본 값은 화면 장부를 읽는 쪽이 낸다(#1594)", async () => {
     const store = storeOf([GANA]);
-    const closed = { kind: "closed" } as const;
+    const closed = { kind: "closed", opened: true } as const;
     await ticketAccountValues(store).decide(ticketInput([GANA], [ticketRow(1n)]));
     store.seatAccounts = [];
     const outside = [1n, 2n].map((id) => ({ ...ticketRow(id), access: { kind: "withheld", reason: "out-of-seat" } as const }));

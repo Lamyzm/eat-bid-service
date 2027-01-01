@@ -55,11 +55,8 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
        where record.workspace_id = ${input.workspaceId}::bigint
          and record.auction_attempt_id = ${input.auctionAttemptId}::bigint
          and record.first_served_at < ${before}::timestamptz
-         and (
-           (record.supplier_party_id = any(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[])
-             and record.method in ('learned', 'segment-pick', 'market-pick', 'national-rule'))
-           or (record.supplier_party_id is null and record.method in ('learned', 'national-rule'))
-         )
+         and (record.method in ('learned', 'national-rule')
+              or (record.supplier_party_id is not null and record.method in ('segment-pick', 'market-pick')))
        order by least(record.last_served_at, ${before}::timestamptz) desc, record.bid_display_record_id desc`);
     return rowsOf<ServedRow>(result).map((row) => {
       // 장부 열은 numeric(8,4)·not null이라 넷째 자리까지 그대로 옮긴다. 비어 있으면 표 정의와 어긋난 것이라 경계에서 실패한다.
