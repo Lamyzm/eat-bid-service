@@ -31,6 +31,13 @@ _ACTIONS: Mapping[str, str] = {
     "tile": "화면에서 칸을 펼치는 데",
 }
 
+# 풀림 알림에는 제목만 실린다. 회차 표의 `구분`과 같은 말을 붙여야 같은 화면의 두 줄을 구분할 수 있다.
+_KINDS: Mapping[str, str] = {
+    "first": "첫 접속",
+    "again": "다시 열기",
+    "tile": "칸 펼치기",
+}
+
 # 재는 쪽의 `reason`이다. 느린 것이 아니라 확인하지 못한 것이라 화면이 느리다는 말을 쓰지 않는다.
 _UNMEASURED: Mapping[str, str] = {
     "no-sample": "화면 속도를 재지 못했습니다. 열어 볼 마감 전 공고가 없었습니다",
@@ -83,7 +90,7 @@ def judge_screen_speed(history: Mapping[str, Any]) -> list[Violation]:
         violations.append(
             Violation(
                 key=f"{EXPECTATION}:{measure['screen']}-{measure['kind']}",
-                title=f"{TITLE} — {measure['label']}",
+                title=f"{TITLE} — {measure['label']} {_KINDS[measure['kind']]}",
                 runbook=RUNBOOK,
                 detail=(
                     f"버전 {builds}, 첫 측정={measure['medianMilliseconds']}ms, "

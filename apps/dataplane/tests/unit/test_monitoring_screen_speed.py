@@ -37,6 +37,8 @@ def test_두_번_다_느렸던_화면만_위반이고_화면마다_key가_다르
         "screen-speed:home-first",
         "screen-speed:home-tile",
     ]
+    # 풀림 알림에는 제목만 실린다. 같은 화면의 두 줄이 같은 글이면 무엇이 풀렸는지 모른다.
+    assert [v.title.rpartition(" — ")[2] for v in 위반] == ["홈 첫 접속", "홈 칸 펼치기"]
 
 
 def test_재지_못한_화면은_느린_화면과_다른_key와_문구로_알린다() -> None:
