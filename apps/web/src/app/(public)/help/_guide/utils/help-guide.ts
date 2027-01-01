@@ -132,9 +132,9 @@ const VALUE_ARTICLES: readonly HelpArticleSource[] = [
   // 쓰는 전국 규칙이 참여 업체가 적은 공고를 계산하지 않는 경우다. 값이 없는 공고도 목록과 지난 기록에는 그대로 나온다(PDR-0050).
   article('value-not-offered', stateTitle('value.not-offered'), [
     '값은 계약한 지역의 공고에만 나와요.',
-    '계약한 지역이라도 하한율이 90%가 아닌 공고에는 값이 나오지 않아요. 참여 업체가 적은 공고에도 값이 없을 수 있어요.',
+    '계약한 지역이라도 하한율이 90%가 아닌 공고에는 값이 나오지 않아요. 예상 참여 업체가 적은 공고에도 값이 없을 수 있어요.',
     '공고 찾기와 지난 개찰 결과는 지역에 상관없이 전국을 볼 수 있어요.',
-    '값이 없는 공고는 eaT에서 금액을 직접 정해 넣어요.'
+    '값이 없는 공고는 eaT에서 금액을 직접 정해 넣으면 돼요.'
   ]),
   article('business-checking', stateTitle('business.checking'), [
     '담당자가 이 사업장을 확인하고 있어요.',

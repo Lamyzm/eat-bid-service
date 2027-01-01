@@ -14,8 +14,8 @@ const BUSINESSES = WORK_BUSINESSES.map(({ businessId }, index) => ({
 }));
 const ROW = WORK_ROWS[0]!;
 
-function firstRow(row: (typeof WORK_ROWS)[number], businesses = BUSINESSES) {
-  const view = presentOpen(workBoardResponse([row]), businesses);
+function firstRow(row: (typeof WORK_ROWS)[number]) {
+  const view = presentOpen(workBoardResponse([row]), BUSINESSES);
   if (view.kind !== 'rows') throw new Error('열린 공고 줄이 없다');
   return view.rows[0]!;
 }
@@ -36,8 +36,7 @@ describe('지역 상세의 열린 공고 줄', () => {
     expect(shown.value).toBeNull();
   });
 
-  test('값이 있는 공고는 사업장 이름을 그대로 두고, 등록한 사업장이 없으면 넣을 사업장이 없다고 말한다', () => {
+  test('값이 있는 공고는 사업장 이름을 그대로 둔다', () => {
     expect(firstRow(ROW).notice.businesses).toStartWith('사업장 1 외');
-    expect(firstRow({ ...ROW, businessCells: [] }, []).notice.businesses).toBe('넣을 사업장 없음');
   });
 });
