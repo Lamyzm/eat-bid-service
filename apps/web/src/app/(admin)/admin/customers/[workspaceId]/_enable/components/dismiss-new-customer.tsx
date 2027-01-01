@@ -1,17 +1,16 @@
 /**
  * @module 책임: 새 고객 하나를 `새 고객에서 빼기`로 빼는 보조 단추, 그 자리에서 한 번 더 묻는 확인, 뺀 뒤 남는 `확인함 · 날짜`를 그린다(admin-area §5, #689).
- * 빼기는 되돌리는 길이 없고 아침 묶음 알림도 함께 끊으므로, 사업장 빼기(`revoke-business`)처럼
- * 창 없이 같은 자리에서 `그대로 두기`를 먼저 두고 `빼기 확인`을 한 번 더 받는다.
+ * 빼기는 되돌리는 길이 없고 아침 묶음 알림도 함께 끊으므로, 창 없이 같은 자리에서 `그대로 두기`를 먼저 두고 `빼기 확인`을 한 번 더 받는다.
  */
 'use client';
 
 import type { Temporal } from '@eatbid/domain';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 
-import { useConfirmStep } from '@/app/(admin)/admin/customers/[workspaceId]/_hooks/use-confirm-step';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
+import { useConfirmStep } from '../hooks/use-confirm-step';
 import { useDismissNewCustomer } from '../hooks/use-dismiss-new-customer';
 import { dismissNoteOf, dismissNoteText, type DismissNote } from '../utils/dismiss-note';
 

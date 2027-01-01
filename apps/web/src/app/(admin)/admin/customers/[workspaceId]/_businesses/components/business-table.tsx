@@ -21,8 +21,10 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { useAreaTarget } from '../hooks/use-area-target';
+import { useRemovedNotice } from '../hooks/use-removed-notice';
 import { areaCellOf, openRowOf, sharedCellOf, type RowCell } from '../utils/present-rows';
 import { BusinessDetail, DetailRow } from './business-detail';
+import { RemovedNotice } from './removed-notice';
 
 const HEADING_ID = 'business-title';
 /** 좁은 폭에서는 상호와 넣을 지역만 남긴다. 나머지 둘은 펼친 줄에 있다. */
@@ -45,14 +47,17 @@ export function BusinessTable({ workspaceId, businesses, asOf }: BusinessTablePr
   const target = useAreaTarget(businesses, areas.kind === 'ready' ? areas.areas : null);
   const [picked, setPicked] = useState<string | null>();
   const open = openRowOf(businesses, picked, target);
+  const { removedNumber, noticeRef, announceRemoved } = useRemovedNotice();
   return (
     <section
       aria-labelledby={HEADING_ID}
       className='@container/businesses min-w-0 self-start overflow-hidden rounded-panel bg-panel'
     >
-      <h2 id={HEADING_ID} tabIndex={-1} className='sr-only'>
+      <h2 id={HEADING_ID} className='sr-only'>
         사업장
       </h2>
+      {/* 표 아래에 두면 다음 사업장이 펼쳐질 때 화면 밖으로 밀려난다. */}
+      <RemovedNotice ref={noticeRef} number={removedNumber} className='px-5 pt-4' />
       {businesses.length === 0 ? (
         <p className='px-5 py-6 text-body text-ink-3'>등록한 사업장이 없어요</p>
       ) : (
@@ -95,7 +100,7 @@ export function BusinessTable({ workspaceId, businesses, asOf }: BusinessTablePr
                           <BusinessDetail
                             workspaceId={workspaceId}
                             business={business}
-                            headingId={HEADING_ID}
+                            onRemoved={announceRemoved}
                             today={today}
                           >
                             <DetailRow label='이번 달 넣은 공고' className={NARROW_ONLY}>

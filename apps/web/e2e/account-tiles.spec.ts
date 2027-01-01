@@ -1,5 +1,5 @@
 /**
- * @module 책임: 내 계정(`/account`, #1250)의 칸 여닫기, 사업장 추가와 빼기, 연락받을 번호 저장, 준비 단계와 계정 단추의 점, 이용권·확장 상태마다의 글을 실제
+ * @module 책임: 내 계정(`/account`, #1250)의 칸 여닫기, 사업장 추가와 삭제, 연락받을 번호 저장, 준비 단계와 계정 단추의 점, 이용권·확장 상태마다의 글을 실제
  * 브라우저에서 확인한다. 쓰는 시험은 꼬리가 다른 계정을 따로 쓴다.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -169,9 +169,27 @@ test('확장이 넘긴 번호는 펼친 칸에 서고, 등록하면 비워져 �
   await expect(businessNumber(page)).toHaveValue('');
 });
 
-test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리지 않으며 뺀 줄만 사라진다', async ({
+/** 두 번 누르기로 보는 시간이다. 창이 열린 뒤 이만큼은 창의 단추를 받지 않는다. */
+const AFTER_GUARD = 600;
+const deleteConfirm = (page: Page) => page.getByRole('alertdialog');
+/** 창이 열리면 뒤의 표가 읽기 도구에서 숨으므로 숨은 줄까지 찾는다. */
+const rowsBehind = (page: Page) =>
+  page
+    .getByRole('table', { name: '등록한 사업장', includeHidden: true })
+    .getByRole('row', { includeHidden: true });
+/** 지우는 요청이 몇 번 나갔는지 센다. */
+function countDeletes(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') sent.push(request.url());
+  });
+  return sent;
+}
+
+test('삭제는 확인 창에서 한 번 더 누를 때만 지우고, 창이 여닫혀도 표가 밀리지 않으며 그 줄만 사라진다', async ({
   page
 }) => {
+  const sent = countDeletes(page);
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 664 });
     await openAccount(page, { account: `3-usual-out${width}`, search: '?open=biz' });
@@ -179,53 +197,128 @@ test('빼기는 한 번 더 눌러야 하고, 확인하는 동안 표가 밀리�
     await expect(rows).toHaveCount(4);
     const name = await rows.nth(2).getByRole('rowheader').getByRole('link').innerText();
     const button = rows.nth(2).getByRole('button');
-    await expect(button).toHaveAccessibleName(`${name} 빼기`);
+    await expect(button).toHaveAccessibleName(`${name} 삭제`);
     await expect(button).toBeInViewport({ ratio: 1 });
-    const top = async () => (await rows.nth(2).boundingBox())!.y;
-    const before = await top();
+    const place = () =>
+      rowsBehind(page)
+        .nth(2)
+        .evaluate((row) => row.getBoundingClientRect().toJSON());
+    const before = await place();
+    const confirm = deleteConfirm(page);
+
     await button.click();
-    await expect(button).toHaveAccessibleName(`${name} 정말 빼기`);
-    expect(await top(), `${width} 표 자리`).toBe(before);
-    // 다른 곳을 누르면 확인을 거둔다.
-    await rows.nth(1).getByRole('button').focus();
-    await expect(button).toHaveAccessibleName(`${name} 빼기`);
-    await expect(rows).toHaveCount(4);
-    // 이어진 두 번 누름은 확인까지만 간다. Esc는 칸을 닫지 않고 확인만 거둔다.
+    await expect(confirm).toHaveAccessibleName(`${name} 삭제`);
+    await expect(confirm).toHaveAccessibleDescription(
+      /^\d{3}-\d{2}-\d{5}.*다시 등록할 수 있어요\.$/
+    );
+    // 시트는 높이가 소수라 아래 모서리가 반 픽셀 걸친다.
+    await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    expect(await place(), `${width} 창이 열린 표 자리`).toEqual(before);
+    await page.waitForTimeout(AFTER_GUARD);
+    await confirm.getByRole('button', { name: '취소' }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(await place(), `${width} 창이 닫힌 표 자리`).toEqual(before);
+    await expect(button).toBeFocused();
+
+    // 이어진 두 번 누름은 창까지만 간다. Esc는 칸을 닫지 않고 창만 닫는다.
     await button.dblclick();
-    await expect(button).toHaveAccessibleName(`${name} 정말 빼기`);
+    await expect(confirm).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(button).toHaveAccessibleName(`${name} 빼기`);
+    await expect(confirm).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(tile(page, 'biz')).toHaveAttribute('data-expanded');
     await expect(rows).toHaveCount(4);
-    // 확인을 두 번 이어 눌러도 한 번만 빼고, 올라온 다음 줄은 묻지 않는다.
-    const sent: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'DELETE') sent.push(request.url());
-    });
+    expect(sent).toHaveLength(0);
+
     await button.click();
-    await page.waitForTimeout(600);
-    await button.dblclick();
+    await page.waitForTimeout(AFTER_GUARD);
+    await confirm.getByRole('button', { name: '삭제' }).dblclick();
     await expect(rows).toHaveCount(3);
     await expect(rowOf(page, name)).toHaveCount(0);
-    await expect(page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 뺐어요$/)).toBeFocused();
-    expect(sent, `${width} 빼기 명령`).toHaveLength(1);
+    await expect(page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 삭제했어요$/)).toBeFocused();
+    // 올라온 다음 줄은 묻지 않는다.
+    await page.waitForTimeout(300);
+    await expect(confirm).toHaveCount(0);
+    expect(sent.splice(0), `${width} 삭제 요청`).toHaveLength(1);
   }
 });
 
-test('빼지 못하면 표에서 말하고, 이어서 등록하면 그 글을 거둔다', async ({ page }) => {
-  await openAccount(page, { account: '3-usual-outfail', search: '?open=biz' });
-  await page.route('**/api/**', (route) =>
-    route.request().method() === 'DELETE' ? route.abort() : route.fallback()
-  );
+test('막 열린 창의 삭제 자리를 이어 누르거나 Enter를 누르고 있어도 지우지 않는다', async ({
+  page
+}) => {
+  const sent = countDeletes(page);
+  await openAccount(page, { account: '3-usual-hold', search: '?open=biz' });
   const button = businessTable(page).getByRole('row').nth(1).getByRole('button');
+  const confirm = deleteConfirm(page);
   await button.click();
-  await page.waitForTimeout(600);
-  await button.click();
-  const failure = page.getByText('빼지 못했어요. 다시 시도해 주세요.');
-  await expect(failure).toBeVisible();
-  await businessNumber(page).fill('9000000035');
-  await businessNumber(page).press('Enter');
-  await expect(businessTable(page).getByRole('row')).toHaveCount(5);
-  await expect(failure).toHaveCount(0);
+  await confirm.getByRole('button', { name: '삭제' }).click({ force: true });
+  await page.waitForTimeout(AFTER_GUARD);
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+
+  await button.focus();
+  // 보호 시간을 넘겨서까지 누르고 있는다. 되풀이한 누름을 받으면 초점이 간 `취소`가 눌려 창이 닫힌다.
+  const until = Date.now() + 850;
+  while (Date.now() < until) {
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(40);
+  }
+  await page.keyboard.up('Enter');
+  await expect(confirm).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
+test('삭제하는 중에는 Esc·취소·바깥 누르기로 닫히지 않고, 실패하면 창에서 말하며 다시 눌러 지운다', async ({
+  page
+}) => {
+  const sent = countDeletes(page);
+  await openAccount(page, { account: '3-usual-outfail', search: '?open=biz' });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let isBroken = true;
+  await page.route('**/api/**', async (route) => {
+    if (route.request().method() !== 'DELETE' || !isBroken) return route.fallback();
+    await held;
+    return route.abort();
+  });
+  const rows = businessTable(page).getByRole('row');
+  const confirm = deleteConfirm(page);
+  await rows.nth(1).getByRole('button').click();
+  await page.waitForTimeout(AFTER_GUARD);
+  const remove = confirm.getByRole('button', { name: '삭제' });
+  await remove.press('Enter');
+  await expect(confirm.getByRole('status')).toHaveText('삭제하는 중…');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await confirm.getByRole('button', { name: '취소' }).click();
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(300);
+  await expect(confirm).toBeVisible();
+  await expect(tile(page, 'biz')).toHaveAttribute('data-expanded');
+  expect(sent).toHaveLength(1);
+
+  answer();
+  await expect(confirm.getByRole('alert')).toHaveText('삭제하지 못했어요. 다시 시도해 주세요.');
+  await expect(rowsBehind(page)).toHaveCount(4);
+  isBroken = false;
+  await remove.click();
+  await expect(rows).toHaveCount(3);
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(/사업장을 삭제했어요$/)).toBeFocused();
+  expect(sent).toHaveLength(2);
+});
+
+test('마지막 사업장을 삭제하면 빈 표에서도 결과 글이 초점을 받는다', async ({ page }) => {
+  await openAccount(page, { account: '1-usual-last', search: '?open=biz' });
+  await businessTable(page).getByRole('row').nth(1).getByRole('button').click();
+  await page.waitForTimeout(AFTER_GUARD);
+  await deleteConfirm(page).getByRole('button', { name: '삭제' }).click();
+  await expect(page.getByText('아직 등록한 사업장이 없어요')).toBeVisible();
+  await expect(deleteConfirm(page)).toHaveCount(0);
+  await expect(page.getByText(/^\d{3}-\d{2}-\d{5} 사업장을 삭제했어요$/)).toBeFocused();
 });
 
 test('연락받을 번호를 적으면 접은 칸과 다시 연 화면에 남는다', async ({ page }) => {

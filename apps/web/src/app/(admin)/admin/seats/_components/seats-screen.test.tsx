@@ -13,9 +13,9 @@ import type {
   OperatorSeatsV1Response
 } from '@/api/operator';
 import { customerRow } from '@/app/(admin)/admin/customers/__fixtures__/customers';
+import { doubleClickMs } from '@/shared/lib/use-click-guard';
 
 import { CHANGWON, GIMHAE, seatAccount, seatsResponse } from '../__fixtures__/seats';
-import { doubleClickMs } from '../_seat/hooks/use-click-guard';
 import { UNPLACED_QUERY } from '../_unplaced/utils/present-unplaced';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
