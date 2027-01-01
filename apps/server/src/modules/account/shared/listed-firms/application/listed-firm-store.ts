@@ -1,16 +1,16 @@
-/** @module 책임: 운영자 업체 목록 use case가 `app`에서 읽고 쓰는 저장 port와 그 record 형태를 소유한다(ADR 0157). */
+/** @module 책임: 업체 줄을 만들 때 `app`과 코드표에서 읽는 저장 port와 그 record 형태를 소유한다(ADR 0157·0158). */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
-import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
-import type { CodeReferenceRecord } from "../../../procurement/application/auction-reader";
+import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
+import type { CodeReferenceRecord } from "../../../../procurement/application/auction-reader";
 import type { FirmListRule } from "../domain/firm-standing";
 
 export interface FirmListRuleRecord extends FirmListRule {
   readonly changedAt: Temporal.Instant;
 }
 
-export interface FirmListStore {
+export interface ListedFirmStore {
   /** 마지막에 적은 기준이다. 적은 적이 없으면 null이다. */
   currentRule(transaction: TransactionHandle): Promise<FirmListRuleRecord | null>;
   /** 이 계정들이 사업장으로 등록한 업체다. 사업자번호로 대조하므로 같은 번호의 업체가 둘이면 둘 다 든다. */
@@ -21,8 +21,4 @@ export interface FirmListStore {
   occupiedSeats(transaction: TransactionHandle): Promise<readonly { readonly areaCodeValueId: bigint; readonly item: AuctionItemAtom }[]>;
   /** 지역 코드 순이다. */
   describeAreas(transaction: TransactionHandle, codeValueIds: readonly bigint[]): Promise<readonly CodeReferenceRecord[]>;
-  addRule(
-    transaction: TransactionHandle,
-    input: { readonly rule: FirmListRule; readonly at: Temporal.Instant; readonly actorPrincipalId: bigint },
-  ): Promise<void>;
 }

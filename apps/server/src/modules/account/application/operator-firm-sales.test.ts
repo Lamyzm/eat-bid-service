@@ -39,7 +39,7 @@ function setup(stored: OperatorFirmSalesRow | null, written = true) {
       return written;
     },
     setPhone: async (_id, phone) => {
-      calls.push(`phone:${phone}`);
+      calls.push(`phone:${phone.phoneNumber}:${phone.source?.kind ?? "null"}`);
       return written;
     },
     clearPhone: async () => {
@@ -73,9 +73,9 @@ describe("업체 한 곳 운영 판", () => {
 
   test("쓰기는 쓴 뒤의 판을 다시 읽어 돌려준다", async () => {
     const { sales, calls } = setup(row({ phone: { phoneNumber: "0551234567", updatedAt: now } }));
-    const view = await Effect.runPromise(sales.setPhone(900n, "0551234567", 7n));
+    const view = await Effect.runPromise(sales.setPhone(900n, { phoneNumber: "0551234567", source: { kind: "kakao-map" } }, 7n));
     expect(view.phone?.phoneNumber).toBe("0551234567");
-    expect(calls[0]).toBe("phone:0551234567");
+    expect(calls[0]).toBe("phone:0551234567:kakao-map");
     expect(calls[1]).toBe("read:50");
   });
 

@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270101091612_firm_period_summary/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270101132847_operator_firm_call/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20270101091612_firm_period_summary`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 47개.
+Drizzle 마이그레이션 `20270101132847_operator_firm_call`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 51개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -210,6 +210,28 @@ erDiagram
         timestamptz previous_ends_at
         timestamptz next_ends_at
     }
+    operator_call {
+        bigint operator_call_id PK
+        bigint supplier_party_id
+        bigint principal_id FK
+        timestamptz started_at
+        timestamptz ended_at
+        varchar_24 result
+        varchar_24_array difficulties
+        bigint operator_note_id FK
+    }
+    operator_call_list_entry {
+        bigint supplier_party_id PK
+        integer position
+        bigint added_by_principal_id FK
+        timestamptz added_at
+    }
+    operator_call_script_change {
+        bigint operator_call_script_change_id PK
+        jsonb script
+        bigint changed_by_principal_id FK
+        timestamptz changed_at
+    }
     operator_contact_setting {
         boolean singleton PK
         text phone_number
@@ -231,6 +253,11 @@ erDiagram
         integer active_business_count
         integer business_slots
     }
+    operator_firm_hold {
+        bigint supplier_party_id PK
+        bigint principal_id FK
+        timestamptz held_at
+    }
     operator_firm_list_rule_change {
         bigint operator_firm_list_rule_change_id PK
         integer minimum_bid_count
@@ -246,6 +273,9 @@ erDiagram
     operator_firm_phone {
         bigint supplier_party_id PK
         text phone_number
+        varchar_24 source
+        text source_text
+        date confirmed_on
         timestamptz updated_at
         bigint updated_by_principal_id FK
     }
@@ -449,6 +479,7 @@ erDiagram
     core__code_value ||--o{ workspace_region_preference_area : "code_value_id"
     market_seat ||--o{ auction_amount_assignment : "market_seat_id"
     market_seat ||--o{ market_seat_event : "market_seat_id"
+    operator_note ||--o{ operator_call : "operator_note_id"
     operator_note ||--o{ operator_follow_up_change : "operator_note_id"
     principal ||--o{ account_business_slot_change : "changed_by_principal_id"
     principal ||--o{ account_pass : "canceled_by_principal_id"
@@ -466,7 +497,11 @@ erDiagram
     principal ||--o{ learned_pick_enablement : "disabled_by_principal_id"
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
+    principal ||--o{ operator_call : "principal_id"
+    principal ||--o{ operator_call_list_entry : "added_by_principal_id"
+    principal ||--o{ operator_call_script_change : "changed_by_principal_id"
     principal ||--o{ operator_contact_setting : "updated_by_principal_id"
+    principal ||--o{ operator_firm_hold : "principal_id"
     principal ||--o{ operator_firm_list_rule_change : "changed_by_principal_id"
     principal ||--o{ operator_firm_phone : "updated_by_principal_id"
     principal ||--o{ operator_follow_up_change : "changed_by_principal_id"

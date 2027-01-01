@@ -40,14 +40,14 @@ describe('기준의 글', () => {
 
   test('빼기로 한 지역은 이름으로 적고 셋부터는 줄인다', () => {
     expect(setAsideText('excluded-area', RULE, names).hide).toBe(
-      '경남 남해군 공고에 넣는 업체 빼기'
+      '경남 남해군이 주 지역인 업체 빼기'
     );
     const three = {
       ...RULE,
       excludedAreaCodeValueIds: [DAEJEON, CHUNCHEON, NAMHAE].map((area) => area.codeValueId)
     };
     expect(setAsideText('excluded-area', three, names).mark).toBe(
-      '대전·강원 춘천시 외 1곳 공고에 넣음'
+      '대전·강원 춘천시 외 1곳이 주 지역'
     );
     expect(setAsideText('inactive', RULE, names)).toEqual({
       hide: '최근 45일 투찰이 없는 업체 빼기',

@@ -60,7 +60,7 @@ const thresholdAwardCountTextSchema = z.string()
  * - `activeWithinDays`: 기간 끝날까지 이 날수 안에 넣은 공고가 있어야 지금도 넣는 업체다.
  * - `highBidFloorMultiplier`: 하한율에 이 배수를 곱한 값보다 높은 투찰을 따로 센다. 밤 build가 세므로 바꾼 뒤 다음 build부터 반영된다.
  * - `singleSeatShare`: 넣은 공고의 이 몫 이상이 한 지역이고, 품목을 아는 공고의 이 몫 이상이 한 품목이면 그 자리에만 넣는 업체다.
- * - `excludedAreaCodeValueIds`: 이 자리 지역에 한 건이라도 넣은 업체는 목록에서 뺀다.
+ * - `excludedAreaCodeValueIds`: 가장 많이 넣은 자리 지역이 이 가운데 하나인 업체는 목록에서 뺀다.
  */
 export const operatorFirmListRuleCommandSchema = z.strictObject({
   minimumBidCount: z.number().int().min(1).max(1_000_000),

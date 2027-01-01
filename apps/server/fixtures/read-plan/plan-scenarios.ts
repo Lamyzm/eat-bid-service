@@ -16,6 +16,7 @@ import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
+import { DrizzleFirmCallReader } from "../../src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { pastListsQuery, pastNoticesQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
@@ -48,7 +49,7 @@ import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastruc
 import { DrizzleAreaAwardsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import { AREA_DISTRIBUTION_EDGES } from "../../src/modules/procurement/application/area-market-figure";
 import { DrizzleAreaMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
-import { kstDate } from "../../src/modules/procurement/domain/kst-day";
+import { kstDate, kstDateOf } from "../../src/modules/procurement/domain/kst-day";
 import {
   awardPointCountsQuery,
   awardPointsQuery,
@@ -111,6 +112,7 @@ import { bidHistoryTallyQuery } from "../../src/modules/procurement/bid-history-
 import { closedNoticesQuery } from "../../src/modules/procurement/panel-notice/infrastructure/drizzle/drizzle-closed-notice-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
+import { closestNextRankQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/closest-next-rank-query";
 import { DrizzleFirmPeriodReader, firmPeriodQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
@@ -1191,10 +1193,28 @@ export const planScenarios: readonly PlanScenario[] = [
     reader: "apps/server/src/modules/procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader.ts",
     name: "운영자 업체 목록(전국 업체의 12달 합계)",
     // 표본 DB에는 업체 회차의 활성 build가 없어 reader만 부르면 계보만 묻고 끝난다. 목록을 읽는 문장은 따로 보낸다.
-    run: async ({ database, unitOfWork }) => {
+    run: async ({ database, unitOfWork, samples }) => {
       await unitOfWork.run((snapshot) => new DrizzleFirmPeriodReader().readBuild(snapshot));
       await database.execute(firmPeriodQuery(1n));
+      const window = windowBefore(samples, 365);
+      await database.execute(closestNextRankQuery({
+        buildId: 1n, supplierPartyId: samples.supplierPartyId, fromKst: kstDateOf(window.openedFrom), throughKst: kstDateOf(window.openedBefore),
+      }));
     },
+  },
+  {
+    reader: "apps/server/src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-reader.ts",
+    name: "운영자 업체 통화(담은 업체, 업체 하나의 연락 상태와 지난 통화)",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleFirmCallReader();
+      await reader.listedFirmIds(snapshot);
+      await reader.states(snapshot, [samples.supplierPartyId]);
+      await reader.recordSentFirms(snapshot);
+      await reader.contactedFirms(snapshot);
+      await reader.accountSeats(snapshot);
+      await reader.operators(snapshot);
+      await reader.endedCalls(snapshot, samples.supplierPartyId, 200);
+    }),
   },
   {
     reader: procurement("drizzle-shared-customer-reader.ts"),

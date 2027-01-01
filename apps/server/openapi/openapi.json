@@ -23091,6 +23091,952 @@
         ],
         "type": "string"
       },
+      "OperatorCallDifficulty": {
+        "enum": [
+          "choosing-value",
+          "time",
+          "few-awards",
+          "below-floor",
+          "checking-results"
+        ],
+        "type": "string"
+      },
+      "OperatorCaller": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "principalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "principalId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "OperatorCallFirm": {
+        "additionalProperties": false,
+        "properties": {
+          "declined": {
+            "type": "boolean"
+          },
+          "holder": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "throughOn": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "principalId",
+              "throughOn"
+            ],
+            "type": "object"
+          },
+          "lastContact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorFirmLastContact"
+              }
+            ],
+            "nullable": true
+          },
+          "listed": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorListedFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "nextContactOn": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            ],
+            "nullable": true
+          },
+          "openCall": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "callId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "startedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            },
+            "required": [
+              "callId",
+              "principalId",
+              "startedAt"
+            ],
+            "type": "object"
+          },
+          "phone": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "confirmedOn": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/KstDateText"
+                  }
+                ],
+                "nullable": true
+              },
+              "phoneNumber": {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              },
+              "source": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OperatorFirmPhoneSource"
+                  }
+                ],
+                "nullable": true
+              },
+              "updatedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            },
+            "required": [
+              "phoneNumber",
+              "source",
+              "confirmedOn",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "seatCustomers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "$ref": "#/components/schemas/OperatorCustomerName"
+                },
+                "workspaceId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "workspaceId",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "seatRecordFirms": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "sentOn": {
+                  "$ref": "#/components/schemas/KstDateText"
+                },
+                "supplierLabel": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "supplierPartyId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "supplierPartyId",
+                "supplierLabel",
+                "sentOn"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "supplierLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "supplierLabel",
+          "listed",
+          "declined",
+          "phone",
+          "nextContactOn",
+          "lastContact",
+          "holder",
+          "openCall",
+          "seatCustomers",
+          "seatRecordFirms"
+        ],
+        "type": "object"
+      },
+      "OperatorCallLeaveOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "left"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "OperatorCallListAddOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "added"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "customers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "$ref": "#/components/schemas/OperatorCustomerName"
+                    },
+                    "workspaceId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    }
+                  },
+                  "required": [
+                    "workspaceId",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "seat-taken"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "customers"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "declined"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "full"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorCallListOrderOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "list-changed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorCallListPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "of": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "of"
+        ],
+        "type": "object"
+      },
+      "OperatorCallListRemoveOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "removed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "on-call"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "principalId"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorCallListV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 300,
+            "type": "array"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "callers": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCaller"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "contactedFirms": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorContactedFirm"
+            },
+            "maxItems": 30000,
+            "type": "array"
+          },
+          "firms": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCallFirm"
+            },
+            "maxItems": 300,
+            "type": "array"
+          },
+          "me": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "period": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "fromKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "throughKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "fromKst",
+              "throughKst"
+            ],
+            "type": "object"
+          },
+          "today": {
+            "$ref": "#/components/schemas/KstDateText"
+          }
+        },
+        "required": [
+          "asOf",
+          "today",
+          "me",
+          "callers",
+          "period",
+          "areas",
+          "firms",
+          "contactedFirms"
+        ],
+        "type": "object"
+      },
+      "OperatorCallRecordOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "recorded"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "already-recorded"
+                ],
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/OperatorCallResult"
+              }
+            },
+            "required": [
+              "kind",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "declined"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorCallResult": {
+        "enum": [
+          "record-sent",
+          "later",
+          "not-interested",
+          "no-answer",
+          "wrong-number",
+          "refused"
+        ],
+        "type": "string"
+      },
+      "OperatorCallScript": {
+        "additionalProperties": false,
+        "properties": {
+          "replies": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "heard": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "result": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/OperatorCallResult"
+                    }
+                  ],
+                  "nullable": true
+                },
+                "text": {
+                  "maxLength": 600,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "heard",
+                "text",
+                "result"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "maxLength": 600,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "replies"
+        ],
+        "type": "object"
+      },
+      "OperatorCallScriptRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "changedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "changedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "changeId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "script": {
+            "$ref": "#/components/schemas/OperatorCallScript"
+          }
+        },
+        "required": [
+          "changeId",
+          "script",
+          "changedAt",
+          "changedByPrincipalId"
+        ],
+        "type": "object"
+      },
+      "OperatorCallScriptSaveOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/OperatorCallScriptRevision"
+              },
+              "kind": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "current"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/OperatorCallScriptRevision"
+              },
+              "kind": {
+                "enum": [
+                  "changed-meanwhile"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "current"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorCallScriptV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorCallScriptRevision"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "current"
+        ],
+        "type": "object"
+      },
+      "OperatorCallSheetV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 300,
+            "type": "array"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "callers": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCaller"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorFirmCall"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "closestNextRank": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorClosestNextRank"
+              }
+            ],
+            "nullable": true
+          },
+          "firm": {
+            "$ref": "#/components/schemas/OperatorCallFirm"
+          },
+          "me": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "period": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "fromKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "throughKst": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "fromKst",
+              "throughKst"
+            ],
+            "type": "object"
+          },
+          "place": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorCallListPlace"
+              }
+            ],
+            "nullable": true
+          },
+          "today": {
+            "$ref": "#/components/schemas/KstDateText"
+          }
+        },
+        "required": [
+          "asOf",
+          "today",
+          "me",
+          "callers",
+          "period",
+          "areas",
+          "firm",
+          "place",
+          "calls",
+          "closestNextRank"
+        ],
+        "type": "object"
+      },
+      "OperatorCallStartOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "callId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "kind": {
+                "enum": [
+                  "started"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "callId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "customers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "$ref": "#/components/schemas/OperatorCustomerName"
+                    },
+                    "workspaceId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    }
+                  },
+                  "required": [
+                    "workspaceId",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "seat-taken"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "customers"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "declined"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "on-call"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "principalId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "held-by-other"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "throughOn": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "kind",
+              "principalId",
+              "throughOn"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-phone"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "full"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorClosestNextRank": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionAttemptId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "gapAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "openedOn": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "organizationLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionAttemptId",
+          "openedOn",
+          "organizationLabel",
+          "gapAmount"
+        ],
+        "type": "object"
+      },
       "OperatorContact": {
         "additionalProperties": false,
         "description": "Operator phone number and deposit account shown to customers; null fields are not rendered.",
@@ -23115,6 +24061,31 @@
         "required": [
           "phoneNumber",
           "bankAccount"
+        ],
+        "type": "object"
+      },
+      "OperatorContactedFirm": {
+        "additionalProperties": false,
+        "properties": {
+          "contacted": {
+            "type": "boolean"
+          },
+          "nextContactOn": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            ],
+            "nullable": true
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "contacted",
+          "nextContactOn"
         ],
         "type": "object"
       },
@@ -24040,6 +25011,56 @@
         ],
         "type": "object"
       },
+      "OperatorFirmCall": {
+        "additionalProperties": false,
+        "properties": {
+          "callId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "difficulties": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorCallDifficulty"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "endedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "noteId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "principalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "result": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorCallResult"
+              }
+            ],
+            "nullable": true
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "callId",
+          "principalId",
+          "startedAt",
+          "endedAt",
+          "result",
+          "difficulties",
+          "noteId"
+        ],
+        "type": "object"
+      },
       "OperatorFirmCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -24174,6 +25195,123 @@
         "maxLength": 200,
         "minLength": 1,
         "type": "string"
+      },
+      "OperatorFirmHoldOutcome": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "held"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "on-call"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "principalId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "declined"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorFirmLastContact": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "call"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "result": {
+                "$ref": "#/components/schemas/OperatorCallResult"
+              }
+            },
+            "required": [
+              "kind",
+              "result",
+              "at",
+              "principalId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "channel": {
+                "enum": [
+                  "phone",
+                  "message"
+                ],
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "note"
+                ],
+                "type": "string"
+              },
+              "principalId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "channel",
+              "at",
+              "principalId"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
       },
       "OperatorFirmLedgerEatbid": {
         "oneOf": [
@@ -24640,6 +25778,51 @@
         "required": [
           "phoneNumber",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "OperatorFirmPhoneSource": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "procurement-registry",
+                  "naver-map",
+                  "kakao-map",
+                  "website",
+                  "web-search"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "other"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          }
         ],
         "type": "object"
       },
@@ -42442,6 +43625,624 @@
         ]
       }
     },
+    "/api/v1/operator/call-list": {
+      "get": {
+        "operationId": "getOperatorCallList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallListV1Response"
+                }
+              }
+            },
+            "description": "연락할 업체 목록"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "연락하려고 담은 업체를 차례대로, 업체마다 합계·번호·연락 상태·맡은 사람과 함께 조회한다. 연락한 적이 있는 업체의 상태도 싣는다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/call-list/firms/{supplierPartyId}": {
+      "delete": {
+        "operationId": "removeOperatorCallListFirm",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallListRemoveOutcome"
+                }
+              }
+            },
+            "description": "뺐거나 빼지 못한 까닭"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체를 목록에서 빼고 맡은 사람을 푼다. 담겨 있지 않으면 그대로 성공한다. 다른 운영자가 통화 중이면 빼지 않는다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      },
+      "post": {
+        "operationId": "addOperatorCallListFirm",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallListAddOutcome"
+                }
+              }
+            },
+            "description": "담았거나 담지 못한 까닭"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체를 목록 끝에 담는다. 이미 담겨 있으면 그대로 성공한다. 그 업체의 지역과 품목에 고객이 있으면 확인하기 전에는 담지 않는다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/call-list/order": {
+      "put": {
+        "operationId": "setOperatorCallListOrder",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallListOrderOutcome"
+                }
+              }
+            },
+            "description": "저장했거나 그사이 목록이 바뀐 것"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "담은 업체 전체의 차례를 바꾼다. 보낸 업체가 지금 담긴 업체와 다르면 저장하지 않는다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/call-script": {
+      "get": {
+        "operationId": "getOperatorCallScript",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallScriptV1Response"
+                }
+              }
+            },
+            "description": "지금 글"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "운영자가 통화하면서 보는 글의 지금 판을 조회한다. 아직 쓰지 않았으면 비어 있다고 답한다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      },
+      "put": {
+        "operationId": "setOperatorCallScript",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallScriptSaveOutcome"
+                }
+              }
+            },
+            "description": "저장했거나 그사이 바뀐 것"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "운영자가 통화하면서 보는 글을 바꾼다. 앞 글은 지우지 않는다. 고치는 사이에 다른 운영자가 저장했으면 저장하지 않고 지금 글을 돌려준다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/calls/{callId}/leave": {
+      "post": {
+        "operationId": "leaveOperatorCall",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "callId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallLeaveOutcome"
+                }
+              }
+            },
+            "description": "나감"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "내가 시작한 통화가 아니거나 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "결과를 남기지 않고 통화에서 나간다. 이미 끝난 통화면 그대로 성공한다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/calls/{callId}/result": {
+      "put": {
+        "operationId": "recordOperatorCallResult",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "callId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallRecordOutcome"
+                }
+              }
+            },
+            "description": "남겼거나 이미 남긴 결과"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "내가 시작한 통화가 아니거나 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "통화를 끝내고 결과, 메모, 다시 연락할 날을 한 거래로 남긴다. 결과에 따라 목록에서 빼고, 맡은 사람을 풀고, 번호를 지우거나 전화하지 않을 업체로 표시한다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
     "/api/v1/operator/collection-sources": {
       "get": {
         "operationId": "getCollectionBoard",
@@ -44967,6 +46768,190 @@
         ]
       }
     },
+    "/api/v1/operator/firms/{supplierPartyId}/call-sheet": {
+      "get": {
+        "operationId": "getOperatorCallSheet",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallSheetV1Response"
+                }
+              }
+            },
+            "description": "업체 하나의 통화 재료"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체 하나와 통화할 때 보는 것(합계, 번호, 맡은 사람, 목록에서의 자리, 지난 통화, 낙찰값과 가장 가까웠던 공고)을 조회한다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
+    "/api/v1/operator/firms/{supplierPartyId}/calls": {
+      "post": {
+        "operationId": "startOperatorCall",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCallStartOutcome"
+                }
+              }
+            },
+            "description": "시작했거나 시작하지 못한 까닭"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체와 통화를 시작하고, 담겨 있지 않으면 목록에 담고 내가 맡는다. 내가 앞서 끝내지 않은 통화는 결과 없이 닫는다. 다른 운영자가 통화 중이거나 맡은 업체면 시작하지 않는다.",
+        "tags": [
+          "운영자 업체 통화"
+        ]
+      }
+    },
     "/api/v1/operator/firms/{supplierPartyId}/decline": {
       "put": {
         "operationId": "setOperatorFirmDecline",
@@ -45056,6 +47041,98 @@
         "summary": "업체의 영업 안 함을 켜거나 끈다. 켤 때 사유가 필요하고, 켜면 같은 거래로 그 업체의 다시 연락할 날을 비운다. 지금 값과 같으면 줄을 남기지 않는다.",
         "tags": [
           "운영자 업체 영업"
+        ]
+      }
+    },
+    "/api/v1/operator/firms/{supplierPartyId}/holder": {
+      "put": {
+        "operationId": "holdOperatorFirm",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmHoldOutcome"
+                }
+              }
+            },
+            "description": "맡았거나 맡지 못한 까닭"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체를 내가 맡는다. 다른 운영자가 맡은 업체면 넘겨받는다. 다른 운영자가 통화 중이면 넘겨받지 않는다.",
+        "tags": [
+          "운영자 업체 통화"
         ]
       }
     },

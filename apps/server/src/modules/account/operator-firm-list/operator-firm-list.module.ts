@@ -6,31 +6,31 @@ import { CLOCK } from "../../../platform/clock/clock.module";
 import { ELIGIBILITY_AREA_READER, READ_SNAPSHOT, UNIT_OF_WORK } from "../../../platform/database/database.tokens";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { EligibilityAreaReader } from "../../procurement/application/eligibility-area-reader";
-import type { FirmPeriodReader } from "../../procurement/shared/firm-period/application/firm-period-reader";
-import { FIRM_PERIOD_READER, FirmPeriodModule } from "../../procurement/shared/firm-period/firm-period.module";
 import { OperatorSharedCustomers } from "../application/operator-shared-customers";
 import { OperatorTaskModule } from "../operator-task.module";
+import { ListedFirms } from "../shared/listed-firms/application/listed-firms";
+import { ListedFirmsModule } from "../shared/listed-firms/listed-firms.module";
 import { ReadFirmList } from "./application/read-firm-list";
 import { SetFirmListRule } from "./application/set-firm-list-rule";
-import { DrizzleFirmListStore } from "./infrastructure/drizzle/drizzle-firm-list-store";
+import { DrizzleFirmListRuleWriter } from "./infrastructure/drizzle/drizzle-firm-list-rule-writer";
 import { OperatorFirmListController } from "./presentation/http/operator-firm-list.controller";
 
 @Module({
   // 우리 고객을 정하는 use case를 업체 화면과 함께 쓴다.
-  imports: [OperatorTaskModule, FirmPeriodModule],
+  imports: [OperatorTaskModule, ListedFirmsModule],
   controllers: [OperatorFirmListController],
   providers: [
     {
       provide: ReadFirmList,
-      inject: [READ_SNAPSHOT, FIRM_PERIOD_READER, OperatorSharedCustomers, CLOCK],
-      useFactory: (snapshot: UnitOfWork, periods: FirmPeriodReader, customers: OperatorSharedCustomers, clock: Clock) =>
-        new ReadFirmList(snapshot, periods, new DrizzleFirmListStore(), customers, clock),
+      inject: [READ_SNAPSHOT, ListedFirms, OperatorSharedCustomers, CLOCK],
+      useFactory: (snapshot: UnitOfWork, firms: ListedFirms, customers: OperatorSharedCustomers, clock: Clock) =>
+        new ReadFirmList(snapshot, firms, customers, clock),
     },
     {
       provide: SetFirmListRule,
       inject: [UNIT_OF_WORK, ELIGIBILITY_AREA_READER, CLOCK],
       useFactory: (unitOfWork: UnitOfWork, areas: EligibilityAreaReader, clock: Clock) =>
-        new SetFirmListRule(unitOfWork, new DrizzleFirmListStore(), areas, clock),
+        new SetFirmListRule(unitOfWork, new DrizzleFirmListRuleWriter(), areas, clock),
     },
   ],
 })
