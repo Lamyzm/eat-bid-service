@@ -11,9 +11,10 @@ import type {
   OperatorFirmLedgerRowWire,
   OperatorFirmLedgerV1Response
 } from '@/api/operator';
-import { ownStateOf, shownRate } from '@/entities/auction-ledger/utils/ledger-result';
+import { ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
 import { STATE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import {
   customerName,
@@ -123,7 +124,7 @@ export interface LedgerLine {
 }
 
 function rateText(rate: string | undefined): string {
-  return rate === undefined ? '–' : `${shownRate(rate)}%`;
+  return rate === undefined ? '–' : formatValuePercent(rate);
 }
 
 /**

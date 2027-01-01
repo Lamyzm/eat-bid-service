@@ -97,14 +97,14 @@ describe('업체 한 곳 화면 글', () => {
     ).toMatchObject({ name: '고객 5', standing: '새 고객', expiry: null });
   });
 
-  test('장부 표는 최근 개찰 순으로 상한까지 늘어놓고 값은 소수 셋째 %로, 유찰은 낙찰 값 없이 쓴다', () => {
+  test('장부 표는 최근 개찰 순으로 상한까지 늘어놓고 값은 소수 셋째 자리에서 버린 %로, 유찰은 낙찰 값 없이 쓴다', () => {
     const rows = Array.from({ length: LEDGER_ROW_LIMIT + 5 }, (_, index) =>
       firmRow({
         auctionId: String(index + 1),
         openedAt: Temporal.Instant.from('2026-01-05T02:00:00Z')
           .add({ hours: 24 * index })
           .toString(),
-        own: { value: ledgerValue('89.6045'), belowFloor: false, won: false }
+        own: { value: ledgerValue('89.6049'), belowFloor: false, won: false }
       })
     );
     const failed = firmRow({
@@ -122,7 +122,7 @@ describe('업체 한 곳 화면 글', () => {
       winning: '–',
       result: '유찰'
     });
-    expect(lines[1]).toMatchObject({ own: '89.605%', winning: '89.400%', result: '하한 위' });
+    expect(lines[1]).toMatchObject({ own: '89.604%', winning: '89.400%', result: '하한 위' });
   });
 
   test('영업 안 함 판은 켜져 있으면 사유 칸이 열려 있었어도 켜짐이고, 꺼져 있으면 사유 칸 열림으로 가른다', () => {

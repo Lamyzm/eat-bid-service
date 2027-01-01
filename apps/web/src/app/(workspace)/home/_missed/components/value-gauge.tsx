@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { Mark, MarkTips } from '@/app/(workspace)/home/_components/mark-tips';
@@ -80,10 +80,6 @@ function roomOf({ side, place, gap }: GaugeLabel): string {
   }
 }
 
-function rateText(tone: GaugeTone, rate: string): string {
-  return tone === 'eatbid' ? formatBidValuePercent(rate) : formatValuePercent(rate);
-}
-
 /** 이름 아래에 값이 선다. 값을 끌어 고르고 복사할 수 있다. */
 function Label({ label, name }: { readonly label: GaugeLabel; readonly name: string }) {
   return (
@@ -97,7 +93,7 @@ function Label({ label, name }: { readonly label: GaugeLabel; readonly name: str
     >
       <span className='block truncate text-ink-2'>{name}</span>
       <b className={cn('block text-control leading-tight font-bold', TONE[label.tone])}>
-        <FlowText>{rateText(label.tone, label.rate)}</FlowText>
+        <FlowText>{formatValuePercent(label.rate)}</FlowText>
       </b>
     </span>
   );
@@ -112,7 +108,7 @@ export function ValueGauge({
 }) {
   const { floor, winning, eatbid, mine, labels } = gauge;
   const tip = (tone: GaugeTone, rate: string, businessId: string | null = null) =>
-    `${nameOf(tone, businessId)} ${rateText(tone, rate)}`;
+    `${nameOf(tone, businessId)} ${formatValuePercent(rate)}`;
   return (
     <div
       data-slot='value-gauge'

@@ -75,7 +75,7 @@ describe('보고서의 사업장 표', () => {
     const sheet = ownSheet(
       outcomeOf({
         state: 'opened',
-        outcome: { state: 'awarded' },
+        outcome: { state: 'awarded', winning: bid('88.4001', '884001') },
         rows: [
           {
             businessId: '1',
@@ -87,10 +87,10 @@ describe('보고서의 사업장 표', () => {
           },
           {
             businessId: '2',
-            bid: bid('88.5', '885000'),
+            bid: bid('88.5009', '885009'),
             rank: { rank: 3 },
             result: 'above-floor',
-            gapPp: { value: '0.1' },
+            gapPp: { value: '0.1008' },
             shownValue: notShown
           }
         ]
@@ -101,6 +101,8 @@ describe('보고서의 사업장 표', () => {
     );
     expect(sheet.heads).toEqual(['등수', '넣은 값', '금액', '낙찰과의 차이']);
     expect(sheet.rows.map(({ cells }) => cells[0])).toEqual(['3등', '안 넣음']);
+    // 적힌 88.500%와 88.400%를 뺀다. 끝자리까지 있는 값으로 빼면 +0.101%p가 된다.
+    expect(sheet.rows[0]?.cells[3]).toBe('+0.100%p');
     expect(sheet.rows[1]?.cells.slice(1)).toEqual(['–', '–', '–']);
   });
 
@@ -109,7 +111,7 @@ describe('보고서의 사업장 표', () => {
     const sheet = ownSheet(
       outcomeOf({
         state: 'opened',
-        outcome: { state: 'awarded' },
+        outcome: { state: 'awarded', winning: null },
         rows: [
           {
             businessId: '1',

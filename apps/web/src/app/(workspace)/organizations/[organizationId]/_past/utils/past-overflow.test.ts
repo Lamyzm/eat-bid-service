@@ -20,6 +20,7 @@ function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRo
     winningText: '88.000%',
     floorText: '87.745%',
     gapPp,
+    shownGapPp: gapPp,
     gapText: `+${gapPp}%p`,
     winnerName: null,
     winnerMine: false,
@@ -31,7 +32,10 @@ function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRo
 }
 
 function withOwn(base: PastRow, gapPp: string): PastRow {
-  return { ...base, own: { b1: { valueText: '88.100', gapPp, mark: null, below: false } } };
+  return {
+    ...base,
+    own: { b1: { valueText: '88.100', gapPp, shownGapPp: gapPp, mark: null, below: false } }
+  };
 }
 
 const rows = [

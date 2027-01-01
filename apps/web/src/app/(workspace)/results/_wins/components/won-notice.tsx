@@ -9,7 +9,7 @@ import { formatEokWon, formatValuePercent } from '@/shared/lib/number-format';
 import { NoticeLink } from '@/app/(workspace)/results/_components/notice-link';
 import { useBoardBusinesses } from '@/app/(workspace)/results/_hooks/use-board-businesses';
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
-import { gapBetween, TINY_GAP } from '@/app/(workspace)/results/_utils/gap';
+import { gapBetween, TINY_GAP } from '@/shared/lib/value-gap';
 import { dayInYear, openingDay } from '@/app/(workspace)/results/_utils/kst-text';
 
 export function WonNotice({ row }: { readonly row: ResultAuctionRowWire }) {

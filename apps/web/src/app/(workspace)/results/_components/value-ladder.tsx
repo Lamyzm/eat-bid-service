@@ -2,9 +2,9 @@
 'use client';
 
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
-import { TINY_GAP } from '../_utils/gap';
+import { TINY_GAP } from '@/shared/lib/value-gap';
 import { useRoom } from '../_hooks/use-room';
 import { placeLadder, type LadderLine, type LadderPlaces } from '../_utils/value-ladder';
 import { MethodShape } from './method-shape';
@@ -62,7 +62,6 @@ function bare(text: string | null) {
 }
 
 function LadderLabel({ line, top }: { readonly line: LadderLine; readonly top: number }) {
-  const format = line.mark.kind === 'method' ? formatBidValuePercent : formatValuePercent;
   return (
     <li
       className={cn(
@@ -77,7 +76,7 @@ function LadderLabel({ line, top }: { readonly line: LadderLine; readonly top: n
       </span>
       <span className='shrink-0 text-right'>
         <span className='sr-only'>값 </span>
-        {bare(format(line.rate))}
+        {bare(formatValuePercent(line.rate))}
       </span>
       <span className='w-15 shrink-0 text-right'>
         <span className='sr-only'>낙찰값과 차이 </span>

@@ -280,6 +280,7 @@ describe('학교 상세 조립', () => {
     expect(view.past.rows[1]?.own['3']).toEqual({
       valueText: '89.000%',
       gapPp: '-0.1000',
+      shownGapPp: '-0.100',
       mark: 'under-floor',
       below: true
     });

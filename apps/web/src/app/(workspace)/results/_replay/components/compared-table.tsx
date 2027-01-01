@@ -4,7 +4,7 @@
 import type { ResultAuctionRowWire, ValueMethod } from '@eatbid/contracts/api/v1/me';
 
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import {
@@ -93,7 +93,7 @@ export function ComparedTable({
               />
               <PairCell
                 className='text-eatbid'
-                value={replayed === null ? '–' : formatBidValuePercent(replayed.value.rate.value)}
+                value={replayed === null ? '–' : formatValuePercent(replayed.value.rate.value)}
                 sub={replayNote(replayed, floor?.rate.value ?? null)}
               />
               <PairCell

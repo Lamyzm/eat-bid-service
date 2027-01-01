@@ -7,16 +7,9 @@ import type { FirmBidRowWire } from '@eatbid/contracts/api/v1/firms';
 import { Temporal } from '@eatbid/domain';
 import { dayText } from '@eatbid/state-words';
 
-import {
-  formatCount,
-  formatPercentPointDelta,
-  formatValuePercent
-} from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 
-import {
-  rateDifference,
-  rateNumber
-} from '@/app/(workspace)/firms/[supplierPartyId]/_utils/rate-math';
+import { belowFloorText } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/below-floor-text';
 
 const KST = 'Asia/Seoul';
 /** 그림을 그리는 공고 수 하한이다(06 §6.3 "5건 미만이면 그림 빼고 표만"). */
@@ -108,14 +101,14 @@ type Placed = FirmBidRowWire & {
 };
 
 function tipOf(row: Placed, kind: ValueKind, today: Temporal.PlainDate) {
-  const gap = rateDifference(row.bidRate.value, row.dayFloorBidRate.value);
-  const gapText = formatPercentPointDelta(gap);
   return {
     title: `${dayText(dayOf(row.openedAt), today)} ${row.organization.name ?? ''}`.trim(),
     lines: [
       `넣은 값 ${formatValuePercent(row.bidRate.value)}`,
       `하한선 ${formatValuePercent(row.dayFloorBidRate.value)}`,
-      kind === 'below' ? `하한보다 ${gapText.replace(/^−/u, '')} 아래` : KIND_TEXT[kind]
+      kind === 'below'
+        ? belowFloorText(row.bidRate.value, row.dayFloorBidRate.value)
+        : KIND_TEXT[kind]
     ]
   };
 }
@@ -144,7 +137,7 @@ export function presentFirmValues(rows: readonly FirmBidRowWire[], asOf: string)
       summary,
       tooFew: true
     };
-  const values = placed.map((row) => rateNumber(row.bidRate.value));
+  const values = placed.map((row) => Number(row.bidRate.value));
   const [low, high] = span(values);
   const pad = Math.max(0.05, (high - low) * 0.06);
   // 눈금이 0.5% 단위로 떨어지게 끝을 넓히고, 몰린 값도 한 줄로 눌리지 않게 1%는 늘 보인다.
@@ -170,7 +163,7 @@ export function presentFirmValues(rows: readonly FirmBidRowWire[], asOf: string)
       id: row.auctionId,
       at: days[index] ?? 0,
       value,
-      floor: rateNumber(row.dayFloorBidRate.value),
+      floor: Number(row.dayFloorBidRate.value),
       floorText: `${dayText(dayOf(row.openedAt), today)} 공고 하한선 ${formatValuePercent(row.dayFloorBidRate.value)}`,
       kind,
       tip: tipOf(row, kind, today)

@@ -4,7 +4,7 @@
  */
 import type { MyOpeningDayV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { basePercent, recommendedPercent, type BasePercent } from './base-percent';
+import { basePercent, type BasePercent } from './base-percent';
 
 /** 내 사업장 하나가 그 공고에 넣은 값이다. */
 export interface MyEntry {
@@ -80,7 +80,7 @@ function entryOf(row: Row, firmName: (businessId: string) => string): MyEntry | 
     recommended:
       replay.state === 'value'
         ? {
-            ...recommendedPercent(replay.value.rate.value),
+            ...basePercent(replay.value.rate.value),
             won: replay.value.amount.amount,
             wins: replay.won
           }

@@ -5,12 +5,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import {
-  formatBidValuePercent,
-  formatValuePercent,
-  formatWon,
-  withoutPercent
-} from '@/shared/lib/number-format';
+import { formatValuePercent, formatWon, withoutPercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -109,7 +104,7 @@ export function AuctionRow({
         {mine === null ? null : withoutPercent(formatValuePercent(mine))}
       </ValueCell>
       <ValueCell className='text-eatbid'>
-        {eatbid === null ? null : withoutPercent(formatBidValuePercent(eatbid.rate))}
+        {eatbid === null ? null : withoutPercent(formatValuePercent(eatbid.rate))}
       </ValueCell>
       <ValueCell className='text-caution'>
         {winning === null ? null : withoutPercent(formatValuePercent(winning))}

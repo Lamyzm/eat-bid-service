@@ -16,7 +16,7 @@ afterEach(cleanup);
 const WEB_ROOT = path.resolve(import.meta.dir, '../../..');
 const SCRIPT = path.join(import.meta.dir, '__fixtures__', 'flow-number-ssr.tsx');
 
-function serverHtml(): Readonly<Record<'percent' | 'bid' | 'count', string>> {
+function serverHtml(): Readonly<Record<'percent' | 'count', string>> {
   const result = Bun.spawnSync([process.execPath, SCRIPT], { cwd: WEB_ROOT });
   if (result.exitCode !== 0) throw new Error(result.stderr.toString());
   return JSON.parse(result.stdout.toString().trim().split('\n').at(-1) ?? '{}');
@@ -25,14 +25,13 @@ function serverHtml(): Readonly<Record<'percent' | 'bid' | 'count', string>> {
 describe('굴러가는 숫자(flow-number)', () => {
   const html = serverHtml();
 
-  test('서버가 그린 첫 그림에 다 된 숫자 글자가 그대로 있다', () => {
-    expect(html.percent).toContain('88.642%');
+  test('서버가 그린 첫 그림에 소수 셋에서 버린 숫자 글자가 그대로 있다', () => {
+    expect(html.percent).toContain('88.641%');
     expect(html.percent).toContain('tabular-nums');
     expect(html.percent).toContain('tracking-number');
   });
 
-  test('eatbid 값은 소수 셋에서 버리고 건수는 쉼표와 단위를 붙인다', () => {
-    expect(html.bid).toContain('88.585%');
+  test('건수는 쉼표와 단위를 붙인다', () => {
     expect(html.count).toContain('1,234건');
   });
 });

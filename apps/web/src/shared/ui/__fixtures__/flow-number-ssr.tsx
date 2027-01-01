@@ -6,7 +6,6 @@ import { FlowNumber } from '../flow-number';
 
 const cases = {
   percent: <FlowNumber value='88.6419' kind={{ kind: 'value-percent' }} />,
-  bid: <FlowNumber value='88.5859' kind={{ kind: 'bid-value-percent' }} />,
   count: <FlowNumber value={1234} kind={{ kind: 'count', unit: '건' }} />
 };
 

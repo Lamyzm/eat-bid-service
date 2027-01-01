@@ -11,7 +11,6 @@ import {
   formatPercentPointDelta,
   formatSharePercent,
   formatTimeLeft,
-  formatBidValuePercent,
   formatValuePercent,
   formatWon,
   formatWonAmount,
@@ -60,22 +59,16 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(withoutPercent('–')).toBe('–');
   });
 
-  test('값의 %는 소수 셋으로 맞추고 Number를 거치지 않는다', () => {
+  test('값의 %는 셋째 자리에서 버리고 끝 0은 남기며 Number를 거치지 않는다(#1603)', () => {
     expect(formatValuePercent('90.111')).toBe('90.111%');
+    expect(formatValuePercent('88.4')).toBe('88.400%');
     expect(formatValuePercent('90')).toBe('90.000%');
-    expect(formatValuePercent('89.6855')).toBe('89.686%');
-    expect(formatValuePercent('89.6854999')).toBe('89.685%');
-    expect(formatValuePercent('99.9995')).toBe('100.000%');
-  });
-
-  test('eatbid 값 %는 eaT 칸 옆 표시처럼 셋째 자리에서 버리고 끝 0은 남긴다(#1058)', () => {
-    expect(formatBidValuePercent('88.5859')).toBe('88.585%');
-    expect(formatBidValuePercent('89.2170')).toBe('89.217%');
-    expect(formatBidValuePercent('88.4')).toBe('88.400%');
-    expect(formatBidValuePercent('90')).toBe('90.000%');
-    // 반올림이면 100.000%가 되는 값도 넘기지 않는다.
-    expect(formatBidValuePercent('99.9999')).toBe('99.999%');
-    expect(() => formatBidValuePercent('-1.2')).toThrow(RangeError);
+    // 넷째 자리가 5 이상이어도 올리지 않는다. 100%를 넘지 않는 값이 100.000%로 보이지도 않는다.
+    expect(formatValuePercent('89.6855')).toBe('89.685%');
+    expect(formatValuePercent('88.5859')).toBe('88.585%');
+    expect(formatValuePercent('99.9999')).toBe('99.999%');
+    expect(formatValuePercent('100.0009')).toBe('100.000%');
+    expect(() => formatValuePercent('-1.2')).toThrow(RangeError);
   });
 
   test('%p는 부호를 늘 붙이고 빼기는 U+2212다', () => {
@@ -136,8 +129,7 @@ function rolledText(text: string): string {
 
 describe('굴러가는 숫자 표기', () => {
   test('값 하나는 글자 표기 함수와 같은 글자다', () => {
-    expect(formatFlowNumber('88.6419', { kind: 'value-percent' })).toBe('88.642%');
-    expect(formatFlowNumber('88.5859', { kind: 'bid-value-percent' })).toBe('88.585%');
+    expect(formatFlowNumber('88.6419', { kind: 'value-percent' })).toBe('88.641%');
     expect(formatFlowNumber(1234, { kind: 'count', unit: '건' })).toBe('1,234건');
     expect(formatFlowNumber('7761885', { kind: 'won' })).toBe('7,761,885원');
   });

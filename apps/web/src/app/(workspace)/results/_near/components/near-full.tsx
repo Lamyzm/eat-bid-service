@@ -14,7 +14,7 @@ import { EmptyNote, ReadSheet } from '@/app/(workspace)/results/_components/read
 import { WideFull, WidePanel } from '@/app/(workspace)/results/_components/wide-full';
 import { useMethod } from '@/app/(workspace)/results/_hooks/use-method';
 import { usePeriod } from '@/app/(workspace)/results/_hooks/use-period';
-import { TINY_GAP } from '@/app/(workspace)/results/_utils/gap';
+import { TINY_GAP } from '@/shared/lib/value-gap';
 import { periodName } from '@/app/(workspace)/results/_utils/period';
 import { useNearNotice } from '../hooks/use-near-notice';
 import { useNearPick } from '../hooks/use-near-pick';
