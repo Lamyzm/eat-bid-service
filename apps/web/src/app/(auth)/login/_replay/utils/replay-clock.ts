@@ -8,12 +8,12 @@ const SETTLED_SECONDS = 2.7;
 const LONGEST_STEP_SECONDS = 0.06;
 
 /** 화면에 처음 들어온 때다. 로고에서 시작한다. */
-export const ENTRY: ReplayTime = { scene: 0, seconds: 0, covers: null };
+export const ENTRY: ReplayTime = { scene: 0, seconds: 0, covers: null, chosen: false };
 
 /** 고른 장면의 처음이다. `left`에서 보이던 그림을 덮으며 펼쳐진다. */
 export function startOf(scene: SceneIndex, left: ReplayTime): ReplayTime {
   const covers = { scene: left.scene, seconds: left.seconds, fromLogo: left.covers === null };
-  return { scene, seconds: 0, covers };
+  return { scene, seconds: 0, covers, chosen: true };
 }
 
 export const isSettled = ({ seconds }: ReplayTime) => seconds >= SETTLED_SECONDS;
@@ -27,8 +27,11 @@ export function rest(time: ReplayTime, elapsedSeconds: number): ReplayTime {
   return { ...time, seconds: time.seconds + Math.min(most, elapsedSeconds) };
 }
 
-/** 장면이 끝나 다음 장면으로 넘어간다. */
-export const nextScene = (time: ReplayTime) => startOf(nextOf(time.scene), time);
+/** 장면이 끝나 저절로 다음 장면으로 넘어간다. */
+export const nextScene = (time: ReplayTime): ReplayTime => ({
+  ...startOf(nextOf(time.scene), time),
+  chosen: false
+});
 
 /** 그림이 움직이는 동안 한 걸음 옮긴다. */
 export function advance(time: ReplayTime, elapsedSeconds: number): ReplayTime {

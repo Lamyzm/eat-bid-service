@@ -51,7 +51,7 @@ function coveredLayers({ covers }: ReplayTime, now: HandAngles, places: Places):
 }
 
 export function replayFrame(time: ReplayTime, now: HandAngles, places: Places): ReplayFrame {
-  const { scene, seconds, covers } = time;
+  const { scene, seconds, covers, chosen } = time;
   const tiles = unfold(time, places);
   const { marks, captioned } = picture(
     {
@@ -82,6 +82,7 @@ export function replayFrame(time: ReplayTime, now: HandAngles, places: Places): 
     ],
     captioned,
     slotted: isNamed(time),
-    standing: covers !== null || isNamed(time)
+    standing: covers !== null || isNamed(time),
+    chosen
   };
 }

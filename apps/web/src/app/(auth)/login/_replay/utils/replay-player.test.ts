@@ -85,11 +85,13 @@ describe('로그인 그림의 재생과 멈춤', () => {
     const bars: number[] = [];
     const scenes: number[] = [];
     const captioned: boolean[] = [];
+    const chosen: boolean[] = [];
     const player = startReplay(canvas, {
       from,
       measure: () => room,
       held: false,
-      onFrame: ({ progress, scene, barRunsFor, captioned: shown }) => {
+      onFrame: ({ progress, scene, barRunsFor, captioned: shown, chosen: byHand }) => {
+        chosen.push(byHand);
         captioned.push(shown);
         frames.push(progress);
         scenes.push(scene);
@@ -110,7 +112,7 @@ describe('로그인 그림의 재생과 멈춤', () => {
       hidden = next;
       document.dispatchEvent(new Event('visibilitychange'));
     };
-    return { player, frames, bars, scenes, captioned, pass, settle, hide };
+    return { player, frames, bars, scenes, captioned, chosen, pass, settle, hide };
   }
 
   test('숨어 있어 자리를 잴 수 없으면 그리지 않고, 보이면 그때 그린다', () => {
@@ -210,6 +212,20 @@ describe('로그인 그림의 재생과 멈춤', () => {
     expect(player.showScene(1)).toBe(false);
     settle();
     expect(scenes.at(-1)).toBe(0);
+  });
+
+  test('사람이 고른 장면만 골랐다고 알리고, 저절로 넘어가면 거둔다', () => {
+    const { player, chosen, scenes, settle } = start();
+    resize();
+    settle();
+    expect(chosen.at(-1)).toBe(false);
+    player.showScene(0);
+    settle();
+    expect(chosen.at(-1)).toBe(true);
+    alarm!.ring();
+    settle();
+    expect(scenes.at(-1)).toBe(1);
+    expect(chosen.at(-1)).toBe(false);
   });
 
   test('로고가 서 있어 좁은 칸이 아직 없을 때 누른 것은 받지 않는다', () => {

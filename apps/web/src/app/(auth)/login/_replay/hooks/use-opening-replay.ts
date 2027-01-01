@@ -3,7 +3,7 @@
  */
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { measureRoom } from '../utils/measure-room';
 import type { ReplayPlayer } from '../utils/replay-player';
@@ -17,6 +17,7 @@ interface ReplayView {
   readonly captioned: boolean;
   readonly slotted: boolean;
   readonly standing: boolean;
+  readonly chosen: boolean;
 }
 
 const POSTER: ReplayView = {
@@ -25,7 +26,8 @@ const POSTER: ReplayView = {
   ground: 0,
   captioned: false,
   slotted: false,
-  standing: false
+  standing: false,
+  chosen: false
 };
 
 interface Holds {
@@ -63,7 +65,16 @@ export function useOpeningReplay() {
           from: leftAt.current,
           measure: () => measureRoom(drawing, { main: mainTile, next: nextTile, last: lastTile }),
           held: isHeld(holds.current),
-          onFrame: ({ scene, ground, progress, captioned, slotted, standing, barRunsFor }) => {
+          onFrame: ({
+            scene,
+            ground,
+            progress,
+            captioned,
+            slotted,
+            standing,
+            chosen,
+            barRunsFor
+          }) => {
             // 막대는 순간마다 바뀌어 React를 거치지 않는다. 장면과 글이 바뀔 때만 다시 그린다.
             bars.current.forEach((bar, index) => {
               const filled = index === scene ? progress : index < scene ? 1 : 0;
@@ -82,9 +93,10 @@ export function useOpeningReplay() {
               before.ground === ground &&
               before.captioned === captioned &&
               before.slotted === slotted &&
-              before.standing === standing
+              before.standing === standing &&
+              before.chosen === chosen
                 ? before
-                : { kind: 'playing', scene, ground, captioned, slotted, standing }
+                : { kind: 'playing', scene, ground, captioned, slotted, standing, chosen }
             );
           }
         });
@@ -101,19 +113,15 @@ export function useOpeningReplay() {
     };
   }, []);
 
-  const hold = useCallback((by: keyof Holds, held: boolean) => {
+  const hold = (by: keyof Holds, held: boolean) => {
     holds.current = { ...holds.current, [by]: held };
     player.current?.hold(isHeld(holds.current));
-  }, []);
-  const pauseByTouch = useCallback(() => hold('touch', !holds.current.touch), [hold]);
-  const showScene = useCallback(
-    (scene: SceneIndex) => {
-      // 멈춰 둔 사람이 다른 장면을 고르면 다시 이어 간다.
-      hold('touch', false);
-      return player.current?.showScene(scene) ?? false;
-    },
-    [hold]
-  );
+  };
+  const pauseByTouch = () => hold('touch', !holds.current.touch);
+  const showScene = (scene: SceneIndex) => {
+    // 멈춰 둔 사람이 다른 장면을 고르면 다시 이어 간다. 재생기가 받지 않은 누름은 멈춤도 풀지 않는다.
+    if (player.current?.showScene(scene)) hold('touch', false);
+  };
 
   return { view, canvas, main, next, last, bars, showScene, hold, pauseByTouch };
 }

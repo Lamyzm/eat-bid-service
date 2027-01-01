@@ -19,6 +19,8 @@ export interface ReplayTime {
   readonly seconds: number;
   /** 이 장면이 덮으며 들어온 장면이다. 처음 들어왔으면 덮을 것 없이 로고에서 시작하므로 null이다. */
   readonly covers: LeftScene | null;
+  /** 사람이 좁은 칸을 눌러 온 장면인지다. 저절로 넘어왔으면 거짓이다. */
+  readonly chosen: boolean;
 }
 
 /** 색의 이름이다. 값은 테마 토큰 `--eb-login-<이름>`에 있다. */
@@ -138,6 +140,7 @@ export interface ReplayFrame {
   readonly slotted: boolean;
   /** 처음의 로고가 물러나 칸 셋이 섰는지다. 한 번 서면 장면이 바뀌어도 서 있다. */
   readonly standing: boolean;
+  readonly chosen: boolean;
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));

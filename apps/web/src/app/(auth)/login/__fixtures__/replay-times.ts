@@ -7,6 +7,7 @@ export function inScene(scene: SceneIndex, seconds: number): ReplayTime {
   return {
     scene,
     seconds,
-    covers: { scene: before, seconds: SCENE_SECONDS[before], fromLogo: false }
+    covers: { scene: before, seconds: SCENE_SECONDS[before], fromLogo: false },
+    chosen: false
   };
 }
