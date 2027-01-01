@@ -104,61 +104,8 @@
   }
 }
 
-/* 확장이 eaT 화면 오른쪽에 띄우는 단추다. 실제(60px)보다 1.2배 크게 그린다. 실제 단추는 윈도우의 맑은 고딕으로 쓴다. */
 [data-slot='scene-door'] {
   position: absolute;
-  padding-top: calc(11 * var(--u));
-  border-radius: calc(17 * var(--u));
-  background: var(--figure-blue);
-  box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) var(--figure-shadow);
-  color: var(--figure-paper);
-  font-family: 'Malgun Gothic', sans-serif;
-  font-size: calc(17 * var(--u));
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: calc(21 * var(--u));
-  text-align: center;
-  > span {
-    display: block;
-  }
-}
-[data-slot='scene-door-mark'] {
-  display: block;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  margin: 0 auto calc(7 * var(--u));
-  > rect {
-    fill: var(--figure-paper);
-  }
-  > path {
-    fill: none;
-    stroke: var(--figure-blue);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 10;
-  }
-}
-[data-slot='scene-door-close'] {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10 * var(--u));
-  display: grid;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  place-items: center;
-  border-radius: 50%;
-  background: var(--figure-paper);
-  box-shadow:
-    0 0 0 1px var(--figure-line),
-    0 1px calc(5 * var(--u)) var(--figure-shadow);
-  > svg {
-    width: calc(15 * var(--u));
-    height: calc(15 * var(--u));
-    fill: none;
-    stroke: var(--figure-ink-2);
-    stroke-linecap: round;
-    stroke-width: 1.6;
-  }
 }
 /* 금액이 들어간 칸에 두르는 파란 테다. */
 [data-slot='scene-done'] {

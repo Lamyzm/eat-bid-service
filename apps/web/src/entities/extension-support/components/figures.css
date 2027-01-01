@@ -1,5 +1,6 @@
 /* 크롬 창과 확장 패널을 본뜬 그림이다(#1596). 모든 길이는 그림 원본 1px에 해당하는 `--u`의 배수라, 놓는 쪽이 `--u` 하나로 줄이고 키운다. 본뜬 화면이 늘
    밝아 색도 어둡게를 따르지 않는 `--figure-*`만 쓴다. */
+@reference '../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
 [data-slot='figure-e'] {
@@ -209,7 +210,6 @@
   }
 }
 [data-slot='figure-tool'] {
-  position: relative;
   display: grid;
   width: calc(34 * var(--u));
   height: calc(34 * var(--u));
@@ -222,18 +222,61 @@
   &[data-grey] {
     background: var(--figure-bar);
   }
-  &[data-ringed]::after {
-    content: '';
-    position: absolute;
-    inset: calc(-7 * var(--u));
-    border-radius: 50%;
-    box-shadow: 0 0 0 calc(6 * var(--u)) var(--figure-point);
-  }
 }
 [data-slot='figure-body'] {
   display: flex;
   height: calc(534 * var(--u));
   border-top: 1px solid var(--figure-bar);
+}
+/* 패널을 열기 전의 창이다. 크기를 잰 칸(`container-type: size`)의 왼쪽 끝까지 채운다. 놓는 쪽은 `--u`와 위·오른쪽 여백 `--gap`, 높이
+   `--window-height`를 정한다. */
+[data-slot='eat-window'][data-closed] {
+  top: var(--gap);
+  right: var(--gap);
+  display: flex;
+  width: calc(100cqw - var(--gap));
+  height: var(--window-height);
+  flex-direction: column;
+  border-radius: 0 calc(14 * var(--u)) calc(14 * var(--u)) 0;
+  > [data-slot='figure-body'] {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    flex: 1;
+  }
+  /* 한 단계씩 보는 좁은 창이다. 단추가 들어가게 공고를 줄이고, 주소창에서 뒤로·앞으로·새로 고침을 뺀다. */
+  @variant max-lg {
+    [data-slot='figure-toolbar'] > svg:nth-of-type(-n + 3) {
+      display: none;
+    }
+    [data-slot='figure-detail'] {
+      margin: calc(18 * var(--u)) calc(20 * var(--u));
+      padding: calc(16 * var(--u)) calc(18 * var(--u));
+    }
+    [data-slot='figure-heading'] {
+      align-items: baseline;
+      justify-content: flex-start;
+      gap: calc(10 * var(--u));
+    }
+    [data-slot='figure-rows'] {
+      grid-template-columns: calc(86 * var(--u)) minmax(0, 1fr);
+    }
+    [data-slot='figure-door-place'] {
+      top: calc(56 * var(--u));
+    }
+  }
+}
+[data-slot='figure-door-place'] {
+  position: absolute;
+  top: calc(50% - 53 * var(--u));
+  right: calc(24 * var(--u));
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-4 * var(--u));
+    border-radius: calc(21 * var(--u));
+    box-shadow: 0 0 0 calc(4 * var(--u)) var(--figure-point);
+  }
 }
 [data-slot='figure-page'] {
   flex: 1;

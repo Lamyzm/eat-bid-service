@@ -39,8 +39,8 @@ export const MANUAL_PHOTOS = {
   },
   open: {
     src: '/guide/open.webp',
-    width: 1110,
-    height: 869,
+    width: 1134,
+    height: 888,
     mark: [0.7041, 0.3716, 0.2695, 0.1486]
   },
   results: {

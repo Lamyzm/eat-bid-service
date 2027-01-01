@@ -90,7 +90,7 @@ function OpenPanelSlide({
         <p data-slot='open-promise'>{OPEN_PANEL_COPY.promise}</p>
       </section>
       <div data-slot='open-picture' role='img' aria-label={OPEN_PANEL_COPY.picture}>
-        <EatWindow ringed />
+        <EatWindow opened={false} />
       </div>
     </div>
   );

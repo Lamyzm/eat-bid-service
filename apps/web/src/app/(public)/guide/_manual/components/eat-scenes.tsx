@@ -1,9 +1,10 @@
 /**
- * @module 책임: eaT 공고 상세 옆에서 eatbid를 여는 장면과 금액을 칸에 넣는 장면의 모습을 그린다(#1633). 패널은 설치 안내의 그림 부품을 그대로 쓰고,
- * `eatbid 열기` 단추는 확장(`panel-door-view.ts`)이 eaT 화면에 그리는 모양과 비율을 따른다.
+ * @module 책임: eaT 공고 상세 옆에서 eatbid를 여는 장면과 금액을 칸에 넣는 장면의 모습을 그린다(#1633). 패널과 `eatbid 열기` 단추는 설치 안내의 그림
+ * 부품을 그대로 쓴다.
  *
  * eaT 화면은 실제와 똑같지 않은 예시라 그림 안에 `예시 화면`이라고 적는다. 입찰 단추는 그리지 않는다.
  */
+import { DoorPicture } from '@/entities/extension-support/components/door-picture';
 import {
   PanelBar,
   PanelNotice,
@@ -49,30 +50,14 @@ function EatbidPanel() {
   );
 }
 
-function DoorButton() {
-  return (
-    <span data-slot='scene-door' data-part='door' style={boxStyle(DOOR_BUTTON)}>
-      <i data-slot='scene-door-close'>
-        <svg viewBox='0 0 12 12'>
-          <path d='M2.5 2.5l7 7M9.5 2.5l-7 7' />
-        </svg>
-      </i>
-      <svg viewBox='0 0 96 96' data-slot='scene-door-mark'>
-        <rect width='96' height='96' rx='22' />
-        <path d='M27 49 H69 A21 21 0 1 0 62.85 63.85' />
-      </svg>
-      <span>eatbid</span>
-      <span>열기</span>
-    </span>
-  );
-}
-
 export function DoorScene() {
   return (
     <div data-slot='scene-world' data-part='world'>
       <div>
         <NoticePage />
-        <DoorButton />
+        <span data-slot='scene-door' data-part='door' style={boxStyle(DOOR_BUTTON)}>
+          <DoorPicture />
+        </span>
         <i data-slot='scene-pressed' data-part='pressed' style={boxStyle(DOOR_BUTTON)} />
         <PictureMark at={DOOR_BUTTON} part='ring' />
       </div>
