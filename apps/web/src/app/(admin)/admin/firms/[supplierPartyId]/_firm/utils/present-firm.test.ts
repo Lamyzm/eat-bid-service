@@ -7,12 +7,11 @@ import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
 
 import {
   declineChangeText,
-  declinePanelMode,
   declineStanding,
   ledgerLines,
   ledgerView,
   LEDGER_ROW_LIMIT,
-  mapSearchOf,
+  mapSearchHref,
   ourCustomerLine,
   regionShort
 } from './present-firm';
@@ -31,6 +30,8 @@ function firmRow(input: Parameters<typeof ledgerRow>[0] = {}): OperatorFirmLedge
   };
 }
 
+const href = (words: string) => `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(words)}`;
+
 describe('업체 한 곳 화면 글', () => {
   test('지역 이름은 시군구로, 시도 전체는 시도로 줄인다', () => {
     expect(regionShort('경남/김해시')).toBe('김해시');
@@ -42,15 +43,12 @@ describe('업체 한 곳 화면 글', () => {
   });
 
   test('지도 검색은 상호와 시군구로 찾고, 상호가 없으면 링크가 없다', () => {
-    expect(mapSearchOf('해들푸드', '경남/김해시')).toEqual({
-      text: '해들푸드 · 김해시',
-      href: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent('해들푸드 김해시')}`
-    });
-    expect(mapSearchOf('해들푸드', null)?.text).toBe('해들푸드');
-    expect(mapSearchOf(null, '경남/김해시')).toBeNull();
+    expect(mapSearchHref('예시푸드', '경남/김해시')).toBe(href('예시푸드 김해시'));
+    expect(mapSearchHref('예시푸드', null)).toBe(href('예시푸드'));
+    expect(mapSearchHref(null, '경남/김해시')).toBeNull();
   });
 
-  test('영업 안 함의 지금 값은 바꾼 기록의 첫 줄이고, 기록이 없으면 꺼짐이다', () => {
+  test('전화하지 않을 업체인지는 바꾼 기록의 첫 줄이 정하고, 기록이 없으면 아니다', () => {
     expect(declineStanding([])).toEqual({ kind: 'off' });
     const on = {
       declined: true as const,
@@ -69,8 +67,8 @@ describe('업체 한 곳 화면 글', () => {
       since: on.changedAt
     });
     expect(declineStanding([off, on])).toEqual({ kind: 'off' });
-    expect(declineChangeText(on, today)).toBe('12-10 14:20 켬 · 거래처 고정');
-    expect(declineChangeText(off, today)).toBe('12-11 09:02 끔');
+    expect(declineChangeText(on, today)).toBe('12-10 14:20 표시 · 거래처 고정');
+    expect(declineChangeText(off, today)).toBe('12-11 09:02 해제');
   });
 
   test('우리 고객 줄은 만료일을 기간 끝 하루 전 KST로 쓰고 새 고객은 만료일이 없다', () => {
@@ -123,14 +121,6 @@ describe('업체 한 곳 화면 글', () => {
       result: '유찰'
     });
     expect(lines[1]).toMatchObject({ own: '89.604%', winning: '89.400%', result: '하한 위' });
-  });
-
-  test('영업 안 함 판은 켜져 있으면 사유 칸이 열려 있었어도 켜짐이고, 꺼져 있으면 사유 칸 열림으로 가른다', () => {
-    const on = { kind: 'on', reason: '거래처 있음', since: '2026-12-10T05:20:00Z' } as const;
-    expect(declinePanelMode(on, true)).toEqual(on);
-    expect(declinePanelMode(on, false)).toEqual(on);
-    expect(declinePanelMode({ kind: 'off' }, true)).toEqual({ kind: 'writing' });
-    expect(declinePanelMode({ kind: 'off' }, false)).toEqual({ kind: 'off' });
   });
 
   test('장부 표는 장부가 아닌 답을 모두 읽지 못함으로, 줄이 없으면 빈 기간으로, 있으면 줄로 가른다', () => {

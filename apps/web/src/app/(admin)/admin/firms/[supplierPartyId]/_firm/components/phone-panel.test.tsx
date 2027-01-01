@@ -1,26 +1,28 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { Temporal } from '@eatbid/domain';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { OperatorFirmPhone, OperatorFirmRead, OperatorFirmV1Response } from '@/api/operator';
+import type { OperatorFirmV1Response } from '@/api/operator';
+import { operatorCallQueryKeys, type OperatorCallFirm } from '@/api/operator-calls';
 
-/** 서버 왕복은 여기서 증명하지 않는다. 판이 칸 값·오류·초점을 저장·비우기 결과에 어떻게 맞추는지만 본다. */
+type Phone = NonNullable<OperatorCallFirm['phone']>;
+type Command = Pick<Phone, 'phoneNumber' | 'source'>;
+
+/** 서버 왕복은 여기서 증명하지 않는다. 판이 저장·지우기 결과에 맞춰 무엇을 보이고 초점을 어디에 두는지만 본다. */
 const real = await import('@/api/operator');
-let saved: string[] = [];
-let cleared = 0;
-const firmWith = (phone: OperatorFirmPhone | null) =>
-  ({ phone }) as unknown as OperatorFirmV1Response;
+let stored: Phone | null = null;
+let saved: Command[] = [];
 mock.module('@/api/operator', () => ({
   ...real,
-  setOperatorFirmPhone: async (_id: string, phoneNumber: string) => {
-    saved.push(phoneNumber);
-    return firmWith({ phoneNumber, updatedAt: '2026-12-12T01:00:00Z' } as OperatorFirmPhone);
+  setOperatorFirmPhone: async (_id: string, command: Command) => {
+    saved.push(command);
+    stored = { ...command, confirmedOn: '2027-01-05', updatedAt: '2027-01-05T01:00:00Z' };
+    return {} as OperatorFirmV1Response;
   },
   clearOperatorFirmPhone: async () => {
-    cleared += 1;
-    return firmWith(null);
+    stored = null;
+    return {} as OperatorFirmV1Response;
   }
 }));
 
@@ -28,82 +30,112 @@ const { PhonePanel } = await import('./phone-panel');
 
 beforeEach(() => {
   saved = [];
-  cleared = 0;
+  window.location.hash = '';
 });
 
-/** 실제 화면처럼 판의 번호는 쓰기가 고쳐 쓴 캐시에서 온다. 저장·비운 뒤 칸이 맞는지는 그 새 판까지 받아야 볼 수 있다. */
-function Harness({ phone }: { readonly phone: OperatorFirmPhone | null }) {
-  const read = useQuery<OperatorFirmRead>({
-    queryKey: real.operatorQueryKeys.firm('1'),
-    queryFn: () => new Promise(() => undefined),
-    initialData: { kind: 'firm', response: firmWith(phone) },
+/** 실제 화면처럼 판의 번호는 쓰기 뒤에 다시 읽은 통화 재료에서 온다. */
+function Harness() {
+  const read = useQuery({
+    queryKey: operatorCallQueryKeys.sheet('1'),
+    queryFn: async () => stored,
+    initialData: stored,
     staleTime: Number.POSITIVE_INFINITY
   });
-  const current = read.data.kind === 'firm' ? read.data.response.phone : null;
-  return (
-    <PhonePanel
-      supplierPartyId='1'
-      phone={current}
-      mapSearch={null}
-      today={Temporal.PlainDate.from('2026-12-12')}
-    />
-  );
+  return <PhonePanel supplierPartyId='1' phone={read.data} mapHref='https://example.invalid/map' />;
 }
 
-function show(phone: OperatorFirmPhone | null) {
+function show(phone: Phone | null) {
+  stored = phone;
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <Harness phone={phone} />
+      <Harness />
     </QueryClientProvider>
   );
 }
 
+const PHONE: Phone = {
+  phoneNumber: '055-123-4567',
+  source: { kind: 'website' },
+  confirmedOn: '2027-01-04',
+  updatedAt: '2027-01-04T01:00:00Z'
+};
+
 describe('업체 전화번호 판', () => {
-  test('틀린 번호로 저장하면 번호 칸으로 초점이 가고, 고치기 시작하면 오류 글이 걷힌다', async () => {
+  test('번호와 출처가 모두 있어야 저장하고, 빠진 칸마다 까닭을 적는다', async () => {
     const user = userEvent.setup();
     const screen = show(null);
     const input = screen.getByLabelText('업체 전화번호');
 
     await user.type(input, '12');
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
 
     await waitFor(() => expect(document.activeElement).toBe(input));
-    expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('전화번호를 다시 확인해 주세요')).toBeTruthy();
+    expect(screen.getByText('번호를 찾은 곳을 골라 주세요')).toBeTruthy();
     expect(saved).toEqual([]);
-
-    await user.type(input, '3');
-    await waitFor(() => expect(screen.queryByText('전화번호를 다시 확인해 주세요')).toBeNull());
   });
 
-  test('비우면 칸이 비고 초점이 번호 칸으로 간다', async () => {
-    const user = userEvent.setup();
-    const screen = show({
-      phoneNumber: '055-123-4567',
-      updatedAt: '2026-12-11T01:00:00Z'
-    } as OperatorFirmPhone);
-    const input = screen.getByLabelText('업체 전화번호') as HTMLInputElement;
-    expect(input.value).toBe('055-123-4567');
-    // 저장 시각 줄은 칸 설명에 잇지 않는다(틀렸을 때 오류 뒤에 "… 저장"이 붙어 들리지 않게).
-    expect(input.getAttribute('aria-describedby')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: '비우기' }));
-
-    await waitFor(() => expect(input.value).toBe(''));
-    expect(cleared).toBe(1);
-    expect(document.activeElement).toBe(input);
-  });
-
-  test('저장하면 정본 꼴로 보내고, 칸은 저장된 번호로 맞춘다', async () => {
+  test('번호와 기타 출처를 적어 저장하면 정본 꼴로 보내고, 번호를 보이며 초점이 고치기로 간다', async () => {
     const user = userEvent.setup();
     const screen = show(null);
+    await user.type(screen.getByLabelText('업체 전화번호'), '0551234567');
+    await user.click(screen.getByRole('combobox', { name: '번호 출처' }));
+    await user.click(await screen.findByRole('option', { name: '기타' }));
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+    expect(await screen.findByText('번호를 찾은 곳을 적어 주세요')).toBeTruthy();
+
+    await user.type(screen.getByLabelText('번호를 찾은 곳'), '업체 간판');
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+
+    const edit = await screen.findByRole('button', { name: '번호 고치기' });
+    expect(saved).toEqual([
+      { phoneNumber: '055-123-4567', source: { kind: 'other', text: '업체 간판' } }
+    ]);
+    expect(screen.getByText('055-123-4567')).toBeTruthy();
+    expect(screen.getByText('업체 간판')).toBeTruthy();
+    expect(screen.queryByRole('form')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
+  test('고치다 그대로 두면 적던 것을 버리고 앞 번호를 보인다', async () => {
+    const user = userEvent.setup();
+    const screen = show(PHONE);
+    await user.click(screen.getByRole('button', { name: '번호 고치기' }));
     const input = screen.getByLabelText('업체 전화번호') as HTMLInputElement;
+    expect(input.value).toBe('055-123-4567');
+    expect(document.activeElement).toBe(input);
 
-    await user.type(input, '0551234567');
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await user.type(input, '9');
+    await user.click(screen.getByRole('button', { name: '그대로 두기' }));
 
-    await waitFor(() => expect(saved).toEqual(['055-123-4567']));
-    await waitFor(() => expect(input.value).toBe('055-123-4567'));
-    expect(screen.getByRole('button', { name: '비우기' })).toBeTruthy();
+    expect(screen.getByText('055-123-4567')).toBeTruthy();
+    expect(saved).toEqual([]);
+  });
+
+  test('번호를 지우면 빈 칸이 서고 초점이 번호 칸으로 간다', async () => {
+    const user = userEvent.setup();
+    const screen = show(PHONE);
+    await user.click(screen.getByRole('button', { name: '번호 고치기' }));
+    await user.click(screen.getByRole('button', { name: '번호 지우기' }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe('')
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('업체 전화번호'))
+    );
+    expect(screen.queryByRole('button', { name: '번호 지우기' })).toBeNull();
+  });
+
+  test('출처를 적기 전의 번호는 적지 않았다고 말하고, 확인한 날이 없으면 쓰지 않는다', () => {
+    const screen = show({ ...PHONE, source: null, confirmedOn: null });
+    expect(screen.getByText('적지 않음')).toBeTruthy();
+    expect(screen.queryByText(/확인$/u)).toBeNull();
+  });
+
+  test('번호 적기 링크로 들어오면 번호 칸에서 시작한다', () => {
+    window.location.hash = '#firm-phone';
+    const screen = show(null);
+    expect(document.activeElement).toBe(screen.getByLabelText('업체 전화번호'));
   });
 });

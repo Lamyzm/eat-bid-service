@@ -11,7 +11,7 @@ import type {
   SetOperatorFirmDeclineCommand
 } from '@/api/operator';
 
-/** 서버 왕복은 보지 않는다. 지금 값과 사유 칸 열림에 따라 머리 단추·사유 줄·폼·초점이 어떻게 갈리는지만 본다. */
+/** 서버 왕복은 보지 않는다. 지금 표시에 따라 이유 칸, 이유 글, 단추가 어떻게 달라지는지만 본다. */
 const real = await import('@/api/operator');
 type DeclineOn = Extract<OperatorFirmDeclineChange, { declined: true }>;
 const ON = {
@@ -59,69 +59,59 @@ function show(changes: readonly OperatorFirmDeclineChange[]) {
   );
 }
 
-describe('업체 영업 안 함 판', () => {
-  test('꺼져 있으면 머리에 켜기만 서고, 켜기를 누르면 머리 단추 대신 사유 폼이 열린다', async () => {
+const MARK = '전화하지 않을 업체로 표시';
+const UNMARK = '다시 전화할 업체로';
+
+describe('전화하지 않을 업체 판', () => {
+  test('이유를 적지 않으면 표시하지 않고 이유 칸에서 말한다', async () => {
     const user = userEvent.setup();
     const screen = show([]);
-    expect(screen.getByRole('heading').textContent).toBe('영업 안 함꺼짐');
-    expect(screen.queryByRole('button', { name: '영업 안 함 끄기' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: '영업 안 함 켜기' }));
+    await user.click(screen.getByRole('button', { name: MARK }));
 
-    expect(screen.queryByRole('button', { name: '영업 안 함 켜기' })).toBeNull();
-    expect(screen.getByRole('form', { name: '영업 안 함 켜기' })).toBeTruthy();
-    expect(screen.getByLabelText('사유')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('이유')));
+    expect(screen.getByText('이유를 적어 주세요')).toBeTruthy();
+    expect(sent).toEqual([]);
   });
 
-  test('사유 폼을 그대로 두고 닫으면 폼이 사라지고 초점이 다시 선 켜기 단추로 간다', async () => {
+  // 표시한 뒤 새로 선 단추로 옮기는 초점은 캐시를 고쳐 쓴 렌더에 달려 DOM 시험 환경에서 재현되지 않는다. 브라우저에서 확인한다.
+  test('이유를 적어 표시하면 칸이 사라지고 이유와 되돌리는 단추가 선다', async () => {
     const user = userEvent.setup();
     const screen = show([]);
-    await user.click(screen.getByRole('button', { name: '영업 안 함 켜기' }));
+    await user.type(screen.getByLabelText('이유'), '  거래처 있음  ');
 
-    await user.click(screen.getByRole('button', { name: '그대로 두기' }));
+    await user.click(screen.getByRole('button', { name: MARK }));
 
-    expect(screen.queryByRole('form', { name: '영업 안 함 켜기' })).toBeNull();
-    const head = screen.getByRole('button', { name: '영업 안 함 켜기' });
-    await waitFor(() => expect(document.activeElement).toBe(head));
-  });
-
-  // 켠 뒤 끄기 단추로 옮기는 초점은 캐시를 고쳐 쓴 렌더에 달려 DOM 시험 환경에서 재현되지 않는다(main 판도 같다). 브라우저에서 확인한다.
-  test('사유를 적어 켜면 폼이 닫히고 켜짐과 사유 줄이 선다', async () => {
-    const user = userEvent.setup();
-    const screen = show([]);
-    await user.click(screen.getByRole('button', { name: '영업 안 함 켜기' }));
-    await user.type(screen.getByLabelText('사유'), '  거래처 있음  ');
-
-    await user.click(screen.getByRole('button', { name: '켜기' }));
-
-    await waitFor(() => screen.getByRole('button', { name: '영업 안 함 끄기' }));
+    await waitFor(() => screen.getByRole('button', { name: UNMARK }));
     expect(sent).toEqual([{ declined: true, reason: '거래처 있음' }]);
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getByRole('heading').textContent).toBe('영업 안 함켜짐');
     expect(screen.getByText('거래처 있음')).toBeTruthy();
   });
 
-  test('켜져 있으면 머리에 끄기가 서고 사유와 켠 때를 한 줄로 쓰며, 사유 폼은 없다', () => {
+  test('표시한 업체는 이유와 표시한 날을 보이고, 바꾼 기록은 눌러야 펼친다', async () => {
+    const user = userEvent.setup();
     const screen = show([ON, OFF]);
-    expect(screen.getByRole('heading').textContent).toBe('영업 안 함켜짐');
-    expect(screen.getByRole('button', { name: '영업 안 함 끄기' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '영업 안 함 켜기' })).toBeNull();
     expect(screen.getByText('거래처가 정해져 있다고 하심')).toBeTruthy();
-    expect(screen.getByText(/부터$/u)).toBeTruthy();
+    expect(screen.getByText('12월 10일에 표시')).toBeTruthy();
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getByRole('button', { name: '바꾼 기록 2건' })).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '바꾼 기록 2건' }));
+
+    expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      '12-10 14:20 표시 · 거래처가 정해져 있다고 하심',
+      '12-01 09:00 해제'
+    ]);
   });
 
-  test('끄면 꺼짐과 켜기 단추가 서고 사유 줄이 사라진다', async () => {
+  test('다시 전화할 업체로 돌리면 이유 칸이 다시 선다', async () => {
     const user = userEvent.setup();
     const screen = show([ON, OFF]);
 
-    await user.click(screen.getByRole('button', { name: '영업 안 함 끄기' }));
+    await user.click(screen.getByRole('button', { name: UNMARK }));
 
-    await waitFor(() => screen.getByRole('button', { name: '영업 안 함 켜기' }));
+    await waitFor(() => screen.getByRole('button', { name: MARK }));
     expect(sent).toEqual([{ declined: false }]);
-    expect(screen.getByRole('heading').textContent).toBe('영업 안 함꺼짐');
     expect(screen.queryByText('거래처가 정해져 있다고 하심')).toBeNull();
-    expect(screen.queryByRole('form')).toBeNull();
   });
 });

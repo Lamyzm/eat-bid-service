@@ -1,0 +1,239 @@
+/**
+ * @module 책임: 운영자가 업체와의 통화를 기록하는 화면(#1689)의 fixture 상태 — 담은 차례, 맡은 사람, 번호, 표시, 연락 기록 — 를 한곳에 들고 바꾼다.
+ * 목록, 업체 한 곳, 연락 기록이 같은 상태를 읽어야 한 화면에서 바꾼 것이 다른 화면에 보인다. `/__reset`이 처음으로 되돌린다.
+ *
+ * 업체, 번호, 담당자는 모두 지어낸 것이다.
+ */
+import type {
+  OperatorCallFirm,
+  OperatorFirmDeclineChange,
+  OperatorListedFirm,
+  OperatorNote
+} from '@eatbid/contracts/api/v1/operator';
+
+import {
+  CUSTOMER_AREA_CODE_VALUE_ID,
+  CUSTOMER_ITEM,
+  firmList
+} from '../operator-firm-list-fixture';
+import { BROWSE_FIRM, OTHER_FIRM } from '../operator-firms-fixture';
+
+/** 시험 시계(`test-clock.ts`)의 오늘이다. */
+export const TODAY = '2026-12-30';
+export const NOW = '2026-12-30T06:00:00Z';
+const HOLD_THROUGH = '2027-01-01';
+export const ME = '71';
+export const OTHER = '72';
+
+const LIST = firmList();
+const LISTED = new Map(LIST.firms.map((firm) => [firm.supplierPartyId, firm]));
+export const AREAS = LIST.areas;
+export const PERIOD = LIST.period;
+
+interface FirmFacts {
+  phone: OperatorCallFirm['phone'];
+  nextContactOn: string | null;
+  lastContact: OperatorCallFirm['lastContact'];
+  holder: OperatorCallFirm['holder'];
+  openCall: OperatorCallFirm['openCall'];
+  seatRecordFirms: OperatorCallFirm['seatRecordFirms'];
+  changes: OperatorFirmDeclineChange[];
+  notes: OperatorNote[];
+}
+
+/** 먼저 나온 것의 차례로 묶는다. */
+function groupsBy<T>(values: readonly T[], keyOf: (value: T) => string): readonly (readonly T[])[] {
+  const groups = new Map<string, T[]>();
+  for (const value of values) {
+    const key = keyOf(value);
+    groups.set(key, [...(groups.get(key) ?? []), value]);
+  }
+  return [...groups.values()];
+}
+
+const seatKey = (firm: OperatorListedFirm) =>
+  `${firm.mainAreaCodeValueId} ${firm.items.kind === 'known' ? firm.items.items.join(' ') : firm.items.kind}`;
+
+/** 처음에 담긴 업체다. 같은 지역과 품목 둘이 있는 묶음 셋과 혼자인 업체 하나다. */
+function firstOrder(): readonly string[] {
+  const groups = groupsBy(
+    LIST.firms.filter(
+      (firm) =>
+        firm.supplierLabel !== null &&
+        firm.supplierLabel.length < 12 &&
+        firm.setAside.length === 0 &&
+        firm.items.kind === 'known' &&
+        firm.nextRankCount > 3 &&
+        firm.standing?.awardedFew === true &&
+        !isCustomerSeat(firm)
+    ),
+    seatKey
+  );
+  return [
+    ...groups
+      .filter((firms) => firms.length > 1)
+      .slice(0, 3)
+      .flatMap((firms) => firms.slice(0, 2)),
+    ...groups
+      .filter((firms) => firms.length === 1)
+      .slice(0, 1)
+      .flat()
+  ].map(({ supplierPartyId }) => supplierPartyId);
+}
+
+function isCustomerSeat(firm: OperatorListedFirm | undefined): boolean {
+  return (
+    firm?.mainAreaCodeValueId === CUSTOMER_AREA_CODE_VALUE_ID &&
+    firm.items.kind === 'known' &&
+    firm.items.items.includes(CUSTOMER_ITEM)
+  );
+}
+
+function emptyFacts(): FirmFacts {
+  return {
+    phone: null,
+    nextContactOn: null,
+    lastContact: null,
+    holder: null,
+    openCall: null,
+    seatRecordFirms: [],
+    changes: [],
+    notes: []
+  };
+}
+
+const phone = (tail: number, kind: 'procurement-registry' | 'naver-map') => ({
+  phoneNumber: `042-000-${String(tail).padStart(4, '0')}`,
+  source: { kind },
+  confirmedOn: '2026-12-28',
+  updatedAt: '2026-12-28T02:00:00Z'
+});
+
+/** 차례마다 다른 처지를 준다. 번호는 절반만 있다. */
+function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
+  const given: readonly Partial<FirmFacts>[] = [
+    { phone: phone(1, 'naver-map'), holder: { principalId: ME, throughOn: HOLD_THROUGH } },
+    {},
+    {
+      phone: phone(3, 'procurement-registry'),
+      nextContactOn: TODAY,
+      lastContact: { kind: 'call', result: 'later', at: '2026-12-28T05:10:00Z', principalId: ME },
+      seatRecordFirms: [
+        { supplierPartyId: '5900', supplierLabel: '보기유통 900', sentOn: '2026-12-29' }
+      ]
+    },
+    { holder: { principalId: OTHER, throughOn: HOLD_THROUGH } },
+    {
+      phone: phone(5, 'naver-map'),
+      openCall: { callId: '8801', principalId: OTHER, startedAt: '2026-12-30T05:52:00Z' },
+      holder: { principalId: OTHER, throughOn: HOLD_THROUGH }
+    },
+    {
+      nextContactOn: '2027-01-06',
+      lastContact: {
+        kind: 'note',
+        channel: 'message',
+        at: '2026-12-29T01:20:00Z',
+        principalId: OTHER
+      }
+    },
+    {
+      phone: phone(7, 'procurement-registry'),
+      lastContact: {
+        kind: 'call',
+        result: 'no-answer',
+        at: '2026-12-29T07:40:00Z',
+        principalId: ME
+      }
+    }
+  ];
+  const facts = new Map(order.map((id, index) => [id, { ...emptyFacts(), ...given[index] }]));
+  for (const firm of LIST.firms)
+    if (firm.setAside.includes('declined'))
+      facts.set(firm.supplierPartyId, {
+        ...emptyFacts(),
+        changes: [
+          {
+            declined: true,
+            reason: '다른 곳을 쓰고 있음',
+            changedAt: '2026-12-10T02:00:00Z',
+            changedByPrincipalId: OTHER
+          }
+        ]
+      });
+  return facts;
+}
+
+const FIRST_ORDER = firstOrder();
+let order: readonly string[] = FIRST_ORDER;
+let facts = firstFacts(FIRST_ORDER);
+
+export function resetOperatorCalls(): void {
+  order = FIRST_ORDER;
+  facts = firstFacts(FIRST_ORDER);
+}
+
+export function isKnownFirm(id: string): boolean {
+  return LISTED.has(id) || id === BROWSE_FIRM.supplierPartyId || id === OTHER_FIRM.supplierPartyId;
+}
+
+export function firmOf(id: string) {
+  const listed = LISTED.get(id);
+  if (listed === undefined)
+    return [BROWSE_FIRM, OTHER_FIRM].find(({ supplierPartyId }) => supplierPartyId === id)!;
+  return {
+    supplierPartyId: id,
+    supplierLabel: listed.supplierLabel,
+    businessNumber: `900${id.padStart(7, '0')}`
+  };
+}
+
+export const listedOf = (id: string) => LISTED.get(id) ?? null;
+export const factsOf = (id: string): FirmFacts => facts.get(id) ?? emptyFacts();
+export const isDeclined = (id: string) => factsOf(id).changes[0]?.declined === true;
+
+export function change(id: string, over: Partial<FirmFacts>): void {
+  facts = new Map(facts).set(id, { ...factsOf(id), ...over });
+}
+
+/** 담은 차례다. 서버처럼 같은 지역과 품목의 업체는 먼저 나온 업체 뒤에 모은다. */
+export function currentOrder(): readonly string[] {
+  const groups = groupsBy(order, (id) => {
+    const listed = LISTED.get(id);
+    return listed?.items.kind === 'known' && listed.mainAreaCodeValueId !== null
+      ? seatKey(listed)
+      : `업체 ${id}`;
+  });
+  return groups.flat();
+}
+
+export function setOrder(next: readonly string[]): void {
+  order = next;
+}
+
+export function callFirmOf(id: string): OperatorCallFirm {
+  const { changes: _changes, notes: _notes, ...rest } = factsOf(id);
+  return {
+    ...rest,
+    supplierPartyId: id,
+    supplierLabel: firmOf(id).supplierLabel,
+    listed: listedOf(id),
+    declined: isDeclined(id),
+    seatCustomers: isCustomerSeat(LISTED.get(id))
+      ? [{ workspaceId: '21', name: { kind: 'operator', text: '김가람' } }]
+      : []
+  };
+}
+
+/** 연락한 적이 있거나 다시 연락할 날이 잡힌 업체다. */
+export function contactedFirms() {
+  return [...facts].flatMap(([supplierPartyId, { lastContact, nextContactOn }]) =>
+    lastContact === null && nextContactOn === null
+      ? []
+      : [{ supplierPartyId, lastContactedOn: lastContact?.at.slice(0, 10) ?? null, nextContactOn }]
+  );
+}
+
+export function holdFor(id: string, principalId: string): void {
+  change(id, { holder: { principalId, throughOn: HOLD_THROUGH } });
+}
