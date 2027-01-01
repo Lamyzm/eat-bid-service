@@ -9,6 +9,7 @@ import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator"
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import { PrincipalGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { DisconnectSignal } from "../../../../platform/http/disconnect-signal";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
@@ -49,6 +50,7 @@ export class MyHomeController {
   async home(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(home.querySchema)) query: MyHomeQuery,
+    @DisconnectSignal() signal: AbortSignal,
   ): Promise<MyHomeV2Response> {
     try {
       return toMyHomeResponse(await this.runner.run(this.getHome.execute({
@@ -58,7 +60,7 @@ export class MyHomeController {
         businessIds: query.businessId === undefined ? null : [...new Set(query.businessId.map((value) => BigInt(value)))],
         includeRegion: query.include?.includes("region") ?? false,
         includeClosingToday: query.include?.includes("closing-today") ?? false,
-      })), { collected: query.include?.includes("collected") === true });
+      }), { signal }), { collected: query.include?.includes("collected") === true });
     } catch (error) {
       throw httpFailure(error);
     }

@@ -28,16 +28,19 @@ export function NoticeStrip({
   );
 }
 
-/** 줄은 둘까지다. 줄 수가 달라도 큰 글이 오르내리지 않게 두 줄의 자리를 늘 둔다. */
+/** 줄은 둘까지고, 받은 추천까지 말하는 공고만 셋이다. 줄 수가 달라도 큰 글이 오르내리지 않게 그만큼의 자리를 늘 둔다. */
 export function StripLead({
   title,
   isLong = false,
+  isTall = false,
   lines,
   children
 }: {
   readonly title: ReactNode;
   /** 낱말이거나 숫자가 둘이라 한 단 작게 쓴다. */
   readonly isLong?: boolean;
+  /** 세 줄의 자리를 둔다. */
+  readonly isTall?: boolean;
   readonly lines: readonly string[];
   readonly children: ReactNode;
 }) {
@@ -47,7 +50,7 @@ export function StripLead({
       <p data-slot='notice-number' data-long={isLong || undefined}>
         {children}
       </p>
-      <div data-slot='notice-lines'>
+      <div data-slot='notice-lines' data-tall={isTall || undefined}>
         {lines.map((line, index) => (
           // 줄은 자리로 구분한다. 글을 열쇠로 쓰면 값이 바뀔 때마다 줄이 새로 서서 숫자가 굴러가지 않는다.
           <p key={index}>

@@ -100,16 +100,18 @@ function harness(options: {
   };
   const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input.entries); } };
   const subject = new DecideBeforeOpeningValues(openAuctions, rows, facts, ledger, options.splitsValues ?? false);
-  const read = async () => (await subject.decide({
+  const input = {
     workspaceId: 11n,
     auction: {
       ...auction,
       ...(options.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
     } as AuctionRecord,
-    asOf: Temporal.Instant.from(options.now),
     businesses: BUSINESSES,
-  })).rows;
-  return { read, computeCalls, recorded, participationAsks };
+  };
+  const read = async () => (await subject.decide({ ...input, asOf: Temporal.Instant.from(options.now) })).rows;
+  /** 명단이 나온 뒤에 묻는 받은 값이다. 사업장마다 `판 %`로 줄인다. */
+  const served = async () => new Map([...await subject.servedBeforeClose(input)].map(([id, record]) => [id, `${record.methodVersion} ${record.baseRelativeRate}`]));
+  return { read, served, computeCalls, recorded, participationAsks };
 }
 
 describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
@@ -135,8 +137,8 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("마감 뒤에는 다시 고르지 않는다 — 업체 줄이 있으면 그 값, 업체 없는 사업장은 전국 줄을 고르지 않고 쓴다", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: 7702n, method: "market-pick", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
-      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: 7702n, method: "market-pick", methodVersion: "market-pick-1", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     const { read, computeCalls, recorded } = harness({ now: "2026-12-01T01:00:00Z", served });
     const rows = await read();
@@ -152,7 +154,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("계정 장부에 전국 줄만 있으면 K2 사업장은 마감 시각 기준 자기 값, 기록 적은 사업장과 업체 없는 사업장은 전국 줄이다", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     // 2는 기록이 적어 마감 시각 기준으로도 전국 규칙으로 물러선다(참여 3곳). 그 까닭은 장부 값에 붙는다.
     const cells = { "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0700") };
@@ -173,7 +175,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("배정해 기록한 값은 계정 장부의 전국 줄보다 앞서고, 배정하지 않은 전국 값은 앞서지 않는다(#1347)", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     const cells = { 1: valueCell("learned", "88.1000"), 2: valueCell("national-rule", "88.4400"), 3: assignedCell("national-rule", "88.5500") };
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", served, cells, splitsValues: true });
@@ -186,8 +188,8 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
   test("값을 나누는 서버에서는 장부에 업체 줄이 있어도 배정해 기록한 값을 먼저 내고 배정한 값임을 알린다(#1416)", async () => {
     // 1은 열면서 배정한 값이 장부에도 남았다. 2는 나누기를 켜기 전에 본 값이라 배정 기록이 없다.
     const served: ServedValueRecord[] = [
-      { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.5500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
-      { supplierPartyId: 7702n, method: "segment-pick", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: 7701n, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.5500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: 7702n, method: "segment-pick", methodVersion: "segment-pick-1", baseRelativeRate: rate("88.3000"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     const cells: Record<string, NoticeValueCellRecord> = {
       "1": assignedCell("learned", "88.5500"), "2": valueCell("segment-pick", "88.2000"), "3": { kind: "not-computed", readFailed: true },
@@ -200,7 +202,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     // 1은 읽지 못했고, 2는 읽었지만 계산 전이다(참여 수 미관측 등). 2는 지금처럼 전국 줄을 받는다.
     const cells: Record<string, NoticeValueCellRecord> = { "1": { kind: "not-computed", readFailed: true }, "2": { kind: "not-computed" } };
@@ -210,7 +212,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("값을 나누는 서버에서는 계산 중이던 사업장과 이용권이 끝난 사업장을 계정의 전국 줄로 메우지 않는다(#1551)", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+      { supplierPartyId: null, method: "national-rule", methodVersion: "national-rule-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
     ];
     const cells: Record<string, NoticeValueCellRecord> = {
       "1": { kind: "not-computed" }, "2": { kind: "no-pass" }, "3": valueCell("national-rule", "88.1000"),
@@ -238,7 +240,7 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
 
   test("마감 전인데 열린 공고 스냅숏에 없으면 값을 내지 않는다 — 앞으로 올 마감 시각으로 고르지 않고 장부도 읽지 않는다", async () => {
     const served: ServedValueRecord[] = [
-      { supplierPartyId: 7701n, method: "learned", baseRelativeRate: rate("88.1234"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
+      { supplierPartyId: 7701n, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate("88.1234"), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z") },
     ];
     const { read, computeCalls, recorded } = harness({ now: "2026-11-30T10:00:00Z", served });
     const rows = await read();
@@ -251,6 +253,53 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     const { read, computeCalls } = harness({ now: "2026-12-01T01:00:00Z", deadlineAt: null });
     const rows = await read();
     expect(rows.map((row) => row.eatbid.kind)).toEqual(["not-computed", "not-computed", "not-computed"]);
+    expect(computeCalls).toHaveLength(0);
+  });
+});
+
+describe("명단이 나온 뒤 사업장이 마감 전에 본 값(#1617)", () => {
+  const OPENED = "2026-12-01T02:00:00Z";
+  const NATIONAL: ServedValueRecord = {
+    supplierPartyId: null, method: "national-rule", methodVersion: "national-1", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z"),
+  };
+  const ownLine = (supplierPartyId: bigint, text: string): ServedValueRecord => ({
+    supplierPartyId, method: "learned", methodVersion: "learned-1", baseRelativeRate: rate(text), lastServedAt: Temporal.Instant.from("2026-11-30T09:00:00Z"),
+  });
+
+  test("업체 줄이 있는 사업장은 그 값이고, 전국 줄이 없으면 다시 고르지 않는다", async () => {
+    const { served, computeCalls, recorded } = harness({ now: OPENED, served: [ownLine(7702n, "88.3000")] });
+    // 1은 본 값이 없고 3은 업체로 이어지지 않아 자기 줄이 있을 수 없다. 둘 다 싣지 않는다.
+    expect([...await served()]).toEqual([[2n, "learned-1 88.3000"]]);
+    expect(computeCalls).toHaveLength(0);
+    expect(recorded).toHaveLength(0);
+  });
+
+  test("전국 줄은 그 값을 본 사업장에만 준다 — 자기 값이 있었을 사업장은 다시 고른 값으로 채우지 않고 비운다", async () => {
+    const cells = { "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0700") };
+    const { served, computeCalls } = harness({ now: OPENED, served: [NATIONAL], cells });
+    expect([...await served()].sort(([a], [b]) => Number(a - b))).toEqual([[2n, "national-1 88.0500"], [3n, "national-1 88.0500"]]);
+    // 업체로 이어지지 않은 3은 고를 것이 없다.
+    expect(computeCalls.map((call) => [call.purpose, call.businessIds])).toEqual([["closed", [1n, 2n]]]);
+  });
+
+  test("마감 뒤 칸이 장부에서 가져온 값과 같다 — 두 칸이 같은 규칙을 쓴다", async () => {
+    for (const splitsValues of [false, true]) {
+      const cells: Record<string, NoticeValueCellRecord> = {
+        "1": valueCell("learned", "88.1234"), "2": valueCell("national-rule", "88.0700"), "3": { kind: "not-computed", readFailed: true },
+      };
+      for (const lines of [[], [NATIONAL], [ownLine(7701n, "88.5500")], [ownLine(7701n, "88.5500"), NATIONAL]]) {
+        const subject = harness({ now: OPENED, served: lines, cells, splitsValues });
+        const fromCell = (await subject.read()).flatMap((row) =>
+          row.eatbid.kind === "value" && row.eatbid.basis === "served-before-close" ? [[row.registeredBusinessId, String(row.eatbid.position.baseRelativeRate)]] : []);
+        const received = [...await subject.served()].map(([id, text]) => [id, text.split(" ")[1]]).sort(([a], [b]) => Number((a as bigint) - (b as bigint)));
+        expect(received).toEqual(fromCell);
+      }
+    }
+  });
+
+  test("마감 시각을 모르면 언제까지가 마감 전인지 몰라 아무 값도 내지 않는다", async () => {
+    const { served, computeCalls } = harness({ now: OPENED, deadlineAt: null, served: [ownLine(7702n, "88.3000"), NATIONAL] });
+    expect((await served()).size).toBe(0);
     expect(computeCalls).toHaveLength(0);
   });
 });

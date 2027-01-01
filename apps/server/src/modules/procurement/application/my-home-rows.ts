@@ -79,7 +79,7 @@ export function openedCandidatesOf(read: {
   readonly roster: readonly MyHomeRosterFactRecord[];
   readonly observed: readonly ObservedLedgerRoundRecord[];
 }): MyHomeCandidate[] {
-  return mergedLedgerRowsOf<MyHomeRosterFactRecord, MyHomeCandidate>({
+  return [...mergedLedgerRowsOf<MyHomeRosterFactRecord, MyHomeCandidate>({
     ...read,
     rosterRow: (fact, registeredBusinessId) => {
       const { outcome, own } = ledgerResultOf(fact);
@@ -135,7 +135,7 @@ export function openedCandidatesOf(read: {
         partyFact: party === null ? null : { ...round, supplierPartyId: party },
       };
     },
-  });
+  })];
 }
 
 /** 다시 계산한 값을 붙인다. 물을 업체가 없거나 값이 없으면 `계산 전`이다(장부 `include=replay`와 같다). */

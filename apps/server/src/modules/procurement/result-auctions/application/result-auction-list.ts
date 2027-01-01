@@ -5,6 +5,7 @@
  * 공고를 고르는 일은 결과 기간 셈 칸(`ResultTallies`)이, 공고 결과와 대표 값은 `auction-representative`가 한다. 같은 칸·같은 규칙을 쓰므로 같은
  * 구간이면 건수가 결과 기간 집계의 갈래 수, 비교 건수가 값 방식 집계의 숫자와 맞는다.
  */
+import type { LongComputation } from "../../../../platform/event-loop/long-computation";
 import type { KstDate } from "../../domain/kst-day";
 import { auctionResultOf } from "../../application/auction-representative";
 import type { MyAuctionLedgerResult } from "../../application/my-auction-ledger-result";
@@ -22,7 +23,7 @@ export type CompareKind = "replay-only" | "mine-only" | "both" | "neither" | "no
 
 /**
  * 공고 하나를 방식 하나로 견준 갈래다. 내 값 낙찰은 내 사업장 어느 곳이든 실제로 낙찰한 것이고, 그 방식 낙찰은 사업장 값 가운데 하나라도 그 값이면
- * 낙찰인 것이다 — 값 방식 집계(`comparisonsOf`)와 같은 판정이다.
+ * 낙찰인 것이다 — 값 방식 집계(`comparisonOf`)와 같은 판정이다.
  */
 export function compareKindOf(entries: readonly ResultTallyEntry[], pick: ReplayPick): CompareKind {
   const valued = entries.flatMap((entry) => {
@@ -86,9 +87,10 @@ const COUNT_FIELD: Readonly<Record<MyAuctionLedgerResult, Exclude<keyof ResultAu
 };
 
 /** 공고 단위 결과 건수다. 여섯 갈래의 합이 `total`이다. */
-export function countsOf(auctions: readonly ResultTallyAuction[]): ResultAuctionCounts {
+export async function countsOf(work: LongComputation, auctions: readonly ResultTallyAuction[]): Promise<ResultAuctionCounts> {
   const counts = { total: 0, won: 0, aboveFloor: 0, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0 };
   for (const { entries } of auctions) {
+    if (work.due()) await work.turn();
     counts.total += 1;
     counts[COUNT_FIELD[auctionResultOf(entries)]] += 1;
   }
@@ -96,10 +98,11 @@ export function countsOf(auctions: readonly ResultTallyAuction[]): ResultAuction
 }
 
 /** 방식 넷의 비교 건수다. 견준 공고 안에서 센다. */
-export function compareCountsOf(auctions: readonly ResultTallyAuction[]): ResultAuctionCompareCounts[] {
-  return RESULT_AUCTION_PICKS.map((method) => {
+export function compareCountsOf(work: LongComputation, auctions: readonly ResultTallyAuction[]): Promise<ResultAuctionCompareCounts[]> {
+  return work.map(RESULT_AUCTION_PICKS, async (method) => {
     const counts = { method, compared: 0, replayOnly: 0, mineOnly: 0, both: 0 };
     for (const { entries } of auctions) {
+      if (work.due()) await work.turn();
       const kind = compareKindOf(entries, method);
       if (kind === "not-compared") continue;
       counts.compared += 1;
@@ -126,12 +129,4 @@ export function daysOf(filtered: readonly ResultTallyAuction[], page: readonly R
     byDay.set(day, count);
   }
   return [...byDay].sort(([left], [right]) => right.localeCompare(left)).map(([day, count]) => ({ day, ...count }));
-}
-
-/** 개찰 늦은 순, 같은 시각이면 공고 id 큰 순이다. 개찰 시각을 모르는 칸은 맨 뒤다. */
-export function latestFirst(left: ResultTallyAuction, right: ResultTallyAuction): number {
-  const leftAt = left.entries[0]?.openedAt?.epochMilliseconds ?? Number.NEGATIVE_INFINITY;
-  const rightAt = right.entries[0]?.openedAt?.epochMilliseconds ?? Number.NEGATIVE_INFINITY;
-  if (leftAt !== rightAt) return rightAt > leftAt ? 1 : -1;
-  return left.auctionAttemptId === right.auctionAttemptId ? 0 : left.auctionAttemptId < right.auctionAttemptId ? 1 : -1;
 }

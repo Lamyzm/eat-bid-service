@@ -1,9 +1,10 @@
 /**
- * @module 책임: 접힌 명단 그림의 자리 셈을 맡는다. 위 띠에는 명단 전체가 서고, 아래 띠는 하한과 낙찰값과 내 값이 모인 구간만 늘려 이름표를 붙인다. 자릿수를 빠뜨린
- * 투찰처럼 멀리 떨어진 값은 띠의 끝에 세워, 그 하나 때문에 나머지가 한 점으로 뭉치지 않게 한다.
+ * @module 책임: 접힌 명단 그림의 자리 셈을 맡는다. 위 띠에는 명단 전체가 서고, 아래 띠는 하한과 낙찰값과 내 값이 모인 구간만 늘려 이름표를 붙인다. 넣지 않은 사업장은 내 값
+ * 자리에 받은 추천이 서고, 명단에 없는 값이라 아래 띠에만 둔다. 자릿수를 빠뜨린 투찰처럼 멀리 떨어진 값은 띠의 끝에 세워, 그 하나 때문에 나머지가 한 점으로 뭉치지 않게 한다.
  */
 import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
 import { rateDigits, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { winningRoomOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/winning-room';
 import { beamDomain } from './beam';
 import type { Spot, SpotKind } from './spots';
 
@@ -31,7 +32,7 @@ export interface StripDot {
 }
 
 export interface StripTag {
-  readonly key: 'floor' | 'won' | 'mine';
+  readonly key: 'floor' | 'won' | 'mine' | 'offer';
   readonly text: string;
   readonly x: number;
   readonly y: number;
@@ -46,13 +47,15 @@ export interface StripLens {
   /** 하한부터 낙찰값까지다. 이 안에 넣었으면 낙찰이다. */
   readonly winning: { readonly x: number; readonly width: number } | null;
   readonly dots: readonly StripDot[];
+  /** 받은 추천의 자리다. 하한보다 낮으면 빈 마름모로 그린다. */
+  readonly offer: { readonly x: number; readonly low: boolean } | null;
   readonly tags: readonly StripTag[];
 }
 
 export interface StripBeamView {
   readonly y: number;
   readonly dots: readonly StripDot[];
-  /** 늘려 볼 하한도 낙찰값도 내 값도 모르면 null이다. */
+  /** 늘려 볼 하한도 낙찰값도 내 값도 추천도 모르면 null이다. */
   readonly lens: StripLens | null;
 }
 
@@ -72,8 +75,10 @@ export function stripBeam(input: {
   readonly spots: readonly Spot[];
   readonly floor: Rate | null;
   readonly floorRate: number;
+  /** 고른 사업장이 넣지 않은 이 공고에서 마감 전에 받은 추천이다. */
+  readonly offer: Rate | null;
 }): StripBeamView {
-  const { width, height, floor, floorRate } = input;
+  const { width, height, floor, floorRate, offer } = input;
   const spots = input.spots.toSorted(
     (left, right) => DRAW_ORDER[left.kind] - DRAW_ORDER[right.kind]
   );
@@ -90,9 +95,12 @@ export function stripBeam(input: {
   );
   const won = spots.find(({ kind }) => kind === 'won') ?? null;
   const mine = spots.find(({ kind }) => kind === 'mine') ?? null;
-  const marks = [floor, won?.rate ?? null, mine?.rate ?? null].flatMap((rate) =>
-    rate === null || rate.at < low || rate.at > high ? [] : [rate.at]
-  );
+  const marks = [
+    ...[floor, won?.rate ?? null, mine?.rate ?? null].flatMap((rate) =>
+      rate === null || rate.at < low || rate.at > high ? [] : [rate.at]
+    ),
+    ...(offer === null ? [] : [offer.at])
+  ];
   if (marks.length === 0) return { y: TOP, dots, lens: null };
 
   const least = Math.min(...marks);
@@ -102,7 +110,7 @@ export function stripBeam(input: {
   const lensX = (at: number) => ((at - from) / (to - from)) * width;
   const y = Math.round(height * 0.63);
   const isInside = (at: number) => at >= from && at <= to;
-  const winX = won === null || floor === null ? null : lensX(won.rate.at);
+  const room = winningRoomOf(floor, won?.rate ?? null);
   const floorX = floor === null || !isInside(floor.at) ? null : lensX(floor.at);
   return {
     y: TOP,
@@ -113,9 +121,9 @@ export function stripBeam(input: {
       window: { x: xOf(from), width: Math.max(2, xOf(to) - xOf(from)), half: WINDOW },
       floorX,
       winning:
-        winX === null || floorX === null || winX < floorX
+        room === null || floorX === null
           ? null
-          : { x: floorX, width: Math.max(2, winX - floorX) },
+          : { x: floorX, width: Math.max(2, lensX(room.won.at) - floorX) },
       dots: spots
         .filter(({ rate }) => isInside(rate.at))
         .map(({ key, kind, rate }) => ({
@@ -124,7 +132,9 @@ export function stripBeam(input: {
           x: lensX(rate.at),
           radius: kind === 'won' || kind === 'mine' ? 7 : 5
         })),
-      tags: tagsOf({ width, y, lensX, isInside, floor, won, mine })
+      offer:
+        offer === null ? null : { x: lensX(offer.at), low: floor !== null && offer.at < floor.at },
+      tags: tagsOf({ width, y, lensX, isInside, floor, won, mine, offer })
     }
   };
 }
@@ -145,7 +155,7 @@ function domainOf(
     : [Math.min(...inside) - EDGE, Math.max(...inside) + EDGE];
 }
 
-/** 하한과 내 값은 띠 아래, 낙찰은 위에 선다. 아래의 둘이 겹치면 뒤의 것이 한 단 내려간다. */
+/** 하한은 띠 아래, 낙찰은 위에 선다. 내 값은 아래에 서고, 추천은 아래가 차 있으면 위로 간다. 설 자리가 다 찼으면 아래에서 한 단 더 내려간다. */
 function tagsOf(input: {
   readonly width: number;
   readonly y: number;
@@ -154,39 +164,23 @@ function tagsOf(input: {
   readonly floor: Rate | null;
   readonly won: Spot | null;
   readonly mine: Spot | null;
+  readonly offer: Rate | null;
 }): readonly StripTag[] {
-  const { width, y, lensX, isInside, floor, won, mine } = input;
-  const place = (text: string, at: number) => {
+  const { width, y, lensX, isInside, floor, won, mine, offer } = input;
+  const [above, below, lower] = [y - TAG_RISE, y + TAG_DROP, y + TAG_DROP + TAG_STEP];
+  const placed: (StripTag & { readonly half: number })[] = [];
+  const put = (key: StripTag['key'], name: string, rate: Rate | null, lines: readonly number[]) => {
+    if (rate === null || !isInside(rate.at)) return;
+    const text = `${name} ${rateDigits(rate)}`;
     const half = nameWidth(text) / 2;
-    return { half, x: clamp(lensX(at), half, Math.max(half, width - half)) };
+    const x = clamp(lensX(rate.at), half, Math.max(half, width - half));
+    const isFree = (line: number) =>
+      placed.every((tag) => tag.y !== line || Math.abs(tag.x - x) >= tag.half + half + TAG_GAP);
+    placed.push({ key, text, x, half, y: lines.find(isFree) ?? lower });
   };
-  const floorTag = floor === null || !isInside(floor.at) ? null : `하한 ${rateDigits(floor)}`;
-  const mineTag =
-    mine === null || !isInside(mine.rate.at) ? null : `${mine.name} ${rateDigits(mine.rate)}`;
-  const below =
-    floor === null || floorTag === null ? null : { text: floorTag, ...place(floorTag, floor.at) };
-  const own =
-    mine === null || mineTag === null ? null : { text: mineTag, ...place(mineTag, mine.rate.at) };
-  const isOver =
-    below !== null && own !== null && Math.abs(below.x - own.x) < below.half + own.half + TAG_GAP;
-  const wonTag =
-    won === null || !isInside(won.rate.at) ? null : `${won.name} ${rateDigits(won.rate)}`;
-  return [
-    ...(below === null
-      ? []
-      : [{ key: 'floor' as const, text: below.text, x: below.x, y: y + TAG_DROP }]),
-    ...(won === null || wonTag === null
-      ? []
-      : [{ key: 'won' as const, text: wonTag, x: place(wonTag, won.rate.at).x, y: y - TAG_RISE }]),
-    ...(own === null
-      ? []
-      : [
-          {
-            key: 'mine' as const,
-            text: own.text,
-            x: own.x,
-            y: y + TAG_DROP + (isOver ? TAG_STEP : 0)
-          }
-        ])
-  ];
+  put('floor', '하한', floor, [below]);
+  put('won', won?.name ?? '', won?.rate ?? null, [above]);
+  put('mine', mine?.name ?? '', mine?.rate ?? null, [below]);
+  put('offer', '추천', offer, [below, above]);
+  return placed.map(({ key, text, x, y: line }) => ({ key, text, x, y: line }));
 }

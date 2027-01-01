@@ -5,6 +5,7 @@
 import { EAT_AMOUNT_CHANGED, EAT_PAGE_CHANGED, FILL_EAT_AMOUNT, READ_EAT_PAGE } from '../judge/eat-page-messages';
 import type { ServerResult } from '../judge/server-facts';
 import type { PanelPorts } from './controller';
+import { panelPresence, type PanelPresenceHost } from './panel-presence';
 
 /**
  * background 요청 이름이다. background 칸은 judge를 부를 수 없어 background/panel-requests.ts가 같은 글자를 따로 들고 있다 —
@@ -25,11 +26,11 @@ type BackgroundRequest =
 
 /** 이 모듈이 쓰는 크롬 API의 최소 모양이다. 시험에서 가짜를 넣을 수 있게 전역 대신 인자로 받는다. */
 export interface PanelBrowserHost {
-  readonly runtime: {
+  readonly runtime: PanelPresenceHost['runtime'] & {
     sendMessage(message: unknown): Promise<unknown>;
     onMessage: { addListener(listener: (message: unknown, sender: { readonly tab?: { readonly id?: number } }) => void): void };
   };
-  readonly tabs: {
+  readonly tabs: PanelPresenceHost['tabs'] & {
     query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number; readonly windowId?: number }[]>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
     onActivated: { addListener(listener: (active: { readonly windowId: number }) => void): void };
@@ -66,6 +67,14 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
   const frontTab = async () => (await host.tabs.query({ active: true, currentWindow: true }))[0];
   /** 패널이 보고 있는 탭이다. 사이드 패널은 창마다 하나라 그 창의 앞 탭이다. */
   const viewedTab = async () => namedTab ?? (await frontTab())?.id;
+  // 크롬이 사이드 패널 자리에 다른 패널을 보이면 우리 문서는 숨은 채 남을 수 있다. 그동안은 열려 있는 것으로 치지 않는다. 사이드 패널 문서는
+  // `hidden`으로 시작해 조금 뒤에야 보인다는 신호를 받는다. 그 신호가 늦거나 빠지면 단추가 패널과 함께 남으므로, 지금 상태가 아니라 숨었다는
+  // 신호를 받은 때만 숨은 것으로 본다.
+  let covered = false;
+  const joinViewedTab = panelPresence(host, async () => {
+    const tabId = await viewedTab();
+    return covered ? undefined : tabId;
+  });
   const toEatTab = async (message: unknown) => {
     const tabId = await viewedTab();
     if (tabId === undefined) return null;
@@ -114,7 +123,13 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     openHelp: (anchor) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-help', anchor } satisfies BackgroundRequest).catch(() => undefined);
     },
-    onRefresh(listener) {
+    onRefresh(refresh) {
+      // 다시 모을 때의 신호는 보고 있는 탭이나 그 탭의 화면이 바뀌었다는 신호이기도 하다. 그때마다 통로도 그 탭에 맞춘다.
+      const listener = () => {
+        joinViewedTab();
+        refresh();
+      };
+      joinViewedTab();
       host.runtime.onMessage.addListener((message, sender) => {
         if (messageType(message) === EAT_PAGE_CHANGED) whenViewed(sender.tab?.id, listener);
       });
@@ -124,7 +139,9 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
       });
       // 사이트에서 로그인하고 돌아오면 패널이 다시 보인다. 그때 세션부터 다시 묻는다.
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') listener();
+        covered = document.visibilityState !== 'visible';
+        if (covered) joinViewedTab();
+        else listener();
       });
     },
     onReturn(listener) {
