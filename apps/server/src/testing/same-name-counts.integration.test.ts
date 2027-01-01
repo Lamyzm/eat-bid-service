@@ -109,7 +109,7 @@ async function registeredScreens(api: TestSql) {
     const { bidders } = schoolBidders;
     const itemUnread = await Effect.runPromise(school.bidders(organizationId, { months: 12, itemFilter: { kind: "unknown" }, floorSplit: false }));
     const schoolRounds = await Effect.runPromise(new ListOrganizationRounds(new DrizzleOrganizationRoundReader(database), clock)
-      .execute({ organizationId, months: 12, itemFilter: { kind: "all" }, floorRate: null, before: null, pointsLimit: 0 }));
+      .execute({ organizationId, months: 12, itemFilter: { kind: "all" }, floorRate: null, before: null, around: null, pointsLimit: 0 }));
     const periods = await Effect.runPromise(new GetMyResultPeriods(snapshot, tallies, ledgerRows, clock).execute({ workspaceId, businessIds: null, daysOfMonth: null }));
     const firm = await Effect.runPromise(new GetFirmDetail(new DrizzleFirmDetailReader(database), { holdsPass: async () => true }, clock).profile({
       workspaceId, supplierPartyId: MY_PARTY_ID, scope: { period: "12m", awardMethodId: null, floorRate: null }, mostEnteredByDefault: false,
