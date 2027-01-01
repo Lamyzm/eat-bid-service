@@ -5,7 +5,7 @@ import { MAX_ROSTER_ROWS } from "../../domain/roster-limits";
 import { DrizzleOwnBidReader } from "./drizzle-own-bid-reader";
 
 const lineageRow = {
-  build_id: "601", source_release_id: "0f5f5d3c-6a1b-4f2e-9c8d-1a2b3c4d5e6f", calc_version: "mart-r1",
+  mart_name: "org_round_summary", build_id: "601", source_release_id: "0f5f5d3c-6a1b-4f2e-9c8d-1a2b3c4d5e6f", calc_version: "mart-r1",
   computed_at: "2026-09-07T00:10:00Z", region_scheme: null, coverage: null,
 };
 

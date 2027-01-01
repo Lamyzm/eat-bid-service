@@ -1,9 +1,9 @@
 /**
  * @module 책임: 새 업체 한 바퀴 e2e(#530)가 실제 migration DB 위에서 쓸 결정적 공고·투찰 seed와 그 좌표(번호·공고번호)를 빌려준다.
  *
- * 업체 셋이 서로 다른 값 출처를 받도록 만든다. 기록 많은 업체는 직전 달에 하한 90% 회차 75건(맞춤 문턱 70 위)을 넣었고 하한 90%
- * 열린 공고 하나에 학습 맞춤 값이 있으며(ADR 0076), 기록 적은
- * 업체는 5건만 넣었으며, 기록 없는 업체의 번호는 원본에 없다. 세 업체 모두 같은 참가제한지역(김해)의 열린 공고를 받는다 — 앞의 둘은
+ * 업체 셋이 한 공고에서 서로 다른 값을 받도록 만든다(ADR 0156 결정 2). 기록 많은 업체는 직전 달에 하한 90% 회차 75건(맞춤 문턱 70 위)을 넣었고
+ * 하한 90% 열린 공고 하나에 K2 값 목록이 있으며, 기록 적은 업체는 5건만 넣어 K2가 없고, 기록 없는 업체의 번호는 원본에 없다. K2가 없는 두 업체는 기록
+ * 많은 업체의 목록에서 다음 값을 받는다. 세 업체 모두 같은 참가제한지역(김해)의 열린 공고를 받는다 — 앞의 둘은
  * 지난 투찰의 지역으로, 마지막은 운영자가 정한 지역으로. 시각은 harness가 고정한 기준 시각에서 계산하므로 언제 돌려도 같은 값이
  * 나온다. 번호는 모두 검증번호만 맞춘 합성 번호다(실제 업체 번호가 아니다).
  */
@@ -13,19 +13,22 @@ import { Temporal } from "@eatbid/domain";
 const BUSINESS_NUMBER_SCHEME_ID = 9007199254740993n;
 
 export const JOURNEY_FIRMS = {
-  /** 직전 달 하한 90% 회차 75건. 하한 90% 공고에 학습 맞춤 값을 받는다(이번 달 맞춤 값은 학습 값이 없을 때 물러설 자리다). */
+  /** 직전 달 하한 90% 회차 75건. 하한 90% 공고에 자기 K2 값을 받는다. */
   many: { businessNumber: "9000000108", supplierPartyId: 8_401n, rounds: 75 },
-  /** 직전 달 5건. 맞춤 문턱 아래라 전국 규칙 값을 받는다(#497). */
+  /** 직전 달 5건. 맞춤 문턱 아래라 K2가 없어 같은 공고의 목록에서 둘째 값을 받는다. */
   few: { businessNumber: "9000000113", supplierPartyId: 8_402n, rounds: 5 },
   /** 원본에 없는 번호. 운영자가 지역을 정해야 넣을 공고가 열린다(#482). */
   none: { businessNumber: "9000000127" },
 } as const;
 
 /**
- * 기록 많은 업체가 하한 90% 공고(`floor90`)에 받는 학습 맞춤 배수(만분율)다. 90% × 0.9930 = 기초금액 대비 89.370%다. 이번 달 맞춤 값과
- * 다른 값이어야 화면이 학습 값을 실제로 그렸는지 가를 수 있다.
+ * 기록 많은 업체가 하한 90% 공고(`floor90`)에 받는 K2 배수(만분율)와 그 값 목록이다. 90% × 0.9930 = 기초금액 대비 89.370%다. 뒤의 두 값은 K2가 없는
+ * 두 업체가 넣은 횟수 순서로 받는다(0.9960 → 89.640%, 0.9900 → 89.100%). 값 작업이 쓰는 줄에는 늘 목록이 있고, 목록이 없는 줄은 `계산 전`이다.
  */
-export const JOURNEY_LEARNED = { multipleTenThousandths: 9_930, percent: "89.370%" } as const;
+export const JOURNEY_LEARNED = {
+  ticketMultiples: [9_930, 9_960, 9_900, ...Array.from({ length: 17 }, (_, index) => 9_970 + index * 10)],
+  percents: { many: "89.370%", few: "89.640%", none: "89.100%" },
+} as const;
 
 /** 운영자가 기록 없는 업체에 정할 참가제한지역이다. 기록 있는 두 업체의 지난 투찰 지역과 같다. */
 export const JOURNEY_AREA_CODE_VALUE_ID = 8_200n;
@@ -167,7 +170,7 @@ function openAuctionsSql(now: Temporal.Instant): string {
 
 /**
  * 학습 맞춤 모형 build 하나와 값 build 하나다. 값 줄은 기록 많은 업체 × `floor90` 공고 하나이고 그 공고의 최신 개정본을 쓴 값이라
- * 입력 열 비교 없이 그대로 나간다. 나머지 공고는 값 줄이 없어 이번 달 맞춤이나 전국 규칙으로 물러선다.
+ * 입력 열 비교 없이 그대로 나간다.
  */
 function learnedPickSql(now: Temporal.Instant): string {
   const at = now.subtract({ hours: 2 }).toString();
@@ -187,10 +190,11 @@ function learnedPickSql(now: Temporal.Instant): string {
       'research-freeze', '${"5".repeat(64)}', 'c31b5654dfefd367', '${months(36)}', '${months(2)}', '${months(1)}', 1.047613,
       1.0000, 600, 52194, 282436, 3, 70, null, 7, 20261204);
   insert into mart.learned_pick_value
-    (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths, expected_position_wins,
-     memory_round_count, model_build_id)
+    (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths, ticket_multiples,
+     expected_position_wins, memory_round_count, model_build_id, computed_in_build_id)
   values (${LEARNED_VALUE_BUILD_ID}, ${JOURNEY_FIRMS.many.supplierPartyId}, ${floor90}, ${revisionOf(floor90)},
-      ${JOURNEY_LEARNED.multipleTenThousandths}, 0.5, ${JOURNEY_FIRMS.many.rounds}, ${LEARNED_MODEL_BUILD_ID});
+      ${JOURNEY_LEARNED.ticketMultiples[0]}, array[${JOURNEY_LEARNED.ticketMultiples.join(", ")}]::smallint[],
+      0.5, ${JOURNEY_FIRMS.many.rounds}, ${LEARNED_MODEL_BUILD_ID}, ${LEARNED_VALUE_BUILD_ID});
   update mart.build set status = 'verified', computed_at = '${at}', row_count = 1
    where build_id in (${LEARNED_MODEL_BUILD_ID}, ${LEARNED_VALUE_BUILD_ID});
   update mart.build set status = 'active', activated_at = '${at}'

@@ -157,7 +157,7 @@ try {
         },
         areaCodeValueId: JOURNEY_AREA_CODE_VALUE_ID.toString(),
         auctions: JOURNEY_AUCTIONS,
-        learnedPercent: JOURNEY_LEARNED.percent
+        percents: JOURNEY_LEARNED.percents
       })
     };
     let exitCode: number;
