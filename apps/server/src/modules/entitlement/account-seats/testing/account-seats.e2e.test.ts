@@ -50,7 +50,7 @@ describe("운영자 계정 자리 HTTP 경계", () => {
     });
   });
 
-  test("빈 고르기, 모르는 품목, 모르는 key는 400이고, DB에 닿지 못하면 빈 자리가 아니라 503이다", async () => {
+  test("빈 고르기, 모르는 품목, 모르는 key와 조건은 400이고, DB에 닿지 못하면 빈 자리가 아니라 503이다", async () => {
     await withServer(true, async (server) => {
       const post = (body: object) => request(server).post(seats).set("Origin", origin).send(body);
       for (const body of [
@@ -62,6 +62,8 @@ describe("운영자 계정 자리 HTTP 경계", () => {
       expect((await post(command)).status).toBe(503);
       expect((await request(server).get(seats)).status).toBe(503);
       expect((await request(server).get(allSeats)).status).toBe(503);
+      expect((await request(server).get(allSeats).query({ include: "whole-sido" })).status).toBe(503);
+      expect((await request(server).get(allSeats).query({ include: "all" })).status).toBe(400);
       expect((await request(server).delete(seat).set("Origin", origin)).status).toBe(503);
     });
   });

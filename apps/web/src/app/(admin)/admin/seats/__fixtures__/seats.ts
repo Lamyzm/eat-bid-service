@@ -32,7 +32,12 @@ export const seatAccount = (
   ...over
 });
 
-/** 부산 전체와 경남 네 곳이다. 김해시 육류에 홍길동만 있고, 의령군은 최근 1년 공고가 없다. 서버처럼 코드 차례로 둔다. */
+const GYEONGNAM_WHOLE = { area: GYEONGNAM, auctionCount: 1030 };
+
+/**
+ * 부산 전체와 경남 네 곳이다. 김해시 육류에 홍길동만 있고, 의령군을 적은 공고는 최근 1년에 없다. 경남 전체로 열린 공고는 네 곳에 모두 열린다.
+ * 서버처럼 코드 차례로 둔다.
+ */
 export function seatsResponse(
   over: Partial<OperatorSeatsV1Response> = {}
 ): OperatorSeatsV1Response {
@@ -55,11 +60,11 @@ export function seatsResponse(
         regionScheme: 'eat:eligibility-area'
       },
       areas: [
-        { areaCodeValueId: BUSAN.codeValueId, auctionCount: 1200 },
-        { areaCodeValueId: GIMHAE.codeValueId, auctionCount: 340 },
-        { areaCodeValueId: NAMHAE.codeValueId, auctionCount: 12 },
-        { areaCodeValueId: UIRYEONG.codeValueId, auctionCount: 0 },
-        { areaCodeValueId: CHANGWON.codeValueId, auctionCount: 560 }
+        { areaCodeValueId: BUSAN.codeValueId, auctionCount: 1200, wholeSido: null },
+        { areaCodeValueId: GIMHAE.codeValueId, auctionCount: 340, wholeSido: GYEONGNAM_WHOLE },
+        { areaCodeValueId: NAMHAE.codeValueId, auctionCount: 12, wholeSido: GYEONGNAM_WHOLE },
+        { areaCodeValueId: UIRYEONG.codeValueId, auctionCount: 0, wholeSido: GYEONGNAM_WHOLE },
+        { areaCodeValueId: CHANGWON.codeValueId, auctionCount: 560, wholeSido: GYEONGNAM_WHOLE }
       ]
     },
     asOf: SEATS_AS_OF,

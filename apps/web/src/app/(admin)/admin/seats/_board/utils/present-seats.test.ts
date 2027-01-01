@@ -4,6 +4,7 @@ import {
   BUSAN,
   CHANGWON,
   GIMHAE,
+  GYEONGNAM,
   NAMHAE,
   UIRYEONG,
   seatAccount,
@@ -59,7 +60,46 @@ describe('자리 표에 보일 지역', () => {
     const view = arrangeSeats(unknown, { ...FIRST, showEmpty: true });
     expect(view.quiet).toEqual([]);
     expect(view.sections[0]?.rows).toHaveLength(5);
-    expect(unknown[0]?.auctionCount).toBeNull();
+    expect([unknown[1]?.auctionCount, unknown[1]?.wholeSido]).toEqual([null, null]);
+  });
+
+  test('지역을 적은 공고와 시도 전체 공고를 더하지 않고 따로 적으며, 따로 열리는 시도 전체가 없는 곳에는 적지 않는다', () => {
+    const counts = (name: string) => {
+      const row = rows.find((candidate) => candidate.name === name);
+      return [row?.auctionCount, row?.wholeSido];
+    };
+    const whole = { sido: '경남', auctionCount: 1030 };
+    expect(counts('김해시')).toEqual([340, whole]);
+    expect(counts('의령군')).toEqual([0, whole]);
+    expect(counts('전체')).toEqual([1200, null]);
+  });
+
+  test('다른 시도의 전체 공고가 열리는 지역에는 그 시도의 이름을 적는다', () => {
+    const response = seatsResponse();
+    const areas = response.auctionCounts!.areas.map((area) =>
+      area.areaCodeValueId === BUSAN.codeValueId
+        ? { ...area, wholeSido: { area: GYEONGNAM, auctionCount: 7 } }
+        : area
+    );
+    const [busan] = seatRows(
+      { ...response, auctionCounts: { ...response.auctionCounts!, areas } },
+      null
+    );
+    expect([busan?.sido, busan?.wholeSido]).toEqual(['부산', { sido: '경남', auctionCount: 7 }]);
+  });
+
+  test('시도 전체 공고 수를 싣지 않는 옛 서버의 답이면 지역 공고 수만 적는다', () => {
+    const response = seatsResponse();
+    const areas = response.auctionCounts!.areas.map(({ areaCodeValueId, auctionCount }) => ({
+      areaCodeValueId,
+      auctionCount
+    }));
+    const old = seatRows(
+      { ...response, auctionCounts: { ...response.auctionCounts!, areas } },
+      null
+    );
+    expect(old.map((row) => row.auctionCount)).toEqual(rows.map((row) => row.auctionCount));
+    expect(old.every((row) => row.wholeSido === null)).toBe(true);
   });
 
   test('이름으로 찾으면 비었거나 공고가 없던 지역도 그대로 나온다', () => {

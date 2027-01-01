@@ -65,6 +65,23 @@ describe('자리 넣기와 빼기', () => {
   });
 });
 
+describe('자리 목록 읽기', () => {
+  test('시도 전체로 열린 공고 수를 함께 묻고, 그 수가 없는 옛 서버의 답도 그대로 받는다', async () => {
+    const old = { auctionCounts: { areas: [{ areaCodeValueId: '153', auctionCount: 12 }] } };
+    const { inputs, request } = answering(() => old);
+    expect<unknown>(await listOperatorSeatsWith(request, {})).toEqual({
+      kind: 'seats',
+      response: old
+    });
+    expect(inputs).toEqual([
+      expect.objectContaining({
+        operation: operations.listOperatorSeats,
+        query: { include: 'whole-sido' }
+      })
+    ]);
+  });
+});
+
 describe('자리 읽기의 예상된 실패', () => {
   test('권한이 없으면 볼 수 없음이고, 그 밖의 실패는 그대로 던진다', async () => {
     expect(await listOperatorSeatsWith(failing(403), {})).toEqual({ kind: 'forbidden' });

@@ -1,12 +1,13 @@
 /**
- * @module 책임: 누른 자리에 다른 단추가 들어선 뒤 두 번 누르기가 끝날 때까지 온 누름을 버린다(#1600).
+ * @module 책임: 누른 자리에 다른 단추가 들어선 뒤 두 번 누르기가 끝날 때까지 온 누름과, 누르고 있는 Enter가 되풀이하는 누름을 버린다(#1600).
  *
  * 표의 칸을 두 번 누르면 둘째 누름이 막 열린 창의 `넣기`에 떨어져 모르는 고객이 저장된다. 창이 열릴 때뿐 아니라 고객을 넣어 목록이 밀릴 때,
- * 확인 창이 뜨거나 닫힐 때도 같은 일이 생긴다. 앞 명령이 끝나기 전의 누름은 `useSingleMutation`이 버린다.
+ * 확인 창이 뜨거나 닫힐 때도 같은 일이 생긴다. 키보드도 같다. 창이 열리고 닫힐 때 초점이 저절로 옮겨 가 다음 Enter가 다른 단추에 떨어진다.
+ * 앞 명령이 끝나기 전의 누름은 `useSingleMutation`이 버린다.
  */
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 
 /** Windows가 두 번 누르기로 보는 기본 간격이다. */
 export const doubleClickMs = 500;
@@ -27,8 +28,7 @@ function createClickGuard(): ClickGuard {
     },
     covers,
     swallow: (event) => {
-      // 키보드로 누른 단추는 `detail`이 0이다. 초점은 사람이 옮기므로 엉뚱한 단추에 떨어지지 않는다.
-      if (event.detail === 0 || !covers(event)) return;
+      if (!covers(event)) return;
       event.preventDefault();
       event.stopPropagation();
     }
@@ -38,4 +38,9 @@ function createClickGuard(): ClickGuard {
 export function useClickGuard(): ClickGuard {
   const [guard] = useState(createClickGuard);
   return guard;
+}
+
+/** Enter를 누르고 있으면 브라우저가 단추를 되풀이해 누른다. 한 번 누른 것으로 센다. 두 번 누르기 시간이 지난 뒤에도 이어지므로 따로 버린다. */
+export function dropHeldEnter(event: KeyboardEvent): void {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
 }

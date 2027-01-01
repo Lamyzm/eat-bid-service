@@ -1,5 +1,5 @@
 /**
- * @module 책임: 자리 표를 그린다 — 스크롤해도 위에 붙는 품목 제목, 묶음마다의 줄, 맨 아래에 접어 둔 공고 없는 지역(#1600). 좁은 폭에서는 고른 품목의
+ * @module 책임: 자리 표를 그린다 — 스크롤해도 위에 붙는 품목 제목, 묶음마다의 줄, 맨 아래에 접어 둔 지역 전용 공고가 없는 지역(#1600). 좁은 폭에서는 고른 품목의
  * 칸만 보인다.
  */
 'use client';
@@ -58,14 +58,14 @@ export const SeatTable = memo(function SeatTable({
       <Table aria-label='자리' className='table-fixed border-separate border-spacing-0'>
         <TableHeader className='sticky top-16 z-10 bg-panel'>
           <TableRow className='hover:bg-transparent'>
-            <TableHead scope='col' className={cn(HEAD, 'hidden w-19 ps-4 @4xl/seats:table-cell')}>
+            <TableHead scope='col' className={cn(HEAD, 'hidden w-26 ps-4 @4xl/seats:table-cell')}>
               시도
             </TableHead>
             <TableHead
               scope='col'
-              className={cn(HEAD, 'w-2/5 ps-4 @4xl/seats:w-36 @4xl/seats:ps-2')}
+              className={cn(HEAD, 'w-1/2 ps-4 @4xl/seats:w-36 @4xl/seats:ps-2')}
             >
-              지역, 최근 1년 공고
+              지역별 최근 1년 공고 수
             </TableHead>
             {SEAT_ITEMS.map((item) => (
               <TableHead
@@ -99,7 +99,7 @@ export const SeatTable = memo(function SeatTable({
                   onClick={() => onQuietOpen(!quietOpen)}
                   className='-ms-2 gap-1 px-2 text-label font-semibold text-ink-2 aria-expanded:bg-transparent'
                 >
-                  최근 1년간 지역제한 공고가 없는 곳 {formatCount(board.quiet.length, '곳')}
+                  최근 1년간 지역 전용 공고가 없는 지역 {formatCount(board.quiet.length, '곳')}
                   <Icons.chevronDown
                     aria-hidden
                     className={cn('transition-transform', quietOpen && 'rotate-180')}

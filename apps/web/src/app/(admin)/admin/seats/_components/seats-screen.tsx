@@ -26,6 +26,7 @@ import {
   type SeatView
 } from '../_board/utils/present-seats';
 import { SeatDialog } from '../_seat/components/seat-dialog';
+import { dropHeldEnter } from '../_seat/hooks/use-click-guard';
 import type { PickedCustomer } from '../_utils/picked-customer';
 
 const SEATS_TITLE_ID = 'seats-title';
@@ -50,12 +51,15 @@ export function SeatsScreen({ initial, customer, initialQuery }: SeatsScreenProp
       {read.kind === 'forbidden' ? (
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       ) : (
-        <SeatBoard
-          seats={read.response}
-          failed={failed}
-          customer={customer}
-          initialQuery={initialQuery}
-        />
+        // 칸과 창이 초점을 주고받으므로 한곳에서 버린다. 창은 다른 자리에 그려져도 React 트리를 따라 이 칸을 지난다.
+        <div className='contents' onKeyDownCapture={dropHeldEnter}>
+          <SeatBoard
+            seats={read.response}
+            failed={failed}
+            customer={customer}
+            initialQuery={initialQuery}
+          />
+        </div>
       )}
     </PageFrame>
   );

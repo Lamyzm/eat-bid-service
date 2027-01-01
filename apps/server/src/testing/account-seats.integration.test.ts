@@ -129,9 +129,14 @@ describe("계정 자리 PostgreSQL 저장", () => {
       await owner.unsafe(yearCounts);
       const all = await run(seats.list());
       expect(all.auctionCounts).toMatchObject({ lineage: { buildId: 901n }, fromKst: "2026-01-01", throughKst: "2026-12-31" });
+      // 경남 전체로 열린 공고는 김해와 창원에 모두 열리므로 두 자리에 같은 수가 따로 실린다.
+      const whole = (codeValueId: bigint, auctionCount: number) => ({ area: expect.objectContaining({ codeValueId }), auctionCount });
       expect(all.auctionCounts?.areas).toEqual([
-        { areaCodeValueId: BUSAN, auctionCount: 40 }, { areaCodeValueId: GWANGJU, auctionCount: 30 },
-        { areaCodeValueId: GIMHAE, auctionCount: 12 }, { areaCodeValueId: CHANGWON, auctionCount: 0 }, { areaCodeValueId: MOKPO, auctionCount: 0 },
+        { areaCodeValueId: BUSAN, auctionCount: 40, wholeSido: null },
+        { areaCodeValueId: GWANGJU, auctionCount: 30, wholeSido: whole(JEONNAM_GWANGJU, 0) },
+        { areaCodeValueId: GIMHAE, auctionCount: 12, wholeSido: whole(GYEONGNAM, 70) },
+        { areaCodeValueId: CHANGWON, auctionCount: 0, wholeSido: whole(GYEONGNAM, 70) },
+        { areaCodeValueId: MOKPO, auctionCount: 0, wholeSido: whole(JEONNAM_GWANGJU, 0) },
       ]);
       expect(all.areaGroups.map((group) => [group.sido.code, group.areas.map((area) => area.code)])).toEqual([
         ["02000", ["02000"]], ["05000", ["05000"]], ["15000", ["15653", "15714"]], ["18000", ["18577"]],

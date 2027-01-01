@@ -12,10 +12,13 @@ import type {
 } from '@/api/operator';
 import {
   seatAreaParts,
+  seatAreaText,
   seatCustomerName,
   seatSidoName
 } from '@/app/(admin)/admin/_utils/seat-names';
 import type { PickedCustomer } from '@/app/(admin)/admin/seats/_utils/picked-customer';
+
+type CountedArea = NonNullable<OperatorSeatsV1Response['auctionCounts']>['areas'][number];
 
 export const SEAT_ITEMS: readonly OperatorSeatItem[] = AUCTION_ITEM_ATOMS;
 
@@ -33,10 +36,22 @@ export interface SeatRow {
   /** `SEAT_ITEMS` 차례다. */
   readonly cells: readonly SeatCell[];
   readonly occupied: boolean;
-  /** 최근 1년 공고 수다. 센 표가 아직 없으면 null이고 0건과 다르다. */
+  /** 최근 1년에 이 지역을 적은 공고 수다. 센 표가 아직 없으면 null이고 0건과 다르다. */
   readonly auctionCount: number | null;
+  /**
+   * 이 지역에도 열리는 시도 `전체` 공고다. 이 지역에 든 고객은 두 공고를 모두 보지만, 더하면 같은 시도의 모든 지역에 같은 큰 수가 더해져 지역끼리의
+   * 차이가 묻히므로 따로 적는다. 따로 열리는 시도 `전체`가 없는 지역과 수를 모르는 때는 null이다.
+   */
+  readonly wholeSido: WholeSido | null;
   /** 고르고 들어온 고객이 최근 12달에 이 지역에 투찰한 사업장 수다. */
   readonly pastBidBusinessCount: number;
+}
+
+/** 시도 `전체`는 그 시도의 모든 지역에 열리므로 같은 시도의 줄은 값이 모두 같다. 화면에서는 `공통 공고`라고 부른다. */
+export interface WholeSido {
+  /** 공고가 적은 시도의 이름이다. 광주에는 전남광주의 것이 열리므로 줄의 시도와 다를 수 있다. */
+  readonly sido: string;
+  readonly auctionCount: number;
 }
 
 export interface SidoOption {
@@ -56,7 +71,7 @@ export function seatRows(
     seats.occupied.map((seat) => [`${seat.areaCodeValueId}/${seat.item}`, seat.accounts])
   );
   const auctionCounts = new Map(
-    seats.auctionCounts?.areas.map((area) => [area.areaCodeValueId, area.auctionCount])
+    seats.auctionCounts?.areas.map((area) => [area.areaCodeValueId, area])
   );
   const pastBids = new Map(
     picked?.pastBidAreas.map((area) => [area.areaCodeValueId, area.businessCount])
@@ -68,6 +83,7 @@ export function seatRows(
         item,
         accounts: pickedFirst(accountsAt.get(`${area.codeValueId}/${item}`) ?? [], picked)
       }));
+      const counted = auctionCounts.get(area.codeValueId);
       return {
         areaCodeValueId: area.codeValueId,
         sidoId: group.sido.codeValueId,
@@ -75,11 +91,18 @@ export function seatRows(
         name: seatAreaParts(area).name,
         cells,
         occupied: cells.some((cell) => cell.accounts.length > 0),
-        auctionCount: auctionCounts.get(area.codeValueId) ?? null,
+        auctionCount: counted?.auctionCount ?? null,
+        wholeSido: wholeSidoOf(counted?.wholeSido),
         pastBidBusinessCount: pastBids.get(area.codeValueId) ?? 0
       };
     })
   );
+}
+
+function wholeSidoOf(whole: CountedArea['wholeSido']): WholeSido | null {
+  // 배포가 겹치는 동안의 옛 서버는 이 수를 싣지 않는다.
+  if (whole === undefined || whole === null) return null;
+  return { sido: seatSidoName(whole.area), auctionCount: whole.auctionCount };
 }
 
 /** 구가 있는 시(창원시, 고양시)는 코드가 뒤 번호라 코드 순서로는 맨 끝에 온다. 사람은 이름으로 찾는다. */
@@ -157,7 +180,7 @@ export function arrangeSeats(rows: readonly SeatRow[], view: SeatView): SeatBoar
   return { searching: false, sections, quiet, occupiedCount: occupiedIn(inSido) };
 }
 
-/** 공고 수를 모르면 공고가 없다고 보지 않는다. 0건이어도 그 도 전체로 나온 공고에는 넣을 수 있다. 서버는 그 지역을 적은 공고만 센다. */
+/** 공고 수를 모르면 0건으로 보지 않는다. 시도 전체 공고는 그 시도의 모든 지역에 열려 접을 지역을 가리지 못하므로, 지역을 적은 공고만 본다. */
 const isQuiet = (row: SeatRow) => !row.occupied && row.auctionCount === 0;
 const occupiedIn = (rows: readonly SeatRow[]) => rows.filter((row) => row.occupied).length;
 

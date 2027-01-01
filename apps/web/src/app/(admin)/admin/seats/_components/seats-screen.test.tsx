@@ -249,7 +249,7 @@ describe('자리 화면', () => {
     const { user, screen } = open();
     await user.click(screen.getByRole('switch', { name: '빈 지역도 보기' }));
     const quiet = await screen.findByRole('button', {
-      name: '최근 1년간 지역제한 공고가 없는 곳 1곳'
+      name: '최근 1년간 지역 전용 공고가 없는 지역 1곳'
     });
     expect(screen.queryByText('의령군')).toBeNull();
     await user.click(quiet);

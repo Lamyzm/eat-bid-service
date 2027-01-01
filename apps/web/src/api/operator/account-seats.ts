@@ -40,6 +40,8 @@ export async function listOperatorSeatsWith(
       response: await request({
         operation: operations.listOperatorSeats,
         path: undefined,
+        // 시도 `전체`의 공고 수는 물은 요청에만 실린다. 배포가 겹치는 동안의 옛 서버는 이 경로의 query를 읽지 않아 400 없이 그 수만 빠진다.
+        query: { include: 'whole-sido' },
         signal: input.signal
       })
     };

@@ -36,7 +36,10 @@ export function SeatsScreenSkeleton() {
         <Skeleton className='h-10 w-full rounded-control @4xl/seats:hidden' />
         <div className='grid rounded-panel bg-panel px-4 pt-11'>
           {Array.from({ length: 9 }, (_, index) => (
-            <div key={index} className='flex h-15 items-center border-t border-line'>
+            <div
+              key={index}
+              className='flex h-16 items-center border-t border-line @4xl/seats:h-15'
+            >
               <Skeleton className='h-12 w-full' />
             </div>
           ))}
