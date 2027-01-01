@@ -18,7 +18,7 @@ import {
   enableCommandOf,
   type EnableCommand
 } from '@/app/(admin)/admin/customers/[workspaceId]/_utils/pass-form';
-import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
+import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import {

@@ -1,11 +1,12 @@
 /**
- * @module 책임: 명단이 나오기 전이나 유찰된 공고에서 사업장마다 넣은 값과 eatbid 값을 한 줄로 맞춘다. 이용권이 없어 서버가 주지 않은 값은 잠금으로 남긴다.
+ * @module 책임: 이 공고에서 사업장마다 넣은 값과 eatbid 값을 한 줄로 맞춘다. 이용권이 없어 서버가 주지 않은 값은 잠금으로 남긴다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { hasOwnValue } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { cutRateOf, gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { hasOwnValue } from './eatbid-value';
+import type { OwnBusiness } from './names';
+import { cutRateOf, gapOf, ratePercent, type Rate } from './rate';
+import { wonDigits } from './won';
 
 export interface MoneyRate {
   readonly rate: Rate;
@@ -122,4 +123,29 @@ export function valuesAfter(
     })),
     businesses
   );
+}
+
+/** 명단이 나왔든 아니든 이 공고에서 사업장마다의 값이다. */
+export function ownValuesIn(
+  outcome: MyAuctionOutcomeV1Response,
+  businesses: readonly OwnBusiness[]
+): readonly OwnValue[] {
+  return outcome.state === 'opened'
+    ? valuesAfter(outcome, businesses)
+    : valuesBefore(outcome.beforeOpening, businesses);
+}
+
+/** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
+export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
+  return (
+    ratePercent(bid.rate) === ratePercent(offer.rate) ||
+    wonDigits(bid.amount) === wonDigits(offer.amount)
+  );
+}
+
+/** 넣은 값과 다른 추천이다. */
+export function otherOffer({ bid, eatbid }: OwnValue): MoneyRate | null {
+  return bid === null || eatbid.kind !== 'value' || isSameValue(bid, eatbid.value)
+    ? null
+    : eatbid.value;
 }

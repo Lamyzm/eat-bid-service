@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 하나를 바꾸는 명령이 저장된 뒤 고객 목록 캐시와 서버가 그린 고객 화면을 함께 다시 읽게 한다.
+ * @module 책임: 고객 하나를 바꾸는 명령이 저장된 뒤 고객 목록과 자리 캐시, 서버가 그린 고객 화면을 함께 다시 읽게 한다.
  *
  * 저장이 실패한 뒤에는 `reread`로 목록 자료만 다시 읽는다. 연결이 끊겨 서버가 그린 화면을 받지 못하면 Next가 페이지를 통째로 새로 열어,
  * 다시 보낼 고객과 적던 폼이 사라진다.
@@ -18,7 +18,12 @@ export function useCustomerRefresh() {
   const client = useQueryClient();
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
-  const reread = () => client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
+  // 자리 화면도 고객의 이름과 이용 중인지를 보인다. 함께 낡은 것으로 두지 않으면 잠깐 옛 이름과 `이용권 없음`이 남는다.
+  const reread = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: operatorQueryKeys.customers() }),
+      client.invalidateQueries({ queryKey: operatorQueryKeys.seats() })
+    ]);
   const refresh = async () => {
     await reread();
     startRefresh(() => router.refresh());

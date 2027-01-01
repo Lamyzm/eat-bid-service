@@ -13,7 +13,7 @@ import {
   valuesBefore,
   type EatbidCell,
   type OwnValue
-} from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import {
   offeredIn,
   receivedOf,

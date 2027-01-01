@@ -107,7 +107,7 @@ describe("운영자 고객 조회", () => {
 
       const all = await run(browse.list(listing));
       expect(all.total).toBe(3);
-      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0, unobserved: 2 });
+      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1, over: 0, unobserved: 2, noArea: 2 });
       expect(all.items.map((item) => [item.workspaceId, item.pass.state, item.isNew])).toEqual([
         [household, "active", false],
         [ending, "ending", false],

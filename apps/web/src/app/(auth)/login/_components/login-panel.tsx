@@ -1,13 +1,15 @@
 /**
- * @module 책임: 로그인 칸 하나 — 제목·설명 자리·Google 단추·실패 글 — 와 그 상태(기다림, 실패, 로그인할 수 없음, 앱 안의 브라우저)를 소유한다. 첫 HTML에 서 있고
+ * @module 책임: 로그인 칸 하나 — 제목·설명이나 실패를 말하는 자리·Google 단추·확장 설치로 가는 단추 — 와 그 상태(기다림, 실패, 로그인할 수 없음, 앱 안의 브라우저)를 소유한다. 첫 HTML에 서 있고
  * 화면이 살아나면(hydration) 서버의 답을 기다리지 않고 눌린다. 답(`LoginAnswer`)은 뒤에 와서 같은 칸의 글과 상태만 바꾼다.
  */
 'use client';
 
+import Link from 'next/link';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
 import { Spinner } from '@/shared/ui/spinner';
 import { signInWithGoogle } from '@/shell/auth/auth-client';
 import { loginRoute, RETURN_PATH_PARAMETER } from '@/shell/auth/return-path';
@@ -68,9 +70,7 @@ export function LoginAnswer({
   }, [announce, authUnavailable, returnedWithFailure]);
 
   if (authUnavailable) return '지금은 로그인할 수 없어요.';
-  return hasReturnScreen
-    ? '로그인하면 보던 화면으로 돌아가요.'
-    : '가입도 Google 계정으로 해요.';
+  return hasReturnScreen ? '로그인하면 보던 화면으로 돌아가요.' : '가입도 Google 계정으로 해요.';
 }
 
 export function LoginPanel({ children }: { readonly children: ReactNode }) {
@@ -81,7 +81,7 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
   const leaving = press === 'leaving';
   // 이미 누르고 떠나는 사람에게 앞서 일어난 실패를 말하지 않는다. 로그인할 수 없는 동안에는 다시 누르라고 하지 않는다.
   const exit = !unavailable && typeof press === 'object' ? press : null;
-  const failed = !unavailable && !leaving && (press === 'failed' || answer.failed);
+  const failed = !unavailable && !leaving && exit === null && (press === 'failed' || answer.failed);
 
   // Google 화면에서 뒤로 가기를 누르면 브라우저가 떠날 때의 이 화면을 되살린다. 그대로 두면 `이동 중…`에 멈춰 다시 누를 수 없다.
   useEffect(() => {
@@ -124,10 +124,14 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
       <h1 className='login-title'>로그인 · 가입</h1>
       <p className='login-lead'>
         {/* 서버의 답은 늦게 올 수 있어, 자리를 넘기는 동안에도 지우지 않고 숨긴다. */}
-        <span hidden={exit !== null}>
+        <span hidden={exit !== null || failed}>
           <AnswerContext value={setAnswer}>{children}</AnswerContext>
         </span>
         {exit === null ? null : IN_APP_BLOCKED}
+        {/* 다시 누를 단추 바로 위다. 단추 아래에 두면 `확장 설치`를 다시 누르라는 말로 읽힌다. */}
+        <span role='alert' className='login-fail'>
+          {failed ? '로그인하지 못했어요. 다시 눌러 주세요.' : null}
+        </span>
       </p>
       <Button
         type='button'
@@ -140,15 +144,7 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
         <span className='login-go-icon'>{leaving ? <Spinner aria-hidden /> : <GoogleMark />}</span>
         {leaving ? LEAVING : SIGN_IN}
       </Button>
-      <span role='status' className='sr-only'>
-        {leaving ? LEAVING : ''}
-        {exit === null ? '' : `${IN_APP_BLOCKED} ${openInSentence(exit)}`}
-      </span>
-      {exit === null ? (
-        <p role='alert' className='login-note login-fail'>
-          {failed ? '로그인하지 못했어요. 다시 눌러 주세요.' : null}
-        </p>
-      ) : (
+      {exit === null ? null : (
         <OpenOutside
           exit={exit}
           nextRef={(element) => {
@@ -156,6 +152,18 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
           }}
         />
       )}
+      {/* 확장이 중심 기능이라 로그인하지 않아도 설치할 수 있게 같은 칸에 둔다(#1630). */}
+      <Link
+        href='/extension'
+        className={cn(buttonVariants({ variant: 'neutral' }), 'login-second')}
+      >
+        <Icons.puzzle aria-hidden />
+        확장 설치
+      </Link>
+      <span role='status' className='sr-only'>
+        {leaving ? LEAVING : ''}
+        {exit === null ? '' : `${IN_APP_BLOCKED} ${openInSentence(exit)}`}
+      </span>
     </div>
   );
 }

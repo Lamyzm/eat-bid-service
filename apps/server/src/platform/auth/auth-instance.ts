@@ -10,6 +10,7 @@ import type { RedactingJsonLogger } from "../logging/logging.module";
 import { createAuthProviderLogger } from "./auth-logger";
 import type { AuthDatabaseBinding } from "./auth-database";
 import { readOnlySessionPlugin } from "./read-only-session";
+import { sessionRefreshPlugin } from "./session-refresh";
 
 export const AUTH_BASE_PATH = "/api/auth";
 
@@ -104,7 +105,8 @@ export function createAuthInstance(input: AuthInstanceInput) {
        * 연장하면서 `Set-Cookie`를 함께 만드는데, RSC나 서버 간 조회는 그 헤더를 브라우저로 전달하지
        * 못한다. 그러면 DB 수명만 늘고 쿠키는 그대로여서 두 수명이 갈라진다. 만료 세션의 DB 삭제도 GET에서
        * 일어나지 않게 막아, 읽기 한 번이 로그아웃을 확정하지 않는다(설치본 routes/session.mjs 148-190).
-       * 실제 갱신은 브라우저가 POST로 요청해 `Set-Cookie`를 직접 받는다.
+       * 실제 갱신은 브라우저가 POST로 요청해 `Set-Cookie`를 직접 받는다. 위의 사본이 그 POST에 먼저 답하지 않게
+       * `sessionRefreshPlugin`을 함께 켠다.
        */
       deferSessionRefresh: true,
     },
@@ -120,7 +122,7 @@ export function createAuthInstance(input: AuthInstanceInput) {
       },
     // 콜백 URL 검증과 Origin 검사가 이 목록을 쓴다. 별도 목록을 만들면 두 곳이 갈라진다.
     trustedOrigins: [...input.trustedOrigins],
-    plugins: [readOnlySessionPlugin()],
+    plugins: [readOnlySessionPlugin(), sessionRefreshPlugin()],
     advanced: {
       // http loopback dev에서 Secure를 강제하면 브라우저가 세션 쿠키를 버려 매 요청이 미로그인이 된다.
       // 값의 근거는 base URL의 scheme이며 환경 경계가 이미 판정했다.

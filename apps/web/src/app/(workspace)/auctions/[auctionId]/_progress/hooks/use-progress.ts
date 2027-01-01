@@ -7,10 +7,11 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
-import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
+import { usePriorRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-prior-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
+import { useYearBasis } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-year-basis';
+import { ownValuesIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { crowdGuess } from '../utils/crowd';
-import { valuesAfter, valuesBefore } from '../utils/own-values';
 import { leadLines, presentFailed, presentProgress } from '../utils/progress';
 import { stripValues } from '../utils/strip-values';
 import { useRebid } from './use-rebid';
@@ -18,14 +19,16 @@ import { useRebid } from './use-rebid';
 export function useProgress(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
   const { businesses, standing, registered, pick } = useStanding();
-  const rounds = useRounds();
+  const rounds = usePriorRounds();
   const now = useNow(outcome.asOf);
+  const yearBasis = useYearBasis();
   const rebid = useRebid(outcome.state === 'opened');
   const progress =
     outcome.state === 'opened'
       ? presentFailed({
           now,
           openedAt: outcome.openedAt,
+          yearBasis,
           hasRebid: notice.rebid !== null
         })
       : presentProgress({
@@ -49,10 +52,7 @@ export function useProgress(outcome: MyAuctionOutcomeV1Response) {
   const strip = useMemo(
     () =>
       stripValues({
-        values:
-          outcome.state === 'opened'
-            ? valuesAfter(outcome, businesses)
-            : valuesBefore(outcome.beforeOpening, businesses),
+        values: ownValuesIn(outcome, businesses),
         businesses,
         standingId,
         biddable,

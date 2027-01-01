@@ -208,8 +208,13 @@ describe('Server 전송', () => {
     // 공고번호 글자나 다른 경로는 받지 않는다.
     await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: 'E261204-702470-0' }, from);
     await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '../admin' }, from);
+    // 사업장도 우리 숫자 id로만 넘긴다. 사업자번호처럼 숫자 밖 글자가 섞인 것은 받지 않는다(#1615).
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '2797346', businessId: '42' }, from);
+    for (const businessId of ['900-00-00035', '예시푸드', '42&next=/admin', '', 42]) {
+      await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '2797346', businessId }, from);
+    }
     // eaT 화면 쪽에서 온 요청은 받지 않는다.
     await fake.send({ type: 'eatbid:open-work', page: 'work' }, 'https://ns.eat.co.kr/ep/detail');
-    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`]);
+    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`, `${SITE}/auctions/2797346?biz=42`]);
   });
 });

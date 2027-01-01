@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
+import type { OwnBusiness } from './names';
 
 import { valuesAfter, valuesBefore } from './own-values';
 

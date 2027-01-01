@@ -3,7 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { cutRateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
-import type { EatbidCell, MoneyRate, OwnValue } from './own-values';
+import type {
+  EatbidCell,
+  MoneyRate,
+  OwnValue
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { headWords, offerFace, stripValues, valueCells } from './strip-values';
 
 const money = (rate: string, amount: string): MoneyRate => ({

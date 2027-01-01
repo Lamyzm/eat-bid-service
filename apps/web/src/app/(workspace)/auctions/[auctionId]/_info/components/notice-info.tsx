@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
+import { useYearBasis } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-year-basis';
 import { dayClockText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { HEADER_TRIGGER } from '@/app/(workspace)/auctions/[auctionId]/_utils/header-trigger';
 import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
@@ -17,6 +18,7 @@ import { wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
 export function NoticeInfo({ children }: { readonly children: ReactNode }) {
   const { notice } = useAuctionScope();
   const outcome = useOutcome();
+  const yearBasis = useYearBasis();
   const floor =
     outcome.kind === 'ready' && outcome.value.state === 'opened' ? outcome.value.floor : null;
   const { displayBidNo, openedAt, plannedAmount, floorRate, school, sido, sigungu } = notice;
@@ -36,7 +38,7 @@ export function NoticeInfo({ children }: { readonly children: ReactNode }) {
               </CopyValue>
             </Fact>
           )}
-          {openedAt === null ? null : <Fact name='개찰'>{dayClockText(openedAt)}</Fact>}
+          {openedAt === null ? null : <Fact name='개찰'>{dayClockText(openedAt, yearBasis)}</Fact>}
           <Fact name='기초금액'>{wonText(notice.baseAmount)}</Fact>
           {plannedAmount === null ? null : <Fact name='예정가격'>{wonText(plannedAmount)}</Fact>}
           {floorRate === null ? null : <Fact name='하한율'>{Number(floorRate)}%</Fact>}

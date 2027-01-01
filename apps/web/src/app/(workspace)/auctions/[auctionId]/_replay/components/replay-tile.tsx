@@ -11,13 +11,14 @@ import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rou
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
 import { itemNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { joinReads } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { yearBasis } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
 import { REPLAY_TILE } from '../utils/tile';
 import { ReplayFace } from './replay-face';
 
 const ReplayFull = lazyFull(() => import('./replay-full'));
 
 export function ReplayTile() {
-  const { notice } = useAuctionScope();
+  const { notice, asOf } = useAuctionScope();
   const { standing, registered } = useStanding();
   const state = joinReads(registered, joinReads(useRounds(), useEatbidValues()));
   return (
@@ -30,6 +31,7 @@ export function ReplayTile() {
             values={values}
             standing={standing}
             registered={some}
+            yearBasis={yearBasis(rounds, notice.openedAt, asOf)}
           />
         )}
       </ReadFace>

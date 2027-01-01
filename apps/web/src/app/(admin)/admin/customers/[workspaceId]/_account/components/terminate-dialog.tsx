@@ -9,7 +9,7 @@ import { useId, useState } from 'react';
 
 import type { AccountPassTerminationReason } from '@/api/operator';
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
-import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
+import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/_hooks/use-focus-heading-after-vanish';
 import {
   TERMINATION_REASON_TEXT,
   rejectedTextOf

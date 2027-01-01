@@ -14,6 +14,7 @@ import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-m
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import { useMonthPick } from '../hooks/use-month-pick';
+import { useOwnMark } from '../hooks/use-own-mark';
 import { useReference, type Reference } from '../hooks/use-reference';
 import { useMonths, useSpread } from '../hooks/use-region-read';
 import { useRegionView, type RegionChart } from '../hooks/use-region-view';
@@ -57,6 +58,7 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
     [reads.market, condition, notice.baseAmount]
   );
   const reference = useSameReference(condition.floorRate);
+  const own = useOwnMark();
   const spread = useSpread(chart === 'spread' ? query : null, reference?.rate.text ?? null);
   const months = useMonths(chart === 'spread' ? null : query, condition);
   const month = useMonthPick(months.kind === 'ready' ? months.value : NO_MONTHS);
@@ -98,6 +100,7 @@ function RegionBoard({ first }: { readonly first: RegionCondition }) {
               <SpreadChart
                 market={market}
                 floorRate={Number(condition.floorRate)}
+                own={Number(notice.floorRate) === Number(condition.floorRate) ? own : null}
                 reference={reference}
               />
             )}

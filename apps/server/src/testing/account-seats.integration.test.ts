@@ -6,7 +6,9 @@ import { Effect } from "effect";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import { withAccountDatabase } from "../../fixtures/account.fixture";
+import { BrowseOperatorCustomers } from "../modules/account/application/browse-operator-customers";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleOperatorCustomerReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import { DrizzleOperatorTaskReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { AccountSeatNotFound, AdministerAccountSeats, SeatAreaNotSelectable } from "../modules/entitlement/account-seats/application/administer-account-seats";
 import { DrizzleAccountSeatStore } from "../modules/entitlement/account-seats/infrastructure/drizzle/drizzle-account-seat-store";
@@ -127,9 +129,14 @@ describe("계정 자리 PostgreSQL 저장", () => {
       await owner.unsafe(yearCounts);
       const all = await run(seats.list());
       expect(all.auctionCounts).toMatchObject({ lineage: { buildId: 901n }, fromKst: "2026-01-01", throughKst: "2026-12-31" });
+      // 경남 전체로 열린 공고는 김해와 창원에 모두 열리므로 두 자리에 같은 수가 따로 실린다.
+      const whole = (codeValueId: bigint, auctionCount: number) => ({ area: expect.objectContaining({ codeValueId }), auctionCount });
       expect(all.auctionCounts?.areas).toEqual([
-        { areaCodeValueId: BUSAN, auctionCount: 40 }, { areaCodeValueId: GWANGJU, auctionCount: 30 },
-        { areaCodeValueId: GIMHAE, auctionCount: 12 }, { areaCodeValueId: CHANGWON, auctionCount: 0 }, { areaCodeValueId: MOKPO, auctionCount: 0 },
+        { areaCodeValueId: BUSAN, auctionCount: 40, wholeSido: null },
+        { areaCodeValueId: GWANGJU, auctionCount: 30, wholeSido: whole(JEONNAM_GWANGJU, 0) },
+        { areaCodeValueId: GIMHAE, auctionCount: 12, wholeSido: whole(GYEONGNAM, 70) },
+        { areaCodeValueId: CHANGWON, auctionCount: 0, wholeSido: whole(GYEONGNAM, 70) },
+        { areaCodeValueId: MOKPO, auctionCount: 0, wholeSido: whole(JEONNAM_GWANGJU, 0) },
       ]);
       expect(all.areaGroups.map((group) => [group.sido.code, group.areas.map((area) => area.code)])).toEqual([
         ["02000", ["02000"]], ["05000", ["05000"]], ["15000", ["15653", "15714"]], ["18000", ["18577"]],
@@ -162,6 +169,47 @@ describe("계정 자리 PostgreSQL 저장", () => {
       const back = await run(seatsAt(api, "2027-01-06T01:00:00Z").add(input));
       expect(back.seats).toHaveLength(1);
       expect(back.changes.map((change) => change.kind)).toEqual(["added", "removed", "added"]);
+    });
+  }, 120_000);
+
+  test("고객 목록은 지금 든 지역을 한 번씩 싣고, 이용 중인데 지역이 없는 고객만 따로 거르고 센다(#1600)", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await owner.unsafe(seed);
+      const placed = await customer(api, "list-placed");
+      const [emptied, idle] = [await customer(api, "list-emptied"), await customer(api, "list-idle")];
+      for (const { workspaceId } of [placed, emptied]) {
+        await owner`
+          insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+          values (${workspaceId.toString()}, '2026-12-01T00:00:00Z', '2027-01-31T15:00:00Z', 'payment', '2026-12-01T00:00:00Z')`;
+      }
+      const seats = seatsAt(api, FIRST);
+      const base = { actorPrincipalId: placed.principalId };
+      await run(seats.add({ ...base, workspaceId: placed.workspaceId, areaCodeValueIds: [GIMHAE, BUSAN], items: ["육류", "가금류"] }));
+      // 넣었다가 뺀 고객은 지금 맡은 지역이 없다.
+      const { accountSeatId } = (await run(seats.add({ ...base, workspaceId: emptied.workspaceId, areaCodeValueIds: [GIMHAE], items: ["육류"] }))).seats[0]!;
+      await run(seats.remove({ ...base, workspaceId: emptied.workspaceId, accountSeatId }));
+
+      const reader = new DrizzleOperatorCustomerReader(drizzle({ client: api }) as unknown as AccountDatabase);
+      const browse = new BrowseOperatorCustomers(reader, fixedClock(Temporal.Instant.from(LATER)));
+      const listing = { state: "all", changed: "all", sort: "number", page: 1 } as const;
+      const all = await run(browse.list(listing));
+      expect(all.items.map((item) => [item.workspaceId, item.seatAreas.map((area) => area.code)])).toEqual([
+        [placed.workspaceId, ["02000", "15653"]], [emptied.workspaceId, []], [idle.workspaceId, []],
+      ]);
+      expect(all.counts).toMatchObject({ all: 3, active: 2, noArea: 1 });
+      const noArea = await run(browse.list({ ...listing, state: "no-area" }));
+      expect([noArea.total, noArea.items.map((item) => item.workspaceId)]).toEqual([1, [emptied.workspaceId]]);
+      // 점검 계정은 이용권이 있어도 지역을 정할 고객이 아니다(ADR 0151).
+      const probe = await customer(api, "list-probe");
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+        values (${probe.workspaceId.toString()}, '2026-12-01T00:00:00Z', '2027-01-31T15:00:00Z', 'payment', '2026-12-01T00:00:00Z')`;
+      expect((await run(browse.list({ ...listing, state: "no-area" }))).total).toBe(2);
+      await owner`update app.workspace set kind = 'probe' where workspace_id = ${probe.workspaceId.toString()}`;
+      const withProbe = await run(browse.list({ ...listing, state: "no-area" }));
+      expect([withProbe.total, withProbe.counts.noArea]).toEqual([1, 1]);
+      // 끝보다 뒤 쪽은 줄이 없어 칩 수에서 전체 수를 읽는다.
+      expect((await run(browse.list({ ...listing, state: "no-area", page: 2 }))).total).toBe(1);
     });
   }, 120_000);
 
