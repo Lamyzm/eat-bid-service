@@ -1,9 +1,10 @@
 /**
- * @module 책임: 공고 하나에서 상세 화면의 첫 읽기 조건 — 이 학교 지난 회차, 자주 넣는 업체, 지역의 지난 1년 낙찰 분포, 방식별 값 — 을 만든다. 조건을 만들
+ * @module 책임: 공고 하나에서 상세 화면의 첫 읽기 조건 — 이 학교 지난 회차, 자주 넣는 업체, 지역의 지난 1년 낙찰 분포, 방식별 값, 기준 사업장의 최근 1년 — 을 만든다. 조건을 만들
  * 재료가 없으면 null이고 그 칸은 읽지 않는다.
  */
 import { CODE_SCHEME_NAMES } from '@eatbid/contracts/atoms/code-scheme-names';
 
+import type { ResultSpan } from '@/api/account';
 import type { AnalysisDistributionQueryInput } from '@/api/analysis';
 import {
   instantMilliseconds,
@@ -11,6 +12,7 @@ import {
   kstDateTextOf,
   kstDateTextOfDays
 } from '@/shared/lib/instant-clock';
+import { kstDayOf, shiftMonth } from '@/shared/lib/kst-text';
 
 import type { Notice } from './notice';
 
@@ -19,6 +21,7 @@ const RECENT_ROUNDS = 12;
 /** 방식별 값을 한 번에 묻는 공고 수의 끝이다(계약의 상한). */
 const VALUED_ROUNDS = 100;
 const YEAR_DAYS = 365;
+const YEAR_MONTHS = 12;
 
 export interface SchoolRead<Query> {
   readonly organizationId: string;
@@ -45,10 +48,13 @@ export interface AuctionReads {
   readonly rounds: SchoolRead<RoundsQuery> | null;
   readonly bidders: SchoolRead<BiddersQuery> | null;
   readonly market: AnalysisDistributionQueryInput | null;
+  /** 이번 달까지 열두 달이다. 홈의 `최근 1년`과 같은 달이라 한 사업장의 수가 두 화면에서 같다. */
+  readonly year: ResultSpan;
 }
 
 export function auctionReads(notice: Notice, asOf: string, rosterOpen: boolean): AuctionReads {
   const { organizationId, openedAt } = notice;
+  const thisMonth = kstDayOf(asOf).slice(0, 7);
   const items = notice.items.length === 0 ? {} : { items: [...notice.items] };
   const when = openedAt === null ? {} : rosterOpen ? { around: openedAt } : { before: openedAt };
   return {
@@ -67,7 +73,8 @@ export function auctionReads(notice: Notice, asOf: string, rosterOpen: boolean):
           },
     bidders:
       organizationId === null ? null : { organizationId, query: { period: '24m', ...items } },
-    market: marketRead(notice, asOf)
+    market: marketRead(notice, asOf),
+    year: { fromMonth: shiftMonth(thisMonth, 1 - YEAR_MONTHS), throughMonth: thisMonth }
   };
 }
 

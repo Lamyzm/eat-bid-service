@@ -189,18 +189,19 @@ for (const [name, notice] of [
     }
   });
 
-/** 글이 아래 상자에 덮이면 글끼리는 겹치지 않아 `expectWindowFit`이 지나친다. 설명의 아래 끝과 상자의 위 끝을 직접 견준다. */
+/** 글이 아래 막대에 덮이면 글끼리는 겹치지 않아 `expectWindowFit`이 지나친다. 기준 글의 아래 끝과 막대 그림의 위 끝을 직접 견준다. */
 const coveredCaption = (page: Page) =>
   tile(page, 'rec').evaluate((board) => {
-    const counts = board.querySelector('[data-slot="replay-counts"]');
+    const bars = board.querySelector('[data-slot="year-pairs"]');
     const caption = board.querySelector('[data-slot="tile-caption"]');
-    if (counts === null || caption === null) return '칸에 낙찰 수나 설명이 없다';
-    if (getComputedStyle(counts).visibility === 'hidden') return null;
-    const over = caption.getBoundingClientRect().bottom - counts.getBoundingClientRect().top;
-    return over > 0 ? `설명이 상자에 ${over.toFixed(1)}px 덮인다` : null;
+    if (bars === null || caption === null) return '칸에 막대나 기준 글이 없다';
+    const over = caption.getBoundingClientRect().bottom - bars.getBoundingClientRect().top;
+    return over > 0 ? `기준 글이 막대에 ${over.toFixed(1)}px 덮인다` : null;
   });
 
-test('높이 700 안팎의 창에서도 낙찰 수 상자가 그 위의 설명을 덮지 않는다', async ({ page }) => {
+test('높이 700 안팎의 창에서도 최근 1년의 막대가 그 위의 기준 글을 덮지 않는다', async ({
+  page
+}) => {
   for (const [notice, account] of [
     [NOTICE.opened, '10'],
     [NOTICE.upcoming, '10-yet'],
@@ -215,9 +216,6 @@ test('높이 700 안팎의 창에서도 낙찰 수 상자가 그 위의 설명�
       expect(await coveredCaption(page), where).toBeNull();
       await expectWindowFit(page, where);
     }
-    // 700에서는 상자를 빼지 않고 한 줄로 세운다.
-    await page.setViewportSize({ width: 1366, height: 700 });
-    await expect(tile(page, 'rec').locator('[data-slot="replay-counts"]')).toBeVisible();
   }
 });
 

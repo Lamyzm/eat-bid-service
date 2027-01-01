@@ -6,13 +6,13 @@
 
 import { useState } from 'react';
 
+import { WinFacts } from '@/entities/value-method/components/win-facts';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { FlowText } from '@/shared/ui/flow-number';
 
 import { periodText, type MissedView, type ReplayWins } from '../utils/present-missed';
 import { risePoints, untilText } from '../utils/rise';
 import { GhostRise, RiseChart } from './rise-chart';
-import { WinFacts } from './win-facts';
 
 export function MissedFace({
   view,
