@@ -1,19 +1,19 @@
-/** @module 책임: 업체 찾기 route다. 목록은 커서 브라우저가 직접 읽으므로 서버는 같은 틀의 뼈대까지만 그린다(#1676). */
+/** @module 책임: 전화할 곳 route다. 담은 업체와 맡은 사람은 자주 바뀌어 브라우저가 직접 읽으므로 서버는 같은 틀의 뼈대까지만 그린다(#1689). */
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { Suspense } from 'react';
 
 import { constructMetadata } from '@/shell/site/metadata';
 
-import { FirmsScreen } from './_components/firms-screen';
-import { FirmsScreenSkeleton } from './_components/firms-screen-skeleton';
+import { CallListScreen } from './_components/call-list-screen';
+import { CallListScreenSkeleton } from './_components/call-list-skeleton';
 
-export const metadata = constructMetadata({ title: '업체' });
+export const metadata = constructMetadata({ title: '전화할 곳' });
 
-export default function FirmsPage() {
+export default function CallListPage() {
   return (
-    <Suspense fallback={<FirmsScreenSkeleton />}>
+    <Suspense fallback={<CallListScreenSkeleton />}>
       <NuqsAdapter>
-        <FirmsScreen />
+        <CallListScreen />
       </NuqsAdapter>
     </Suspense>
   );

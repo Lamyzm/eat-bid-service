@@ -18,6 +18,7 @@ import {
   type OperatorNoteChannel,
   type OperatorNoteTarget
 } from '@/api/operator';
+import { operatorCallQueryKeys } from '@/api/operator-calls';
 import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 export type NotesState =
@@ -44,7 +45,8 @@ export interface AddNoteInput {
 
 /**
  * 응답 판이 곧 남긴 뒤의 판이다. 다시 읽지 않고 캐시를 바꿔, 새 줄과 바뀐 날이 한 번에 보인다. 고객 목록의 기록 조각은 남긴·숨긴 글로
- * 바뀌므로 낡은 조각을 버린다 — 목록으로 돌아가 같은 검색어로 찾으면 새로 읽는다.
+ * 바뀌므로 낡은 조각을 버린다 — 목록으로 돌아가 같은 검색어로 찾으면 새로 읽는다. 업체의 기록이면 통화 목록과 통화 재료의 마지막 연락과 다시 연락할 날도
+ * 다시 읽는다(#1689).
  */
 function useBoardWriter(target: OperatorNoteTarget) {
   const client = useQueryClient();
@@ -53,6 +55,11 @@ function useBoardWriter(target: OperatorNoteTarget) {
     client.setQueryData(operatorQueryKeys.notes(target), read);
     if (target.kind === 'customer') {
       void client.invalidateQueries({ queryKey: operatorQueryKeys.customerNoteMatchesAll() });
+    } else {
+      void client.invalidateQueries({ queryKey: operatorCallQueryKeys.list() });
+      void client.invalidateQueries({
+        queryKey: operatorCallQueryKeys.sheet(target.supplierPartyId)
+      });
     }
   };
 }

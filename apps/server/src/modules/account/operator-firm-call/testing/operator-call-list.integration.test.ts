@@ -4,6 +4,7 @@ import { operatorFirmCallV1Operations } from "@eatbid/contracts";
 
 import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
 import { FirmCallTargetNotFound } from "../application/firm-call-failures";
+import { kstDate } from "../../../procurement/domain/kst-day";
 import { toCallListResponse } from "../presentation/http/operator-firm-call.presenter";
 import { callDesk, failureOf, FOOD, GIMHAE, MEAT, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
 
@@ -38,7 +39,7 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       // 빈 자리가 생겼으니 다시 담긴다.
       expect(await add(505n)).toEqual({ kind: "added" });
 
-      const response = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId));
+      const response = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId, false));
       expect(response).toMatchObject({ today: "2027-01-04", me: me.principalId.toString(), period: { fromKst: "2026-01-01", throughKst: "2026-12-31" } });
       expect(response.firms.map((firm) => [firm.supplierPartyId, firm.supplierLabel, firm.listed?.bidCount ?? null])).toEqual([
         ["503", "보기유통", 10], ["502", "예시축산", 20], ["501", "예시푸드", 30], ["505", null, null],
@@ -116,6 +117,36 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       for (const refused of [desk.list.add({ ...mine, seatConfirmed: true }), desk.list.hold(mine), desk.calls.start({ ...mine, seatConfirmed: true })]) {
         expect<unknown>(await run(refused as never)).toEqual({ kind: "declined" });
       }
+    });
+  }, 120_000);
+
+  test("연락한 업체마다 통화와 기록 가운데 가장 늦은 날과 다시 연락할 날을 싣고, 메모만 적은 업체는 뺀다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await seedFirms(owner);
+      const me = await signUp(api, "call-list-contacted");
+      await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, confirmed_on, updated_by_principal_id, updated_at)
+        values (${FOOD}, '055-900-0000', 'website', '2027-01-01', ${me.principalId}, '2027-01-01T00:00:00Z')`);
+      const desk = callDesk(api);
+      const note = (firm: bigint, channel: string, at: string) => owner.unsafe(`insert into app.operator_note
+        (supplier_party_id, channel, body, written_by_principal_id, written_at, request_id) values (${firm}, '${channel}', '예시 메모', ${me.principalId}, '${at}', gen_random_uuid())`);
+      // 통화 결과를 남긴 날(1월 4일)보다 늦은 문자다. KST로는 1월 7일이다.
+      const call = await run(desk.calls.start({ supplierPartyId: FOOD, principalId: me.principalId, seatConfirmed: false }));
+      if (call.kind !== "started") throw new Error(call.kind);
+      await run(desk.calls.record({ callId: call.callId, principalId: me.principalId, result: "no-answer", difficulties: [], memo: null, nextContactOn: kstDate("2027-01-11") }));
+      await note(FOOD, "message", "2027-01-06T16:00:00Z");
+      await note(MEATS, "phone", "2027-01-02T01:00:00Z");
+      await note(TRADE, "memo", "2027-01-05T01:00:00Z");
+
+      const view = await run(desk.read.list());
+      expect(wire.parse(toCallListResponse(view, me.principalId, true)).contactedFirms).toEqual([
+        { supplierPartyId: FOOD.toString(), contacted: true, lastContactedOn: "2027-01-07", nextContactOn: "2027-01-11" },
+        { supplierPartyId: MEATS.toString(), contacted: true, lastContactedOn: "2027-01-02", nextContactOn: null },
+      ]);
+      // 연락한 날을 묻지 않은 요청에는 그 key가 없다.
+      expect(wire.parse(toCallListResponse(view, me.principalId, false)).contactedFirms).toEqual([
+        { supplierPartyId: FOOD.toString(), contacted: true, nextContactOn: "2027-01-11" },
+        { supplierPartyId: MEATS.toString(), contacted: true, nextContactOn: null },
+      ]);
     });
   }, 120_000);
 });

@@ -28,6 +28,10 @@ import { FollowUpField } from './follow-up-field';
 const CHANNELS: readonly OperatorNoteChannel[] = ['phone', 'message', 'memo'];
 const CHOOSE_CHANNEL = '연락 방법을 선택해 주세요';
 const WRITE_BODY = '내용을 적어 주세요';
+const BODY_EXAMPLE: Record<OperatorNoteTarget['kind'], string> = {
+  customer: '예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름',
+  firm: '예: 다음 주에 다시 전화하기로 함'
+};
 // 실패 문장은 상태 사전에서 가져온다(apps/web AGENTS 화면 상태). 다시 누르기는 `저장` 단추가 맡는다.
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
@@ -115,7 +119,7 @@ export function NoteForm({
                 labelClassName='text-label text-ink-2'
                 maxLength={maxOperatorNoteBodyLength}
                 rows={2}
-                placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
+                placeholder={BODY_EXAMPLE[target.kind]}
               />
             )}
           </form.AppField>

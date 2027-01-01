@@ -58,11 +58,17 @@ const sharedWire = (view: CallListView | CallSheetView, principalId: bigint) => 
   areas: view.areas.map((area) => codeReferenceWire(area)),
 });
 
-export function toCallListResponse(view: CallListView, principalId: bigint): OperatorCallListV1Response {
+/** `withLastContactedOn`은 연락한 날을 물은 요청이다. 묻지 않은 요청에 실으면 배포가 겹치는 동안의 옛 화면이 응답을 통째로 거부한다. */
+export function toCallListResponse(view: CallListView, principalId: bigint, withLastContactedOn: boolean): OperatorCallListV1Response {
   return {
     ...sharedWire(view, principalId),
     firms: view.firms.map(callFirmWire),
-    contactedFirms: view.contactedFirms.map((firm) => ({ ...firm, supplierPartyId: bigintText(firm.supplierPartyId) })),
+    contactedFirms: view.contactedFirms.map(({ supplierPartyId, lastContactedOn, nextContactOn }) => ({
+      supplierPartyId: bigintText(supplierPartyId),
+      contacted: lastContactedOn !== null,
+      ...(withLastContactedOn ? { lastContactedOn } : {}),
+      nextContactOn,
+    })),
   };
 }
 

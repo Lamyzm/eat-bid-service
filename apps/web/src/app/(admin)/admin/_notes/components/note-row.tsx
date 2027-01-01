@@ -12,9 +12,10 @@ import type { OperatorNote, OperatorNoteTarget } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 import { Item, ItemActions, ItemContent } from '@/shared/ui/item';
 import { LoadingButton } from '@/shared/ui/loading-button';
+import { FactLine } from '@/shared/ui/fact-line';
 
 import { useRetractNote } from '../hooks/use-notes';
-import { noteHeadText, noteLabel } from '../utils/present-note';
+import { noteHeadFacts, noteLabel } from '../utils/present-note';
 
 interface NoteRowProps {
   readonly target: OperatorNoteTarget;
@@ -51,7 +52,10 @@ export function NoteRow({ target, note, today, headingId }: NoteRowProps) {
       className='flex-nowrap items-start gap-3 rounded-none border-0 border-t border-line px-3.5 py-3 text-body'
     >
       <ItemContent className='min-w-0 gap-1'>
-        <p className='text-label text-ink-3 tabular-nums'>{noteHeadText(note, today)}</p>
+        <FactLine
+          facts={noteHeadFacts(note, today)}
+          className='text-label text-ink-3 tabular-nums'
+        />
         <p className='text-body break-words whitespace-pre-line'>{note.body}</p>
         {retract.isError ? (
           <p role='alert' className='text-label text-danger'>

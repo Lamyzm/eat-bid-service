@@ -123,7 +123,7 @@ export async function getOperatorContactSettingFromServer(): Promise<OperatorCon
   return await getOperatorContactSettingWith(privateServerRequest);
 }
 
-/** 업체 한 곳 화면의 운영 판(우리 고객·영업 안 함·전화번호·점검 사유)이다(#712). */
+/** 업체 한 곳 화면의 운영 판(우리 고객·전화하지 않을 업체·전화번호·점검 사유)이다(#712). */
 export async function getOperatorFirmFromServer(
   supplierPartyId: string
 ): Promise<OperatorFirmRead> {

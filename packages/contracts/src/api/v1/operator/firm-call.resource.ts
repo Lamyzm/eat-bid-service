@@ -98,10 +98,16 @@ export const operatorCallFirmSchema = supplierFirmSchema.pick({ supplierPartyId:
   })).max(maxOperatorCallSeatEntries),
 }).meta({ id: "OperatorCallFirm" });
 
-/** 연락한 적이 있거나 다시 연락할 날이 잡힌 업체다. 업체 목록을 연락한 업체로 좁힐 때 쓴다. */
+/**
+ * 연락한 적이 있거나 다시 연락할 날이 잡힌 업체다. 업체 목록을 연락한 업체로 좁히거나 연락한 순으로 세울 때 쓴다.
+ *
+ * `lastContactedOn`은 마지막으로 연락한 날(KST)이고, 연락한 적이 없으면 null이다. `include=last-contacted-on`으로 물은 요청에만 싣는다. 배포가
+ * 겹치는 동안의 옛 화면은 이 key를 모르는 strict schema로 읽는다.
+ */
 export const operatorContactedFirmSchema = z.strictObject({
   supplierPartyId: positiveBigintTextSchema,
   contacted: z.boolean(),
+  lastContactedOn: kstDateTextSchema.nullable().optional(),
   nextContactOn: kstDateTextSchema.nullable(),
 }).meta({ id: "OperatorContactedFirm" });
 

@@ -1,11 +1,12 @@
 /** @module 책임: 연락할 업체 목록의 읽기, 담기, 빼기, 차례, 맡기 HTTP 계약을 운영자 인가, use case, 공개 응답으로 잇는다(ADR 0158). */
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   operatorFirmCallV1Operations,
   type OperatorCallListAddOutcome,
   type OperatorCallListOrderCommand,
   type OperatorCallListOrderOutcome,
+  type OperatorCallListQuery,
   type OperatorCallListRemoveOutcome,
   type OperatorCallListV1Response,
   type OperatorFirmHoldOutcome,
@@ -42,13 +43,17 @@ export class OperatorCallListController {
   @Get(read.handlerPath)
   @ApiOperation({ operationId: read.operationId, summary: read.summary })
   @ApiResponse({ status: 200, description: read.successResponses[200].description })
+  @ApiResponse({ status: 400, description: read.problemResponses[400].description })
   @ApiResponse({ status: 401, description: read.problemResponses[401].description })
   @ApiResponse({ status: 403, description: read.problemResponses[403].description })
   @ApiResponse({ status: 500, description: read.problemResponses[500].description })
   @ApiResponse({ status: 503, description: read.problemResponses[503].description })
   @ResponseSchema(read.successResponses[200].schema)
-  async readList(@CurrentPrincipal() principal: ResolvedPrincipal): Promise<OperatorCallListV1Response> {
-    return toCallListResponse(await runFirmCall(this.runner, this.firms.list()), principal.principalId);
+  async readList(
+    @Query(new StandardSchemaPipe(read.querySchema)) query: OperatorCallListQuery,
+    @CurrentPrincipal() principal: ResolvedPrincipal,
+  ): Promise<OperatorCallListV1Response> {
+    return toCallListResponse(await runFirmCall(this.runner, this.firms.list()), principal.principalId, query.include === "last-contacted-on");
   }
 
   @Post(add.handlerPath)

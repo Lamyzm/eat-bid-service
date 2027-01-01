@@ -12,7 +12,7 @@ import {
 } from '@eatbid/contracts/api/v1/operator';
 
 import { ledgerRow, ledgerValue } from '../../src/entities/auction-ledger/__fixtures__/ledger';
-import { BROWSE_FIRM, OTHER_FIRM } from './operator-firms-fixture';
+import { firmOf, isKnownFirm } from './operator-call/state';
 
 const operation = operatorFirmLedgerV1Operations.getOperatorFirmLedger;
 const PATH_PATTERN = new RegExp(
@@ -70,8 +70,7 @@ export function operatorFirmLedgerResponse(request: Request): Response | undefin
   const match = PATH_PATTERN.exec(url.pathname);
   if (match === null) return undefined;
   const id = decodeURIComponent(match[1] ?? '');
-  const firm = [BROWSE_FIRM, OTHER_FIRM].find((each) => each.supplierPartyId === id);
-  if (firm === undefined)
+  if (!isKnownFirm(id))
     return Response.json(
       {
         type: 'https://eatbid.local/problems/not-found',
@@ -93,7 +92,7 @@ export function operatorFirmLedgerResponse(request: Request): Response | undefin
       calculationVersion: 'auction-ledger-2',
       window: { fromMonth, throughMonth },
       basis: { roundSummaryBuildId: '9', learnedValueBuild: null },
-      firm,
+      firm: firmOf(id),
       counts: { rows: rows.length, awarded: rows.length, failed: 0, undetermined: 0 },
       rows
     })
