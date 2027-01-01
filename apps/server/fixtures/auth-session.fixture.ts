@@ -20,7 +20,7 @@ import { LoggingModule, type RedactingJsonLogger } from "../src/platform/logging
 import type { DisposableDatabase } from "./disposable-database.fixture";
 
 export const testAuthSecret = "t".repeat(48);
-const TEST_ORIGIN = "http://localhost:3000";
+export const TEST_ORIGIN = "http://localhost:3000";
 
 export interface TestAuth {
   readonly auth: AuthInstance;
@@ -36,7 +36,7 @@ export function createTestAuth(
 }
 
 /** PostgreSQL이 아닌 저장소(예: provider의 memory adapter)로도 같은 조립을 쓴다. */
-export function createTestAuthOn(database: AuthDatabaseBinding): TestAuth {
+export function createTestAuthOn(database: AuthDatabaseBinding, trustedOrigins: readonly string[] = [TEST_ORIGIN]): TestAuth {
   const lines: string[] = [];
   const logger = LoggingModule.create(
     parseEnvironment({ NODE_ENV: "test", DATABASE_URL: "postgres://user:secret@127.0.0.1:5432/unused" }),
@@ -52,7 +52,7 @@ export function createTestAuthOn(database: AuthDatabaseBinding): TestAuth {
       useSecureCookies: false,
     },
     database,
-    trustedOrigins: [TEST_ORIGIN],
+    trustedOrigins,
     logger,
   });
   return { auth, logger, lines };
@@ -121,6 +121,7 @@ export async function signInThroughAdapter(
 }
 
 export interface SessionCheck {
+  readonly status: number;
   /** provider가 답한 본문이다. 로그인이 아니면 null이다. */
   readonly answer: { readonly session: { readonly expiresAt: string }; readonly needsRefresh?: boolean } | null;
   /** 이 응답이 내준 쿠키의 이름과 수명(초)이다. 0은 지우라는 뜻이다. */
@@ -131,7 +132,7 @@ export interface SessionCheck {
  * 응답이 내준 쿠키를 모두 이어 들고 다니며 provider의 HTTP 처리기로 세션을 확인하는 브라우저다. 화면의 `useSession`은 GET의 답이 갱신을 권하면 같은
  * 쿠키로 곧바로 POST를 보내므로, 두 요청을 따로 만든 쿠키로 부르면 앞 응답이 뒤 요청에 준 영향을 보지 못한다.
  */
-export function openSessionBrowser(auth: AuthInstance, signedIn: SignedInSession) {
+export function openSessionBrowser(auth: AuthInstance, signedIn: SignedInSession, origin: string = TEST_ORIGIN) {
   const jar = new Map<string, string>();
   const store = (pair: string) => jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
   store(signedIn.headers.get("cookie")!);
@@ -139,7 +140,7 @@ export function openSessionBrowser(auth: AuthInstance, signedIn: SignedInSession
     const response = await auth.handler(new Request(`${TEST_ORIGIN}${AUTH_BASE_PATH}/get-session`, {
       method,
       headers: {
-        origin: TEST_ORIGIN,
+        origin,
         "cf-connecting-ip": "203.0.113.20",
         cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
       },
@@ -153,7 +154,7 @@ export function openSessionBrowser(auth: AuthInstance, signedIn: SignedInSession
       if (maxAge === "0") jar.delete(name);
       else store(pair!);
     }
-    return { answer: await response.json() as SessionCheck["answer"], issuedMaxAges };
+    return { status: response.status, answer: await response.json() as SessionCheck["answer"], issuedMaxAges };
   };
 }
 
