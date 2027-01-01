@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "value_split_assignment_notice_amount_key" ON "app"."value_split_assignment" ("auction_attempt_id","base_amount","amount") WHERE "rule_version" not in ('split-1', 'split-2');--> statement-breakpoint
+CREATE UNIQUE INDEX "value_split_assignment_notice_sequence_key" ON "app"."value_split_assignment" ("auction_attempt_id","base_amount","assignment_sequence") WHERE "rule_version" not in ('split-1', 'split-2');

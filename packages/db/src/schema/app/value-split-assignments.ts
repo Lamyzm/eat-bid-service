@@ -1,16 +1,16 @@
 /**
- * @module 책임: 공고와 기초금액마다 사업자번호 하나가 받은 추천 값 한 장(ADR 0142·0148)을 추가 전용 기록으로 소유한다.
+ * @module 책임: 공고와 기초금액마다 사업자번호 하나가 받은 추천 값 한 장(ADR 0148·0156)을 추가 전용 기록으로 소유한다.
  *
- * 규칙이 둘 있는 동안 두 버전의 줄이 한 표에 든다. `split-1`은 등록 사업장마다 나누고 사업자번호를 적지 않는다. 같은 번호를 등록한 두 계정이
- * 같은 배수를 한 줄씩 받는 규칙이라, 번호를 적으면 번호마다 한 장이라는 아래 제약과 어긋난다. 그 뒤 버전은 사업자번호마다 한 장이고 번호를
- * 반드시 적는다. `split-1`만 쓰는 기대 낙찰 열과 등록 사업장 제약은 그 코드를 지우는 변경이 함께 지운다.
+ * 값을 나누는 묶음은 공고 하나다(`split-3`, ADR 0156). 그 전 두 버전은 계정 안에서만 나눴고(`split-1`은 등록 사업장마다, `split-2`는 사업자번호마다),
+ * 코드는 지웠지만 그 줄이 남은 표에도 제약을 만들 수 있게 아래 공고 단위 색인은 두 버전을 뺀다. `split-1`만 쓰던 기대 낙찰 열과 계정 단위 제약은 앞 버전
+ * 서버로 롤백할 수 있도록 남겼고, 롤백할 일이 없어진 뒤의 변경이 지운다.
  *
  * 화면 장부(`bid_display_record`)와 나눈 이유는 묻는 것이 달라서다. 장부는 "무엇을 보였는가"를 응답 뒤에 남기고 실패해도 응답이 나간다. 배정은 값을
  * 보이기 전에 남겨야 다음 요청이 같은 값을 다른 사업장에 주지 않는다. 줄은 고치거나 지우지 않는다 — 값을 다시 계산하거나 사업장을 더하거나 빼도
  * 이미 보인 값이 그대로여야 한다.
  */
 import { sql } from "drizzle-orm";
-import { bigint, char, check, foreignKey, index, integer, numeric, timestamp, unique, varchar } from "drizzle-orm/pg-core";
+import { bigint, char, check, foreignKey, index, integer, numeric, timestamp, unique, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { appSchema } from "../namespaces.js";
 import { registeredBusiness } from "./registered-businesses.js";
 import { workspace } from "./workspaces.js";
@@ -22,8 +22,7 @@ export const valueSplitAssignment = appSchema.table(
     valueSplitAssignmentId: bigint("value_split_assignment_id", { mode: "bigint" })
       .generatedAlwaysAsIdentity()
       .primaryKey(),
-    // 묶음의 기준 계정이다. 금액과 순번은 이 계정 안에서 겹치지 않는다. 운영자가 번호를 다른 계정의 묶음으로 옮길 수 있어 등록 줄의 계정과
-    // 다를 수 있고, `split-1` 줄에서는 늘 등록 줄의 계정과 같다.
+    // 이 번호의 대표 등록과 그 계정이다(ADR 0156 결정 5). 한 번호를 두 계정이 등록했으면 먼저 등록한 쪽이고, 값을 나누는 묶음과는 관계가 없다.
     workspaceId: bigint("workspace_id", { mode: "bigint" }).notNull(),
     registeredBusinessId: bigint("registered_business_id", { mode: "bigint" }).notNull(),
     // 이 장을 받은 사업자번호다. 등록과 같은 정규화 10자리이고 대조 키이지 식별자가 아니다(AGENTS 2). `split-1` 줄은 비어 있다.
@@ -32,7 +31,7 @@ export const valueSplitAssignment = appSchema.table(
     auctionAttemptId: bigint("auction_attempt_id", { mode: "bigint" }).notNull(),
     // 기초금액이 정정되면 같은 배수로 금액을 다시 만들어 새 줄을 남긴다.
     baseAmount: numeric("base_amount", { precision: 18, scale: 2 }).notNull(),
-    // 이 묶음이 이 공고·기초금액에서 몇 번째로 배정한 값인가다(1부터). 차례와 그 차례의 값(배수·금액)은 따로 적는다.
+    // 이 공고·기초금액에서 몇 번째로 배정한 값인가다(1부터). 차례와 그 차례의 값(배수·금액)은 따로 적는다.
     assignmentSequence: integer("assignment_sequence").notNull(),
     // 차례를 정할 때 센, 공고의 참가제한지역·품목에 넣은 투찰 수다(ADR 0148 결정 5). 횟수로 차례를 정하지 않는 `split-1` 줄은 비어 있다.
     orderingBidCount: integer("ordering_bid_count"),
@@ -77,7 +76,14 @@ export const valueSplitAssignment = appSchema.table(
     // `split-1`의 등록 사업장마다 한 줄이라는 제약이다. 위 제약이 있으면 그 뒤 버전의 줄에서는 저절로 지켜진다.
     unique("value_split_assignment_business_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.registeredBusinessId),
-    // 한 묶음의 사업장 둘이 같은 공고에서 같은 금액을 받지 못한다. 배정 계산이 지키는 규칙을 DB가 한 번 더 막는다.
+    // 공고 하나에서 두 사업자번호가 같은 금액이나 같은 순번을 받지 못한다(ADR 0156 결정 10). 계산과 잠금이 지키는 규칙을 DB가 한 번 더 막는다.
+    uniqueIndex("value_split_assignment_notice_amount_key")
+      .on(table.auctionAttemptId, table.baseAmount, table.amount)
+      .where(sql`${table.ruleVersion} not in ('split-1', 'split-2')`),
+    uniqueIndex("value_split_assignment_notice_sequence_key")
+      .on(table.auctionAttemptId, table.baseAmount, table.assignmentSequence)
+      .where(sql`${table.ruleVersion} not in ('split-1', 'split-2')`),
+    // 앞 버전이 지키던 계정 단위 제약이다. 위 공고 단위 색인이 있으면 지금 버전의 줄에서는 저절로 지켜진다.
     unique("value_split_assignment_amount_key")
       .on(table.workspaceId, table.auctionAttemptId, table.baseAmount, table.amount),
     unique("value_split_assignment_sequence_key")

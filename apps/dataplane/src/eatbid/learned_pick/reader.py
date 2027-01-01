@@ -11,6 +11,8 @@
 - 대상 공고: 개정본 하나라도 마감이 기준 시각 뒤인 공고의 최신 개정본이 마감 전이고 기초금액이 있고 공고취소가 아니며 하한 90%인 것.
   예정가격은 개찰 뒤에만 알므로 거르지 않는다. 개찰 시각이 빈 공고는 빼지만(연구도 개찰 달을 아는 공고만 다룬다) 개찰 달은 묻지 않는다. 다음 달에
   개찰하는 공고도 지금 활성 모형으로 계산한다(ADR 0148 결정 2).
+- 계산할 짝: 대상 공고마다 그 공고가 열리는 지역에 자리가 있는 업체만 고른다(`seat_target`, ADR 0156 결정 14). 아무 자리에도 열리지 않은 공고는 읽지
+  않는다. 지난 공고는 자리와 상관없이 전국을 읽는다. 시장 집계와 업체의 기억이 모두 거기서 나온다.
 """
 
 from __future__ import annotations
@@ -27,6 +29,11 @@ import numpy as np
 from eatbid.learned_pick.grid import FLOOR_RATE_PERCENT
 from eatbid.learned_pick.market import AuctionInput, BidColumns
 from eatbid.learned_pick.observable import CODE_COLUMNS
+from eatbid.learned_pick.seat_target import (
+    NOTICE_AREA_ROLE,
+    SEAT_TARGETS_SELECT,
+    opens_in_seat,
+)
 from eatbid.learned_pick.target_notice import (
     TARGET_FLOOR_RATE,
     target_notice_predicate,
@@ -130,7 +137,8 @@ select count(*)
 """
 
 _TARGETS_SQL = f"""
-with cand as (
+with seat_target as materialized ({SEAT_TARGETS_SELECT}),
+cand as (
   select distinct r.auction_attempt_id from core.auction_revision r where r.deadline_at > %(as_of)s
 ),
 latest as (
@@ -138,9 +146,17 @@ latest as (
     from core.auction_revision r join cand c using (auction_attempt_id)
    order by r.auction_attempt_id, r.observation_id desc, r.auction_revision_id desc
 )
-select {_observable_select("l")}
+select {_observable_select("l")}, seated.firms
   from latest l
+ cross join lateral (
+   select array_agg(distinct s.supplier_party_id) as firms
+     from core.auction_revision_code_value c
+     join core.code_value area using (code_value_id)
+     join seat_target s on {opens_in_seat("area.code", "s.area_code")}
+    where c.auction_revision_id = l.auction_revision_id and c.role = '{NOTICE_AREA_ROLE}'
+ ) seated
  where l.deadline_at > %(as_of)s and {target_notice_predicate("l")}
+   and seated.firms is not null
  order by l.auction_attempt_id
 """
 
@@ -151,11 +167,11 @@ select {_observable_select("r")}
  where r.auction_revision_id = any(%(revisions)s)
 """
 
-# 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). 같은 업체가 두 계정에
-# 등록돼 있어도 값은 업체 단위라 한 번만 계산한다. 규칙을 여기서 다시 적지 않는다(`packages/db/src/schema/app/learned-pick-value-targets.ts`).
-_TARGET_FIRMS_SQL = """
+# 값 계산 대상 업체는 이용권이 살아 있고 자리가 있는 계정에 등록된 업체 전부다(#827, ADR 0156 결정 14). 같은 업체가 두 계정에 등록돼 있어도 값은
+# 업체 단위라 한 번만 계산한다. 이용권과 등록의 규칙은 `packages/db/src/schema/app/learned-pick-value-targets.ts`의 view가 소유한다.
+_TARGET_FIRMS_SQL = f"""
 select distinct supplier_party_id
-  from app.learned_pick_value_target
+  from ({SEAT_TARGETS_SELECT}) seat_target
  order by supplier_party_id
 """
 
@@ -177,6 +193,14 @@ select m.build_id,
   join mart.build b on b.build_id = m.build_id
  where b.mart_name = 'learned_pick_model' and b.status = 'active'
 """
+
+
+@dataclass(frozen=True, slots=True)
+class TargetNotice:
+    """값을 만들 공고 하나와, 그 공고가 열리는 지역에 자리가 있는 업체들이다. 다른 업체의 값은 만들지 않는다."""
+
+    auction: AuctionInput
+    firms: frozenset[int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -285,14 +309,19 @@ def _read_past(cursor: Any, award_month_index: int, window_months: int) -> PastS
     return PastSnapshot(rounds=tuple(rounds), bids=bids)
 
 
-def _read_targets(cursor: Any, as_of: datetime) -> tuple[AuctionInput, ...]:
+def _read_targets(cursor: Any, as_of: datetime) -> tuple[TargetNotice, ...]:
     cursor.execute(_TARGETS_SQL, {"as_of": as_of})
-    return tuple(_revision_input(row) for row in cursor.fetchall())
+    return tuple(
+        TargetNotice(
+            auction=_revision_input(row), firms=frozenset(int(firm) for firm in row[-1])
+        )
+        for row in cursor.fetchall()
+    )
 
 
 def read_target_notices(
     connection: Any, *, as_of: datetime
-) -> tuple[AuctionInput, ...]:
+) -> tuple[TargetNotice, ...]:
     """지난 시장 없이 대상 공고만 읽는다. 값 회차가 새로 만들 줄이 있는지 묻는 데 쓴다.
 
     계산은 이 결과를 쓰지 않는다. 지난 시장과 같은 스냅숏에서 읽어야 해서 `read_value_inputs`가 다시 읽는다.
@@ -329,7 +358,7 @@ class ValueInputs:
     """값 build 하나가 읽은 것 전부다. 한 읽기 전용 스냅숏에서 읽었으므로 서로 같은 시점의 사실이다."""
 
     past: PastSnapshot
-    targets: tuple[AuctionInput, ...]
+    targets: tuple[TargetNotice, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,7 +366,7 @@ class ValueTargets:
     """값을 만들지 말지 정하는 작은 사실들이다. 무거운 core 읽기 전에 따로 읽는다."""
 
     model: ActiveModel | None
-    # 계산 대상 업체다(이용권 계정의 학습 업체, 오름차순).
+    # 계산 대상 업체다(이용권과 자리가 있는 계정에 등록된 업체, 오름차순).
     target_firms: tuple[int, ...]
 
 

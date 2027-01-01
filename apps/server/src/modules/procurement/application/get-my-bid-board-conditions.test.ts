@@ -9,6 +9,7 @@ import type { BusinessAreaRecord } from "./business-area-reader";
 import type { GetMyBidBoard, MyBidBoardRecord } from "./get-my-bid-board";
 import type { OpenAuctionQuery } from "./open-auction-reader";
 import { BidBoardCursorNotFound } from "./open-board-listing";
+import { amountAccessGate } from "../../../../fixtures/amount-access.fixture";
 import { area, auction, board, learnedValues, linked, principal, rounds } from "../../../../fixtures/get-my-bid-board.fixture";
 
 const KIMHAE = 15653n;
@@ -63,7 +64,7 @@ function confirmedRows(record: MyBidBoardRecord) {
 function cellsOf(record: MyBidBoardRecord) {
   return confirmedRows(record).rows.map((row) => row.businessCells?.map((entry) => {
     const { cell } = entry;
-    if (cell.kind !== "value") return [entry.registeredBusinessId, cell.kind === "not-receiving" ? `${cell.kind}:${cell.reason}` : cell.kind];
+    if (cell.kind !== "value") return [entry.registeredBusinessId, cell.kind];
     const reason = cell.nationalReason === null ? null
       : cell.nationalReason.kind === "few-bids" ? `few-bids:${cell.nationalReason.bidCount}` : cell.nationalReason.kind;
     return [entry.registeredBusinessId, cell.value.method, reason];
@@ -134,19 +135,21 @@ describe("넣을 공고 쪽 읽기(page=deadline-groups)", () => {
 describe("넣을 공고 사업장 칸의 갈래(include=business-cells, #502·#505)", () => {
   const eightyEight = bidRate(canonicalDecimal("88.000", 3));
 
-  test("지역을 정하지 않은 사업장은 값을 받지 않고, 관측한 참가제한지역 밖이면 지역 밖이다", async () => {
+  test("자리 밖 공고는 모든 칸이 지역 밖이고, 자리 안 공고는 사업장이 전에 넣은 지역과 상관없이 값을 받는다", async () => {
     const record = await byBusiness(board({
       auctions: [
-        auction({ auctionAttemptId: 1n, eligibilityAreas: [area(BUSAN, "부산")] }),
-        auction({ auctionAttemptId: 4n, eligibilityAreas: null }),
+        auction({ auctionAttemptId: 1n, eligibilityAreas: [area(KIMHAE, "김해")] }),
+        auction({ auctionAttemptId: 4n, eligibilityAreas: [area(YANGSAN, "양산")], baseAmount: null }),
       ],
       learnedValues,
+      // 102는 지역이 정해지지 않았고 101은 김해에만 넣었다.
       businessAreas: [areasOf(101n, KIMHAE), areasOf(102n)],
+      access: amountAccessGate({ withheld: new Map([[4n, "out-of-seat"]]) }),
     }), { cells: true });
     expect(cellsOf(record)).toEqual([
-      [[101n, "out-of-area"], [102n, "not-receiving:area-unset"]],
-      // 지역을 관측하지 못한 공고는 지역 밖이라 단정하지 않는다. 학습 표에 없는 공고라 업체 맞춤 값으로 물러선다.
-      [[101n, "market-pick", null], [102n, "not-receiving:area-unset"]],
+      [[101n, "learned", null], [102n, "learned", null]],
+      // 기초금액이 아직 없어도 기다리면 오는 값이 아니다.
+      [[101n, "out-of-area"], [102n, "out-of-area"]],
     ]);
   });
 

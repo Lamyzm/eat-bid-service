@@ -116,6 +116,7 @@ describe('열린 공고 목록 resource 조회', () => {
       changeKind: 'rebid',
       closesHour: 10,
       eligibilityUnknown: 'exclude',
+      eligibilityScope: 'mine',
       qMatch: 'words',
       include: ['opens-at']
     };

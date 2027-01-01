@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import replace
 from functools import cache
 
 import numpy as np
 import pytest
 
+from eatbid.learned_pick.reader import TargetNotice
 from eatbid.learned_pick.store import LearnedPickValueRow
 from eatbid.learned_pick.values_job import ComputedValues, compute_values
 
@@ -21,12 +22,23 @@ FIRST_BUILD_ID, NEXT_BUILD_ID = 100, 101
 
 
 def _compute(
-    carried: Collection[LearnedPickValueRow] = (), *, build_id: int = NEXT_BUILD_ID
+    carried: Collection[LearnedPickValueRow] = (),
+    *,
+    build_id: int = NEXT_BUILD_ID,
+    firms_of: Mapping[int, frozenset[int]] | None = None,
 ) -> ComputedValues:
+    """`firms_of`는 공고마다 값을 받을 업체다. 주지 않으면 모든 업체가 모든 공고의 값을 받는다."""
     engine, targets = _engine()
+    everyone = frozenset(FIRMS)
     return compute_values(
         engine.market,
-        targets,
+        [
+            TargetNotice(
+                auction=target,
+                firms=everyone if firms_of is None else firms_of[target.attempt_id],
+            )
+            for target in targets
+        ],
         award_month_index=engine.month_index,
         weights=engine.weights,
         firms=FIRMS,
@@ -93,6 +105,31 @@ def test_업체_하나의_줄만_옮기면_다른_업체는_모두_계산한다(
 
     assert _values(mixed) == _values(whole)
     assert mixed.carried_count == len(kept)
+
+
+def test_업체마다_받을_공고가_달라도_그_짝의_값은_모두_계산한_값과_같다() -> None:
+    _, targets = _engine()
+    # 업체 7은 짝수 자리의 공고, 업체 8은 앞 절반의 공고만 받는다. 자리의 지역이 서로 다른 두 업체다.
+    half = len(targets) // 2
+    firms_of = {
+        target.attempt_id: frozenset(
+            firm
+            for firm, receives in ((7, index % 2 == 0), (8, index < half))
+            if receives
+        )
+        for index, target in enumerate(targets)
+    }
+
+    narrowed = _compute(firms_of=firms_of)
+
+    assert 0 < len(narrowed.rows) < len(_whole().rows)
+    assert _values(narrowed) == [
+        row
+        for row in _values(_whole())
+        if row.supplier_party_id in firms_of[row.auction_attempt_id]
+    ]
+    # 받을 공고가 없는 업체도 다룬 업체로 남는다. 남기지 않으면 5분 회차가 그 업체를 계속 기다린다.
+    assert narrowed.firm_outcomes == _whole().firm_outcomes
 
 
 def test_옮긴_줄은_다시_계산하지_않고_적힌_그대로_쓴다() -> None:

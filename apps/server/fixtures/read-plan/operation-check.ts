@@ -21,10 +21,12 @@ import { createApp } from "../../src/bootstrap/create-app";
 import { parseEnvironment } from "../../src/platform/config/environment";
 import type { ObservedStatement } from "../../src/platform/database/managed-database";
 import type { DisposableDatabase } from "../disposable-database.fixture";
+import { seatAccount } from "../account-seats.fixture";
 import { createBareAccount } from "../auth-session.fixture";
 import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
 import type { PlanCapture } from "./plan-capture";
 import { estimatedRowsRead } from "./plan-rows";
+import { forgetGivenValues, givenNumberCount, lastDisplayRecordId, openValueNotices, renumberNotice } from "./open-value-notices";
 import { readPlanSamples } from "./plan-samples";
 import { operationSamples, sampleRequestPath, type OperationSampleContext } from "./operation-samples";
 
@@ -42,6 +44,14 @@ export function withBusinessNumberCheckDigit(number: string): string {
 
 /** POST로 보내지만 body가 길어 POST일 뿐인 읽기다. 쓰기 operation은 첫 구현에서 측정하지 않는다(ADR 0125 결정 3). */
 const postReads = new Set(["previewRegionCoverage", "findMyBidObservations"]);
+
+/**
+ * 사업장 값을 내는 operation이다. 대표 요청이 번호를 하나도 정하지 않았으면 값 경로를 재지 못한 것이라 실패로 본다. 열린 공고가 없는 자료로 재서 상한을
+ * 넘는 것을 놓친 적이 있다(#1594).
+ */
+const valueOperations = new Set([
+  "getMyBidBoard", "getMyNoticeValues", "listMyNoticeValueStates", "getMyAuctionBidValues", "getMyAuctionOutcome", "getMyBusinessBidValue",
+]);
 
 export function isMeasuredRead(operation: PublicHttpOperation): boolean {
   return operation.method === "get" || postReads.has(operation.operationId);
@@ -125,6 +135,8 @@ async function prepareAccount(database: DisposableDatabase, now: Temporal.Instan
   for (const area of areas) {
     await owner`insert into app.workspace_region_preference_area (workspace_id, code_value_id) values (${account.workspace}::bigint, ${area.id}::bigint)`;
   }
+  // 값은 계정의 자리에 열린 공고에만 나온다(ADR 0156). 같은 다섯 지역의 자리에 넣는다.
+  await seatAccount(owner, { workspaceId: account.workspace, principalId: account.principal, areaCodeValueIds: areas.map((area) => area.id) });
   const businessIds: bigint[] = [];
   for (const firm of firms) {
     const [row] = await owner<{ id: string }[]>`
@@ -157,17 +169,21 @@ async function prepareAccount(database: DisposableDatabase, now: Temporal.Instan
 async function sampleContext(database: DisposableDatabase, account: Awaited<ReturnType<typeof prepareAccount>>, now: Temporal.Instant): Promise<OperationSampleContext> {
   const samples = await readPlanSamples(database.api);
   const owner = database.owner;
-  const [open] = await owner<{ attempt: string; bid_no: string; build: string }[]>`
-    select i.auction_attempt_id::text as attempt, r.display_bid_no as bid_no, i.build_id::text as build
+  // 사업장 값이 나오는 공고다. 마감 전이고 하한 90%이며 계정의 자리에 열린다.
+  const openNotices = await owner<{ attempt: string; build: string }[]>`
+    select i.auction_attempt_id::text as attempt, i.build_id::text as build
       from mart.open_auction_snapshot i
       join mart.build b on b.build_id = i.build_id and b.status = 'active'
-      join lateral (select display_bid_no from core.auction_revision r
-                     where r.auction_attempt_id = i.auction_attempt_id order by r.observation_id desc limit 1) r on true
-     order by i.auction_attempt_id limit 1`;
-  if (open === undefined) throw new Error("활성 열린 공고 스냅숏이 없다");
+     where i.closes_at > ${now.toString()}::timestamptz and i.floor_rate = 90.000 and i.base_amount is not null
+       and exists (select 1 from core.auction_revision_code_value c
+                     join app.account_seat seat on seat.region_code_value_id = c.code_value_id and seat.workspace_id = ${account.workspaceId.toString()}::bigint
+                    where c.auction_revision_id = i.terms_revision_id and c.role = 'eligibility_area')
+     order by i.auction_attempt_id limit 100`;
+  const [open] = openNotices;
+  if (open === undefined) throw new Error("계정의 자리에 열린 하한 90% 공고가 없다");
   // 확장은 eaT 공고번호(`E######-######-#`)로 묻는다. 합성 공고번호는 그 꼴이 아니라 고른 공고 하나만 고친다.
   const bidNo = `E261205-${open.attempt.padStart(6, "0").slice(-6)}-0`;
-  await owner`update core.auction_revision set display_bid_no = ${bidNo} where auction_attempt_id = ${open.attempt}::bigint`;
+  await renumberNotice(owner, { ...open, bidNo });
   const [source] = await owner<{ id: string | null }[]>`select min(collection_source_id)::text as id from ingest.collection_source`;
   const valueCheck = await owner<{ id: string }[]>`
     insert into app.value_check_target (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
@@ -191,6 +207,7 @@ async function sampleContext(database: DisposableDatabase, account: Awaited<Retu
     businessIds: account.businessIds,
     supplierPartyIds: account.supplierPartyIds,
     openAttemptId: BigInt(open.attempt),
+    openAttemptIds: openNotices.map((notice) => BigInt(notice.attempt)),
     openBidNo: bidNo,
     observationAttempts: observed.map((row) => ({ attemptId: row.attempt, revisionId: row.revision })),
     snapshotBuildId: BigInt(open.build),
@@ -212,14 +229,14 @@ const explainable = (text: string): boolean => /^\s*(\(?\s*select|with)\b/i.test
 
 /** 대표 요청이 쓰는 계정과 표본이다. DB 하나에 한 번만 만든다. */
 export async function prepareOperationContext(database: DisposableDatabase, now: Temporal.Instant): Promise<OperationSampleContext> {
-  return sampleContext(database, await prepareAccount(database, now), now);
+  const account = await prepareAccount(database, now);
+  await openValueNotices(database.owner, { supplierPartyIds: account.supplierPartyIds, now });
+  return sampleContext(database, account, now);
 }
 
 export async function runOperationCheck(input: {
   readonly database: DisposableDatabase;
   readonly context: OperationSampleContext;
-  /** 번호표 스위치(`EATBID_VALUE_SPLIT`)다. 켠 서버는 지난 값과 넣을 공고의 값을 정하느라 SQL을 더 보낸다(ADR 0148). */
-  readonly valueSplit: "on" | "off";
   readonly capture: PlanCapture;
   readonly relationRows: ReadonlyMap<string, number>;
   /** 합성 자료의 "지금"이다. 수집 스냅숏이 2026-12-06 0시에 끝나므로 그 직전 낮으로 둔다. */
@@ -232,7 +249,7 @@ export async function runOperationCheck(input: {
   // 운영 완료 로그의 `sqlStatements`가 이 검사가 센 수와 같은지 맞댄다. 같은 정의라야 운영 숫자로 대표 요청을 고칠 수 있다(ADR 0125 결정 4).
   const loggedStatements = new Map<string, number>();
   const runtime = await createApp({
-    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl, EATBID_VALUE_SPLIT: input.valueSplit }),
+    environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl }),
     clock: fixedClock(input.now),
     logWriter: (line) => {
       if (line.includes('"level":"error"')) errorLines.push(line.slice(0, 600));
@@ -250,6 +267,7 @@ export async function runOperationCheck(input: {
     },
   });
   const server = await runtime.listen(0, "127.0.0.1");
+  const displayRecordsBefore = await lastDisplayRecordId(input.database.owner);
   const measurements: OperationMeasurement[] = [];
   const failures: string[] = [];
   try {
@@ -271,6 +289,7 @@ export async function runOperationCheck(input: {
       }
       sequence += 1;
       const requestId = `operation-budget-${sequence}`;
+      await forgetGivenValues(input.database.owner, displayRecordsBefore);
       const call = operation.method === "post"
         ? request(server).post(url).send(shape.body as object)
         : request(server).get(url);
@@ -283,6 +302,9 @@ export async function runOperationCheck(input: {
       if (response.status >= 300) {
         const cause = errorLines.findLast((line) => line.includes(requestId)) ?? "";
         failures.push(`${operation.operationId}: ${response.status} ${JSON.stringify(response.body).slice(0, 200)} ${cause}`);
+      }
+      if (valueOperations.has(operation.operationId) && await givenNumberCount(input.database.owner) === 0) {
+        failures.push(`${operation.operationId}: 대표 요청이 사업장 값의 번호를 하나도 정하지 않았다 — 값을 정하는 SQL이 빠진 채로 쟀다`);
       }
       let rows = 0;
       let heaviest = { rows: -1, head: "" };

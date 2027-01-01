@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from eatbid.learned_pick.market import AuctionInput
+from eatbid.learned_pick.reader import TargetNotice
 from eatbid.learned_pick.store import ActiveValueBuild, LearnedPickValueRow
 from eatbid.learned_pick.values_job import (
     can_carry_from,
@@ -112,19 +113,22 @@ def test_목록이_없던_때의_build는_같은_build로도_옮길_build로도_
     assert not can_carry_from(before_tickets)
 
 
-def _target(attempt: int) -> AuctionInput:
-    return AuctionInput(
-        attempt_id=attempt,
-        revision_id=attempt,
-        month_index=0,
-        floor_rate_percent=90,
-        base_amount=Decimal(1_000_000),
-        purchaser_organization_id=1,
-        announced_kst=None,
-        deadline_kst=None,
-        opened_kst=None,
-        codes={},
-        has_category_label=False,
+def _target(attempt: int, *firms: int) -> TargetNotice:
+    return TargetNotice(
+        firms=frozenset(firms),
+        auction=AuctionInput(
+            attempt_id=attempt,
+            revision_id=attempt,
+            month_index=0,
+            floor_rate_percent=90,
+            base_amount=Decimal(1_000_000),
+            purchaser_organization_id=1,
+            announced_kst=None,
+            deadline_kst=None,
+            opened_kst=None,
+            codes={},
+            has_category_label=False,
+        ),
     )
 
 
@@ -146,10 +150,20 @@ def _carried(*pairs: tuple[int, int]) -> dict[tuple[int, int], LearnedPickValueR
 
 
 def test_업체와_대상_공고의_짝_하나라도_옮길_줄이_없으면_기다리는_공고가_있다() -> None:
-    targets = (_target(10), _target(11))
+    targets = (_target(10, 1, 2), _target(11, 1, 2))
     full = _carried((1, 10), (1, 11), (2, 10), (2, 11))
 
     assert not has_uncarried_notice((1, 2), targets, full)
     assert has_uncarried_notice((1, 2), targets, _carried((1, 10), (1, 11), (2, 10)))
     assert not has_uncarried_notice((1, 2), (), {})
     assert not has_uncarried_notice((), targets, {})
+
+
+def test_공고가_열리는_지역에_자리가_없는_업체는_기다리는_것이_아니다() -> None:
+    targets = (_target(10, 1), _target(11, 2))
+
+    assert not has_uncarried_notice((1, 2), targets, _carried((1, 10), (2, 11)))
+    # 업체 1이 공고 11의 지역에 자리를 새로 받았다. 그 짝의 줄만 없다.
+    assert has_uncarried_notice(
+        (1, 2), (_target(10, 1), _target(11, 1, 2)), _carried((1, 10), (2, 11))
+    )

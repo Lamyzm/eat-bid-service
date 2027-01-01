@@ -14,6 +14,7 @@ import {
   announcementChangeKindFilterSchema,
   closesHourSchema,
   closesWithinHoursSchema,
+  eligibilityScopeFilterSchema,
   eligibilityUnknownFilterSchema,
   MAX_OPEN_AUCTION_LIMIT,
   openAuctionFloorRateFilterSchema,
@@ -66,6 +67,8 @@ export const openAuctionListMetaSchema = z.strictObject({
   changeKind: announcementChangeKindFilterSchema.optional(),
   closesHour: closesHourSchema.optional(),
   eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  /** 계정이 값을 받는 지역으로 실제로 좁혔을 때만 있다. 물었는데 없으면 계정의 지역이 정해지지 않아 좁히지 않은 목록이다. */
+  eligibilityScope: eligibilityScopeFilterSchema.optional(),
   qMatch: searchMatchSchema.optional(),
   /**
    * 품목 미표시 건수다. 품목 거름만 뺀 같은 조건에서 eaT 품목도 읽어 낸 품목도 없는 공고를 센다. 품목으로 거르면 이 공고들은 목록에서

@@ -32,7 +32,7 @@ export interface PastSplitNotice {
   readonly k2?: "none" | "without-list" | "not-scored";
 }
 
-/** 204와 208의 번호는 시험이 적는다. */
+/** 204, 206, 208의 번호는 시험이 적는다. */
 export const pastSplitNotices: readonly PastSplitNotice[] = [
   { auction: 201, openedAt: "2026-09-08T02:00:00Z", entered: [7001, 7002, 7003] },
   { auction: 202, openedAt: "2026-09-09T02:00:00Z", entered: [7001, 7002, 7003] },
@@ -78,6 +78,7 @@ async function seedAuction(owner: TestSql, input: {
   readonly auction: number;
   /** 공고가 올라온 시각이다. 차례를 정할 투찰은 이 달 앞 1년의 것을 센다. */
   readonly announcedAt: string;
+  /** 마감은 개찰 한 시간 전이다. 마감 전에 화면에서 본 번호만 본 값으로 세므로 마감 시각이 있어야 한다. */
   readonly openedAt: string;
   readonly bids: readonly { readonly party: number; readonly ratio: number }[];
 }): Promise<void> {
@@ -87,10 +88,10 @@ async function seedAuction(owner: TestSql, input: {
     values (${auction}, 'eat', ${`external-${auction}`})`;
   await owner`insert into core.auction_revision
       (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, display_bid_no, source_status, title,
-       announced_at, opened_at, base_amount, planned_amount, floor_rate, currency, roster_submission_count, source_roster_size, lineage_observed)
+       announced_at, deadline_at, opened_at, base_amount, planned_amount, floor_rate, currency, roster_submission_count, source_roster_size, lineage_observed)
     overriding system value
     values (${revision}, ${auction}, ${revision}, ${revision}, ${revision.toString(16).padStart(64, "0")}, ${`가상-${auction}`}, '입찰마감',
-       ${`합성 공고 ${auction}`}, ${announcedAt}, ${openedAt}, 10000000.00, 9900000.00, 90.000, 'KRW', ${input.bids.length}, ${input.bids.length}, true)`;
+       ${`합성 공고 ${auction}`}, ${announcedAt}, ${openedAt}::timestamptz - interval '1 hour', ${openedAt}, 10000000.00, 9900000.00, 90.000, 'KRW', ${input.bids.length}, ${input.bids.length}, true)`;
   await owner`insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
     values (${revision}, 61, 'eligibility_area'), (${revision}, 71, 'item')`;
   await owner`insert into core.bid_submission ${owner(input.bids.map((bid, ordinal) => ({

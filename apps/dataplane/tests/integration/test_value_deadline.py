@@ -31,7 +31,7 @@ from .mart_support import (
     fetch_all,
     mart_plan,
 )
-from .test_learned_pick import BUILD_SHA, _publish, _tick
+from .test_learned_pick import BUILD_SHA, ROSTER_AREA, _publish, _seat, _tick
 from .test_learned_pick_tickets import FakeEngine, _build, _notice, _party
 from .test_learned_pick_train import FakeTrainer
 from .test_mart_visible_since import _retire_active
@@ -314,6 +314,36 @@ def test_기다리는_업체만_있으면_열지_않고_그_업체는_다음_정
         "select outcome from mart.learned_pick_value_firm where build_id = %s and supplier_party_id = %s",
         (regular.build_id, waiting),
     ) == [("computed",)]
+
+
+def test_자리가_없는_지역의_공고는_세지_않고_회차_전부터_자리가_있었으면_센다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    engine: FakeEngine,
+    december_model: None,
+) -> None:
+    services = pipeline_services
+    firm = _party(services, areas=("15653",))
+    _build(services, store, as_of=SLOT - timedelta(hours=1))
+    _show(services, _listed_notice(services, 1_000_071))
+    assert _pending(services) == []
+
+    ((workspace,),) = fetch_all(
+        services,
+        "select workspace_id from app.learned_pick_value_target where supplier_party_id = %s",
+        (firm,),
+    )
+    # 직전 정규 회차 뒤에 받은 자리는 다음 회차가 계산한다.
+    _seat(services, workspace, ROSTER_AREA, added_at=SLOT + timedelta(minutes=1))
+    assert _pending(services) == []
+    _seat(
+        services,
+        workspace,
+        ROSTER_AREA,
+        item="수산물",
+        added_at=SLOT - timedelta(minutes=1),
+    )
+    assert len(_pending(services)) == 1
 
 
 def test_대상_업체가_모두_기억이_모자라면_값이_없는_공고를_세지_않는다(

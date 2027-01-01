@@ -1,6 +1,5 @@
 /**
- * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `AccountValues`,
- * 지역으로 막지 않음), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
+ * @module 책임: 공고 하나에 사업장마다 받을 값 칸의 규칙 — 이용권을 먼저 보는 문(하한 88%·이용권 없음), 사업장 값 칸(확장과 같은 `AccountValues`), 공고의 전국 규칙 값, 표 한 칸에 보일 값(`summary`) — 을 소유한다. 넣을 공고 보이는 쪽 값과 공고 상세 개찰 전 값이 같은 칸을
  * 내도록 공용 자리에 둔다(PDR-0038 결정 4, #1246·#1245).
  *
  * 값 자체는 고르지 않는다. 값 고르는 순서는 확장과 같아야 해서 `shared/value-split`이 소유하고, 여기서는 그 앞의 문과 뒤의 묶음만 정한다.
@@ -8,12 +7,13 @@
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
-import type { AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
+import { isOutOfSeat, type AuctionAmountAccess } from "../../../../entitlement/application/auction-amount-access";
 import type { BidPositionResult } from "../../../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { fewBidsOf, type BidBoardCellRecord } from "../../../application/bid-board-cells";
-import { ruleValueOf, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
-import type { LearnedPickDecision, WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
+import { ruleValueOf, type BusinessValueRecord } from "../../../application/decide-business-value";
+import type { WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
+import type { MarketPickDecision } from "../../../application/decide-market-pick";
 
 /** 칸을 고르는 데 쓰는 공고 재료다. 공고 번호·기초금액·하한율만 본다. */
 export interface NoticeCellAuction {
@@ -23,10 +23,10 @@ export interface NoticeCellAuction {
 }
 
 /**
- * 값을 고른 사업장 칸이다. 넣을 공고 칸에서 지역 갈래를 뺀 꼴이다 — 이 operation은 지역으로 막지 않는다(#530과 같은 값). 넣을 공고 칸과 같은
- * 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
+ * 값을 고른 사업장 칸이다. 자리 밖 공고는 `not-offered`로 답한다. 공개 계약에 넣을 공고 칸의 `out-of-area`가 없고, 강한 검사를 하는 옛 화면이 새 상태를
+ * 거부하기 때문이다(ADR 0156 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
  */
-export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "not-receiving" } | { readonly kind: "out-of-area" }>;
+export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "out-of-area" }>;
 
 /** 응답의 사업장 칸이다. 하한율이 값을 내는 하한율이 아닌 공고는 칸을 고르지 않고 공고 전체가 `floor-rate-excluded`다. */
 export type NoticeValueCellRecord = NoticeBusinessCellRecord | { readonly kind: "floor-rate-excluded" };
@@ -34,13 +34,13 @@ export type NoticeValueCellRecord = NoticeBusinessCellRecord | { readonly kind: 
 type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
 type Position = ValueRecord["position"];
 
-/** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`와 같다. */
-export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" | "not-opened";
+/** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`에서 지금 서버가 쓰지 않는 `not-opened`만 뺀 것이다. */
+export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered";
 
 /** 공고 하나의 전국 규칙 1순위 값이다. 장부에 남길 때 쓰려고 고른 값 칸(`record`)을 함께 둔다. */
 export type NoticeNationalRecord =
   | { readonly kind: "value"; readonly position: Position; readonly record: ValueRecord }
-  | { readonly kind: Exclude<NoticeValueAbsentReason, "not-opened"> };
+  | { readonly kind: NoticeValueAbsentReason };
 
 export type NoticeValueSummaryRecord =
   | { readonly kind: "business"; readonly position: Position }
@@ -75,25 +75,27 @@ function passGateOf(access: AuctionAmountAccess | null): { readonly kind: "no-pa
 export function noticeCellFor(input: {
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   readonly access: AuctionAmountAccess | null;
-  readonly learned: LearnedPickDecision;
+  /** 이 업체 혼자의 이번 달 맞춤이다. 업체로 이어지지 않았으면 null이다. */
+  readonly market: MarketPickDecision | null;
   /** 이 사업장이 이 공고에서 받을 값이다(`AccountValues`). */
-  readonly value: AccountValueRecord;
+  readonly value: BusinessValueRecord;
 }): NoticeBusinessCellRecord {
   const gate = passGateOf(input.access);
   if (gate !== null) return gate;
   const { value } = input;
   if (value.kind !== "value") return value;
-  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(input.business, input.learned) : null };
+  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(input.business, input.market) : null };
 }
 
 /**
- * 공고의 전국 규칙 값이다. 업체를 보지 않으므로 사업장 없는 계정도 받는다. 하한율 문과 이용권 문은 사업장 칸과 같고, 문을 지나면 기초금액이 있고
+ * 공고의 전국 규칙 값이다. 업체를 보지 않으므로 사업장 없는 계정도 받는다. 하한율 문, 이용권 문, 자리 문은 사업장 칸과 같고, 문을 지나면 기초금액이 있고
  * 이용권이 확인된 공고에서 규칙 1순위다. 참여 수를 관측하지 못했으면 `not-computed`, 참여 수가 규칙 아래면 `not-offered`다(`ruleValueOf`).
  */
 export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmountAccess | null, rule: BidPositionResult | null): NoticeNationalRecord {
   if (floorRateExcluded(auction)) return { kind: "floor-rate-excluded" };
   const gate = passGateOf(access);
   if (gate !== null) return gate;
+  if (isOutOfSeat(access)) return { kind: "not-offered" };
   if (auction.baseAmount === null || access === null || access.kind !== "granted") return { kind: "not-computed" };
   const value = ruleValueOf(rule);
   return value.kind === "value" ? { kind: "value", position: value.position, record: value } : value;
@@ -106,7 +108,7 @@ export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmou
  *   같은 응답의 사업장 칸이 `not-computed`로 말한다.
  * - 값이 있는 칸이 모두 같은 전국 규칙 값이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
  *   `national`이 아니라 `not-computed`다. 그 사업장에 자기 값이 있을 수 있어 "모두 전국 값"이라고 말할 수 없다(#1323).
- *   열지 않은 칸이 섞였으면 `business`다. 그 사업장의 값이 전국 값인지 모른다. 사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0142) 하나로 줄이지 않고 `business-range`다.
+ *   사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0156) 하나로 줄이지 않고 `business-range`다.
  * - 사업장 칸이 없으면(사업장 없는 계정, 고른 사업장 없음) 공고의 전국 값이다.
  * - 값이 하나도 없으면 까닭이다. 이용권 없음이 앞서고(계정 하나의 사실), 칸들의 까닭이 하나면 그것, 섞이면 `not-computed`(기다리면 오는 칸이
  *   있다)다. 하한율이 값을 내는 하한율이 아닌 공고는 모든 칸이 `floor-rate-excluded`라 그것이 된다.
@@ -119,7 +121,7 @@ export function summaryOf(cells: readonly NoticeValueCellRecord[], national: Not
   if (low !== undefined && high !== undefined) {
     if (values.every((value) => value.method === "national-rule")) {
       if (cells.some((cell) => cell.kind === "not-computed")) return { kind: "none", reason: "not-computed" };
-      if (compareRate(low.position, high.position) === 0 && !cells.some((cell) => cell.kind === "not-opened")) return { kind: "national", position: low.position };
+      if (compareRate(low.position, high.position) === 0) return { kind: "national", position: low.position };
     }
     return compareRate(low.position, high.position) === 0
       ? { kind: "business", position: low.position }

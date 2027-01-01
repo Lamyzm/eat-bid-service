@@ -54,7 +54,7 @@ use case마다 `DecideXxx`를 직접 부르고, K2는 B0 위에 올라가 물러
   - 운영자 고객 화면의 `학습 값`/`계산식 값` 표지(`operator-customer-queries.ts` `learned`): 스위치 줄이 없는 계정은 K2를 받아도 `계산식 값`으로 보인다.
   - dataplane 값 지연 감시(`monitoring/expectations.py`): 지정만으로 정한 계정은 감시 대상에서 빠진다.
 - 계정마다 "한 장" 업체 하나가 있다. 지정이 있으면 그 업체이고, 없으면 첫 등록 사업장이다. 계산 대상 view(#379)와 서버 `learnedFirmOf`가 같은 규칙을 쓴다. 값 순서는 K2 → 그 업체 혼자의 B0(기억 70건 이상) → 전국 공식이다. 나머지 사업장은 집 안 조율 B0를, 그것이 서지 않으면 전국 공식을 받는다.
-  업체로 이어진 사업장이 하나도 없는 계정은 전부 전국 공식이다(`decide-business-value.ts`·`number-holding.ts`).
+  업체로 이어진 사업장이 하나도 없는 계정은 전부 전국 공식이다(`decide-business-value.ts`·`account-learned-firm.ts`).
 - 운영자 스위치 API는 아직 옛 표에 쓰지만, 값에는 영향이 없다.
 - 하한 88% 공고에도 전국 공식 값이 나가는 경로가 코드에 있다. ADR 0089 결정 1과 다르므로 후속으로 확인한다.
 

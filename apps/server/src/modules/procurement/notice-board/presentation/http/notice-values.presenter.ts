@@ -17,8 +17,8 @@ import type { MyNoticeValuesRecord, NoticeValueRowRecord } from "../../applicati
 import type { MyRecentBidAreasRecord } from "../../application/list-my-recent-bid-areas";
 import type { NoticeNationalRecord, NoticeValueCellRecord, NoticeValueSummaryRecord } from "../../../shared/notice-value/application/notice-value-cells";
 
-function cellWire(cell: NoticeValueCellRecord, showsNotOpened: boolean): NoticeValueCellWire {
-  if (cell.kind !== "value") return { state: cell.kind === "not-opened" && !showsNotOpened ? "not-computed" : cell.kind };
+function cellWire(cell: NoticeValueCellRecord): NoticeValueCellWire {
+  if (cell.kind !== "value") return { state: cell.kind };
   const reason = cell.nationalReason;
   return {
     state: "value",
@@ -32,7 +32,7 @@ function nationalWire(national: NoticeNationalRecord): NoticeNationalValueWire {
   return national.kind === "value" ? { state: "value", position: learnedPositionWire(national.position) } : { state: national.kind };
 }
 
-function summaryWire(summary: NoticeValueSummaryRecord, showsNotOpened: boolean): NoticeValueSummaryWire {
+function summaryWire(summary: NoticeValueSummaryRecord): NoticeValueSummaryWire {
   switch (summary.kind) {
     case "business":
       return { kind: "business", position: learnedPositionWire(summary.position) };
@@ -41,24 +41,23 @@ function summaryWire(summary: NoticeValueSummaryRecord, showsNotOpened: boolean)
     case "national":
       return { kind: "national", position: learnedPositionWire(summary.position) };
     default:
-      return { kind: "none", reason: summary.reason === "not-opened" && !showsNotOpened ? "not-computed" : summary.reason };
+      return { kind: "none", reason: summary.reason };
   }
 }
 
-function rowWire(row: NoticeValueRowRecord, showsNotOpened: boolean): MyNoticeValuesV1Response["rows"][number] {
+function rowWire(row: NoticeValueRowRecord): MyNoticeValuesV1Response["rows"][number] {
   const wire = {
     auctionId: bigintText(row.auctionAttemptId),
     national: nationalWire(row.national),
-    businesses: row.businesses.map((entry) => ({ businessId: bigintText(entry.registeredBusinessId), cell: cellWire(entry.cell, showsNotOpened) })),
-    summary: summaryWire(row.summary, showsNotOpened),
+    businesses: row.businesses.map((entry) => ({ businessId: bigintText(entry.registeredBusinessId), cell: cellWire(entry.cell) })),
+    summary: summaryWire(row.summary),
   };
   return row.valueModels === undefined ? wire : { ...wire, valueModels: row.valueModels.map(businessValueModelsWire) };
 }
 
-/** `showsNotOpened`는 `include=not-opened`다. 이 상태를 모르는 옛 web에는 계산 전으로 낸다. */
-export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord, showsNotOpened: boolean): MyNoticeValuesV1Response {
+export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord): MyNoticeValuesV1Response {
   return {
-    rows: record.rows.map((row) => rowWire(row, showsNotOpened)),
+    rows: record.rows.map(rowWire),
     businesses: record.businesses.map(businessWire),
     meta: {
       asOf: instantText(record.asOf),
@@ -68,7 +67,7 @@ export function toMyNoticeValuesResponse(record: MyNoticeValuesRecord, showsNotO
   };
 }
 
-/** 공고마다 표 한 칸과 같은 판정만 옮긴다. 금액은 싣지 않는다(#1546). 이 operation은 처음부터 `not-opened`를 알아 다른 말로 바꾸지 않는다. */
+/** 공고마다 표 한 칸과 같은 판정만 옮긴다. 금액은 싣지 않는다(#1546). */
 export function toMyNoticeValueStatesResponse(record: MyNoticeValuesRecord): MyNoticeValueStatesV1Response {
   return {
     rows: record.rows.map((row) => ({

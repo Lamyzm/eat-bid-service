@@ -48,13 +48,12 @@ export class DecideFirmValueModels {
   }
 
   /**
-   * 업체 묶음의 재료를 업체 수와 무관한 읽기로 낸다(ADR 0125). 선정은 성적 한 번, V6는 B0가 이미 읽은 업체 시장 회차(`roundsByFirm`)에
+   * 업체 묶음의 재료를 업체 수와 무관한 읽기로 낸다(ADR 0125). 모델 목록을 그리는 화면만 부르므로 V6를 늘 계산한다. 선정은 성적 한 번, V6는 B0가 이미 읽은 업체 시장 회차(`roundsByFirm`)에
    * 대상 특징·시장 집계 한 번을 더한다. 성적 줄이 계약을 어긴 업체만 null이고 다른 업체는 그대로 낸다(#1323). 회차를 못 받았으면(B0 시장 읽기 실패) V6는 null이고 선정은 그대로 낸다.
    */
   async decideFirms(input: {
     readonly supplierPartyIds: readonly bigint[];
     readonly auctionAttemptIds: readonly bigint[];
-    readonly allModels: boolean;
     readonly roundsByFirm: ReadonlyMap<bigint, readonly FirmMarketRound[]> | null;
   }): Promise<ReadonlyMap<bigint, FirmValueModels | null>> {
     const read = await this.reads.read("selection", () => Effect.runPromise(this.selection.decideFirms(input.supplierPartyIds)));
@@ -67,8 +66,7 @@ export class DecideFirmValueModels {
     }
     // K2 값 줄(`LearnedPickRowsInvalid`)과 같이 요청마다 한 번만 남긴다. 업체 수로 세면 한 번의 잘못된 적재가 업체 많은 계정에서만 크게 보인다.
     if (invalid !== null) this.reads.fail("selection", invalid);
-    const needing = input.supplierPartyIds.filter((id) =>
-      selections.has(id) && (input.allModels || selections.get(id)?.selection.modelId === "v6"));
+    const needing = input.supplierPartyIds.filter((id) => selections.has(id));
     const rounds = input.roundsByFirm;
     // 회차를 못 받은 까닭은 B0 시장 읽기가 이미 남겼다. 여기서 다시 남기면 한 실패를 두 번 센다.
     const segments = needing.length === 0 || rounds === null

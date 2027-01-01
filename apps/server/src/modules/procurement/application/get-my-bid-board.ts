@@ -1,7 +1,7 @@
 /**
  * @module 책임: 요청자 워크스페이스의 관심 지역이나 등록 사업장의 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
- * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
+ * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 이용권이 있고 공고가 계정의 자리에 열리는 줄에만 싣는다(ADR 0089·0156).
  * 요청하면 사업장마다(둘러보기면 그 업체 하나에, #963) 값 칸 하나를 확장과 같은 판정(`AccountValueGate`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
  * 소유 확인·바뀐 줄 다시 읽기·쪽 나눔을 같은 읽기에서 받는다(#919) — 값 칸이 화면 장부를 거치는 길은 이 읽기 하나다.
  */
@@ -20,13 +20,12 @@ import { businessCellRows, firmCellRows } from "./bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import { BidBoardBusinessNotOwned, resolveBidBoardScope, type BidBoardConditions } from "./bid-board-scope";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
-import { businessValueLedgerEntries, type AccountValueRecord } from "./decide-business-value";
+import { businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
 import {
   learnedPickFor,
   type DecideLearnedPick,
   type LearnedPickCellRecord,
   type LearnedPickDecision,
-  type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
 import {
@@ -65,7 +64,7 @@ export interface MyBidBoardRowRecord {
   /** 학습 맞춤을 요청하지 않았거나, 켜진 업체가 없거나, 하한율 90% 공고가 아니거나, 기초금액이 관측되지 않았으면 null이다. */
   readonly learnedPick: LearnedPickCellRecord | null;
   /**
-   * 이 줄의 금액을 요청 워크스페이스가 받는지다. 기초금액이 없어 금액을 만들 수 없는 줄과 운영자 둘러보기는 배정을 묻지 않아 null이다.
+   * 이 줄의 금액을 요청 워크스페이스가 받는지다. 기초금액이 없어 금액을 만들 수 없는 줄과 운영자 둘러보기는 null이다.
    * `granted`가 아니면 위 금액 칸 넷이 모두 null이다.
    */
   readonly amountAccess: AuctionAmountAccess | null;
@@ -87,7 +86,7 @@ export interface MyBidBoardRowRecord {
 
 export interface BusinessValueCellRecord {
   readonly registeredBusinessId: bigint;
-  readonly value: AccountValueRecord;
+  readonly value: BusinessValueRecord;
 }
 
 export type MyBidBoardRecord =
@@ -211,31 +210,27 @@ export class GetMyBidBoard {
     // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정과 배정 판정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
     const wantsModels = input.includeValueModels === true;
-    const wantsLearned = input.includeLearnedPick || input.includeBusinessValues || input.includeBusinessCells || wantsModels;
+    const wantsLearned = input.includeBusinessValues || input.includeBusinessCells || wantsModels;
     const [decision, habit, valued, access] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
-      // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 등록 목록을 볼 수 있다.
       wantsLearned
         ? this.decideLearnedPick.decideForWorkspace({
           workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions), withModels: wantsModels,
         })
         : Promise.resolve(null),
-      // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 먼저 기록하고, 맡은 줄에만 금액을 싣고, 그 응답을 장부에 남긴다. 판정은 실패를
-      // 던지지 않고 `withheld`로 닫으므로 배정 장애가 공고 목록까지 503으로 만들지 않는다.
-      this.amountAccess.forWorkspace({
-        workspaceId,
-        auctionAttemptIds: listing.auctions.filter((auction) => auction.baseAmount !== null).map((auction) => auction.auctionAttemptId),
-      }),
+      // 순서가 권한 경계다: 이용권과 자리를 먼저 판정하고, 받는 줄에만 금액을 싣고, 그 응답을 장부에 남긴다. 판정은 실패를 던지지 않고 `withheld`로
+      // 닫으므로 판정 장애가 공고 목록까지 503으로 만들지 않는다. 기초금액이 아직 없는 공고도 묻는다. 자리 밖이면 기다려도 오지 않는 값이다.
+      this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: listing.auctions.map((auction) => auction.auctionAttemptId) }),
     ]);
-    // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
-    // 배정이 값을 정하는 계정에서는 이 칸을 끈다. 첫 사업장의 배정하지 않은 값이 나가고 장부에도 남아, 그 공고가 켜기 전에 본 공고로 읽힌다(ADR 0142).
-    const splits = this.accountValues.replacesOwnValues(valued?.businesses.length ?? 0);
-    const learned = !input.includeLearnedPick ? null : splits ? { kind: "off" as const } : firstDecision(valued);
+    // 옛 학습 칸 하나는 계정의 첫 사업장 값이었다. 사업장 값 칸은 사업장마다 자기 값을 쓴다(#827).
+    // 고객 화면에서는 이 칸을 끈다. 값은 번호표가 정하는데(ADR 0148) 이 칸은 첫 사업장의 번호 없는 값을 내고 장부에도 남겨, 그 공고가 번호를 주기 전에
+    // 본 공고로 읽힌다.
+    const learned = input.includeLearnedPick ? { kind: "off" as const } : null;
     const ledgerEntries: BidDisplayEntry[] = [];
     const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
     // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.
-    const rowAccessOf = (auction: OpenAuctionRecord) => auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
+    const rowAccessOf = (auction: OpenAuctionRecord) => accessOf(access, auction.auctionAttemptId);
     // 사업장 값 칸과 모델 목록은 계정의 사업장 전부로 한 번 정한 값을 함께 쓴다(ADR 0142). 목록은 공고를 연 것이 아니다.
     const values = valued !== null && (input.includeBusinessValues || input.includeBusinessCells || wantsModels)
       ? await this.accountValues.decide({
@@ -248,10 +243,9 @@ export class GetMyBidBoard {
       : null;
     const cellRows = input.includeBusinessCells && valued !== null && values !== null && areas.businessAreas !== null
       ? await businessCellRows({
-        rows: ungated,
+        rows: ungated.map((row) => ({ ...row, access: rowAccessOf(row.auction) })),
         valued,
         values,
-        businesses: areas.businessAreas,
         selectedBusinessIds: areas.selectedBusinessIds,
         itemHistory: this.itemHistory,
         asOf,
@@ -327,7 +321,6 @@ export class GetMyBidBoard {
         rows,
         supplierPartyId,
         learned: valued,
-        areas: firm.market.areas.map((entry) => entry.area),
         itemHistory: this.itemHistory,
         asOf,
       })
@@ -382,12 +375,6 @@ function boardFilter(input: GetMyBidBoardInput) {
 function pageOf(input: GetMyBidBoardInput, listing: BoardListing, asOf: Temporal.Instant) {
   if (input.page === null) return null;
   return { nextCursor: listing.nextCursor, openAuctionBuildId: listing.openAuctionBuildId, valueLedgerAt: asOf };
-}
-
-function firstDecision(valued: WorkspaceLearnedPick | null): LearnedPickDecision | null {
-  if (valued === null) return null;
-  const [first] = valued.firms.values();
-  return first ?? { kind: "off" };
 }
 
 /** 학습 맞춤은 값을 낼 수 있는 공고(하한율 90%, 기초금액 관측)만 묻는다. */

@@ -8,14 +8,11 @@
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
+import { ELIGIBILITY_AREA_ROLE } from "../../../../platform/database/eligibility-area-role";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 
-/**
- * `core.auction_revision_code_value.role` 중 참가제한지역 축의 값이다. 같은 표에 공고지역
- * (`location_sido`·`location_sigungu`)도 함께 살기 때문에 role을 걸지 않으면 두 체계가 한 질의에서
- * 섞인다(AGENTS 6).
- */
-export const ELIGIBILITY_AREA_ROLE = "eligibility_area";
+// 이 모듈의 조회들이 지역 SQL 조각과 role을 한 파일에서 가져가게 둔다.
+export { ELIGIBILITY_AREA_ROLE };
 
 /** 시도 지도 도형 체계다. `packages/db` 시드 `SIDO_SHAPE_SCHEME`과 같은 글이다(ADR 0121 결정 3). */
 export const SIDO_SHAPE_SCHEME = "svg-maps:south-korea-sido";

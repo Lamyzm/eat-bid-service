@@ -20,6 +20,7 @@ from . import conftest
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_learned_pick import (
+    ROSTER_AREA,
     _attempt,
     _build_values,
     _enable,
@@ -28,6 +29,7 @@ from .test_learned_pick import (
     _import_model,
     _new_party,
     _publish,
+    _seat,
 )
 
 # 2027-06-01 22:00 KST. 회차 여유 2시간을 빼면 20:00이라 그날 17:10 회차가 "가장 최근에 지난 회차"다.
@@ -183,6 +185,37 @@ def test_스위치_없이_이용권만_받은_업체가_값_build에_빠졌으�
     assert len(_lag(pipeline_services)) == 1
     _build_values(pipeline_services, store)
     assert _lag(pipeline_services) == []
+
+
+def test_자리가_없는_계정과_회차_뒤에_자리를_받은_계정의_업체는_빠졌다고_보지_않는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    clean_passes: None,
+) -> None:
+    _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
+    _import_model(pipeline_services, store)
+    _enable_at(pipeline_services, party_id)
+    _build_values(pipeline_services, store)
+    _new_party(pipeline_services, "6000001594")
+    workspace_id = _grant(pipeline_services, "6000001594", areas=())
+    assert _lag(pipeline_services) == []
+
+    _seat(
+        pipeline_services,
+        workspace_id,
+        ROSTER_AREA,
+        added_at=datetime(2027, 6, 1, 9, 0, tzinfo=UTC),
+    )
+    assert _lag(pipeline_services) == []
+    # 회차(17:10 KST) 전부터 자리가 있었는데 활성 build가 그 업체를 받지 않았다.
+    _seat(
+        pipeline_services,
+        workspace_id,
+        ROSTER_AREA,
+        item="수산물",
+        added_at=datetime(2027, 6, 1, 7, 0, tzinfo=UTC),
+    )
+    assert len(_lag(pipeline_services)) == 1
 
 
 def test_회차_시각에_켜진_업체가_없으면_울리지_않는다(

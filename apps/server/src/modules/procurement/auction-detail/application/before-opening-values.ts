@@ -1,13 +1,11 @@
 /**
  * @module 책임: 공고 상세 개찰 전(개찰 전·명단 대기) 칸에서 사업장마다 넣은 금액과 eatbid 값 한 칸을 정한다 — 마감 전에는 넣을 공고와 같은 값을
- * 지금 고르고, 마감 뒤에는 다시 고르지 않고 그 사업장에 배정한 값, 화면 장부에 마감 전 보인 마지막 값, 마감 시각 기준으로 고른 값 순서로 낸다(#1245 D2).
+ * 지금 고르고, 마감 뒤에는 이 계정이 마감 전에 본 값을 낸다. 본 값이 없을 때만 마감 시각 기준으로 고른 값을 낸다(#1245 D2).
  *
- * 마감 뒤에 지금 다시 고르면 이용권·달·참여 수가 바뀐 값이 나와 "그때 받은 값"이 아니게 된다. 그래서 마감 뒤에는 기록이 권위다. 값을 나누는 서버는
- * 배정 기록이 먼저다 — 장부의 전국 줄은 계정에 하나라 사업장마다 다른 값을 말하지 못한다(ADR 0142). 배정도 장부도 없을 때만 마감 시각의 재료(그
- * 달·마감 전 마지막 참여 수)로 고른다. 마감 전 경로는 지금 보인 값이라 화면 장부(`app.bid_display_record`)에 남기고, 마감 뒤
- * 경로는 남기지 않는다 — 그때 보인 값이 아니다.
+ * 마감 뒤에 지금 다시 고르면 이용권·달·참여 수가 바뀐 값이 나와 "그때 받은 값"이 아니게 된다. 그래서 마감 뒤에는 화면 장부(`app.bid_display_record`)가
+ * 권위다. 마감 전 경로는 지금 보인 값이라 장부에 남기고, 마감 뒤 경로는 남기지 않는다 — 그때 보인 값이 아니다.
  *
- * 명단이 나온 뒤의 칸은 보인 값만 쓴다(`servedBeforeClose`, #1617). 마감 뒤 규칙에서 마감 시각 기준으로 고른 값만 뺀 것이라 여기서 함께 정한다.
+ * 명단이 나온 뒤의 칸은 본 값만 쓴다(`servedBeforeClose`, #1617). 마감 뒤 규칙에서 마감 시각 기준으로 고른 값만 뺀 것이라 여기서 함께 정한다.
  */
 import { Temporal, type BaseRelativeBidRate, type Money } from "@eatbid/domain";
 
@@ -26,18 +24,20 @@ import {
   type NoticeValueAuction,
 } from "../../shared/notice-value/application/notice-value-rows";
 import { openAuctionsById } from "../../shared/open-auction/application/open-auctions-by-id";
+import type { ReceivedValues } from "../../shared/value-split/application/received-values";
+import { hasSeenAnyTicket, isAccountNational, isSeenTicket } from "../../shared/value-split/application/seen-ticket";
 import type { BeforeOpeningFactReader, ServedValueRecord } from "./before-opening-fact-reader";
 
 /**
  * 개찰 전 칸 규칙의 판이다. 갈래(지금·배정 기록·장부·마감 시각)의 순서, 방식 id 대응, 그리고 넣을 공고와 함께 쓰는 칸 규칙(`notice-value-cells`의 이용권 문·
  * 하한 88%)을 바꾸면 올린다 — 그 칸 규칙을 바꾸면 넣을 공고의 판(`notice-values-…`)도 함께 올린다(AGENTS 7).
  */
-export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
+export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-2";
 
 /** 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. */
 export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national";
 
-/** 값이 어디서 왔는가다: 지금 고름, 마감 전에 보인 마지막 값(화면 장부나 배정 기록), 그 기록이 없어 마감 시각 기준으로 고름. */
+/** 값이 어디서 왔는가다: 지금 고름, 이 계정 화면에 마감 전에 보인 값, 보인 기록이 없어 받은 번호나 마감 시각 기준으로 고른 값. */
 export type BeforeOpeningBasis = "live" | "served-before-close" | "at-close";
 
 export type BeforeOpeningEatbidRecord =
@@ -72,11 +72,21 @@ const NOT_COMPUTED: BeforeOpeningEatbidRecord = { kind: "not-computed" };
 
 type EatbidByBusiness = ReadonlyMap<bigint, BeforeOpeningEatbidRecord>;
 
-/** 화면 장부에서 읽은 마감 전 마지막 값이다. */
-interface LedgerServed {
-  /** 사업장마다 그 사업장이 본 것이 분명한 줄이다. */
-  readonly own: ReadonlyMap<bigint, ServedValueRecord>;
-  /** 계정의 전국 규칙 줄이다. 어느 사업장이 봤는지는 말하지 않는다. */
+/** 사업장 하나가 마감 전에 본 값이다. */
+interface SeenValue {
+  readonly line: ServedValueRecord;
+  /** 이 사업장이 받은 번호의 값인가. */
+  readonly assigned: boolean;
+}
+
+interface SeenBeforeClose {
+  /** 이 계정의 화면이 번호를 하나라도 보였는가. 아니면 저장된 번호는 다른 고객이 공고를 열어 정해진 것이라 없는 것으로 본다(ADR 0156 결정 2). */
+  readonly opened: boolean;
+  /** 이 사업장이 봤다고 말할 수 있는 값이다. */
+  readonly seen: ReadonlyMap<bigint, SeenValue>;
+  /** 번호도 자기 줄도 없는 사업장이다. 계정의 전국 줄을 봤을 수 있다. */
+  readonly undecided: ReadonlySet<bigint>;
+  /** 계정 전체에 마지막으로 보인 전국 규칙 값이다. 계정에 하나라 어느 사업장이 봤는지는 말하지 않는다. */
   readonly national: ServedValueRecord | undefined;
 }
 
@@ -93,8 +103,7 @@ export class DecideBeforeOpeningValues {
     private readonly rows: Pick<ComputeNoticeValueRows, "compute">,
     private readonly facts: BeforeOpeningFactReader,
     private readonly ledger: BidDisplayLedger,
-    /** 한 계정의 사업장끼리 값을 나누는가다(`EATBID_VALUE_SPLIT`). */
-    private readonly splitsValues: boolean,
+    private readonly received: Pick<ReceivedValues, "read">,
   ) {}
 
   /**
@@ -123,25 +132,23 @@ export class DecideBeforeOpeningValues {
   }
 
   /**
-   * 사업장마다 마감 전에 마지막으로 본 값이다. 본 값이 없으면 map에 없다. 배정해 기록한 값은 싣지 않는다 — 부르는 쪽이 `ReceivedValues`로 먼저 찾는다.
+   * 사업장마다 마감 전에 본 값이다. 본 값이 없으면 map에 없다. 고르는 규칙은 마감 뒤 칸(`afterCloseOf`)과 같고, 마감 시각 기준으로 고른 값은 보인 적이 없어
+   * 뺀다. 마감 시각을 모르면 언제까지가 마감 전인지 말할 수 없어 아무 값도 내지 않는다.
    *
-   * 고르는 규칙은 마감 뒤 칸(`afterCloseOf`)의 2~4와 같고, 마감 시각 기준으로 고른 값은 보인 적이 없어 뺀다. 그래서 전국 줄이 그 사업장이 본 값인지
-   * 가려야 할 때만 다시 고른다. 마감 시각을 모르면 언제까지가 마감 전인지 말할 수 없어 아무 값도 내지 않는다.
+   * 그때 본 값은 지금의 이용권과 자리가 달라져도 그대로다. 그래서 전국 줄을 이 사업장이 본 것인지 가릴 때 지금의 이용권과 자리를 묻지 않는다.
    */
   async servedBeforeClose(input: Omit<BeforeOpeningInput, "asOf">): Promise<ReadonlyMap<bigint, ServedValueRecord>> {
     const { auction, businesses } = input;
     const closesAt = auction.deadlineAt;
     if (closesAt === null || businesses.length === 0) return new Map();
     const auctionAttemptId = BigInt(auction.auctionId);
-    const { own, national } = await this.ledgerServed(input, auctionAttemptId, closesAt);
-    const undecided = businesses.filter(({ registeredBusinessId }) => !own.has(registeredBusinessId));
-    if (national === undefined || undecided.length === 0) return own;
-    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, undecided);
-    return new Map([
-      ...own,
-      ...undecided.flatMap(({ registeredBusinessId }) =>
-        this.sawNational(chosen.get(registeredBusinessId) ?? NOT_COMPUTED) ? [[registeredBusinessId, national] as const] : []),
-    ]);
+    const { opened, seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
+    const lines = new Map([...seen].map(([id, { line }]) => [id, line] as const));
+    if (national === undefined || undecided.size === 0) return lines;
+    const asked = businesses.filter(({ registeredBusinessId }) => undecided.has(registeredBusinessId));
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, asked, { opened, ignoresAccess: true });
+    for (const id of undecided) if (isNational(chosen.get(id) ?? NOT_COMPUTED)) lines.set(id, national);
+    return lines;
   }
 
   /**
@@ -167,68 +174,69 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      purpose: "open",
+      purpose: { kind: "open" },
     });
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });
     return cellsOf(computed.rows[0]?.businesses ?? [], "live");
   }
 
   /**
-   * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
-   * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
-   * 1. 배정해 기록한 값이 있으면 그 값(`served-before-close`). 값을 나누는 서버만 묻는다. 장부에도 같은 값이 남지만 장부는 배정한 값인지, 나누기를 켜기 전에
-   *    보인 값인지 말하지 않는다.
-   * 2. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
-   * 3. 업체로 이어지지 않은 사업장은 자기 값이 있을 수 없어 전국 줄이 있으면 그 값. 값을 나누는 서버에서는 배정을 읽지 못했을 수 있어 4로 간다.
-   * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
-   *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
-   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308). 값을 나누는 서버에서는 값이 없는 칸도 메우지 않는다. 계산
-   *    중이던 사업장에는 마감 전에도 값을 내지 않았고(ADR 0148 결정 1), 이용권이 끝난 계정은 배정을 읽지 않아 전국 줄이 이 사업장이 본 값인지 알 수 없다.
-   * 장부에는 남기지 않는다.
+   * 마감 뒤: 사업장마다 이 순서로 정한다. 장부에는 남기지 않는다.
+   * 1. 받은 번호를 이 계정이 봤으면 그 값이다.
+   * 2. 그 업체의 줄이 있으면 마지막에 보인 값이다.
+   * 3. 번호도 업체 줄도 없고 계정에 전국 줄이 있으면, 마감 시각 기준으로도 전국 값인 사업장만 그 줄의 값을 봤다고 본다. 전국 줄은 계정 안 어느 사업장이 봤다는
+   *    사실일 뿐이다. 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다.
+   * 4. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른 결과 그대로다(`at-close`). 이 계정이 번호를 하나라도 본 공고면 보지 않은 형제의 번호도
+   *    여기에 든다. 하나도 보지 않은 공고는 번호가 없는 공고와 똑같이 고른다(ADR 0156 결정 2). 재료를 읽지 못했거나 값이 없는 칸은 전국 줄로 메우지 않는다.
+   *    자기 값이 있었는지 모르는 채 전국 값을 그 사업장이 받은 값이라고 말하게 된다(#1308·#1551).
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
     const { auction: { baseAmount }, businesses } = input;
-    const { own, national } = await this.ledgerServed(input, auctionAttemptId, closesAt);
-    const toChoose = this.splitsValues ? businesses : businesses.filter(({ registeredBusinessId }) => !own.has(registeredBusinessId));
-    const chosen = toChoose.length === 0 ? new Map<bigint, BeforeOpeningEatbidRecord>() : await this.chooseAtClose(input, auctionAttemptId, closesAt, toChoose);
+    const { opened, seen, undecided, national } = await this.seenBeforeClose(input, auctionAttemptId, closesAt);
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses, { opened });
     return new Map(businesses.map(({ registeredBusinessId }) => {
       const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
-      if (cell.kind === "value" && cell.assigned === true) return [registeredBusinessId, cell];
-      const shown = own.get(registeredBusinessId);
-      if (shown !== undefined) return [registeredBusinessId, servedValueOf(shown, baseAmount, null)];
-      if (national === undefined || !this.sawNational(cell)) return [registeredBusinessId, cell];
-      return [registeredBusinessId, servedValueOf(national, baseAmount, cell.kind === "value" ? cell.nationalReason : null)];
+      const reason = isNational(cell) ? cell.nationalReason : null;
+      const own = seen.get(registeredBusinessId);
+      if (own !== undefined) return [registeredBusinessId, servedValueOf(own, baseAmount, reason)];
+      if (national === undefined || !undecided.has(registeredBusinessId) || !isNational(cell)) return [registeredBusinessId, cell];
+      return [registeredBusinessId, servedValueOf({ line: national, assigned: false }, baseAmount, reason)];
     }));
   }
 
-  /** 장부의 마감 전 마지막 줄을 읽어 위 2와 3을 정한다. */
-  private async ledgerServed(
-    { workspaceId, businesses }: Pick<BeforeOpeningInput, "workspaceId" | "businesses">,
+  /** 장부의 마감 전 줄과 받은 번호를 견줘 사업장마다 본 값을 찾는다. */
+  private async seenBeforeClose(
+    { workspaceId, auction, businesses }: Omit<BeforeOpeningInput, "asOf">,
     auctionAttemptId: bigint,
     closesAt: Temporal.Instant,
-  ): Promise<LedgerServed> {
-    const served = await this.facts.lastServedBefore({
-      workspaceId,
-      auctionAttemptId,
-      before: closesAt,
-      supplierPartyIds: businesses.flatMap((business) => (business.supplierPartyId === null ? [] : [business.supplierPartyId])),
-    });
-    const national = served.find((record) => record.supplierPartyId === null);
-    const own = new Map<bigint, ServedValueRecord>();
+  ): Promise<SeenBeforeClose> {
+    const [shown, received] = await Promise.all([
+      this.facts.servedBefore({ workspaceId, auctionAttemptId, before: closesAt }),
+      this.received.read({ workspaceId, auctionAttemptId, baseAmount: auction.baseAmount }),
+    ]);
+    const opened = hasSeenAnyTicket(shown, received.all);
+    const seen = new Map<bigint, SeenValue>();
+    const undecided = new Set<bigint>();
     for (const { registeredBusinessId, supplierPartyId } of businesses) {
-      const shown = supplierPartyId !== null ? served.find((record) => record.supplierPartyId === supplierPartyId)
-        : this.splitsValues ? undefined : national;
-      if (shown !== undefined) own.set(registeredBusinessId, shown);
+      const ticket = received.of(registeredBusinessId);
+      const ofTicket = ticket === undefined ? undefined : shown.find((line) => isSeenTicket(line, ticket, supplierPartyId));
+      const line = ofTicket ?? (supplierPartyId === null ? undefined : shown.find((entry) => entry.supplierPartyId === supplierPartyId));
+      if (line !== undefined) seen.set(registeredBusinessId, { line, assigned: ofTicket !== undefined });
+      else if (ticket === undefined || !opened) undecided.add(registeredBusinessId);
     }
-    return { own, national };
+    return { opened, seen, undecided, national: shown.find(isAccountNational) };
   }
 
-  /** 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. */
+  /**
+   * 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. `ignoresAccess`면
+   * 지금의 이용권과 자리를 묻지 않는다. 고른 금액을 화면에 내지 않고 전국 값이었는지만 볼 때 쓴다.
+   */
   private async chooseAtClose(
     input: Pick<BeforeOpeningInput, "workspaceId" | "auction">,
     auctionAttemptId: bigint,
     closesAt: Temporal.Instant,
     businesses: readonly MyLedgerBusiness[],
+    { opened, ...access }: { readonly opened: boolean; readonly ignoresAccess?: true },
   ): Promise<EatbidByBusiness> {
     const participation = await this.facts.participationBefore({ auctionAttemptId, before: closesAt });
     const auction: NoticeValueAuction = {
@@ -246,28 +254,30 @@ export class DecideBeforeOpeningValues {
       businessIds: businesses.map((business) => business.registeredBusinessId),
       includeValueModels: false,
       shownNational: false,
-      purpose: "closed",
+      purpose: { kind: "closed", opened },
+      ...access,
     });
     return cellsOf(computed.rows[0]?.businesses ?? [], "at-close");
   }
+}
 
-  /** 배정도 자기 장부 줄도 없는 사업장이 계정의 전국 줄을 봤다고 말할 수 있는가다(위 4). 자기 값이 나오거나 읽지 못했으면 그렇게 말하지 않는다. */
-  private sawNational(cell: BeforeOpeningEatbidRecord): boolean {
-    const ownValue = cell.kind === "value" && cell.modelId !== "national";
-    const unread = cell.kind === "not-computed" && cell.readFailed === true;
-    const withheld = this.splitsValues && cell.kind !== "value";
-    return !(ownValue || unread || withheld);
-  }
+type ValueCell = Extract<BeforeOpeningEatbidRecord, { readonly kind: "value" }>;
+
+/** 전국 값인 칸에서만 계정의 전국 줄을 그 사업장이 봤다고 말할 수 있다. 자기 값이 나오거나 값이 없으면 그렇게 말하지 않는다. */
+function isNational(cell: BeforeOpeningEatbidRecord): cell is ValueCell {
+  return cell.kind === "value" && cell.modelId === "national";
 }
 
 /** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. 장부는 물러선 까닭을 남기지 않아 부르는 쪽이 넘긴다. */
-function servedValueOf(record: ServedValueRecord, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
+function servedValueOf({ line, assigned }: SeenValue, baseAmount: Money, nationalReason: BidBoardNationalReason | null): BeforeOpeningEatbidRecord {
+  const modelId = METHOD_MODEL[line.method] ?? "national";
   return {
     kind: "value",
-    modelId: METHOD_MODEL[record.method] ?? "national",
-    position: { amount: ledgerAmount(baseAmount, record.baseRelativeRate), baseRelativeRate: record.baseRelativeRate },
-    nationalReason,
+    modelId,
+    position: { amount: ledgerAmount(baseAmount, line.baseRelativeRate), baseRelativeRate: line.baseRelativeRate },
+    nationalReason: modelId === "national" ? nationalReason : null,
     basis: "served-before-close",
+    ...(assigned ? { assigned: true as const } : {}),
   };
 }
 
@@ -279,8 +289,6 @@ function cellsOf(
 }
 
 function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningBasis, "served-before-close">): BeforeOpeningEatbidRecord {
-  // 열었거나 마감 뒤라 열지 않음은 나오지 않는다. 나오면 전국 값으로 메우지 않게 읽지 못함으로 닫는다.
-  if (cell.kind === "not-opened") return { kind: "not-computed", readFailed: true };
   if (cell.kind !== "value") return cell;
   const assigned = cell.value.source.kind === "assigned";
   return {
@@ -288,8 +296,7 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
     modelId: modelOf(cell.value),
     position: { amount: cell.value.position.amount, baseRelativeRate: cell.value.position.baseRelativeRate },
     nationalReason: cell.nationalReason,
-    // 배정은 공고를 연 때만 남으므로 마감 뒤에 읽어도 마감 전에 보인 값이다.
-    basis: assigned && basis === "at-close" ? "served-before-close" : basis,
+    basis,
     ...(assigned ? { assigned: true as const } : {}),
   };
 }

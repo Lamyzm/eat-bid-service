@@ -23,7 +23,7 @@ export const learnedPickValueFirm = martSchema.table(
       .references(() => martBuild.buildId),
     // 업체 번호에 FK를 걸지 않는다(`learned_pick_value`와 같은 이유 — 수집이 쓰는 core 표의 잠금).
     supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).notNull(),
-    // `computed`는 값을 만든 업체다(마감 전 하한 90% 공고가 없으면 값 줄이 0개일 수 있다). `below-memory-minimum`은 기억 공고가
+    // `computed`는 값을 만든 업체다(자리의 지역에 열린 마감 전 하한 90% 공고가 없으면 값 줄이 0개일 수 있다). `below-memory-minimum`은 기억 공고가
     // 문턱(`learnedPickMemoryMinimumRounds`)보다 적어 새 값을 만들지 못한 업체이고, 서버는 값 줄이 없는 공고에 계산식 값을 낸다.
     // 기억이 넉넉하던 앞 build에서 옮겨 적은 값 줄은 있을 수 있다(ADR 0148 결정 2).
     outcome: varchar("outcome", { length: 24, enum: learnedPickValueFirmOutcomes }).notNull(),
