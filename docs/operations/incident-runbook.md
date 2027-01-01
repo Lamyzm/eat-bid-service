@@ -26,7 +26,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
    ```
 4. **클러스터에 닿는지 본다.** 닿지 않으면 호스트·VM 문제다(§2.1).
    ```powershell
-   kubectl --context eatbid-prod -n eatbid get pods -o wide
+   kubectl --context eatbid-prod-read -n eatbid get pods -o wide
    ```
 5. **열린 위반을 본다.** `pnpm ops:status`가 감시 원장·상태 보고·지금 클러스터 판정을 한 장으로 낸다(원장 표 그대로는 `pnpm ops:status:sql`). 그 다음은
    [`diagnosis-map.md`](diagnosis-map.md)의 증상별 질의다.
@@ -41,12 +41,12 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 
 | 단계 | 보는 것 | 명령(읽기) | 이상하면 |
 |---|---|---|---|
-| 1 | 호스트·VM이 살아 있나 | `kubectl --context eatbid-prod get nodes` | §2.1 |
-| 2 | Cloudflare 터널 | `kubectl --context eatbid-prod -n eatbid get pods -l app=cloudflared` | 터널 자격·ID는 `infra/base/tunnel.yaml` 머리말 |
-| 3 | server·web | `kubectl --context eatbid-prod -n eatbid get deploy server web` | 실패 파드 `kubectl logs --previous`, 로그는 OpenObserve([`diagnosis-map.md`](diagnosis-map.md) §0) |
-| 4 | DB | `kubectl --context eatbid-prod -n eatbid get pods -l app=postgres` | §4 |
+| 1 | 호스트·VM이 살아 있나 | `kubectl --context eatbid-prod-read get nodes` | §2.1 |
+| 2 | Cloudflare 터널 | `kubectl --context eatbid-prod-read -n eatbid get pods -l app=cloudflared` | 터널 자격·ID는 `infra/base/tunnel.yaml` 머리말 |
+| 3 | server·web | `kubectl --context eatbid-prod-read -n eatbid get deploy server web` | 실패 파드 `kubectl logs --previous`, 로그는 OpenObserve([`diagnosis-map.md`](diagnosis-map.md) §0) |
+| 4 | DB | `kubectl --context eatbid-prod-read -n eatbid get pods -l app=postgres` | §4 |
 | 5 | 방금 배포했나 | Argo CD Application 상태, 마지막 release tag | 되돌리는 PR 병합(ADR 0081·0086, §8) |
-| 6 | 배포가 migration에서 기다리나 | `kubectl --context eatbid-prod -n eatbid logs job/eatbid-migration \| Select-String "migration_(lock|deferred)"` | 잠금 재시도 중이거나 백업이 끝나기를 기다리면(`migration_deferred`) 최대 55분 기다린다. 막은 세션과 실패 뜻은 [`runtime-and-deployment.md`](../architecture/runtime-and-deployment.md) "마이그레이션은 잠금을 다시 시도하므로" |
+| 6 | 배포가 migration에서 기다리나 | `kubectl --context eatbid-prod-read -n eatbid logs job/eatbid-migration \| Select-String "migration_(lock|deferred)"` | 잠금 재시도 중이거나 백업이 끝나기를 기다리면(`migration_deferred`) 최대 55분 기다린다. 막은 세션과 실패 뜻은 [`runtime-and-deployment.md`](../architecture/runtime-and-deployment.md) "마이그레이션은 잠금을 다시 시도하므로" |
 
 ### 2.1 호스트·VM 재시작
 
@@ -81,7 +81,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 
 ## 4. DB가 이상함 — 복구
 
-1. 파드 상태와 마지막 로그: `kubectl --context eatbid-prod -n eatbid logs deploy/postgres --tail=50`.
+1. 파드 상태와 마지막 로그: `kubectl --context eatbid-prod-read -n eatbid logs deploy/postgres --tail=50`.
    정상 종료 뒤 재기동이면 `database system was shut down at ...`이 보이고 복구(recovery)가 없다.
 2. 디스크: VM 안 `df -h`. 지운 행은 파일을 줄이지 않는다([`diagnosis-map.md`](diagnosis-map.md) "mart가 왜 크나").
 3. **되살려야 하면, 복원보다 먼저 두 가지를 붙잡아 둔다.**

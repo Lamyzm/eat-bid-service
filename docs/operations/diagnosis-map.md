@@ -2,7 +2,7 @@
 id: DIAGNOSIS-MAP
 status: active
 canonical_for: operations-symptom-to-query-map
-last_reviewed: 2026-12-31
+last_reviewed: 2027-01-01
 review_trigger: monitoring-table-or-ingest-lineage-column-change
 ---
 
@@ -15,19 +15,22 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 
 먼저 `pnpm ops:status`를 친다(`--json`이면 기계가 읽는 꼴). 감시 회차가 마지막으로 돈 시각과 알림 발송 결과, 텔레그램
 상태 보고와 같은 판정으로 낸 구획 다섯과 열린 위반, 모드별 7일 수집 회차, 지금 다시 잰 클러스터 판정(노드·배포·실패 회차·
-자물쇠)을 한 장으로 낸다. 읽는 길은 `kubectl get --raw`·Service proxy GET과 읽기 전용 역할 `eatbid_grafana`(port-forward,
-읽기 전용 세션)뿐이다(#539). 아래 원장 표를 그대로 보려면 `pnpm ops:status:sql`이다. 그 다음에 여기서 파고든다.
+자물쇠)을 한 장으로 낸다. 아래 원장 표를 그대로 보려면 `pnpm ops:status:sql`이다. 그 다음에 여기서 파고든다.
+
+조사는 보기 전용 접속으로 한다([ADR 0154](../adr/0154-read-only-access-for-production-inspection.md)). 클러스터는 문맥 `eatbid-prod-read`, DB는 역할
+`eatbid_ops_read`다. 위의 명령과 아래 질의는 모두 이 접속으로 돌고, 접속이 없거나 만료됐으면 명령이 까닭과 `pnpm ops:access`를 알려 준다.
+발급·갱신·폐기는 [`accounts-and-secrets.md`](accounts-and-secrets.md) §5가 소유한다.
 
 ## 0. 자리
 
 | 무엇 | 값 |
 |---|---|
-| kubectl context | `eatbid-prod` (옛 이름 `eatbid-vm`은 없다) |
-| DB 읽기 | `kubectl --context eatbid-prod -n eatbid exec deployment/postgres -- psql -U eatbid -d eatbid -Atc "<sql>"` |
-| 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
-| API 속도 | `pnpm ops:speed`(아래 "API가 느리다") |
-| 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
-| Argo | `kubectl --context eatbid-prod -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
+| kubectl context | 조사는 `eatbid-prod-read`, 운영을 바꾸는 명령은 `eatbid-prod` (옛 이름 `eatbid-vm`은 없다) |
+| DB 읽기 | `pnpm ops:sql "<sql>"` (긴 질의는 표준 입력으로 준다) |
+| 로그 | OpenObserve `/internal/o2`(`eatbid-prod`로 포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
+| API 속도 | `pnpm ops:speed`(아래 "API가 느리다"). 파드 안에서 명령을 실행하므로 이것만 `eatbid-prod`를 쓴다 |
+| 대시보드 | Grafana `/internal/grafana`(`eatbid-prod`로 포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
+| Argo | `kubectl --context eatbid-prod-read -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
 
 ## 1. 스키마의 함정 다섯
 
@@ -124,7 +127,15 @@ select mart_name, status, count(*), min(retain_until) filter (where retain_until
 
 ### "등록 사업장이 값을 받았나"
 
-기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이며 `%(at)s`는 `NULL`, `%(grace)s`는 `'30 minutes'`, `%(business_number_scheme)s`는 `'eat:business-number'`로 바꿔 읽기 전용 거래에서 친다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
+기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이다. 이 질의는 등록 번호를 읽어 조사용 역할로는 돌지 않으므로, 감시 회차가 15분마다 적는 판정을 읽는다. `detail`에 사업장 번호와 까닭이 있다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
+
+```sql
+select expectation_key, violation_key, observation, first_seen_at, detail
+  from monitoring.violation
+ where environment = 'prod' and resolved_at is null
+   and expectation_key in ('value-coverage', 'value-target-drift')
+ order by first_seen_at;
+```
 
 이 질의는 업체끼리 견주므로 어느 업체에도 값이 없는 공고는 보이지 않는다. 그 공고는 기대 `value-pending-near-deadline`이 센다(runbook §4.18).
 막 등록한 업체는 5분 회차 `eatbid-learned-pick-waiting-firms`가 계산하고, 그 회차가 못 하면 다음 정규 회차가 받는다. 지금 기다리는 업체는 이렇게 본다.
@@ -176,6 +187,6 @@ select o.observation_id, o.endpoint, o.fetched_at, b.object_key
 
 ## 3. 하지 말 것
 
-- 운영 DB에 쓰지 않는다. 이 문서의 질의는 전부 SELECT다. 보류·위반·상태를 손으로 고치지 않는다.
+- 운영 DB에 쓰지 않는다. 이 문서의 질의는 전부 SELECT이고 조사용 역할에는 쓰기 권한이 없다. 보류·위반·상태를 손으로 고치지 않는다.
 - 파드에 들어가 R2를 직접 읽지 않는다. 감시 상태는 표에 있다.
 - 질의 결과가 비었다고 정상으로 읽지 않는다. `monitoring.round`의 마지막 시각을 먼저 본다.

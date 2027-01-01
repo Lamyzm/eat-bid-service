@@ -1,0 +1,155 @@
+# 사람과 에이전트가 운영을 조사할 때 쓰는 보기 전용 접속이다(ADR 0154, #1622). 이 PC의 kubectl 문맥 `eatbid-prod-read`가
+# 이 ServiceAccount의 만료 있는 토큰을 쓴다. 발급·갱신·폐기는 docs/operations/accounts-and-secrets.md §5이다.
+#
+# 여기에 쓰기 동사, Secret, `pods/exec`, `pods/attach`, 와일드카드를 더하지 않는다. `infra/tests/test_ops_read_access.py`가
+# 지킨다. 조사에 읽을 것이 더 필요하면 그 자원 이름을 적는다.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eatbid-ops-read
+  namespace: eatbid
+# 파드가 쓰는 계정이 아니다.
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eatbid-ops-read
+  namespace: eatbid
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, events, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch]
+  - apiGroups: [argoproj.io]
+    resources: [workflows, cronworkflows, workflowtemplates]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+  # `ops:status`가 server·web이 응답하는지 확인한다. 부를 수 있는 경로는 아래 ValidatingAdmissionPolicy가 정한다.
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["server:80", "web:80"]
+    verbs: [get]
+  # DB를 `exec` 없이 읽는 길이다. DB를 밖으로 여는 것(NodePort, tailnet)이나 중계 파드를 새로 두는 것보다 좁다. 연결은
+  # 명령이 도는 동안만 있고, DB는 그 연결에도 비밀번호를 요구한다(postgres-hba.conf). RBAC은 파드 이름의 앞부분을 조건으로 쓸 수
+  # 없어 여기서는 namespace까지만 좁히고, postgres 파드로 한정하는 것은 아래 정책이다.
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eatbid-ops-read
+  namespace: eatbid
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eatbid-ops-read
+subjects:
+  - kind: ServiceAccount
+    name: eatbid-ops-read
+    namespace: eatbid
+---
+# Argo CD Application과 노드 읽기는 감시가 쓰는 역할(workflows/monitoring-rbac.yaml)을 그대로 쓴다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eatbid-ops-read-applications
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eatbid-monitoring-read-applications
+subjects:
+  - kind: ServiceAccount
+    name: eatbid-ops-read
+    namespace: eatbid
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: eatbid-ops-read-nodes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: eatbid-monitoring-read
+subjects:
+  - kind: ServiceAccount
+    name: eatbid-ops-read
+    namespace: eatbid
+---
+# 노드 사용량(`kubectl top nodes`)은 namespace가 없다. 지표 저장소는 `observability` namespace에 있는데 그 namespace는 이
+# 저장소가 소유하지 않고 없는 클러스터도 있다. 거기에 Role을 선언하면 동기화가 실패하므로 Service 이름으로 좁힌다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: eatbid-ops-read
+rules:
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["victoria-metrics:8428"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: eatbid-ops-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: eatbid-ops-read
+subjects:
+  - kind: ServiceAccount
+    name: eatbid-ops-read
+    namespace: eatbid
+---
+# RBAC이 표현하지 못하는 두 조건을 API 서버가 확인하게 한다. port-forward는 postgres 파드로만, Service proxy는 `ops:status`가
+# 부르는 세 경로로만 간다. GET이라고 모두 읽기는 아니므로 경로까지 정한다. 이 계정의 요청에만 적용된다.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: eatbid-ops-read-connect
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CONNECT]
+        resources: [pods/portforward, services/proxy]
+  matchConditions:
+    - name: ops-read-account
+      expression: request.userInfo.username == 'system:serviceaccount:eatbid:eatbid-ops-read'
+  validations:
+    - expression: request.resource.resource != 'pods' || request.name.startsWith('postgres-')
+      message: 보기 전용 접속의 port-forward는 postgres 파드로만 할 수 있습니다.
+    - expression: >-
+        request.resource.resource != 'services' ||
+        (request.namespace + '/' + request.name + object.path) in [
+          'eatbid/server:80/health/ready',
+          'eatbid/web:80/results',
+          'observability/victoria-metrics:8428/api/v1/query'
+        ]
+      message: 보기 전용 접속이 Service proxy로 부를 수 있는 경로가 아닙니다.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: eatbid-ops-read-connect
+spec:
+  policyName: eatbid-ops-read-connect
+  validationActions: [Deny]

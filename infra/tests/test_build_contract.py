@@ -403,7 +403,14 @@ def test_product_manifest는_소비할_product_image_다섯을_정확히_갖는�
     assert "options" not in generators["eatbid-db-provisioning"]
     # Grafana 대시보드만 이름을 고정한다 — chart가 이름으로 마운트하므로 hash가 붙으면 못 찾는다(EAT-174).
     assert generators["eatbid-grafana-dashboards"]["options"] == {"disableNameSuffixHash": True}
-    assert set(generators) == {"eatbid-db-provisioning", "eatbid-grafana-dashboards"}
+    # postgres 접속 규칙은 이름에 hash가 붙어야 규칙이 바뀔 때 postgres가 다시 시작해 새 규칙을 읽는다(ADR 0154).
+    assert generators["eatbid-postgres-hba"]["files"] == ["pg_hba.conf=postgres-hba.conf"]
+    assert "options" not in generators["eatbid-postgres-hba"]
+    assert set(generators) == {
+        "eatbid-db-provisioning",
+        "eatbid-grafana-dashboards",
+        "eatbid-postgres-hba",
+    }
     assert "configMapGenerator" not in manifest
     # dataplane-learn은 학습 맞춤 학습(learned-pick-train, #284)이 쓰는 같은 소스의 학습 꼴이다(ADR 0076 결정 5).
     assert {image["name"] for image in images} == {

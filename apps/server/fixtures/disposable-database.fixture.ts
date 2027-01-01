@@ -54,6 +54,8 @@ export interface DisposableDatabase {
   readonly dataplaneUrl: string;
   // 대시보드가 읽지 못해야 하는 자리(학습 맞춤 mart 둘)를 증명하려면 Grafana 역할로도 붙어 봐야 한다(ADR 0076 결정 2).
   readonly grafanaUrl: string;
+  // 운영 조사용 읽기 역할이 고객의 개인정보 열을 읽지 못하는 것을 그 역할로 접속해 확인한다(ADR 0154).
+  readonly opsReadUrl: string;
   readonly owner: TestSql;
   readonly api: TestSql;
 }
@@ -126,6 +128,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
       const apiUrl = `postgres://eatbid_api:api-test-secret@127.0.0.1:${port}/eatbid_test`;
       const dataplaneUrl = `postgres://eatbid_dataplane:dataplane-test-secret@127.0.0.1:${port}/eatbid_test`;
       const grafanaUrl = `postgres://eatbid_grafana:grafana-test-secret@127.0.0.1:${port}/eatbid_test`;
+      const opsReadUrl = `postgres://eatbid_ops_read:ops-read-test-secret@127.0.0.1:${port}/eatbid_test`;
       owner = connectTestSql(ownerUrl, { max: 1, connect_timeout: 1, onnotice: () => undefined });
       const deadline = Date.now() + 30_000;
       while (true) {
@@ -156,6 +159,8 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
           nosuperuser nocreatedb nocreaterole noinherit;
         create role eatbid_grafana login password 'grafana-test-secret'
           nosuperuser nocreatedb nocreaterole noinherit;
+        create role eatbid_ops_read login password 'ops-read-test-secret'
+          nosuperuser nocreatedb nocreaterole noinherit;
       `);
       await owner.unsafe(provisioningSql);
       api = connectTestSql(apiUrl, {
@@ -164,7 +169,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
       });
       await api`select 1`;
-      return await work({ ownerUrl, apiUrl, dataplaneUrl, grafanaUrl, owner, api });
+      return await work({ ownerUrl, apiUrl, dataplaneUrl, grafanaUrl, opsReadUrl, owner, api });
     } finally {
       if (api) await api.end({ timeout: 1 }).catch(() => undefined);
       if (owner) await owner.end({ timeout: 1 }).catch(() => undefined);

@@ -48,6 +48,9 @@ spec:
             - work_mem=16MB
             - -c
             - maintenance_work_mem=512MB
+            # 접속 규칙은 저장소의 postgres-hba.conf가 소유한다. 규칙이 바뀌면 ConfigMap 이름이 바뀌어 postgres가 다시 시작한다.
+            - -c
+            - hba_file=/etc/eatbid-postgres/pg_hba.conf
           env:
             - { name: POSTGRES_USER, value: eatbid }
             - { name: POSTGRES_PASSWORD, value: eatbid }
@@ -61,6 +64,7 @@ spec:
           volumeMounts:
             - { name: pgdata, mountPath: /var/lib/postgresql/data }
             - { name: dshm, mountPath: /dev/shm }
+            - { name: hba, mountPath: /etc/eatbid-postgres, readOnly: true }
           readinessProbe:
             exec: { command: ["pg_isready", "-U", "eatbid"] }
             periodSeconds: 3
@@ -72,6 +76,8 @@ spec:
         # 한도는 work_mem·maintenance_work_mem의 병렬 몫보다 넉넉한 1Gi다. 파드 memory limit이 없으므로 이 크기가 상한이다.
         - name: dshm
           emptyDir: { medium: Memory, sizeLimit: 1Gi }
+        - name: hba
+          configMap: { name: eatbid-postgres-hba }
 ---
 apiVersion: v1
 kind: Service

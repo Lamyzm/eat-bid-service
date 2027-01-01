@@ -13,6 +13,7 @@ resources:
   - app.yaml
   - tunnel.yaml
   - serviceaccount.yaml
+  - ops-read-access.yaml
   - migration.yaml
   - db-provisioning.yaml
   - secrets.yaml
@@ -27,6 +28,10 @@ configMapGenerator:
     namespace: eatbid
     files:
       - db-provisioning.sql
+  - name: eatbid-postgres-hba
+    namespace: eatbid
+    files:
+      - pg_hba.conf=postgres-hba.conf
   # Grafana chart가 이름으로 마운트하므로(platform/grafana.application.yaml의 dashboardsConfigMaps)
   # 이 ConfigMap만은 hash 접미사 없이 이름을 고정한다. 대시보드 JSON이 바뀌면 Grafana가 파일을 다시 읽는다.
   - name: eatbid-grafana-dashboards

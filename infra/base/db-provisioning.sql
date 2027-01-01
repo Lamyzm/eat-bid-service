@@ -199,6 +199,32 @@ begin
     execute 'revoke all on monitoring.auction_latency from eatbid_grafana';
   end if;
 
+  -- 조사용 읽기 역할(ADR 0154): 사람과 에이전트가 운영을 조사할 때 쓴다. SELECT만 준다. 수집·업무 사실·파생·감시는 모두 읽고,
+  -- app은 아래에 적은 열만 읽는다. app에는 고객의 이름·이메일·전화번호·주소·등록 번호와 로그인 세션이 있으므로 표 전체를 열지 않고,
+  -- 사람이 쓴 글(메모·까닭)도 열지 않는다. 표나 열이 늘어도 여기 적기 전에는 보이지 않는다. 기관 담당자 연락처가 들 수 있는
+  -- 정규화 본문(normalized_payload)도 뺀다.
+  --
+  -- 위의 네 역할과 달리 없어도 멈추지 않는다. 제품이 쓰지 않는 역할이라 없다고 배포를 막을 까닭이 없다. 만든 뒤의 다음 sync가
+  -- 권한을 준다. default privilege를 두지 않는 것도 같은 까닭이다. 이 Job이 sync마다 migration 바로 뒤에 돈다.
+  if exists (select 1 from pg_roles where rolname = 'eatbid_ops_read') then
+    execute format('revoke all on database %I from eatbid_ops_read', db);
+    execute format('grant connect on database %I to eatbid_ops_read', db);
+    execute 'revoke all on all tables in schema ingest, core, mart, monitoring, app, drizzle, public from eatbid_ops_read';
+    execute 'revoke all on all sequences in schema ingest, core, mart, monitoring, app, drizzle, public from eatbid_ops_read';
+    execute 'revoke create on schema ingest, core, mart, monitoring, app, drizzle, public from eatbid_ops_read';
+    execute 'grant usage on schema ingest, core, mart, monitoring, app, drizzle to eatbid_ops_read';
+    execute 'grant select on all tables in schema ingest, core, mart, monitoring, drizzle to eatbid_ops_read';
+    execute 'revoke all on ingest.normalized_record from eatbid_ops_read';
+    execute 'grant select (normalized_record_id, observation_id, record_type, source_entity_id, parser_version, normalized_at) '
+            'on ingest.normalized_record to eatbid_ops_read';
+    execute 'grant select (account_pass_id, workspace_id, starts_at, ends_at, created_at, canceled_at) '
+            'on app.account_pass to eatbid_ops_read';
+    execute 'grant select (registered_business_id, workspace_id, registered_at, revoked_at) '
+            'on app.registered_business to eatbid_ops_read';
+    -- 값을 계산하는 업체의 번호는 mart에도 있다. 그 업체가 어느 계정의 것인지 잇는 열은 열지 않는다.
+    execute 'grant select (supplier_party_id, target_since) on app.learned_pick_value_target to eatbid_ops_read';
+  end if;
+
   foreach grantor in array array['eatbid_migrator', current_user] loop
     execute format(
       'alter default privileges for role %I in schema monitoring '

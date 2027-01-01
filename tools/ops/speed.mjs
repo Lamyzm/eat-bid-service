@@ -12,6 +12,7 @@ const { effectiveOperationBudget, operationBudgetTiers } = await contracts("oper
 /**
  * 로그 저장소의 자격은 root 하나뿐이라 이 PC로 꺼내지 않는다. 파드에 셸이 없어, 저장소 실행 파일의 `sql` 하위 명령을 그 파드 안에서 부른다.
  * 자격은 파드가 이미 가진 환경 값을 쓰고, 이 PC로는 센 결과만 온다. 이 명령은 `_search`(읽기) API 하나만 부른다.
+ * 보기 전용 문맥(`eatbid-prod-read`)에는 파드 안 실행이 없어, 이 명령만 `eatbid-prod`를 쓴다(ADR 0154).
  */
 const EXEC = ["--context", "eatbid-prod", "-n", "eatbid", "exec", "openobserve-0", "-c", "openobserve-standalone", "--", "/openobserve", "sql"];
 /** 하위 명령은 `ZO_BASE_URI`(openobserve.application.yaml)를 주소에 붙이지 않아 404를 받는다. 조직 이름 자리로 그 아래 경로를 가리킨다. */
