@@ -64,6 +64,10 @@ CRON_LABEL = "workflows.argoproj.io/cron-workflow"
 # 두 시간이면 매시 cron의 마지막 회차를 놓치지 않으면서 그 편향에 걸리지 않는다.
 CRON_FAILURE_WINDOW = timedelta(hours=2)
 
+# 회차 실패로는 알리지 않는 cron이다. 5분마다 도는 고객 기록 사본은 배포 중 잠금 한 번에도 실패하게 만들어 두었다
+# (짧게 실패하고 다음 회차에 다시 한다). 사본이 늙는 것은 백업 신선도 판정(`app-copy-freshness`)이 알린다.
+FRESHNESS_JUDGED_CRONS: frozenset[str] = frozenset({"eatbid-db-app-copy"})
+
 _FAILED_PHASES: frozenset[str] = frozenset({"Failed", "Error"})
 _FINISHED_PHASES: frozenset[str] = _FAILED_PHASES | {"Succeeded"}
 
@@ -132,7 +136,7 @@ def judge_cron_workflows(
     for workflow in workflows:
         labels = _metadata(workflow).get("labels")
         cron = labels.get(CRON_LABEL) if isinstance(labels, Mapping) else None
-        if not isinstance(cron, str) or not cron:
+        if not isinstance(cron, str) or not cron or cron in FRESHNESS_JUDGED_CRONS:
             continue
         created = _created_at(workflow)
         if created is None or now - created >= CRON_FAILURE_WINDOW:
