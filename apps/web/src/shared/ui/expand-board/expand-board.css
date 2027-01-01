@@ -769,9 +769,10 @@
     grid-auto-rows: auto;
   }
   @variant max-lg {
+    /* 반 폭 칸은 제목과 설명이 두 줄씩이어도 그림이 남는 높이다. */
     [data-slot='expand-board']:has([data-phone='long'])
       [data-slot='board-cell']:is([data-phone='half'], [data-phone='full']) {
-      height: 13.25rem;
+      height: 14.75rem;
     }
     [data-slot='tile-body'] {
       padding: 1rem 1.125rem;
