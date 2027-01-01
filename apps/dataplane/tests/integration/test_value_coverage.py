@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, LiteralString, cast
@@ -28,6 +29,7 @@ from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import fetch_all
 from .test_learned_pick import (
     FAKE_TICKETS,
+    ROSTER_AREA,
     _attempt,
     _build_values,
     _end_all_passes,
@@ -35,6 +37,7 @@ from .test_learned_pick import (
     _import_model,
     _new_party,
     _publish,
+    _seat,
 )
 
 # 이 파일의 값 build(2027-03 단조 시계)보다 충분히 뒤라 유예 30분이 지났다.
@@ -278,3 +281,46 @@ def test_값_build가_물린_지_30분이_안_됐거나_build_뒤에_등록한_�
     )
     assert _coverage(pipeline_services) == []
     assert late  # 업체는 이어졌지만 아직 기대 밖이다
+
+
+def test_값을_만들지_않는_자리_밖_사업장과_build_뒤에_받은_지역은_빈자리로_보지_않는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    clean_passes: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempt_id, revision_id, _ = _attempt(
+        pipeline_services, _publish(pipeline_services)
+    )
+    _import_model(pipeline_services, store)
+    _new_party(pipeline_services, "6000085031")
+    elsewhere = _new_party(pipeline_services, "6000085032")
+    _new_party(pipeline_services, "6000085033")
+    _grant(pipeline_services, "6000085031")
+    # 이웃 시의 자리만 있는 계정과 자리가 없는 계정이다. 공고의 지역은 `ROSTER_AREA`다.
+    elsewhere_workspace = _grant(pipeline_services, "6000085032", areas=("15653",))
+    seatless_workspace = _grant(pipeline_services, "6000085033", areas=())
+    _computes(monkeypatch, ((attempt_id, revision_id),), short=frozenset())
+
+    def only_in_area(*args: Any, **options: Any) -> ComputedValues:
+        computed = every_firm(*args, **options)
+        return replace(
+            computed,
+            rows=tuple(r for r in computed.rows if r.supplier_party_id != elsewhere),
+        )
+
+    every_firm = values_job.compute_values
+    monkeypatch.setattr(values_job, "compute_values", only_in_area)
+    _build_values(pipeline_services, store)
+    assert _coverage(pipeline_services) == []
+
+    # build 뒤에 그 지역의 자리를 받은 계정은 다음 build의 몫이다.
+    _seat(pipeline_services, elsewhere_workspace, ROSTER_AREA, added_at=AT)
+    _seat(pipeline_services, seatless_workspace, ROSTER_AREA, added_at=AT)
+    assert _coverage(pipeline_services) == []
+
+    # build 전부터 그 지역에도 자리가 있었다면 빠진 값이다.
+    _seat(pipeline_services, elsewhere_workspace, ROSTER_AREA, item="수산물")
+    ((workspace, _, party, gap, missing, due, *_),) = _coverage(pipeline_services)
+    assert (workspace, party, gap) == (elsewhere_workspace, elsewhere, "missing-values")
+    assert (missing, due) == (1, 1)

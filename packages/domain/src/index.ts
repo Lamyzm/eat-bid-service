@@ -61,6 +61,6 @@ export {
   type Longitude,
   type Wgs84Coordinate,
 } from "./geo/coordinate.js";
-export { seatAreaCodeOf, seatAreasOfNotice, type NoticeSeatAreas } from "./geo/seat-area.js";
+export { opensInSeatAreas, seatAreaCodeOf, seatAreasOfNotice, type NoticeSeatAreas } from "./geo/seat-area.js";
 
 export { POSTGRES_SIGNED_BIGINT_MAX, positiveBigintIdentity } from "./identity/postgres-identity.js";

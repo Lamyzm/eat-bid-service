@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { launchExtension, openPanelFor, type ExtensionBrowser } from './extension';
 
-// 새 업체 한 바퀴(#530)의 마지막 칸이다. web 화면이 이용권을 받은 뒤 보인 값을, 같은 업체가 가짜 eaT 상세 화면을 열었을 때 확장 패널이
+// 새 업체 한 바퀴(#530)의 마지막 칸이다. web 화면이 이용권과 자리를 받은 뒤 보인 값을, 같은 업체가 가짜 eaT 상세 화면을 열었을 때 확장 패널이
 // 같은 값으로 보이는지 본다. 확장은 가짜 Server가 아니라 harness가 띄운 진짜 Nest(시험 DB)에 붙어 있다. 진짜 eaT로는 시험하지 않는다.
 
 function requiredEnvironment(name: string): string {
@@ -79,7 +79,7 @@ async function expectSameValue(firm: FirmKey): Promise<void> {
   }
 }
 
-test('기록 많은 업체는 넣을 공고 화면과 같은 학습 맞춤 값을 확장에서 본다', async () => {
+test('기록 많은 업체는 넣을 공고 화면과 같은 자기 K2 값을 확장에서 본다', async () => {
   await expectSameValue('many');
 });
 
@@ -90,8 +90,8 @@ test('기록 많은 업체도 기초금액 없는 공고는 확장에서 계산 
   await Promise.all([panel.close(), eat.close()]);
 });
 
-test('기록 적은 업체는 넣을 공고 화면과 같은 전국 규칙 값을 확장에서 본다', async () => {
-  // 학습 값도 맞춤도 없으면 두 화면 모두 서버 한 곳의 판정대로 전국 규칙으로 물러선다(#533 ②).
+test('기록 적은 업체는 넣을 공고 화면에서 받은 번호와 같은 값을 확장에서 본다', async () => {
+  // K2가 없는 업체는 그 공고의 목록에서 다음 값을 받는다(ADR 0156 결정 2). 한 번 받은 번호라 어느 화면에서 물어도 같다.
   await expectSameValue('few');
 });
 

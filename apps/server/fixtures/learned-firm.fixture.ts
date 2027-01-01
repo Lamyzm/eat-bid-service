@@ -3,7 +3,7 @@
 import type { RegisteredBusinessRecord } from "../src/modules/account/application/account-repository";
 import type { AccountLearnedFirmReader } from "../src/modules/procurement/application/account-learned-firm";
 
-export type AccountLearnedFirmGate = Pick<AccountLearnedFirmReader, "readForValues">;
+export type AccountLearnedFirmGate = Pick<AccountLearnedFirmReader, "readBusinesses">;
 
 export function accountLearnedFirm(options: {
   /** 계정의 사업장이다. 등록 순이다. */
@@ -13,15 +13,14 @@ export function accountLearnedFirm(options: {
   readonly reads?: number[];
 }): AccountLearnedFirmGate {
   return {
-    readForValues: async () => {
+    readBusinesses: async () => {
       options.reads?.push(1);
       if (options.unreadable === true) throw new Error("등록 표에 닿지 못했다");
-      const businesses = options.businesses.map((business) => ({
+      return options.businesses.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
         businessNumber: business.businessNumber,
         supplierPartyId: business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null,
       }));
-      return { businesses, designation: null, learnedFirm: null };
     },
   };
 }

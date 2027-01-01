@@ -86,7 +86,7 @@ export type AnnouncementChangeKindFilter = "rebid" | "amended";
  */
 export type OpenAuctionNarrowing = Pick<
   OpenAuctionQuery,
-  "floorRateFilter" | "changeKindFilter" | "closesHourKst" | "excludeUnknownEligibility" | "searchWords" | "withItemReadings"
+  "floorRateFilter" | "changeKindFilter" | "closesHourKst" | "excludeUnknownEligibility" | "seatAreaCodeValueIds" | "searchWords" | "withItemReadings"
 >;
 
 export interface OpenAuctionQuery {
@@ -145,6 +145,11 @@ export interface OpenAuctionQuery {
   readonly changeKindFilter?: AnnouncementChangeKindFilter | null;
   readonly closesHourKst?: number | null;
   readonly excludeUnknownEligibility?: boolean;
+  /**
+   * 계정이 값을 받는 자리에 열린 공고가 가질 수 있는 참가제한지역 코드다(ADR 0156 결정 8). 고른 지역(`eligibilityAreaCodeValueIds`)과 함께 걸리고,
+   * 지역을 관측하지 못한 공고는 빠진다. 없거나 null이면 거르지 않는다. 빈 배열은 열린 공고가 하나도 없다는 뜻이다.
+   */
+  readonly seatAreaCodeValueIds?: readonly bigint[] | null;
   readonly searchWords?: boolean;
   /** 참이면 줄마다 개찰 예정 시각(`opensAt`)을 붙인다. */
   readonly includeOpensAt?: boolean;

@@ -24,7 +24,6 @@ export type HelpLook =
 const SITE_SCREENS: Partial<Record<HelpAnchor, string>> = {
   'value-not-yet': '공고 상세',
   'value-not-offered': '공고 상세',
-  'value-area-unset': '넣을 공고',
   'business-checking-some': '넣을 공고',
   'firm-unobserved': '내 계정'
 };

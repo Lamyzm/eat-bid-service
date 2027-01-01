@@ -24,6 +24,7 @@ import {
   eligibilityFilterPredicate,
   floorRateFilterValues,
   floorRatePredicate,
+  seatAreaPredicate,
 } from "../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
 import { snapshotItemRows } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import {
@@ -138,6 +139,7 @@ export function openAuctionSummaryQuerySql(query: OpenAuctionSummaryQuery): SQL 
              ${eligibilityMatchedExpression(sql`snapshot.terms_revision_id`)} as eligibility_matched
       from snapshot
       where ${openScopePredicate(sql`snapshot`, asOf)}
+        and ${seatAreaPredicate(sql`snapshot.terms_revision_id`, query.seatAreaCodeValueIds)}
     ),
     region_scope as (
       select scope.*

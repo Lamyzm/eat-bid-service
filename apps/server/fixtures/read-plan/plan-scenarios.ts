@@ -17,26 +17,23 @@ import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastruc
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
-import { DrizzleNumberGroupReader } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-number-group-reader";
 import { pastListsQuery, pastNoticesQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
-import {
-  recentBiddersQuery,
-  valueSplitStateQuery,
-} from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import {
   firmBidMonthsQuery,
   ticketListsQuery,
   ticketNoticesQuery,
+  ticketOpeningsQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-fact-queries";
 import {
   firstTicketQuery,
   numberProfilesQuery,
-  shownValuesQuery,
   storedTicketsQuery,
+  ticketStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { DrizzleValueOrderReader } from "../../src/modules/procurement/value-order/infrastructure/drizzle/drizzle-value-order-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
+import { DrizzleNoticeSeatReader } from "../../src/modules/entitlement/shared/notice-seats/infrastructure/drizzle/drizzle-notice-seat-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { auctionId } from "../../src/modules/procurement/domain/auction-id";
 import { organizationId } from "../../src/modules/procurement/domain/organization-id";
@@ -688,14 +685,13 @@ export const planScenarios: readonly PlanScenario[] = [
   },
   {
     reader: procurementFeature("auction-detail", "drizzle-before-opening-fact-reader.ts"),
-    name: "공고 상세 — 개찰 전 칸의 마감 전 마지막 값·넣은 금액·참여 수",
+    name: "공고 상세 — 개찰 전 칸의 마감 전 보인 값·넣은 금액·참여 수",
     run: async ({ database, samples }) => {
       const reader = new DrizzleBeforeOpeningFactReader(database);
-      await reader.lastServedBefore({
+      await reader.servedBefore({
         workspaceId: samples.workspaceId,
         auctionAttemptId: samples.auctionAttemptId,
         before: samples.anchor,
-        supplierPartyIds: [samples.supplierPartyId],
       });
       await reader.submittedAmounts({ registeredBusinessIds: [1n, 2n, 3n], auctionAttemptId: samples.auctionAttemptId });
       await reader.participationBefore({ auctionAttemptId: samples.auctionAttemptId, before: samples.anchor });
@@ -956,37 +952,25 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
-    reader: procurementFeature("shared/value-split", "drizzle-value-split-store.ts"),
-    name: "공고 상세·확장 — 값 나누기 배정",
-    // 배정 읽기와, 처음 배정할 때 번호 순서를 정하는 지난 1년 투찰 조회다(#1347).
+    reader: "apps/server/src/modules/entitlement/shared/notice-seats/infrastructure/drizzle/drizzle-notice-seat-reader.ts",
+    name: "넣을 공고·공고 상세·확장·목록 — 계정의 자리와 공고의 참가제한지역",
     run: async ({ database, samples }) => {
-      const auctionAttemptIds = [samples.auctionAttemptId];
-      await database.execute(valueSplitStateQuery({ workspaceId: samples.workspaceId, businessNumbers: ["0000000000"], auctionAttemptIds }));
-      await database.execute(recentBiddersQuery({ auctionAttemptIds, supplierPartyIds: [samples.supplierPartyId], ...windowBefore(samples, 365) }));
+      const reader = new DrizzleNoticeSeatReader(database);
+      await reader.readNotices({ workspaceId: samples.workspaceId, auctionAttemptIds: samples.recentOrganizationAttemptIds, at: samples.anchor });
+      await reader.readCatalog(samples.workspaceId);
     },
-  },
-  {
-    reader: procurementFeature("shared/value-split", "drizzle-number-group-reader.ts"),
-    name: "운영자 번호 연결 — 사업자번호의 묶음",
-    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
-      new DrizzleNumberGroupReader().readFacts(snapshot, { businessNumbers: ["1000000037"], at: samples.anchor })),
   },
   {
     reader: procurementFeature("shared/value-split", "drizzle-ticket-store.ts"),
     name: "넣을 공고·공고 상세·확장 — 번호표",
-    // 다시 읽을 때의 조회 셋과, 새 번호를 정할 때만 하는 조회 셋이다(#1551). 표본 업체의 형제 아홉은 번호가 이어진 업체로 채운다.
+    // 읽을 때마다 하는 조회 셋과, 새 번호를 정할 때만 하는 조회 둘이다(#1551, #1594). 같은 자리의 사업장 열 곳을 번호가 이어진 업체로 채운다.
     run: async ({ database, samples }) => {
       const auctionAttemptIds = samples.recentOrganizationAttemptIds;
       const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
-      const businessNumbers = supplierPartyIds.map((_, index) => String(1_000_000_037 + index * 37));
-      const state = {
-        auctionAttemptIds, supplierPartyIds, businessNumbers, groupWorkspaceIds: [samples.workspaceId], ledgerWorkspaceIds: [samples.workspaceId],
-      };
-      await database.execute(numberProfilesQuery({ businessNumbers, at: samples.anchor }));
-      await database.execute(shownValuesQuery(state));
-      await database.execute(storedTicketsQuery(state));
+      await database.execute(ticketOpeningsQuery({ auctionAttemptIds, at: samples.anchor }));
+      await database.execute(numberProfilesQuery([samples.workspaceId]));
+      await database.execute(ticketStateQuery({ auctionAttemptIds }));
       await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));
-      await database.execute(ticketNoticesQuery(auctionAttemptIds));
       await database.execute(firmBidMonthsQuery({
         supplierPartyIds, ...windowBefore(samples, 365), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],
       }));
@@ -1001,7 +985,7 @@ export const planScenarios: readonly PlanScenario[] = [
       const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
       const businessNumbers = supplierPartyIds.map((_, index) => String(1_000_000_037 + index * 37));
       await database.execute(firstTicketQuery());
-      await database.execute(storedTicketsQuery({ auctionAttemptIds, businessNumbers, groupWorkspaceIds: [samples.workspaceId] }));
+      await database.execute(storedTicketsQuery({ auctionAttemptIds, businessNumbers }));
       await database.execute(ticketNoticesQuery(auctionAttemptIds));
       await database.execute(firmBidMonthsQuery({
         supplierPartyIds, ...windowBefore(samples, 730), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],

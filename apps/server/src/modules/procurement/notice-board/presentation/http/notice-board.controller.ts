@@ -84,7 +84,7 @@ export class NoticeBoardController {
         businessIds: ids(query.businessId),
         includeValueModels: query.include?.includes("value-models") === true,
         shown: "values",
-      })), query.include?.includes("not-opened") === true);
+      })));
     } catch (error) {
       throw httpFailure(error);
     }

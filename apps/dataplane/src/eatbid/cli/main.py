@@ -409,7 +409,7 @@ COMMAND_METHODS: Mapping[str, str] = {
     "next-backfill-window": "next_backfill_window",
     # 예약 entrypoint다. 다시 시도할 가치가 있는 실패 창 하나를 고르고 아무것도 바꾸지 않는다(EAT-274).
     "next-replay-target": "next_replay_target",
-    # 예약 entrypoint다. 켜진 업체 × 마감 전 하한 90% 공고의 학습 맞춤 값을 새 값 build로 만든다(ADR 0076 결정 4).
+    # 예약 entrypoint다. 업체마다 자리의 지역에 드는 마감 전 하한 90% 공고의 값을 새 값 build로 만든다(ADR 0076·0156).
     "learned-pick-values": "learned_pick_values",
     # 운영자 entrypoint다. 이미지에 실린 연구 동결 모형을 모형 build로 올린다(ADR 0076 2026-12 한시 보완).
     "learned-pick-model-import": "learned_pick_model_import",

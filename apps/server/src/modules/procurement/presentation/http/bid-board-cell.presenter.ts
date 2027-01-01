@@ -19,15 +19,11 @@ export function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
         position: learnedPositionWire(cell.value.position),
         nationalReason: cell.nationalReason === null ? null : nationalReasonWire(cell.nationalReason),
       };
-    case "not-receiving":
-      return { state: "not-receiving", reason: cell.reason };
     default:
       return { state: cell.kind };
   }
 }
 
-/** `showsNotOpened`는 `include=not-opened`다. 이 상태를 모르는 옛 web에는 계산 전으로 낸다. */
-export function businessCellWire(entry: BidBoardBusinessCellRecord, showsNotOpened: boolean): BidBoardBusinessCellWire {
-  const cell = entry.cell.kind === "not-opened" && !showsNotOpened ? { kind: "not-computed" as const } : entry.cell;
-  return { registeredBusinessId: bigintText(entry.registeredBusinessId), cell: cellWire(cell) };
+export function businessCellWire(entry: BidBoardBusinessCellRecord): BidBoardBusinessCellWire {
+  return { registeredBusinessId: bigintText(entry.registeredBusinessId), cell: cellWire(entry.cell) };
 }

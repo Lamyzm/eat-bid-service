@@ -27,6 +27,7 @@ import {
   JOURNEY_AUCTIONS,
   JOURNEY_FIRMS,
   JOURNEY_LEARNED,
+  JOURNEY_SEAT_ITEM,
   newFirmJourneySeed
 } from '../../server/fixtures/new-firm-journey.fixture';
 import { EXTENSION_ORIGIN } from '../../extension/scripts/extension-identity.mjs';
@@ -156,8 +157,9 @@ try {
           none: JOURNEY_FIRMS.none.businessNumber
         },
         areaCodeValueId: JOURNEY_AREA_CODE_VALUE_ID.toString(),
+        seatItem: JOURNEY_SEAT_ITEM,
         auctions: JOURNEY_AUCTIONS,
-        learnedPercent: JOURNEY_LEARNED.percent
+        percents: JOURNEY_LEARNED.percents
       })
     };
     let exitCode: number;

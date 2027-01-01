@@ -67,6 +67,23 @@ export function inputsEqual(used: SQL, latest: SQL): SQL {
   return sql`(${sql.join(comparisons, sql` and `)})`;
 }
 
+/**
+ * 물은 공고마다 최신 개정본 한 줄이다. 공고마다 색인의 첫 줄만 읽는다. `distinct on`으로 쓰면 planner가 개정본 수만큼 줄이 나온다고 보아, 이 CTE에 붙는 개정본
+ * 비교와 코드 읽기까지 그만큼 되풀이한다고 셈한다.
+ */
+export function latestRevisionCte(auctionAttemptIds: readonly bigint[]): SQL {
+  return sql`
+    latest_revision as materialized (
+      select latest.*
+        from (select distinct entry.auction_attempt_id from unnest(${bigintArrayLiteral(auctionAttemptIds)}::bigint[]) as entry(auction_attempt_id)) asked
+       cross join lateral (
+         select revision.* from core.auction_revision revision
+          where revision.auction_attempt_id = asked.auction_attempt_id
+          order by ${latestRevisionOrder("revision")} limit 1
+       ) latest
+    )`;
+}
+
 export type LearnedPickValueRow = Readonly<{
   supplier_party_id: string;
   auction_attempt_id: string;
@@ -99,16 +116,7 @@ export function learnedPickValuesQuery(input: {
   const used = sql.raw("used");
   const latest = sql.raw("latest");
   return sql`
-    with asked as (
-      select distinct asked.auction_attempt_id
-        from unnest(${bigintArrayLiteral(input.auctionAttemptIds)}::bigint[]) as asked(auction_attempt_id)
-    ),
-    latest_revision as (
-      select distinct on (revision.auction_attempt_id) revision.*
-        from core.auction_revision revision
-        join asked on asked.auction_attempt_id = revision.auction_attempt_id
-       order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
-    ),
+    with ${latestRevisionCte(input.auctionAttemptIds)},
     firm as (
       select distinct firm.supplier_party_id
         from unnest(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]) as firm(supplier_party_id)

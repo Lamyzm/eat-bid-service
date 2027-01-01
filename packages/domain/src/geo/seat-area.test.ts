@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
+import { opensInSeatAreas, seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
+import cases from "./seat-area-cases.json";
 
 const GWANGJU_DISTRICTS = ["18060", "18061", "18062", "18063", "18064"];
 /** 자리로 고를 수 있는 지역의 표본이다. 서울, 부산, 대구, 인천, 광주, 경기와 경남의 시, 전남의 시군이다. */
@@ -36,6 +37,14 @@ describe("참가제한지역 코드가 드는 자리 지역", () => {
 });
 
 describe("공고 하나가 열리는 자리 지역", () => {
+  test("값 계산의 SQL과 함께 읽는 표본에서 지역 코드마다 열리는 자리가 같다", () => {
+    // 같은 표본을 dataplane의 `test_learned_pick_seats.py`가 SQL로 푼다. 한쪽 규칙만 바뀌면 둘 가운데 하나가 실패한다.
+    for (const [noticeAreaCode, seatAreaCodes] of Object.entries(cases.opensAt)) {
+      expect([noticeAreaCode, seatAreasOfNotice([noticeAreaCode], cases.seatAreaCodes)])
+        .toEqual([noticeAreaCode, { kind: "known", seatAreaCodes }]);
+    }
+  });
+
   test("서울, 부산, 대구, 인천의 구나 군만 적힌 공고는 그 시도 전체 자리에 열린다", () => {
     expect(opened("01005")).toEqual(["01000"]);
     expect(opened("02031", "02041")).toEqual(["02000"]);
@@ -59,6 +68,7 @@ describe("공고 하나가 열리는 자리 지역", () => {
 
   test("지역 코드가 없는 공고는 어디에도 안 열린 것이 아니라 모름이다", () => {
     expect(seatAreasOfNotice([], SEATS)).toEqual({ kind: "unknown" });
+    expect(opensInSeatAreas([], SEATS)).toBe(false);
     // 코드는 있는데 자리 목록에 없는 지역이면 열리는 자리가 없는 것이다.
     expect(opened("14610")).toEqual([]);
   });

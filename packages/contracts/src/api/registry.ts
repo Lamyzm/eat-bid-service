@@ -65,7 +65,7 @@ import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-
 import { operatorBusinessSlotsV1OperationRegistry } from "./v1/operator/business-slots.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
-import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
+import { operatorLearnedFirmDesignationV1OperationRegistry } from "./v1/operator/learned-firm-designation.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/collection-monitor.operations";
@@ -179,8 +179,9 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorFirmLedgerV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
   ...operatorContactSettingV1OperationRegistry,
+  // 운영자가 계정의 학습 업체를 정한다(ADR 0089 결정 4).
+  ...operatorLearnedFirmDesignationV1OperationRegistry,
   // 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정한다(ADR 0089 결정 3·4).
-  ...operatorNumberLinkV1OperationRegistry,
   // 운영자가 계정 이용권을 발급·연장·취소·해지한다. 값을 받는 조건은 이 이용권 하나다(ADR 0089 결정 1·2).
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).

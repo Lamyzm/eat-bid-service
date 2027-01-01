@@ -11,8 +11,9 @@ import type { AuctionReader, AuctionRecord } from "../modules/procurement/applic
 import { auctionId } from "../modules/procurement/domain/auction-id";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import { accountPassReaderFor, noticeSeatReaderFor } from "../../fixtures/amount-access.fixture";
 import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
+import type { NoticeSeatReader } from "../modules/entitlement/shared/notice-seats/application/notice-seat-reader";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -64,6 +65,8 @@ async function withServer(
     readonly grants: OperatorGrantReader;
     /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
     readonly passes?: AccountPassReader;
+    /** 계정 자리와 이용권이다. 주지 않으면 공고가 열리는 지역의 자리에 들었고 이용권은 `passes`다. */
+    readonly seats?: NoticeSeatReader;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -74,7 +77,7 @@ async function withServer(
     auctionReader: options.reader ?? { findById: async () => auction },
     accountRepository,
     operatorGrantReader: options.grants,
-    accountPassReader: options.passes ?? accountPassReaderFor([7n]),
+    noticeSeatReader: options.seats ?? noticeSeatReaderFor(undefined, undefined, options.passes ?? accountPassReaderFor([7n])),
     sessionAuthenticator: signedInSessionAuthenticator,
   });
   const server = await runtime.listen(0, "127.0.0.1");
@@ -159,6 +162,16 @@ describe("추천 투찰가 HTTP 경계", () => {
         expect(JSON.stringify(response.body)).not.toContain("workspace");
       });
     }
+  });
+
+  test("공고가 계정의 자리에 열리지 않으면 이용권이 있어도 FORBIDDEN 403이며 자리라는 까닭을 흘리지 않는다", async () => {
+    const seats = noticeSeatReaderFor(["15660"], new Map([[9_007_199_254_740_993n, ["15653"]]]));
+    await withServer({ grants: granted, seats }, async (server) => {
+      const response = await request(server).get(path);
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe("FORBIDDEN");
+      expect(JSON.stringify(response.body)).not.toContain("seat");
+    });
   });
 
   test("표에 없는 하한율이면 금액 없이 사유만 내고, 마감 전 관측은 추정 근거를 함께 낸다", async () => {

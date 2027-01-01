@@ -23,6 +23,7 @@ import type { ResultSeenCursorReader, ResultSeenCursorStore } from "../modules/a
 import type { ContactRepository } from "../modules/account/application/contact-repository";
 import type { ReadinessReader } from "../modules/account/application/readiness-reader";
 import type { AccountPassReader, AccountPassStore } from "../modules/entitlement/application/account-pass-store";
+import type { NoticeSeatReader } from "../modules/entitlement/shared/notice-seats/application/notice-seat-reader";
 import type { MarketSeatAdminStore } from "../modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
@@ -92,6 +93,7 @@ export interface CreateAppOptions {
   readonly readinessReader?: ReadinessReader;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
+  readonly noticeSeatReader?: NoticeSeatReader;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
@@ -263,6 +265,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         readinessReader: options.readinessReader,
         accountPassStore: options.accountPassStore,
         accountPassReader: options.accountPassReader,
+        noticeSeatReader: options.noticeSeatReader,
         marketSeatAdminStore: options.marketSeatAdminStore,
         seatAssignmentStore: options.seatAssignmentStore,
         operatorFirmReader: options.operatorFirmReader,

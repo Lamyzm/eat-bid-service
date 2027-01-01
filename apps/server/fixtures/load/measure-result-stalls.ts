@@ -122,7 +122,7 @@ async function startServer(folder: string, databaseUrl: string): Promise<Server>
   const waiting: ((probe: Probe) => void)[] = [];
   const child = Bun.spawn(["node", "--import", new URL("./event-loop-probe.mjs", import.meta.url).href, "--enable-source-maps", resolve(folder, "main.js")], {
     env: {
-      ...process.env, NODE_ENV: "production", PORT: String(PORT), DATABASE_URL: databaseUrl, BUILD_SHA: "0".repeat(40), EATBID_VALUE_SPLIT: "on",
+      ...process.env, NODE_ENV: "production", PORT: String(PORT), DATABASE_URL: databaseUrl, BUILD_SHA: "0".repeat(40),
       CORS_ORIGINS: "https://measure.invalid", BETTER_AUTH_URL: "https://measure.invalid", BETTER_AUTH_SECRET: SECRET, GOOGLE_CLIENT_ID: "measure", GOOGLE_CLIENT_SECRET: "measure",
     },
     stdout: "pipe", stderr: "inherit", serialization: "json",

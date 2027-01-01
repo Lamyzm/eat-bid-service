@@ -10,7 +10,7 @@ build 수명주기로 공개하는지를 본다. 기억 70건을 채우는 시�
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -33,6 +33,7 @@ from eatbid.learned_pick.store import (
 )
 from eatbid.learned_pick.values_job import ComputedValues, build_learned_pick_values
 from eatbid.mart.reaper import reap_expired_builds
+from eatbid.source.eat.code_schemes import AUCTION_ITEM_SCHEME, ELIGIBILITY_AREA
 
 from .conftest import MigratedDatabase, PipelineServices
 from .mart_seed import code_value
@@ -50,6 +51,8 @@ CLOCK_START = datetime(2027, 3, 1, tzinfo=UTC)
 ROSTER_MONTH = month_index_of("2025-11")
 BEFORE_ROSTER_DEADLINE = datetime(2025, 11, 20, 0, 0, tzinfo=UTC)
 AFTER_ROSTER_DEADLINE = datetime(2025, 11, 20, 2, 0, tzinfo=UTC)
+# 그 공고의 참가제한지역이다. 이용권을 주는 시험 계정은 따로 정하지 않으면 이 지역의 자리에 든다.
+ROSTER_AREA = "15714"
 
 
 def _tick() -> datetime:
@@ -106,8 +109,50 @@ def _business_number_of(services: PipelineServices, supplier_party_id: int) -> s
     return number
 
 
-def _grant(services: PipelineServices, business_number: str) -> int:
-    """새 계정 하나에 오늘 걸친 이용권을 주고 그 사업자번호를 등록한다. 계정 번호를 돌려준다."""
+def _seat(
+    services: PipelineServices,
+    workspace_id: int,
+    area_code: str,
+    *,
+    item: str = "쇠고기",
+    added_at: datetime | None = None,
+) -> None:
+    """이용권이 있는 계정을 지역과 품목 자리 하나에 넣는다."""
+    region = code_value(services, namespace=ELIGIBILITY_AREA.namespace, code=area_code)
+    item_id = code_value(services, namespace=AUCTION_ITEM_SCHEME, code=item)
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            insert into app.account_seat
+              (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
+            select workspace_id, %s, %s, coalesce(%s, now()), created_by_principal_id
+              from app.account_pass where workspace_id = %s limit 1
+            """,
+            (region, item_id, added_at, workspace_id),
+        )
+        assert cursor.rowcount == 1
+
+
+def _leave_seats(services: PipelineServices, workspace_id: int) -> None:
+    """계정을 든 자리 모두에서 뺀다."""
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            update app.account_seat
+               set removed_at = greatest(added_at, now()), removed_by_principal_id = added_by_principal_id
+             where workspace_id = %s and removed_at is null
+            """,
+            (workspace_id,),
+        )
+
+
+def _grant(
+    services: PipelineServices,
+    business_number: str,
+    *,
+    areas: Sequence[str] = (ROSTER_AREA,),
+) -> int:
+    """새 계정 하나에 오늘 걸친 이용권과 `areas`의 자리를 주고 그 사업자번호를 등록한다. 계정 번호를 돌려준다."""
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
             "insert into app.principal default values returning principal_id"
@@ -135,6 +180,8 @@ def _grant(services: PipelineServices, business_number: str) -> int:
             (workspace_id, business_number, principal_id),
         )
     assert isinstance(workspace_id, int)
+    for area in areas:
+        _seat(services, workspace_id, area)
     return workspace_id
 
 
@@ -154,8 +201,15 @@ def _new_party(services: PipelineServices, business_number: str) -> int:
     return int(party)
 
 
-def _enable(services: PipelineServices, supplier_party_id: int) -> int:
-    return _grant(services, _business_number_of(services, supplier_party_id))
+def _enable(
+    services: PipelineServices,
+    supplier_party_id: int,
+    *,
+    areas: Sequence[str] = (ROSTER_AREA,),
+) -> int:
+    return _grant(
+        services, _business_number_of(services, supplier_party_id), areas=areas
+    )
 
 
 def _firm_outcomes(services: PipelineServices, build_id: int) -> list[tuple[int, str]]:
@@ -562,11 +616,12 @@ def _floor_relative(
 
 
 def test_지난_시장은_하한_90_공고와_투찰_배수를_core에서_연구와_같은_식으로_읽는다(
-    pipeline_services: PipelineServices,
+    pipeline_services: PipelineServices, no_target: None
 ) -> None:
-    attempt_id, revision_id, _ = _attempt(
+    attempt_id, revision_id, party_id = _attempt(
         pipeline_services, _publish(pipeline_services)
     )
+    _enable(pipeline_services, party_id)
 
     inputs = read_value_inputs(
         pipeline_services.connection,
@@ -610,15 +665,16 @@ def test_지난_시장은_하한_90_공고와_투찰_배수를_core에서_연구
     )
     assert len(expected) == 7
     # 마감이 지난 공고는 대상이 아니다.
-    assert attempt_id not in {target.attempt_id for target in inputs.targets}
+    assert attempt_id not in {target.auction.attempt_id for target in inputs.targets}
 
 
 def test_대상_공고는_마감_전인_하한_90_공고이고_앞_달_모형으로도_같은_공고를_읽는다(
-    pipeline_services: PipelineServices,
+    pipeline_services: PipelineServices, no_target: None
 ) -> None:
-    attempt_id, revision_id, _ = _attempt(
+    attempt_id, revision_id, party_id = _attempt(
         pipeline_services, _publish(pipeline_services)
     )
+    _enable(pipeline_services, party_id)
 
     before = read_value_inputs(
         pipeline_services.connection,
@@ -633,18 +689,20 @@ def test_대상_공고는_마감_전인_하한_90_공고이고_앞_달_모형으
         window_months=1,
     )
 
-    targets = {target.attempt_id: target for target in before.targets}
-    assert targets[attempt_id].revision_id == revision_id
-    assert targets[attempt_id].announced_kst is not None
+    targets = {target.auction.attempt_id: target for target in before.targets}
+    assert targets[attempt_id].auction.revision_id == revision_id
+    assert targets[attempt_id].auction.announced_kst is not None
+    assert targets[attempt_id].firms == {party_id}
     assert earlier_model.targets == before.targets
 
 
 def test_개찰_시각이_빈_대상_공고는_건너뛰고_읽기를_멈추지_않는다(
-    pipeline_services: PipelineServices,
+    pipeline_services: PipelineServices, no_target: None
 ) -> None:
-    attempt_id, revision_id, _ = _attempt(
+    attempt_id, revision_id, party_id = _attempt(
         pipeline_services, _publish(pipeline_services)
     )
+    _enable(pipeline_services, party_id)
     with (
         pipeline_services.connection.transaction(),
         pipeline_services.connection.cursor() as cursor,
@@ -662,7 +720,7 @@ def test_개찰_시각이_빈_대상_공고는_건너뛰고_읽기를_멈추지_
     )
 
     # 개찰 시각이 비어 있으면 계산하지 않는다. 이 공고 하나 때문에 회차 전체가 멈추면 안 된다.
-    assert attempt_id not in {target.attempt_id for target in inputs.targets}
+    assert attempt_id not in {target.auction.attempt_id for target in inputs.targets}
 
 
 def test_열린_트랜잭션_위에서는_core_읽기를_시작하지_않는다(

@@ -110,6 +110,7 @@ export function toOpenAuctionListResponse(result: OpenAuctionListResult): OpenAu
       ...(query.changeKindFilter === undefined || query.changeKindFilter === null ? {} : { changeKind: query.changeKindFilter }),
       ...(query.closesHourKst === undefined || query.closesHourKst === null ? {} : { closesHour: query.closesHourKst }),
       ...(query.excludeUnknownEligibility === true ? { eligibilityUnknown: "exclude" as const } : {}),
+      ...(query.seatAreaCodeValueIds === undefined || query.seatAreaCodeValueIds === null ? {} : { eligibilityScope: "mine" as const }),
       ...(query.searchWords === true ? { qMatch: "words" as const } : {}),
       ...(page.itemUnobservedCount === undefined ? {} : { itemUnobservedCount: page.itemUnobservedCount }),
       openAuctionSnapshotBuild: itemReadBuildLineageWire(page.snapshotLineage),

@@ -109,7 +109,10 @@ interface StateEntry {
 - 확장 패널은 마감·개찰된 공고에 `value.not-yet`을 쓰지 않는다(#1390). 기다리면 값이 온다는 말이기 때문이다. 값이 없는 까닭과 상관없이
   `value.not-offered`를 쓴다. 마감 여부를 모르는 공고(우리 자료에 없는 공고번호)는 `value.not-yet` 그대로다.
 - `value.not-yet`에는 다시 볼 시각을 적지 않는다. 시각의 원천이 없다(ADR 0089 결정 7). 문의 줄도 두지 않는다 — 아침마다 전화를 부르지 않게.
-- `value.area-unset`은 넣을 지역을 아직 정하지 않은 사업장이다. 고객이 지역을 정하는 화면은 아직 없어(운영자가 정함) 표지에 링크를 두지 않는다.
+- `value.not-offered`는 계약한 지역에 열리지 않은 공고에도 쓴다(ADR 0156, PDR-0050). 값 자리에만 쓰고 공고는 목록에 그대로 둔다. 표지에는 지역을 적지 않고
+  도움말 글이 까닭을 말한다. 다른 고객이 그 지역을 쓰는지는 표지와 도움말 어디에도 적지 않는다.
+- `value.area-unset`은 지금 서버가 내지 않는다. 값을 줄 지역은 계정의 자리가 정하므로 사업장마다 지역을 기다리는 상태가 없어졌다(ADR 0156). 배포가 겹치는
+  동안 앞 버전 서버의 응답을 그리려고 사전에 남겼고, 화면의 갈래와 함께 지운다(#1645). 도움말 글도 잇지 않는다.
   `값 받는 곳`·`값 안 받는 곳`으로 사업장을 나눠 부르지 않는다 — 사장님이 뜻을 읽지 못했다(2026-12-15 결정, #921).
 - `value.pass-ending`은 값이 있을 때 값과 넣기 단추 **아래**에 붙는 칩이다. 넣기 단추와 다투지 않게 한다.
 - **연락처 줄**(`contact`)은 운영 설정의 운영자 전화번호를 글로 보이고, 휴대폰에서는 누르면 전화다. 번호가 비어 있으면 줄을 그리지 않는다.
@@ -137,10 +140,10 @@ interface StateEntry {
 - **도움말 anchor**(`help`, ADR 0096 결정 3, #700): 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지에만 공개 도움말 `/help`의 글 하나를 잇는다.
   anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것(`value.not-offered` → `/help#value-not-offered`)이고 글 제목은 표지 글 그대로다.
   제목이 사실에 따라 바뀌는 두 표지는 고정 제목을 `/help`(#706)가 정한다(`value.pass-ending`은 ui-words의 `만료 7일 전`).
-  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 셋이다: 화면 고장·불러오기(`page.*`·`cell.*`·
+  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 넷이다: 화면 고장·불러오기(`page.*`·`cell.*`·
   `block.read-failed`·`loading`), 단추 하나로 풀리는 표지(`block.forbidden`의 `다른 계정으로 로그인`·`block.no-business`의 `사업장 등록`),
-  값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`).
-  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `value.area-unset` · `business.checking` ·
+  값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`), 지금 서버가 내지 않는 `value.area-unset`.
+  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·
   `business.checking-some` · `business.other-owner` · `business.unregistered` · `firm.unobserved` · `eatbid.sign-in` · `eatbid.setup` ·
   `eatbid.forbidden` · `eat.sign-in` · `eat.open-detail`.
 

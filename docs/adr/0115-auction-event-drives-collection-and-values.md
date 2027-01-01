@@ -21,6 +21,8 @@
   바꿨다(2026-12-24). 정시 수집과 개찰 결과 수집은 조각 5를 기다리지 않고 매일 24시간 돈다.
 - 부분 대체: 결정 5의 `모형이 없는 달`(`no-model`)과 새 모형을 활성화하기 전에 그 달 공고를 모두 미리 계산하는 절차는 [ADR 0148](0148-one-k2-value-list-per-notice-one-ticket-per-business-number.md)
   결정 2가 바꿨다(#1572). 다음 달에 개찰하는 공고도 활성 모형으로 계산하고, 모형이 바뀌어도 이미 만든 값은 다시 계산하지 않는다.
+- 부분 대체: 결정 5와 13의 `전국 마감 전 하한 90% 공고 전부`는 [ADR 0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 14가 바꿨다(2027-01-01). 값은 계정이 든 자리의 지역에 열린
+  공고만 계산한다. 분석이 전국을 다루는 것(결정 18)은 그대로다.
 - 보충(규칙을 더함): [ADR 0061](0061-record-scoped-exclusion.md)의 격리 대상에 "감시 줄 상세의 공고 단위 실패 응답"을 더한다(결정 3). 봉인(ADR 0025)의 등식은 바꾸지 않는다.
 - 보충(바꾸지 않고 기대는 것): [0010](0010-append-only-observations-and-revisions.md)(raw 먼저·원자적 발행),
   [0065](0065-latest-revision-is-latest-observation.md)(최신 개정본은 관측 번호 순), [0069](0069-collection-self-heals-stuck-locks.md),

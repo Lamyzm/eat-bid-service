@@ -30,7 +30,7 @@ import { accountLearnedFirm } from "./learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "./per-firm-readers";
 import { valueReads } from "./value-reads.fixture";
 import type { AccountValueGate } from "../src/modules/procurement/shared/value-split/application/account-value-gate";
-import { unsplitAccountValues } from "./account-values.fixture";
+import { ownAccountValues } from "./account-values.fixture";
 
 export const principal = {
   principalId: 4n,
@@ -106,7 +106,7 @@ export function board(options: {
   readonly itemHistory?: BidBoardItemHistory;
   /** 첫 품목 재료를 물은 횟수를 모은다. */
   readonly itemHistoryAsked?: BidBoardItemHistoryQuery[];
-  /** 사업장 값 정하기다. 주지 않으면 나누기가 꺼진 서버다. */
+  /** 사업장 값 관문이다. 주지 않으면 사업장마다 자기 값을 낸다. */
   readonly accountValues?: AccountValueGate;
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
@@ -182,7 +182,7 @@ export function board(options: {
   };
   return new GetMyBidBoard(
     reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned, options.access ?? amountAccessGate(),
-    businessAreas, itemHistory, options.accountValues ?? unsplitAccountValues(),
+    businessAreas, itemHistory, options.accountValues ?? ownAccountValues(learned),
   );
 }
 

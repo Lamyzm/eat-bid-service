@@ -43,12 +43,6 @@ describe("서버가 뜰 때 지난 값 미리 읽기", () => {
     expect(failures).toHaveLength(1);
   });
 
-  test("나누기가 꺼진 서버는 아무것도 읽지 않는다", async () => {
-    const { asked, tallies } = talliesThat(() => undefined);
-    await new WarmPastSplits(directSnapshot, null, tallies, clock, () => undefined).warm();
-    expect(asked).toEqual([]);
-  });
-
   test("서버가 내려가면 다음 계정을 읽지 않고, 끊긴 읽기를 실패로 알리지 않는다", async () => {
     const failures: unknown[] = [];
     const { asked, tallies } = talliesThat(() => {

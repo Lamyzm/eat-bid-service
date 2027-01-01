@@ -23,8 +23,8 @@ import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/am
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 import { valueReads } from "../../../../fixtures/value-reads.fixture";
-import { unsplitAccountValues } from "../../../../fixtures/account-values.fixture";
-import type { DecideAccountValues } from "../shared/value-split/application/decide-account-values";
+import { ownAccountValues } from "../../../../fixtures/account-values.fixture";
+import type { AccountValueGate } from "../shared/value-split/application/account-value-gate";
 
 const principal = {
   principalId: 4n,
@@ -96,7 +96,7 @@ function subject(options: {
   readonly access?: AmountAccessGate;
   /** 이용권 판정과 장부가 불린 순서를 모은다. */
   readonly events?: string[];
-  readonly accountValues?: DecideAccountValues;
+  readonly accountValues?: AccountValueGate;
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T05:00:00Z"));
   const lookup = options.lookup ?? { kind: "found", business: linked(41n, 8001n) };
@@ -134,7 +134,7 @@ function subject(options: {
   };
   const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide, valueReads());
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate(),
-    options.accountValues ?? unsplitAccountValues());
+    options.accountValues ?? ownAccountValues(learned));
 }
 
 const run = (use: GetBusinessBidValue, bidNo = BID_NO) =>
@@ -186,6 +186,15 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(ledger.flat()).toEqual([]);
   });
 
+  test("자리 밖 공고는 기다려도 오는 값이 아니라 드리지 않는 값이고 장부에 남기지 않는다(ADR 0156)", async () => {
+    const ledger: BidDisplayEntry[][] = [];
+    const outOfSeat = amountAccessGate({ withheld: new Map([[1n, "out-of-seat"]]) });
+    expect(await run(subject({ ledger, access: outOfSeat }))).toMatchObject({ value: { kind: "not-offered" } });
+    // 기초금액이 아직 없어도 `계산 전`이라고 말하지 않는다.
+    expect(await run(subject({ ledger, access: outOfSeat, auctions: [auction({ baseAmount: null })] }))).toMatchObject({ value: { kind: "not-offered" } });
+    expect(ledger.flat()).toEqual([]);
+  });
+
   test("값 비전송(#1150): 이용권이 없으면 확장 응답 어디에도 앞으로 넣을 값(%·원)이 없다", async () => {
     const valued = await run(subject({}));
     if (valued.state !== "valued" || valued.value.kind !== "value") throw new Error("이용권이 있으면 값이 있어야 한다");
@@ -223,18 +232,11 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(noBase).toMatchObject({ state: "valued", value: { kind: "not-offered" } });
   });
 
-  test("기초금액 미관측 공고는 이용권을 묻지 않고 계산 전이다", async () => {
+  test("기초금액 미관측 공고는 값 표에 묻지 않고 계산 전이다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
-    const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
-    const noBase = await run(subject({
-      auctions: [auction({ baseAmount: null })],
-      learnedAsked,
-      access: amountAccessGate({ asked }),
-    }));
+    const noBase = await run(subject({ auctions: [auction({ baseAmount: null })], learnedAsked }));
     expect(noBase).toMatchObject({ state: "valued", value: { kind: "not-computed" } });
-    // 기초금액이 없는 공고는 값 표에도 이용권 판정에도 묻지 않는다.
     expect(learnedAsked).toEqual([[]]);
-    expect(asked).toEqual([]);
   });
 
   test("이용권을 확인한 뒤에 값을 장부에 남긴다", async () => {

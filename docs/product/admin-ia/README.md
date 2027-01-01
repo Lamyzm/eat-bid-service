@@ -42,7 +42,7 @@ review_trigger: admin-menu-added-or-operator-task-added
 | 텔레그램 새 고객·만료 7일 전 알림 | 있음 | `app.operator_event` + 감시 CronWorkflow |
 | 업체 둘러보기(어느 업체 값이든 보기)·값 확인·업체 점검 | 있음, 사장님 화면 안 | `/work?firm=`·`/review` 값 확인(#444). 업체 성적과 다시 계산한 성적은 운영 `/admin/firms/[id]/review`로 옮겼다(#1176) |
 | 시장 자리 발급·연장·회수 | 서버 API만, 화면 없음 | `operator-market-seat` — ADR 0089로 판정에서 빠짐 |
-| 같은 번호 연결 계정·학습 업체 지정·학습 값 스위치 | 서버 API, 화면 일부 | `operator-number-link`·`operator-learned-pick` |
+| 학습 업체 지정·학습 값 스위치 | 서버 API, 화면 일부(같은 번호 연결 계정은 #1594가 지웠다) | `learned-firm-designation`·`operator-learned-pick` |
 | 중복 투찰 | 설계만 | admin-area §8 |
 | `/admin` 첫 화면 | 고객 목록으로 넘김 | `admin/page.tsx` |
 | 가입 신청 표·문의 표·고객 메모 표·입금 내역 표·영업 단계 | 없음 | 메모는 이용권 줄·이용권 사건의 `memo`뿐 |

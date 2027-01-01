@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Inject,
   NotFoundException,
   Param,
   Query,
@@ -20,10 +21,15 @@ import {
 } from "@eatbid/contracts";
 import type { z } from "zod";
 import { Temporal } from "@eatbid/domain";
+import type { AuthenticatedSubject } from "../../../../platform/auth/auth-identity";
+import { AUTH_TOKENS } from "../../../../platform/auth/auth.tokens";
+import { ProviderSubject } from "../../../../platform/auth/principal.decorator";
+import type { PrincipalReader } from "../../../../platform/auth/principal-reader";
 import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
+import { FindSeatAreaScope } from "../../../entitlement/shared/notice-seats/application/find-seat-area-scope";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import {
   AuctionDependencyUnavailable,
@@ -93,7 +99,26 @@ export class AuctionController {
     private readonly effectRunner: EffectRunner,
     private readonly findAuctionRebid: FindAuctionRebid,
     private readonly findAuctionItemReading: FindAuctionItemReading,
+    @Inject(AUTH_TOKENS.principalReader) private readonly principals: PrincipalReader,
+    private readonly seatAreas: FindSeatAreaScope,
   ) {}
+
+  /**
+   * `eligibilityScope=mine`일 때만 로그인한 사람의 계정을 풀어 자리 지역을 읽는다(ADR 0156 결정 8). 이 controller는 계정 초기화 전에도 열리는 공고 사실이라
+   * guard를 올리지 않는다. 초기화 전 계정과 자리가 없는 계정은 좁히지 않는다. 읽지 못하면 전국 목록으로 메우지 않고 503이다.
+   */
+  private async seatNarrowing(
+    subject: AuthenticatedSubject, scope: OpenAuctionQuery["eligibilityScope"],
+  ): Promise<Pick<OpenAuctionNarrowing, "seatAreaCodeValueIds">> {
+    if (scope === undefined) return {};
+    try {
+      const principal = await this.principals.findBySubject(subject.subject);
+      const ids = principal === null ? null : await this.seatAreas.forWorkspace(principal.workspace.workspaceId);
+      return ids === null ? {} : { seatAreaCodeValueIds: ids };
+    } catch (error) {
+      throw new ProcurementDependencyUnavailable(error);
+    }
+  }
 
   // 목록 핸들러를 `:auctionId`보다 먼저 둔다. 패턴이 달라 충돌하지 않지만 읽는 순서를 경로 구체성 순으로 맞춘다.
   @Get(listOperation.handlerPath)
@@ -105,6 +130,7 @@ export class AuctionController {
   @ResponseSchema(listOperation.successResponses[200].schema)
   async listOpen(
     @Query(new StandardSchemaPipe(listOperation.querySchema)) query: OpenAuctionQuery,
+    @ProviderSubject() subject: AuthenticatedSubject,
   ): Promise<OpenAuctionListV1Response> {
     let sidoCodeValueId: bigint | null;
     let sigunguCodeValueIds: readonly bigint[] | null;
@@ -154,6 +180,7 @@ export class AuctionController {
         ...(query.organization === undefined ? {} : { organizationId: BigInt(query.organization) }),
         // 넣을 공고 펼침판 거름과 칸(#1246)도 건 요청에만 싣는다. 짝 규칙(시는 날짜와, 낱말 찾기는 검색어와)은 계약이 검사했다.
         ...narrowingInput(query),
+        ...await this.seatNarrowing(subject, query.eligibilityScope),
         ...(query.include?.includes("opens-at") === true ? { includeOpensAt: true } : {}),
         ...(query.include?.includes("external-bid-id") === true ? { includeExternalBidId: true } : {}),
       })));
@@ -183,6 +210,7 @@ export class AuctionController {
   @ResponseSchema(summaryOperation.successResponses[200].schema)
   async summarizeOpen(
     @Query(new StandardSchemaPipe(summaryOperation.querySchema)) query: OpenAuctionSummaryQueryInput,
+    @ProviderSubject() subject: AuthenticatedSubject,
   ): Promise<OpenAuctionSummaryV1Response> {
     let sidoCodeValueId: bigint | null;
     let sigunguCodeValueIds: readonly bigint[] | null;
@@ -218,6 +246,7 @@ export class AuctionController {
         calendarFrom: query.calendarFrom,
         calendarTo: query.calendarTo,
         ...narrowingInput(query),
+        ...await this.seatNarrowing(subject, query.eligibilityScope),
         ...(query.closesOn === undefined ? {} : { closesOnKst: query.closesOn }),
         ...(query.announcedOn === undefined ? {} : { announcedOnKst: query.announcedOn }),
         ...(query.include?.includes("facets") === true

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
 import {
-  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastNumberOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, type PastAuction,
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastNumberOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, seenLineOf, type PastAuction,
 } from "../../../../../../fixtures/past-splits.fixture";
 import { LongComputation } from "../../../../../platform/event-loop/long-computation";
-import { bidsOf, MemoryTicketStore, profileOf, TICKET_NOW } from "../../../../../../fixtures/ticket-values.fixture";
+import { bidsOf, MemoryTicketStore, profileOf } from "../../../../../../fixtures/ticket-values.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import { readReplayValues, replayKey, type FirmReplayRecord, type LedgerReplay, type ReplayValueReader } from "../../../application/auction-ledger-replay";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
@@ -27,8 +27,8 @@ const business = (supplierPartyId: bigint): RegisteredBusinessRecord => ({
   supplier: { kind: "linked", supplierPartyId },
   location: null,
 });
-const profile = (party: bigint, workspaceId = PAST_WORKSPACE, decided: bigint | null = null) =>
-  profileOf([{ id: party - 60n, number: pastNumberOf(party), firm: party, workspaceId }], decided);
+/** 다른 계정에 등록된 사업장이다. */
+const elsewhere = (party: bigint, workspaceId: bigint) => profileOf([{ id: party - 60n, number: pastNumberOf(party), firm: party, workspaceId }]);
 
 const factOf = (auction: PastAuction, supplierPartyId: bigint, overrides: Partial<PartyReplayFacts> = {}): PartyReplayFacts =>
   ({ auctionAttemptId: auction.id, supplierPartyId, floorRate: NINETY, baseAmount: PAST_BASE, openedAt: auction.openedAt, ...overrides });
@@ -53,18 +53,19 @@ function harness(options: {
   readonly june?: PastAuction[];
   readonly scored?: readonly bigint[];
   readonly cells?: Cells;
+  /** 번호표가 읽을 수 있는 모든 계정의 등록 번호다. */
   readonly profiles?: MemoryTicketStore["profiles"];
 } = {}) {
   const { mine = PARTIES, entered = PARTIES, scored = PARTIES, cells = CELLS } = options;
   const june = options.june ?? pastAuctionsFrom("2026-06", 1, 30, entered);
   const reader = new MemoryPastNoticeReader(june, cells.k2);
-  const store = new MemoryTicketStore(options.profiles ?? mine.map((party) => profile(party)));
+  const store = new MemoryTicketStore(options.profiles ?? []);
   // 72가 이 지역에 가장 많이 넣었다.
   store.bidMonths.push(bidsOf(71n, 10), bidsOf(72n, 100), bidsOf(73n, 30));
   const replay = replayOf(june, scored, cells);
   const past = new ComputedPastSplits(directSnapshot, reader, store);
   const on = (businesses = mine) => new AccountReplayValues(replay, {
-    snapshot: directSnapshot, businesses: { list: async () => businesses.map(business) }, tickets: store, past, clock: fixedClock(TICKET_NOW),
+    snapshot: directSnapshot, businesses: { list: async () => businesses.map(business) }, tickets: store, past,
   });
   const read = (facts: readonly PartyReplayFacts[], values = on()) => values.read({ workspaceId: PAST_WORKSPACE, facts });
   return { june, reader, store, replay, on, read, off: new AccountReplayValues(replay) };
@@ -73,7 +74,7 @@ function harness(options: {
 const amountOf = (value: LedgerReplay | undefined): string => value?.state === "value" ? value.value.amount.amount : value?.state ?? "missing";
 const K2_AMOUNT = "8986500.00";
 
-describe("번호표 스위치가 꺼진 서버의 지난 값", () => {
+describe("번호표 재료가 없는 계산의 지난 값", () => {
   test("재생 성적에서 그 달 선정 값을 그대로 낸다", async () => {
     const { off, replay, june } = harness();
     const facts = [...all(june), factOf(june[0]!, 71n, { auctionAttemptId: 9n, floorRate: EIGHTY_EIGHT })];
@@ -88,7 +89,7 @@ describe("번호표 스위치가 꺼진 서버의 지난 값", () => {
   });
 });
 
-describe("번호표 스위치가 켜진 서버의 지난 값", () => {
+describe("번호표로 정한 지난 값", () => {
   test("셋이 함께 넣은 공고마다 값이 모두 다르고, 이 지역에 많이 넣은 업체가 자기 K2를 받으며, 낙찰은 많아야 한 곳이다", async () => {
     const { read, june, reader } = harness();
     const { values, splitRule } = await read(all(june));
@@ -99,7 +100,7 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
       expect(amountOf(values.get(replayKey(72n, auction.id)))).toBe(K2_AMOUNT);
     }
     expect(reader.calls).toEqual({ notices: 1, lists: 1 });
-    expect(splitRule).toBe("past-split-2");
+    expect(splitRule).toBe("past-split-3");
   });
 
   test("사업장을 한 곳만 골라 물어도 모두 물었을 때와 같은 값이고, 묻지 않은 사업장의 값은 싣지 않는다", async () => {
@@ -115,6 +116,7 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
       const { read, june, store } = harness({ cells });
       const tickets = [pastTicketOf(june[0]!.id, 71n, 9961, 1), pastTicketOf(june[0]!.id, 72n, 9993, 2), pastTicketOf(june[0]!.id, 73n, 9972, 3)];
       store.tickets.push(...tickets);
+      store.seenLines.push(...tickets.map((ticket, index) => seenLineOf(ticket, PARTIES[index]!)));
       const { values } = await read(all(june.slice(0, 2)));
       const [first, second] = june.map((auction) => PARTIES.map((party) => values.get(replayKey(party, auction.id))!));
       expect(first!.map(amountOf)).toEqual(tickets.map((ticket) => ticket.amount.amount));
@@ -132,11 +134,11 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     expect(unsplit.byParty.get(71n)!.rounds.get(june[0]!.id)!.get("b0")!.multipleTenThousandths).toBe(9990);
   });
 
-  test("K2가 없어도 번호를 받아 넣은 공고는 값과 낙찰을 내고, 전국 규칙의 번호는 K2라고 말하지 않는다", async () => {
+  test("K2가 없어도 이 계정이 번호를 보고 넣은 공고는 값과 낙찰을 내고, 전국 규칙의 번호는 K2라고 말하지 않는다", async () => {
     const { read, june, store } = harness({ scored: [71n] });
-    store.tickets.push(
-      pastTicketOf(june[0]!.id, 72n, 9972, 1), pastTicketOf(june[0]!.id, 73n, 9998, 2, { method: "national-rule", basisSupplierPartyId: null }),
-    );
+    const given = [pastTicketOf(june[0]!.id, 72n, 9972, 1), pastTicketOf(june[0]!.id, 73n, 9998, 2, { method: "national-rule", basisSupplierPartyId: null })];
+    store.tickets.push(...given);
+    store.seenLines.push(seenLineOf(given[0]!, 72n), seenLineOf(given[1]!, null));
     const { values } = await read(all(june.slice(0, 2)));
     const shown = (index: number) => PARTIES.map((party) => values.get(replayKey(party, june[index]!.id))!);
     expect(shown(0).map((value) => value.state === "value" && value.modelId)).toEqual(["k2", "k2", "national"]);
@@ -152,37 +154,41 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     expect(record.build).toEqual(BUILD);
   });
 
-  test("해지한 사업장이 받은 칸은 남은 사업장에 다시 주지 않는다", async () => {
-    for (const mine of [[72n], [72n, 73n]]) {
-      const { read, june, store } = harness({ mine });
-      store.tickets.push(pastTicketOf(june[0]!.id, 71n, PAST_OWN_CELL, 1));
-      const { values } = await read(all(june.slice(0, 1), mine));
-      const shown = mine.map((party) => amountOf(values.get(replayKey(party, june[0]!.id))));
-      expect(shown).not.toContain(K2_AMOUNT);
-      expect(shown).not.toContain("none");
-      expect(new Set(shown).size).toBe(mine.length);
-    }
+  test("계정에서 뺀 사업장이 받은 번호는 남은 사업장의 지난 값에 쓰지 않는다", async () => {
+    const { read, june, store } = harness({ mine: [72n, 73n] });
+    store.tickets.push(pastTicketOf(june[0]!.id, 71n, PAST_OWN_CELL, 1));
+    const { values } = await read(all(june.slice(0, 1), [72n, 73n]));
+    const without = harness({ mine: [72n, 73n] });
+    expect(values).toEqual((await without.read(all(without.june.slice(0, 1), [72n, 73n]))).values);
   });
 
-  test("다른 계정에 등록된 사업장도 같은 묶음이면 함께 정하고, 두 계정이 같은 값을 본다", async () => {
-    // 73은 계정 5에 등록돼 있고 운영자가 계정 4의 묶음으로 정했다.
-    const profiles = [profile(71n), profile(72n), profile(73n, 5n, PAST_WORKSPACE)];
-    const { on, june } = harness({ profiles });
-    const facts = all(june);
-    const mine = await on([71n, 72n]).read({ workspaceId: PAST_WORKSPACE, facts: facts.filter((fact) => fact.supplierPartyId !== 73n) });
-    const theirs = await on([73n]).read({ workspaceId: 5n, facts: facts.filter((fact) => fact.supplierPartyId === 73n) });
-    for (const { id } of june) {
-      const shown = [mine.values.get(replayKey(71n, id)), mine.values.get(replayKey(72n, id)), theirs.values.get(replayKey(73n, id))];
-      expect(new Set(shown.map(amountOf)).size).toBe(3);
-      expect(shown.filter((value) => value?.state === "value" && value.won).length).toBeLessThanOrEqual(1);
-    }
+  test("다른 고객이 등록하고 번호를 받아도 지난 공고의 값과 낙찰 수가 달라지지 않는다", async () => {
+    const before = harness({ mine: [71n, 72n] });
+    const facts = all(before.june, [71n, 72n]);
+    const { values } = await before.read(facts);
+    // 73은 다른 계정의 사업장이고 같은 공고들에 넣었으며, 그 공고들에서 번호도 받았다.
+    const after = harness({ mine: [71n, 72n], profiles: [elsewhere(73n, 5n)] });
+    after.store.tickets.push(...after.june.map((auction) => pastTicketOf(auction.id, 73n, PAST_OWN_CELL, 1, { workspaceId: 5n })));
+    expect((await after.read(facts)).values).toEqual(values);
+  });
+
+  test("다른 고객이 공고를 열어 내 사업장의 번호가 정해졌어도, 이 계정이 열지 않은 공고의 지난 값과 낙찰은 그대로다(#1594)", async () => {
+    const before = harness();
+    const facts = all(before.june);
+    const { values } = await before.read(facts);
+    const after = harness();
+    const given = after.june.flatMap((auction) => PARTIES.map((party, index) => pastTicketOf(auction.id, party, 9961 + index * 7, index + 1)));
+    after.store.tickets.push(...given);
+    after.store.seenLines.push(...given.map((ticket) => seenLineOf(ticket, null, 5n)));
+    expect((await after.read(facts)).values).toEqual(values);
   });
 
   test("이용권이 끝난 계정도 지난 공고의 값을 낸다", async () => {
-    // 이용권이 끝난 번호는 어느 묶음에도 들지 않는다.
-    const { read, june } = harness({ profiles: [] });
+    // 지난 공고는 계정의 등록 사업장만 보고 이용권을 묻지 않는다.
+    const { read, june, store } = harness();
     const { values } = await read(all(june));
     for (const { id } of june) expect(new Set(PARTIES.map((party) => amountOf(values.get(replayKey(party, id))))).size).toBe(3);
+    expect(store.calls.openings).toBe(0);
   });
 
   test("한 곳만 넣은 공고는 공고 사실을 읽지 않고 K2와 재생 성적의 낙찰 그대로다", async () => {
@@ -197,7 +203,9 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
 
   test("첫 번호를 저장하기 전에 개찰한 공고에는 번호를 묻지 않는다", async () => {
     const { read, june, store } = harness({ entered: [72n] });
-    store.tickets.push(pastTicketOf(june[0]!.id, 72n, 9961, 1));
+    const ticket = pastTicketOf(june[0]!.id, 72n, 9961, 1);
+    store.tickets.push(ticket);
+    store.seenLines.push(seenLineOf(ticket, 72n));
     store.firstAt = june[0]!.openedAt;
     expect(amountOf((await read([factOf(june[0]!, 72n)])).values.get(replayKey(72n, june[0]!.id)))).toBe(K2_AMOUNT);
     expect(store.pastCalls.tickets).toBe(0);
@@ -210,7 +218,9 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     const alone = { ...second!, entered: [72n] };
     const { read, reader, store } = harness({ june: [together!, alone, ticketed!] });
     reader.withoutList.add(72n);
-    store.tickets.push(...PARTIES.map((party, index) => pastTicketOf(ticketed!.id, party, 9961 + index * 15, index + 1)));
+    const given = PARTIES.map((party, index) => pastTicketOf(ticketed!.id, party, 9961 + index * 15, index + 1));
+    store.tickets.push(...given);
+    store.seenLines.push(...given.map((ticket, index) => seenLineOf(ticket, PARTIES[index]!)));
     const { values } = await read([...all([together!, ticketed!]), factOf(alone, 72n)]);
     const shown = (auction: PastAuction) => PARTIES.map((party) => values.get(replayKey(party, auction.id)));
     expect(shown(together!)).toEqual([NOT_COMPUTED, NOT_COMPUTED, NOT_COMPUTED]);
@@ -218,11 +228,11 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     expect(shown(ticketed!).map(amountOf)).toEqual(["8964900.00", "8978400.00", "8991900.00"]);
   });
 
-  test("하한 90%가 아닌 공고만 물으면 묶음도 번호도 읽지 않는다", async () => {
+  test("하한 90%가 아닌 공고만 물으면 번호를 읽지 않는다", async () => {
     const { read, june, store, reader } = harness();
     const { values, splitRule } = await read([factOf(june[0]!, 71n, { floorRate: EIGHTY_EIGHT })]);
     expect(values.get(replayKey(71n, june[0]!.id))).toEqual({ state: "none", reason: "not-offered" });
-    expect([store.calls.numbers, store.pastCalls, reader.calls.notices, splitRule]).toEqual([0, { tickets: 0, first: 0 }, 0, null]);
+    expect([store.calls.numbers, store.pastCalls, reader.calls.notices, splitRule]).toEqual([0, { tickets: 0, first: 0, seen: 0 }, 0, null]);
   });
 
   test("하한 90%가 아닌 공고가 섞여 있어도 그 공고는 드리지 않는 값이다", async () => {
@@ -232,14 +242,14 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
     expect(amountOf(values.get(replayKey(71n, june[1]!.id)))).not.toBe("none");
   });
 
-  test("묶음이나 공고 사실을 읽지 못하면 겹칠 수 있는 값을 내지 않고 실패한다", async () => {
+  test("공고 사실이나 번호를 읽지 못하면 겹칠 수 있는 값을 내지 않고 실패한다", async () => {
     const { june, replay, store, read } = harness();
     const broken = new AccountReplayValues(replay, {
-      snapshot: directSnapshot, businesses: { list: async () => PARTIES.map(business) }, tickets: store, clock: fixedClock(TICKET_NOW),
+      snapshot: directSnapshot, businesses: { list: async () => PARTIES.map(business) }, tickets: store,
       past: { resolve: () => Promise.reject(new Error("core down")) },
     });
     await expect(read(all(june), broken)).rejects.toThrow("core down");
-    store.failing = { numbers: true };
-    await expect(read(all(june))).rejects.toThrow("numbers 실패");
+    store.firstTicketAt = () => Promise.reject(new Error("번호 실패"));
+    await expect(read(all(june))).rejects.toThrow("번호 실패");
   });
 });

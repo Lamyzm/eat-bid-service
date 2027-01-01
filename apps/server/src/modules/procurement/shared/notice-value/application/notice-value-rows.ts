@@ -12,7 +12,7 @@ import { withFirstItems } from "../../../application/bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "../../../application/bid-board-item-history-reader";
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
-import { decisionForBusiness, type DecideLearnedPick } from "../../../application/decide-learned-pick";
+import { marketForBusiness, type DecideLearnedPick } from "../../../application/decide-learned-pick";
 import { pickMyLedgerBusinesses, type MyLedgerBusiness } from "../../../application/my-auction-ledger";
 import type { OpenAuctionRecord } from "../../../application/open-auction-reader";
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../../application/value-models-cell";
@@ -63,6 +63,9 @@ export interface NoticeValueRowRecord {
   readonly valueModels?: readonly BusinessValueModelsRecord[];
 }
 
+/** 값을 묻는 때다. 공고를 연 사업장은 `businessIds`에서 알아 따로 적지 않는다. */
+export type NoticeValuePurpose = { readonly kind: "open" } | Exclude<AccountValuePurpose, { readonly kind: "open" }>;
+
 export interface NoticeValueRowsInput {
   readonly workspaceId: bigint;
   /** 학습 맞춤 값을 고를 KST 달이다. 지금 보이는 값은 지금의 달, 마감 시각 기준 값은 마감 시각의 달이다. */
@@ -78,8 +81,13 @@ export interface NoticeValueRowsInput {
    * 기록이라 보이지 않은 값을 남기면 복기가 보이지 않은 값을 대조한다(ADR 0068). 사업장 칸이 전국 규칙으로 물러선 값은 그 칸이 보이므로 남는다.
    */
   readonly shownNational: boolean;
-  /** 값을 묻는 까닭이다. `open`이면 고른 사업장에 값을 배정해 기록한다(ADR 0142). */
-  readonly purpose: AccountValuePurpose["kind"];
+  /** `closed`가 아니면 번호가 없는 사업장에 번호를 저장한다(ADR 0148). */
+  readonly purpose: NoticeValuePurpose;
+  /**
+   * 참이면 지금의 이용권과 자리를 묻지 않고 모두 볼 수 있는 것으로 고른다. 지난 공고에서 화면 장부의 전국 줄을 이 사업장이 본 것인지 가릴 때만 쓴다. 이렇게
+   * 고른 금액은 응답에 싣지 않는다.
+   */
+  readonly ignoresAccess?: true;
 }
 
 export interface NoticeValueRows {
@@ -99,7 +107,7 @@ export class ComputeNoticeValueRows {
   ) {}
 
   /**
-   * `purpose`가 `open`이면 읽기만 하지 않고 고른 사업장의 배정을 남긴다(ADR 0142).
+   * `purpose`가 `closed`가 아니면 읽기만 하지 않는다. 이 공고가 열린 사업장 가운데 번호가 없는 곳의 번호를 함께 저장한다(ADR 0148 결정 3, ADR 0156 결정 2).
    *
    * 고른 사업장이 모두 이 계정의 것이 아니면 `RegisteredBusinessForbidden`을 던진다(`pickMyLedgerBusinesses`) — 남의 사업장 id가 있는지 응답으로 새지
    * 않는다.
@@ -117,7 +125,9 @@ export class ComputeNoticeValueRows {
       }),
       // 이용권을 기초금액과 상관없이 묻는다 — 문이 기초금액 확인보다 앞서야 이용권 없는 계정의 값 유무가 드러나지 않는다(#1246 E5). 하한율이
       // 값을 내는 하한율이 아닌 공고는 이용권과 상관없이 값이 없어 묻지 않는다. 판정 map에 빠진 공고는 받는다고 보지 않는다(fail-closed).
-      this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: gated.map((auction) => auction.auctionAttemptId) }),
+      input.ignoresAccess === true
+        ? new Map(gated.map((auction) => [auction.auctionAttemptId, { kind: "granted" as const }]))
+        : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: gated.map((auction) => auction.auctionAttemptId) }),
     ]);
     const targets = pickMyLedgerBusinesses(valued.businesses, input.businessIds);
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };
@@ -128,7 +138,7 @@ export class ComputeNoticeValueRows {
       asOf: input.asOf,
       valued,
       rows: auctions.map((auction) => ({ auction, access: accessOf(auction), rule: ruleFor(auction) })),
-      purpose: input.purpose === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : { kind: input.purpose },
+      purpose: input.purpose.kind === "open" ? { kind: "open", businessIds: targets.map((business) => business.registeredBusinessId) } : input.purpose,
     });
     const base = auctions.map((auction) => {
       const rule = ruleFor(auction);
@@ -146,7 +156,7 @@ export class ComputeNoticeValueRows {
           cell: noticeCellFor({
             business,
             access: accessOf(auction),
-            learned: decisionForBusiness(valued, business),
+            market: marketForBusiness(valued, business),
             value: values.of(auction.auctionAttemptId, business.registeredBusinessId),
           }),
         })),

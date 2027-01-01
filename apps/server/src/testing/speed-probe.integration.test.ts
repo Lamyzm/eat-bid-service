@@ -1,6 +1,6 @@
 // docker PostgreSQL이 필요한 통합 테스트다. 번호표 자료(`ticket-database.fixture.ts`) 위에 로그인까지 켠 실제 서버를 띄우고, 운영 절차 문서의 SQL을 그대로
-// 실행해 점검 계정을 만든다(ADR 0151). 여기서만 확인되는 것은 둘이다. 점검 계정이 고객의 번호를 똑같이 등록해도 고객 쪽 조회가 한 글자도 달라지지 않는지와,
-// 점검 세션으로 모든 읽기를 불러도 `app`에 아무것도 저장되지 않는지다. 새 조회나 새 읽기 operation이 생기면 이 시험이 함께 본다.
+// 실행해 점검 계정을 만든다(ADR 0151). 여기서만 확인되는 것은 셋이다. 점검 계정이 고객의 번호를 똑같이 등록해도 고객 쪽 조회가 한 글자도 달라지지 않는지,
+// 점검 세션으로 모든 읽기를 불러도 `app`에 아무것도 저장되지 않는지, 값이 실린 고객 응답에 다른 고객이 드러나지 않는지다. 새 조회나 새 읽기 operation이 생기면 이 시험이 함께 본다.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,7 +26,7 @@ import { TICKET_NOW } from "../../fixtures/ticket-values.fixture";
 import { createApp } from "../bootstrap/create-app";
 import { DrizzleAccountRepository } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { splitWorkspacesQuery } from "../modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
-import { numberProfilesQuery } from "../modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
+import { numberProfilesQuery, seatAccountsQuery } from "../modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { parseEnvironment } from "../platform/config/environment";
 
 type Server = Awaited<ReturnType<Awaited<ReturnType<typeof createApp>>["listen"]>>;
@@ -107,7 +107,7 @@ async function withServer(work: (running: Running) => Promise<void>): Promise<vo
       environment: parseEnvironment({
         NODE_ENV: "test", PORT: "0", CORS_ORIGINS: origin, DATABASE_URL: database.apiUrl,
         BETTER_AUTH_SECRET: testAuthSecret, BETTER_AUTH_URL: origin, GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "client-secret",
-        EATBID_SPEED_PROBE_TOKEN: TOKEN, EATBID_VALUE_SPLIT: "on", EATBID_FIRM_PAGES: "on",
+        EATBID_SPEED_PROBE_TOKEN: TOKEN, EATBID_FIRM_PAGES: "on",
       }),
       clock: fixedClock(TICKET_NOW),
       logWriter: () => undefined,
@@ -141,6 +141,7 @@ const sampleContext = (businessId: bigint): OperationSampleContext => ({
     workspaceId: 1n, recentOrganizationAttemptIds: [], supplierAttemptIds: [],
   },
   workspaceId: 1n, counterpartWorkspaceId: 2n, businessIds: [businessId], supplierPartyIds: [501n], openAttemptId: 1n, openBidNo: OPEN_BID_NO,
+  openAttemptIds: [1n, 2n, 3n, 4n, 5n, 6n],
   observationAttempts: Array.from({ length: 5 }, (_, index) => ({ attemptId: String(index + 2), revisionId: String(index + 1_002) })),
   snapshotBuildId: 1n, roundSummaryBuildId: 1n, today: "2026-12-06", yearAgo: "2025-12-07", month: "2026-12", monthYearAgo: "2026-01",
   valueCheckTargetId: 1n, collectionSourceId: 1n,
@@ -180,7 +181,8 @@ async function customerSide({ server, api, owner, customer }: Running): Promise<
     unsetAreas: await operator("listOperatorUnsetBusinesses"),
     seatCandidates: await operator("listOperatorWorkspaces"),
     warmedWorkspaces: await rows(splitWorkspacesQuery()),
-    numberOwners: await rows(numberProfilesQuery({ businessNumbers: NUMBERS, at: TICKET_NOW })),
+    numberOwners: await rows(numberProfilesQuery([1n])),
+    seatAccounts: await rows(seatAccountsQuery(TICKET_NOW)),
     valueTargets: [...await owner`select workspace_id::text, registered_business_id::text from app.learned_pick_value_target order by 1, 2`],
   };
 }
@@ -194,11 +196,21 @@ describe("점검 계정과 고객", () => {
       await createProbeAccount(running.owner);
       expect(await customerSide(running)).toEqual(before);
 
-      // 같은 계정이 고객이었다면 달라졌을 조회다. 여기에 없는 `valueTargets`는 이용권 줄이 없어 어느 쪽이든 들지 않는다.
+      // 점검 계정에는 자리도 이용권도 주지 않는다. 잘못 주었더라도 고객의 공고에 끼지 않는다. 값을 계산할 사업장 목록만 이용권을 그대로 따른다.
+      await running.owner`
+        insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
+        select workspace_id, 411, 1402, '2026-09-01T00:00:00Z', 1 from app.workspace where kind = 'probe'`;
+      await running.owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+        select workspace_id, '2026-09-01T00:00:00Z', now() + interval '1 year', 'pilot', 1, '2026-09-01T00:00:00Z' from app.workspace where kind = 'probe'`;
+      const misplaced = await customerSide(running);
+      expect(Object.keys(before).filter((key) => !Bun.deepEquals(before[key], misplaced[key]))).toEqual(["valueTargets"]);
+
+      // 같은 계정이 고객이었다면 달라졌을 조회다.
       await rewrite(running.owner, "update app.workspace set kind = 'customer' where kind = 'probe'");
       const asCustomer = await customerSide(running);
       expect(Object.keys(before).filter((key) => !Bun.deepEquals(before[key], asCustomer[key])))
-        .toEqual(["customers", "customer", "tasks", "unsetAreas", "seatCandidates", "warmedWorkspaces", "numberOwners"]);
+        .toEqual(["customers", "customer", "tasks", "unsetAreas", "seatCandidates", "warmedWorkspaces", "numberOwners", "seatAccounts", "valueTargets"]);
     });
   }, 180_000);
 
@@ -300,6 +312,27 @@ describe("점검 계정과 고객", () => {
         await rewrite(owner, restore);
         expect([reason, await status()]).toEqual([reason, 204]);
       }
+    });
+  }, 180_000);
+});
+
+describe("값이 실린 고객 응답", () => {
+  test("같은 공고의 번호를 나눠 받은 다른 고객과 번호의 순서, 배정 규칙의 버전이 드러나지 않는다", async () => {
+    await withServer(async ({ server, owner, customer }) => {
+      // 첫 사업장(업체 501)을 다른 고객의 것으로 바꾼다. 투찰이 가장 많아 첫 번호를 받고, 나머지는 그 업체의 목록에서 값을 받는다.
+      await rewrite(owner, "update app.registered_business set workspace_id = 3 where registered_business_id = 21");
+      for (const operationId of ["getMyBidBoard", "getMyNoticeValues", "listMyNoticeValueStates", "getMyAuctionBidValues", "getMyBusinessBidValue", "getMyHome", "getMyPanelNotice"]) {
+        const { status, text } = await read(server, customer, pathOf(operationOf(operationId), sampleContext(22n)));
+        const told = [`"501"`, NUMBERS[0]!, "split-", "equence", "assigned", "asisSupplier"].filter((word) => text.includes(word));
+        expect([operationId, status, told]).toEqual([operationId, 200, []]);
+      }
+      // 이 고객의 값이 다른 고객 업체의 목록에서 나온 공고가 실제로 있어야 위의 확인에 뜻이 있다.
+      const [shared] = await owner<{ notices: number }[]>`
+        select count(distinct mine.auction_attempt_id)::integer as notices
+          from app.value_split_assignment mine
+          join app.value_split_assignment other on other.auction_attempt_id = mine.auction_attempt_id and other.workspace_id = 3
+         where mine.workspace_id = 1 and mine.basis_supplier_party_id = 501 and mine.assignment_sequence > 1`;
+      expect(shared!.notices).toBeGreaterThan(0);
     });
   }, 180_000);
 });

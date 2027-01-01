@@ -92,7 +92,7 @@ describe("열린 공고 목록 계약", () => {
   test("표본 meta는 계약이 요구하는 키를 하나도 빠뜨리지 않는다", () => {
     // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933). 넣을 공고 펼침판 거름(#1246)과 품목 미표시
     // 건수(ADR 0138)도 보낸 요청에만 싣는다.
-    const optIn = new Set(["organization", "floorRate", "changeKind", "closesHour", "eligibilityUnknown", "qMatch", "itemUnobservedCount"]);
+    const optIn = new Set(["organization", "floorRate", "changeKind", "closesHour", "eligibilityUnknown", "eligibilityScope", "qMatch", "itemUnobservedCount"]);
     const required = Object.keys(openAuctionListMetaSchema.shape).filter((key) => !optIn.has(key));
     expect(Object.keys(meta).toSorted()).toEqual(required.toSorted());
   });
@@ -236,6 +236,16 @@ describe("열린 공고 목록 계약", () => {
     expect(openAuctionListQuerySchema.safeParse({ changeKind: "003" }).success).toBe(false);
     expect(openAuctionListQuerySchema.safeParse({ closesOn: "2026-12-24", closesHour: "24" }).success).toBe(false);
     expect(openAuctionListQuerySchema.safeParse({ eligibilityUnknown: "include" }).success).toBe(false);
+  });
+
+  test("계정이 값을 받는 지역으로 좁히는 요청은 목록과 요약이 같은 낱말로 받고, 좁힌 응답에만 되돌려 싣는다", () => {
+    expect(openAuctionListQuerySchema.parse({ eligibilityScope: "mine" })).toMatchObject({ eligibilityScope: "mine" });
+    expect(openAuctionListQuerySchema.parse({}).eligibilityScope).toBeUndefined();
+    expect(openAuctionListQuerySchema.safeParse({ eligibilityScope: "15653" }).success).toBe(false);
+    const summary = { calendarFrom: "2026-09-07", calendarTo: "2026-09-07" };
+    expect(openAuctionSummaryQuerySchema.parse({ ...summary, eligibilityScope: "mine" })).toMatchObject({ eligibilityScope: "mine" });
+    expect(openAuctionSummaryQuerySchema.safeParse({ ...summary, eligibilityScope: "all" }).success).toBe(false);
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, eligibilityScope: "mine" }).success).toBe(true);
   });
 
   test("되돌려 싣는 거름과 개찰 예정 시각은 보낸 요청에만 있다(#1246)", () => {

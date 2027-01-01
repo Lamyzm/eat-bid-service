@@ -16,7 +16,6 @@ const LINKED_IDS = [
   'open-panel',
   'value-not-yet',
   'value-not-offered',
-  'value-area-unset',
   'business-checking',
   'business-checking-some',
   'business-other-owner',
@@ -100,6 +99,14 @@ describe('도움말 글 목록', () => {
     );
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.filter((key) => key !== 'eat')).toEqual([]);
+  });
+
+  it('값을 드리지 않는 까닭은 계약한 지역으로 말하고 다른 고객이나 등록 순서를 말하지 않는다', () => {
+    const steps = withPhone.find((article) => article.id === 'value-not-offered')?.steps ?? [];
+    expect(steps.filter((step) => step.includes('계약한 지역'))).toHaveLength(2);
+    expect(steps.some((step) => step.includes('다른 지역의 공고'))).toBe(true);
+    const text = [...withPhone, ...withoutPhone].flatMap((article) => article.steps).join('\n');
+    expect(text).not.toMatch(/다른 고객|뒤에 등록|사업장 수는 정해져/);
   });
 
   it('아직 계산 전 글만 문의 줄을 두지 않는다', () => {
