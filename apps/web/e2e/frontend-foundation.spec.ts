@@ -29,6 +29,10 @@ test('공고 화면은 공통 셸과 화면 전용 skeleton 뒤 계약 응답을
 // OS가 움직임 줄이기를 켜도 화면은 같은 움직임을 보인다(사장님 결정 2026-12-12, #863).
 test('움직임 줄이기 환경에서도 loading skeleton은 깜빡인다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // web 서버는 조회 예산(3초)이 끝나면 뼈대를 오류 화면으로 바꾸게 한다. 바꾸는 일은 받은 script가 하므로 막아, 느린 러너에서도 뼈대가 남게 한다.
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'script' ? route.abort() : route.fallback()
+  );
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
   // 맨 위 칸의 첫 뼈대는 다른 칸이 열려 비켰을 때만 보인다.
