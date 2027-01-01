@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -56,9 +57,7 @@ def seed_evidence(services: PipelineServices) -> SeededEvidence:
     """관측 근거와 업체 계정을 한 벌 만든다. 심은 회차들이 이 근거를 공유한다."""
     run_id = uuid4()
     content_sha256 = uuid4().hex + uuid4().hex
-    status_code_value_id = code_value(
-        services, namespace="eat:bid-status", code="002"
-    )
+    status_code_value_id = code_value(services, namespace="eat:bid-status", code="002")
     with services.connection.cursor() as cursor:
         cursor.execute(
             """
@@ -194,6 +193,7 @@ def seed_round(
     award_method_code_value_id: int | None = None,
     sido_code_value_id: int | None = None,
     sigungu_code_value_id: int | None = None,
+    eligibility_area_code_value_ids: Sequence[int] = (),
     base_amount: Decimal = Decimal("1000000.00"),
     planned_amount: Decimal = Decimal("1000000.00"),
     external_bid_id: str | None = None,
@@ -285,6 +285,7 @@ def seed_round(
             (award_method_code_value_id, "award_method"),
             (sido_code_value_id, "location_sido"),
             (sigungu_code_value_id, "location_sigungu"),
+            *((area, "eligibility_area") for area in eligibility_area_code_value_ids),
         ):
             if code_value_id is not None:
                 cursor.execute(

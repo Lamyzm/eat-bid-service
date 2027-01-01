@@ -1,7 +1,8 @@
 """모듈 책임: 활성 모형과 계산 대상 업체로 마감 전 하한 90% 공고의 학습 맞춤 값을 계산해 값 build 하나로 쓰고 원자적으로 활성화한다.
 
-계산 대상은 `app.learned_pick_value_target` view가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). build는 대상
-업체마다 값을 만들었는지, 학습 기억이 모자라 건너뛰었는지를 `mart.learned_pick_value_firm`에 남긴다.
+계산 대상 업체는 이용권이 살아 있고 자리가 있는 계정에 등록된 업체 전부다(#827). 업체마다 그 자리의 지역에 열린 공고의 값만 만든다
+(`seat_target`, ADR 0156 결정 14). build는 대상 업체마다 값을 만들었는지, 학습 기억이 모자라 건너뛰었는지를 `mart.learned_pick_value_firm`에
+남긴다. 자리의 지역에 지금 열린 공고가 없는 업체도 값을 만든 업체로 남는다. 줄은 없다.
 
 대상 공고의 개찰 달은 묻지 않는다. 다음 달에 개찰하는 공고도 지금 활성 모형으로 계산한다(ADR 0148 결정 2). 월말에 올라오는 다음 달 공고가 새 모형을
 기다리지 않게 하려는 것이다.
@@ -38,7 +39,7 @@ from typing import Any
 from eatbid.learned_pick.carry import CarriedValues, read_carried_values
 from eatbid.learned_pick.engine import LearnedPickEngine, LearnedPickTickets
 from eatbid.learned_pick.grid import WINDOW_MONTHS
-from eatbid.learned_pick.market import AuctionInput, PastMarket, month_name_of
+from eatbid.learned_pick.market import PastMarket, month_name_of
 from eatbid.learned_pick.model import (
     AttentionWeights,
     ModelFormatError,
@@ -47,6 +48,7 @@ from eatbid.learned_pick.model import (
 )
 from eatbid.learned_pick.reader import (
     ActiveModel,
+    TargetNotice,
     read_value_inputs,
     read_value_targets,
 )
@@ -210,7 +212,7 @@ def _value_row(
 
 def compute_values(
     market: PastMarket,
-    targets: Sequence[AuctionInput],
+    targets: Sequence[TargetNotice],
     *,
     award_month_index: int,
     weights: AttentionWeights,
@@ -219,7 +221,7 @@ def compute_values(
     build_id: int,
     carried: CarriedValues,
 ) -> ComputedValues:
-    """업체마다 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산해 `build_id`가 계산했다고 적는다.
+    """업체마다 그 업체가 값을 받을 대상 공고 전부의 줄을 낸다. `carried`에 있는 (업체, 공고)는 그 줄을 쓰고 나머지만 계산해 `build_id`가 계산했다고 적는다.
 
     지금 기억이 모자란 업체는 새로 계산하지 못하므로 `carried`에 있는 줄만 낸다.
     """
@@ -228,15 +230,16 @@ def compute_values(
     below: list[int] = []
     margins: list[float] = []
     for firm in firms:
+        mine = [target.auction for target in targets if firm in target.firms]
         # 계산할 공고가 없어도 부른다. 기억이 모자란 업체인지는 늘 지금의 지난 시장으로 정한다.
         results = engine.pick_with_tickets(
-            firm, [t for t in targets if (firm, t.attempt_id) not in carried]
+            firm, [t for t in mine if (firm, t.attempt_id) not in carried]
         )
         if results is None:
             below.append(firm)
             rows.extend(
                 carried[firm, target.attempt_id]
-                for target in targets
+                for target in mine
                 if (firm, target.attempt_id) in carried
             )
             continue
@@ -251,7 +254,7 @@ def compute_values(
             fresh[target.attempt_id]
             if target.attempt_id in fresh
             else carried[firm, target.attempt_id]
-            for target in targets
+            for target in mine
         )
     skipped = set(below)
     return ComputedValues(
@@ -342,7 +345,11 @@ def build_learned_pick_values(
                 window_months=2 * WINDOW_MONTHS,
             )
             carried = (
-                read_carried_values(connection, active.build_id, inputs.targets)
+                read_carried_values(
+                    connection,
+                    active.build_id,
+                    [target.auction for target in inputs.targets],
+                )
                 if active is not None and can_carry_from(active)
                 else {}
             )

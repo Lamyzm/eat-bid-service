@@ -22,12 +22,14 @@ from eatbid.learned_pick.market import AuctionInput
 from eatbid.learned_pick.store import LearnedPickBuildPlan, PsycopgLearnedPickStore
 from eatbid.learned_pick.tickets import TICKET_COUNT
 from eatbid.mart.history_schedule import read_history_schedule
+from eatbid.source.eat.code_schemes import ELIGIBILITY_AREA
 
 from .conftest import MigratedDatabase, PipelineServices
-from .mart_seed import seed_evidence, seed_organization, seed_round
+from .mart_seed import code_value, seed_evidence, seed_organization, seed_round
 from .mart_support import fetch_all
 from .test_learned_pick import (
     BUILD_SHA,
+    ROSTER_AREA,
     _enable,
     _end_all_passes,
     _import_model,
@@ -123,8 +125,9 @@ def _notice(
     base_amount: int,
     external_bid_id: str | None = None,
     opened_at: datetime = DECEMBER_OPENING,
+    areas: Sequence[str] = (ROSTER_AREA,),
 ) -> tuple[int, str]:
-    """마감 전 공고 하나(또는 그 새 개정본)를 심고 (공고 시도, 원천 번호)를 낸다."""
+    """마감 전 공고 하나(또는 그 새 개정본)를 참가제한지역 `areas`로 심고 (공고 시도, 원천 번호)를 낸다."""
     external_bid_id = external_bid_id or f"tickets-{uuid4().hex}"
     attempt_id = seed_round(
         services,
@@ -134,6 +137,10 @@ def _notice(
         awarded_rate=None,
         base_amount=Decimal(base_amount),
         external_bid_id=external_bid_id,
+        eligibility_area_code_value_ids=[
+            code_value(services, namespace=ELIGIBILITY_AREA.namespace, code=area)
+            for area in areas
+        ],
     )
     with services.connection.transaction(), services.connection.cursor() as cursor:
         # 아직 열리지 않은 공고라 예정가격이 없다. 게시·마감 시각은 개정본마다 같아야 "입력이 그대로"가 된다.
@@ -159,10 +166,10 @@ def _organization(services: PipelineServices) -> int:
     )
 
 
-def _party(services: PipelineServices) -> int:
-    """대상 업체 하나를 새로 세우고 이용권을 준다."""
+def _party(services: PipelineServices, *, areas: Sequence[str] = (ROSTER_AREA,)) -> int:
+    """대상 업체 하나를 새로 세우고 이용권과 `areas`의 자리를 준다."""
     party_id = seed_evidence(services).supplier_party_id
-    _enable(services, party_id)
+    _enable(services, party_id, areas=areas)
     return party_id
 
 

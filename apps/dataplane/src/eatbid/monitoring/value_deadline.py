@@ -3,7 +3,8 @@
 `value_coverage`는 업체별 공고 수를 서로 견주어 빠진 값을 찾으므로, 어느 업체에도 값이 없는 새 공고는 보지 못한다. 이 기대는 공고에서
 시작해 직전 정규 회차가 다뤘어야 하는데 활성 값 build에 값이 없는 공고를 센다.
 
-값이 없는 것이 정상인 경우는 세지 않는다: 값을 받는 업체가 모두 학습 기억이 모자란 때, 직전 정규 회차 뒤에 올라온 공고. 개찰 달은 묻지 않는다.
+값이 없는 것이 정상인 경우는 세지 않는다: 그 공고가 열리는 지역에 자리가 있는 업체가 없거나 모두 학습 기억이 모자란 때(ADR 0156 결정 14), 직전 정규
+회차 뒤에 올라온 공고나 그 뒤에 자리를 받은 지역의 공고. 개찰 달은 묻지 않는다.
 값 작업이 다음 달에 개찰하는 공고도 활성 모형으로 계산하기 때문이다(ADR 0148 결정 2). 업체에서 시작하는 일도 세지 않는다. build가 빠뜨린 업체와 활성 값 build가 없는 일은 `value-coverage`가 알리고, 막 등록한
 업체는 5분 회차가 못 다뤄도 다음 정규 회차가 받는다.
 
@@ -14,6 +15,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from eatbid.learned_pick.seat_target import (
+    NOTICE_AREA_ROLE,
+    SEAT_TARGETS_SELECT,
+    opens_in_seat,
+)
 from eatbid.learned_pick.target_notice import target_notice_predicate
 
 if TYPE_CHECKING:
@@ -43,6 +49,7 @@ DEADLINE_WITHIN = "12 hours"
 # - 회차가 그 공고를 볼 수 있었는지는 발행이 끝난 시각으로 정한다. `activated_at`은 반영을 시작할 때 정한 시각이라 마지막 묶음을 커밋한
 #   `projection_progressed_at`과 견줘 늦은 쪽을 쓴다(ADR 0140). 재처리(replay)처럼 오래 걸린 발행도 이 식 하나로 맞는다.
 # - 회차가 계산할 수 있었는지는 그 회차 전에 물린 모형이 하나라도 있는지로 본다. 지금 활성 모형이 회차 뒤에 물렸어도 회차는 앞 모형으로 계산했어야 한다.
+# - 값을 받을 업체가 있었는지는 그 회차 전부터 그 지역에 자리가 있던 업체로 본다. 값 계산과 같은 조건(`seat_target`)으로 묻는다.
 # - 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
 _SQL = f"""
     with base as (
@@ -65,7 +72,7 @@ _SQL = f"""
          where b.mart_name = 'learned_pick_value' and b.status = 'active'
     ),
     due_notice as (
-        select latest.auction_attempt_id, latest.deadline_at
+        select latest.auction_attempt_id, latest.auction_revision_id, latest.deadline_at
           from base
          cross join slot
           join mart.build shown
@@ -98,15 +105,24 @@ _SQL = f"""
                     and greatest(p.activated_at, p.projection_progressed_at) < slot.slot_at
                )
     ),
+    seat_target as materialized (
+        select target.supplier_party_id, target.area_code
+          from ({SEAT_TARGETS_SELECT}) target
+          join slot on target.seated_since < slot.slot_at
+    ),
     missing_notice as (
         select due_notice.auction_attempt_id, due_notice.deadline_at, value_build.build_id
           from due_notice
          cross join value_build
          where exists (
                  select 1
-                   from app.learned_pick_value_target t
+                   from core.auction_revision_code_value link
+                   join core.code_value area using (code_value_id)
+                   join seat_target t on {opens_in_seat("area.code", "t.area_code")}
                    join mart.learned_pick_value_firm f using (supplier_party_id)
-                  where f.build_id = value_build.build_id and f.outcome = 'computed'
+                  where link.auction_revision_id = due_notice.auction_revision_id
+                    and link.role = '{NOTICE_AREA_ROLE}'
+                    and f.build_id = value_build.build_id and f.outcome = 'computed'
                )
            and not exists (
                  select 1 from mart.learned_pick_value v
@@ -138,7 +154,7 @@ def value_deadline_expectation() -> Expectation:
         key=VALUE_PENDING_NEAR_DEADLINE,
         title="마감이 12시간 안인 공고는 직전 정규 회차가 값을 만들었다",
         what="마감이 12시간 안인 공고에 학습 맞춤 값이 아직 없습니다",
-        impact="그 공고를 여는 고객은 학습 맞춤 값 대신 계산식 값을 받습니다",
+        impact="그 지역에 자리가 있는 고객이 그 공고의 학습 맞춤 값을 받지 못합니다",
         runbook=RUNBOOK,
         sql=_SQL,
         parameters={

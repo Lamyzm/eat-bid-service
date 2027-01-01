@@ -52,7 +52,7 @@ async function grantPass(owner: TestSql, workspaceId: bigint, principalId: bigin
 }
 
 describe("값 계산 대상 view", () => {
-  test("이용권 계정의 업체로 이어진 등록 사업장을 모두 내고 값 받는 업체 지정은 보지 않으며, dataplane은 view만 읽는다(#827)", async () => {
+  test("이용권 계정의 업체로 이어진 등록 사업장을 모두 내고 값 받는 업체 지정은 보지 않으며, dataplane은 view와 자리의 지역만 읽는다(#827, #1594)", async () => {
     await targetDatabase.withDatabase(async ({ api, owner, dataplaneUrl }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
@@ -147,7 +147,7 @@ describe("값 계산 대상 view", () => {
       expect(firmsOf(after.get(designated!))).toEqual([HAEDEUL]);
       const afterLines = [...after.values()].reduce((total, lines) => total + lines.length, 0);
 
-      // dataplane은 view만 읽고 바닥 표(이용권·사업장·지정)에는 닿지 않는다. view는 소유자 권한으로 읽는다.
+      // dataplane은 view를 읽고 바닥 표(이용권·사업장·지정)의 나머지 열에는 닿지 않는다. view는 소유자 권한으로 읽는다.
       const dataplane = connectTestSql(dataplaneUrl, {
         max: 1,
         connect_timeout: 2,
@@ -165,6 +165,10 @@ describe("값 계산 대상 view", () => {
             from app.learned_pick_value_target target
             join app.registered_business business on business.registered_business_id = target.registered_business_id`)
           .toEqual<object[]>([{ covers: true }]);
+        // 값을 만들 공고를 자리의 지역으로 고르려고 자리는 네 열만 읽는다. 넣고 뺀 운영자와 품목은 열지 않는다(ADR 0156 결정 14).
+        expect(await dataplane`select workspace_id, region_code_value_id, added_at, removed_at from app.account_seat`).toHaveLength(0);
+        await expectDenied("dataplane seat item read", () => dataplane`select item_code_value_id from app.account_seat`);
+        await expectDenied("dataplane seat operator read", () => dataplane`select added_by_principal_id from app.account_seat`);
         await expectDenied("dataplane pass read", () => dataplane`select * from app.account_pass`);
         await expectDenied("dataplane registration read", () => dataplane`select * from app.registered_business`);
         await expectDenied("dataplane designation read", () => dataplane`select * from app.learned_pick_designation`);
