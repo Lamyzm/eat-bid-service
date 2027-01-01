@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
-import { customerRow, listBusiness } from '@/app/(admin)/admin/customers/__fixtures__/customers';
-import { businessesInView, rowExpiryOf, rowStateOf } from './present-row';
+import {
+  customerRow,
+  listBusiness,
+  seatArea
+} from '@/app/(admin)/admin/customers/__fixtures__/customers';
+import { businessesInView, rowAreasOf, rowExpiryOf, rowStateOf } from './present-row';
 
 const today = Temporal.PlainDate.from('2026-12-30');
 /** 끝은 만료일 다음 날 한국 0시다. */
@@ -69,6 +73,45 @@ describe('만료일 칸', () => {
       text: '12-30 08:05',
       note: '신청'
     });
+  });
+
+  test('지난해 신청한 새 고객은 시각을 빼고 날짜만 보인다', () => {
+    const fresh = customerRow({
+      isNew: true,
+      createdAt: '2026-12-31T08:05:00Z',
+      pass: { state: 'none', endsAt: null }
+    });
+    expect(rowExpiryOf(fresh, Temporal.PlainDate.from('2027-01-01'))).toMatchObject({
+      kind: 'applied',
+      text: '2026-12-31'
+    });
+  });
+});
+
+describe('맡은 지역 칸', () => {
+  test('한 곳이면 이름을, 여러 곳이면 첫 이름과 나머지 수를 말한다', () => {
+    expect(rowAreasOf(customerRow())).toEqual({ kind: 'areas', first: '경남 김해시', rest: null });
+    const three = [
+      seatArea('경남/김해시'),
+      seatArea('경남/밀양시', '4827'),
+      seatArea('부산/전체', '26')
+    ];
+    expect(rowAreasOf(customerRow({ seatAreas: three }))).toEqual({
+      kind: 'areas',
+      first: '경남 김해시',
+      rest: '외 2곳'
+    });
+  });
+
+  test('이용 중인데 맡은 지역이 없을 때만 지역 없음이고, 켜지 않았거나 끝난 고객은 묻지 않는다', () => {
+    const states = (['active', 'ending', 'expired', 'none'] as const).map(
+      (state) => rowAreasOf(customerRow({ seatAreas: [], pass: { state } })).kind
+    );
+    expect(states).toEqual(['missing', 'missing', 'none', 'none']);
+  });
+
+  test('맡은 지역을 싣지 않는 옛 서버의 고객을 지역 없음이라고 하지 않는다', () => {
+    expect(rowAreasOf(customerRow({ seatAreas: undefined }))).toEqual({ kind: 'none' });
   });
 });
 

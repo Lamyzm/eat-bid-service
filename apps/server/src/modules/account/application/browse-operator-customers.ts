@@ -11,6 +11,7 @@ import { Effect } from "effect";
 
 import type { AccountPassHistory, AccountPassGrantReasonRecord, AccountPassEventKindRecord } from "../../entitlement/application/account-pass-store";
 import { cancelCheck, counted } from "../../entitlement/application/administer-account-passes";
+import type { CodeReferenceRecord } from "../../procurement/application/auction-reader";
 import { kstDateOf, startOfKstDay } from "../../entitlement/domain/account-pass-period";
 import { AccountDependencyUnavailable } from "./account-repository";
 import type {
@@ -75,6 +76,7 @@ export interface OperatorCustomerSummaryView {
   readonly businessCount: number;
   readonly businessSlots: number | null;
   readonly businesses: readonly OperatorCustomerListBusinessView[];
+  readonly seatAreas: readonly CodeReferenceRecord[];
   readonly sameNumberBusinessCount: number;
   readonly noValueBusinessCount: number;
   readonly isNew: boolean;
@@ -322,6 +324,7 @@ function summary(row: OperatorCustomerRow, history: AccountPassHistory | undefin
     businessCount: row.businessCount,
     businessSlots: row.businessSlots,
     businesses: row.businesses.map((business) => ({ ...business, status: businessStatus(business, pass.state) })),
+    seatAreas: row.seatAreas,
     sameNumberBusinessCount: row.sameNumberBusinessCount,
     noValueBusinessCount: live ? row.blockedBusinessCount : 0,
     isNew: row.isNew,

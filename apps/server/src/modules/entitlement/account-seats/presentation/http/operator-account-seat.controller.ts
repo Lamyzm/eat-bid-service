@@ -9,6 +9,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
@@ -18,6 +19,7 @@ import {
   operatorAccountSeatV1Operations,
   type AddOperatorAccountSeatsCommand,
   type OperatorAccountSeatsV1Response,
+  type OperatorSeatsQuery,
   type OperatorSeatsV1Response,
 } from "@eatbid/contracts";
 import type { Effect } from "effect";
@@ -67,13 +69,14 @@ export class OperatorAccountSeatController {
   @Get(list.handlerPath)
   @ApiOperation({ operationId: list.operationId, summary: list.summary })
   @ApiResponse({ status: 200, description: list.successResponses[200].description })
+  @ApiResponse({ status: 400, description: list.problemResponses[400].description })
   @ApiResponse({ status: 401, description: list.problemResponses[401].description })
   @ApiResponse({ status: 403, description: list.problemResponses[403].description })
   @ApiResponse({ status: 500, description: list.problemResponses[500].description })
   @ApiResponse({ status: 503, description: list.problemResponses[503].description })
   @ResponseSchema(list.successResponses[200].schema)
-  async listSeats(): Promise<OperatorSeatsV1Response> {
-    return toOperatorSeatsResponse(await this.run(this.administer.list()));
+  async listSeats(@Query(new StandardSchemaPipe(list.querySchema)) query: OperatorSeatsQuery): Promise<OperatorSeatsV1Response> {
+    return toOperatorSeatsResponse(await this.run(this.administer.list()), query.include === "whole-sido");
   }
 
   @Get(read.handlerPath)

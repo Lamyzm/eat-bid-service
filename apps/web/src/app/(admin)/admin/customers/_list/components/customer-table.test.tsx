@@ -22,14 +22,15 @@ function renderTable(
   sort: CustomerSort,
   onSort: (sort: CustomerSort) => void = () => {},
   // 머리글만 볼 때는 비워 둔다. 줄이 없어도 머리글과 정렬 단추는 그려진다.
-  items: ReturnType<typeof customerRow>[] = []
+  items: ReturnType<typeof customerRow>[] = [],
+  name = ''
 ) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <CustomerTable
         view={{
           items,
-          nameOf: () => '',
+          nameOf: () => name,
           matchOf: () => null,
           selected: new Set(),
           onSelect: () => {},
@@ -49,13 +50,28 @@ function renderTable(
   );
 }
 
+describe('고객 표의 맡은 지역', () => {
+  test('이용 중인데 맡은 지역이 없으면 그 고객을 고른 자리 화면으로 보낸다', () => {
+    const screen = renderTable('ends', undefined, [customerRow({ seatAreas: [] })], '보기유통');
+    const link = screen.getByRole('link', { name: '지역 없음 보기유통 맡은 지역 정하기' });
+    expect(link.getAttribute('href')).toBe('/admin/seats?customer=7');
+  });
+});
+
 describe('고객 표 머리글 정렬', () => {
   test('고객·만료일만 정렬 단추이고 나머지 머리글은 누를 수 없다', () => {
     const screen = renderTable('ends');
     for (const name of ['고객', '만료일']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    for (const name of ['상태', '연장', '사업장', '이번 달 넣은 공고', '상호와 사업자번호']) {
+    for (const name of [
+      '상태',
+      '연장',
+      '사업장',
+      '맡은 지역',
+      '이번 달 넣은 공고',
+      '상호와 사업자번호'
+    ]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });

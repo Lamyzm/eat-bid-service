@@ -19,6 +19,7 @@ import type {
 } from "../../application/operator-customer-reader";
 import { UTC_INSTANT_FORMAT, at, count, identifier, instantOf, rows, textArray, type AccountDatabase, type Count } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
+import { hasCurrentSeat, seatAreasOf } from "../../operator-customer/infrastructure/drizzle/customer-seat-queries";
 import { businessCte, businessesOf, businessesOfPage } from "../../shared/registered-businesses/infrastructure/drizzle/customer-business-queries";
 
 const memberCte = sql`
@@ -94,7 +95,9 @@ export function customerCte(filter: OperatorCustomerFilter): SQL {
     select customer.*,
            customer.pass_state in ('active', 'ending') and customer.blocked_count > 0 as no_value,
            -- 칸 수를 정하지 않은 고객은 초과를 묻지 않는다.
-           coalesce(customer.business_count > customer.business_slots, false) as over_slots
+           coalesce(customer.business_count > customer.business_slots, false) as over_slots,
+           -- 켜지 않았거나 끝난 고객은 맡은 지역을 묻지 않는다.
+           customer.pass_state in ('active', 'ending') and not ${hasCurrentSeat(sql`customer.workspace_id`)} as no_area
       from customer
      where ${queryCondition(filter)}
        and ${changedCondition(filter)}
@@ -175,6 +178,8 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
       return sql`scoped.over_slots`;
     case "unobserved":
       return sql`scoped.unobserved_count > 0`;
+    case "no-area":
+      return sql`scoped.no_area`;
   }
 }
 
@@ -234,7 +239,8 @@ export async function findCustomerPage(
            count(*) filter (where pass_state = 'expired') as "expired",
            count(*) filter (where no_value) as "noValue",
            count(*) filter (where over_slots) as "over",
-           count(*) filter (where unobserved_count > 0) as "unobserved"
+           count(*) filter (where unobserved_count > 0) as "unobserved",
+           count(*) filter (where no_area) as "noArea"
       from scoped
   `))[0];
   const counts: OperatorCustomerStateCountsRecord = {
@@ -246,10 +252,12 @@ export async function findCustomerPage(
     noValue: count(counted?.noValue),
     over: count(counted?.over),
     unobserved: count(counted?.unobserved),
+    noArea: count(counted?.noArea),
   };
   const ids = page.map((row) => identifier(row.workspace_id));
   const bids = await monthBidCounts(database, ids, filter.monthStart, filter.monthEnd);
   const businesses = await businessesOfPage(database, ids);
+  const seatAreas = await seatAreasOf(database, ids);
   // 쪽을 넘긴 요청(끝보다 뒤 쪽)은 줄이 없어 창 함수의 전체 수를 못 읽는다. 그때는 칩 수에서 같은 거르기의 수를 쓴다.
   const total = page[0] === undefined ? stateTotal(counts, filter) : count(page[0].total);
   return {
@@ -262,6 +270,7 @@ export async function findCustomerPage(
       businessCount: count(row.business_count),
       businessSlots: row.business_slots,
       businesses: businesses.get(identifier(row.workspace_id)) ?? [],
+      seatAreas: seatAreas.get(identifier(row.workspace_id)) ?? [],
       sameNumberBusinessCount: count(row.same_number_count),
       blockedBusinessCount: count(row.blocked_count),
       isNew: row.is_new,
@@ -282,6 +291,7 @@ function stateTotal(counts: OperatorCustomerStateCountsRecord, filter: OperatorC
     case "no-value": return counts.noValue;
     case "over": return counts.over;
     case "unobserved": return counts.unobserved;
+    case "no-area": return counts.noArea;
   }
 }
 
