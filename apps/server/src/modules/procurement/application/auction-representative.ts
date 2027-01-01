@@ -6,7 +6,7 @@
  * 그림에서는 `하한미달`로 보인다.
  */
 import { percentagePointDifference, rateDifference, type PercentagePointDifference } from "../domain/percentage-point-difference";
-import type { LedgerOwnBid, LedgerValue } from "./auction-ledger-row";
+import { compareBaseRelativeRates, type LedgerOwnBid, type LedgerValue } from "./auction-ledger-row";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
 /**
@@ -94,11 +94,9 @@ export function compareDifferences(left: PercentagePointDifference, right: Perce
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
-/** 값 둘을 기초금액 대비 %로 견준다. 같은 공고라 기초금액이 같아 금액 순서와 같다. */
-export function compareRates(left: LedgerValue, right: LedgerValue): number {
-  const a = scaledRate(left.rate);
-  const b = scaledRate(right.rate);
-  return a === b ? 0 : a < b ? -1 : 1;
+/** 값 둘을 기초금액 대비 %로 견준다. 몇 원 차이라 넷째 자리까지 같으면 같은 값으로 본다. */
+function compareRates(left: LedgerValue, right: LedgerValue): number {
+  return compareBaseRelativeRates(left.rate, right.rate);
 }
 
 function extreme<Value extends RankedValue>(values: readonly Value[], side: "lowest" | "highest"): Value {
@@ -106,11 +104,6 @@ function extreme<Value extends RankedValue>(values: readonly Value[], side: "low
     const order = compareRates(next.value, kept.value);
     return (side === "lowest" ? order < 0 : order > 0) ? next : kept;
   });
-}
-
-function scaledRate(rate: string): bigint {
-  const [whole, fraction = ""] = rate.split(".");
-  return BigInt(`${whole}${fraction.padEnd(4, "0").slice(0, 4)}`);
 }
 
 function scaledDifference(difference: PercentagePointDifference): bigint {

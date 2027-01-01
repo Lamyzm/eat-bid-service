@@ -36,6 +36,17 @@ describe('공고 상세의 첫 읽기', () => {
   });
 });
 
+describe('기준 사업장의 최근 1년', () => {
+  test('이번 달까지 열두 달이고, 이번 달은 한국 시각으로 정한다', () => {
+    expect(auctionReads(notice, AS_OF, false).year).toEqual({
+      fromMonth: '2026-02',
+      throughMonth: '2027-01'
+    });
+    expect(auctionReads(notice, '2026-12-31T14:59:00Z', false).year.throughMonth).toBe('2026-12');
+    expect(auctionReads(notice, '2026-12-31T15:00:00Z', false).year.throughMonth).toBe('2027-01');
+  });
+});
+
 describe('방식별 값을 물을 공고', () => {
   const ids = Array.from({ length: 140 }, (_, index) => String(index + 1));
 

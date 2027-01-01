@@ -43,7 +43,7 @@ const partyOf = (index: number): bigint => FIRST_PARTY + BigInt(index % SYNTHETI
 const rate = (thousandths: number) => observedBidRate((thousandths / 1000).toFixed(3));
 
 /** 공고 하나다. 이어지는 수를 서로소로 곱해 칸마다 다른 갈래가 고르게 섞인다. */
-function roundOf(index: number, auctions: number): Omit<AuctionLedgerFactRecord, "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestValidRate"> {
+function roundOf(index: number, auctions: number): Omit<AuctionLedgerFactRecord, "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestAmount" | "ownLowestValidRate"> {
   const id = FIRST_AUCTION + BigInt(index);
   const floorRate = RATES[index % RATES.length]!;
   const failed = index % 23 === 0;
@@ -64,9 +64,10 @@ function roundOf(index: number, auctions: number): Omit<AuctionLedgerFactRecord,
     rosterObserved: index % 41 !== 0,
     bidderCount: 3 + index % 60,
     lowestValidRate: lowest === null ? null : rate(lowest),
+    lowestValidAmount: null,
     validSupplierCount: failed ? 0 : 1 + index % 4,
     soloBid: ([null, "allowed", "not-allowed"] as const)[index % 3]!,
-    awardDecision: decided ? { supplierPartyId: winnerParty, awardedRate: rate((lowest ?? 90_000) + 5) } : null,
+    awardDecision: decided ? { supplierPartyId: winnerParty, awardedRate: rate((lowest ?? 90_000) + 5), awardedAmount: null } : null,
     winnerParty: failed ? null : { supplierPartyId: winnerParty, label: `합성 업체 ${winnerParty}` },
     itemLabel: index % 7 === 0 ? null : ["육류", "농산물", "가공식품"][index % 3]!,
   };
@@ -88,6 +89,7 @@ function rosterOf(auctions: number): AuctionLedgerFactRecord[] {
         supplierPartyId: partyOf(index + turn * 3),
         ownBidCount: 1,
         ownLowestRate: rate(shown),
+        ownLowestAmount: null,
         ownLowestValidRate: round.floorRate !== null && shown >= floor && lowest !== null ? rate(shown) : null,
       });
     }
@@ -128,7 +130,7 @@ const businesses = (): readonly RegisteredBusinessRecord[] => Array.from({ lengt
 function observedOf(roster: readonly AuctionLedgerFactRecord[]): ObservedLedgerRoundRecord[] {
   return roster.slice(-60).filter((_, index) => index % 3 === 0).map((fact, index) => {
     const { supplierPartyId: _party, ...round } = fact;
-    return { registeredBusinessId: BigInt(3 + (index * 5) % (SYNTHETIC_FIRMS + 1)), round: { ...round, ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null } };
+    return { registeredBusinessId: BigInt(3 + (index * 5) % (SYNTHETIC_FIRMS + 1)), round: { ...round, ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null } };
   });
 }
 

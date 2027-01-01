@@ -47,6 +47,46 @@ describe('값 사다리의 줄', () => {
     ]);
   });
 
+  test('%가 같아도 하한미달과 하한을 넘긴 값은 한 줄로 묶지 않는다', () => {
+    const lines = ladderLines(
+      {
+        floor: null,
+        winning: value('88.5000'),
+        mine: [
+          { businessId: '1', value: value('88.0000'), result: 'below-floor', methods: none },
+          { businessId: '2', value: value('88.0000'), result: 'above-floor', methods: none }
+        ],
+        methods: none
+      },
+      options
+    );
+    expect(lines.slice(1).map(({ name, below }) => [name, below])).toEqual([
+      ['사업장1', true],
+      ['사업장2', false]
+    ]);
+    expect(new Set(lines.map(({ key }) => key)).size).toBe(lines.length);
+  });
+
+  test('유찰된 공고에서도 하한미달인 값은 속을 비운다', () => {
+    const lines = ladderLines(
+      {
+        floor: value('88.0000'),
+        winning: null,
+        mine: [
+          { businessId: '1', value: value('87.9000'), result: 'failed', methods: none },
+          { businessId: '2', value: value('88.1000'), result: 'failed', methods: none }
+        ],
+        methods: none
+      },
+      options
+    );
+    expect(lines.map(({ name, below }) => [name, below])).toEqual([
+      ['사업장2', false],
+      ['하한', false],
+      ['사업장1', true]
+    ]);
+  });
+
   test('그 달의 eatbid 추천이 K2면 K2 줄을 따로 세우지 않고, K2를 골라 보고 있어도 추천 줄을 짚는다', () => {
     const lines = ladderLines(
       {

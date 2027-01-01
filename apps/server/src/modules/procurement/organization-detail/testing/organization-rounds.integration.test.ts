@@ -26,8 +26,9 @@ import { ACTIVE_BUILD_ID, seedOwnBid, TARGET_ORGANIZATION_ID } from "../../../..
 const NOW = Temporal.Instant.from("2026-12-15T03:00:00Z");
 
 /**
- * 기관 41 회차의 개찰 시각·금액·하한율이다.
- * - 8101: 11-20 개찰, 하한 88%. 명단 셋(89.002·101.975·89.001)이 모두 하한 위라 하한 위 최저 89.001의 업체 7701이 낙찰이다.
+ * 기관 41 회차의 개찰 시각·금액·하한율이다. 명단 금액은 투찰률과 맞되 몇 원 더 많다 — 투찰률은 소수 셋째에서 버린 값이라
+ * 금액을 나눈 %와 투찰률을 옮긴 %가 다르다. 101.975 줄만 금액을 모른다.
+ * - 8101: 11-20 개찰, 하한 88%. 명단 셋(투찰률 89.002·101.975·89.001)이 모두 하한 위라 하한 위 최저 89.001의 업체 7701이 낙찰이다.
  * - 8102: 10-20 개찰, 하한 90%. 명단 둘(89.002·89.003)이 모두 하한 아래라 유찰이다.
  * - 8104: 09-08 개찰, 예정가격 모름. 명단은 있지만 %로 옮길 수 없어 점이 null이다.
  * - 8103: 2025-03 개찰이라 24달 안·12달 밖이다. 명단을 관측하지 못해 판정 불가다.
@@ -41,6 +42,9 @@ const roundSeed = `
   update mart.org_round_summary set opened_at = '2026-10-20T02:00:00Z', base_amount = 1000000.00, planned_amount = 1000000.00
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8102;
   update core.bid_submission set opened_at = '2026-10-20T02:00:00Z' where auction_revision_id = 9102;
+  update core.bid_submission set effective_amount = 890017.00 where auction_revision_id = 9101 and bid_rate = 89.001;
+  update core.bid_submission set effective_amount = 890027.00 where auction_revision_id in (9101, 9102) and bid_rate = 89.002;
+  update core.bid_submission set effective_amount = 890037.00 where auction_revision_id = 9102 and bid_rate = 89.003;
   update mart.org_round_summary set opened_at = '2026-09-08T05:00:00Z' where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8104;
   update mart.org_round_summary set opened_at = '2025-03-03T02:00:00Z' where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8103;
   update mart.org_round_summary set opened_at = '2026-12-15T02:50:00Z' where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8105;
@@ -103,8 +107,8 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
   test("학교 지난 회차는 장부와 같은 판정으로 결과·하한·낙찰 업체를 매기고 명단 공개 전 회차와 창 밖 회차를 빼며 최근 회차의 점을 싣는다", async () => {
     await schoolDatabase.withDatabase(async ({ api }) => {
       const rounds = new ListOrganizationRounds(new DrizzleOrganizationRoundReader(drizzle({ client: api })), fixedClock(NOW));
-      const read = async (overrides: Partial<ListOrganizationRoundsInput>) =>
-        organizationRoundsV1ResponseSchema.parse(toOrganizationRoundsResponse(await Effect.runPromise(rounds.execute(input(overrides))), { collected: false }));
+      const read = async (overrides: Partial<ListOrganizationRoundsInput>, belowFloor = false) =>
+        organizationRoundsV1ResponseSchema.parse(toOrganizationRoundsResponse(await Effect.runPromise(rounds.execute(input(overrides))), { collected: false, belowFloor }));
 
       const all = await read({ pointsLimit: 2 });
       // 개찰 늦은 순이다. 8105는 10분 전 개찰이라 명단 공개 전이고, 개찰 시각이 없는 회차도 빠진다.
@@ -115,16 +119,20 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
       expect(awarded).toMatchObject({
         items: ["육류"],
         floor: { rate: { value: "88.0000" }, amount: { amount: "880000.00" } },
-        outcome: { state: "awarded", winning: { rate: { value: "89.0010" } } },
+        outcome: { state: "awarded", winning: { rate: { value: "89.0017" }, amount: { amount: "890017.00" } } },
         winner: { supplierPartyId: "7701" },
         bidderCount: 3,
       });
-      // 점은 명단 줄마다 기초금액 대비 %다(예정가격 = 기초금액이라 투찰률 그대로). 최근 둘에만 싣는다.
+      // 점은 명단 줄마다 적힌 금액의 기초금액 대비 %다. 금액을 모르는 101.975 줄만 투찰률을 옮긴다. 최근 둘에만 싣는다.
       expect(awarded!.points?.map((point) => [point.supplierPartyId, point.rate.value])).toEqual([
-        ["7702", "89.0020"], ["7701", "101.9750"], ["7701", "89.0010"],
+        ["7702", "89.0027"], ["7701", "101.9750"], ["7701", "89.0017"],
       ]);
       expect(failed).toMatchObject({ items: ["육류", "농산물"], outcome: { state: "failed" }, winner: null });
       expect(failed!.points).toHaveLength(2);
+      // 하한미달 판정은 물었을 때만 점마다 싣는다. 옛 화면은 모르는 칸이 오면 응답을 버린다.
+      for (const point of failed!.points ?? []) expect(Object.keys(point).sort()).toEqual(["rate", "supplierPartyId"]);
+      const judged = await read({ pointsLimit: 2 }, true);
+      expect(judged.rounds.slice(0, 2).map((round) => round.points?.map((point) => point.belowFloor))).toEqual([[false, false, false], [true, true]]);
       expect(unknownPlanned).toMatchObject({ items: [], floor: null });
       expect(unknownPlanned!.points).toBeUndefined();
       expect(unobserved).toMatchObject({ outcome: { state: "undetermined" }, bidderCount: 0 });
@@ -183,15 +191,21 @@ describe("공고 상세 학교 칸 PostgreSQL 읽기(#1245)", () => {
   test("여러 공고 명단은 물은 순서·한 번씩이고 명단 공개 전은 대기, 회차 요약에 없는 공고는 없음이다", async () => {
     await schoolDatabase.withDatabase(async ({ api }) => {
       const rosters = new ListAuctionRosters(new DrizzleAuctionRosterBundleReader(drizzle({ client: api })), fixedClock(NOW));
-      const response = auctionRostersV1ResponseSchema.parse(toAuctionRostersResponse(await Effect.runPromise(rosters.execute([8101n, 8105n, 999_999n, 8101n]))));
+      const record = await Effect.runPromise(rosters.execute([8101n, 8105n, 999_999n, 8101n]));
+      const response = auctionRostersV1ResponseSchema.parse(toAuctionRostersResponse(record, { belowFloor: false }));
       expect(response.rosters.map((roster) => [roster.auctionId, roster.state])).toEqual([["8101", "observed"], ["8105", "pending"], ["999999", "not-found"]]);
       const [observed] = response.rosters;
       if (observed?.state !== "observed") throw new Error("8101은 명단이 있어야 한다");
       expect(observed.rows.map((row) => [row.supplierPartyId, row.rate?.value ?? null, row.amount?.amount ?? null, row.rank])).toEqual([
-        ["7702", "89.0020", "43120181.00", 1],
+        ["7702", "89.0027", "890027.00", 1],
         ["7701", "101.9750", null, null],
-        ["7701", "89.0010", "43120180.00", 2],
+        ["7701", "89.0017", "890017.00", 2],
       ]);
+      for (const row of observed.rows) expect(Object.keys(row)).not.toContain("belowFloor");
+      // 8102는 하한 90%에 89.00%대만 들어온 공고다. 하한미달 판정은 물었을 때만 싣는다.
+      const judged = toAuctionRostersResponse(await Effect.runPromise(rosters.execute([8101n, 8102n])), { belowFloor: true });
+      expect(auctionRostersV1ResponseSchema.parse(judged).rosters.map((roster) => roster.state === "observed" ? roster.rows.map((row) => row.belowFloor) : []))
+        .toEqual([[false, false, false], [true, true]]);
       expect(response.meta.roundSummaryBuild.buildId).toBe(ACTIVE_BUILD_ID.toString());
     });
   }, 180_000);

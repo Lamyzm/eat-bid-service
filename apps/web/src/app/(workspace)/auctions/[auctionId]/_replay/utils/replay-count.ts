@@ -4,43 +4,23 @@
  */
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface ReplayCount {
-  /** 사업장이 넣었고 eatbid 값도 있는 공고 수다. */
-  readonly notices: number;
   /** `eatbid 추천`의 값으로 낙찰했을 공고 수다. */
   readonly picked: number;
-  /** 그 공고들과 그때의 추천 값이다. 최근 공고가 먼저다. */
-  readonly pickedRounds: readonly {
-    readonly round: Round;
-    readonly rate: Rate;
-    /** 실제로도 기준 사업장이 낙찰한 공고다. eatbid 값이 실제 낙찰보다 높을 수 있다. */
-    readonly own: boolean;
-  }[];
   readonly mine: number;
 }
 
+/** @param rounds 사업장이 넣었고 eatbid 값도 있는 공고다(`replayedRounds`). */
 export function countReplay(
   rounds: readonly Round[],
   values: EatbidValues,
-  standing: OwnBusiness | null
+  { supplierPartyId }: OwnBusiness
 ): ReplayCount {
-  const found = rounds.flatMap((round) => {
-    const { picked } = values.of(round.auctionId);
-    return picked === null ? [] : [{ round, picked }];
-  });
-  const party = standing?.supplierPartyId ?? null;
-  const ownWin = (round: Round) => party !== null && round.win?.party === party;
-  const pickedRounds = found
-    .filter(({ picked }) => picked.won === true)
-    .map(({ round, picked }) => ({ round, rate: picked.rate, own: ownWin(round) }))
-    .toReversed();
   return {
-    notices: found.length,
-    picked: pickedRounds.length,
-    pickedRounds,
-    mine: found.filter(({ round }) => ownWin(round)).length
+    picked: rounds.filter(({ auctionId }) => values.of(auctionId).picked?.won === true).length,
+    mine: rounds.filter(({ win }) => supplierPartyId !== null && win?.party === supplierPartyId)
+      .length
   };
 }

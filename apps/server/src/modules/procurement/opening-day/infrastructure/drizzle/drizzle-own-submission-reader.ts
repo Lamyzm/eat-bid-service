@@ -9,6 +9,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { rowsOf, usableRate, windowPredicate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { bigintValue, moneyValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { lowestBidOrder } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "../../application/own-submission-reader";
 
 type SubmissionRow = Readonly<{
@@ -39,7 +40,7 @@ export function ownSubmissionsQuery(rounds: RoundSummaryRelation, input: Auction
        and winner.roster_ordinal = award.awarded_roster_ordinal
      where bid.supplier_party_id = any(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[])
        and ${windowPredicate(sql`bid.opened_at`, input)}
-     order by bid.supplier_party_id, bid.auction_attempt_id, (${usableRate(sql`bid`)}) desc, bid.bid_rate, bid.roster_ordinal`;
+     order by bid.supplier_party_id, bid.auction_attempt_id, (${usableRate(sql`bid`)}) desc, ${lowestBidOrder(sql`bid`)}, bid.roster_ordinal`;
 }
 
 export class DrizzleOwnSubmissionReader implements OwnSubmissionReader {

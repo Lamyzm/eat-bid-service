@@ -41,8 +41,10 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Part
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.002"),
+    ownLowestAmount: null,
     ownLowestValidRate: observedBidRate("90.002"),
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -53,7 +55,7 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Part
 }
 
 function round(auctionAttemptId: bigint, overrides: Partial<AuctionLedgerFactRecord> = {}): ObservedLedgerRoundRecord["round"] {
-  const { supplierPartyId: _party, ...rest } = fact(auctionAttemptId, 0n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null, ...overrides });
+  const { supplierPartyId: _party, ...rest } = fact(auctionAttemptId, 0n, { ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null, ...overrides });
   return rest;
 }
 

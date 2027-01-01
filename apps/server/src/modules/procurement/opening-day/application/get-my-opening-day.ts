@@ -28,7 +28,7 @@ import { OpeningDayNotOnCalendar, openingDayWindow, type OpeningDayWindow } from
 import type { OwnSubmissionReader, OwnSubmissionRecord } from "./own-submission-reader";
 
 /**
- * 하한미달을 원 금액으로 다시 판정하는 규칙과 대표를 고르는 규칙의 판이다. 장부(`include=replay`)와 답이 갈리는 줄이 있어 장부의 판을 그대로 쓰지 않는다.
+ * 하한미달을 원 금액으로 다시 판정하는 규칙과 대표를 고르는 규칙의 판이다. 장부(`include=replay`)와 견주는 값이 달라 장부의 판을 그대로 쓰지 않는다.
  * 나머지 칸은 장부의 셈이라 그 판을 뒤에 붙인다 — 장부가 판을 올리면 이 응답의 판도 함께 바뀐다(AGENTS 7).
  */
 export const MY_OPENING_DAY_CALCULATION_VERSION = `my-opening-day-1+${AUCTION_LEDGER_CALCULATION_VERSION}`;
@@ -38,7 +38,7 @@ export interface MyOpeningDayRowRecord {
   readonly registeredBusinessId: bigint;
   /** 이 공고에 넣은 내 줄 가운데 대표인가다. 고르는 규칙은 결과 화면과 같다(`representativeOf`). */
   readonly representative: boolean;
-  /** 명단에 적힌 금액이다. `own.value`는 투찰률에서 환산한 값이라 몇 원 다를 수 있다. */
+  /** 명단에 적힌 금액이다. `own.value`의 금액과 같다(#1604). 단가 공고는 `own.value`가 없어도 이 금액은 있다. */
   readonly submittedAmount: Money | null;
   readonly awardedAmount: Money | null;
   readonly rank: number | null;
@@ -134,8 +134,8 @@ function rowOf(
   // 명단에 이 업체 줄이 없으면 넣은 공고가 아니다. reader가 이미 넣은 공고만 고르지만, 줄이 없는 사실로 `넣은 값 없음` 줄을 만들지 않는다.
   if (facts.own === null) return null;
   const submittedAmount = submission?.amount ?? null;
-  // 장부는 셋째 자리 투찰률끼리 견준다. 하한에 40원 못 미친 값이 90.000으로 반올림되면 장부에서는 하한 위인데 하루 그림의 점은 하한 아래에 있다. 금액을
-  // 모르는 줄은 그림에도 점이 없으므로 장부의 답을 그대로 쓴다.
+  // 장부는 투찰률을 하한율과 견준다. 원천이 투찰률을 버려 적으면 두 답이 같지만, 하루 그림의 점은 원 금액의 자리에 서므로 금액 판정을 먼저 쓴다.
+  // 금액을 모르는 줄은 그림에도 점이 없으므로 장부의 답을 그대로 쓴다.
   const own = { ...facts.own, belowFloor: belowFloorAmount(submittedAmount, fact) ?? facts.own.belowFloor };
   return {
     auctionAttemptId: fact.auctionAttemptId,

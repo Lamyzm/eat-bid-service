@@ -7,7 +7,7 @@ import { compareInstants, instantMilliseconds, kstDateTextOf } from '@/shared/li
 
 import { datedText, monthDayText, yearText } from './clock-text';
 import { firmNameOf } from './names';
-import { rateOf, type Rate } from './rate';
+import { bidRateOf, isLow, rateOf, type Rate } from './rate';
 
 export interface RoundPoint {
   readonly party: string;
@@ -79,7 +79,7 @@ function roundOf(round: RoundsResponse['rounds'][number]): Round {
     points:
       round.points?.map((point) => ({
         party: point.supplierPartyId,
-        rate: rateOf(point.rate.value)
+        rate: bidRateOf(point.rate.value, point.belowFloor)
       })) ?? null
   };
 }
@@ -111,7 +111,7 @@ export function placeAmong(
   skip: string | null
 ): number {
   const ahead = points.filter(
-    (point) => point.party !== skip && point.rate.at >= floor.at && point.rate.at < rate.at
+    (point) => point.party !== skip && !isLow(point.rate, floor) && point.rate.at < rate.at
   );
   return 1 + new Set(ahead.map(({ party }) => party)).size;
 }
@@ -120,7 +120,7 @@ export function placeAmong(
 export function placeOf(rate: Rate, round: Round, skip: string | null): number | null {
   const { floor, points } = round;
   if (floor === null || points === null) return null;
-  if (rate.at < floor.at) return 0;
+  if (isLow(rate, floor)) return 0;
   return placeAmong(rate, floor, points, skip);
 }
 

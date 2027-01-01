@@ -40,12 +40,14 @@ const fact = (overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFa
   rosterObserved: true,
   bidderCount: 3,
   lowestValidRate: observedBidRate("90.080"),
+  lowestValidAmount: null,
   ownBidCount: 1,
   ownLowestRate: observedBidRate("90.500"),
+  ownLowestAmount: null,
   ownLowestValidRate: observedBidRate("90.500"),
   validSupplierCount: 2,
   soloBid: "not-allowed",
-  awardDecision: { supplierPartyId: 7702n, awardedRate: observedBidRate("90.080") },
+  awardDecision: { supplierPartyId: 7702n, awardedRate: observedBidRate("90.080"), awardedAmount: null },
   ...overrides,
 });
 

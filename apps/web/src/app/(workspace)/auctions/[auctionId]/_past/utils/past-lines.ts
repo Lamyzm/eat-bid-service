@@ -9,7 +9,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { ADDED_LOOKS, LOOKS } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import { recommendedSeries, type PastSeries } from './past-series';
@@ -70,7 +70,7 @@ const NO_PLACE = () => null;
 const NEVER = () => false;
 /** 등수를 말하지 않는 값도 하한미달이면 흐린다. */
 const lowOnly = (rate: Rate | null, { floor }: Round) =>
-  rate !== null && floor !== null && rate.at < floor.at ? 0 : null;
+  rate !== null && isLow(rate, floor) ? 0 : null;
 
 function firmLine(
   party: string,
