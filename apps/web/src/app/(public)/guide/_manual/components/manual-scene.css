@@ -29,6 +29,10 @@
       --look-top: calc(var(--slack) * var(--side-top, 0%));
       --window: 0.86;
     }
+    /* 계정 화면의 칸을 통째로 찍은 사진이라 모서리를 그 칸에 맞춘다(`manual-picture.css`의 `data-tile`과 같은 값). */
+    &[data-scene='business'] {
+      border-radius: 6.8% / calc(6.8% * (var(--ratio)));
+    }
     &[data-scene='store'] > * {
       --side-left: 91.2%;
       --side-top: 100%;
@@ -63,9 +67,11 @@
       --window: 1;
     }
   }
+  /* 더 좁으면 `확장 프로그램`의 첫 글자와 누를 단추에 두른 테 사이만 남긴다. */
   @container (max-width: 349px) {
-    [data-scene='store'] > * {
-      --zoom: 1.45;
+    [data-slot='manual-scene'][data-scene='store'] > * {
+      --zoom: 1.375;
+      --side-left: 81%;
     }
     [data-scene='confirm'] > * {
       --zoom: 1.04;
@@ -163,6 +169,11 @@
   font-size: 1.125rem;
   &:hover {
     background: var(--eb-ink-2);
+  }
+  /* 바탕색 테(`box-shadow`)가 기본 초점 고리를 덮으므로 그 바깥에 두른다. */
+  &:focus-visible {
+    outline: 3px solid var(--eb-ink-1);
+    outline-offset: 0.25rem;
   }
   > svg {
     width: 1.375rem;

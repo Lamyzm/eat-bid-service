@@ -29,20 +29,26 @@ export function useReadingStep(onPicked: (no: number) => void) {
 
   useEffect(() => {
     const steps = root.current?.querySelectorAll<HTMLElement>('[data-step]') ?? [];
+    const tail = root.current?.querySelector('[data-slot="manual-tail"]') ?? null;
     const onLine = new Set<number>();
+    let end: number | null = null;
     pickOpened(steps.length);
     const reading = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
           const no = Number((target as HTMLElement).dataset.step);
-          if (isIntersecting) onLine.add(no);
+          if (target === tail) end = isIntersecting ? steps.length : null;
+          else if (isIntersecting) onLine.add(no);
           else onLine.delete(no);
         }
-        setNow((before) => readingStep({ onLine: [...onLine], picked: picked.current, before }));
+        setNow((before) =>
+          readingStep({ onLine: [...onLine], picked: picked.current, before, end })
+        );
       },
       { rootMargin: READING_LINE }
     );
     for (const step of steps) reading.observe(step);
+    if (tail !== null) reading.observe(tail);
     return () => reading.disconnect();
   }, []);
 

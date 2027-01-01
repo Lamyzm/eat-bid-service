@@ -18,6 +18,16 @@ describe('움직이는 그림의 차례', () => {
     expect(takeTurn(second, ended(2)).now).toBe(1);
   });
 
+  it('처음 열 때는 어느 그림이 먼저 보였다고 알려 와도 앞 번호부터 움직인다', () => {
+    expect(after(seen(2), seen(1)).now).toBe(1);
+  });
+
+  it('한 번 움직인 뒤나 번호를 고른 뒤에는 위로 올려 앞 번호가 보여도 움직이던 그림을 이어 간다', () => {
+    expect(after(seen(3), ended(3), seen(2)).now).toBe(3);
+    expect(after(picked(4), seen(4), seen(3)).now).toBe(4);
+    expect(after(seen(3), pressed(3), pressed(3), seen(2)).now).toBe(3);
+  });
+
   it('보이는 그림이 하나뿐이면 번호는 그대로이고 바퀴 수만 늘어 처음부터 다시 움직인다', () => {
     const before = after(seen(3));
     const next = takeTurn(before, ended(3));

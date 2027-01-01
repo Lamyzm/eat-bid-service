@@ -12,11 +12,15 @@ export const MANUAL_NOTES: readonly ManualNote[] = [
   { fact: '입찰은 직접 해요', more: 'eatbid는 입찰금액 칸까지만 채워요.' }
 ];
 
+/** 처음 쓰는 날 만나는 차례로 적는다. */
 const STUCK_STATES = [
+  'eatbid.sign-in',
   'eat.sign-in',
   'eat.open-detail',
   'business.unregistered',
-  'value.not-yet'
+  'value.pass-waiting',
+  'value.not-yet',
+  'value.not-offered'
 ] as const;
 
 /** 제목이 사실에 따라 바뀌거나 도움말 글이 없는 상태는 목록에 적을 수 없다. 사전이 바뀌면 시험에서 드러난다. */

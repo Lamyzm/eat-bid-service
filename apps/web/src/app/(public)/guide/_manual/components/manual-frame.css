@@ -208,6 +208,10 @@
   @variant hover {
     background: var(--eb-ink-2);
   }
+  &:focus-visible {
+    outline: 3px solid var(--eb-ink-1);
+    outline-offset: 3px;
+  }
   > b {
     min-width: 1.1em;
     font-size: 1.625rem;

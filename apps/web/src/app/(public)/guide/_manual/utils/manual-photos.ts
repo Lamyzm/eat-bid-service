@@ -28,8 +28,8 @@ export const MANUAL_PHOTOS = {
   work: {
     src: '/guide/work.webp',
     width: 1074,
-    height: 954,
-    mark: [0.0056, 0.6156, 0.9888, 0.1476]
+    height: 939,
+    mark: [0.0056, 0.6095, 0.9888, 0.15]
   },
   detail: {
     src: '/guide/detail.webp',

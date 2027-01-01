@@ -29,6 +29,7 @@
       font-size: max(1rem, calc(1.1875 * var(--g)));
       font-weight: 700;
       line-height: 1.4;
+      text-wrap: balance;
     }
     > span {
       color: var(--eb-ink-2);

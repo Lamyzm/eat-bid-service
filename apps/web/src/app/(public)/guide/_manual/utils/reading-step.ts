@@ -9,7 +9,8 @@ export function stepOfHash(hash: string, last: number): number | null {
 export function readingStep({
   onLine,
   picked,
-  before
+  before,
+  end
 }: {
   /** 화면의 읽는 높이에 걸친 번호다. */
   readonly onLine: readonly number[];
@@ -17,7 +18,9 @@ export function readingStep({
   readonly picked: number | null;
   /** 사진 사이의 빈 곳을 지날 때 그대로 둘 번호다. */
   readonly before: number;
+  /** 사진이 모두 위로 지나가고 설명서 끝 칸을 읽을 때의 마지막 번호다. 아직 끝이 아니면 null이다. */
+  readonly end: number | null;
 }): number {
   if (picked !== null && onLine.includes(picked)) return picked;
-  return onLine.length === 0 ? before : Math.min(...onLine);
+  return onLine.length === 0 ? (end ?? before) : Math.min(...onLine);
 }
