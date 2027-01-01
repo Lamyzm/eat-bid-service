@@ -53,6 +53,14 @@ describe('펼친 파란 칸의 사업장 표', () => {
     expect(rows[2]?.gap).toBeNull();
   });
 
+  test('적힌 %가 같아도 금액이 다르면 금액의 차이를 적고, 금액이 같으면 %의 끝자리가 달라도 같은 값이다', () => {
+    const gapTextOf = (bid: OwnValue['bid']) =>
+      valueSheet([own('1', bid, offer('89.8041', '8841000'))], true).rows[0]?.gap;
+    expect(gapTextOf(money('89.8049', '8841080'))).toBe('+80원');
+    expect(gapTextOf(money('89.8041', '8840997'))).toBe('−3원');
+    expect(gapTextOf(money('89.8042', '8841000'))).toBe('같은 값');
+  });
+
   test('추천이 하나도 없는 공고는 추천 열과 복사를 두지 않는다', () => {
     expect(valueSheet([own('1', money('88.2')), own('2', null)], true)).toMatchObject({
       hasOffer: false,
