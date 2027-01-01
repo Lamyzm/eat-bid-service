@@ -16,6 +16,8 @@ import { operatorSharedStandingSchema } from "./shared-customer.resource";
 
 /** 켤 때 적는 사유의 글자 수 상한이다. DB check(`sales_decline_change_reason_when_declined`)와 같은 값이다. */
 export const operatorFirmDeclineReasonMaxLength = 200;
+/** 번호를 얻은 곳을 직접 적을 때의 글자 수 상한이다. DB check(`operator_firm_phone_source_text_when_other`)와 같은 값이다. */
+export const operatorFirmPhoneSourceTextMaxLength = 40;
 /** 판 아래에 보이는 `영업 안 함` 이력 줄 상한이다. 사람이 손으로 켜고 끄는 줄이라 작다. */
 export const maxOperatorFirmDeclineChanges = 50;
 /** `우리 고객` 줄 상한이다. 같은 사업자번호로 사업장을 등록한 계정 수라 작다. */
@@ -50,6 +52,15 @@ export const operatorFirmDeclineChangeSchema = z.discriminatedUnion("declined", 
   }),
 ]).meta({ id: "OperatorFirmDeclineChange" });
 
+/**
+ * 업체 전화번호를 어디서 얻었는지다. 상대가 물으면 답해야 해서 번호와 함께 남긴다. 고를 것이 없을 때만 `other`로 직접 적는다.
+ * `naver-map` 네이버 지도, `website` 업체 홈페이지, `web-search` 인터넷 검색이다.
+ */
+export const operatorFirmPhoneSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.enum(["naver-map", "website", "web-search"]) }),
+  z.strictObject({ kind: z.literal("other"), text: z.string().trim().min(1).max(operatorFirmPhoneSourceTextMaxLength) }),
+]).meta({ id: "OperatorFirmPhoneSource" });
+
 /** 운영자가 적은 업체 전화번호다. 현재값만 있다 — 비우면 null이다. */
 export const operatorFirmPhoneSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema,
@@ -80,14 +91,19 @@ export const setOperatorFirmDeclineCommandSchema = z.discriminatedUnion("decline
   z.strictObject({ declined: z.literal(false) }),
 ]).meta({ id: "SetOperatorFirmDeclineCommand" });
 
-/** 업체 전화번호 적기다. 화면은 사람이 적은 표기를 `phoneNumberInputSchema`로 맞춘 뒤 보낸다(고객 전화번호와 같은 계약). */
+/**
+ * 업체 전화번호 적기다. 화면은 사람이 적은 표기를 `phoneNumberInputSchema`로 맞춘 뒤 보낸다(고객 전화번호와 같은 계약).
+ * 얻은 곳이 없으면 모르는 것으로 저장한다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다.
+ */
 export const setOperatorFirmPhoneCommandSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema,
+  source: operatorFirmPhoneSourceSchema.optional(),
 }).meta({ id: "SetOperatorFirmPhoneCommand" });
 
 export type OperatorFirm = z.infer<typeof operatorFirmSchema>;
 export type OperatorFirmCustomer = z.infer<typeof operatorFirmCustomerSchema>;
 export type OperatorFirmDeclineChange = z.infer<typeof operatorFirmDeclineChangeSchema>;
+export type OperatorFirmPhoneSource = z.infer<typeof operatorFirmPhoneSourceSchema>;
 export type OperatorFirmPhone = z.infer<typeof operatorFirmPhoneSchema>;
 export type SetOperatorFirmDeclineCommand = z.infer<typeof setOperatorFirmDeclineCommandSchema>;
 export type SetOperatorFirmPhoneCommand = z.infer<typeof setOperatorFirmPhoneCommandSchema>;

@@ -5,7 +5,7 @@
  * SQL을 두면 할 일 묶음 수와 칩 수, 할 일 줄 이름과 목록 줄 이름이 갈린다.
  */
 import { Temporal } from "@eatbid/domain";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
@@ -23,6 +23,7 @@ import type {
 } from "../../application/operator-task-reader";
 import { UTC_INSTANT_FORMAT, count, identifier, instantOf, rows, type AccountDatabase, type Count } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
+import { latestFirmContactSql } from "../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
 import { businessCte, businessNumberCandidates } from "../../shared/registered-businesses/infrastructure/drizzle/customer-business-queries";
 
 type Id = string | bigint;
@@ -33,18 +34,22 @@ function lastContactOf(writtenAt: string | null, channel: string | null): Operat
   return { writtenAt: instantOf(writtenAt), channel };
 }
 
-/** 대상의 마지막 연락이다. 숨긴 기록과 메모는 세지 않는다(spec §3). `column`은 `workspace_id` 또는 `supplier_party_id`다. */
-function lastContactJoin(column: "workspace_id" | "supplier_party_id", target: ReturnType<typeof sql>) {
-  return sql`left join lateral (
+/** 고객의 마지막 연락이다. 숨긴 기록과 메모는 세지 않는다(spec §3). */
+const customerLastContactJoin = (workspaceId: SQL) => sql`left join lateral (
     select to_char(note.written_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as written_at, note.channel
       from app.operator_note note
-     where note.${sql.raw(column)} = ${target}
+     where note.workspace_id = ${workspaceId}
        and note.retracted_at is null
        and note.channel <> 'memo'
      order by note.operator_note_id desc
      limit 1
   ) last_contact on true`;
-}
+
+/** 업체의 마지막 연락이다. 메모를 적지 않은 통화는 기록 표에 없어 통화 표와 함께 읽는다(ADR 0158). */
+const firmLastContactJoin = (supplierPartyId: SQL) => sql`left join lateral (
+    select to_char(contact.contacted_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as written_at, contact.channel
+      from (${latestFirmContactSql(supplierPartyId)}) contact
+  ) last_contact on true`;
 
 export class DrizzleOperatorTaskReader implements OperatorTaskReader {
   constructor(private readonly database: AccountDatabase) {}
@@ -152,7 +157,7 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
         from target
         join app.workspace workspace on workspace.workspace_id = target.workspace_id
         left join summary on summary.workspace_id = target.workspace_id
-        ${lastContactJoin("workspace_id", sql`target.workspace_id`)}
+        ${customerLastContactJoin(sql`target.workspace_id`)}
     `));
     return new Map(found.map((row) => [identifier(row.workspace_id), {
       name: customerName({
@@ -182,7 +187,7 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
              order by bid.opened_at desc
              limit 1
           ) label on true
-          ${lastContactJoin("supplier_party_id", sql`target.supplier_party_id`)}
+          ${firmLastContactJoin(sql`target.supplier_party_id`)}
       `),
     );
     // 우리 고객: 세는 고객 가운데 이 업체 사업자번호를 빼지 않은 사업장으로 가진 계정이다(spec §3). 사업자번호로 대조한다 — 같은 번호의 eaT 업체가

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { canonicalDecimal, ratio } from "@eatbid/domain";
 
-import { kstDate } from "../../../procurement/domain/kst-day";
-import type { FirmPeriodTotals } from "../../../procurement/shared/firm-period/domain/firm-period-totals";
+import { kstDate } from "../../../../procurement/domain/kst-day";
+import type { FirmPeriodTotals } from "../../../../procurement/shared/firm-period/domain/firm-period-totals";
 import { averageAwardCountText, firmItems, firmPlacer, seatKey, type FirmListRule, type PlacementContext } from "./firm-standing";
 
 const sum = (value: string) => {

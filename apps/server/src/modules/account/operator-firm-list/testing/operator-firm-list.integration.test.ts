@@ -12,11 +12,13 @@ import type { AuctionReadDatabase } from "../../../procurement/infrastructure/dr
 import { DrizzleEligibilityAreaReader } from "../../../procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleFirmPeriodReader } from "../../../procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader";
 import { DrizzleAccountRepository, type AccountDatabase } from "../../infrastructure/drizzle/drizzle-account-repository";
+import { ListedFirms } from "../../shared/listed-firms/application/listed-firms";
+import type { FirmListRule } from "../../shared/listed-firms/domain/firm-standing";
+import { DrizzleListedFirmStore } from "../../shared/listed-firms/infrastructure/drizzle/drizzle-listed-firm-store";
 import { ExcludedAreaNotSelectable } from "../application/firm-list-failures";
 import { ReadFirmList } from "../application/read-firm-list";
 import { SetFirmListRule } from "../application/set-firm-list-rule";
-import type { FirmListRule } from "../domain/firm-standing";
-import { DrizzleFirmListStore } from "../infrastructure/drizzle/drizzle-firm-list-store";
+import { DrizzleFirmListRuleWriter } from "../infrastructure/drizzle/drizzle-firm-list-rule-writer";
 import { toFirmListResponse } from "../presentation/http/operator-firm-list.presenter";
 
 type Client = Parameters<Parameters<typeof withAccountDatabase>[0]>[0]["api"];
@@ -86,10 +88,10 @@ function setup(api: Client, now: string, customerWorkspaceIds: readonly bigint[]
   const database = drizzle({ client: api });
   const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
   const clock = fixedClock(Temporal.Instant.from(now));
-  const store = new DrizzleFirmListStore();
+  const firms = new ListedFirms(new DrizzleFirmPeriodReader(), new DrizzleListedFirmStore());
   return {
-    list: new ReadFirmList(unitOfWork, new DrizzleFirmPeriodReader(), store, { counted: async () => new Map(customerWorkspaceIds.map((id) => [id, "active" as const])) }, clock),
-    rules: new SetFirmListRule(unitOfWork, store, new DrizzleEligibilityAreaReader(database as unknown as AuctionReadDatabase), clock),
+    list: new ReadFirmList(unitOfWork, firms, { counted: async () => new Map(customerWorkspaceIds.map((id) => [id, "active" as const])) }, clock),
+    rules: new SetFirmListRule(unitOfWork, new DrizzleFirmListRuleWriter(), new DrizzleEligibilityAreaReader(database as unknown as AuctionReadDatabase), clock),
   };
 }
 

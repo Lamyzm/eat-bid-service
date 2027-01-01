@@ -3,38 +3,14 @@ import type {
   OperatorFirmListRuleCommand,
   OperatorFirmListRuleV1Response,
   OperatorFirmListV1Response,
-  OperatorListedFirm,
 } from "@eatbid/contracts";
 import { canonicalDecimal, ratio } from "@eatbid/domain";
 
 import { bigintText, codeReferenceWire, instantText, martBuildLineageWire } from "../../../../../platform/http/wire";
-import type { FirmListRuleRecord } from "../../application/firm-list-store";
-import type { FirmListView, ListedFirm } from "../../application/read-firm-list";
-import { averageAwardCountText, firmItems, type FirmItems, type FirmListRule } from "../../domain/firm-standing";
-
-const itemsWire = (items: FirmItems): OperatorListedFirm["items"] =>
-  items.kind === "known" ? { kind: "known", items: [...items.items] } : { kind: items.kind };
-
-function firmWire({ totals, placement }: ListedFirm): OperatorListedFirm {
-  return {
-    supplierPartyId: bigintText(totals.supplierPartyId),
-    supplierLabel: totals.supplierLabel,
-    bidCount: totals.bidCount,
-    awardedCount: totals.awardedCount,
-    averageAwardCount: averageAwardCountText(totals.averageAwardCount),
-    nextRankCount: totals.nextRankCount,
-    belowFloorCount: totals.belowFloorCount,
-    awardedAmount: totals.awardedAmount,
-    lastOpenedOn: totals.lastOpenedOn,
-    highBids: totals.highBids === null
-      ? null
-      : { bidCount: totals.highBids.bidCount, awardedCount: totals.highBids.awardedCount },
-    mainAreaCodeValueId: totals.mainArea === null ? null : bigintText(totals.mainArea.codeValueId),
-    items: itemsWire(firmItems(totals)),
-    standing: placement.standing,
-    setAside: [...placement.setAside],
-  };
-}
+import type { FirmListRuleRecord } from "../../../shared/listed-firms/application/listed-firm-store";
+import type { FirmListRule } from "../../../shared/listed-firms/domain/firm-standing";
+import { listedFirmWire } from "../../../shared/listed-firms/presentation/http/listed-firm.presenter";
+import type { FirmListView } from "../../application/read-firm-list";
 
 export function toFirmListRuleResponse(rule: FirmListRuleRecord): OperatorFirmListRuleV1Response {
   return {
@@ -57,7 +33,7 @@ export function toFirmListResponse(view: FirmListView): OperatorFirmListV1Respon
     rule: view.rule === null ? null : toFirmListRuleResponse(view.rule),
     countedHighBidFloorMultiplier: build?.highBidFloorMultiplier ?? null,
     areas: view.areas.map((area) => codeReferenceWire(area)),
-    firms: view.firms.map(firmWire),
+    firms: view.firms.map(listedFirmWire),
     asOf: instantText(view.asOf),
   };
 }

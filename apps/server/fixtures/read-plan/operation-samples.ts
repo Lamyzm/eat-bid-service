@@ -286,6 +286,9 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   searchOperatorFirms: () => ({ query: { q: "합성" } }),
   listOperatorRecentFirms: () => ({}),
   getOperatorFirmList: () => ({}),
+  getOperatorCallList: () => ({}),
+  getOperatorCallSheet: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  getOperatorCallScript: () => ({}),
   getOperatorFirmLedger: (context) => ({
     path: { supplierPartyId: id(context.samples.supplierPartyId) },
     query: { fromMonth: context.monthYearAgo, throughMonth: context.month },

@@ -1,14 +1,14 @@
 /**
- * @module 책임: 업체 한 곳의 12달 합계와 운영자가 적은 기준에서 목록의 어느 묶음에 드는지, 처음에 왜 빼 두는지, 주로 무엇을 파는지를 가른다(ADR 0157).
+ * @module 책임: 업체 한 곳의 12달 합계와 운영자가 적은 기준에서 업체 목록의 어느 묶음에 드는지, 처음에 왜 빼 두는지, 주로 무엇을 파는지를 가른다(ADR 0157).
  *
  * 합계와 기준은 소수 글자라 정수로 옮겨 곱한다. 부동소수를 거치면 기준에 꼭 맞는 업체가 실행마다 다른 묶음에 들 수 있다.
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import { canonicalDecimal, Temporal, type CanonicalDecimal, type Ratio } from "@eatbid/domain";
 
-import { scaled } from "../../../procurement/domain/bid-position-rule";
-import type { KstDate } from "../../../procurement/domain/kst-day";
-import { AVERAGE_SCALE, type FirmPeriodTotals } from "../../../procurement/shared/firm-period/domain/firm-period-totals";
+import { scaled } from "../../../../procurement/domain/bid-position-rule";
+import type { KstDate } from "../../../../procurement/domain/kst-day";
+import { AVERAGE_SCALE, type FirmPeriodTotals } from "../../../../procurement/shared/firm-period/domain/firm-period-totals";
 
 const RATIO_SCALE = 6;
 const AVERAGE_UNIT = 10n ** BigInt(AVERAGE_SCALE);
@@ -73,7 +73,7 @@ export function averageAwardCountText(value: CanonicalDecimal): CanonicalDecimal
 }
 
 /** 무엇을 파는 업체인지다. 품목이 하나인 공고가 충분하면 여러 품목을 함께 사는 공고가 더 많아도 그 품목을 적는다. 아니면 여러 품목 공고가 충분한지를 본다. */
-export function firmItems(firm: FirmPeriodTotals): FirmItems {
+export function firmItems(firm: Pick<FirmPeriodTotals, "topItems" | "singleItemBidCount" | "severalItemBidCount">): FirmItems {
   const [first, second] = firm.topItems;
   if (first !== undefined && firm.singleItemBidCount >= MINIMUM_ITEM_BID_COUNT) {
     const both = second !== undefined && second.bidCount * 100 >= first.bidCount * SECOND_ITEM_PERCENT;

@@ -71,7 +71,12 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
       // 잡힌 날이 없을 때 켜면 날 비우기 줄을 따로 남기지 않는다.
       await run(add(5, { kind: "clear" }));
       const [before] = await api.unsafe(`select count(*)::int as n from app.operator_follow_up_change`);
+      // 켜면 연락할 업체 목록과 맡은 사람에서도 함께 빠진다(ADR 0158).
+      await api.unsafe(`insert into app.operator_call_list_entry (supplier_party_id, position, added_by_principal_id, added_at) values (${linkedSupplierPartyId}, 1, ${actor}, now())`);
+      await api.unsafe(`insert into app.operator_firm_hold (supplier_party_id, principal_id, held_at) values (${linkedSupplierPartyId}, ${actor}, now())`);
       await run(sales.setDecline(linkedSupplierPartyId, { declined: true, reason: "다시 보류" }, actor));
+      const [left] = await api.unsafe(`select (select count(*) from app.operator_call_list_entry)::int + (select count(*) from app.operator_firm_hold)::int as n`);
+      expect(left!.n).toBe(0);
       const [after] = await api.unsafe(`select count(*)::int as n from app.operator_follow_up_change`);
       expect(after!.n).toBe(before!.n);
 
@@ -88,8 +93,14 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
       const { sales } = setup(api);
       const actor = await principal(api);
       expect((await run(sales.read(linkedSupplierPartyId))).phone).toBeNull();
-      await run(sales.setPhone(linkedSupplierPartyId, "0551234567", actor));
-      const changed = await run(sales.setPhone(linkedSupplierPartyId, "01012345678", actor));
+      await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "website" } }, actor));
+      const sources = async () => (await api.unsafe(`select source, source_text from app.operator_firm_phone`)).map((row) => [row.source, row.source_text]);
+      expect(await sources()).toEqual([["website", null]]);
+      await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "other", text: "예시 명부" } }, actor));
+      expect(await sources()).toEqual([["other", "예시 명부"]]);
+      // 찾은 곳을 밝히지 않고 번호를 바꾸면 앞 번호의 찾은 곳이 남지 않는다.
+      const changed = await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "01012345678", source: null }, actor));
+      expect(await sources()).toEqual([[null, null]]);
       expect(changed.phone?.phoneNumber).toBe("01012345678");
       const [stored] = await api.unsafe(`select count(*)::int as n from app.operator_firm_phone`);
       expect(stored!.n).toBe(1);
@@ -101,7 +112,7 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
       expect((await run(sales.clearPhone(linkedSupplierPartyId))).phone).toBeNull();
 
       expect(await failure(sales.read(999_999n))).toBeInstanceOf(OperatorFirmNotFound);
-      expect(await failure(sales.setPhone(999_999n, "0551234567", actor))).toBeInstanceOf(OperatorFirmNotFound);
+      expect(await failure(sales.setPhone(999_999n, { phoneNumber: "0551234567", source: null }, actor))).toBeInstanceOf(OperatorFirmNotFound);
       expect(await failure(sales.clearPhone(999_999n))).toBeInstanceOf(OperatorFirmNotFound);
       expect(await failure(sales.setDecline(999_999n, { declined: false }, actor))).toBeInstanceOf(OperatorFirmNotFound);
     });

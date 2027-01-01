@@ -1,17 +1,27 @@
 /** @module 책임: 운영자가 적은 업체 목록 기준을 확인하고 이력에 한 줄 더하는 use case를 소유한다(ADR 0157 결정 4). */
-import { isSeatArea, type Clock } from "@eatbid/domain";
+import { isSeatArea, type Clock, type Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
+import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
 import type { EligibilityAreaReader } from "../../../procurement/application/eligibility-area-reader";
-import type { FirmListRule } from "../domain/firm-standing";
+import type { FirmListRuleRecord } from "../../shared/listed-firms/application/listed-firm-store";
+import type { FirmListRule } from "../../shared/listed-firms/domain/firm-standing";
 import { ExcludedAreaNotSelectable, FirmListUnavailable } from "./firm-list-failures";
-import type { FirmListRuleRecord, FirmListStore } from "./firm-list-store";
+
+export interface AddedFirmListRule {
+  readonly rule: FirmListRule;
+  readonly at: Temporal.Instant;
+  readonly actorPrincipalId: bigint;
+}
+
+export interface FirmListRuleWriter {
+  addRule(transaction: TransactionHandle, input: AddedFirmListRule): Promise<void>;
+}
 
 export class SetFirmListRule {
   constructor(
     private readonly unitOfWork: UnitOfWork,
-    private readonly store: Pick<FirmListStore, "addRule">,
+    private readonly writer: FirmListRuleWriter,
     private readonly areas: Pick<EligibilityAreaReader, "listAreas">,
     private readonly clock: Clock,
   ) {}
@@ -24,7 +34,7 @@ export class SetFirmListRule {
         if (excluded.length > 0 && !await this.areSeatAreas(excluded)) throw new ExcludedAreaNotSelectable();
         const rule = { ...input.rule, excludedAreaCodeValueIds: excluded };
         const at = this.clock.now();
-        await this.unitOfWork.run((transaction) => this.store.addRule(transaction, { rule, at, actorPrincipalId: input.actorPrincipalId }));
+        await this.unitOfWork.run((transaction) => this.writer.addRule(transaction, { rule, at, actorPrincipalId: input.actorPrincipalId }));
         return { ...rule, changedAt: at };
       },
       catch: (cause) => cause instanceof ExcludedAreaNotSelectable ? cause : new FirmListUnavailable(cause),
