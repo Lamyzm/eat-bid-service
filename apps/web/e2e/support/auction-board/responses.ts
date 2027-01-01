@@ -255,6 +255,12 @@ function matching(url: URL): readonly Round[] {
   );
 }
 
+/** 서버처럼 물은 요청에만 하한미달 판정을 싣는다. */
+function judgedBy(url: URL, round: Round) {
+  const asked = url.searchParams.getAll('include').includes('below-floor');
+  return (bid: Round['bids'][number]) => (asked ? { belowFloor: bid.rate < round.floor } : {});
+}
+
 function roundsResponse(url: URL) {
   const rounds = matching(url);
   const every = matching(new URL(`${url.origin}${url.pathname}`));
@@ -279,7 +285,11 @@ function roundsResponse(url: URL) {
           ? {
               points:
                 index < limit
-                  ? round.bids.map((bid) => ({ supplierPartyId: bid.party, rate: rate(bid.rate) }))
+                  ? round.bids.map((bid) => ({
+                      supplierPartyId: bid.party,
+                      rate: rate(bid.rate),
+                      ...judgedBy(url, round)(bid)
+                    }))
                   : null
             }
           : {})
@@ -357,6 +367,7 @@ function rostersResponse(url: URL) {
           name: firmName(bid.party),
           amount: at(round, bid.rate).amount,
           rate: rate(bid.rate),
+          ...judgedBy(url, round)(bid),
           rank: index + 1,
           submittedAt: null
         }))
