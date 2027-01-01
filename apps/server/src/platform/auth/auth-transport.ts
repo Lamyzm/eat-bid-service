@@ -7,7 +7,7 @@ import type { Express, NextFunction, Request as ExpressRequest, Response as Expr
 import { problemForStatus } from "../http/problem-details.filter";
 import type { RedactingJsonLogger, SignInFailureReason } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
-import { AUTH_BASE_PATH, SIGN_IN_FAILURE_PATH, type AuthInstance } from "./auth-instance";
+import { AUTH_BASE_PATH, SESSION_PATH, SIGN_IN_FAILURE_PATH, type AuthInstance } from "./auth-instance";
 import { isReadOnlySession, readProviderSession } from "./better-auth-session-authenticator";
 import { webHeadersOf } from "./request-headers";
 
@@ -59,9 +59,6 @@ function withSignInFailure(auth: AuthInstance, logger: RedactingJsonLogger) {
   };
 }
 
-/** 화면이 세션을 확인하는 GET이다. 저장소의 세션을 바꾸지 않는다(`deferSessionRefresh`). */
-const SESSION_READ_PATH = `${AUTH_BASE_PATH}/get-session`;
-
 /**
  * 읽기 전용 세션은 provider 전송에서 세션 확인 하나만 할 수 있다(ADR 0151). provider는 이 표시를 모르므로 우리가 먼저 거절한다. 허용할 하나를 적고
  * 나머지를 모두 거절해, provider를 올려 경로가 늘어도 저절로 막힌다.
@@ -71,7 +68,7 @@ const SESSION_READ_PATH = `${AUTH_BASE_PATH}/get-session`;
  */
 function refuseReadOnlySession(auth: AuthInstance, logger: RedactingJsonLogger) {
   return async (request: ExpressRequest, response: ExpressResponse, next: NextFunction): Promise<void> => {
-    if (request.method === "GET" && request.path === SESSION_READ_PATH) return next();
+    if (request.method === "GET" && request.path === SESSION_PATH) return next();
     let status: 403 | 503;
     try {
       const session = await readProviderSession(auth, webHeadersOf(request));

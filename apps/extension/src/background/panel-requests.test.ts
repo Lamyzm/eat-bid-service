@@ -25,6 +25,7 @@ function fakeHost() {
     panelNotice: async (businessId, bidNo, recentYear) => (calls.push(`panel-notice ${businessId} ${bidNo}${recentYear ? ' recent-year' : ''}`), ok),
     panelToday: async () => (calls.push('panel-today'), ok),
     readiness: async () => (calls.push('readiness'), ok),
+    renewSignIn: async () => (calls.push('renew-sign-in'), null),
   };
   registerPanelRequests(host, client, SITE);
   const send = (message: unknown, url: string | undefined) =>
@@ -109,6 +110,61 @@ describe('패널 요청 경계', () => {
     await fake.send({ type: 'eatbid:readiness' }, `${EXTENSION}sidepanel.html`);
     await fake.send({ type: 'eatbid:readiness' }, 'https://ns.eat.co.kr/ep/detail');
     expect(fake.calls).toEqual(['readiness']);
+  });
+});
+
+describe('사이트 로그인 연장', () => {
+  /** `answers`는 세션 확인(GET)과 갱신(POST)의 답이다. null이면 Server에 닿지 못한다. */
+  function signInServer(answers: { readonly GET: { readonly status: number; readonly body: unknown } | null; readonly POST?: { readonly status: number; readonly body: unknown } | null }) {
+    const sent: { method: string; url: string; credentials: RequestCredentials | undefined }[] = [];
+    const client = createServerClient(SITE, async (url, init) => {
+      const method = init.method as 'GET' | 'POST';
+      sent.push({ method, url, credentials: init.credentials });
+      const answer = answers[method];
+      if (answer === null || answer === undefined) throw new TypeError('닿지 못함');
+      return Response.json(answer.body, { status: answer.status });
+    }, '0.1.0');
+    return { client, sent };
+  }
+  const session = { session: { token: '시험-토큰' }, user: { id: 'u' } };
+  const url = 'https://eatbid.net/api/auth/get-session';
+  const methods = (sent: readonly { readonly method: string }[]) => sent.map(({ method }) => method);
+
+  test('세션 확인의 답이 갱신을 권하면 사이트 쿠키로 갱신을 한 번 보내고 답은 패널에 넘기지 않는다', async () => {
+    const { client, sent } = signInServer({ GET: { status: 200, body: { ...session, needsRefresh: true } }, POST: { status: 200, body: session } });
+    expect(await client.renewSignIn()).toBeNull();
+    expect(sent).toEqual([{ method: 'GET', url, credentials: 'include' }, { method: 'POST', url, credentials: 'include' }]);
+  });
+
+  test('권하지 않거나, 로그인이 아니거나, 답을 읽지 못하면 갱신을 보내지 않는다', async () => {
+    for (const GET of [
+      { status: 200, body: { ...session, needsRefresh: false } },
+      // 방금 심은 사본으로 답한 세션 확인에는 이 칸이 없다.
+      { status: 200, body: session },
+      { status: 200, body: null },
+      { status: 503, body: { needsRefresh: true } },
+      null,
+    ]) {
+      const { client, sent } = signInServer({ GET });
+      expect(await client.renewSignIn()).toBeNull();
+      expect(methods(sent)).toEqual(['GET']);
+    }
+  });
+
+  test('갱신이 거절되거나 닿지 못해도 다시 보내지 않고 조용히 끝난다', async () => {
+    for (const POST of [{ status: 403, body: {} }, null]) {
+      const { client, sent } = signInServer({ GET: { status: 200, body: { ...session, needsRefresh: true } }, POST });
+      expect(await client.renewSignIn()).toBeNull();
+      expect(methods(sent)).toEqual(['GET', 'POST']);
+    }
+  });
+
+  test('연장은 패널 요청으로만 하고 연장을 마친 뒤 답한다', async () => {
+    const fake = fakeHost();
+    await fake.send({ type: 'eatbid:renew-sign-in' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.calls).toEqual([]);
+    expect(await fake.send({ type: 'eatbid:renew-sign-in' }, `${EXTENSION}sidepanel.html`)).toEqual({ kept: true, response: null });
+    expect(fake.calls).toEqual(['renew-sign-in']);
   });
 });
 

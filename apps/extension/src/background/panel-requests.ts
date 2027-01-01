@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여덟 부르기, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여덟 부르기, 사이트 로그인 연장, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
 import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations, myPanelNoticeV1Operations } from '@eatbid/contracts/api/v1/me';
@@ -21,6 +21,7 @@ const AUCTION_ID = z.string().regex(/^[1-9][0-9]{0,18}$/u);
 const panelRequestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('eatbid:compatibility') }),
   z.strictObject({ type: z.literal('eatbid:session') }),
+  z.strictObject({ type: z.literal('eatbid:renew-sign-in') }),
   z.strictObject({ type: z.literal('eatbid:businesses') }),
   z.strictObject({ type: z.literal('eatbid:readiness') }),
   z.strictObject({
@@ -117,10 +118,12 @@ export function helpPageUrl(siteOrigin: string, anchor: string): string {
 function serverCall(
   client: ServerClient,
   request: Exclude<PanelRequest, { type: 'eatbid:open-site' | 'eatbid:open-help' | 'eatbid:open-work' }>,
-): Promise<ServerResult> {
+): Promise<ServerResult | null> {
   switch (request.type) {
     case 'eatbid:compatibility': return client.compatibility();
     case 'eatbid:session': return client.session();
+    // 답을 기다렸다 null을 준다. 먼저 답하면 크롬이 연장을 마치기 전에 service worker를 재울 수 있다.
+    case 'eatbid:renew-sign-in': return client.renewSignIn();
     case 'eatbid:businesses': return client.businesses();
     case 'eatbid:readiness': return client.readiness();
     case 'eatbid:eat-observation': return client.recordEatObservation(request.businessId, request.observation);

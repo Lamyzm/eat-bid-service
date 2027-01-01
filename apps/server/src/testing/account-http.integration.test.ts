@@ -8,6 +8,7 @@ import {
   sessionV1Operations,
 } from "@eatbid/contracts";
 import { createApp } from "../bootstrap/create-app";
+import { SESSION_PATH } from "../platform/auth/auth-instance";
 import { parseEnvironment } from "../platform/config/environment";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../../fixtures/auth-session.fixture";
 
 const origin = "http://localhost:3000";
+const extensionOrigin = `chrome-extension://${"p".repeat(32)}`;
 const sessionPath = sessionV1Operations.getCurrentSession.buildPath({ path: undefined });
 const initializePath = meV1Operations.initializeCurrentAccount.buildPath({ path: undefined });
 const businessesPath = meV1Operations.listMyBusinesses.buildPath({ path: undefined });
@@ -30,7 +32,7 @@ function environmentFor(databaseUrl: string, withAuth: boolean) {
   return parseEnvironment({
     NODE_ENV: "test",
     PORT: "0",
-    CORS_ORIGINS: origin,
+    CORS_ORIGINS: `${origin},${extensionOrigin}`,
     DATABASE_URL: databaseUrl,
     ...(withAuth
       ? {
@@ -273,11 +275,33 @@ describe("계정 HTTP 경계", () => {
     });
   }, 300_000);
 
+  test("허용 목록의 확장은 배포와 같은 조립에서도 로그인을 연장하고 목록에 없는 확장은 못 한다", async () => {
+    await withAccountDatabase(async ({ api, apiUrl, owner }) => {
+      const { auth } = createTestAuth(api);
+      const { expiresIn, updateAge } = (await auth.$context).sessionConfig;
+      const session = await signInThroughAdapter(auth, { email: "http-renewal@example.com", expiresInSeconds: expiresIn - updateAge - 60 });
+      const secondsLeft = async () => {
+        const [row] = await owner.unsafe(`select extract(epoch from "expiresAt" - now())::int as seconds from app.auth_session`);
+        return Number(row!.seconds);
+      };
+
+      await withServer(apiUrl, true, async (server) => {
+        const renewFrom = async (from: string) =>
+          (await request(server).post(SESSION_PATH).set("cookie", session.headers.get("cookie")!).set("origin", from).send({})).status;
+
+        expect(await renewFrom(`chrome-extension://${"a".repeat(32)}`)).toBe(403);
+        expect(await secondsLeft()).toBeLessThan(expiresIn - updateAge);
+        expect(await renewFrom(extensionOrigin)).toBe(200);
+        expect(await secondsLeft()).toBeGreaterThan(expiresIn - 60);
+      });
+    });
+  }, 300_000);
+
   test("인증을 켜지 않은 배포는 세션 조회를 200 미로그인으로 위장하지 않는다", async () => {
     await withAccountDatabase(async ({ apiUrl }) => {
       await withServer(apiUrl, false, async (server) => {
         const response = await request(server).get(sessionPath);
-        const provider = await request(server).get("/api/auth/get-session");
+        const provider = await request(server).get(SESSION_PATH);
 
         expect(response.status).toBe(503);
         expect(response.body.code).toBe("DEPENDENCY_UNAVAILABLE");

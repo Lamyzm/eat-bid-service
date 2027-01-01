@@ -14,6 +14,7 @@ import { panelPresence, type PanelPresenceHost } from './panel-presence';
 type BackgroundRequest =
   | { readonly type: 'eatbid:compatibility' }
   | { readonly type: 'eatbid:session' }
+  | { readonly type: 'eatbid:renew-sign-in' }
   | { readonly type: 'eatbid:businesses' }
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
   | { readonly type: 'eatbid:readiness' }
@@ -114,6 +115,9 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     updateExtension: () => host.runtime.sendMessage({ type: 'eatbid:update' }).then(
       (answer) => (typeof answer === 'object' && answer !== null ? (answer as { status?: unknown }).status : undefined),
     ),
+    renewSignIn: () => {
+      void host.runtime.sendMessage({ type: 'eatbid:renew-sign-in' } satisfies BackgroundRequest).catch(() => undefined);
+    },
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
     },
