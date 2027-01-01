@@ -4,11 +4,13 @@
  *
  * 순서는 읽기 → 계획 → (새 번호가 있으면) 잠금 → 다시 읽기 → 다시 계획 → 저장 → 값이다. 저장하지 못한 공고는 값을 내지 않고 읽지 못함으로 닫는다.
  * 저장하지 않은 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다.
+ *
+ * 공고가 많고 그 지역의 사업장이 많으면 계획을 세우는 데 오래 걸린다. 공고마다 다른 요청에 차례를 준다(#1451).
  */
 import type { Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../../../../platform/database/unit-of-work";
-import { isOutOfSeat } from "../../../../entitlement/application/auction-amount-access";
+import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import { businessValueFor, READ_FAILED, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
@@ -47,15 +49,15 @@ export class DecideTicketValues implements AccountValueGate {
 
   async decide(input: DecideAccountValuesInput): Promise<AccountValues> {
     const { businesses } = input.valued;
-    const closed = input.purpose.kind === "closed";
+    const work = new LongComputation();
     const targets = new Map(input.rows.flatMap((row) => {
-      const target = targetOf(row, closed);
+      const target = targetOf(row);
       return target === null ? [] : [[target.auctionAttemptId, target] as const];
     }));
     const read = targets.size === 0 || businesses.length === 0
       ? null
-      : await this.reads.read("split", () => this.resolve(input, [...targets.values()]));
-    const resolved = read?.ok === true ? await this.saved(input, read.value) : null;
+      : await this.reads.read("split", () => this.resolve(input, [...targets.values()], work));
+    const resolved = read?.ok === true ? await this.saved(input, read.value, work) : null;
     const planned = new Map((resolved?.planned ?? []).map((entry) => [entry.round.target.auctionAttemptId, entry]));
     const valueOf = (row: AccountValueAuction, businessNumber: string): BusinessValueRecord => {
       const target = targets.get(row.auction.auctionAttemptId);
@@ -67,29 +69,29 @@ export class DecideTicketValues implements AccountValueGate {
       return entry.unsaved === true && unsavedFor(entry.plan, businessNumber) ? READ_FAILED : ticketValueOf(entry.plan, member, target, resolved.facts);
     };
     return new AccountValues(
-      new Map(input.rows.map((row) => [
+      new Map(await work.map(input.rows, (row) => [
         row.auction.auctionAttemptId,
         new Map(businesses.map((business) => [business.registeredBusinessId, valueOf(row, business.businessNumber)] as const)),
-      ])),
+      ] as const)),
       new Set(targets.keys()),
     );
   }
 
   /** 저장한 번호를 읽고, 물은 사업장에 번호가 없는 공고만 재료를 읽어 다시 계획한다. 모두 번호가 있으면 재료를 읽지 않는다. */
-  private resolve(input: DecideAccountValuesInput, targets: readonly TicketTarget[]): Promise<Resolved> {
+  private resolve(input: DecideAccountValuesInput, targets: readonly TicketTarget[], work: LongComputation): Promise<Resolved> {
     return this.transactions.run(async (transaction) => {
       const rounds = await ticketRoundsOf(this.store, transaction, { ...input, asked: askedNumbersOf(input), targets });
       if (rounds.length === 0) return { planned: [], facts: null };
       const states = await this.readStates(transaction, rounds);
       const closed = input.purpose.kind === "closed";
-      const planAll = (chosen: readonly TicketRound[], facts: TicketFacts | null) => chosen.map((round): PlannedRound => ({
+      const planAll = (chosen: readonly TicketRound[], facts: TicketFacts | null) => work.map(chosen, (round): PlannedRound => ({
         round, plan: planNoticeTickets({ ...round, state: states(round), closed, facts }),
       }));
-      const first = planAll(rounds, null);
+      const first = await planAll(rounds, null);
       const undecided = first.filter((entry) => entry.plan.unnumbered.size > 0);
       if (undecided.length === 0) return { planned: first, facts: null };
       const facts = await this.readFacts(transaction, input.asOf, undecided, undecided.flatMap(({ round }) => states(round).tickets));
-      const again = new Map(planAll(undecided.map((entry) => entry.round), facts).map((entry) => [entry.round, entry]));
+      const again = new Map((await planAll(undecided.map((entry) => entry.round), facts)).map((entry) => [entry.round, entry]));
       return { planned: first.map((entry) => again.get(entry.round) ?? entry), facts };
     });
   }
@@ -125,7 +127,7 @@ export class DecideTicketValues implements AccountValueGate {
   }
 
   /** 새 번호를 저장한다. 저장하지 못하면 그 공고들만 `unsaved`로 표시한다. 마감 뒤에는 저장하지 않는다. */
-  private async saved(input: DecideAccountValuesInput, resolved: Resolved): Promise<Resolved> {
+  private async saved(input: DecideAccountValuesInput, resolved: Resolved, work: LongComputation): Promise<Resolved> {
     const adding = resolved.planned.filter((entry) => entry.plan.added.length > 0);
     if (input.purpose.kind === "closed" || adding.length === 0) return resolved;
     const rounds = adding.map((entry) => entry.round);
@@ -133,7 +135,7 @@ export class DecideTicketValues implements AccountValueGate {
       await this.store.lock(transaction, auctionsOf(rounds));
       // 잠그기 전에 다른 요청이 저장했을 수 있어 다시 읽고 다시 정한다. 재료는 이 요청이 읽은 것을 그대로 쓴다.
       const states = await this.readStates(transaction, rounds);
-      const again = rounds.map((round): PlannedRound => ({
+      const again = await work.map(rounds, (round): PlannedRound => ({
         round, plan: planNoticeTickets({ ...round, state: states(round), closed: false, facts: resolved.facts }),
       }));
       const tickets = again.flatMap((entry) => entry.plan.added);
@@ -158,12 +160,11 @@ function askedNumbersOf({ purpose, valued }: DecideAccountValuesInput): readonly
     .map((business) => business.businessNumber);
 }
 
-/** 번호표로 답할 공고다. 자리 밖 공고는 마감 뒤에만 이미 받은 값을 찾으려고 묻는다. */
-function targetOf(row: AccountValueAuction, closed: boolean): TicketTarget | null {
-  const { auctionAttemptId, baseAmount, floorRate } = row.auction;
-  const inSeat = row.access?.kind === "granted";
-  if (baseAmount === null || floorRate !== LEARNED_PICK_FLOOR_RATE || !(inSeat || (closed && isOutOfSeat(row.access)))) return null;
-  return { auctionAttemptId, baseAmount, floorRate, rule: row.rule, inSeat };
+/** 번호표로 답할 공고다. */
+function targetOf({ access, auction, rule }: AccountValueAuction): TicketTarget | null {
+  const { auctionAttemptId, baseAmount, floorRate } = auction;
+  if (access?.kind !== "granted" || baseAmount === null || floorRate !== LEARNED_PICK_FLOOR_RATE) return null;
+  return { auctionAttemptId, baseAmount, floorRate, rule };
 }
 
 /** 번호를 주지 않는 공고(하한 88%, 자리 밖, 이용권 없음, 기초금액 없음)의 칸이다. 업체와 상관없이 같은 까닭이라 업체 결정을 넘기지 않는다. */

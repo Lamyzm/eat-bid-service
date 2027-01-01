@@ -184,6 +184,21 @@ export function shownValuesQuery(query: TicketStateQuery): SQL {
      order by record.last_served_at desc, record.bid_display_record_id desc`;
 }
 
+export type SeenLineRow = Readonly<{ auction_attempt_id: string; supplier_party_id: string | null; method: string; rate: string }>;
+
+/** 계정 하나의 화면이 이 공고들에서 보인 줄 가운데 번호의 값일 수 있는 것이다. 마감 뒤에 고른 값은 장부에 남기지 않으므로 모두 마감 전에 보인 줄이다. */
+export function seenLinesQuery(query: { readonly workspaceId: bigint; readonly auctionAttemptIds: readonly bigint[] }): SQL {
+  return sql`
+    select record.auction_attempt_id::text as auction_attempt_id,
+           record.supplier_party_id::text as supplier_party_id,
+           record.method,
+           record.first_base_relative_rate::text as rate
+      from app.bid_display_record record
+     where record.workspace_id = ${query.workspaceId}::bigint
+       and record.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
+       and record.method in ('learned', 'national-rule')`;
+}
+
 /** 조회 하나의 줄 전부를 JSON 배열 한 칸으로 만든다. 꼴이 다른 두 조회를 한 문장에 담아 같은 시점에서 읽고, 요청의 SQL 수를 줄인다(ADR 0125). */
 export function rowsAsJson(query: SQL): SQL {
   return sql`(select coalesce(json_agg(entry), '[]'::json) from (${query}) entry)`;

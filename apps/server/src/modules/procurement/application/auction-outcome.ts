@@ -3,8 +3,8 @@
  * 사실·같은 말 규칙으로 모으고, 명단 공개 전에는 결과를 싣지 않는 경계를 소유한다(06 §6.1 ③, #931).
  *
  * 줄 하나의 값·말은 장부(`auction-ledger-row`·`my-auction-ledger-result`)가 정한다. 여기서 더하는 것은 계정 사업장 전부를 한 칸씩 채우는 `안 넣음`,
- * 명단의 개찰 순위, 내 값과 낙찰 값의 %p 차, 마감 전에 받은 값이다. `shownValue`는 넣었는지와 상관없이 사업장마다 마감 전에 마지막으로 본 값이다(#1617).
- * 번호로 받은 값(`ReceivedValues`)이 먼저고, 없으면 화면 장부의 값이다. 지금 다시 계산한 값으로 채우지 않는다.
+ * 명단의 개찰 순위, 내 값과 낙찰 값의 %p 차, 마감 전에 본 값이다. `shownValue`는 넣었는지와 상관없이 사업장마다 이 계정이 마감 전에 본 값이다(#1617).
+ * 고르는 규칙은 개찰 전 칸과 함께 `DecideBeforeOpeningValues`가 정한다. 지금 다시 계산한 값으로 채우지 않는다.
  *
  * 개찰 전·명단 대기 상태에 물으면(`include=before-opening`, #1245) 사업장마다 넣은 금액과 eatbid 값 칸을 `DecideBeforeOpeningValues`에서 받아 싣는다.
  * 그 칸은 마감 전이면 보인 값을 화면 장부에 남긴다 — 이 조회가 쓰기를 따르는 유일한 갈래다.
@@ -36,7 +36,6 @@ import type { AuctionReader } from "./auction-reader";
 import type { BeforeOpeningRecord, DecideBeforeOpeningValues } from "../auction-detail/application/before-opening-values";
 import { ROSTER_PUBLISH_DELAY, rosterPublished } from "../shared/roster-publication/application/roster-publication";
 import type { ServedValueRecord } from "../auction-detail/application/before-opening-fact-reader";
-import type { ReceivedValueOf, ReceivedValues } from "../shared/value-split/application/received-values";
 import type { AuctionRosterReader } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { AuctionNotFound } from "./find-auction";
@@ -115,8 +114,6 @@ interface RoundRead {
   /** 확장이 이 회차에서 넣은 금액을 관측한 사업장이다. */
   readonly observed: ReadonlySet<bigint>;
   readonly passPeriods: readonly AccountPassPeriod[];
-  /** 사업장이 마감 전에 번호로 받은 값이다(ADR 0148). 번호가 없으면 넘긴 값을 그대로 준다. 회차 사실을 읽지 않았으면 null이다. */
-  readonly received: ReceivedValueOf | null;
 }
 
 export class GetMyAuctionOutcome {
@@ -130,7 +127,6 @@ export class GetMyAuctionOutcome {
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
     private readonly beforeOpening: Pick<DecideBeforeOpeningValues, "decide" | "servedBeforeClose">,
-    private readonly received: ReceivedValues,
   ) {}
 
   execute(input: {
@@ -227,7 +223,7 @@ export class GetMyAuctionOutcome {
     // 소유 판정을 사실 조회보다 먼저 한다.
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
     const parties = partiesOf(selected);
-    const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [], received: null };
+    const empty = { selected, roundSummaryBuildId: null, facts: [], parties: new Set(parties), observed: new Set<bigint>(), passPeriods: [] };
     if (input.organizationId === null) return empty;
     const roundSummaryBuildId = (await this.ledger.roundSummaryBasis(handle))?.buildId ?? null;
     if (roundSummaryBuildId === null) return empty;
@@ -249,7 +245,6 @@ export class GetMyAuctionOutcome {
       parties: new Set(parties),
       observed: new Set(observed.filter((entry) => entry.round.auctionAttemptId === input.auctionAttemptId).map((entry) => entry.registeredBusinessId)),
       passPeriods: await this.ledger.listPassPeriods(handle, input.workspaceId),
-      received: await this.received.read(handle, input),
     };
   }
 
@@ -298,9 +293,8 @@ interface BeforePassLookups {
 const NO_LOOKUPS: BeforePassLookups = { byParty: new Map(), valueBuild: null };
 
 /**
- * 사업장이 마감 전에 마지막으로 본 값이다. 이용권 밖이면 그때 값을 봤더라도 `outside-pass`다. 업체로 이어지지 않은 사업장도 번호나 전국 규칙 값을 받으므로
- * 회차의 기초금액으로 금액을 낸다. 번호는 같은 공고를 연 다른 계정의 요청으로도 정해진다. 그래서 이 계정이 본 기록이 없으면 번호가 있어도 값을 내지
- * 않는다(ADR 0156 결정 2).
+ * 사업장이 마감 전에 본 값이다. 이용권 밖이면 그때 값을 봤더라도 `outside-pass`다. 업체로 이어지지 않은 사업장도 번호나 전국 규칙 값을 받으므로 회차의
+ * 기초금액으로 금액을 낸다.
  */
 function shownValueOf(
   { registeredBusinessId }: MyLedgerBusiness,
@@ -311,12 +305,11 @@ function shownValueOf(
   if (!insidePass(read.passPeriods, openedAt)) return { state: "none", reason: "outside-pass" };
   const seen = served.get(registeredBusinessId);
   if (seen === undefined) return { state: "none", reason: "not-computed" };
-  const fromLedger: LedgerEatbid = {
+  return {
     state: "value",
     value: { rate: seen.baseRelativeRate, amount: ledgerAmount(baseAmount, seen.baseRelativeRate) },
     modelVersion: seen.methodVersion,
   };
-  return read.received === null ? fromLedger : read.received(registeredBusinessId, baseAmount, fromLedger);
 }
 
 function factOf({ supplierPartyId }: MyLedgerBusiness, read: RoundRead): AuctionLedgerFactRecord | undefined {

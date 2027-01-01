@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { canonicalDecimal, krw } from "@eatbid/domain";
 
-import { pastFirms, pastTicketOf, PAST_BASE, PAST_OWN_CELL } from "../../../../../../fixtures/past-splits.fixture";
-import { needsLists, needsOrder, pastFirmsOf, pastRoundOf, valuesWithoutNotice, type PastSplitTarget } from "./past-rounds";
+import { pastFirms, pastTicketOf, PAST_BASE, PAST_OWN_CELL, seenLineOf } from "../../../../../../fixtures/past-splits.fixture";
+import { needsLists, needsOrder, needsSeenLines, pastFirmsOf, pastRoundOf, valuesWithoutNotice, type PastSplitTarget } from "./past-rounds";
 
 const AUCTION = 900n;
 const FIRMS = pastFirms([71n, 72n, 73n]);
@@ -21,7 +21,8 @@ describe("지난 공고에서 함께 값을 정할 업체", () => {
 });
 
 describe("지난 공고에서 받은 번호", () => {
-  const roundOf = (tickets: Parameters<typeof pastRoundOf>[2], target = targetOf(71n, 72n, 73n)) => pastRoundOf(FIRMS, target, tickets).account;
+  const roundOf = (tickets: Parameters<typeof pastRoundOf>[2], target = targetOf(71n, 72n, 73n), seen: Parameters<typeof pastRoundOf>[3] = []) =>
+    pastRoundOf(FIRMS, target, tickets, seen).account;
   const ticketsIn = (account: ReturnType<typeof roundOf>) => account.firms.map((firm) => firm.ticket?.cell ?? null);
   const EARLIER = krw(canonicalDecimal("9000000.00", 2));
 
@@ -49,10 +50,25 @@ describe("지난 공고에서 받은 번호", () => {
     expect(account.firms[0]!.ticket).toEqual({ cell: 9998, modelId: "national" });
     expect(account.basisSupplierPartyId).toBeNull();
   });
+
+  test("K2가 없는 업체의 번호는 이 계정이 본 적이 있을 때만 값이다. 다른 고객이 연 공고에만 값이 보이면 그 고객이 있다는 사실이 드러난다(#1594)", () => {
+    const ticket = pastTicketOf(AUCTION, 72n, 9976, 1);
+    const target = targetOf(71n);
+    expect(needsSeenLines(FIRMS, target, [ticket])).toBe(true);
+    expect(needsSeenLines(FIRMS, targetOf(71n, 72n), [ticket])).toBe(false);
+    expect(ticketsIn(roundOf([ticket], target))).toEqual([null, null, null]);
+    expect(ticketsIn(roundOf([ticket], target, [seenLineOf(ticket, 71n)]))).toEqual([null, null, null]);
+    expect(ticketsIn(roundOf([ticket], target, [seenLineOf(ticket, 72n)]))).toEqual([null, 9976, null]);
+    // 보지 않은 번호도 이 공고에서 나간 값이라 다른 업체의 값을 정할 때는 비켜 간다.
+    expect(roundOf([ticket], target).givenCells).toEqual([9976]);
+    // K2가 있는 업체의 번호는 본 적이 없어도 그대로 낸다. 값이 있다는 사실이 새로 드러나지 않는다.
+    expect(ticketsIn(roundOf([ticket], targetOf(71n, 72n)))).toEqual([null, 9976, null]);
+  });
 });
 
 describe("공고 사실을 더 읽을지 정하기", () => {
-  const roundOf = (target: PastSplitTarget, ...tickets: Parameters<typeof pastRoundOf>[2]) => pastRoundOf(FIRMS, target, tickets);
+  const roundOf = (target: PastSplitTarget, ...tickets: Parameters<typeof pastRoundOf>[2]) =>
+    pastRoundOf(FIRMS, target, tickets, tickets.map((ticket) => seenLineOf(ticket, ticket.registeredBusinessId + 60n)));
 
   test("한 곳만 값이 있고 그 값이 K2 그대로면 재생 성적의 값과 낙찰을 쓴다", () => {
     const own = { cell: PAST_OWN_CELL, won: true, modelId: "k2" as const };

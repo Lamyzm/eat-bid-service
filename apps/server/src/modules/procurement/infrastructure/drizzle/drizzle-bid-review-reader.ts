@@ -132,6 +132,9 @@ export function bidReviewRoundsQuery(input: {
   `;
 }
 
+/**
+ * 계정에 보인 방법마다의 값이다. 사업장 하나가 받은 전국 규칙 번호(ADR 0156)는 1순위가 아니라 빼낸다. 세면 전국 규칙의 성적에 다른 순위의 값이 섞인다.
+ */
 export function bidReviewLedgerQuery(input: { readonly workspaceId: bigint; readonly auctionAttemptIds: readonly bigint[] }): SQL {
   return sql`
     select record.auction_attempt_id, record.method, record.method_version, record.floor_rate::text as floor_rate,
@@ -140,6 +143,7 @@ export function bidReviewLedgerQuery(input: { readonly workspaceId: bigint; read
       from app.bid_display_record record
      where record.workspace_id = ${input.workspaceId}::bigint
        and record.auction_attempt_id = any(${bigintArrayLiteral(input.auctionAttemptIds)}::bigint[])
+       and not (record.method = 'national-rule' and record.method_version like '%+split-%')
      order by record.auction_attempt_id, record.method, record.first_served_at
   `;
 }

@@ -6,7 +6,7 @@
  */
 import { BID_POSITION_RULE, positionAmount } from "../../../domain/bid-position-rule";
 import { multipleText } from "../../../domain/market-position-pick";
-import { planTickets, TICKET_RULE_VERSION, type PlannedTicket, type TicketSource } from "../domain/plan-tickets";
+import { planTickets, ticketMethodVersion, type PlannedTicket, type TicketSource } from "../domain/plan-tickets";
 import { fixedCellOf } from "../domain/ticket-fixing";
 import { bidCountIn, countingMonthsOf, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
 import { byNumber, ticketOrder, type TicketContender } from "../domain/ticket-order";
@@ -210,18 +210,16 @@ function basisCarriedFrom(ticket: StoredTicket): TicketBasis {
   return { method, methodVersion, basisPeriod, basisObservedThrough, basisCount, basisSupplierPartyId };
 }
 
-/** 첫 칸이 아닌 값에는 규칙 버전을 붙인다. 모형이 그 업체에 직접 고른 값과 섞어 세지 않게 하려는 것이다. */
 function basisOf(list: ReadyList | null, reason: PlannedTicket["reason"]): TicketBasis {
-  const versionOf = (version: string) => reason === "own" ? version : `${version}+${TICKET_RULE_VERSION}`;
   if (list === null) {
     return {
-      method: "national-rule", methodVersion: versionOf(BID_POSITION_RULE.version),
+      method: "national-rule", methodVersion: ticketMethodVersion(BID_POSITION_RULE.version, reason),
       basisPeriod: null, basisObservedThrough: null, basisCount: null, basisSupplierPartyId: null,
     };
   }
   return {
     method: "learned",
-    methodVersion: versionOf(list.modelVersion),
+    methodVersion: ticketMethodVersion(list.modelVersion, reason),
     basisPeriod: list.trainingPeriod,
     basisObservedThrough: list.computedAt,
     basisCount: list.memoryRounds,

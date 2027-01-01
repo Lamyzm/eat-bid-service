@@ -41,7 +41,7 @@ function entry(supplierPartyId: bigint | null, method: BidDisplayEntry["method"]
 }
 
 describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
-  test("마감 전 보인 값은 나중에 보인 것이 앞이고, 마감 뒤 처음 보인 줄과 아침 갱신 줄은 읽지 않는다", async () => {
+  test("마감 전 보인 값은 나중에 보인 것이 앞이고 업체 없는 번호의 줄도 읽으며, 마감 뒤 처음 보인 줄과 아침 갱신 줄은 읽지 않는다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
       const initialized = await account.initializeAccount({ subject: "before-opening-1", workspaceName: "내 워크스페이스" });
@@ -50,6 +50,9 @@ describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
       await ledger.record({ workspaceId, servedAt: at("09:00"), entries: [entry(7701n, "learned", "88.1000"), entry(null, "national-rule", "88.0500")] });
       // 같은 업체가 마감 전에 다른 값을 받았다. 나중 값이 앞이고, 앞서 본 값도 남는다.
       await ledger.record({ workspaceId, servedAt: at("12:00"), entries: [entry(7701n, "segment-pick", "88.2000")] });
+      // 전국 규칙의 다음 순위를 받은 업체와, 업체로 이어지지 않은 사업장이 받은 K2 번호다.
+      await ledger.record({ workspaceId, servedAt: at("12:10"), entries: [entry(7702n, "national-rule", "88.0900")] });
+      await ledger.record({ workspaceId, servedAt: at("12:20"), entries: [entry(null, "learned", "88.0700"), entry(null, "market-pick", "88.9100")] });
       // 물은 적 없는 업체, 아침 갱신 줄, 마감 뒤에 처음 보인 줄은 읽지 않는다.
       await ledger.record({ workspaceId, servedAt: at("12:30"), entries: [entry(7799n, "learned", "88.9000"), entry(null, "morning-habit", "88.7000")] });
       await ledger.record({ workspaceId, servedAt: at("16:00"), entries: [entry(7701n, "market-pick", "88.4000"), entry(null, "national-rule", "88.6000")] });
@@ -57,6 +60,8 @@ describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
       const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client: api }) as unknown as AuctionReadDatabase);
       const served = await reader.servedBefore({ workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n, 7702n] });
       expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.methodVersion} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`)).toEqual([
+        "계정 learned test-1 88.0700 2026-11-30T12:20:00Z",
+        "7702 national-rule test-1 88.0900 2026-11-30T12:10:00Z",
         "7701 segment-pick test-1 88.2000 2026-11-30T12:00:00Z",
         "계정 national-rule test-1 88.0500 2026-11-30T09:00:00Z",
         "7701 learned test-1 88.1000 2026-11-30T09:00:00Z",

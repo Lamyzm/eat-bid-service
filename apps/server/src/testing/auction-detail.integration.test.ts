@@ -24,6 +24,7 @@ import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastruct
 import { toMyAuctionOutcomeResponse } from "../modules/procurement/presentation/http/auction-detail.presenter";
 import { toAwardPointsResponse } from "../modules/procurement/presentation/http/award-points.presenter";
 import { ReceivedValues } from "../modules/procurement/shared/value-split/application/received-values";
+import { DrizzleTicketStore } from "../modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-ticket-store";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
@@ -147,7 +148,6 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         fixedClock(Temporal.Instant.from(now)),
         // 개찰 전 칸은 묻지 않는다. 그 칸의 읽기는 `before-opening-fact.integration.test.ts`가 맡는다.
         { decide: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); }, servedBeforeClose: async () => new Map() },
-        new ReceivedValues(null),
       ).execute({ workspaceId: workspace.workspaceId, auctionAttemptId }));
 
       const early = await read(8101n, "2026-09-05T05:19:00Z");
@@ -215,6 +215,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         { compute: unused },
         new DrizzleBeforeOpeningFactReader(database),
         ledger,
+        new ReceivedValues({ snapshot, businesses: new DrizzleRegisteredBusinessReader(), tickets: new DrizzleTicketStore() }),
       );
       const shownIn = async (workspaceId: bigint) => {
         const record = await Effect.runPromise(new GetMyAuctionOutcome(
@@ -227,7 +228,6 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
           new DrizzleLearnedPickReader(database),
           fixedClock(Temporal.Instant.from("2026-09-06T06:00:00Z")),
           beforeOpening,
-          new ReceivedValues(null),
         ).execute({ workspaceId, auctionAttemptId: 8102n }));
         const response = myAuctionOutcomeV1ResponseSchema.parse(toMyAuctionOutcomeResponse(record));
         if (response.state !== "opened") throw new Error("개찰 결과여야 한다");

@@ -6,7 +6,8 @@ import { bidRate, canonicalDecimal, krw, Temporal, type Money } from "@eatbid/do
 
 import type { PastAccountFirm } from "../src/modules/procurement/shared/value-split/application/past-rounds";
 import type { PastNoticeReader } from "../src/modules/procurement/shared/value-split/application/past-splits";
-import type { StoredTicket } from "../src/modules/procurement/shared/value-split/application/ticket-store";
+import { cellValueOf } from "../src/modules/procurement/shared/value-split/application/cell-value";
+import type { AuctionSeenLine, StoredTicket } from "../src/modules/procurement/shared/value-split/application/ticket-store";
 import type { PastBid, PastNotice } from "../src/modules/procurement/shared/value-split/domain/past-value-split";
 import { kstMonth } from "../src/modules/procurement/domain/kst-month";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio } from "../src/modules/procurement/domain/market-position-pick";
@@ -35,6 +36,14 @@ export function pastTicketOf(auctionAttemptId: bigint, supplierPartyId: bigint, 
     registeredBusinessId: supplierPartyId - 60n, baseAmount: PAST_BASE, sequence, orderingBidCount: 0, floorRate: bidRate(canonicalDecimal("90.000", 3)), cell,
     amount: krw(canonicalDecimal(`${900 * cell}.00`, 2)), reason: sequence === 1 ? "own" : "next", method: "learned", methodVersion: "0123456789ab+split-3",
     basisPeriod: null, basisObservedThrough: null, basisCount: null, basisSupplierPartyId: supplierPartyId, ...overrides,
+  };
+}
+
+/** 이 번호를 계정 화면이 보인 줄이다. 업체로 이어진 사업장의 줄이다. */
+export function seenLineOf(ticket: StoredTicket, supplierPartyId: bigint | null, workspaceId = PAST_WORKSPACE): AuctionSeenLine & { readonly workspaceId: bigint } {
+  return {
+    auctionAttemptId: ticket.auctionAttemptId, workspaceId, supplierPartyId, method: ticket.method,
+    baseRelativeRate: cellValueOf(ticket.cell, ticket.baseAmount).rate,
   };
 }
 

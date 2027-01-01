@@ -270,14 +270,41 @@ describe("같은 공고를 보는 다른 고객", () => {
     expect([store.tickets, store.calls.append]).toEqual([[], 0]);
   });
 
-  test("마감 뒤에는 자리 밖 공고라도 받은 값을 내고, 받은 값이 없으면 값을 내지 않는다", async () => {
+  test("자리 밖 공고는 마감 뒤에도 번호를 찾지 않는다. 그때 본 값은 화면 장부를 읽는 쪽이 낸다(#1594)", async () => {
     const store = storeOf([GANA]);
     const closed = { kind: "closed" } as const;
     await ticketAccountValues(store).decide(ticketInput([GANA], [ticketRow(1n)]));
     store.seatAccounts = [];
     const outside = [1n, 2n].map((id) => ({ ...ticketRow(id), access: { kind: "withheld", reason: "out-of-seat" } as const }));
     const values = await ticketAccountValues(store).decide(ticketInput([GANA], outside, { purpose: closed }));
-    expect(values.of(1n, GANA.id)).toMatchObject({ kind: "value", source: { kind: "assigned" } });
-    expect(values.of(2n, GANA.id)).toEqual({ kind: "not-offered" });
+    expect([1n, 2n].map((id) => values.of(id, GANA.id))).toEqual([{ kind: "not-offered" }, { kind: "not-offered" }]);
+  });
+
+  test("공고마다 밀린 다른 요청에 차례를 준다", async () => {
+    const store = storeOf([GANA, HAEDEUL]);
+    const readNotices = store.readOpenings.bind(store);
+    // 공고 하나의 계획이 한 조각(8ms)보다 오래 걸리게 한다.
+    store.readOpenings = async (transaction, query) => {
+      const openings = await readNotices(transaction, query);
+      return { ...openings, notices: new Map([...openings.notices].map(([id, notice]) => [id, Object.defineProperty({ ...notice }, "postedAt", {
+        get: () => {
+          const until = performance.now() + 10;
+          while (performance.now() < until);
+          return notice.postedAt;
+        },
+      })])) };
+    };
+    const rows = [1n, 2n, 3n, 4n, 5n].map((id) => ticketRow(id));
+    let resolved = false;
+    let turns = 0;
+    const otherRequest = () => {
+      if (resolved) return;
+      turns += 1;
+      setImmediate(otherRequest);
+    };
+    setImmediate(otherRequest);
+    await ticketAccountValues(store).decide(ticketInput([GANA], rows));
+    resolved = true;
+    expect(turns).toBeGreaterThanOrEqual(rows.length - 1);
   });
 });

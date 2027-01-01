@@ -80,6 +80,11 @@ export interface NoticeValueRowsInput {
   readonly shownNational: boolean;
   /** 값을 묻는 까닭이다. `closed`가 아니면 번호가 없는 사업장에 번호를 저장한다(ADR 0148). */
   readonly purpose: AccountValuePurpose["kind"];
+  /**
+   * 참이면 지금의 이용권과 자리를 묻지 않고 모두 볼 수 있는 것으로 고른다. 지난 공고에서 화면 장부의 전국 줄을 이 사업장이 본 것인지 가릴 때만 쓴다. 이렇게
+   * 고른 금액은 응답에 싣지 않는다.
+   */
+  readonly ignoresAccess?: true;
 }
 
 export interface NoticeValueRows {
@@ -117,7 +122,9 @@ export class ComputeNoticeValueRows {
       }),
       // 이용권을 기초금액과 상관없이 묻는다 — 문이 기초금액 확인보다 앞서야 이용권 없는 계정의 값 유무가 드러나지 않는다(#1246 E5). 하한율이
       // 값을 내는 하한율이 아닌 공고는 이용권과 상관없이 값이 없어 묻지 않는다. 판정 map에 빠진 공고는 받는다고 보지 않는다(fail-closed).
-      this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: gated.map((auction) => auction.auctionAttemptId) }),
+      input.ignoresAccess === true
+        ? new Map(gated.map((auction) => [auction.auctionAttemptId, { kind: "granted" as const }]))
+        : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: gated.map((auction) => auction.auctionAttemptId) }),
     ]);
     const targets = pickMyLedgerBusinesses(valued.businesses, input.businessIds);
     const accessOf = (auction: NoticeValueAuction) => access.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const };

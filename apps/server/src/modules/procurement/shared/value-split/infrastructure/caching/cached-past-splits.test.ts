@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal, type Clock } from "@eatbid/domain";
 
 import {
-  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastFirms, PAST_BASE, PAST_OWN_CELL, type PastAuction,
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastFirms, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, type PastAuction,
 } from "../../../../../../../fixtures/past-splits.fixture";
 import { MemoryTicketStore } from "../../../../../../../fixtures/ticket-values.fixture";
 import type { PastSplitTarget } from "../../application/past-rounds";
@@ -14,7 +14,7 @@ const PARTIES = [71n, 72n, 73n];
 const targetOf = (auction: PastAuction, own: Readonly<Record<string, number>> = { 71: PAST_OWN_CELL, 72: PAST_OWN_CELL, 73: PAST_OWN_CELL }): PastSplitTarget =>
   ({ auctionAttemptId: auction.id, baseAmount: PAST_BASE, own: new Map(Object.entries(own).map(([party, cell]) => [BigInt(party), { cell, won: true }])) });
 const queryOf = (targets: readonly PastSplitTarget[], overrides: Partial<PastSplitQuery> = {}): PastSplitQuery =>
-  ({ firms: pastFirms(PARTIES), scoreBuildId: 811n, targets, ...overrides });
+  ({ workspaceId: PAST_WORKSPACE, firms: pastFirms(PARTIES), scoreBuildId: 811n, targets, ...overrides });
 
 function harness(auctions = pastAuctionsFrom("2026-06", 1, 3, PARTIES), clock: Clock = fixedClock(NOW)) {
   const reader = new MemoryPastNoticeReader([...auctions]);

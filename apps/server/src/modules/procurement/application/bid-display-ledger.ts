@@ -27,8 +27,9 @@ export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned" | "segme
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;
   /**
-   * 값을 받은 업체다. 업체 하나에 보인 값(학습 맞춤과 그 업체가 물러선 맞춤)만 채운다. 계정 전체에 보인 값(전국 공식·이번 달 맞춤·아침
-   * 갱신)은 null이다 — 한 계정의 사업장 여럿이 같은 금액을 받아도 업체마다 줄이 갈려야 중복 투찰을 업체 단위로 센다(ADR 0089 결정 5).
+   * 값을 받은 업체다. 업체 하나에 보인 값(학습 맞춤, 그 업체가 물러선 맞춤, 전국 공식에서 받은 다음 순위의 번호)만 채운다. 한 계정의 사업장 여럿이 같은
+   * 금액을 받아도 업체마다 줄이 달라야 중복 투찰을 업체 단위로 센다(ADR 0089 결정 5). 계정 전체에 보인 값(전국 공식 1순위·이번 달 맞춤·아침 갱신)과
+   * 업체로 이어지지 않은 사업장이 받은 번호는 null이다(ADR 0156 결정 2).
    */
   readonly supplierPartyId: bigint | null;
   readonly method: BidDisplayMethod;

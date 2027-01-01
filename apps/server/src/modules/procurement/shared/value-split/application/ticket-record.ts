@@ -22,8 +22,7 @@ export function ticketValueOf(plan: NoticePlan, member: ValuedMember, target: Ti
   const shown = plan.shown.get(member.businessNumber);
   if (shown !== undefined) return shownValueOf(shown, target);
   switch (plan.unnumbered.get(member.businessNumber)) {
-    // 마감 뒤에 연 자리 밖 공고다. 받은 값도 본 값도 없으면 자리 밖이라는 답만 낸다.
-    case "own": return target.inSeat ? ownValueOf(member, target, facts) : { kind: "not-offered" };
+    case "own": return ownValueOf(member, target, facts);
     case "no-rule-value": return ruleValueOf(target.rule);
     default: return NOT_COMPUTED;
   }

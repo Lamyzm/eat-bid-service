@@ -844,7 +844,7 @@ const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
-    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues, ReceivedValues,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -856,8 +856,7 @@ const getMyAuctionOutcomeProvider = {
     learned: LearnedPickReader,
     clock: Clock,
     beforeOpening: DecideBeforeOpeningValues,
-    received: ReceivedValues,
-  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening, received),
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening),
 };
 
 // 공고 상세 머리의 재공고다(#1245 D7). `open-auctions/` 기능 폴더는 옛 자리 공고 조회와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
@@ -880,7 +879,7 @@ const decideBeforeOpeningValuesProvider = {
   provide: DecideBeforeOpeningValues,
   inject: [
     DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger,
-    ACCOUNT_VALUE_GATE,
+    ACCOUNT_VALUE_GATE, ReceivedValues,
   ],
   useFactory: (
     database: Database,
@@ -890,11 +889,13 @@ const decideBeforeOpeningValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     accountValues: AccountValueGate,
+    received: ReceivedValues,
   ) => new DecideBeforeOpeningValues(
     reader,
     new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues),
     new DrizzleBeforeOpeningFactReader(database),
     ledger,
+    received,
   ),
 };
 

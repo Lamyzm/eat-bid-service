@@ -8,7 +8,7 @@ import { positionBids } from "../src/modules/procurement/domain/bid-position-rul
 import type { AccountValueAuction, DecideAccountValuesInput } from "../src/modules/procurement/shared/value-split/application/account-value-request";
 import { DecideTicketValues } from "../src/modules/procurement/shared/value-split/application/decide-ticket-values";
 import type {
-  NewTicket, NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
+  AuctionSeenLine, NewTicket, NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
 } from "../src/modules/procurement/shared/value-split/application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../src/modules/procurement/shared/value-split/domain/ticket-notice-fit";
 import type { TransactionHandle } from "../src/platform/database/unit-of-work";
@@ -66,6 +66,8 @@ export function listOf(supplierPartyId: bigint, ownCell: number, overrides: Part
 export class MemoryTicketStore implements TicketStore {
   readonly tickets: StoredTicket[] = [];
   readonly shown: ShownValue[] = [];
+  /** 계정마다 화면에 보인 줄이다. */
+  readonly seenLines: (AuctionSeenLine & { readonly workspaceId: bigint })[] = [];
   readonly notices = new Map<bigint, TicketNotice>();
   /** 업체마다의 K2 상태다. 공고마다 다르게 두려면 `listFor`를 바꾼다. */
   readonly lists = new Map<bigint, TicketList>();
@@ -75,7 +77,7 @@ export class MemoryTicketStore implements TicketStore {
   seatAccounts: readonly SeatAccount[] | null = null;
   readonly calls = { openings: 0, numbers: 0, state: 0, lists: 0, notices: 0, bidMonths: 0, lock: 0, append: 0 };
   /** 지난 값이 부르는 읽기의 횟수다. */
-  readonly pastCalls = { tickets: 0, first: 0 };
+  readonly pastCalls = { tickets: 0, first: 0, seen: 0 };
   /** 번호가 한 장이라도 있을 때 그 첫 시각이다. */
   firstAt = Temporal.Instant.from("2026-01-01T00:00:00Z");
   failing: Partial<Record<keyof MemoryTicketStore["calls"], boolean>> = {};
@@ -109,6 +111,11 @@ export class MemoryTicketStore implements TicketStore {
   async readTickets(_transaction: TransactionHandle, query: Parameters<TicketStore["readTickets"]>[1]): Promise<readonly StoredTicket[]> {
     this.pastCalls.tickets += 1;
     return this.tickets.filter((ticket) => query.auctionAttemptIds.includes(ticket.auctionAttemptId) && query.businessNumbers.includes(ticket.businessNumber));
+  }
+
+  async readSeenLines(_transaction: TransactionHandle, query: Parameters<TicketStore["readSeenLines"]>[1]): Promise<readonly AuctionSeenLine[]> {
+    this.pastCalls.seen += 1;
+    return this.seenLines.filter((line) => line.workspaceId === query.workspaceId && query.auctionAttemptIds.includes(line.auctionAttemptId));
   }
 
   async firstTicketAt(): Promise<Temporal.Instant | null> {

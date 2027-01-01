@@ -40,13 +40,14 @@ export function assignedValueOf(assignment: AssignedCell, supplierPartyId: bigin
 }
 
 /**
- * 화면 장부 줄이다. 전국 규칙 1순위 그대로인 값은 지금처럼 계정 줄이고, 자기 기록이나 형제 사업장의 기록으로 고른 값은 업체 줄이다. 나눈 전국 규칙 값과
- * 업체로 이어지지 않은 사업장의 나눈 값은 줄을 남기지 않는다 — 장부를 읽는 복기와 마감 뒤 상세는 전국 규칙 줄을 계정 전체에 보인 값으로 읽는다. 그 값은
- * 배정 기록에 있다.
+ * 화면 장부 줄이다. 보인 번호는 모두 줄을 남긴다. 마감 뒤에는 이 계정이 본 기록이 있는 번호만 그때 본 값으로 보이므로(ADR 0156 결정 2), 줄이 없으면 본 값이
+ * 사라진다.
+ *
+ * 전국 규칙 1순위 그대로인 값은 계정 줄이고 나머지는 그 업체 줄이다. 업체로 이어지지 않은 사업장의 줄은 업체 칸이 빈다. 누가 봤는지는 비율로 찾는다. 한
+ * 공고에서 사업장마다 비율이 다르다. 계정 전체에 보인 전국 규칙 줄과는 판(`isSplitMethodVersion`)으로 구분한다.
  */
-function ledgerEntryOf(assignment: AssignedCell, supplierPartyId: bigint | null, rate: BaseRelativeBidRate): BidDisplayEntry | null {
+function ledgerEntryOf(assignment: AssignedCell, supplierPartyId: bigint | null, rate: BaseRelativeBidRate): BidDisplayEntry {
   const plainRule = assignment.method === "national-rule" && assignment.reason === "own";
-  if (!plainRule && (supplierPartyId === null || assignment.method === "national-rule")) return null;
   return {
     auctionAttemptId: assignment.auctionAttemptId,
     supplierPartyId: plainRule ? null : supplierPartyId,

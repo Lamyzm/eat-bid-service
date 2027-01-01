@@ -82,7 +82,7 @@ export class AccountReplayValues {
       const { build, values, read } = await readReplayValues(this.replay, facts, withMonths, work);
       return { build, values, unsplit: read, splitRule: null };
     }
-    return this.ticketed(this.split, { account: await firmsOf(this.split, workspaceId), facts, withMonths, work });
+    return this.ticketed(this.split, { workspaceId, account: await firmsOf(this.split, workspaceId), facts, withMonths, work });
   }
 
   /**
@@ -90,12 +90,13 @@ export class AccountReplayValues {
    * K2 줄이 곧 답이라 묻지 않는다. 결과 화면의 공고 대부분이 그렇다.
    */
   private async ticketed(split: PastSplitSources, input: {
+    readonly workspaceId: bigint;
     readonly account: AccountFirms;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths: WithMonths | undefined;
     readonly work: LongComputation;
   }): Promise<AccountReplayRecord> {
-    const { facts, withMonths, work, account: { firms, firstTicketAt } } = input;
+    const { workspaceId, facts, withMonths, work, account: { firms, firstTicketAt } } = input;
     const parties = firms.map((firm) => firm.supplierPartyId);
     const record = await readReplayRecord(this.replay, facts, {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
@@ -115,7 +116,7 @@ export class AccountReplayValues {
     }
     const splits = targets.length === 0
       ? new Map<bigint, PastSplit>()
-      : await split.past.resolve({ firms, scoreBuildId: record.build?.buildId ?? null, targets });
+      : await split.past.resolve({ workspaceId, firms, scoreBuildId: record.build?.buildId ?? null, targets });
     const mine = new Set(parties);
     return {
       build: record.build,

@@ -1,14 +1,22 @@
 // docker PostgreSQL이 필요한 통합 테스트다. 메모리 저장소로는 볼 수 없는 것 — 배포되는 api 권한, 여러 고객이 동시에 연 요청의 잠금과 유일 제약, SQL이 가르는 K2
 // 상태, 화면 장부의 왕복, 조회 횟수 — 만 본다. 차례와 값의 규칙은 순수 시험이 본다.
 import { describe, expect, test } from "bun:test";
+import { Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import type { TestSql } from "../../../../../../fixtures/disposable-database.fixture";
 import { baseAmountOf, databaseGate, LIST_COMPUTED_AT, NOTICE_IDS, revisionOf, rewrite, TEN_SHOPS, ticketDatabase } from "../../../../../../fixtures/ticket-database.fixture";
 import { TICKET_NOW, ticketInput, ticketRow, type TicketShop } from "../../../../../../fixtures/ticket-values.fixture";
+import { createUnitOfWork, type TransactionDriver } from "../../../../../platform/database/unit-of-work";
+import { DrizzleRegisteredBusinessReader } from "../../../../account/infrastructure/drizzle/drizzle-registered-business-reader";
+import type { AuctionRecord } from "../../../application/auction-reader";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
+import { DecideBeforeOpeningValues } from "../../../auction-detail/application/before-opening-values";
+import { DrizzleBeforeOpeningFactReader } from "../../../auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { DrizzleBidDisplayLedger, type BidDisplayLedgerDatabase } from "../../../infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { DecideAccountValuesInput } from "../application/account-value-request";
+import { ReceivedValues } from "../application/received-values";
+import { DrizzleTicketStore } from "../infrastructure/drizzle/drizzle-ticket-store";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = ticketDatabase;
 const rowsOf = (ids: readonly bigint[]) => ids.map((id) => ticketRow(id, baseAmountOf(id)));
@@ -258,6 +266,68 @@ describe("번호표 PostgreSQL 경계", () => {
       ]);
       expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice)).map((ticket) => [ticket.number, ticket.sequence, ticket.cell]))
         .toEqual([[NARAE.number, 1, 9959], [DAON.number, 2, 9972], [late.number, 3, 9985]]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("번호를 주기 전에 같은 금액을 본 사업장이 둘이면 둘 다 그 금액을 계속 보고, 번호를 받는 사업장만 비켜 간다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const notice = NOTICE_IDS[1]!;
+      const three = [GANA, NARAE, DAON];
+      await rewrite(owner, "update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23");
+      await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
+          first_base_relative_rate, single_base_relative_rate, basis_period, basis_count, first_served_at, last_served_at)
+        select 1, ${notice}, firm, 'segment-pick', '2026-12-01', 90, 89.2800, 89.2800, '2026-09~2026-11', 90, '2026-12-05T05:00:00Z', '2026-12-05T05:00:00Z'
+          from unnest(array[${GANA.firm}::bigint, ${NARAE.firm}::bigint]) firm`;
+      const first = await read(api, list(three, [notice]));
+      const again = await read(api, list(three, [notice]));
+      expect(again.amounts).toEqual(first.amounts);
+      for (const shop of [GANA, NARAE]) expect(first.values.of(notice, shop.id)).toMatchObject({ method: "segment-pick", position: { baseRelativeRate: "89.2800" } });
+      expect(first.amounts[0]![0]).toBe(first.amounts[0]![1]!);
+      expect(first.amounts[0]![2]).not.toBe(first.amounts[0]![0]!);
+      // 본 값을 유지하는 사업장에는 번호 줄을 쓰지 않는다. 공고마다 금액이 하나뿐이어야 하는 색인에 두 줄이 부딪치지 않는다.
+      expect((await storedTickets(owner)).map((ticket) => ticket.number)).toEqual([DAON.number]);
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
+
+  test("업체로 이어지지 않은 사업장이 받은 번호도 화면 장부에 남아 명단이 나온 뒤에 보이고, 같은 번호를 등록했어도 보지 않은 계정에는 보이지 않는다", async () => {
+    await withDatabase(async ({ api, owner }) => {
+      const notice = NOTICE_IDS[0]!;
+      const unlinked: TicketShop = { ...NARAE, firm: null };
+      await rewrite(owner, `
+        update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 22;
+        delete from core.supplier_party where supplier_party_id = ${NARAE.firm}`);
+      await owner`insert into app.registered_business (workspace_id, business_number, registered_at, registered_by_principal_id)
+        values (2, ${NARAE.number}, '2026-12-05T00:00:00Z', 1)`;
+      const row = rowsOf([notice])[0]!;
+      const { values } = await read(api, ticketInput([GANA, unlinked], [row]));
+      const received = values.of(notice, unlinked.id);
+      expect(received).toMatchObject({ kind: "value", method: "learned", source: { kind: "assigned" } });
+
+      const database = drizzle({ client: api });
+      const ledger = new DrizzleBidDisplayLedger(database as unknown as BidDisplayLedgerDatabase);
+      await ledger.record({ workspaceId: 1n, servedAt: TICKET_NOW, entries: businessValueLedgerEntries(row.auction, null, [GANA.id, unlinked.id].map((id) => values.of(notice, id))) });
+      const snapshot = createUnitOfWork(database as unknown as TransactionDriver);
+      const unused = async () => { throw new Error("본 값이 장부에 있으면 다시 고르지 않는다"); };
+      const beforeOpening = new DecideBeforeOpeningValues(
+        { listOpen: unused } as unknown as ConstructorParameters<typeof DecideBeforeOpeningValues>[0], { compute: unused },
+        new DrizzleBeforeOpeningFactReader(database), ledger,
+        new ReceivedValues({ snapshot, businesses: new DrizzleRegisteredBusinessReader(), tickets: new DrizzleTicketStore() }),
+      );
+      const auction = { auctionId: notice, baseAmount: row.auction.baseAmount, deadlineAt: Temporal.Instant.from("2026-12-10T01:00:00Z") } as unknown as AuctionRecord;
+      const servedTo = async (workspaceId: bigint, businesses: readonly { readonly registeredBusinessId: bigint; readonly supplierPartyId: bigint | null }[]) =>
+        [...await beforeOpening.servedBeforeClose({ workspaceId, auction, businesses })].map(([id, line]) => [id, String(line.baseRelativeRate)]);
+      const rateIn = (value: BusinessValueRecord) => value.kind === "value" ? String(value.position.baseRelativeRate) : value.kind;
+      expect(await servedTo(1n, [GANA, unlinked].map((shop) => ({ registeredBusinessId: shop.id, supplierPartyId: shop.firm }))))
+        .toEqual([[GANA.id, rateIn(values.of(notice, GANA.id))], [unlinked.id, rateIn(received)]]);
+      expect(await servedTo(2n, [{ registeredBusinessId: 1001n, supplierPartyId: null }])).toEqual([]);
+
+      const seen = (workspaceId: bigint) => snapshot.run((transaction) => new DrizzleTicketStore().readSeenLines(transaction, { workspaceId, auctionAttemptIds: [notice] }));
+      expect((await seen(1n)).map((line) => [line.supplierPartyId, line.method, String(line.baseRelativeRate)]).sort()).toEqual([
+        [GANA.firm, "learned", rateIn(values.of(notice, GANA.id))], [null, "learned", rateIn(received)],
+      ].sort());
+      expect(await seen(2n)).toEqual([]);
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

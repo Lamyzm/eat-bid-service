@@ -38,7 +38,7 @@ function planOf(input: {
   return planNoticeTickets({
     members: membersOf(accounts, shops.map((shop) => profileOf([shop]))),
     target: {
-      auctionAttemptId: 1n, baseAmount: row.auction.baseAmount!, floorRate: row.auction.floorRate!, rule: input.rule === "missing" ? null : row.rule, inSeat: true,
+      auctionAttemptId: 1n, baseAmount: row.auction.baseAmount!, floorRate: row.auction.floorRate!, rule: input.rule === "missing" ? null : row.rule,
     },
     notice: { postedAt: POSTED_AT, areaIds: [AREA], areaCodes: [AREA_CODE], itemIds: [] },
     state: { tickets: input.tickets ?? [], shown: input.shown ?? [] },

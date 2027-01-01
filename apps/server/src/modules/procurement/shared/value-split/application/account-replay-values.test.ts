@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
 import {
-  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastNumberOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, type PastAuction,
+  directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastNumberOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, seenLineOf, type PastAuction,
 } from "../../../../../../fixtures/past-splits.fixture";
 import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import { bidsOf, MemoryTicketStore, profileOf } from "../../../../../../fixtures/ticket-values.fixture";
@@ -133,11 +133,11 @@ describe("번호표로 정한 지난 값", () => {
     expect(unsplit.byParty.get(71n)!.rounds.get(june[0]!.id)!.get("b0")!.multipleTenThousandths).toBe(9990);
   });
 
-  test("K2가 없어도 번호를 받아 넣은 공고는 값과 낙찰을 내고, 전국 규칙의 번호는 K2라고 말하지 않는다", async () => {
+  test("K2가 없어도 이 계정이 번호를 보고 넣은 공고는 값과 낙찰을 내고, 전국 규칙의 번호는 K2라고 말하지 않는다", async () => {
     const { read, june, store } = harness({ scored: [71n] });
-    store.tickets.push(
-      pastTicketOf(june[0]!.id, 72n, 9972, 1), pastTicketOf(june[0]!.id, 73n, 9998, 2, { method: "national-rule", basisSupplierPartyId: null }),
-    );
+    const given = [pastTicketOf(june[0]!.id, 72n, 9972, 1), pastTicketOf(june[0]!.id, 73n, 9998, 2, { method: "national-rule", basisSupplierPartyId: null })];
+    store.tickets.push(...given);
+    store.seenLines.push(seenLineOf(given[0]!, 72n), seenLineOf(given[1]!, null));
     const { values } = await read(all(june.slice(0, 2)));
     const shown = (index: number) => PARTIES.map((party) => values.get(replayKey(party, june[index]!.id))!);
     expect(shown(0).map((value) => value.state === "value" && value.modelId)).toEqual(["k2", "k2", "national"]);
@@ -216,7 +216,7 @@ describe("번호표로 정한 지난 값", () => {
     const { read, june, store, reader } = harness();
     const { values, splitRule } = await read([factOf(june[0]!, 71n, { floorRate: EIGHTY_EIGHT })]);
     expect(values.get(replayKey(71n, june[0]!.id))).toEqual({ state: "none", reason: "not-offered" });
-    expect([store.calls.numbers, store.pastCalls, reader.calls.notices, splitRule]).toEqual([0, { tickets: 0, first: 0 }, 0, null]);
+    expect([store.calls.numbers, store.pastCalls, reader.calls.notices, splitRule]).toEqual([0, { tickets: 0, first: 0, seen: 0 }, 0, null]);
   });
 
   test("하한 90%가 아닌 공고가 섞여 있어도 그 공고는 드리지 않는 값이다", async () => {

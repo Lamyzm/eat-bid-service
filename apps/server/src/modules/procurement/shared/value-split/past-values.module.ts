@@ -28,8 +28,8 @@ import { DrizzleTicketStore } from "./infrastructure/drizzle/drizzle-ticket-stor
     },
   }, {
     provide: ReceivedValues,
-    inject: [REGISTERED_BUSINESS_READER],
-    useFactory: (businesses: RegisteredBusinessReader) => new ReceivedValues({ businesses, tickets: new DrizzleTicketStore() }),
+    inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER],
+    useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader) => new ReceivedValues({ snapshot, businesses, tickets: new DrizzleTicketStore() }),
   }],
   exports: [AccountReplayValues, ReceivedValues],
 })

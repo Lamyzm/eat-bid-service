@@ -12,7 +12,7 @@ import { learnedPickVersion } from "../../../../domain/learned-pick-table";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import type {
-  NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
+  AuctionSeenLine, NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
 } from "../../application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../../domain/ticket-notice-fit";
 import {
@@ -20,8 +20,8 @@ import {
   type TicketOpeningsRow,
 } from "./ticket-fact-queries";
 import {
-  firstTicketQuery, numberProfilesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery, ticketStateQuery,
-  type FirstTicketRow, type NumberProfileRow, type SeatAccountRow, type ShownValueRow, type StoredTicketRow, type TicketStateRow,
+  firstTicketQuery, numberProfilesQuery, seenLinesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery, ticketStateQuery,
+  type FirstTicketRow, type NumberProfileRow, type SeatAccountRow, type SeenLineRow, type ShownValueRow, type StoredTicketRow, type TicketStateRow,
 } from "./ticket-queries";
 
 /** 한 문장에 넣을 번호 수다. 줄마다 값이 19개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
@@ -56,6 +56,17 @@ export class DrizzleTicketStore implements TicketStore {
     transaction: TransactionHandle, query: Parameters<TicketStore["readTickets"]>[1], work = new LongComputation(),
   ): Promise<readonly StoredTicket[]> {
     return work.map(await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery(query)), ticketOf);
+  }
+
+  async readSeenLines(
+    transaction: TransactionHandle, query: Parameters<TicketStore["readSeenLines"]>[1], work = new LongComputation(),
+  ): Promise<readonly AuctionSeenLine[]> {
+    return work.map(await rowsOf<SeenLineRow>(transaction, seenLinesQuery(query)), (row) => ({
+      auctionAttemptId: bigintValue(row.auction_attempt_id),
+      supplierPartyId: optionalId(row.supplier_party_id),
+      method: row.method,
+      baseRelativeRate: rateOf(row.rate),
+    }));
   }
 
   async firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null> {

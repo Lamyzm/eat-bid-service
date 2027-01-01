@@ -7,7 +7,9 @@ import type { Money } from "@eatbid/domain";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import type { PastAccountRound, PastFirm, PastOwnValue, PastRoundValues, PastTicket } from "../domain/past-value-split";
 import { byNumber } from "../domain/ticket-order";
+import { cellValueOf } from "./cell-value";
 import { basisSupplierOf, latestByNumber } from "./given-tickets";
+import { isSeenTicket, type SeenLine } from "./seen-ticket";
 import type { StoredTicket } from "./ticket-store";
 
 /** 묻는 계정의 업체 하나다. */
@@ -41,27 +43,49 @@ export function pastFirmsOf(businesses: readonly Pick<RegisteredBusinessRecord, 
   return [...firms].map(([supplierPartyId, businessNumbers]) => ({ supplierPartyId, businessNumbers }));
 }
 
-/** `tickets`는 이 공고에서 이 계정의 사업자번호들이 받은 번호이고 저장한 순서다. */
-export function pastRoundOf(firms: readonly PastAccountFirm[], target: PastSplitTarget, tickets: readonly StoredTicket[]): PastRound {
+/**
+ * 이 공고에서 번호를 받은 업체 가운데 K2가 없는 곳이 있는가. 있으면 이 계정이 그 번호를 봤는지 읽어야 한다. K2가 없는 업체의 값은 번호에만 있어, 보지 않은
+ * 번호까지 내면 다른 고객이 연 공고에만 값이 보인다.
+ */
+export function needsSeenLines(firms: readonly PastAccountFirm[], target: PastSplitTarget, tickets: readonly StoredTicket[]): boolean {
+  const numbered = new Set(tickets.map((ticket) => ticket.businessNumber));
+  return firms.some((firm) => !target.own.has(firm.supplierPartyId) && firm.businessNumbers.some((number) => numbered.has(number)));
+}
+
+/**
+ * `tickets`는 이 공고에서 이 계정의 사업자번호들이 받은 번호이고 저장한 순서다. `seen`은 이 계정의 화면이 이 공고에서 보인 줄이다. K2가 없는 업체의 번호는
+ * 그 줄이 있을 때만 값으로 낸다(ADR 0156 결정 9).
+ */
+export function pastRoundOf(
+  firms: readonly PastAccountFirm[], target: PastSplitTarget, tickets: readonly StoredTicket[], seen: readonly SeenLine[],
+): PastRound {
   const given = latestByNumber(tickets, target.baseAmount);
+  const isSeen = (ticket: StoredTicket, supplierPartyId: bigint) => {
+    const value = { method: ticket.method, baseRelativeRate: cellValueOf(ticket.cell, target.baseAmount).rate };
+    return seen.some((line) => isSeenTicket(line, value, supplierPartyId));
+  };
   return {
     target,
     account: {
-      firms: firms.map(({ supplierPartyId, businessNumbers }): PastFirm => ({
-        supplierPartyId,
-        businessNumber: businessNumbers[0]!,
-        ticket: ticketOf(businessNumbers.flatMap((number) => given.get(number) ?? [])[0]),
-        own: target.own.get(supplierPartyId) ?? null,
-        cells: null,
-      })),
+      firms: firms.map(({ supplierPartyId, businessNumbers }): PastFirm => {
+        const ticket = businessNumbers.flatMap((number) => given.get(number) ?? [])[0];
+        const own = target.own.get(supplierPartyId) ?? null;
+        return {
+          supplierPartyId,
+          businessNumber: businessNumbers[0]!,
+          ticket: ticket !== undefined && (own !== null || isSeen(ticket, supplierPartyId)) ? ticketOf(ticket) : null,
+          own,
+          cells: null,
+        };
+      }),
       givenCells: [...given.values()].map((ticket) => ticket.cell),
       basisSupplierPartyId: basisSupplierOf(tickets),
     },
   };
 }
 
-function ticketOf(ticket: StoredTicket | undefined): PastTicket | null {
-  return ticket === undefined ? null : { cell: ticket.cell, modelId: ticket.method === "national-rule" ? "national" : "k2" };
+function ticketOf(ticket: StoredTicket): PastTicket {
+  return { cell: ticket.cell, modelId: ticket.method === "national-rule" ? "national" : "k2" };
 }
 
 /**

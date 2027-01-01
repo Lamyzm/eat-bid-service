@@ -10,14 +10,12 @@ import { basisSupplierOf, isAtBase, latestByNumber } from "./given-tickets";
 import type { GroupMember } from "./ticket-group";
 import type { ShownValue, StoredTicket, TicketState } from "./ticket-store";
 
-/** 번호를 물을 수 있는 공고다. 하한 90%이고 기초금액과 이용권이 있다. */
+/** 번호를 물을 수 있는 공고다. 묻는 계정에 이용권이 있고 그 자리에 열렸으며, 하한 90%이고 기초금액이 있다. */
 export interface TicketTarget {
   readonly auctionAttemptId: bigint;
   readonly baseAmount: Money;
   readonly floorRate: BidRate;
   readonly rule: BidPositionResult | null;
-  /** 묻는 계정의 자리에 열린 공고인가. 거짓인 공고는 마감 뒤에만 묻고, 이미 받은 값만 낸다. */
-  readonly inSeat: boolean;
 }
 
 export interface Standing {

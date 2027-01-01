@@ -13,6 +13,7 @@ import type { AssignedValueMethod } from "../../../application/decide-business-v
 import type { SplitReason } from "../domain/plan-tickets";
 import type { FirmBidMonth, TicketNotice } from "../domain/ticket-notice-fit";
 import type { PassPeriod } from "../domain/ticket-order";
+import type { SeenLine } from "./seen-ticket";
 
 /** 지금 이용권이 있고 자리에 든 고객 계정 하나다. 점검 계정은 들지 않는다(ADR 0151). */
 export interface SeatAccount {
@@ -80,6 +81,11 @@ export interface ShownValue {
   readonly baseRelativeRate: BaseRelativeBidRate;
   /** 같은 값을 다시 보일 때 남길 장부 줄이다. 처음 줄과 같아야 줄이 늘지 않는다. */
   readonly entry: BidDisplayEntry;
+}
+
+/** 계정 하나의 화면이 공고 하나에서 보인, 번호의 값일 수 있는 한 줄이다. */
+export interface AuctionSeenLine extends SeenLine {
+  readonly auctionAttemptId: bigint;
 }
 
 /** 업체 하나가 공고 하나에서 가진 K2의 상태다. */
@@ -150,6 +156,11 @@ export interface TicketStore {
     readonly auctionAttemptIds: readonly bigint[];
     readonly businessNumbers: readonly string[];
   }, work?: LongComputation): Promise<readonly StoredTicket[]>;
+  /** 이 계정의 화면이 이 공고들에서 보인 K2와 전국 규칙 줄이다. 이미 개찰한 공고에서 받은 번호를 이 계정이 봤는지 가릴 때 쓴다. */
+  readSeenLines(transaction: TransactionHandle, query: {
+    readonly workspaceId: bigint;
+    readonly auctionAttemptIds: readonly bigint[];
+  }, work?: LongComputation): Promise<readonly AuctionSeenLine[]>;
   /** 서비스가 번호를 처음 저장한 시각이다. 한 장도 없으면 null이다. 이보다 먼저 개찰한 공고에는 번호가 있을 수 없다. */
   firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null>;
   readLists(transaction: TransactionHandle, query: {

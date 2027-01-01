@@ -9,6 +9,18 @@
 export const TICKET_RULE_VERSION = "split-3";
 
 /**
+ * 번호로 정한 값의 계산 판이다. 첫 칸이 아닌 값에는 규칙 버전을 붙인다. 모형이 그 업체에 직접 고른 값이나 전국 규칙 1순위와 섞어 세지 않게 하려는 것이다.
+ */
+export function ticketMethodVersion(version: string, reason: SplitReason): string {
+  return reason === "own" ? version : `${version}+${TICKET_RULE_VERSION}`;
+}
+
+/** 첫 칸이 아닌 번호로 낸 값의 판인가. 화면 장부에서 계정 전체에 보인 전국 규칙 값과 사업장 하나가 받은 번호를 구분한다. */
+export function isSplitMethodVersion(methodVersion: string): boolean {
+  return methodVersion.includes("+split-");
+}
+
+/**
  * 값을 정한 까닭이다. `own`은 목록의 첫 칸을 그 목록의 주인이 받은 것, `next`는 이미 나간 값을 비켜 고른 값, `carried`는 이 공고에서 전에 받은 배수를
  * 기초금액이 정정된 뒤에도 이어받은 것이다.
  */

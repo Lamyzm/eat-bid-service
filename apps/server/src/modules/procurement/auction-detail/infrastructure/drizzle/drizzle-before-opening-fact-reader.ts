@@ -43,7 +43,7 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   /**
-   * 업체 줄(물은 업체)과 전국 규칙 계정 줄을 한 번에 읽는다. "마감 전에 보인 값"이라 처음 보인 때가 마감 전인 줄만 보고, 마감 뒤에도 같은 값을 다시 낸
+   * 물은 업체의 줄과 업체가 빈 줄(전국 규칙, 업체로 이어지지 않은 사업장이 받은 번호)을 한 번에 읽는다. "마감 전에 보인 값"이라 처음 보인 때가 마감 전인 줄만 보고, 마감 뒤에도 같은 값을 다시 낸
    * 줄이 있으면 마감 시각까지로 잘라 차례를 견준다.
    */
   async servedBefore(input: Parameters<BeforeOpeningFactReader["servedBefore"]>[0]): Promise<readonly ServedValueRecord[]> {
@@ -57,8 +57,8 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
          and record.first_served_at < ${before}::timestamptz
          and (
            (record.supplier_party_id = any(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[])
-             and record.method in ('learned', 'segment-pick', 'market-pick'))
-           or (record.supplier_party_id is null and record.method = 'national-rule')
+             and record.method in ('learned', 'segment-pick', 'market-pick', 'national-rule'))
+           or (record.supplier_party_id is null and record.method in ('learned', 'national-rule'))
          )
        order by least(record.last_served_at, ${before}::timestamptz) desc, record.bid_display_record_id desc`);
     return rowsOf<ServedRow>(result).map((row) => {
