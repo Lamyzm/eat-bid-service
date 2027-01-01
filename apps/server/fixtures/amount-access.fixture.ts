@@ -1,4 +1,4 @@
-// 금액 화면 use case 시험이 계정 이용권과 자리 판정(ADR 0089 결정 1, ADR 0153 결정 1)을 DB 없이 고정하는 stub이다.
+// 금액 화면 use case 시험이 계정 이용권과 자리 판정(ADR 0089 결정 1, ADR 0155 결정 1)을 DB 없이 고정하는 stub이다.
 import type {
   AmountWithheldReason,
   AuctionAmountAccess,

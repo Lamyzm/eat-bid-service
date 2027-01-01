@@ -11,7 +11,7 @@ import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastAcco
 import type { TicketStore } from "./ticket-store";
 
 export interface PastSplitQuery {
-  /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0153). */
+  /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0155). */
   readonly firms: readonly PastAccountFirm[];
   /** 공고마다의 K2를 읽은 재생 성적 build다. 값 목록도 이 build에서 읽는다. */
   readonly scoreBuildId: bigint | null;

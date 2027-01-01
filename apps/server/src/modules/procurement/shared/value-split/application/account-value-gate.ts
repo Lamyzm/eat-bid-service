@@ -1,5 +1,5 @@
 /**
- * @module 책임: 계정의 사업장 × 공고 값을 묻는 관문의 꼴을 소유한다. 목록·상세·확장은 이 관문 하나에 묻는다(ADR 0148, ADR 0153).
+ * @module 책임: 계정의 사업장 × 공고 값을 묻는 관문의 꼴을 소유한다. 목록·상세·확장은 이 관문 하나에 묻는다(ADR 0148, ADR 0155).
  */
 import type { DecideAccountValuesInput } from "./account-value-request";
 import type { AccountValues } from "./account-values";

@@ -1,7 +1,9 @@
 # 0116 — 자리는 이용권 쓰기와 같은 transaction에서 잡고, 값은 내 자리에 걸린 공고에만 낸다
 
-- Status: Proposed
+- Status: Superseded
 - Date: 2026-12-11
+- Superseded-by: [ADR 0155](0155-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)
+  닫은 기록(2027-01-01): 결정 3·7은 ADR 0155가, 결정 1·2·4·5·6은 [ADR 0152](0152-operator-places-accounts-in-region-item-seats.md)가 대체했다. Accepted가 된 적이 없고 구현되지 않았다.
 - Supersedes: 아래를 대체한다(Accepted가 되고 판정 교체가 배포되기 전까지는 대체되는 규칙이 운영에서 그대로 돈다).
   - [ADR 0089](0089-account-pass-gates-values.md) 결정 1의 "이용권이 살아 있는 계정의 모든 사업장은 지역·품목과 상관없이 … 값을 받는다" — 내 자리에
     걸린 공고로 좁힌다. 결정 3의 "시장 자리 … 판정에서 뺀다" 가운데 자리 표 부분 — 자리가 다시 판정에 들어간다. 사업자번호 claim·공고 배정 기록·

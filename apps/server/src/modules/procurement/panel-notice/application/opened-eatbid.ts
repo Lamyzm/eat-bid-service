@@ -114,7 +114,7 @@ const isUnassignedValue = (cell: GivenEatbid | undefined) => cell?.kind === "val
 /** 재료를 읽지 못해 값이 있었는지 모른다. */
 const isUnread = (cell: GivenEatbid | undefined) => cell?.kind === "not-computed" && cell.readFailed === true;
 
-/** 이 계정의 다른 업체들이다. 다른 고객의 사업장은 읽지 않는다. 응답의 계산 판에서 다른 고객이 있다는 사실이 드러나지 않아야 한다(ADR 0153 결정 13). */
+/** 이 계정의 다른 업체들이다. 다른 고객의 사업장은 읽지 않는다. 응답의 계산 판에서 다른 고객이 있다는 사실이 드러나지 않아야 한다(ADR 0155 결정 13). */
 async function otherBusinesses(ports: OpenedEatbidPorts, { workspaceId, business }: OpenedNotice): Promise<readonly MyLedgerBusiness[]> {
   const account = await ports.snapshot.run((handle) => selectMyLedgerBusinesses(ports.businesses, handle, workspaceId, null));
   return account.filter(({ supplierPartyId }) => supplierPartyId !== null && supplierPartyId !== business.supplierPartyId);

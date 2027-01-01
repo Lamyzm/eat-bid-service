@@ -1,6 +1,6 @@
 /**
  * @module 책임: 이미 개찰한 공고 하나에서 묻는 계정의 업체마다 받은 번호와 재생 성적의 K2를 모으고, 값을 정하는 데 무엇을 더 읽어야 하는지 가려낸다
- * (ADR 0148 결정 9, ADR 0153). 칸과 낙찰을 정하는 규칙은 `past-value-split.ts`가 소유한다.
+ * (ADR 0148 결정 9, ADR 0155). 칸과 낙찰을 정하는 규칙은 `past-value-split.ts`가 소유한다.
  */
 import type { Money } from "@eatbid/domain";
 

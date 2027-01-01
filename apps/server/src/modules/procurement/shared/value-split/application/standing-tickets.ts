@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 하나에서 이미 정해진 것(저장한 번호, 받아 둔 차례, 번호를 주기 전에 보인 값)을 읽은 줄에서 가려낸다(ADR 0148 결정 6·7,
- * ADR 0153 결정 6·11). 새 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
+ * ADR 0155 결정 6·11). 새 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
  */
 import type { BaseRelativeBidRate, BidRate, Money } from "@eatbid/domain";
 

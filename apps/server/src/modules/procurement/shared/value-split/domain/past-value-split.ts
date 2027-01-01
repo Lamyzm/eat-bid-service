@@ -40,7 +40,7 @@ export interface PastFirm {
   readonly cells: readonly number[] | null;
 }
 
-/** 이 공고에서 서로 다른 값을 받아야 하는 계정 하나의 업체들이다. 다른 계정의 업체와는 견주지 않는다(ADR 0153). */
+/** 이 공고에서 서로 다른 값을 받아야 하는 계정 하나의 업체들이다. 다른 계정의 업체와는 견주지 않는다(ADR 0155). */
 export interface PastAccountRound {
   readonly firms: readonly PastFirm[];
   /** 이 공고에서 이 업체들이 이미 받은 칸이다. 넣지 않은 업체가 받은 칸도 든다. */

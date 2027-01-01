@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고의 번호 계획에서 사업장 하나가 볼 값 한 칸을 만든다. 번호, 번호를 주기 전에 보인 값, 번호 없이 내는 값, 값이 없는 까닭을 화면 상태로
- * 옮긴다(ADR 0148 결정 1·8, ADR 0153 결정 4·6). 순번과 다른 사업장의 번호는 여기서 나가지 않는다.
+ * 옮긴다(ADR 0148 결정 1·8, ADR 0155 결정 4·6). 순번과 다른 사업장의 번호는 여기서 나가지 않는다.
  */
 import { ruleValueOf, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { positionAmount, positionBaseRelativeRate } from "../../../domain/bid-position-rule";

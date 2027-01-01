@@ -1,6 +1,6 @@
 /**
  * @module 책임: 번호표가 읽는 저장된 상태(자리에 든 계정과 이용권, 사업자번호의 등록, 저장한 번호, 번호를 주기 전에 보인 값)와 번호를 저장하는 SQL을
- * 소유한다(ADR 0148 결정 3·7·10, ADR 0153 결정 2·10). 새 번호를 정할 재료의 SQL은 `ticket-fact-queries.ts`에 있다.
+ * 소유한다(ADR 0148 결정 3·7·10, ADR 0155 결정 2·10). 새 번호를 정할 재료의 SQL은 `ticket-fact-queries.ts`에 있다.
  */
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";

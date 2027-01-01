@@ -1,4 +1,4 @@
-/** @module 책임: 계정이 지금 든 자리와 공고의 참가제한지역을 PostgreSQL 한 문장으로 읽는다(ADR 0153 결정 1·8). */
+/** @module 책임: 계정이 지금 든 자리와 공고의 참가제한지역을 PostgreSQL 한 문장으로 읽는다(ADR 0155 결정 1·8). */
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 

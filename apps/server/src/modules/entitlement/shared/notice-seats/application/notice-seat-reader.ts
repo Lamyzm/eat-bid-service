@@ -1,4 +1,4 @@
-/** @module 책임: 계정이 지금 든 자리와 공고의 참가제한지역을 한 번에 읽는 port를 정의한다(ADR 0153 결정 1·8). */
+/** @module 책임: 계정이 지금 든 자리와 공고의 참가제한지역을 한 번에 읽는 port를 정의한다(ADR 0155 결정 1·8). */
 import type { AccountSeatAreas } from "../domain/notice-seats";
 
 export interface NoticeSeatFacts {

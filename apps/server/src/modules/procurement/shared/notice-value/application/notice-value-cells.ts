@@ -23,7 +23,7 @@ export interface NoticeCellAuction {
 
 /**
  * 값을 고른 사업장 칸이다. 자리 밖 공고는 `not-offered`로 답한다. 공개 계약에 넣을 공고 칸의 `out-of-area`가 없고, 강한 검사를 하는 옛 화면이 새 상태를
- * 거부하기 때문이다(ADR 0153 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
+ * 거부하기 때문이다(ADR 0155 결정 4). 넣을 공고 칸과 같은 꼴이라 첫 품목 까닭을 같은 조립(`withFirstItems`)으로 붙인다.
  */
 export type NoticeBusinessCellRecord = Exclude<BidBoardCellRecord, { readonly kind: "out-of-area" }>;
 

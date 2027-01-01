@@ -1,5 +1,5 @@
 /**
- * @module 책임: 값을 물은 공고마다 번호를 나눠 받을 사업장과 값을 묻는 번호를 읽어 모은다(ADR 0153 결정 2·3·9). 누가 나눠 받는지의 규칙은
+ * @module 책임: 값을 물은 공고마다 번호를 나눠 받을 사업장과 값을 묻는 번호를 읽어 모은다(ADR 0155 결정 2·3·9). 누가 나눠 받는지의 규칙은
  * `ticket-group.ts`가, 번호를 정하는 규칙은 `plan-notice-tickets.ts`가 소유한다.
  */
 import type { Temporal } from "@eatbid/domain";

@@ -155,7 +155,7 @@ export const closesHourSchema = z.coerce.number().int().min(0).max(23);
 export const eligibilityUnknownFilterSchema = z.literal("exclude");
 
 /**
- * 내 계정이 값을 받는 지역의 공고만이다(ADR 0153 결정 8). `mine`이면 서버가 계정의 지역을 정하고, `eligibilityArea`와 함께 오면 둘 다 맞는 공고만 남는다.
+ * 내 계정이 값을 받는 지역의 공고만이다(ADR 0155 결정 8). `mine`이면 서버가 계정의 지역을 정하고, `eligibilityArea`와 함께 오면 둘 다 맞는 공고만 남는다.
  * 참가제한지역이 적히지 않은 공고는 빠진다. 계정의 지역이 아직 정해지지 않았으면 좁히지 않고, 그때 응답의 `meta`에는 이 칸이 없다.
  */
 export const eligibilityScopeFilterSchema = z.literal("mine");

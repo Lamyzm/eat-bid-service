@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 하나의 저장한 번호와 새로 저장할 번호, 번호를 주지 않은 까닭을 정한다(ADR 0148 결정 1·5·6·10, ADR 0153 결정 2·5·6). 읽고 잠그고
+ * @module 책임: 공고 하나의 저장한 번호와 새로 저장할 번호, 번호를 주지 않은 까닭을 정한다(ADR 0148 결정 1·5·6·10, ADR 0155 결정 2·5·6). 읽고 잠그고
  * 쓰는 순서와 화면 칸은 모른다.
  *
  * 같은 입력이면 늘 같은 답이다. 잠그기 전에 한 번, 잠근 뒤 다시 읽은 번호로 한 번 부르므로 답이 요청의 순서에 매이면 안 된다.
@@ -36,7 +36,7 @@ export interface NoticePlan {
   /** 이 기초금액에서 사업자번호마다 낼 번호다. 새로 저장할 번호도 든다. */
   readonly tickets: ReadonlyMap<string, NewTicket>;
   readonly added: readonly NewTicket[];
-  /** 번호 없이 마감까지 그대로 보일 값이다(ADR 0153 결정 6). */
+  /** 번호 없이 마감까지 그대로 보일 값이다(ADR 0155 결정 6). */
   readonly shown: ReadonlyMap<string, ShownValue>;
   /** 물은 사업장 가운데 번호도 보인 값도 없는 곳이다. */
   readonly unnumbered: ReadonlyMap<string, UnnumberedReason>;
@@ -111,7 +111,7 @@ function nothingToAdd(open: readonly GroupMember[], reason: UnnumberedReason): D
 /**
  * 번호가 없는 사업장의 차례와, 값을 고를 목록을 정한다.
  *
- * 계산을 기다리는 것은 계정 안에서만이다(ADR 0153 결정 5). 한 고객의 계산이 늦어도 다른 고객은 번호를 받고, 기다린 계정은 계산이 끝난 뒤 다음 번호를 받는다.
+ * 계산을 기다리는 것은 계정 안에서만이다(ADR 0155 결정 5). 한 고객의 계산이 늦어도 다른 고객은 번호를 받고, 기다린 계정은 계산이 끝난 뒤 다음 번호를 받는다.
  * 같은 계정 안에서는 함께 기다린다. 먼저 끝난 사업장에 형제의 재료로 만든 값이 굳으면, 늦게 끝난 사업장이 자기 K2를 잃는다.
  */
 function contendersOf(input: NoticePlanInput, standing: Standing, open: readonly GroupMember[]): Decided {

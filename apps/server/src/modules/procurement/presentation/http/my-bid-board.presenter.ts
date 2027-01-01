@@ -47,7 +47,7 @@ function marketCellWire(market: MarketPickCell): BidBoardMarketCellWire {
     };
 }
 
-/** 자리 밖은 옛 낱말 `no-seat`로 낸다. 배포된 web이 strict enum으로 읽어 새 까닭을 내보내면 응답을 통째로 거부한다(ADR 0153 결정 4). */
+/** 자리 밖은 옛 낱말 `no-seat`로 낸다. 배포된 web이 strict enum으로 읽어 새 까닭을 내보내면 응답을 통째로 거부한다(ADR 0155 결정 4). */
 function amountAccessWire(access: AuctionAmountAccess): BidBoardAmountAccessWire {
   if (access.kind === "granted") return { state: "granted" };
   return { state: "withheld", reason: access.reason === "out-of-seat" ? "no-seat" : access.reason };

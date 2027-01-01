@@ -104,7 +104,7 @@ export class AuctionController {
   ) {}
 
   /**
-   * `eligibilityScope=mine`일 때만 로그인한 사람의 계정을 풀어 자리 지역을 읽는다(ADR 0153 결정 8). 이 controller는 계정 초기화 전에도 열리는 공고 사실이라
+   * `eligibilityScope=mine`일 때만 로그인한 사람의 계정을 풀어 자리 지역을 읽는다(ADR 0155 결정 8). 이 controller는 계정 초기화 전에도 열리는 공고 사실이라
    * guard를 올리지 않는다. 초기화 전 계정과 자리가 없는 계정은 좁히지 않는다. 읽지 못하면 전국 목록으로 메우지 않고 503이다.
    */
   private async seatNarrowing(

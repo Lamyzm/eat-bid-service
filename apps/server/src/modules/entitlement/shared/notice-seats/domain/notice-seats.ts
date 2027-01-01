@@ -1,4 +1,4 @@
-/** @module 책임: 계정이 지금 든 자리와, 공고 하나가 그 자리에 열리는지의 판정을 소유한다(ADR 0153 결정 1). */
+/** @module 책임: 계정이 지금 든 자리와, 공고 하나가 그 자리에 열리는지의 판정을 소유한다(ADR 0155 결정 1). */
 import { seatAreasOfNotice } from "@eatbid/domain";
 
 /**
@@ -11,7 +11,7 @@ export type AccountSeatAreas =
 
 /**
  * 공고가 이 계정의 자리에 열리는가다. 품목과 지난 투찰은 보지 않는다. 지역 코드가 없는 공고는 어느 지역에 열리는지 모르므로 열린 것으로 치지 않는다
- * (AGENTS 3, ADR 0153 결정 7).
+ * (AGENTS 3, ADR 0155 결정 7).
  */
 export function opensInSeats(noticeAreaCodes: readonly string[], seats: AccountSeatAreas): boolean {
   if (seats.kind === "every-area") return true;

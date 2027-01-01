@@ -92,7 +92,7 @@ export function eligibilityFilterPredicate(alias: SQL, active: boolean, excludeU
 }
 
 /**
- * 계정이 값을 받는 자리에 열린 공고만 남기는 술어다(ADR 0153 결정 8). 화면의 지역 고르기와 달리 어느 칩이나 배지를 눌러도 풀리지 않으므로 목록·요약·facet이
+ * 계정이 값을 받는 자리에 열린 공고만 남기는 술어다(ADR 0155 결정 8). 화면의 지역 고르기와 달리 어느 칩이나 배지를 눌러도 풀리지 않으므로 목록·요약·facet이
  * 모두 열림 판정과 같은 자리에 건다. 겹침을 배열로 보는 까닭은 고른 지역의 판정(`eligibilityMatchedExpression`)과 같다.
  */
 export function seatAreaPredicate(revisionColumn: SQL, codeValueIds: readonly bigint[] | null | undefined): SQL {
