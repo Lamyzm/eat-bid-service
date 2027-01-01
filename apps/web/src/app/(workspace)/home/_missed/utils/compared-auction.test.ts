@@ -75,6 +75,17 @@ describe('결과 공고 한 줄에서 보일 사업장의 짝', () => {
     expect(shown.others.map(({ isBelowFloor }) => isBelowFloor)).toEqual([true, false]);
   });
 
+  test('유찰된 공고는 서버가 유찰이라고만 답하므로 하한미달을 %로 가린다', () => {
+    const failed = (businessId: string, rate: string) =>
+      entry(businessId, rate, { result: 'failed' });
+    const mine = [failed('1', '89.4099'), failed('2', '89.4100')];
+    const shown = comparedAuction(row(mine, { winning: null, winner: null, result: 'failed' }));
+    expect(shown.isMineBelowFloor).toBe(true);
+    expect(shown.others).toEqual([{ businessId: '2', rate: '89.4100', isBelowFloor: false }]);
+    // 하한을 모르면 하한미달이라고 하지 않는다.
+    expect(comparedAuction(row(mine, { floor: null })).isMineBelowFloor).toBe(false);
+  });
+
   test('eatbid 값만 낙찰이면 낙찰이 되는 값 가운데 가장 낮은 사업장이다', () => {
     const shown = comparedAuction(
       row([

@@ -8,6 +8,7 @@ import type {
   ValueMethod
 } from '@eatbid/contracts/api/v1/me';
 
+import { isBidBelowFloor } from '@/entities/auction-ledger/utils/ledger-result';
 import { mergedMethod, shownMethods } from '@/entities/value-method/utils/selected-source';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 
@@ -81,19 +82,21 @@ export function ladderLines(
       picked: false
     });
   const entered = mine.flatMap((entry) =>
-    entry.value === null || entry === winner ? [] : [{ ...entry, rate: entry.value.rate.value }]
+    entry.value === null || entry === winner
+      ? []
+      : [{ ...entry, rate: entry.value.rate.value, below: isBidBelowFloor(entry, floor) }]
   );
   // 하한에 몇 원 모자란 값은 하한을 넘긴 값과 %가 같을 수 있다. 결과가 다른 둘을 한 줄로 묶지 않는다.
-  const places = grouped(entered, ({ rate, result }) => `${rate}-${result === 'below-floor'}`);
+  const places = grouped(entered, ({ rate, below }) => `${rate}-${below}`);
   for (const [place, group] of places) {
-    const { rate } = group[0];
+    const { rate, below } = group[0];
     lines.push({
       key: `mine-${place}`,
       name: together(mineName(group[0].businessId), group.length),
       rate,
       gap: gapOf(rate),
       mark: { kind: 'mine' },
-      below: group[0].result === 'below-floor',
+      below,
       picked: false
     });
   }

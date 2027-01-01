@@ -67,6 +67,26 @@ describe('값 사다리의 줄', () => {
     expect(new Set(lines.map(({ key }) => key)).size).toBe(lines.length);
   });
 
+  test('유찰된 공고에서도 하한미달인 값은 속을 비운다', () => {
+    const lines = ladderLines(
+      {
+        floor: value('88.0000'),
+        winning: null,
+        mine: [
+          { businessId: '1', value: value('87.9000'), result: 'failed', methods: none },
+          { businessId: '2', value: value('88.1000'), result: 'failed', methods: none }
+        ],
+        methods: none
+      },
+      options
+    );
+    expect(lines.map(({ name, below }) => [name, below])).toEqual([
+      ['사업장2', false],
+      ['하한', false],
+      ['사업장1', true]
+    ]);
+  });
+
   test('그 달의 eatbid 추천이 K2면 K2 줄을 따로 세우지 않고, K2를 골라 보고 있어도 추천 줄을 짚는다', () => {
     const lines = ladderLines(
       {

@@ -159,6 +159,9 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         .map((fact) => `${fact.supplierPartyId}:${fact.awardDecision?.awardedAmount?.amount}`).sort();
       const [sharedLedger, sharedResult] = await snapshot.run(async (handle) =>
         [await ledgerRows.findRosterFacts(handle, both), await results.findRosterResultFacts(handle, both)] as const);
+      // 결정이 없는 8301에서는 하한 위 최저와 업체 수도 두 줄 모두 받아야 결과 말이 장부와 같다.
+      expect(sharedResult.map(label).sort()).toEqual(sharedLedger.map(label).sort());
+      expect(sharedResult.filter((fact) => fact.auctionAttemptId === 8301n)).toHaveLength(2);
       expect([shared(sharedLedger), shared(sharedResult)]).toEqual(Array.from({ length: 2 }, () => [`${MY_SUPPLIER_PARTY_ID}:43120180.00`, "7702:43120180.00"]));
 
       // 공고를 고르면 구간 전체를 읽은 줄 가운데 그 공고의 줄만 같은 값으로 온다(#1451). 명단을 훑는 회차(8301)와 결정 회차(8104)를 함께 고른다.

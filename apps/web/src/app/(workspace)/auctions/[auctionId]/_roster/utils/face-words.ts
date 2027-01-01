@@ -140,8 +140,12 @@ function receivedLines(
   return received.at < won.at ? [offer] : [offer, writtenGapText('낙찰값', received, won)];
 }
 
-/** 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 맞고, 적힌 글만 같은 두 값은 같은 값이라 하지 않는다. */
+/**
+ * 추천은 넷째 자리까지 오고 셋째 자리까지 적힌다. 적힌 두 값을 빼야 위의 두 줄과 맞고, 적힌 글만 같은 두 값은 같은 값이라 하지 않는다. 추천은 버리고 낙찰은
+ * 반올림하므로 적힌 글의 높고 낮음이 실제와 뒤집히기도 한다. 그때는 높고 낮음을 말하지 않는다.
+ */
 function writtenGapText(subject: string, rate: Rate, other: Rate): string {
   if (rate.at === other.at) return `${withJosa(subject, '와/과')} 같은 값`;
-  return gapText(subject, gapOf(rateOf(rateDigits(rate)), rateOf(rateDigits(other))));
+  const written = gapOf(rateOf(rateDigits(rate)), rateOf(rateDigits(other)));
+  return written.at < 0 === rate.at < other.at ? gapText(subject, written) : tinyGapText(subject);
 }

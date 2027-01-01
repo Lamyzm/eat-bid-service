@@ -5,6 +5,7 @@
  */
 import type { ResultAuctionRowWire } from '@eatbid/contracts/api/v1/me';
 
+import { isBidBelowFloor } from '@/entities/auction-ledger/utils/ledger-result';
 import { compareDecimals } from '@/shared/lib/decimal-sum';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
@@ -30,7 +31,6 @@ export interface ComparedAuction {
   readonly businessId: string;
   /** 그 사업장이 넣은 값이다. 명단에서 읽지 못했으면 null이다. */
   readonly mine: string | null;
-  /** 서버가 판정한 하한미달이다. 하한에 몇 원 모자란 값은 %가 하한과 같아, 화면이 %로 견주면 하한 이상이 된다. */
   readonly isMineBelowFloor: boolean;
   readonly eatbid: {
     readonly rate: string;
@@ -50,7 +50,6 @@ export interface ComparedAuction {
 type Entry = ResultAuctionRowWire['mine'][number];
 
 const isWon = ({ result }: Entry) => result === 'won';
-const isBelowFloor = ({ result }: Entry) => result === 'below-floor';
 const isReplayWon = ({ methods }: Entry) => methods.selected?.won === true;
 
 /** 낙찰이 되는 eatbid 값 가운데 가장 낮은 값의 사업장이다. 서버가 공고의 대표 값과 낙찰 금액을 고르는 차례와 같다. */
@@ -94,7 +93,7 @@ export function comparedAuction(row: ResultAuctionRowWire): ComparedAuction {
     baseAmount: row.baseAmount.amount,
     businessId: shown.businessId,
     mine: shown.value?.rate.value ?? null,
-    isMineBelowFloor: isBelowFloor(shown),
+    isMineBelowFloor: isBidBelowFloor(shown, row.floor),
     eatbid:
       eatbid === null
         ? null
@@ -114,7 +113,7 @@ export function comparedAuction(row: ResultAuctionRowWire): ComparedAuction {
             {
               businessId: entry.businessId,
               rate: entry.value.rate.value,
-              isBelowFloor: isBelowFloor(entry)
+              isBelowFloor: isBidBelowFloor(entry, row.floor)
             }
           ]
     )
