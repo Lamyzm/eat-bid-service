@@ -67,6 +67,14 @@ export async function openValueNotices(owner: TestSql, input: { readonly supplie
   await owner.unsafe("analyze mart.learned_pick_model, mart.learned_pick_value_firm, mart.learned_pick_value");
 }
 
+/** 공고 하나의 공고번호를 고친다. 활성 사진의 줄이라 트리거를 끈 채로 쓴다. */
+export async function renumberNotice(owner: TestSql, notice: { readonly attempt: string; readonly build: string; readonly bidNo: string }): Promise<void> {
+  const attempt = BigInt(notice.attempt).toString();
+  await rewrite(owner, `
+    update core.auction_revision set display_bid_no = '${notice.bidNo}' where auction_attempt_id = ${attempt};
+    update mart.open_auction_snapshot set display_bid_no = '${notice.bidNo}' where auction_attempt_id = ${attempt} and build_id = ${BigInt(notice.build).toString()}`);
+}
+
 /** 지금까지 남은 화면 장부의 마지막 줄이다. 이 뒤의 줄만 검사가 남긴 것이다. */
 export async function lastDisplayRecordId(owner: TestSql): Promise<string> {
   const [row] = await owner<{ id: string }[]>`select coalesce(max(bid_display_record_id), 0)::text as id from app.bid_display_record`;

@@ -100,10 +100,10 @@ describe("번호표 PostgreSQL 경계", () => {
   test("공고 하나에서 두 번호가 같은 금액이나 같은 순번을 받는 줄은 계정이 달라도 DB가 거절하고, 앞 버전의 줄은 막지 않는다", async () => {
     await withDatabase(async ({ api, owner }) => {
       await read(api, list(TEN_SHOPS.slice(0, 1), NOTICE_IDS.slice(0, 1)));
-      const copyOf = (number: string, { amount, sequence, version }: { amount: string; sequence: string; version: string }) => rewrite(owner, `
+      const copyOf = (number: string, { business = 2001, amount, sequence, version }: { business?: number; amount: string; sequence: string; version: string }) => rewrite(owner, `
         insert into app.value_split_assignment (workspace_id, registered_business_id, business_number, auction_attempt_id, base_amount, assignment_sequence,
             ordering_bid_count, floor_rate, multiple_ten_thousandths, amount, reason, method, method_version, rule_version, assigned_at)
-          select 2, 2001, '${number}', auction_attempt_id, base_amount, ${sequence}, 0, floor_rate, multiple_ten_thousandths, ${amount}, reason, method,
+          select 2, ${business}, '${number}', auction_attempt_id, base_amount, ${sequence}, 0, floor_rate, multiple_ten_thousandths, ${amount}, reason, method,
                  method_version, ${version}, assigned_at
             from app.value_split_assignment where assignment_sequence = 1 and workspace_id = 1`);
       expect((await storedTickets(owner))).toHaveLength(10);
@@ -112,7 +112,7 @@ describe("번호표 PostgreSQL 경계", () => {
       expect(await refusalOf({ amount: "amount", sequence: "99", version: "rule_version" })).toContain("value_split_assignment_notice_amount_key");
       expect(await refusalOf({ amount: "amount + 1000000", sequence: "1", version: "rule_version" })).toContain("value_split_assignment_notice_sequence_key");
       await copyOf("9199999991", { amount: "amount", sequence: "1", version: "'split-2'" });
-      await copyOf("9199999992", { amount: "amount + 1000000", sequence: "99", version: "rule_version" });
+      await copyOf("9199999992", { business: 2002, amount: "amount + 1000000", sequence: "99", version: "rule_version" });
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);

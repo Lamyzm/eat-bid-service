@@ -26,7 +26,7 @@ import { createBareAccount } from "../auth-session.fixture";
 import { signedInSessionAuthenticator, testSubject } from "../session-authenticator.fixture";
 import type { PlanCapture } from "./plan-capture";
 import { estimatedRowsRead } from "./plan-rows";
-import { forgetGivenValues, givenNumberCount, lastDisplayRecordId, openValueNotices } from "./open-value-notices";
+import { forgetGivenValues, givenNumberCount, lastDisplayRecordId, openValueNotices, renumberNotice } from "./open-value-notices";
 import { readPlanSamples } from "./plan-samples";
 import { operationSamples, sampleRequestPath, type OperationSampleContext } from "./operation-samples";
 
@@ -183,8 +183,7 @@ async function sampleContext(database: DisposableDatabase, account: Awaited<Retu
   if (open === undefined) throw new Error("계정의 자리에 열린 하한 90% 공고가 없다");
   // 확장은 eaT 공고번호(`E######-######-#`)로 묻는다. 합성 공고번호는 그 꼴이 아니라 고른 공고 하나만 고친다.
   const bidNo = `E261205-${open.attempt.padStart(6, "0").slice(-6)}-0`;
-  await owner`update core.auction_revision set display_bid_no = ${bidNo} where auction_attempt_id = ${open.attempt}::bigint`;
-  await owner`update mart.open_auction_snapshot set display_bid_no = ${bidNo} where auction_attempt_id = ${open.attempt}::bigint and build_id = ${open.build}::bigint`;
+  await renumberNotice(owner, { ...open, bidNo });
   const [source] = await owner<{ id: string | null }[]>`select min(collection_source_id)::text as id from ingest.collection_source`;
   const valueCheck = await owner<{ id: string }[]>`
     insert into app.value_check_target (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
