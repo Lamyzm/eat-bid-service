@@ -17,7 +17,7 @@ export const authClient = createAuthClient({
 
 /**
  * 이 hook이 세션을 살린다. GET `/get-session` 응답의 `needsRefresh`를 받아 provider에 POST를 보내고
- * 브라우저가 갱신 쿠키를 직접 받는 경로는 여기뿐이다. `authClient.getSession()` 한 번 호출은 그 POST를
+ * 웹 화면이 갱신 쿠키를 직접 받는 경로는 여기뿐이다. `authClient.getSession()` 한 번 호출은 그 POST를
  * 하지 않으므로 화면은 이 hook을 마운트해 둔다(ADR 0032 §1·Consequences).
  */
 const useProviderSession = authClient.useSession;
