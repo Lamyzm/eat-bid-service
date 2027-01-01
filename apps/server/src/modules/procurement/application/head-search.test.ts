@@ -68,6 +68,7 @@ function readerOf(overrides: Partial<HeadSearchReader> = {}): HeadSearchReader &
 
 const areaReader = (areas: readonly CodeReferenceRecord[]): EligibilityAreaReader => ({
   listAreas: async () => ({ scheme: "eat:eligibility-area", groups: [{ all: areas[0]!, parts: areas.slice(1) }], areaCount: areas.length, unlabeledAreaCount: 0 }),
+  yearCounts: async () => { throw new Error("쓰지 않음"); },
   previewCoverage: async () => { throw new Error("쓰지 않음"); },
 });
 
