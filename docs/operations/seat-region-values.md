@@ -126,7 +126,7 @@ git checkout HEAD -- packages/db docs/architecture/generated
 
 ## 6. 걸리는 시간
 
-합성 자료로 잰 시간이다. `전`은 스위치를 켠 적이 없는 앞 버전, `뒤`는 이 변경이다. 칸은 p50 / p95(ms)와 요청 하나의 SQL 수다. 재는 도구는 `apps/server/src/testing/measure-ticket-values.ts`와 `measure-past-tickets.ts`다.
+합성 자료로 잰 시간이다. `전`은 스위치를 켠 적이 없는 앞 버전, `뒤`는 이 변경이다. 칸은 p50 / p95(ms)와 요청 하나의 SQL 수다. 재는 도구는 `apps/server/fixtures/load/measure-ticket-values.ts`와 `measure-past-tickets.ts`다.
 
 넣을 공고 한 쪽의 값을 처음 읽을 때(15번):
 
