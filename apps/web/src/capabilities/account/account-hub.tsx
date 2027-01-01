@@ -147,6 +147,12 @@ function AccountMenu({
           >
             <IconSettings /> 사업장
           </DropdownMenuLinkItem>
+          <DropdownMenuLinkItem
+            closeOnClick
+            render={<Link href='/extension' aria-label='확장 설치' />}
+          >
+            <Icons.download /> 확장 설치
+          </DropdownMenuLinkItem>
           <ThemeModeItem />
           <DropdownMenuLinkItem
             closeOnClick
