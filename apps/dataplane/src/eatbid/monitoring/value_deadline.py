@@ -15,11 +15,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from eatbid.learned_pick.seat_target import (
-    NOTICE_AREA_ROLE,
-    SEAT_TARGETS_SELECT,
-    opens_in_seat,
-)
+from eatbid.core.seat_area import NOTICE_AREA_ROLE, opens_in_seat
+from eatbid.learned_pick.seat_target import SEAT_TARGETS_SELECT
 from eatbid.learned_pick.target_notice import target_notice_predicate
 
 if TYPE_CHECKING:

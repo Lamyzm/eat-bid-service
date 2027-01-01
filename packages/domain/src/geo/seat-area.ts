@@ -4,7 +4,7 @@
  * 자리에 넣는 일과 공고를 자리로 거르는 일이 이 규칙 하나를 쓴다. 두 벌이면 자리에 넣은 계정이 그 지역의 공고를 못 보는 경우가 조용히 생긴다.
  * 코드 글은 이 체계 안의 자릿수 규칙(`앞 두 자리 + 000`이 그 시도 `전체`)을 읽는 데만 쓴다. 저장과 조인은 부르는 쪽이 숫자 id로 한다.
  *
- * 값을 계산할 공고를 고르는 dataplane은 같은 규칙을 SQL로 옮겨 쓴다(`apps/dataplane/src/eatbid/learned_pick/seat_target.py`, ADR 0156 결정 14).
+ * 값을 계산할 공고를 고르는 dataplane은 같은 규칙을 SQL로 옮겨 쓴다(`apps/dataplane/src/eatbid/core/seat_area.py`, ADR 0156 결정 14).
  * 이 규칙을 고치면 그 SQL과, 두 쪽 시험이 함께 읽는 `seat-area-cases.json`을 함께 고친다.
  */
 

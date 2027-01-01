@@ -381,6 +381,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "operator_firm_list_rule_change_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "operator_follow_up_change_id_seq",
           has_usage: false,
           has_select: false,
@@ -920,6 +926,11 @@ describe("owner 범위 PostgreSQL 경계", () => {
           dataplane`insert into app.operator_event (workspace_id, kind, occurred_at) values (1, 'customer_dismissed', now())`);
         await expectDenied("dataplane registered business read", () =>
           dataplane`select * from app.registered_business`);
+        // 밤 업체 build는 목록 기준에서 높은 투찰을 세는 배수만 읽는다(ADR 0157). 나머지 기준은 운영자 화면의 것이다.
+        expect(await dataplane`select high_bid_floor_multiplier from app.operator_firm_list_rule_change order by operator_firm_list_rule_change_id desc`)
+          .toEqual<object[]>([]);
+        await expectDenied("dataplane operator firm list rule read", () =>
+          dataplane`select minimum_bid_count from app.operator_firm_list_rule_change`);
 
         // provisioning 뒤에 생긴 mart 표에도 default privileges가 붙어야 다음 migration 하나에
         // 빌드가 권한 오류로 죽지 않는다.

@@ -96,6 +96,8 @@ core를 그때그때 읽는 방법을 운영 DB에서 쟀다(2026-12-10, 읽기 
   CLI는 `build-history-marts --set firm`으로 과거 기록 예약과 입력 고르기를 함께 쓴다. 보존은 3시간이다 — 하루 한 번 빌드라 직전 사본이
   다음 빌드 전에 회수되어 빌드 중에도 사본 둘만 함께 있다.
 
+- **같은 build가 업체마다 12달 합계도 센다.** [ADR 0157](0157-firm-period-summary-and-operator-firm-list.md)의 `mart.firm_period_summary`다. 운영자 업체 목록이 읽는다.
+
 ## Consequences
 
 - **크기 측정(2026-12-14 13:40 KST, 운영 DB 읽기 전용).** 채우기 SELECT를 그대로 돌려 셌다(쓰지 않고 ROLLBACK). 1,640만 행, 업체 6,244곳,

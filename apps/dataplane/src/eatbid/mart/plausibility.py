@@ -32,3 +32,8 @@ COMPARABLE_PLANNED_TO_BASE_MAX = Decimal(2)
 # 옮긴 값만 비우고 원 사정률과 행은 그대로 둔다. 서버도 같은 상한을 쓴다 — 회차 요약을 core에서 바로 읽는 조회가 넘치면 홈
 # 전체가 실패한다(ADR 0140, `apps/server/src/platform/database/round-summary/collected-round.ts`).
 PLAUSIBLE_BID_RATE_LIMIT = 10000
+
+# 하한율로 읽을 수 있는 구간(퍼센트)이다. 원천에는 하한율 칸에 0.001처럼 하한으로 쓸 수 없는 값을 적은 공고가 있다. 그 값에 배수를 곱해 높은 투찰을
+# 가르면 그 공고의 투찰이 모두 높은 것이 된다. 구간 밖이면 높은지 아닌지를 가르지 않는다(AGENTS 3).
+PLAUSIBLE_FLOOR_RATE_MIN = 50
+PLAUSIBLE_FLOOR_RATE_MAX = 100

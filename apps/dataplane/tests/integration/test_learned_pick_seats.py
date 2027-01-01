@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from eatbid.core.seat_area import opens_in_seat
 from eatbid.learned_pick.reader import read_value_targets
-from eatbid.learned_pick.seat_target import opens_in_seat
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 
 from . import conftest

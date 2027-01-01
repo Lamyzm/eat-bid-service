@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270101012049_notice_wide_tickets/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270101091612_firm_period_summary/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20270101012049_notice_wide_tickets`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 46개.
+Drizzle 마이그레이션 `20270101091612_firm_period_summary`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 47개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -231,6 +231,18 @@ erDiagram
         integer active_business_count
         integer business_slots
     }
+    operator_firm_list_rule_change {
+        bigint operator_firm_list_rule_change_id PK
+        integer minimum_bid_count
+        numeric_6_1 minimum_average_award_count
+        numeric_7_6 award_share_below
+        integer active_within_days
+        numeric_6_4 high_bid_floor_multiplier
+        numeric_7_6 single_seat_share
+        bigint_array excluded_area_code_value_ids
+        bigint changed_by_principal_id FK
+        timestamptz changed_at
+    }
     operator_firm_phone {
         bigint supplier_party_id PK
         text phone_number
@@ -455,6 +467,7 @@ erDiagram
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
     principal ||--o{ operator_contact_setting : "updated_by_principal_id"
+    principal ||--o{ operator_firm_list_rule_change : "changed_by_principal_id"
     principal ||--o{ operator_firm_phone : "updated_by_principal_id"
     principal ||--o{ operator_follow_up_change : "changed_by_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"

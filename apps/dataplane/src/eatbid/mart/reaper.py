@@ -51,6 +51,7 @@ REAP_TARGETS: tuple[ReapTarget, ...] = (
     ReapTarget(mart_name="learned_pick_value", table="learned_pick_value"),
     ReapTarget(mart_name="eligibility_round", table="eligibility_area_period_summary"),
     ReapTarget(mart_name="eligibility_round", table="eligibility_round"),
+    ReapTarget(mart_name="firm_round_entry", table="firm_period_summary"),
     ReapTarget(mart_name="firm_round_entry", table="firm_round_entry"),
 )
 
