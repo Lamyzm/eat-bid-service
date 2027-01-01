@@ -1,5 +1,11 @@
 /** @module 책임: 지금 읽는 사진 번호를 정한다(#1633). 나란히 선 두 장이 함께 보일 때도 번호 고르기에는 하나만 켜야 한다. */
 
+/** 주소의 `#5`가 가리키는 번호다. 번호가 아니거나 없는 번호면 null이다. */
+export function stepOfHash(hash: string, last: number): number | null {
+  const no = /^#([1-9]\d*)$/.exec(hash)?.[1];
+  return no !== undefined && Number(no) <= last ? Number(no) : null;
+}
+
 export function readingStep({
   onLine,
   picked,

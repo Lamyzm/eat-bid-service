@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 
 import { SCENE_SCRIPTS } from './scene-scripts';
-import { keyframesOf } from './scene-track';
+import { keyframesOf, type Moment } from './scene-track';
 
 const SCENES = Object.entries(SCENE_SCRIPTS);
+const lookOf = ([, { easing: _, ...look }]: Moment) => JSON.stringify(look);
+
+/** 모습이 처음 달라지기 시작하는 때다. 한 칸씩 바뀌는 움직임은 다음 시각이 되어야 달라진다. */
+function startOf(moments: readonly Moment[]): number {
+  for (const [index, moment] of moments.entries()) {
+    const before = moments[index - 1];
+    if (before !== undefined && lookOf(moment) !== lookOf(before))
+      return before[1].easing === 'steps(1,end)' ? moment[0] : before[0];
+  }
+  return Infinity;
+}
 
 describe('움직이는 그림의 장면', () => {
   it('한 바퀴는 4초에서 8초 사이다', () => {
@@ -25,14 +36,10 @@ describe('움직이는 그림의 장면', () => {
       }
   });
 
-  it('처음 1초는 누를 곳에 테를 두른 첫 장면 그대로다', () => {
+  it('커서가 나타나기 전 0.6초 동안은 어느 조각도 움직이지 않아 첫 장면이 그대로 보인다', () => {
     for (const [name, { tracks }] of SCENES)
-      for (const { part, moments } of tracks) {
-        const [first] = moments;
-        const moved = moments.find(([, look]) => look.opacity !== first?.[1].opacity);
-        if (part === 'cursor' && moved !== undefined)
-          expect([name, moved[0] >= 0.9]).toEqual([name, true]);
-      }
+      for (const { part, moments } of tracks)
+        expect([name, part, startOf(moments) >= 0.6]).toEqual([name, part, true]);
   });
 });
 

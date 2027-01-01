@@ -14,12 +14,16 @@ export interface SceneTurn {
   readonly seen: readonly number[];
   /** 차례가 몇 번 돌았는지다. 보이는 그림이 하나뿐이면 번호가 그대로라, 처음부터 다시 움직일 때를 이 수로 안다. */
   readonly round: number;
+  /** 사람이 고른 번호인데 아직 화면에 닿지 않았다. 닿으면 먼저 움직인다. */
+  readonly waiting: number | null;
 }
 
 export type SceneTurnEvent =
   | { readonly type: 'seen'; readonly no: number; readonly seen: boolean }
   | { readonly type: 'ended'; readonly no: number }
   | { readonly type: 'pressed'; readonly no: number }
+  /** 번호 목록에서 고르거나 `#5`로 바로 열었다. */
+  | { readonly type: 'picked'; readonly no: number }
   | { readonly type: 'covered'; readonly covered: boolean };
 
 /** `play`는 움직이는 중, `hold`는 그 자리에 멈춤, `rest`는 첫 장면으로 쉬는 중이다. */
@@ -30,7 +34,8 @@ export const FIRST_TURN: SceneTurn = {
   stopped: false,
   covered: false,
   seen: [],
-  round: 0
+  round: 0,
+  waiting: null
 };
 
 /** 보이는 것 가운데 `after` 다음 번호다. 마지막이면 처음으로 돌아간다. */
@@ -44,7 +49,10 @@ export function takeTurn(turn: SceneTurn, event: SceneTurnEvent): SceneTurn {
       const others = turn.seen.filter((no) => no !== event.no);
       const seen = event.seen ? [...others, event.no].toSorted((a, b) => a - b) : others;
       if (event.seen) {
-        return { ...turn, seen, now: turn.stopped ? turn.now : (turn.now ?? event.no) };
+        const chosen = turn.waiting === event.no;
+        const waiting = chosen ? null : turn.waiting;
+        if (turn.stopped) return { ...turn, seen, waiting };
+        return { ...turn, seen, waiting, now: chosen ? event.no : (turn.now ?? event.no) };
       }
       if (turn.now !== event.no) return { ...turn, seen };
       return { ...turn, seen, now: turn.stopped ? null : nextOf(seen, event.no) };
@@ -55,6 +63,9 @@ export function takeTurn(turn: SceneTurn, event: SceneTurnEvent): SceneTurn {
     case 'pressed':
       if (turn.now === event.no && !turn.stopped) return { ...turn, stopped: true };
       return { ...turn, stopped: false, now: event.no };
+    case 'picked':
+      if (!turn.seen.includes(event.no)) return { ...turn, waiting: event.no };
+      return { ...turn, waiting: null, now: turn.stopped ? turn.now : event.no };
     case 'covered':
       return { ...turn, covered: event.covered };
   }

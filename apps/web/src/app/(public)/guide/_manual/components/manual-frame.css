@@ -20,7 +20,8 @@
     }
   }
   [data-slot='manual'] {
-    font-size: calc(1.125 * var(--g));
+    /* 1024 가까운 창에서는 --g가 작아져 글자와 누르는 칸도 함께 작아진다. 읽고 누를 수 있는 크기에서 멈춘다. */
+    font-size: max(1rem, calc(1.125 * var(--g)));
     line-height: 1.55;
   }
   :is([data-slot='manual'], [data-manual-sheet]) [data-tone] {
@@ -112,7 +113,11 @@
   }
   [data-slot='manual-more'] {
     display: flex;
-    flex-wrap: wrap;
+    /* 360px에 꼭 맞는 두 이름이라, 글꼴이 오기 전 넓은 글자로는 두 줄이 되었다가 펴지면서 아래가 밀린다. 더 좁을 때만 접는다. */
+    white-space: nowrap;
+    @media (width < 22.5rem) {
+      flex-wrap: wrap;
+    }
     gap: calc(0.5 * var(--g));
     margin-top: calc(1.125 * var(--g));
     > a {
@@ -153,8 +158,8 @@
       [data-slot='manual-numbers'] {
         gap: calc(1.125 * var(--g));
         a {
-          width: calc(2.875 * var(--g));
-          height: calc(2.875 * var(--g));
+          width: max(2.75rem, calc(2.875 * var(--g)));
+          height: max(2.75rem, calc(2.875 * var(--g)));
           font-size: calc(1.3125 * var(--g));
         }
       }

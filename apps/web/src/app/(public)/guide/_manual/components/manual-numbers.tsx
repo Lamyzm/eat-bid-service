@@ -1,5 +1,5 @@
 /** @module 책임: 사진 번호를 고르는 목록을 그린다(#1633). 화면 왼쪽(좁은 창은 맨 위)과 `사진 번호` 판이 같은 목록을 쓴다. 번호마다 주소가 있어 `#5`처럼 그대로 보낼 수 있다. */
-'use client';
+import type { MouseEvent } from 'react';
 
 import type { ManualIndexPart } from '../utils/manual-steps';
 
@@ -10,8 +10,8 @@ export function ManualNumbers({
 }: {
   readonly parts: readonly ManualIndexPart[];
   readonly now: number;
-  /** 번호나 아래 두 칸으로 옮길 때 부른다. 번호가 아니면 null이다. */
-  readonly onPick: (no: number | null) => void;
+  /** 번호나 아래 두 칸을 누를 때 부른다. 번호가 아니면 null이다. */
+  readonly onPick: (event: MouseEvent<HTMLAnchorElement>, no: number | null) => void;
 }) {
   return (
     <>
@@ -34,7 +34,7 @@ export function ManualNumbers({
                     href={`#${no}`}
                     aria-label={`${no}번`}
                     aria-current={no === now ? 'true' : undefined}
-                    onClick={() => onPick(no)}
+                    onClick={(event) => onPick(event, no)}
                   >
                     {no}
                   </a>
@@ -45,11 +45,11 @@ export function ManualNumbers({
         ))}
       </div>
       <p data-slot='manual-more'>
-        <a href='#know' onClick={() => onPick(null)}>
+        <a href='#know' onClick={(event) => onPick(event, null)}>
           알아 둘 점
         </a>
-        <a href='#stuck' onClick={() => onPick(null)}>
-          화면에 이 글이 나오면
+        <a href='#stuck' onClick={(event) => onPick(event, null)}>
+          화면에 이 문구가 나오면
         </a>
       </p>
     </>

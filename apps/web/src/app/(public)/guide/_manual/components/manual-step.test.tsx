@@ -33,7 +33,7 @@ describe('설명서의 한 번호', () => {
 
   it('움직이는 그림에는 재생 단추가, 사진에는 크게 보기가 번호와 함께 이름 붙어 있다', () => {
     for (const step of STEPS) {
-      const name = 'scene' in step ? `${step.no}번 그림 움직이기` : `${step.no}번 사진 크게 보기`;
+      const name = 'scene' in step ? `${step.no}번 그림 재생` : `${step.no}번 사진 크게 보기`;
       expect([step.no, markupOf(step).includes(`aria-label="${name}"`)]).toEqual([step.no, true]);
     }
   });

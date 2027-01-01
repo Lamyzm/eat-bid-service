@@ -4,11 +4,12 @@
  */
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 
 import { Button } from '@/shared/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 
+import { useBackCloses } from '../hooks/use-back-closes';
 import { useReadingStep } from '../hooks/use-reading-step';
 import type { ManualIndexPart } from '../utils/manual-steps';
 import { ManualNumbers } from './manual-numbers';
@@ -25,16 +26,22 @@ export function ManualFrame({
   readonly parts: readonly ManualIndexPart[];
   readonly children: ReactNode;
 }) {
-  const { root, index, now, passed, pick } = useReadingStep();
   const { tell } = useSceneTurns();
+  const { root, index, now, passed, pick } = useReadingStep((no) => tell({ type: 'picked', no }));
   const [open, setOpen] = useState(false);
   const show = (next: boolean) => {
     setOpen(next);
     tell({ type: 'covered', covered: next });
   };
-  const choose = (no: number | null) => {
+  const { leaveTo } = useBackCloses(open, () => show(false));
+  const choose = (event: MouseEvent<HTMLAnchorElement>, no: number | null) => {
+    // 새 탭으로 여는 누름은 이 화면을 바꾸지 않는다.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (no !== null) pick(no);
-    if (open) show(false);
+    if (!open) return;
+    event.preventDefault();
+    leaveTo(event.currentTarget.hash);
+    show(false);
   };
   return (
     <div ref={root} data-slot='manual'>

@@ -53,6 +53,13 @@ export function PhotoOpener({
   );
 }
 
+/** 키운 사진의 누를 곳을 보이는 자리로 민다. 왼쪽 위부터 보이면 손가락으로 한참 찾아야 한다. 테가 화면보다 넓으면 테의 왼쪽부터 보인다. */
+function showMark(room: HTMLDivElement | null) {
+  room
+    ?.querySelector("[data-slot='manual-mark']")
+    ?.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
 function Viewer({
   photos,
   shown,
@@ -80,13 +87,7 @@ function Viewer({
       <div
         // 사진을 바꾸거나 키우면 새로 세워 그 사진의 누를 곳부터 보인다.
         key={`${shown.no}-${larger}`}
-        ref={(room) => {
-          // 왼쪽 위부터 보이면 손가락으로 한참 찾아야 하므로 누를 곳을 가운데로 민다.
-          if (larger)
-            room
-              ?.querySelector("[data-slot='manual-mark']")
-              ?.scrollIntoView({ block: 'center', inline: 'center' });
-        }}
+        ref={larger ? showMark : undefined}
         data-slot='viewer-room'
         data-larger={larger ? '' : undefined}
       >

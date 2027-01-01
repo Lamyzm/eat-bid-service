@@ -1,5 +1,5 @@
 /**
- * @module 책임: 움직이는 그림(1~6번)의 가로세로와, 누를 곳·바뀌는 곳의 자리를 소유한다(#1633). 몸체(`components/scenes`)와 움직임(`scene-scripts`)이
+ * @module 책임: 움직이는 그림(1~6번)의 가로세로와, 누를 곳·바뀌는 곳의 자리를 소유한다(#1633). 몸체(`eat-scenes`·`photo-scenes`)와 움직임(`scene-scripts`)이
  * 같은 자리를 읽어, 테와 커서가 서로 다른 곳을 가리키지 않게 한다.
  */
 import type { SceneName } from './manual-steps';

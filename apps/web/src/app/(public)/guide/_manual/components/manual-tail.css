@@ -1,4 +1,4 @@
-/* 설명서 끝의 두 칸 — 알아 둘 점, 화면에 이 글이 나오면 — 이다(#1633). */
+/* 설명서 끝의 두 칸 — 알아 둘 점, 화면에 이 문구가 나오면 — 이다(#1633). */
 @reference '../../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
@@ -26,7 +26,7 @@
     background: var(--eb-tile-grey);
     > b {
       display: block;
-      font-size: calc(1.1875 * var(--g));
+      font-size: max(1rem, calc(1.1875 * var(--g)));
       font-weight: 700;
       line-height: 1.4;
     }

@@ -7,6 +7,7 @@ const seen = (no: number): SceneTurnEvent => ({ type: 'seen', no, seen: true });
 const gone = (no: number): SceneTurnEvent => ({ type: 'seen', no, seen: false });
 const ended = (no: number): SceneTurnEvent => ({ type: 'ended', no });
 const pressed = (no: number): SceneTurnEvent => ({ type: 'pressed', no });
+const picked = (no: number): SceneTurnEvent => ({ type: 'picked', no });
 
 describe('움직이는 그림의 차례', () => {
   it('둘이 함께 보여도 하나만 움직이고 끝나면 다음으로 넘어간다', () => {
@@ -39,6 +40,18 @@ describe('움직이는 그림의 차례', () => {
   it('재생을 누르면 그 그림이 움직이고 전에 누른 멈춤은 풀린다', () => {
     const turn = after(seen(1), seen(2), pressed(1), pressed(2));
     expect([scenePhase(turn, 1), scenePhase(turn, 2)]).toEqual(['rest', 'play']);
+  });
+
+  it('고른 번호는 옆 그림이 먼저 보여도 화면에 닿는 대로 먼저 움직인다', () => {
+    const arrived = after(picked(4), seen(3), seen(4));
+    expect([scenePhase(arrived, 3), scenePhase(arrived, 4)]).toEqual(['rest', 'play']);
+    expect(after(seen(3), seen(4), picked(4)).now).toBe(4);
+    expect(after(picked(4), seen(4), seen(3), ended(4)).now).toBe(3);
+  });
+
+  it('멈춘 동안에는 번호를 골라도 스스로 움직이지 않는다', () => {
+    const turn = after(seen(1), pressed(1), picked(4), seen(4));
+    expect([scenePhase(turn, 1), scenePhase(turn, 4)]).toEqual(['hold', 'rest']);
   });
 
   it('대화창이 덮은 동안은 멈추고 닫으면 이어서 움직인다', () => {

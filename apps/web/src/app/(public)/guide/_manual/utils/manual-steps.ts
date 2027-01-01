@@ -6,17 +6,17 @@
  */
 import type { ManualPhotoName } from './manual-photos';
 
-/** 움직이는 그림의 이름이다. 움직임은 `scene-scripts.ts`, 모습은 `components/scenes`가 갖는다. */
+/** 움직이는 그림의 이름이다. 움직임은 `scene-scripts.ts`, 모습은 `eat-scenes`와 `photo-scenes`가 갖는다. */
 export type SceneName = 'login' | 'business' | 'store' | 'confirm' | 'door' | 'fill';
 
-interface StepWords {
+interface StepText {
   readonly title: string;
   readonly text: string;
   /** 그림을 못 보는 사람에게 읽어 줄 글이다. */
   readonly alt: string;
 }
 type StepPicture = { readonly scene: SceneName } | { readonly photo: ManualPhotoName };
-type StepSource = StepWords & StepPicture;
+type StepSource = StepText & StepPicture;
 
 interface SectionOf<Step> {
   readonly name: string;
@@ -45,7 +45,7 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             scene: 'login',
             title: '**Google로 로그인**을 눌러요',
-            text: '크롬에서 eatbid.net을 열고 **로그인**을 눌러요. 처음이면 다음 화면에서 **시작하기**를 눌러요.',
+            text: '크롬에서 eatbid.net을 열고 **로그인**을 누르면 나와요. 처음이면 이어서 **시작하기**를 눌러요.',
             alt: 'eatbid 로그인 화면에서 Google로 로그인을 누르면 단추가 Google로 이동 중으로 바뀌는 모습'
           },
           {
@@ -111,7 +111,7 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             photo: 'home',
             title: '오늘 넣을 공고의 **+**를 눌러요',
-            text: '로그인하면 처음 나오는 화면이에요. 누르면 오늘 공고와 값이 마감 시각 순서로 나와요.',
+            text: '로그인하면 가장 먼저 보이는 화면이에요. 누르면 오늘 공고와 값이 마감 시각 순서로 나와요.',
             alt: '홈 화면의 오늘 넣을 공고 10건과 마감 시각 시계'
           }
         ]
@@ -135,13 +135,13 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             photo: 'detail',
             title: '사업장을 눌러요',
-            text: '누른 사업장의 값과 금액이 위에 크게 나와요.',
+            text: '{work}번에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 사업장을 누르면 그 값이 크게 나와요.',
             alt: '공고 상세의 사업장 칸과 사업장마다 다른 eatbid 추천'
           },
           {
             photo: 'open',
             title: '**eaT에서 열기**를 눌러요',
-            text: 'eaT가 새 창으로 열려요. 공고를 찾아 연 다음 {door}번부터 똑같이 해요.',
+            text: 'PC에서 누르면 eaT가 새 창으로 열려요. 공고를 찾아 연 다음 {door}번부터 똑같이 해요.',
             alt: '공고 상세 위쪽의 eaT에서 열기 단추'
           }
         ]
@@ -159,7 +159,7 @@ const SOURCE: readonly PartOf<StepSource>[] = [
           {
             photo: 'opened',
             title: '내 등수를 봐요',
-            text: '등수 옆에 낙찰한 업체와 얼마나 차이 났는지 나와요.',
+            text: '{results}번에서 공고를 누르고 학교 이름을 누르면 이 화면이 열려요. 낙찰한 업체와 얼마나 차이 났는지도 나와요.',
             alt: '개찰한 공고의 2등과 낙찰값과의 차이'
           }
         ]

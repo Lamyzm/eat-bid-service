@@ -16,7 +16,7 @@ export const MANUAL_PHOTOS = {
     src: '/guide/amount.webp',
     width: 1110,
     height: 783,
-    mark: [0.305, 0.6173, 0.495, 0.1915]
+    mark: [0.303, 0.615, 0.55, 0.196]
   },
   home: {
     src: '/guide/home.webp',

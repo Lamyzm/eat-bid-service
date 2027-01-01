@@ -24,7 +24,7 @@ export function ManualTail() {
         </ul>
       </section>
       <section id='stuck' aria-labelledby='stuck-title'>
-        <h2 id='stuck-title'>화면에 이 글이 나오면</h2>
+        <h2 id='stuck-title'>화면에 이 문구가 나오면</h2>
         <ul>
           {MANUAL_STUCK.map(({ title, help }) => (
             <li key={help}>

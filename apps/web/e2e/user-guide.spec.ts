@@ -58,6 +58,8 @@ for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
           if (!entry.hadRecentInput) target.eatbidShift += entry.value;
       }).observe({ type: 'layout-shift', buffered: true });
     });
+    // 글꼴을 처음 받는 방문에서 줄이 다시 접히는 밀림은 #1659가 따로 본다. 여기서는 글꼴을 받아 둔 뒤 그림과 사진이 미는지만 잰다.
+    await openGuide(page, { width, height: 900 });
     await openGuide(page, { width, height: 900 });
     for (let no = 1; no <= STEP_COUNT; no += 1)
       await stepOf(page, no).evaluate((step) => step.scrollIntoView({ block: 'center' }));
@@ -89,6 +91,17 @@ for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
     expect(measured.bent).toEqual([]);
   });
 }
+
+test('번호가 붙은 주소로 열면 그 번호가 켜지고 그 그림이 먼저 움직인다', async ({ page }) => {
+  for (const no of [4, STEP_COUNT]) {
+    await openGuide(page, LAPTOP, `#${no}`);
+    await expect(
+      page.getByRole('navigation', { name: '사진 번호' }).locator('[aria-current="true"]')
+    ).toHaveText(`${no}`);
+    await expect.poll(() => movingNumbers(page)).toEqual(no === 4 ? ['4'] : []);
+    await page.goto('about:blank');
+  }
+});
 
 for (const size of [PHONE, LAPTOP]) {
   test(`${size.width}px에서 움직이는 그림 여섯이 누르는 순간 커서가 그 단추 위에 있다`, async ({
@@ -143,25 +156,72 @@ test('멈춤을 누르면 그대로 서 있고 다른 그림으로 내려가도 
   page
 }) => {
   await openGuide(page, PHONE, '#3');
-  await page.getByRole('button', { name: '3번 그림 멈추기' }).click();
-  await expect(page.getByRole('button', { name: '3번 그림 움직이기' })).toHaveText('재생');
+  await page.getByRole('button', { name: '3번 그림 멈춤' }).click();
+  await expect(page.getByRole('button', { name: '3번 그림 재생' })).toHaveText('재생');
   expect(await movingNumbers(page)).toEqual([]);
   await sceneOf(page, 5).evaluate((scene) => scene.scrollIntoView({ block: 'center' }));
   await expect(sceneOf(page, 5)).toBeInViewport({ ratio: 0.9 });
   expect(await movingNumbers(page)).toEqual([]);
-  await page.getByRole('button', { name: '5번 그림 움직이기' }).click();
+  await page.getByRole('button', { name: '5번 그림 재생' }).click();
   await expect.poll(() => movingNumbers(page)).toEqual(['5']);
 });
 
 test('휴대폰에서는 떠 있는 사진 번호로 어디서든 다른 그림으로 간다', async ({ page }) => {
   await openGuide(page, PHONE, '#5');
-  await expect(stepOf(page, 5).getByRole('heading', { level: 4 })).toBeInViewport({ ratio: 1 });
-  await page.getByRole('button', { name: '사진 번호 5' }).click();
+  const fifth = stepOf(page, 5).getByRole('heading', { level: 4 });
+  await expect(fifth).toBeInViewport({ ratio: 1 });
   const sheet = page.getByRole('dialog', { name: '사진 번호' });
+  await page.getByRole('button', { name: '사진 번호 5' }).click();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/guide#5$/);
+  await expect(fifth).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: '사진 번호 5' }).click();
   await sheet.getByRole('link', { name: '12번' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(stepOf(page, 12).getByRole('heading', { level: 4 })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '사진 번호 12' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/guide#5$/);
+  await expect(fifth).toBeInViewport({ ratio: 1 });
+});
+
+test('5번 주소로 열고 아래로 내려가 사진을 보다가 닫아도 5번으로 돌아가지 않는다', async ({
+  page
+}) => {
+  await openGuide(page, PHONE, '#5');
+  const opener = page.getByRole('button', { name: '11번 사진 크게 보기' });
+  const viewer = page.getByRole('dialog');
+  for (const close of [
+    () => viewer.getByRole('button', { name: '닫기' }).click(),
+    () => page.keyboard.press('Escape'),
+    () => page.goBack()
+  ]) {
+    await opener.click();
+    await expect(viewer).toBeVisible();
+    await close();
+    await expect(viewer).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport({ ratio: 0.9 });
+  }
+});
+
+test('휴대폰에서 더 크게 본 사진은 왼쪽 끝까지 밀어 볼 수 있다', async ({ page }) => {
+  await openGuide(page, PHONE, '#9');
+  for (const no of [9, 11]) {
+    await page.getByRole('button', { name: `${no}번 사진 크게 보기` }).click();
+    await page.getByRole('button', { name: '더 크게' }).click();
+    const room = page.locator('[data-slot="viewer-room"]');
+    await expect(room).toHaveAttribute('data-larger', '');
+    const edge = await room.evaluate((box) => {
+      box.scrollLeft = 0;
+      const image = box.querySelector('img');
+      return (image?.getBoundingClientRect().left ?? NaN) - box.getBoundingClientRect().left;
+    });
+    expect([no, Math.round(edge)]).toEqual([no, 0]);
+    await page.getByRole('button', { name: '닫기' }).click();
+  }
 });
 
 for (const size of [PHONE, LAPTOP]) {

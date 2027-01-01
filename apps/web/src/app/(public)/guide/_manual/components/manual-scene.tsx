@@ -55,7 +55,7 @@ export function ManualScene({
       </div>
       <Button
         data-slot='manual-hold'
-        aria-label={`${no}번 그림 ${moving ? '멈추기' : '움직이기'}`}
+        aria-label={`${no}번 그림 ${moving ? '멈춤' : '재생'}`}
         onClick={() => tell({ type: 'pressed', no })}
       >
         {moving ? <Icons.pause aria-hidden='true' /> : <Icons.play aria-hidden='true' />}
