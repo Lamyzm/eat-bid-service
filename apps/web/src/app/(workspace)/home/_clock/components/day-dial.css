@@ -1,0 +1,118 @@
+/* 접힌 시계 칸의 배치다(#1592). 큰 수가 위에 서고 다이얼이 남은 높이를 다 쓴다. 다이얼 자체는 `dial-face.css`가 그린다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 큰 수 옆에 한마디가 선다. 한마디가 생기거나 없어져도 다이얼이 움직이지 않는다. */
+  [data-slot='day-head'] {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    gap: 0.875rem;
+    > [data-slot='tile-number'] {
+      flex: none;
+      font-size: clamp(2.125rem, min(12.5cqh, 14cqw), 4.5rem);
+    }
+  }
+  [data-slot='day-note'] {
+    min-width: 0;
+    max-height: 2lh;
+    margin-bottom: 0.375rem;
+    overflow: hidden;
+    font-size: calc(0.8125 * var(--home-text, 1rem));
+    line-height: 1.4;
+    font-weight: 600;
+    text-wrap: pretty;
+    word-break: keep-all;
+  }
+  /* 칸 전체를 덮은 누름 단추 앞에 서되 구슬만 누름을 받아, 빈 자리를 누르면 칸이 펼쳐진다. 시각 이름이 설 폭을 벌려고 칸 여백을 조금 쓴다. */
+  [data-slot='tile-figure']:has(> [data-slot='day-dial']) {
+    position: relative;
+    z-index: 2;
+    margin-inline: -0.625rem;
+    padding-top: 0;
+    pointer-events: none;
+  }
+  [data-slot='day-dial'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  [data-slot='hour-bead'] {
+    /* 작은 구슬도 큰 창 38px, 그 아래 44px로 눌린다. 옆 구슬의 자리는 덮지 않는다. */
+    --bead-hit: min(max(calc(2 * var(--dial-bead)), 2.75rem), var(--dial-space));
+    @variant lg {
+      --bead-hit: min(max(calc(2 * var(--dial-bead)), 2.375rem), var(--dial-space));
+    }
+    position: absolute;
+    display: grid;
+    place-items: center;
+    translate: -50% -50%;
+    pointer-events: auto;
+    &::before {
+      width: calc(2 * var(--dial-bead));
+      aspect-ratio: 1;
+      border-radius: 9999px;
+      transition: box-shadow var(--motion-duration-state) var(--motion-easing-standard);
+      content: '';
+    }
+    &:is(:hover, :focus-visible, [data-popup-open])::before {
+      box-shadow: 0 0 0 0.25rem var(--eb-tile-blue-halo);
+    }
+    &:focus-visible::before {
+      outline: 3px solid var(--tile-ink);
+      outline-offset: 0.25rem;
+    }
+  }
+  /* 옆으로 비킨 칸에서만 서는 한 줄이다. */
+  [data-slot='day-aside'] {
+    display: none;
+    margin-top: 0.125rem;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    font-weight: 600;
+    small {
+      font-size: inherit;
+    }
+  }
+  @variant lg {
+    [data-slot='expand-board']:has([data-expanded]) {
+      [data-slot='day-aside'] {
+        display: block;
+      }
+      [data-slot='day-head'] {
+        display: block;
+      }
+      [data-slot='day-note'] {
+        display: none;
+      }
+    }
+  }
+
+  /* 사업장이 없는 계정이다. 위에서 번호를 적고 아래에 오늘 전국 개찰 수가 선다. */
+  [data-slot='tile-figure']:has(> [data-slot='register-face']) {
+    position: relative;
+    z-index: 2;
+    padding-top: 0;
+    pointer-events: none;
+  }
+  [data-slot='register-face'] {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    [data-slot='tile-actions'] {
+      margin-block: 0;
+      pointer-events: auto;
+    }
+  }
+  [data-slot='register-lead'] {
+    margin: 0.5rem 0 1rem;
+    font-size: calc(1.375 * var(--home-text, 1rem));
+    line-height: 1.35;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+}
