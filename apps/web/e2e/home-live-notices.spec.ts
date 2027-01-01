@@ -13,7 +13,7 @@ import { looksDuring } from './support/home/home-motion';
 import { frame, openHome, pickBusiness } from './support/home/home-page';
 import { fetchRoute } from './support/fetch-route';
 
-const COUNT = '[data-slot="strip-count"] [data-slot="strip-number"]';
+const COUNT = '[data-tile="clock"] [data-slot="day-head"] [data-slot="tile-number"]';
 const SKELETON = '[data-tile="clock"] [data-slot="skeleton"]';
 
 test.use({ viewport: { width: 1366, height: 768 } });
@@ -91,7 +91,7 @@ test('시계를 펼친 채 사업장을 바꾸면 값은 새 사업장의 판이
 
 test('사업장을 바꾸는 동안에도 칸은 앞 모습을 지키고 뼈대로 돌아가지 않는다', async ({ page }) => {
   await openHome(page, { account: '10-usual' });
-  const line = frame(page, 'clock').locator('[data-slot="strip-count"]');
+  const line = frame(page, 'clock').locator('[data-slot="day-head"]');
   const before = await line.innerText();
   const hasSkeleton = await showsSkeleton(page, async () => {
     await pickBusiness(page, '온누리미트');

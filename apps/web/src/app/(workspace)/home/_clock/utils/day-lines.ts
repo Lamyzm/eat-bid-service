@@ -1,5 +1,5 @@
 /**
- * @module 책임: 시계 칸 오른쪽의 큰 수와 그 아래 줄(값이 있는 공고, 계산 전, 하한율 88%, 또는 들어온 결과)을 정한다. 줄의 수를 더하면 큰 수가 된다.
+ * @module 책임: 시계 칸의 큰 수와, 펼친 다이얼 아래의 줄(값이 있는 공고, 계산 전, 하한율 88%, 또는 들어온 결과)을 정한다. 줄의 수를 더하면 큰 수가 된다.
  */
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -20,8 +20,10 @@ export interface DayLine {
   readonly label: string;
   readonly value: string;
   readonly isWon: boolean;
-  /** 이름과 값이 한 줄에 서기에는 긴 글이다. 큰 창에서는 값이 이름 아래에 선다. */
-  readonly isStacked: boolean;
+  /** 접힌 칸에서도 말해야 하는 줄이다: 이용권이 없다, 수집이 멈췄다, 오늘 낙찰했다. */
+  readonly isKey: boolean;
+  /** 수집이 멈춘 줄이다. 숫자를 언제까지의 것으로 읽을지 말하므로 다른 안내보다 먼저다. */
+  readonly isStopped: boolean;
 }
 
 export interface DayTotal {
@@ -31,15 +33,27 @@ export interface DayTotal {
   readonly lines: readonly DayLine[];
 }
 
-const RECOMMEND = 'eatbid 추천';
-/** 칸이 가장 낮을 때도 잘리지 않는 줄 수다. */
+export const RECOMMEND = 'eatbid 추천';
+/** 다이얼 아래에 나란히 서는 줄 수다. */
 const MOST_LINES = 3;
 
-const line = (label: string, value: string, isWon = false): DayLine => ({
+const line = (label: string, value: string): DayLine => ({
   label,
   value,
-  isWon,
-  isStacked: false
+  isWon: false,
+  isKey: false,
+  isStopped: false
+});
+
+const keyLine = (label: string, value: string): DayLine => ({ ...line(label, value), isKey: true });
+
+/** 하나라도 낙찰했으면 늘 보인다. */
+const wonLine = (label: string, count: number): DayLine => ({
+  label,
+  value: formatCount(count),
+  isWon: true,
+  isKey: count > 0,
+  isStopped: false
 });
 
 /**
@@ -63,7 +77,7 @@ function valueLines(
         ? floor88Count
         : 0
   );
-  if (states.includes('no-pass')) return [line(RECOMMEND, NO_PASS), ...absent];
+  if (states.includes('no-pass')) return [keyLine(RECOMMEND, NO_PASS), ...absent];
   // 공고가 아주 많은 날에는 일부만 읽는다. 일부의 수를 하루의 수처럼 쓰지 않는다.
   if (floor88Count !== null) return absent;
   if (states.includes(null)) return [line(RECOMMEND, '–')];
@@ -79,8 +93,8 @@ const collectedLines = (since: LastCollected | null): readonly DayLine[] =>
     ? []
     : [
         {
-          ...line(since.noun === null ? '마지막 수집' : `${since.noun} 마지막 수집`, since.at),
-          isStacked: true
+          ...keyLine(since.noun === null ? '마지막 수집' : `${since.noun} 마지막 수집`, since.at),
+          isStopped: true
         }
       ];
 
@@ -100,7 +114,7 @@ function incomingLines(counts: ResultCounts, unread: UnreadLanes): readonly DayL
   return [
     ...pending,
     line('결과 나옴', formatCount(counts.resulted)),
-    line('오늘 낙찰', formatCount(counts.of('won')), true)
+    wonLine('오늘 낙찰', counts.of('won'))
   ];
 }
 
@@ -114,7 +128,9 @@ function finishedLines(counts: ResultCounts, unread: UnreadLanes): readonly DayL
   const rest = lines.slice(shown.length).reduce((sum, { count }) => sum + count, 0);
   return [
     ...shown.map(({ result, count }) =>
-      line(RESULT_LABEL[result], formatCount(count), result === 'won')
+      result === 'won'
+        ? wonLine(RESULT_LABEL[result], count)
+        : line(RESULT_LABEL[result], formatCount(count))
     ),
     ...(rest > 0 ? [line('그 밖', formatCount(rest))] : [])
   ];

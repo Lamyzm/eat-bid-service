@@ -1,8 +1,8 @@
 /**
- * @module 책임: 마감 시각을 260도 다이얼의 자리로 옮긴다. 자리는 고리에 꼭 맞는 정사각형 상자의 `left`·`top`이다. 고리는 칸을 따라 커지고 구슬과 글자는 rem이라,
- * 큰 창에서도 글자만 커지지 않는다. 다이얼의 범위는 접힌 칸의 시각 줄과 같다(`hour-line.ts`).
+ * @module 책임: 마감 시각을 260도 다이얼의 자리로 옮긴다. 자리는 고리에 꼭 맞는 정사각형 상자의 `left`·`top`이다. 고리는 칸을 따라 커지고, 구슬은 펼친 칸에서는 창을(rem),
+ * 접힌 칸에서는 고리의 폭을(cqw) 따라 커진다.
  */
-import { hourRange, hourShare, type HourRange } from './hour-line';
+import { hourRange, hourShare, type HourRange } from './hour-range';
 
 const SWEEP = 260;
 /** 고리 그림의 반지름이다. 그림은 한 변이 이 두 배인 정사각형이다. */
@@ -55,22 +55,39 @@ export function dialPlace(angle: number, outward = '0rem'): DialPlace {
   };
 }
 
-/** 구슬의 반지름(CSS)이다. 공고가 한 건 늘 때마다 같은 만큼 커지고, 하루 수백 건이어도 옆 시각을 덮지 않게 멈춘다. */
-export function beadRadius(count: number, range: DialRange): string {
+/** 접힌 칸(`face`)과 펼친 칸(`full`)의 다이얼이다. 접힌 칸은 고리가 작아 구슬도 작고, 건수의 제곱근을 따라 천천히 커진다. */
+export type DialSize = 'face' | 'full';
+
+/** 옆 구슬의 가운데까지가 고리 폭의 몇 %인가다(cqw). 접힌 칸에서 누를 자리가 옆 구슬을 덮지 않는 끝이기도 하다. */
+export function beadSpace(range: DialRange): number {
   const step = SWEEP / (range.to - range.from);
-  // 옆 구슬까지 거리의 절반이 고리 폭의 몇 %인가다. 그 0.88배까지만 커진다.
-  const most = round(Math.sin((step / 2) * (Math.PI / 180)) * 50 * 0.88);
-  return `min(${Math.min(34, 14 + count * 2) / 16}rem, ${most}%)`;
+  return round(Math.sin((step / 2) * (Math.PI / 180)) * 100);
+}
+
+/** 접힌 칸의 가장 큰 구슬이다(cqw). 더 크면 양옆의 시각 이름이 칸 밖으로 나간다. 고리의 폭(`dial-face.css`의 1.19)이 이 두 배를 비운다. */
+const MOST_ON_FACE = 9.5;
+
+/** 구슬의 반지름(CSS)이다. 공고가 늘면 커지고, 하루 수백 건이어도 옆 구슬까지 거리의 절반의 0.88배에서 멈춘다. */
+export function beadRadius(count: number, range: DialRange, size: DialSize = 'full'): string {
+  const most = round((beadSpace(range) / 2) * 0.88);
+  if (size === 'full') return `min(${Math.min(34, 14 + count * 2) / 16}rem, ${most}cqw)`;
+  const grown = round(4.2 + 1.12 * Math.sqrt(count));
+  return `min(max(0.8125rem, ${grown}cqw), ${Math.min(most, MOST_ON_FACE)}cqw)`;
 }
 
 /** 시각 글의 자리다. 구슬이 클수록, 글이 옆으로 놓이는 양옆일수록 고리에서 멀어진다. @param count 그 시각의 공고 수다. 없으면 0이다. */
-export function labelPlace(angle: number, count: number, range: DialRange): DialPlace {
+export function labelPlace(
+  angle: number,
+  count: number,
+  range: DialRange,
+  size: DialSize = 'full'
+): DialPlace {
   const beside = round(Math.abs(direction(angle).right) * 0.8125);
   return dialPlace(
     angle,
     count === 0
       ? `${1.125 + beside}rem`
-      : `${beadRadius(count, range)} + ${round(0.8125 + beside)}rem`
+      : `${beadRadius(count, range, size)} + ${round(0.8125 + beside)}rem`
   );
 }
 

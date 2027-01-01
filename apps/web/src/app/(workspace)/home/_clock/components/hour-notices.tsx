@@ -1,10 +1,12 @@
 /** @module 책임: 시각 하나를 짚거나 눌렀을 때 뜨는 작은 판의 내용 — 시각과 건수, 남은 시간이나 결과, 그 시각의 학교 — 을 그린다. 학교를 누르면 그 공고로 간다. */
+'use client';
+
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { buildAuctionRoute } from '@/routing/auction';
 import { Icons } from '@/shared/ui/icons';
 
+import { useAuctionRoute } from '@/app/(workspace)/home/_hooks/use-auction-route';
 import type { HourSlot } from '../utils/day-board';
 import type { DayNotice } from '../utils/day-notices';
 import { noticeWord } from '../utils/notice-word';
@@ -48,9 +50,10 @@ export function HourNotices({
 }
 
 function NoticeLink({ notice, isMany }: { readonly notice: DayNotice; readonly isMany: boolean }) {
+  const auctionRoute = useAuctionRoute();
   return (
     <Link
-      href={buildAuctionRoute({ auctionId: notice.auctionId })}
+      href={auctionRoute(notice.auctionId)}
       className='flex min-h-11 items-center gap-2 rounded-cta px-3 py-1 hover:bg-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand focus-visible:outline-solid'
     >
       <span className='min-w-0 flex-1 truncate text-label text-ink-2' title={notice.subject.full}>

@@ -82,7 +82,7 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 
 - 공개 화면이다. 로그인 없이 열리고, non-`/api`, `(public)` 그룹이다. 정적 prerender로 그리고 API를 읽지 않는다.
   문의 번호·상담 시간은 공개 사업자 정보 상수에서 온다.
-- **첫 화면의 배치, 제목 단계, 확장 설치 안내는 [PDR-0048](../decisions/0048-extension-install-one-photo-at-a-time-and-help-home.md)이 이 절을 대신한다(2027-01-01).** 글 주소 이름과 공개 화면이라는 조건은 그대로다.
+- **첫 화면의 배치, 제목 단계, 확장 설치 안내는 [PDR-0051](../decisions/0051-extension-install-one-photo-at-a-time-and-help-home.md)이 이 절을 대신한다(2027-01-01).** 글 주소 이름과 공개 화면이라는 조건은 그대로다.
 - 한 화면에 다섯 묶음(시작하기 · 값이 안 뜰 때 · 이용권 · 연습 · 문의)과 글 anchor를 둔다. 글 목록은 [`plan.md`](plan.md) §6.2에 있다.
   `연습` 묶음은 배포본 확장의 연습 화면에서 패널이 동작하는지 확인한 뒤에 더한다(#706 리뷰: 배포본 content script는 eaT 주소에만 붙는다).
 - 머리에는 `로그인` 링크를 둔다. 공개 화면(약관·방침·도움말)이 같은 머리를 쓴다. 로그인 판정은 하지 않는다 — 이미 로그인한 사람은 `/login`이 하던 화면으로 돌려보내므로 정적 화면을 요청마다 그리지 않는다(#706). 메뉴는 그리지 않는다.
