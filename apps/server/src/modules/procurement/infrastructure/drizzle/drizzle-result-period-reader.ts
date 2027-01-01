@@ -17,7 +17,7 @@ import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { LongComputation } from "../../../../platform/event-loop/long-computation";
-import { awardedBidLateral, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
+import { awardedBidOnce, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import {
   awardDecisionOf,
   latestSoloBidLateral,
@@ -102,8 +102,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)}) as lowest_rate,
              ${lowestBidAmount(sql`mine`, usableRate(sql`mine`))} as lowest_amount,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate,
-             -- 회차마다 하나라 묶음 안에서 모두 같다.
-             max(awarded_bid.effective_amount) as award_amount
+             ${awardedBidOnce.turnColumn(sql`summary`, sql`mine`)}
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
         -- 업체 줄이 아니라 서로 다른 회차마다 찾는다. 그래야 추정 비용이 JIT 최적화 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가
         -- 든다(운영 측정 2026-12-20).
@@ -113,7 +112,6 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
           -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 위 등호에서 이미 빠졌다.
           and ${round}.quarantine_reason is null
           and ${windowPredicate(sql`${round}.opened_at`, input)}`)} summary
-        ${awardedBidLateral(sql`candidate`)}
         join mine on mine.auction_revision_id = summary.auction_revision_id and mine.opened_at = summary.opened_at
        group by summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id
     )
@@ -126,7 +124,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
            revision.roster_submission_count is not null as roster_observed,
            roster.lowest_valid_rate::text as lowest_valid_rate, roster.lowest_valid_amount::text as lowest_valid_amount, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
-           own.award_amount::text as award_amount,
+           ${awardedBidOnce.amount(sql`own`)}::text as award_amount,
            own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
            own.lowest_valid_rate::text as own_lowest_valid_rate,
            ${winner.column}
@@ -135,6 +133,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique).
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
+      ${awardedBidOnce.join(sql`own`, sql`award`)}
       left join lateral (
         select ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
           from core.bid_submission bid

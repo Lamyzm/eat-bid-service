@@ -118,6 +118,9 @@ describe("홈 집계 PostgreSQL 읽기", () => {
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8106n)).toMatchObject({
         ownLowestAmount: { amount: "43120179.00" }, awardDecision: { awardedAmount: { amount: "45250003.00" } },
       });
+      // 두 업체가 함께 넣은 공고는 두 줄 모두 같은 낙찰 금액을 받는다.
+      const both = await snapshot.run((handle) => homeRows.findRosterFacts(handle, { ...input, supplierPartyIds: [MY_SUPPLIER_PARTY_ID, 7702n] }));
+      expect(both.filter((fact) => fact.auctionAttemptId === 8106n).map((fact) => String(fact.awardDecision?.awardedAmount?.amount))).toEqual(["45250003.00", "45250003.00"]);
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.ownRank).not.toBeNull();
       // 낙찰 업체는 eaT 낙찰 결정의 업체다. 8106은 다른 업체(7702)가 결정됐다.
       expect(homeFacts.find((fact) => fact.auctionAttemptId === 8104n)?.winner?.supplierPartyId).toBe(7701n);
