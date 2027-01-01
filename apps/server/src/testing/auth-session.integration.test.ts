@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { AuthDatabaseBinding } from "../platform/auth/auth-database";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
-import { createBareAccount, createTestAuth, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
+import { createBareAccount, createTestAuth, openSessionBrowser, signInThroughAdapter, sqlLiteral } from "../../fixtures/auth-session.fixture";
 import type { DisposableDatabase } from "../../fixtures/disposable-database.fixture";
 
 type Owner = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
@@ -170,6 +170,38 @@ describe("실제 Better Auth adapter와 세션 수명", () => {
 
       expect(response.headers.get("set-cookie")).toBeTruthy();
       expect(await sessionRow(owner, session.token)).not.toEqual(before);
+    });
+  }, 300_000);
+
+  test("갱신 창을 넘긴 세션만 GET이 심은 사본을 들고 보낸 POST에서 DB 만료와 세션 쿠키 수명을 함께 늘린다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const { auth } = createTestAuth(api);
+      const { sessionConfig: { expiresIn, updateAge }, authCookies } = await auth.$context;
+      const secondsLeft = async (token: string) => {
+        const [row] = await owner.unsafe(`
+          select extract(epoch from "expiresAt")::float8 as expires_at from app.auth_session where token = '${sqlLiteral(token)}'
+        `);
+        return Number(row!.expires_at) - Date.now() / 1000;
+      };
+
+      const aged = await signInThroughAdapter(auth, { email: "aged-browser@example.com", expiresInSeconds: expiresIn - updateAge - 60 });
+      const agedBrowser = openSessionBrowser(auth, aged);
+      const agedRead = await agedBrowser("GET");
+      expect(agedRead.answer?.needsRefresh).toBe(true);
+      // GET이 사본을 심지 않으면 아래 POST는 사본 없이 저장소를 읽어, 이 시험이 아무것도 확인하지 않는다.
+      expect(agedRead.issuedMaxAges.get(authCookies.sessionData.name)).toBeGreaterThan(0);
+      expect(await secondsLeft(aged.token)).toBeLessThan(expiresIn - updateAge);
+
+      const refreshed = await agedBrowser("POST");
+      expect(await secondsLeft(aged.token)).toBeGreaterThan(expiresIn - 60);
+      expect(refreshed.issuedMaxAges.get(authCookies.sessionToken.name)).toBe(expiresIn);
+
+      const recent = await signInThroughAdapter(auth, { email: "recent-browser@example.com", expiresInSeconds: expiresIn - updateAge + 60 });
+      const before = await sessionRow(owner, recent.token);
+      const recentBrowser = openSessionBrowser(auth, recent);
+      expect((await recentBrowser("GET")).answer?.needsRefresh).toBe(false);
+      expect((await recentBrowser("POST")).issuedMaxAges.has(authCookies.sessionToken.name)).toBe(false);
+      expect(await sessionRow(owner, recent.token)).toEqual(before);
     });
   }, 300_000);
 
