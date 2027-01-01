@@ -37,7 +37,7 @@ const seed = `
          roster_submission_count = 2, source_roster_size = 2, lineage_observed = true where auction_revision_id = 9200;
   insert into core.bid_submission (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
          amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id)
-  values (9200, 8200, '2026-09-10T05:00:00Z', 0, 7801, 7701, null, 450500.00, 450500.00, 'KRW', 90.100, 1, 7202, 6200),
+  values (9200, 8200, '2026-09-10T05:00:00Z', 0, 7801, 7701, null, 450500.00, 450502.00, 'KRW', 90.100, 1, 7202, 6200),
          (9200, 8200, '2026-09-10T05:00:00Z', 1, 7802, 7702, null, 455000.00, 455000.00, 'KRW', 91.000, 2, 7201, 6200);
   insert into app.value_split_assignment (workspace_id, registered_business_id, auction_attempt_id, base_amount, assignment_sequence, floor_rate, multiple_ten_thousandths, amount,
          reason, method, method_version, expected_win_ratio, first_multiple_ten_thousandths, first_expected_win_ratio, expected_round_count, rule_version, assigned_at)
@@ -108,7 +108,7 @@ describe("값 배정 순서(PostgreSQL)", () => {
         result: { state: "won", registeredBusinessId: "11" }, floor: { rate: { value: "90.0000" } },
       });
       expect(first?.assignments.map((row) => [row.registeredBusinessId, row.value.rate.value, row.result, row.bid])).toEqual([
-        ["11", "89.1000", "won", { rate: { unit: "percentage-points", value: "90.1000" }, amount: { amount: "450500.00", currency: "KRW" }, sameAsAssigned: false }],
+        ["11", "89.1000", "won", { rate: { unit: "percentage-points", value: "90.1004" }, amount: { amount: "450502.00", currency: "KRW" }, sameAsAssigned: false }],
         ["12", "90.0900", "not-bid", null],
       ]);
       expect(second?.assignments.map((row) => [row.registeredBusinessId, row.result])).toEqual([["13", "unknown"], ["11", "not-bid"]]);

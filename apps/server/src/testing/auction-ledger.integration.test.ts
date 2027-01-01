@@ -26,6 +26,7 @@ const VALUE_BUILD = 712n;
  * 8101(내 업체가 89.001·101.975 두 줄, 다른 업체 89.002)과 8102(다른 업체만 89.002·89.003)를 개찰한 회차로 바꾼다. 요약의 기초금액은
  * 500,000원, 예정가격은 990,000원이라 기초금액 대비 배율이 1.98이다 — 합성 값이며 환산 식을 가르기 쉽게 고른 값이다. 8101만
  * 낙찰방식 003을 관측했다(월별 보고 칸, #1147). mart 줄은 build가 building일 때만 쓸 수 있어 활성화 전에 넣는다.
+ * 명단 금액은 투찰률과 맞되 투찰률을 되돌린 금액보다 몇 원 많다 — 값이 적힌 금액에서 나왔는지 가르려는 것이다(#1604).
  */
 const openedSeed = `
   update mart.org_round_summary
@@ -39,6 +40,9 @@ const openedSeed = `
   insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7651, 7650, '003');
   update mart.org_round_summary set award_method_code_value_id = 7651
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8101;
+  update core.bid_submission set effective_amount = 881115.00 where auction_revision_id = 9101 and bid_rate = 89.001;
+  update core.bid_submission set effective_amount = 881125.00 where auction_revision_id in (9101, 9102) and bid_rate = 89.002;
+  update core.bid_submission set effective_amount = 881135.00 where auction_revision_id = 9102 and bid_rate = 89.003;
 `;
 
 /**
@@ -59,7 +63,7 @@ const soloBidSeed = `
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
      currency, bid_rate, rank, source_status_code_value_id, observation_id)
   values (9102, 8102, '2026-09-06T05:00:00Z', 2, 7802, 7702, null,
-      43600000.00, 43600000.00, 'KRW', 90.500, 3, 7201, 6102);
+      43600000.00, 895955.00, 'KRW', 90.500, 3, 7201, 6102);
 `;
 
 /** eaT가 8102를 다른 업체(7702)의 90.500으로 낙찰했다고 관측한 결정이다. */
@@ -213,10 +217,10 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         // 이 공고 하한 = 90.000 × 1.98
         floor: { rate: pct("178.2000"), amount: won("891000.00") },
         bidderCount: 3,
-        // 개찰 1순위(89.002, 하한 아래)가 아니라 하한 위 최저(내 업체의 101.975)가 낙찰이다.
+        // 개찰 1순위(89.002, 하한 아래)가 아니라 하한 위 최저(내 업체의 101.975)가 낙찰이다. 그 줄은 금액을 몰라 투찰률을 옮긴다.
         outcome: { state: "awarded", winning: { rate: pct("201.9105"), amount: won("1009553.00") } },
-        // 넣은 값은 내 업체의 낮은 줄(89.001, 하한미달)이지만 다른 줄이 하한 위 최저라 낙찰이다.
-        own: { value: { rate: pct("176.2220"), amount: won("881110.00") }, belowFloor: true, won: true },
+        // 넣은 값은 내 업체의 낮은 줄(89.001, 하한미달)에 적힌 금액이지만 다른 줄이 하한 위 최저라 낙찰이다.
+        own: { value: { rate: pct("176.2230"), amount: won("881115.00") }, belowFloor: true, won: true },
         // 90.000 × 0.9956 = 89.604%
         eatbid: { state: "value", value: { rate: pct("89.6040"), amount: won("448020.00") }, modelVersion: "207040fa1412" },
       });
@@ -252,7 +256,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: true },
       }));
       const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger));
-      expect(response.calculationVersion).toBe("auction-ledger-5");
+      expect(response.calculationVersion).toBe("auction-ledger-6");
       // 낙찰 업체는 결과와 같은 길로 고른다 — 8101은 하한 위 최저(내 업체, 라벨 없음), 8102는 관측된 결정의 업체다.
       expect(response.rows.map((row) => row.winner)).toEqual([{ name: null }, { name: "외부 업체" }]);
       // include=winner-party면 같은 낙찰 업체에 업체 id를 붙인다 — 이름 대신 이 id로 묶는다(#1119).
@@ -262,11 +266,11 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       expect(withParty.rows[1]?.winner?.supplierPartyId).toMatch(/^[1-9]\d*$/);
       expect(withParty.rows[1]?.winner?.supplierPartyId).not.toBe(MY_SUPPLIER_PARTY_ID.toString());
       expect(response.counts).toEqual({ rows: 2, awarded: 2, failed: 0, undetermined: 0 });
-      // 90.500 × 1.98 = 179.19% — 계산이 아니라 관측된 낙찰 투찰률을 기초금액 대비로 옮긴 값이다.
+      // 계산이 아니라 관측된 결정이 가리키는 명단 줄의 금액이다 — 895,955 ÷ 500,000 = 179.191%. 결정에 적힌 금액은 쓰지 않는다.
       expect(response.rows[1]).toMatchObject({
         auctionId: "8102",
         own: null,
-        outcome: { state: "awarded", winning: { rate: { value: "179.1900", unit: "percentage-points" } } },
+        outcome: { state: "awarded", winning: { rate: { value: "179.1910", unit: "percentage-points" }, amount: { amount: "895955.00" } } },
       });
     });
   }, 240_000);

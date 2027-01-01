@@ -31,8 +31,8 @@ export const AREA_AWARDS_PAGE_SIZE = 30;
  * `전남광주/전체`로 열린다(2026-12-14 운영 관측). 급식 공고는 달마다 열리므로 한 학기(90일) 동안 한 번도 관측되지 않은 코드를 옛 코드로 본다.
  */
 export const AREA_IN_USE_DAYS = 90;
-/** 줄 판정 규칙의 판이다. 낙찰 판정·창·anti-join 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
-export const AREA_AWARDS_CALCULATION_VERSION = "area-awards-2";
+/** 줄 판정 규칙의 판이다. 낙찰 판정·낙찰 금액·창·anti-join 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
+export const AREA_AWARDS_CALCULATION_VERSION = "area-awards-3";
 
 export interface AreaAwardRowRecord {
   readonly auctionAttemptId: bigint;

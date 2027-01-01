@@ -4,6 +4,8 @@
  */
 import type { ValueMethodFiguresWire } from '@eatbid/contracts/api/v1/me';
 
+import { formatCount } from '@/shared/lib/number-format';
+
 export interface PairSide {
   readonly count: number;
   /** 모든 달의 두 막대를 통틀어 가장 큰 막대를 1로 본 높이다. */
@@ -35,4 +37,23 @@ export function monthPairs(months: readonly MonthFigures[]): readonly MonthPair[
     label: `${Number(month.slice(5))}월`,
     counted: compared === 0 ? null : { compared, actual: side(won), replay: side(replayWon) }
   }));
+}
+
+/** 막대 한 쌍을 읽기 도구가 읽을 말이다. */
+export function pairText({ label, counted }: MonthPair): string {
+  return counted === null
+    ? `${label} 비교한 공고 없음`
+    : `${label} 내 낙찰 ${formatCount(counted.actual.count)}, eatbid 값이었다면 ${formatCount(counted.replay.count)}`;
+}
+
+/** 막대에 적을 건수가 가장 길면 몇 자리인가다. 막대의 폭과 함께 숫자를 적을지 정한다(`year-pairs.css`). */
+export function pairDigits(pairs: readonly MonthPair[]): 1 | 2 | 3 {
+  const most = Math.max(
+    0,
+    ...pairs.flatMap(({ counted }) =>
+      counted === null ? [] : [counted.actual.count, counted.replay.count]
+    )
+  );
+  if (most >= 100) return 3;
+  return most >= 10 ? 2 : 1;
 }

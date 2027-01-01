@@ -44,7 +44,7 @@ export function roundOf(attempt: number, openedAt: string, input: {
     round: {
       auctionAttemptId: BigInt(attempt), openedAt: Temporal.Instant.from(openedAt), organizationId: 41n, organizationLabel: "가온중학교", displayBidNo: null, title: null,
       baseAmount: won(1_000_000), plannedAmount: won(1_000_000), floorRate: bidRate(canonicalDecimal("90.000", 3)), rosterObserved: input.observed ?? true, bidderCount: 5,
-      lowestValidRate: input.lowestValid === null ? null : observedBidRate(input.lowestValid), ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null,
+      lowestValidRate: input.lowestValid === null ? null : observedBidRate(input.lowestValid), lowestValidAmount: null, ownBidCount: 0, ownLowestRate: null, ownLowestAmount: null, ownLowestValidRate: null,
       validSupplierCount: input.validCount ?? 3, soloBid: "not-allowed", awardDecision: null, awardMethodCodeValueId: null,
     },
     sourceFailed: input.sourceFailed ?? false,

@@ -6,7 +6,7 @@
  * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
  */
 import type { drizzle } from "drizzle-orm/postgres-js";
-import { openingDayListSpanDays } from "@eatbid/contracts";
+import { maxOrganizationHistoryRounds, openingDayListSpanDays } from "@eatbid/contracts";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
@@ -82,6 +82,8 @@ import { DrizzleSupplierPartyLabelReader } from "../../src/modules/procurement/i
 import { DrizzleMyHomeReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-home-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/auction-item-cells/infrastructure/drizzle/drizzle-item-cell-reader";
+import { DrizzleOrganizationOwnBidReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-own-bid-reader";
+import { DrizzleOrganizationRoundHistoryReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-history-reader";
 import { DrizzleOrganizationRoundReader } from "../../src/modules/procurement/organization-detail/infrastructure/drizzle/drizzle-organization-round-reader";
 import { DrizzleAuctionRosterBundleReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-roster-bundle-reader";
 import { DrizzleAuctionDrawReader } from "../../src/modules/procurement/auction-roster/infrastructure/drizzle/drizzle-auction-draw-reader";
@@ -465,6 +467,26 @@ export const planScenarios: readonly PlanScenario[] = [
       limit: 200,
       pointsLimit: 12,
     }),
+  },
+  {
+    reader: procurementFeature("organization-detail", "drizzle-organization-round-history-reader.ts"),
+    name: "공고 상세 — 학교의 처음 회차부터 지금까지",
+    run: ({ database, samples }) => new DrizzleOrganizationRoundHistoryReader(database).readHistory({
+      organizationId: samples.organizationId,
+      openedBefore: samples.anchor.add({ hours: 24 }),
+      itemFilter: { kind: "all" },
+      limit: maxOrganizationHistoryRounds,
+    }),
+  },
+  {
+    reader: procurementFeature("organization-detail", "drizzle-organization-own-bid-reader.ts"),
+    name: "공고 상세 — 그 학교에 처음 회차부터 넣은 내 값",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleOrganizationOwnBidReader().readOwnBids(snapshot, {
+      organizationId: samples.organizationId,
+      openedBefore: samples.anchor.add({ hours: 24 }),
+      supplierPartyIds: [samples.supplierPartyId],
+      limit: maxOrganizationHistoryRounds,
+    })),
   },
   {
     reader: procurementFeature("auction-roster", "drizzle-auction-roster-bundle-reader.ts"),

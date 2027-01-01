@@ -14,7 +14,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import { postgresInstant, type AuctionReadDatabase, type AuctionSnapshotDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { usableRate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
-import { bigintValue, moneyValue, observedBidRateValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
+import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "../../../infrastructure/drizzle/postgres-row-values";
 import type { AuctionRosterBundleRead, AuctionRosterBundleReader } from "../../application/auction-roster-bundle-reader";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -24,6 +24,7 @@ type BundleRow = Readonly<{
   opened_at: PostgresTimestamp;
   base_amount: string;
   planned_amount: string | null;
+  floor_rate: string | null;
   currency: string;
   roster_observed: boolean;
   rows: readonly {
@@ -41,7 +42,7 @@ export function auctionRosterBundleQuery(rounds: RoundSummaryRelation, auctionAt
     with picked as (
       select summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, summary.base_amount,
              -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다. 모름으로 읽는다(장부와 같다).
-             nullif(summary.planned_amount, 0) as planned_amount, summary.currency,
+             nullif(summary.planned_amount, 0) as planned_amount, summary.currency, summary.floor_rate,
              revision.roster_submission_count is not null as roster_observed
         from ${rounds.rows} summary
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
@@ -49,7 +50,8 @@ export function auctionRosterBundleQuery(rounds: RoundSummaryRelation, auctionAt
          and summary.quarantine_reason is null
     )
     select picked.auction_attempt_id, picked.opened_at, picked.base_amount::text as base_amount,
-           picked.planned_amount::text as planned_amount, picked.currency, picked.roster_observed, roster.rows
+           picked.planned_amount::text as planned_amount, picked.floor_rate::text as floor_rate, picked.currency,
+           picked.roster_observed, roster.rows
       from picked
       left join lateral (
         select json_agg(json_build_object(
@@ -90,6 +92,7 @@ async function rostersIn(snapshot: AuctionReadDatabase, auctionAttemptIds: reado
       openedAt: postgresInstant(row.opened_at),
       baseAmount: moneyValue(row.base_amount, row.currency, true),
       plannedAmount: moneyValue(row.planned_amount, row.currency, false),
+      floorRate: bidRateValue(row.floor_rate),
       rosterObserved: row.roster_observed,
       rows: (row.rows ?? []).map((bid) => ({
         supplierPartyId: bigintValue(bid.supplier_party_id),

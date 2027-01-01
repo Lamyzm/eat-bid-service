@@ -33,7 +33,7 @@ import type { MyPanelNoticeRecord, OpenedOutcome, OpenedPanelNotice, PanelNotice
 import { pastAwardsOf } from "./past-awards";
 
 /** 지난 낙찰을 고르는 기간·순서, 등수·하한미달 셈, eatbid 값 판정 가운데 하나라도 바꾸면 올린다(AGENTS 7). */
-export const PANEL_NOTICE_CALCULATION_VERSION = "panel-notice-1";
+export const PANEL_NOTICE_CALCULATION_VERSION = "panel-notice-2";
 /** 지난 낙찰을 찾는 개찰 달 수다. 방학이 끼거나 88% 공고가 드문 학교에서도 몇 건은 나오도록 학교 화면의 긴 기간을 쓴다. */
 const PAST_AWARD_MONTHS = 24;
 /** 회차 요약과 같은 취소 표지다. 열린 공고 목록은 이 공고를 이미 뺀다. */

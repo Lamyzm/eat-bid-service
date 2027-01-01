@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { firmPlace } from '@/app/(workspace)/auctions/[auctionId]/_firms/utils/firm-rows';
 
-import { rateOf } from './rate';
+import { bidRateOf, rateOf } from './rate';
 import { placeOf, pointOf, type Round } from './round';
 
 const point = (party: string, text: string) => ({ party, rate: rateOf(text) });
@@ -38,6 +38,21 @@ describe('지난 공고의 등수', () => {
     expect(placeOf(rateOf('87.9'), roundOf({}), 'a')).toBe(0);
     expect(placeOf(rateOf('88.4'), roundOf({ floor: null }), 'c')).toBeNull();
     expect(placeOf(rateOf('88.4'), roundOf({ points: null }), 'c')).toBeNull();
+  });
+
+  test('%가 하한과 같아도 서버가 하한미달이라 한 투찰은 등수에서 빠진다', () => {
+    const judged = (party: string, text: string, low: boolean) => ({
+      party,
+      rate: bidRateOf(text, low)
+    });
+    const round = roundOf({
+      points: [judged('a', '88.0', true), judged('b', '88.0', false), judged('c', '88.4', false)]
+    });
+    expect(['a', 'b', 'c'].map((party) => firmPlace(round, party))).toEqual([
+      { kind: 'low' },
+      { kind: 'place', place: 1, won: true },
+      { kind: 'place', place: 2, won: false }
+    ]);
   });
 
   test('1등이 철회해 2등이 낙찰했으면 낙찰은 2등에게만 붙는다', () => {

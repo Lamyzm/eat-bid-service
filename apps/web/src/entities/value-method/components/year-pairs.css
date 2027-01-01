@@ -1,4 +1,5 @@
-/* 펼친 칸의 달마다 쌍 막대다(#1546). 숫자와 달 이름을 어디까지 적을지는 창이 아니라 그림의 폭을 열둘로 나눈 한 달의 폭이 정한다. */
+/* 접은 칸과 펼친 칸의 달마다 쌍 막대다(#1546, #1547). 숫자와 달 이름을 어디까지 적을지는 창이 아니라 그림의 폭을 열둘로 나눈 한 달의 폭이 정한다. */
+@reference '../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
 @layer components {
@@ -65,6 +66,12 @@
     color: var(--eb-tile-teal-eatbid);
   }
 
+  /* 휴대폰의 막대는 손가락으로 고르기에 너무 좁다. 달을 고르지 않고 칸만 연다. */
+  @variant max-lg {
+    [data-slot='year-pairs'] [data-slot='tile-pick'] {
+      visibility: hidden;
+    }
+  }
   @container year-chart (width >= 25.5rem) {
     [data-digits='1'] > [data-slot='year-month'] {
       --pair-over: 1.25rem;

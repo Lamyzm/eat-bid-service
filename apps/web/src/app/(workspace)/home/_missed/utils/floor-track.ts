@@ -33,34 +33,40 @@ export function floorTrack({
   floor,
   winning,
   mine,
+  isMineBelowFloor,
   eatbid,
   isMineWinning
 }: Pick<
   ComparedAuction,
-  'floor' | 'winning' | 'mine' | 'eatbid' | 'isMineWinning'
+  'floor' | 'winning' | 'mine' | 'isMineBelowFloor' | 'eatbid' | 'isMineWinning'
 >): FloorTrack | null {
   if (floor === null) return null;
   const from = Number(floor);
-  const dot = (tone: TrackDot['tone'], rate: string | null): readonly TrackDot[] => {
+  const dot = (
+    tone: TrackDot['tone'],
+    rate: string | null,
+    isBelowFloor: boolean
+  ): readonly TrackDot[] => {
     if (rate === null) return [];
     const place = FLOOR_PLACE + (Number(rate) - from) / SPAN;
     return [
       {
         tone,
         place: Math.min(1, Math.max(0, place)),
-        isBelowFloor: Number(rate) < from,
+        isBelowFloor,
         beyond: place < 0 ? 'below' : place > 1 ? 'above' : null
       }
     ];
   };
-  const won = dot('winning', winning);
+  // 낙찰값은 하한 아래일 수 없다.
+  const won = dot('winning', winning, false);
   return {
     room: won[0] === undefined ? null : Math.max(0, won[0].place - FLOOR_PLACE),
     // 내 값이 낙찰값이면 낙찰 점 하나가 둘을 말한다.
     dots: [
-      ...(isMineWinning ? [] : dot('mine', mine)),
+      ...(isMineWinning ? [] : dot('mine', mine, isMineBelowFloor)),
       ...won,
-      ...dot('eatbid', eatbid?.rate ?? null)
+      ...dot('eatbid', eatbid?.rate ?? null, eatbid?.isBelowFloor ?? false)
     ]
   };
 }

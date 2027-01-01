@@ -89,6 +89,28 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
     expect(Math.abs((right?.x ?? 0) - (left?.x ?? 0))).toBe(5);
   });
 
+  test('하한에 몇 원 모자라 차이가 0인 내 점도 서버 판정대로 하한미달 띠에 둔다', () => {
+    const placed = (below: boolean) => {
+      const own = { valueText: '87.745%', gapPp: '0.0000', mark: null, below };
+      const plot = pastPlotModel({
+        width: 600,
+        from: 0,
+        to: 4 * MONTH,
+        monthTicks: ticks,
+        rows: [{ ...row('a', DAY, '0.1'), own: { biz: own } }],
+        businessId: 'biz',
+        showAwards: true,
+        medianPp: null,
+        top: 0.3
+      });
+      const dot = plot.dots.find(({ id }) => id === 'own-a');
+      return { below: dot?.below, underLine: (dot?.y ?? 0) - plot.floorY };
+    };
+    expect(placed(true).below).toBe(true);
+    expect(placed(true).underLine).toBeGreaterThan(0);
+    expect(placed(false)).toEqual({ below: false, underLine: 0 });
+  });
+
   test('차이 보기는 내가 넣은 공고만 두고 내 점과 낙찰 점을 이어 차이를 %p로 적는다', () => {
     const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
     const rows = [row('a', DAY, '0.1'), { ...row('b', MONTH + DAY, '0.2'), own: { biz: own } }];

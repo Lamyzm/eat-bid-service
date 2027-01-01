@@ -1,10 +1,10 @@
 /**
- * @module 책임: 펼친 칸의 달마다 쌍 막대다. 달을 짚으면 위의 두 숫자가 그달 것으로 바뀌고, 누르면 그달을 고른다. 고른 달은 오른쪽 목록도 따른다.
+ * @module 책임: 펼친 칸의 달마다 쌍 막대다. 달을 짚으면 위의 두 숫자가 그달 것으로 바뀌고, 누르면 그달을 고른다. 고른 달은 오른쪽 자료 판도 따른다.
  */
-import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
-import { pairDigits, pairText, pointByMouse } from '../utils/present-missed';
+import { pairDigits, pairText, type MonthPair } from '../utils/month-pairs';
+import { pointByMouse } from '../utils/point-month';
 import { MonthBars, MonthLabel, YearChart } from './year-chart';
 
 export function PairBars({

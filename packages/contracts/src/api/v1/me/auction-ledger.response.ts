@@ -13,8 +13,9 @@ import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../value
 import { maxRegisteredBusinesses } from "./business.resource";
 
 /**
- * 장부의 값 하나다. 주 표시는 기초금액 대비 %이고 원 금액은 그 %에서 `올림(기초금액 × % / 100)` 한 식으로만 만든다. 화면마다
- * 금액을 따로 만들면(예정가격 경유, 내림, 관측 금액) 같은 공고의 같은 값이 원 단위에서 갈린다(#307).
+ * 장부의 값 하나다. 주 표시는 기초금액 대비 %다. 투찰(내 값, 낙찰 값)은 명단에 적힌 금액이고 %는 그 금액 ÷ 기초금액이다(#1604). 명단에 금액이 없는
+ * 투찰은 투찰률 × 예정가격 ÷ 기초금액을 %로 하고, 원 금액은 하한·eatbid 값과 같이 `올림(기초금액 × % / 100)` 한 식으로만 만든다. 화면마다 금액을 따로
+ * 만들면 같은 공고의 같은 값이 원 단위에서 갈린다(#307).
  */
 export const auctionLedgerValueSchema = z.strictObject({
   rate: baseRelativeBidRateWireSchema,

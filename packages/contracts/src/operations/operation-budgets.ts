@@ -170,6 +170,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listOrganizationBidders: tier("detail"),
   listOrganizationAwardPoints: tier("detail"),
   listOrganizationRounds: tier("detail"),
+  listOrganizationRoundHistory: tier("detail"),
   listAuctionRosters: tier("detail"),
   searchFirms: tier("list"),
   // 머리 찾기 칸(#938). 지역·학교는 메모리 목록에서, 열린 공고 번호는 오늘 목록 build 하나에서 찾는다.
@@ -243,6 +244,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listMyOpeningDays: tier("analysis"),
   getMyAuctionModelValues: tier("analysis"),
   getMyOrganizationRecord: tier("analysis"),
+  listMyOrganizationBids: tier("analysis"),
   getBusinessAreaAnalysis: tier("analysis"),
   // 확장
   getMyBusinessBidValue: tier("extension"),

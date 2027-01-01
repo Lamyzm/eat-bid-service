@@ -13,9 +13,11 @@ import {
   getCurrentSessionFromServer,
   getMyAuctionModelValuesFromServer,
   getMyAuctionOutcomeFromServer,
+  getResultMethodsFromServer,
   listMyBusinessesFromServer,
   myAuctionQueryKeys,
-  myBusinessesCacheKey
+  myBusinessesCacheKey,
+  resultBoardQueryKeys
 } from '@/api/account/server';
 import { analysisQueryKeys, findAnalysisDistributionFromServer } from '@/api/analysis/server';
 import {
@@ -54,6 +56,7 @@ import { PastTile } from './_past/components/past-tile';
 import { PAST_TILE } from './_past/utils/tile';
 import { RegionTile } from './_region/components/region-tile';
 import { REGION_TILE } from './_region/utils/tile';
+import { ReplayFaceSkeleton } from './_replay/components/replay-skeleton';
 import { ReplayTile } from './_replay/components/replay-tile';
 import { REPLAY_TILE } from './_replay/utils/tile';
 import { ROSTER_TILE } from './_roster/utils/tile';
@@ -84,8 +87,8 @@ function AuctionTiles({
       <BoardRow share={75}>
         <BoardCell share={71} phone='26rem' tile={past} />
         <BoardColumn share={29}>
-          <BoardCell share={45} phone='17rem' tile={replay} />
-          <BoardRow share={55}>
+          <BoardCell share={49} phone='17rem' tile={replay} />
+          <BoardRow share={51}>
             <BoardCell share={1} phone='half' tile={region} />
             <BoardCell share={1} phone='half' tile={firms} />
           </BoardRow>
@@ -102,7 +105,7 @@ function AuctionFallback() {
         roster={<AuctionTileSkeleton {...ROSTER_TILE} face={<NoticeStripSkeleton />} />}
         past={<AuctionTileSkeleton {...PAST_TILE} />}
         region={<AuctionTileSkeleton {...REGION_TILE} />}
-        replay={<AuctionTileSkeleton {...REPLAY_TILE} />}
+        replay={<AuctionTileSkeleton {...REPLAY_TILE} face={<ReplayFaceSkeleton />} />}
         firms={<AuctionTileSkeleton {...FIRMS_TILE} />}
       />
     </AuctionSkeleton>
@@ -125,6 +128,14 @@ function hydrationOf({
       { queryKey: auctionQueryKeys.rosters([auctionId]), data: first.roster },
       { queryKey: analysisQueryKeys.distribution(reads.market), data: first.market },
       { queryKey: myAuctionQueryKeys.modelValues(scope, valued), data: first.values },
+      {
+        queryKey: resultBoardQueryKeys.methods(
+          scope,
+          { ...reads.year, businessIds: valued.businessIds },
+          'span'
+        ),
+        data: first.year
+      },
       ...(reads.rounds === null
         ? []
         : [
@@ -168,7 +179,8 @@ async function AuctionLoader({ params, searchParams }: Props) {
     readBidders: listOrganizationBiddersFromServer,
     readMarket: findAnalysisDistributionFromServer,
     readRosters: listAuctionRostersFromServer,
-    readValues: getMyAuctionModelValuesFromServer
+    readValues: getMyAuctionModelValuesFromServer,
+    readYear: getResultMethodsFromServer
   });
   switch (load.kind) {
     case 'not-found':

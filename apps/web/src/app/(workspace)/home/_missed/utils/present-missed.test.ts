@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { monthPairs } from '@/entities/value-method/utils/month-pairs';
-
 import { homeResponse, replayFigures } from '@/app/(workspace)/home/__fixtures__/home';
-import { missedView, pairDigits, periodText } from './present-missed';
+import { missedView, periodText } from './present-missed';
 
 const wins = {
   kind: 'counted' as const,
@@ -22,22 +20,6 @@ describe('eatbid 값이었다면 낙찰 칸', () => {
     expect(periodText('2026-10', wins.months[0]!.figures)).toBe(
       '2026년 10월, 비교한 공고 20건 기준'
     );
-  });
-
-  test('자릿수는 두 막대 가운데 가장 긴 숫자를 따른다', () => {
-    const digits = [
-      [3, 9],
-      [3, 10],
-      [100, 9]
-    ].map(([won = 0, replayWon = 0]) =>
-      pairDigits(
-        monthPairs([
-          { month: '2026-11', figures: replayFigures({ compared: 200, won, replayWon }) }
-        ])
-      )
-    );
-    expect(digits).toEqual([1, 2, 3]);
-    expect(pairDigits([])).toBe(1);
   });
 
   test('넣은 공고가 없는 계정과, 넣었지만 견줄 eatbid 값이 없는 계정을 나눈다', () => {

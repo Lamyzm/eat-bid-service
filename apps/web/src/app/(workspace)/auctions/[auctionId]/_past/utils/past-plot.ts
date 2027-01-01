@@ -3,7 +3,7 @@
  * 다른 공고끼리는 잇지 않는다.
  */
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { winningRoomOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/winning-room';
 
@@ -166,7 +166,7 @@ export function pastPlot(input: {
               : place.beyond === 'up'
                 ? scale.top + 3
                 : scale.height - scale.bottom - 3,
-          low: round.floor !== null && rate.at < round.floor.at
+          low: isLow(rate, round.floor)
         }
       ];
     })

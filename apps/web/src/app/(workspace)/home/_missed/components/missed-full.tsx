@@ -7,6 +7,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { PairBars } from '@/entities/value-method/components/pair-bars';
+import { WinFacts } from '@/entities/value-method/components/win-facts';
 import { monthPairs } from '@/entities/value-method/utils/month-pairs';
 import { buildResultsRoute } from '@/routing/results';
 import { cn } from '@/shared/lib/cn';
@@ -27,8 +29,6 @@ import { compareGroups } from '../utils/compare-groups';
 import { periodText, type ReplayFigures, type ReplayWins } from '../utils/present-missed';
 import { AuctionsSheet } from './auctions-sheet';
 import { CompareTabs } from './compare-tabs';
-import { PairBars } from './pair-bars';
-import { WinFacts } from './win-facts';
 
 export default function MissedFull({
   wins,

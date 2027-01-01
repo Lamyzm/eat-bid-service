@@ -2,6 +2,7 @@
  * @module 책임: 지난 낙찰 그림에서 참여 업체의 점을 놓는다. 날짜순은 칸 안에 흩은 옅은 점 하나의 길이고, 공고 비교는 업체마다 점 하나라 짚어서 누구인지 읽는다. 축 밖의
  * 업체는 몇 곳인지 센다.
  */
+import { isLow } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { swarm } from '@/app/(workspace)/auctions/[auctionId]/_utils/swarm';
 
@@ -54,9 +55,7 @@ export function crowdSwarm(rounds: readonly Round[], column: number, scale: Past
     const x = (index + 0.5) * column;
     const placed = (round.points ?? []).flatMap(({ party, rate }) => {
       const place = scale.place(rate, round);
-      return place === null
-        ? []
-        : [{ party, ...place, low: round.floor !== null && rate.at < round.floor.at }];
+      return place === null ? [] : [{ party, ...place, low: isLow(rate, round.floor) }];
     });
     const inside = placed.filter((spot) => spot.beyond === null);
     const spots = swarm(

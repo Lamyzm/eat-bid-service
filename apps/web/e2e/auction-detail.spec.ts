@@ -15,6 +15,7 @@ import {
   pickStanding,
   pressTile,
   resetRoster,
+  sheet,
   standingValue,
   tile,
   toggle,
@@ -41,7 +42,7 @@ test.describe('칸 여닫기', () => {
       roster: '해오름푸드',
       past: '이 학교 지난 낙찰',
       region: '경남 육류 낙찰률',
-      rec: 'eatbid 값이었다면 낙찰',
+      rec: '해오름푸드 최근 1년',
       firms: '이 학교 최다 낙찰'
     };
     for (const id of DETAIL_TILES) await expect(tile(page, id)).toContainText(names[id]);
@@ -274,7 +275,12 @@ test.describe('계정', () => {
     page
   }) => {
     await openNotice(page, NOTICE.opened, { account: '3-nopass', open: 'rec' });
-    await expect(tile(page, 'rec').getByRole('table').last()).toContainText('eatbid 추천');
+    await sheet(page)
+      .getByText(/^이 학교 \d+건$/)
+      .click();
+    await expect(
+      sheet(page).getByRole('table').getByRole('columnheader', { name: 'eatbid 추천' })
+    ).toBeVisible();
     await expect(page.locator('#main-content')).not.toContainText('이용권');
   });
 

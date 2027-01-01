@@ -10,14 +10,17 @@ import { toMyResultPeriodsResponse } from "../presentation/http/my-result-period
 import { toMyValueMethodWinsResponse } from "../presentation/http/my-value-method-wins.presenter";
 import { toMyWinnerRankingResponse } from "../presentation/http/my-winner-ranking.presenter";
 import { toMyResultAuctionsResponse } from "../result-auctions/presentation/http/my-result-auctions.presenter";
+import { AUCTION_LEDGER_CALCULATION_VERSION } from "./auction-ledger-row";
 import { WHOLE_RECORD } from "./get-my-result-periods";
 
 // 결과 화면의 긴 계산을 조각으로 나눈 일(#1451)이 답을 바꾸지 않았는지 본다. 아래 지문은 나누기 전 코드가 같은 자료로 낸 응답 전체(JSON 글)의 SHA-256이다.
 // 셈 규칙이나 응답 칸을 일부러 바꿨으면 바뀐 응답을 확인한 뒤 지문을 새로 적는다.
+// 이 자료의 명단에는 금액이 없다. 그래서 금액을 먼저 쓰게 바꾼 뒤에도(#1604) 지문이 같아야 한다 — 금액이 없을 때의 환산이 그대로라는 뜻이다. 계산 버전
+// 이름만은 지문을 만든 때의 것으로 되돌려 견준다.
 const results = syntheticResults(4_000);
 const workspaceId = SYNTHETIC_WORKSPACE;
 const fingerprint = (response: unknown) => {
-  const text = JSON.stringify(response);
+  const text = JSON.stringify(response).replaceAll(AUCTION_LEDGER_CALCULATION_VERSION, "auction-ledger-5");
   return `${text.length}:${createHash("sha256").update(text).digest("hex").slice(0, 24)}`;
 };
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);

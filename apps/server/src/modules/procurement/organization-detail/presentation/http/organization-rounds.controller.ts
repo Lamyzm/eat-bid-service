@@ -68,7 +68,7 @@ export class OrganizationRoundsController {
         before,
         around,
         pointsLimit: query.include?.includes("points") === true ? query.pointsLimit ?? DEFAULT_ROUND_POINTS : 0,
-      })), { collected: query.include?.includes("collected") === true });
+      })), { collected: query.include?.includes("collected") === true, belowFloor: query.include?.includes("below-floor") === true });
     } catch (error) {
       if (error instanceof OrganizationNotFound) throw new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
       if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
