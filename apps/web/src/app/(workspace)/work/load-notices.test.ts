@@ -65,6 +65,15 @@ describe('넣을 공고 첫 읽기(load-notices)', () => {
     expect(asked).toEqual([]);
   });
 
+  test('고른 지역의 이름을 모르면 어긋난 조건으로 읽지 않고 목록과 건수를 비워 둔다', async () => {
+    const { all, asked } = dependencies({ search: { ...NO_CONDITIONS, area: ['999'] } });
+    expect(await loadNotices(all)).toMatchObject({
+      kind: 'ready',
+      reads: { catalog: { data: CATALOG }, list: null, summary: null }
+    });
+    expect(asked).toEqual([]);
+  });
+
   test('목록만 실패해도 건수는 넘긴다', async () => {
     const load = await loadNotices(dependencies({ readList: fail }).all);
     expect(load).toMatchObject({

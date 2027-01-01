@@ -1,21 +1,16 @@
 /**
- * @module 책임: 운영자 업체 검색·최근 본 업체 목록·고른 업체 남기기 operation 셋과 업체 한 곳 운영 판 읽기(#1176) 하나를 재현하는
- * 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다.
+ * @module 책임: 운영자 업체 검색·최근 본 업체 목록·고른 업체 남기기 operation 셋을 재현하는 브라우저 검증 전용 fixture 응답기다. 업체 한 곳의 운영 판은
+ * `operator-call/responses.ts`가 답한다. 제품 코드는 import하지 않는다.
  *
  * 업체와 번호는 합성이다. 실제 납품업체의 사업자등록번호와 업체 번호를 쓰지 않는다.
  */
 import {
-  operatorFirmSalesV1Operations,
   operatorFirmV1Operations,
   type OperatorFirmCandidate,
   type OperatorRecentFirm
 } from '@eatbid/contracts/api/v1/operator';
 
 const operations = operatorFirmV1Operations;
-const firmOperation = operatorFirmSalesV1Operations.getOperatorFirm;
-const FIRM_PATH_PATTERN = new RegExp(
-  `^${firmOperation.openApiPath.replace('{supplierPartyId}', '([^/]+)')}$`
-);
 
 export const BROWSE_FIRM = {
   supplierPartyId: '7701',
@@ -87,35 +82,6 @@ const CANDIDATES: readonly OperatorFirmCandidate[] = [
 
 export function operatorFirmsResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
-  const firmMatch = request.method === 'GET' ? FIRM_PATH_PATTERN.exec(url.pathname) : null;
-  if (firmMatch !== null) {
-    const id = decodeURIComponent(firmMatch[1] ?? '');
-    const firm = [BROWSE_FIRM, OTHER_FIRM].find((each) => each.supplierPartyId === id);
-    if (firm === undefined)
-      return Response.json(
-        {
-          type: 'https://eatbid.local/problems/not-found',
-          title: 'Not Found',
-          status: 404,
-          code: 'NOT_FOUND',
-          requestId: 'fixture-firm-not-found'
-        },
-        { status: 404, headers: { 'content-type': 'application/problem+json' } }
-      );
-    // 운영 판은 비어 있는 업체다. 우리 고객·영업 안 함 이력·전화번호·점검 사유가 없다.
-    return Response.json(
-      firmOperation.successResponses[200].schema.parse({
-        asOf: '2026-12-20T03:00:00Z',
-        firm,
-        region: null,
-        ourCustomers: [],
-        ourCustomerCount: 0,
-        decline: { changes: [] },
-        phone: null,
-        valueCheckReason: null
-      })
-    );
-  }
   if (url.pathname === operations.listOperatorRecentFirms.openApiPath && request.method === 'GET')
     return Response.json(
       operations.listOperatorRecentFirms.successResponses[200].schema.parse({ firms: recent })

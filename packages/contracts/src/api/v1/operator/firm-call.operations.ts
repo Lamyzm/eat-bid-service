@@ -55,6 +55,11 @@ const operatorCallSheetV1ResponseSchema = sharedSchema.safeExtend({
   closestNextRank: operatorClosestNextRankSchema.nullable(),
 }).meta({ id: "OperatorCallSheetV1Response" });
 
+/** 업체마다 마지막으로 연락한 날을 함께 묻는다. 이 query가 없던 서버는 목록의 query를 읽지 않으므로 400이 아니라 무시한다. */
+const operatorCallListQuerySchema = z.strictObject({
+  include: z.literal("last-contacted-on").optional(),
+}).meta({ id: "OperatorCallListQuery" });
+
 const firmPathSchema = z.strictObject({ supplierPartyId: positiveBigintTextSchema });
 const callPathSchema = z.strictObject({ callId: positiveBigintTextSchema });
 const firmSegment = pathParameter("supplierPartyId");
@@ -87,10 +92,10 @@ export const operatorFirmCallV1Operations = {
     summary: "연락하려고 담은 업체를 차례대로, 업체마다 합계·번호·연락 상태·맡은 사람과 함께 조회한다. 연락한 적이 있는 업체의 상태도 싣는다.",
     tags,
     pathSchema: z.undefined(),
-    querySchema: z.undefined(),
+    querySchema: operatorCallListQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: { 200: { description: "연락할 업체 목록", schema: operatorCallListV1ResponseSchema } },
-    problemResponses: operatorProblems,
+    problemResponses: { ...operatorProblems, 400: { description: "조건 형식 오류", schema: problemDetailsSchema } },
   }),
   addOperatorCallListFirm: defineOperation({
     method: "post",
@@ -220,5 +225,6 @@ export const operatorFirmCallV1OperationRegistry = createOperationRegistry([
   operatorFirmCallV1Operations.recordOperatorCallResult,
 ] as const);
 
+export type OperatorCallListQuery = z.output<typeof operatorCallListQuerySchema>;
 export type OperatorCallListV1Response = z.infer<typeof operatorCallListV1ResponseSchema>;
 export type OperatorCallSheetV1Response = z.infer<typeof operatorCallSheetV1ResponseSchema>;

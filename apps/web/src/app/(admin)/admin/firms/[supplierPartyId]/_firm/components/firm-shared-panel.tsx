@@ -12,12 +12,12 @@ import Link from 'next/link';
 
 import type { OperatorFirmSharedCustomersV1Response } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
+import { FactLine } from '@/shared/ui/fact-line';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
 import {
   counterpartLine,
-  NO_COUNTERPART_TEXT,
   UNCOUNTABLE_COUNTERPART_TEXT,
   uncountableText,
   windowText
@@ -25,7 +25,7 @@ import {
 import { useFirmShared, type FirmSharedState } from '../hooks/use-firm-shared';
 
 const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
-  subject: '함께 넣은 고객'
+  subject: '같은 공고에 넣은 고객'
 }).title;
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 
@@ -55,7 +55,7 @@ function Lines({
   return (
     <>
       {firm.counterparts.length === 0 ? (
-        <p className='text-ink-3'>{NO_COUNTERPART_TEXT}</p>
+        <p className='text-ink-3'>같은 공고에 넣은 고객이 없어요</p>
       ) : (
         <ul className='grid gap-2'>
           {firm.counterparts.map((counterpart) => {
@@ -117,16 +117,20 @@ export function FirmSharedPanel({ supplierPartyId, firmName, today }: FirmShared
   return (
     <section
       aria-labelledby='firm-shared-title'
-      className='grid gap-2 rounded-panel bg-panel px-3.5 py-4 text-body'
+      className='grid gap-2 rounded-panel bg-panel px-4 py-4 text-body'
     >
-      <h2 id='firm-shared-title' className='font-bold tabular-nums'>
-        함께 넣은 고객
-        {read.kind === 'ready' ? (
-          <span className='ms-2 text-label font-normal text-ink-3'>
-            {windowText(read.board.window)} · {firmName} 투찰 {read.board.firm.attemptCount}건
-          </span>
-        ) : null}
+      <h2 id='firm-shared-title' className='font-bold'>
+        같은 공고에 넣은 고객
       </h2>
+      {read.kind === 'ready' ? (
+        <FactLine
+          facts={[
+            windowText(read.board.window),
+            `${firmName} 투찰 ${read.board.firm.attemptCount}건`
+          ]}
+          className='text-label text-ink-3 tabular-nums'
+        />
+      ) : null}
       <SharedBody read={read} supplierPartyId={supplierPartyId} firmName={firmName} today={today} />
     </section>
   );

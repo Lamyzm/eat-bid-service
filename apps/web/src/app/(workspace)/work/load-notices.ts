@@ -14,8 +14,13 @@ import type {
 } from '@/api/auctions';
 import type { IntakeStatusV1Response } from '@/api/intake';
 
+import { hasUnnamed } from '@/entities/open-notice/utils/areas';
 import { presentFilter } from '@/entities/open-notice/utils/notice-filter';
-import { catalogInputOf, listInputOf, summaryInputOf } from '@/entities/open-notice/utils/notice-input';
+import {
+  catalogInputOf,
+  listInputOf,
+  summaryInputOf
+} from '@/entities/open-notice/utils/notice-input';
 import type { NoticeSearch } from '@/entities/open-notice/utils/notice-search';
 
 /** 어떤 조건으로 읽었는지를 함께 넘긴다. 브라우저가 같은 조건을 다시 묻지 않게 하는 key가 된다. */
@@ -105,7 +110,9 @@ async function readFiltered(
   }
 ): Promise<Pick<NoticeFirstReads, 'list' | 'summary'>> {
   if (history?.kind !== 'history' || catalog === null) return { list: null, summary: null };
-  const { filter, recentIds } = presentFilter(search, today, catalog, history.response);
+  const { filter, areas, recentIds } = presentFilter(search, today, catalog, history.response);
+  // 고른 지역의 이름을 모르면 함께 켤 시도 전체도 몰라 브라우저가 묻는 조건과 어긋난다. 드문 일이라 브라우저가 이름부터 찾게 둔다.
+  if (hasUnnamed(areas)) return { list: null, summary: null };
   const listInput = listInputOf(filter);
   const summaryInput = summaryInputOf(filter, recentIds);
   const [list, summary] = await Promise.all([

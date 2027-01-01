@@ -27,3 +27,39 @@ export function notifyFailure(
     ...(options?.description === undefined ? {} : { description: options.description })
   });
 }
+
+/** 누른 자리와 함께 사라진 것을 잘못 눌렀을 때 되돌리는 단추를 함께 띄운다. 같은 `id`로 이어 띄우면 마지막 것만 되돌릴 수 있다. */
+export function notifyUndo(
+  message: string,
+  {
+    id,
+    label,
+    description,
+    onUndo
+  }: {
+    readonly id: string;
+    readonly label: string;
+    /** 되돌려도 돌아오지 않는 것이 있으면 적는다. */
+    readonly description?: string;
+    readonly onUndo: () => void;
+  }
+): void {
+  toastManager.add({
+    id,
+    title: message,
+    description,
+    timeout: toastTimeout.undo,
+    actionProps: {
+      children: label,
+      onClick: () => {
+        toastManager.close(id);
+        onUndo();
+      }
+    }
+  });
+}
+
+/** 떠 있는 알림을 닫는다. 그 알림의 단추가 더는 맞지 않게 됐을 때 쓴다. */
+export function closeNotice(id: string): void {
+  toastManager.close(id);
+}

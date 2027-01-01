@@ -21,12 +21,17 @@ import {
   workReady
 } from './support/work/work-page';
 import { fetchRoute } from './support/fetch-route';
+import { shiftClock } from './support/clock-shift.mjs';
+import { collectConsoleErrors } from './support/screen-checks';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
 const RETRY = { name: '다시 시도' } as const;
 /** 읽기를 몇 번 다시 부른 뒤에야 실패로 본다. */
 const GIVEN_UP = { timeout: 20_000 } as const;
+
+/** 브라우저의 시계가 서버보다 앞서면 서버가 읽은 답이 이미 낡아, 화면은 첫 그림과 함께 뒤에서 다시 읽는다. 열어 둔 지 오래된 화면으로 돌아왔을 때도 같다. */
+const rereadAtOnce = (page: Page) => page.addInitScript(shiftClock, 600_000);
 
 const visit = async (page: Page, account: string) => {
   await signInWork(page, account);
@@ -236,6 +241,44 @@ test('수집이 늦으면 표지와 마지막 수집 시각을 말하고 목록�
     /수집 늦음.*마지막 수집 .*\d{2}:\d{2}/
   );
   await expect(rows(page).first()).toBeVisible();
+});
+
+test('넣은 기록이 없는 계정이 100건 넘는 전국 공고를 처음 열어도 서버와 브라우저의 첫 그림이 같다', async ({
+  page
+}) => {
+  const consoleErrors = collectConsoleErrors(page);
+  await rereadAtOnce(page);
+  await openWork(page, { account: '10-zero' });
+  await expect(rows(page)).toHaveCount(100);
+  consoleErrors.expectNone();
+});
+
+test('첫 쪽을 뒤에서 다시 읽는 사이 끝까지 내려도, 그 읽기가 끝나면 다음 쪽이 이어진다', async ({
+  page
+}) => {
+  const asked = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  await rereadAtOnce(page);
+  await signInWork(page, '10-zero');
+  await page.route(
+    (url) => url.pathname.endsWith('/api/v1/auctions') && !url.searchParams.has('cursor'),
+    async (route) => {
+      asked.resolve();
+      await held.promise;
+      return route.fallback();
+    }
+  );
+  await page.goto('/work');
+  await workReady(page);
+  await asked.promise;
+  const more = tile(page, 'list').getByRole('button', { name: '더 보기' });
+  await more.scrollIntoViewIfNeeded();
+  // 뒤에서 다시 읽는 것은 다음 쪽을 읽는 것이 아니므로 단추는 그대로다. 눌러도 잊지 않는다.
+  await expect(more).not.toHaveAttribute('aria-busy', 'true');
+  await more.click();
+  await expect(rows(page)).toHaveCount(100);
+  held.resolve();
+  await expect(rows(page)).not.toHaveCount(100);
 });
 
 test('이어 읽던 자리가 사라지면 다시 시도로 첫 쪽부터 다시 읽어 이어진다', async ({ page }) => {

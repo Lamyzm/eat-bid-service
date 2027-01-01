@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AREAS, BASIS } from '@/app/(workspace)/work/__fixtures__/notices';
-import { areaFullName, areaOf, areaShortName, resolveAreas, toggleArea } from './areas';
+import { AREAS, BASIS, CATALOG } from '@/app/(workspace)/work/__fixtures__/notices';
+import {
+  areaFullName,
+  areaOf,
+  areaShortName,
+  hasUnnamed,
+  presentBasis,
+  resolveAreas,
+  toggleArea
+} from './areas';
 
 const untouched = { chosen: null, without: [] };
 
@@ -16,6 +24,29 @@ describe('참가제한지역 읽기(areas)', () => {
   test('이름을 관측하지 못한 코드는 코드 글로 부른다', () => {
     expect(areaFullName(areaOf(AREAS.unnamed))).toBe('코드 09001');
   });
+});
+
+test('전국 지역은 시도 전체, 시군구, 묶이지 않은 지역을 모두 이름의 원천으로 삼는다', () => {
+  const row = (area: object) => ({ area });
+  const national = {
+    sidos: [
+      { whole: row(AREAS.gyeongnam), areas: [row(AREAS.gimhae), row(AREAS.changwon)] },
+      { whole: null, areas: [row(AREAS.gangseo)] }
+    ],
+    ungrouped: [row(AREAS.unnamed)]
+  };
+  const { nationwide } = presentBasis(
+    CATALOG,
+    { total: { areas: [] } } as never,
+    national as never
+  );
+  expect(nationwide.map(areaFullName)).toEqual([
+    '경남 전체',
+    '경남 김해시',
+    '경남 창원시',
+    '부산 강서구',
+    '코드 09001'
+  ]);
 });
 
 describe('고른 지역 정하기(resolveAreas)', () => {
@@ -43,6 +74,18 @@ describe('고른 지역 정하기(resolveAreas)', () => {
     expect(scope.ids).toEqual(['998', '999']);
     expect(scope.added).toEqual([]);
     expect(scope.picked.map((area) => areaFullName(area))).toEqual(['고른 지역', '고른 지역']);
+    expect(hasUnnamed(scope)).toBe(true);
+  });
+
+  test('마감 전 공고가 모두 빠진 지역은 전국 지역에서 이름을 찾고 그 시도 전체도 함께 켠다', () => {
+    const uiryeong = { ...AREAS.gimhae, codeValueId: '999', code: '15720', label: '경남/의령군' };
+    const scope = resolveAreas(
+      { chosen: ['999'], without: [] },
+      { ...BASIS, nationwide: [areaOf(uiryeong)] }
+    );
+    expect(scope.picked.map(areaFullName)).toEqual(['경남 의령군']);
+    expect(scope.ids).toEqual(['100', '999']);
+    expect(hasUnnamed(scope)).toBe(false);
   });
 });
 

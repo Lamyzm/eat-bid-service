@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { notifyFailure, Toaster } from './notify';
+import { notifyFailure, notifyUndo, Toaster } from './notify';
 
 afterEach(cleanup);
 
@@ -53,5 +54,29 @@ describe('토스트 입구 notifyFailure', () => {
     } finally {
       timers.mockRestore();
     }
+  });
+});
+
+describe('토스트 입구 notifyUndo', () => {
+  test('되돌리기를 누르면 한 번만 되돌리고 토스트가 닫힌다', async () => {
+    const user = userEvent.setup();
+    const undone: string[] = [];
+    const screen = render(<Toaster />);
+    const say = (name: string) =>
+      act(() =>
+        notifyUndo(`${name} 뺐어요`, {
+          id: 'removed',
+          label: '되돌리기',
+          onUndo: () => undone.push(name)
+        })
+      );
+    say('예시푸드');
+    say('예시축산');
+    await waitFor(() => expect(shownToasts()[0]?.textContent).toContain('예시축산 뺐어요'));
+    expect(shownToasts()).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: '되돌리기' }));
+    expect(undone).toEqual(['예시축산']);
+    await waitFor(() => expect(shownToasts()).toHaveLength(0));
   });
 });

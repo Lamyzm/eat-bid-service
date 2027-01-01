@@ -52,7 +52,7 @@ export interface FirmCallReader {
   /** 연락한 적이 있거나 다시 연락할 날이 잡힌 업체다. */
   contactedFirms(transaction: TransactionHandle): Promise<readonly {
     readonly supplierPartyId: bigint;
-    readonly contacted: boolean;
+    readonly lastContactedOn: KstDate | null;
     readonly nextContactOn: KstDate | null;
   }[]>;
   /** 지금 계정이 든 자리다. */

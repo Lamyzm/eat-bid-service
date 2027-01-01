@@ -91,10 +91,12 @@ export function buttonsOf(
   }));
 }
 
-/** 다른 거름 때문에 0건이 된 시군구도 자리를 지킨다. */
+/** 다른 거름 때문에 0건이 된 시군구도 자리를 지킨다. 마감 전 공고가 모두 빠진 지역도 고른 것이면 여기서 뺄 수 있다. */
 export function areaButtons(summary: NoticeSummary, sidoCode: string): readonly AreaButton[] {
   const { catalog, recent } = summary.basis;
-  const known = new Map([...catalog, ...recent].map((area) => [area.id, area]));
+  const known = new Map(
+    [...summary.areas.picked, ...catalog, ...recent].map((area) => [area.id, area])
+  );
   return buttonsOf(
     summary,
     [...known.values()].filter((area) => area.sidoCode === sidoCode),

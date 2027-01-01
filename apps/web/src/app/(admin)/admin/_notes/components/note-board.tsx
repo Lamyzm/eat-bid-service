@@ -54,10 +54,7 @@ export function NoteBoard({ target, followUpClosed = false, foldForm = false }: 
     case 'reading':
       return (
         <NoteBoardFrame>
-          <div className='grid gap-2 px-3.5 pb-4'>
-            <Skeleton className='h-10 w-64' />
-            <Skeleton className='h-16 w-full' />
-          </div>
+          <NoteBoardSkeleton withForm={!foldForm} />
         </NoteBoardFrame>
       );
     case 'failed':
@@ -113,7 +110,7 @@ function NoteBoardFrame({
   readonly children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={HEADING_ID} className='rounded-panel bg-panel'>
+    <section aria-labelledby={HEADING_ID} className='@container/notes rounded-panel bg-panel'>
       <div className='flex min-h-13 items-center justify-between gap-3 px-3.5 pt-2'>
         <h2 id={HEADING_ID} tabIndex={-1} className='text-body font-bold outline-none'>
           연락 기록
@@ -122,6 +119,25 @@ function NoteBoardFrame({
       </div>
       {children}
     </section>
+  );
+}
+
+/** 저장 칸을 편 채 서는 화면에서는 그 높이까지 잡아, 읽고 나서 아래 판이 밀리지 않게 한다. */
+function NoteBoardSkeleton({ withForm }: { readonly withForm: boolean }) {
+  return (
+    <div className='grid gap-3 px-3.5 pb-4'>
+      {withForm ? (
+        <>
+          <Skeleton className='h-15 w-52 max-w-full' />
+          <Skeleton className='h-23 w-full' />
+          <Skeleton className='h-29 w-full @max-[22rem]/notes:h-41' />
+          <Skeleton className='h-10 w-15' />
+        </>
+      ) : (
+        <Skeleton className='h-10 w-64 max-w-full' />
+      )}
+      <Skeleton className={withForm ? 'mt-3 h-8 w-full' : 'h-16 w-full'} />
+    </div>
   );
 }
 

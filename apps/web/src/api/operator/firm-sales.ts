@@ -1,11 +1,12 @@
 /**
- * @module 책임: 업체 한 곳 운영 판 operation 넷(읽기, `영업 안 함` 켜기·끄기, 업체 전화번호 적기·비우기)을 계약으로 검증하고 transport
+ * @module 책임: 업체 한 곳 운영 판 operation 넷(읽기, `전화하지 않을 업체` 표시하기·풀기, 업체 전화번호 적기·지우기)을 계약으로 검증하고 transport
  * 독립으로 수행한다(#712).
  */
 import {
   operatorFirmSalesV1Operations,
   type OperatorFirmV1Response,
-  type SetOperatorFirmDeclineCommand
+  type SetOperatorFirmDeclineCommand,
+  type SetOperatorFirmPhoneCommand
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -55,12 +56,12 @@ export function setOperatorFirmDeclineWith(
 
 export function setOperatorFirmPhoneWith(
   request: ContractRequest,
-  input: { readonly supplierPartyId: string; readonly phoneNumber: string }
+  input: { readonly supplierPartyId: string; readonly command: SetOperatorFirmPhoneCommand }
 ): Promise<OperatorFirmV1Response> {
   return request({
     operation: operations.setOperatorFirmPhone,
     path: { supplierPartyId: input.supplierPartyId },
-    body: { phoneNumber: input.phoneNumber }
+    body: input.command
   });
 }
 

@@ -11,7 +11,7 @@ export interface NoticeLine {
   readonly time: string;
   readonly school: string;
   readonly subject: string;
-  /** 좁은 줄에 적는 품목이다. 셋이 넘으면 `농산물 외 3개`로 줄인다. */
+  /** 좁은 줄에 적는 품목이다. 셋이 넘으면 `농산물 외 3개`로 줄인다. 품목이 없는 공고의 제목은 줄이면 무엇을 사는 공고인지 알 수 없어 쓰지 않는다. */
   readonly brief: string;
   readonly areas: string;
   readonly change: '재공고' | '변경' | null;
@@ -41,7 +41,7 @@ export function itemsOf(notice: OpenAuction): string | null {
 function briefOf(notice: OpenAuction): string {
   const names = itemNames(notice);
   return names.length <= ITEMS_SHOWN
-    ? names.join(', ') || (notice.title ?? NO_ITEM)
+    ? names.join(', ') || NO_ITEM
     : `${names[0]} 외 ${names.length - 1}개`;
 }
 
