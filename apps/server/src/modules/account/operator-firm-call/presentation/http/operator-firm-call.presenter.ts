@@ -1,14 +1,15 @@
 /** @module 책임: 업체 통화 use case의 결과를 공개 V1 응답으로 옮기고, 받은 통화 결과를 내부 값으로 바꾼다(ADR 0158). */
-import type {
-  OperatorCallFirm,
-  OperatorCallListAddOutcome,
-  OperatorCallListRemoveOutcome,
-  OperatorCallListV1Response,
-  OperatorCallSheetV1Response,
-  OperatorCallStartOutcome,
-  OperatorFirmCall,
-  OperatorFirmHoldOutcome,
-  RecordOperatorCallResultCommand,
+import {
+  maxOperatorCallSeatEntries,
+  type OperatorCallFirm,
+  type OperatorCallListAddOutcome,
+  type OperatorCallListRemoveOutcome,
+  type OperatorCallListV1Response,
+  type OperatorCallSheetV1Response,
+  type OperatorCallStartOutcome,
+  type OperatorFirmCall,
+  type OperatorFirmHoldOutcome,
+  type RecordOperatorCallResultCommand,
 } from "@eatbid/contracts";
 
 import { bigintText, codeReferenceWire, instantText } from "../../../../../platform/http/wire";
@@ -20,11 +21,8 @@ import type { CallFirm, CallListView, CallSheetView } from "../../application/re
 import type { RecordInput, StartOutcome } from "../../application/run-firm-call";
 import type { SeatCustomer } from "../../application/seat-customers";
 
-// 상한은 계약(`firm-call.resource.ts`)과 같은 값이다. 넘으면 먼저 온 것만 싣는다.
-const MAX_SEAT_ENTRIES = 100;
-
 const seatCustomersWire = (customers: readonly SeatCustomer[]): OperatorCallFirm["seatCustomers"] =>
-  customers.slice(0, MAX_SEAT_ENTRIES).map((customer) => ({ workspaceId: bigintText(customer.workspaceId), name: customer.name }));
+  customers.slice(0, maxOperatorCallSeatEntries).map((customer) => ({ workspaceId: bigintText(customer.workspaceId), name: customer.name }));
 
 function lastContactWire(contact: FirmLastContact): NonNullable<OperatorCallFirm["lastContact"]> {
   const common = { at: instantText(contact.at), principalId: bigintText(contact.principalId) };
@@ -47,7 +45,7 @@ function callFirmWire({ state, listed, holder, openCall, seatCustomers, seatReco
       ? null
       : { callId: bigintText(openCall.callId), principalId: bigintText(openCall.principalId), startedAt: instantText(openCall.startedAt) },
     seatCustomers: seatCustomersWire(seatCustomers),
-    seatRecordFirms: seatRecordFirms.slice(0, MAX_SEAT_ENTRIES).map((firm) => ({ ...firm, supplierPartyId: bigintText(firm.supplierPartyId) })),
+    seatRecordFirms: seatRecordFirms.slice(0, maxOperatorCallSeatEntries).map((firm) => ({ ...firm, supplierPartyId: bigintText(firm.supplierPartyId) })),
   };
 }
 

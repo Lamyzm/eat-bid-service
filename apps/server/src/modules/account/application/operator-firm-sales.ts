@@ -52,7 +52,8 @@ export interface OperatorFirmSalesStore {
   /** 업체(`core.supplier_party`)가 없으면 null이다. */
   read(supplierPartyId: bigint, declineLimit: number): Promise<OperatorFirmSalesRow | null>;
   /**
-   * 업체를 연락 기록과 같은 잠금으로 잡고 지금 값과 다를 때만 한 줄을 남긴다. 켜는 줄이면 같은 거래로 다시 연락할 날을 비운다(잡힌 날이 있을 때만).
+   * 업체를 연락 기록과 같은 잠금으로 잡고 지금 값과 다를 때만 한 줄을 남긴다. 켜는 줄이면 같은 거래로 다시 연락할 날을 비우고(잡힌 날이
+   * 있을 때만), 연락할 업체 목록과 맡은 사람에서도 뺀다(ADR 0158 결정 5).
    * 업체가 없으면 false다.
    */
   setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean>;

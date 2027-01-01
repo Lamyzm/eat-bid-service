@@ -34,8 +34,7 @@ export interface FirmCallStore {
 
   /** 이미 누가 맡았으면 바꾼다. */
   hold(transaction: TransactionHandle, input: FirmWrite): Promise<void>;
-  /** 사람을 적으면 그 사람이 맡은 것만 푼다. */
-  releaseHold(transaction: TransactionHandle, supplierPartyId: bigint, principalId?: bigint): Promise<void>;
+  releaseHold(transaction: TransactionHandle, supplierPartyId: bigint): Promise<void>;
 
   /** 내 열린 통화와 이 업체의 열린 통화를 결과 없이 닫는다. */
   closeOpenCalls(transaction: TransactionHandle, input: FirmWrite): Promise<void>;

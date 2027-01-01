@@ -5,7 +5,7 @@
  * 그대로 있어 다시 전화하게 된다.
  */
 import type { OperatorCallDifficulty, OperatorCallResult } from "@eatbid/contracts";
-import type { Clock } from "@eatbid/domain";
+import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
@@ -42,6 +42,8 @@ export type RecordOutcome =
   | { readonly kind: "already-recorded"; readonly result: OperatorCallResult }
   | { readonly kind: "declined" };
 
+const isAfter = (at: Temporal.Instant | null, than: Temporal.Instant) => at !== null && Temporal.Instant.compare(at, than) > 0;
+
 export class RunFirmCall {
   constructor(
     private readonly unitOfWork: UnitOfWork,
@@ -77,12 +79,13 @@ export class RunFirmCall {
         if (state.phone === null) return { kind: "no-phone" };
 
         const write = { supplierPartyId: input.supplierPartyId, principalId: input.principalId, at };
-        await this.store.closeOpenCalls(transaction, write);
         if (!state.inList) {
           await this.store.lockList(transaction);
+          // 시작하지 못할 통화 때문에 내가 하던 통화를 닫지 않게, 닫기 전에 센다.
           if ((await this.reader.listedFirmIds(transaction)).length >= this.listLimit) return { kind: "full" };
-          await this.store.addToList(transaction, write);
         }
+        await this.store.closeOpenCalls(transaction, write);
+        if (!state.inList) await this.store.addToList(transaction, write);
         await this.store.hold(transaction, write);
         return { kind: "started", callId: await this.store.startCall(transaction, write) };
       });
@@ -114,16 +117,20 @@ export class RunFirmCall {
         const at = this.clock.now();
         const write = { supplierPartyId, principalId: input.principalId, at };
         const noteId = input.memo === null ? null : await this.store.addPhoneNote(transaction, { ...write, body: input.memo });
-        if (input.nextContactOn !== (state?.nextContactOn ?? null)) {
+        // 결과는 한참 뒤에도 남길 수 있다. 날을 비운 결과는 통화를 시작할 때 있던 날만 비운다 — 그 뒤에 잡은 날은 다른 운영자의 약속일 수 있다.
+        const keepsLaterDate = input.nextContactOn === null && isAfter(state?.nextContactChangedAt ?? null, startedAt);
+        if (!keepsLaterDate && input.nextContactOn !== (state?.nextContactOn ?? null)) {
           await this.store.changeNextContact(transaction, { ...write, nextContactOn: input.nextContactOn, noteId });
         }
         await this.store.recordResult(transaction, { callId: input.callId, result: input.result, difficulties: input.difficulties, noteId, at });
 
         const effects = CALL_RESULT_EFFECTS[input.result];
         if (effects.declinesFirm) await this.store.declineFirm(transaction, { supplierPartyId, principalId: input.principalId, reason: DECLINE_REASON });
-        if (effects.leavesList) {
+        // 통화한 뒤 다른 운영자가 맡았으면 목록에서 빼는 것도 그 사람이 정한다. 거절은 누구에게 말했든 업체의 뜻이라 위에서 이미 뺐다.
+        const takenOver = state?.hold != null && state.hold.principalId !== input.principalId;
+        if (effects.leavesList && !takenOver) {
           await this.store.removeFromList(transaction, supplierPartyId);
-          await this.store.releaseHold(transaction, supplierPartyId, input.principalId);
+          await this.store.releaseHold(transaction, supplierPartyId);
         }
         if (effects.clearsPhone === "any") await this.store.clearPhone(transaction, supplierPartyId);
         if (effects.clearsPhone === "dialled") await this.store.clearPhone(transaction, supplierPartyId, startedAt);

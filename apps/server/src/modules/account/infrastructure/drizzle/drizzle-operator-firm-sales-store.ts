@@ -155,7 +155,9 @@ export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
         set phone_number = excluded.phone_number,
             source = excluded.source,
             source_text = excluded.source_text,
-            updated_at = excluded.updated_at,
+            -- 찾은 곳만 고쳤으면 번호를 적은 시각은 그대로다. 통화 결과가 시작할 때 있던 번호인지를 이 시각으로 가른다(ADR 0158).
+            updated_at = case when operator_firm_phone.phone_number = excluded.phone_number
+                              then operator_firm_phone.updated_at else excluded.updated_at end,
             updated_by_principal_id = excluded.updated_by_principal_id
       returning supplier_party_id::text
     `));

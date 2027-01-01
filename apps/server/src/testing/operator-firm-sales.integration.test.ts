@@ -96,11 +96,16 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
       await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "website" } }, actor));
       const sources = async () => (await api.unsafe(`select source, source_text from app.operator_firm_phone`)).map((row) => [row.source, row.source_text]);
       expect(await sources()).toEqual([["website", null]]);
+      const writtenAt = async () => (await api.unsafe(`select updated_at::text as at from app.operator_firm_phone`))[0]?.at;
+      const firstWrittenAt = await writtenAt();
       await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "other", text: "예시 명부" } }, actor));
       expect(await sources()).toEqual([["other", "예시 명부"]]);
+      // 찾은 곳만 고쳤으면 번호를 적은 시각은 그대로다.
+      expect(await writtenAt()).toBe(firstWrittenAt);
       // 찾은 곳을 밝히지 않고 번호를 바꾸면 앞 번호의 찾은 곳이 남지 않는다.
       const changed = await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "01012345678", source: null }, actor));
       expect(await sources()).toEqual([[null, null]]);
+      expect(await writtenAt()).not.toBe(firstWrittenAt);
       expect(changed.phone?.phoneNumber).toBe("01012345678");
       const [stored] = await api.unsafe(`select count(*)::int as n from app.operator_firm_phone`);
       expect(stored!.n).toBe(1);

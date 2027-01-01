@@ -1,4 +1,5 @@
 /** @module 책임: 연락할 업체 목록과, 업체 하나와 통화할 때 보는 것을 한 시점에서 읽는 use case를 소유한다(ADR 0158). */
+import { maxOperatorFirmCalls } from "@eatbid/contracts";
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -52,9 +53,6 @@ export interface CallSheetView extends SharedView {
 /** 고객 이름은 다른 연결에서 읽으므로 거래 안에서는 계정 번호까지만 붙인다. */
 type Draft = Omit<CallFirm, "seatCustomers"> & { readonly seatWorkspaceIds: readonly bigint[] };
 
-/** 통화 재료 하나가 싣는 끝난 통화 수다. 계약 `maxOperatorFirmCalls`와 같은 값이다. */
-const CALL_LIMIT = 200;
-
 export class ReadCallFirms {
   constructor(
     private readonly snapshot: UnitOfWork,
@@ -93,7 +91,7 @@ export class ReadCallFirms {
           ...read.shared,
           draft,
           place: at < 0 ? null : { at: at + 1, of: read.order.length },
-          calls: await this.reader.endedCalls(transaction, supplierPartyId, CALL_LIMIT),
+          calls: await this.reader.endedCalls(transaction, supplierPartyId, maxOperatorFirmCalls),
           closestNextRank: read.shared.build === null || draft.listed === null
             ? null
             : await this.periods.closestNextRank(transaction, supplierPartyId, read.shared.build),

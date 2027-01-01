@@ -5,7 +5,7 @@ import { operatorFirmCallV1Operations } from "@eatbid/contracts";
 import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
 import { FirmCallTargetNotFound } from "../application/firm-call-failures";
 import { toCallListResponse } from "../presentation/http/operator-firm-call.presenter";
-import { callDesk, failureOf, FOOD, GIMHAE, MEAT, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "./firm-call.fixture";
+import { callDesk, failureOf, FOOD, GIMHAE, MEAT, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
 
 const wire = operatorFirmCallV1Operations.getOperatorCallList.successResponses[200].schema;
 

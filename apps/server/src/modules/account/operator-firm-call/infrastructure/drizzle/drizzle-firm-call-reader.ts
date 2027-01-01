@@ -7,7 +7,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../../procurement/domain/kst-day";
 import { identifier, instantOf, rows, textArray, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
-import { latestFirmContactSql } from "../../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
+import { latestFirmContactSql, notFromCall } from "../../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
 import type { EndedFirmCall, FirmCallReader, FirmCallState, FirmLastContact } from "../../application/firm-call-reader";
 
 interface StateRow {
@@ -20,6 +20,7 @@ interface StateRow {
   readonly phone_source_text: string | null;
   readonly phone_updated_at: string | null;
   readonly next_contact_on: string | null;
+  readonly next_contact_changed_at: string | null;
   readonly contact_kind: string | null;
   readonly contact_result: string | null;
   readonly contact_channel: string | null;
@@ -57,6 +58,7 @@ function stateOf(row: StateRow): FirmCallState {
       updatedAt: instantOf(row.phone_updated_at),
     },
     nextContactOn: row.next_contact_on === null ? null : kstDate(row.next_contact_on),
+    nextContactChangedAt: row.next_contact_changed_at === null ? null : instantOf(row.next_contact_changed_at),
     lastContact: lastContactOf(row),
     hold: row.hold_principal_id === null || row.hold_latest_at === null
       ? null
@@ -86,10 +88,11 @@ export class DrizzleFirmCallReader implements FirmCallReader {
              phone.phone_number, phone.source as phone_source, phone.source_text as phone_source_text,
              ${utc(sql`phone.updated_at`)} as phone_updated_at,
              follow_up.next_contact_on::text as next_contact_on,
+             ${utc(sql`follow_up.changed_at`)} as next_contact_changed_at,
              contact.kind as contact_kind, contact.result as contact_result, contact.channel as contact_channel,
              ${utc(sql`contact.contacted_at`)} as contacted_at, contact.principal_id::text as contact_principal_id,
              hold.principal_id::text as hold_principal_id,
-             -- 통화를 시작하면 맡은 시각도 새로 적는다. 통화 화면을 거치지 않은 연락은 기록에만 있다.
+             -- 통화를 시작하면 맡은 시각도 새로 적으므로 통화에 딸린 메모는 세지 않는다. 메모를 적었는지에 따라 기한이 달라지지 않게 한다.
              ${utc(sql`greatest(hold.held_at, (
                select max(note.written_at)
                  from app.operator_note note
@@ -97,6 +100,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
                   and note.written_by_principal_id = hold.principal_id
                   and note.retracted_at is null
                   and note.channel <> 'memo'
+                  and ${notFromCall(sql`note`)}
              ))`)} as hold_latest_at,
              open_call.operator_call_id::text as open_call_id, open_call.principal_id::text as open_call_principal_id,
              ${utc(sql`open_call.started_at`)} as open_call_started_at
@@ -111,7 +115,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
            order by change.sales_decline_change_id desc limit 1
         ) decline on true
         left join lateral (
-          select change.next_contact_on from app.operator_follow_up_change change
+          select change.next_contact_on, change.changed_at from app.operator_follow_up_change change
            where change.supplier_party_id = party.supplier_party_id
            order by change.operator_follow_up_change_id desc limit 1
         ) follow_up on true
@@ -129,11 +133,11 @@ export class DrizzleFirmCallReader implements FirmCallReader {
 
   async recordSentFirms(transaction: TransactionHandle): ReturnType<FirmCallReader["recordSentFirms"]> {
     return rows<{ supplier_party_id: string; sent_on: string }>(await database(transaction).execute(sql`
-      select call.supplier_party_id::text, (max(call.ended_at) at time zone 'Asia/Seoul')::date::text as sent_on
+      select call.supplier_party_id::text, (max(call.started_at) at time zone 'Asia/Seoul')::date::text as sent_on
         from app.operator_call call
        where call.result = 'record-sent'
        group by call.supplier_party_id
-       order by max(call.ended_at) desc, call.supplier_party_id
+       order by max(call.started_at) desc, call.supplier_party_id
     `)).map((row) => ({ supplierPartyId: identifier(row.supplier_party_id), sentOn: kstDate(row.sent_on) }));
   }
 

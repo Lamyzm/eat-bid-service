@@ -11,7 +11,7 @@ import type { AccountDatabase } from "../../infrastructure/drizzle/drizzle-accou
 import { FirmCallTargetNotFound, FirmCallUnavailable, NextContactNotLater } from "../application/firm-call-failures";
 import { DrizzleFirmCallStore } from "../infrastructure/drizzle/drizzle-firm-call-store";
 import { toCallSheetResponse } from "../presentation/http/operator-firm-call.presenter";
-import { callDesk, CLOSEST_ATTEMPT, failureOf, FOOD, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "./firm-call.fixture";
+import { callDesk, CLOSEST_ATTEMPT, failureOf, FOOD, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
 
 type Owner = Parameters<Parameters<typeof withAccountDatabase>[0]>[0]["owner"];
 
@@ -199,6 +199,62 @@ describe("업체 통화 PostgreSQL 경계", () => {
       expect(await run(desk.calls.record({ ...record, callId: declined as bigint, result: "later", nextContactOn: LATER_DAY }))).toEqual({ kind: "declined" });
       expect((await run(desk.read.sheet(TRADE))).calls).toEqual([]);
       expect(await run(desk.calls.record({ ...record, callId: declined as bigint, result: "later" }))).toEqual({ kind: "recorded" });
+    });
+  }, 120_000);
+
+  test("늦게 남긴 결과는 그사이 다른 운영자가 맡은 업체의 날, 맡은 사람, 목록을 바꾸지 않고, 거절만 모두에게 미친다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await seedFirms(owner);
+      const me = await signUp(api, "call-late-me");
+      const colleague = await signUp(api, "call-late-colleague");
+      await givePhones(owner, me.principalId, [FOOD, TRADE, MEATS]);
+      const desk = callDesk(api);
+      const start = async (supplierPartyId: bigint, principalId: bigint) => {
+        const outcome = await run(desk.calls.start({ supplierPartyId, principalId, seatConfirmed: true }));
+        if (outcome.kind !== "started") throw new Error(outcome.kind);
+        return outcome.callId;
+      };
+      const record = (callId: bigint, principalId: bigint, result: OperatorCallResult, nextContactOn: typeof LATER_DAY | null = null) =>
+        run(desk.calls.record({ callId, principalId, result, difficulties: [], memo: null, nextContactOn }));
+      const stateOf = async (firm: bigint) => (await run(desk.read.sheet(firm))).firm;
+
+      const mine = [];
+      for (const firm of [FOOD, TRADE, MEATS]) mine.push(await start(firm, me.principalId));
+      const [onFood = 0n, onTrade = 0n, onMeats = 0n] = mine;
+      // 한 시간이 지나 동료가 넘겨받아 통화하고 날을 잡았다.
+      desk.at("2027-01-04T03:00:00Z");
+      for (const firm of [FOOD, TRADE]) {
+        await run(desk.list.hold({ supplierPartyId: firm, principalId: colleague.principalId }));
+        await record(await start(firm, colleague.principalId), colleague.principalId, "later", LATER_DAY);
+      }
+      desk.at("2027-01-06T01:00:00Z");
+      await record(onFood, me.principalId, "not-interested");
+      const food = await stateOf(FOOD);
+      expect(food).toMatchObject({ holder: { principalId: colleague.principalId }, state: { inList: true, nextContactOn: LATER_DAY } });
+      // 마지막 연락은 늦게 남긴 결과가 아니라 나중에 건 전화다.
+      expect(food.state.lastContact).toMatchObject({ result: "later", principalId: colleague.principalId });
+      await record(onTrade, me.principalId, "refused");
+      expect(await stateOf(TRADE)).toMatchObject({ holder: null, state: { inList: false, declined: true, phone: null, nextContactOn: null } });
+
+      // 아무도 이어받지 않았으면 늦게 남겨도 그대로 반영한다. 연락한 날은 전화한 날이다.
+      await record(onMeats, me.principalId, "not-interested");
+      const meats = await stateOf(MEATS);
+      expect(meats).toMatchObject({ holder: null, state: { inList: false } });
+      expect(meats.state.lastContact?.at.toString()).toBe("2027-01-04T01:00:00Z");
+    });
+  }, 120_000);
+
+  test("목록이 가득 차 시작하지 못하면 하던 통화를 닫지 않는다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await seedFirms(owner);
+      const me = await signUp(api, "call-full-me");
+      await givePhones(owner, me.principalId, [FOOD, TRADE]);
+      const desk = callDesk(api, { limit: 1 });
+      const start = (supplierPartyId: bigint) => run(desk.calls.start({ supplierPartyId, principalId: me.principalId, seatConfirmed: false }));
+      const first = await start(FOOD);
+      if (first.kind !== "started") throw new Error(first.kind);
+      expect(await start(TRADE)).toEqual({ kind: "full" });
+      expect(await openCalls(owner)).toEqual([first.callId.toString()]);
     });
   }, 120_000);
 

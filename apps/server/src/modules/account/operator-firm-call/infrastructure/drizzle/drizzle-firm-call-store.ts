@@ -62,12 +62,8 @@ export class DrizzleFirmCallStore implements FirmCallStore {
     `);
   }
 
-  async releaseHold(transaction: TransactionHandle, supplierPartyId: bigint, principalId?: bigint): Promise<void> {
-    await database(transaction).execute(sql`
-      delete from app.operator_firm_hold
-       where supplier_party_id = ${supplierPartyId}::bigint
-         ${principalId === undefined ? sql`` : sql`and principal_id = ${principalId}::bigint`}
-    `);
+  async releaseHold(transaction: TransactionHandle, supplierPartyId: bigint): Promise<void> {
+    await database(transaction).execute(sql`delete from app.operator_firm_hold where supplier_party_id = ${supplierPartyId}::bigint`);
   }
 
   async closeOpenCalls(transaction: TransactionHandle, input: Input<"closeOpenCalls">): Promise<void> {

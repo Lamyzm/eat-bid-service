@@ -24,6 +24,8 @@ export interface FirmCallState {
   readonly declined: boolean;
   readonly phone: FirmPhone | null;
   readonly nextContactOn: KstDate | null;
+  /** 다시 연락할 날을 마지막으로 잡거나 비운 시각이다. */
+  readonly nextContactChangedAt: Temporal.Instant | null;
   readonly lastContact: FirmLastContact | null;
   readonly hold: FirmHold | null;
   readonly openCall: OpenCall | null;

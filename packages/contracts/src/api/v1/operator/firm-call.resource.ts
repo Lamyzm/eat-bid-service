@@ -23,9 +23,8 @@ export const maxOperatorCallListFirms = 300;
 export const maxOperatorContactedFirms = 30_000;
 /** 업체 하나의 통화 목록이 싣는 상한이다. 최근 순으로 자른다. */
 export const maxOperatorFirmCalls = 200;
-const maxOperators = 100;
-const maxSeatCustomers = 100;
-const maxSeatRecordFirms = 100;
+/** 업체 한 줄에 함께 싣는, 같은 지역과 품목의 고객과 이미 기록을 받은 업체의 상한이다. 넘으면 앞의 것만 싣는다. */
+export const maxOperatorCallSeatEntries = 100;
 
 /**
  * 통화 결과다. `record-sent` 기록을 보냄, `later` 나중에 다시, `not-interested` 관심 없음, `no-answer` 안 받음, `wrong-number` 번호 틀림,
@@ -91,10 +90,10 @@ export const operatorCallFirmSchema = supplierFirmSchema.pick({ supplierPartyId:
   seatCustomers: z.array(z.strictObject({
     workspaceId: positiveBigintTextSchema,
     name: operatorCustomerNameSchema,
-  })).max(maxSeatCustomers),
+  })).max(maxOperatorCallSeatEntries),
   seatRecordFirms: z.array(supplierFirmSchema.pick({ supplierPartyId: true, supplierLabel: true }).safeExtend({
     sentOn: kstDateTextSchema,
-  })).max(maxSeatRecordFirms),
+  })).max(maxOperatorCallSeatEntries),
 }).meta({ id: "OperatorCallFirm" });
 
 /** 연락한 적이 있거나 다시 연락할 날이 잡힌 업체다. 업체 목록을 연락한 업체로 좁힐 때 쓴다. */
