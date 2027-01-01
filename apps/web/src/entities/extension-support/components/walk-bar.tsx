@@ -62,17 +62,25 @@ function StopList({
   );
 }
 
-/** 3번의 물음이다. 넓은 창은 사진 옆, 좁은 창은 아래 막대에 선다. */
+/**
+ * 3번의 물음이다. 넓은 창은 사진 옆, 좁은 창은 아래 막대에 선다. `다음`으로 온 사람의 초점은 이 묶음이 받는다 — 답 단추에 바로 두면 엔터를 두 번
+ * 누른 사람이 읽기 전에 답하게 된다.
+ */
 export function CheckAnswers({ move }: Pick<WalkMoveProps, 'move'>) {
   return (
-    <>
+    <div
+      data-slot='walk-answers'
+      role='group'
+      aria-label='파란 e 단추가 보이는지 고르기'
+      tabIndex={-1}
+    >
       <Button data-slot='guide-button' data-look='plain' onClick={() => move(answerCheck(false))}>
         안 보여요
       </Button>
       <Button data-slot='guide-button' data-look='blue' onClick={() => move(answerCheck(true))}>
         보여요
       </Button>
-    </>
+    </div>
   );
 }
 

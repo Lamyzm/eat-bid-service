@@ -11,9 +11,12 @@
     /* 넘길 때 단계의 맨 위로 옮긴다. 늘 떠 있는 머리에 가리지 않게 한다. */
     scroll-margin-top: var(--workspace-header-height);
   }
+  [data-slot='walk-answers'] {
+    outline: none;
+  }
   [data-slot='walk-intro'],
   [data-slot='wide-walk-bar'],
-  [data-slot='walk-answers'],
+  [data-slot='walk-real'] [data-slot='walk-answers'],
   [data-slot='walk-slides'] > :not([data-on]) {
     display: none;
   }
@@ -161,6 +164,17 @@
       padding: 0.75rem max(1.25rem, calc((100% - 40rem) / 2))
         max(1.25rem, env(safe-area-inset-bottom));
       background: var(--eb-tile-grey);
+      > [data-slot='walk-answers'] {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+      }
+    }
+    /* 낮은 창에서 번호와 단추까지 떠 있으면 내용이 보일 자리가 거의 남지 않는다. */
+    @media (max-height: 480px) {
+      :is([data-slot='narrow-walk-stops'], [data-slot='narrow-walk-bar']) {
+        position: static;
+      }
     }
 
     /* 손가락으로 누르는 좁은 화면은 휴대폰이다. 확장은 PC에서만 추가하므로 PC로 가라는 안내를 먼저 보이고, 여기서 할 수 없는 단추는 두지 않는다. */
@@ -281,7 +295,7 @@
     [data-slot='install-map'] {
       height: 100%;
     }
-    [data-slot='walk-answers'] {
+    [data-slot='walk-real'] [data-slot='walk-answers'] {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: calc(0.75 * var(--g));
@@ -318,7 +332,7 @@
         margin: calc(1.5 * var(--g)) 0 calc(0.75 * var(--g));
       }
       p[data-slot='open-promise'] {
-        font-size: calc(1.0625 * var(--g));
+        font-size: max(0.875rem, calc(1.0625 * var(--g)));
         color: var(--eb-ink-2);
       }
     }
@@ -351,7 +365,7 @@
 }
 
 /* 단추 모양이다. shadcn `Button`의 utility를 이겨야 해서 층 밖에 둔다. 두 화면이 함께 쓰는 꼴은 `guide-screen.css`에 있다. */
-[data-slot='narrow-walk-bar'] > [data-slot='guide-button'] {
+[data-slot='narrow-walk-bar'] [data-slot='guide-button'] {
   width: 100%;
   &[data-look='plain'] {
     background: var(--eb-panel);

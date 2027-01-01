@@ -115,18 +115,18 @@ export const INSTALL_STEPS: SixSteps = [
     photo: CONFIRM,
     edge: {
       title: '확장 추가를 눌러요',
-      text: '사진은 크롬이에요. 엣지는 **확장 추가**예요.'
+      text: '사진은 크롬 화면이라 단추 이름이 달라요.'
     }
   },
   {
     title: '주소창 옆에서 파란\u00a0e\u00a0단추를 찾아요',
-    text: 'eatbid를 여는 단추예요.',
+    text: 'eatbid를 여는 단추예요. 보이는지 골라 주세요.',
     photo: photo('check', [900, 528], CHECK_ALT, [426, 135, 102, 102]),
     place: 'check',
     edge: { photo: photo('edge-check', [900, 528], CHECK_ALT, [147, 129, 96, 96]) },
     narrow: {
       title: '파란\u00a0e\u00a0단추를 찾아요',
-      text: '주소창 옆에서 eatbid를 여는 단추예요.'
+      text: '주소창 옆에 있어요. 보이는지 골라 주세요.'
     }
   },
   {

@@ -32,15 +32,18 @@ const typing = (target: EventTarget | null) =>
 const shown = (item: Element) => item.getClientRects().length > 0;
 
 /**
- * 누른 단추가 새 단계에서 사라지면 초점이 문서 맨 위로 떨어지고, 번호에서 화살표로 넘기면 초점이 옛 번호에 남는다. 두 경우만 보이는 단계 번호로
- * 옮긴다.
+ * 누른 단추가 새 단계에서 사라지면 초점이 문서 맨 위로 떨어지고, 번호에서 화살표로 넘기면 초점이 옛 번호에 남는다. 두 경우만 옮긴다.
+ * 번호에서 넘긴 사람은 새 번호로, 단추를 누른 사람은 새 단계의 답 단추 묶음으로 가고 답이 없는 단계면 번호로 간다.
  */
 function keepFocus(root: HTMLElement) {
   const held = document.activeElement;
-  const stop = '[data-slot="walk-stop"]';
-  if (held !== null && held !== document.body && shown(held) && !held.matches(stop)) return;
-  const stops = [...root.querySelectorAll<HTMLElement>(`${stop}[aria-current="step"]`)];
-  stops.find(shown)?.focus({ preventScroll: true });
+  const onStop = held?.matches('[data-slot="walk-stop"]') ?? false;
+  if (held !== null && held !== document.body && shown(held) && !onStop) return;
+  const firstShown = (selector: string) =>
+    [...root.querySelectorAll<HTMLElement>(selector)].find(shown);
+  const answers = onStop ? undefined : firstShown('[data-slot="walk-answers"]');
+  const target = answers ?? firstShown('[data-slot="walk-stop"][aria-current="step"]');
+  target?.focus({ preventScroll: true });
 }
 
 export interface InstallWalkControls {

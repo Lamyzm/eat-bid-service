@@ -12,7 +12,10 @@ import { HelpName } from './help-name';
 import { HelpRow } from './help-row';
 import { HelpPick, HelpShelf } from './help-selection';
 
+/** 묶음 이름 아래 한 줄이다. 조각으로 나눠 그리면 글꼴이 도착할 때 뒤 조각이 옆으로 밀려서, 만료 표지가 없는 묶음은 글 하나로 잇는다. */
 function Names({ group }: { readonly group: HelpGroup }) {
+  const names = group.items.map((item) => item.name);
+  if (!names.includes(null)) return names.join(', ');
   return group.items.map((item, index) => (
     <Fragment key={item.id}>
       {index === 0 ? '' : ', '}

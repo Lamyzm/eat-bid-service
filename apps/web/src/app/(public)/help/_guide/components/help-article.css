@@ -47,7 +47,7 @@
     flex-wrap: wrap;
     gap: 0.25rem 1rem;
     margin-bottom: calc(1.5 * var(--g));
-    font-size: calc(1.125 * var(--g));
+    font-size: max(0.875rem, calc(1.125 * var(--g)));
     color: var(--eb-ink-2);
   }
   [data-slot='help-siblings-title'] {
@@ -83,6 +83,8 @@
       }
     }
     [data-slot='help-siblings-title'] {
+      min-height: 2.75rem;
+      padding-right: 0.75rem;
       font-size: 1.125rem;
     }
     [data-slot='help-article-text'] {

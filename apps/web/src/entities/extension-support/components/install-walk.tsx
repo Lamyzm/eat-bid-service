@@ -161,9 +161,7 @@ export function InstallWalk({
           </div>
         </div>
         <RealSlide step={check} index={2} on={state.at === 2} edge={edge} turn={turnOf(2)}>
-          <div data-slot='walk-answers'>
-            <CheckAnswers move={move} />
-          </div>
+          <CheckAnswers move={move} />
         </RealSlide>
         <RealSlide step={puzzle} index={3} on={state.at === 3} edge={edge} turn={turnOf(3)} />
         <RealSlide step={pin} index={4} on={state.at === 4} edge={edge} turn={turnOf(4)} />

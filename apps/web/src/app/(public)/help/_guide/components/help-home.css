@@ -100,7 +100,7 @@
   [data-slot='help-row-note'] {
     overflow: hidden;
     grid-column: 1;
-    font-size: var(--g);
+    font-size: max(0.875rem, var(--g));
     line-height: 1.5;
     color: var(--eb-ink-2);
     text-overflow: ellipsis;

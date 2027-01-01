@@ -22,6 +22,12 @@ describe('설치 단계를 넘기는 순서', () => {
     expect(previousWalk(walkTo(LAST_STEP), 'wide')?.at).toBe(4);
   });
 
+  test('물음으로 되돌아와 한 단계씩 넘기면 마지막 단계의 이전은 5번이다', () => {
+    let state = previousWalk(answerCheck(true), 'wide');
+    while (state !== null && state.at < LAST_STEP) state = nextWalk(state, 'wide');
+    expect(state === null ? null : previousWalk(state, 'wide')?.at).toBe(4);
+  });
+
   test('안 보이면 4번으로 가고 마지막 단계 뒤는 없다', () => {
     expect(answerCheck(false).at).toBe(3);
     expect(nextWalk(walkTo(LAST_STEP), 'narrow')).toBeNull();

@@ -9,6 +9,7 @@ import {
   use,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type MouseEvent,
@@ -16,7 +17,7 @@ import {
 } from 'react';
 
 import { readHelpHash, useHelpHash } from '../hooks/use-help-hash';
-import { helpPlaceOf, type HelpPlace, type HelpPlaceNames } from '../utils/help-place';
+import { HELP_HOME_ID, helpPlaceOf, type HelpPlace, type HelpPlaceNames } from '../utils/help-place';
 
 import './help-selection.css';
 
@@ -43,6 +44,16 @@ function focusShown(id: string): HTMLElement | null {
   return shown;
 }
 
+/** 첫 화면으로 돌아오면 떠날 때 누른 링크로 간다. 글을 읽고 온 사람이 목록을 처음부터 다시 지나지 않게 한다. */
+function focusReturned(id: string, left: string) {
+  const links = document.getElementById(id)?.querySelectorAll<HTMLElement>('a[href]') ?? [];
+  const pressed = [...links].find(
+    (link) => link.getAttribute('href') === `#${left}` && link.getClientRects().length > 0
+  );
+  if (pressed === undefined) focusShown(id);
+  else pressed.focus({ preventScroll: true });
+}
+
 export function HelpSelection({
   names,
   children
@@ -53,6 +64,8 @@ export function HelpSelection({
   const [hash, setHash] = useHelpHash();
   const [picks, setPicks] = useState<Readonly<Record<string, number>>>({});
   const place = useMemo(() => (hash === null ? null : helpPlaceOf(hash, names)), [hash, names]);
+  /** 지금 보고 있는 이름이다. 뒤로 가기 이벤트가 올 때는 주소가 이미 바뀌어 있어 떠난 자리를 따로 적어 둔다. */
+  const seen = useRef('');
 
   const value = useMemo<Selection>(
     () => ({
@@ -61,11 +74,14 @@ export function HelpSelection({
       select: (id) => {
         setPicks((before) => ({ ...before, [id]: (before[id] ?? 0) + 1 }));
         setHash(id);
+        seen.current = id;
+        const next = helpPlaceOf(id, names);
+        const sameScreen = next.screen === place?.screen;
         // 고른 것이 그려진 다음 틀에서 옮긴다. 그 전에는 아직 숨어 있어 초점을 받지 못한다.
         window.requestAnimationFrame(() => {
           const shown = focusShown(id);
-          // 묶음은 누른 자리에서 펼쳐진다. 화면이 바뀐 때만 맨 위로 옮긴다.
-          if (!names.groups.includes(id)) shown?.scrollIntoView({ block: 'start' });
+          // 첫 화면에서 누른 묶음은 그 자리에서 펼쳐진다. 글에서 묶음으로 가면 화면이 바뀌므로 그 묶음까지 옮긴다.
+          if (next.group === null || !sameScreen) shown?.scrollIntoView({ block: 'start' });
         });
       }
     }),
@@ -74,10 +90,14 @@ export function HelpSelection({
 
   // 뒤로 가기는 브라우저가 스크롤을 되돌린다. 여기서는 숨은 화면에 남은 초점만 보이는 화면으로 옮긴다.
   useEffect(() => {
+    seen.current = readHelpHash();
     function onPopState() {
+      const left = seen.current;
+      seen.current = readHelpHash();
       window.requestAnimationFrame(() => {
         const { screen, group } = helpPlaceOf(readHelpHash(), names);
-        focusShown(group ?? screen);
+        if (screen === HELP_HOME_ID) focusReturned(group ?? screen, left);
+        else focusShown(screen);
       });
     }
     window.addEventListener('popstate', onPopState);

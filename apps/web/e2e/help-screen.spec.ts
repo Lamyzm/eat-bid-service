@@ -86,7 +86,22 @@ test('글쇠만으로 묶음을 펴고 글을 열고 되돌아온다', async ({ 
   await expect(page).toHaveURL(/#business-unregistered$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('등록 안 된 사업장이에요');
   await page.goBack();
-  await expect(page.getByRole('group', { name: '사업장', exact: true })).toBeVisible();
+  const shelf = page.getByRole('group', { name: '사업장', exact: true });
+  await expect(shelf).toBeVisible();
+  // 읽고 돌아온 자리에서 다음 글로 이어 간다.
+  await expect(shelf.getByRole('link', { name: /^등록 안 된 사업장이에요/ })).toBeFocused();
+});
+
+test('보고 있는 글을 옆 목록에서 다시 눌러도 뒤로 가기 한 번에 돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help#start');
+  await page.waitForLoadState('networkidle');
+  const shelf = page.getByRole('group', { name: '처음 시작할 때', exact: true });
+  await shelf.getByRole('link').nth(1).click();
+  await expect(page).toHaveURL(/#sign-in-and-register$/);
+  await page.locator('#sign-in-and-register a[aria-current="true"]').click();
+  await page.goBack();
+  await expect(shelf).toBeVisible();
 });
 
 test('묶음마다 글을 모두 열 수 있고 연 글에는 할 일이 있다', async ({ page }) => {

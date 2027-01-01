@@ -56,6 +56,11 @@
     }
   }
 }
+/* 기본 초점 테는 파란 바탕과 색이 비슷해 보이지 않는다. */
+[data-slot='install-on-pc'] :is([data-slot='button'], [data-slot='install-photos']):focus-visible {
+  outline: 3px solid var(--eb-tile-blue-ink);
+  outline-offset: 2px;
+}
 /* 사진으로 가는 길이다. 도움말에서는 링크, 설치 화면에서는 단추가 이 이름을 쓴다. */
 [data-slot='install-photos'] {
   display: flex;

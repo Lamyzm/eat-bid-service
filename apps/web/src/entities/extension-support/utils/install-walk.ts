@@ -48,8 +48,9 @@ export function previousWalk(state: InstallWalkState, layout: WalkLayout): Insta
 export function nextWalk(state: InstallWalkState, layout: WalkLayout): InstallWalkState | null {
   if (state.at === LAST_STEP) return null;
   return {
-    ...state,
     started: true,
+    // 물음으로 되돌아와 다시 넘기는 것이면 4번과 5번을 거친다.
+    skipped: false,
     at: layout === 'wide' && state.at < CHECK_STEP ? CHECK_STEP : state.at + 1
   };
 }

@@ -81,6 +81,17 @@ test.describe('로그인하지 않은 사람', () => {
     await expect(page.getByRole('button', { name: '보여요', exact: true })).toBeInViewport();
   });
 
+  test('글쇠로 3번에 오면 다음 Tab이 답 단추로 간다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/extension');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: '다음' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('group', { name: '파란 e 단추가 보이는지 고르기' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '안 보여요' })).toBeFocused();
+  });
+
   test('메뉴가 접힌 좁은 PC 창의 랜딩 머리에서도 확장 설치로 간다', async ({ page }) => {
     // 1366 노트북을 125% 배율로 쓰면 이 폭이다.
     await page.setViewportSize({ width: 1093, height: 640 });
