@@ -6,10 +6,7 @@
   position: absolute;
   inset: 0;
 }
-/* 첫 로고다. 몫은 `logo-shape.ts`의 `LOGO_SHARE`와 같아야 canvas가 이어받을 때 튀지 않는다. */
 .login-poster {
-  width: 80%;
-  height: 72%;
   fill: var(--eb-login-sheet);
 }
 /* 글자 크기는 그림 안 이름표(`하한`·`11시`)의 기준이다. */
@@ -27,9 +24,7 @@
   overflow: hidden;
   border-radius: var(--tile-r);
   color: var(--login-on);
-  /* 장면이 바뀌면 새 칸이 오른쪽에서 펼쳐져 이 시간 뒤에 글 자리를 덮는다. 그전에는 앞 칸의 글 색을 지킨다. */
-  --login-covered: 0.45s;
-  transition: color 0.1s var(--login-covered);
+  transition: color 0.1s;
 }
 .login-stage .login-slot {
   position: absolute;
@@ -71,20 +66,20 @@
   transition: opacity 0.3s;
 }
 
-/* 칸 색과 짝인 글 색이다. 큰 칸은 그림 전체의 장면을, 좁은 칸은 제 장면을 따른다. */
-[data-scene='opening'] {
+/* 칸 색과 짝인 글 색이다. 큰 칸은 글 자리 아래에 깔린 장면을, 좁은 칸은 제 장면을 따른다. */
+[data-ground='opening'] {
   --login-on: var(--eb-login-on-opening);
   --login-on-2: var(--eb-login-on-opening-2);
   --login-fill: var(--eb-login-on-opening);
   --login-track: var(--eb-login-on-opening-track);
 }
-[data-scene='winner'] {
+[data-ground='winner'] {
   --login-on: var(--eb-login-on-winner);
   --login-on-2: var(--eb-login-on-winner-2);
   --login-fill: var(--eb-login-on-winner);
   --login-track: var(--eb-login-on-winner-track);
 }
-[data-scene='nation'] {
+[data-ground='nation'] {
   --login-on: var(--eb-login-on-nation);
   --login-on-2: var(--eb-login-on-nation-2);
   --login-fill: var(--eb-login-tile-opening);
@@ -99,9 +94,9 @@
   display: flex;
   gap: calc(7 * var(--t));
   opacity: 0;
-  transition: opacity 0.3s 0.9s;
+  transition: opacity 0.3s;
 }
-[data-playing] .login-bars {
+.login-bars-on {
   opacity: 1;
 }
 .login-bar {
@@ -110,14 +105,14 @@
   overflow: hidden;
   border-radius: calc(9 * var(--t));
   background: var(--login-track);
-  transition: background-color 0.1s var(--login-covered);
+  transition: background-color 0.1s;
 }
 .login-bar-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--login-fill);
-  transition: background-color 0.1s var(--login-covered);
+  transition: background-color 0.1s;
   transform: scaleX(0);
   transform-origin: 0 0;
 }
@@ -156,7 +151,7 @@
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   color: var(--login-on-2);
-  transition: color 0.1s var(--login-covered);
+  transition: color 0.1s;
 }
 .login-unbroken {
   white-space: nowrap;

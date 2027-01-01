@@ -22,7 +22,7 @@ export function ReplaySlot({ scene, named, onFocusVisible, ...button }: ReplaySl
       variant='ghost'
       interaction='quiet'
       aria-label={`${scene.name} 보기`}
-      data-scene={scene.id}
+      data-ground={scene.id}
       className='login-slot'
       // 키보드로 칸에 와 있는 동안은 지금 장면에 머문다. 마우스로 누른 칸은 초점이 남아도 계속 이어진다.
       onFocus={(event) => onFocusVisible(event.currentTarget.matches(':focus-visible'))}

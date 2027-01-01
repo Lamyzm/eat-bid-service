@@ -2,6 +2,24 @@
  * @module 책임: 그림 한 순간을 이루는 조각(네모·원·바늘·띠·글)과 그것을 묶는 겹의 꼴, 그리고 세 장면이 함께 쓰는 때 맞춤을 소유한다.
  */
 export type SceneIndex = 0 | 1 | 2;
+export const nextOf = (scene: SceneIndex) => ((scene + 1) % 3) as SceneIndex;
+export const previousOf = (scene: SceneIndex) => ((scene + 2) % 3) as SceneIndex;
+
+/** 떠난 장면과, 그때 그 장면이 시작하고 지나 있던 초다. */
+export interface LeftScene {
+  readonly scene: SceneIndex;
+  readonly seconds: number;
+  /** 처음 들어와 로고에서 시작한 장면이었는지다. 같은 초에도 그림이 간 정도가 다르다. */
+  readonly fromLogo: boolean;
+}
+
+export interface ReplayTime {
+  readonly scene: SceneIndex;
+  /** 장면이 시작하고 지난 초다. */
+  readonly seconds: number;
+  /** 이 장면이 덮으며 들어온 장면이다. 처음 들어왔으면 덮을 것 없이 로고에서 시작하므로 null이다. */
+  readonly covers: LeftScene | null;
+}
 
 /** 색의 이름이다. 값은 테마 토큰 `--eb-login-<이름>`에 있다. */
 export type Tone =
@@ -108,14 +126,18 @@ export interface HandAngles {
 
 export interface ReplayFrame {
   readonly scene: SceneIndex;
+  /** 글 자리 아래에 지금 깔린 칸의 장면이다. 펼쳐지는 칸이 글 자리를 덮기 전에는 앞 장면이다. */
+  readonly ground: SceneIndex;
   /** 이 장면이 얼마나 지났는지다(0~1). 장면 막대가 이만큼 찬다. */
   readonly progress: number;
   /** 아래에 깔리는 것부터다. */
   readonly layers: readonly Layer[];
   /** 글을 보일 때인지다. 그림이 자리를 잡기 전에는 글이 결과를 먼저 말하지 않는다. */
   readonly captioned: boolean;
-  /** 옆 칸이 다 서서 이름을 보이고 누를 수 있는지다. */
+  /** 옆 칸이 이름을 보일 만큼 제자리에 섰는지다. */
   readonly slotted: boolean;
+  /** 처음의 로고가 물러나 칸 셋이 섰는지다. 한 번 서면 장면이 바뀌어도 서 있다. */
+  readonly standing: boolean;
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));

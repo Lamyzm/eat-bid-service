@@ -1,23 +1,26 @@
 import { describe, expect, test } from 'bun:test';
 
-import { LOGO, LOGO_PARTS } from './logo-shape';
+import { LOGO, LOGO_PARTS, LOGO_SHARE } from './logo-shape';
+import { ENTRY, startOf } from './replay-clock';
 import { REPLAY_SCENES, OPENINGS_BY_HALF_HOUR } from './replay-data';
-import { REPLAY_SECONDS, SCENE_STARTS, replayFrame, sceneAt } from './replay-frame';
+import { SCENE_SECONDS, replayFrame } from './replay-frame';
 import { DOT_COUNT, DOT_RAYS, DOT_SEATS, GROUPS } from './replay-layout';
+import { PHONE, WIDE, WINDOWS } from '@/app/(auth)/login/__fixtures__/replay-rooms';
+import { inScene } from '@/app/(auth)/login/__fixtures__/replay-times';
 import {
-  NATION_TEXT,
-  PHONE,
-  SMALL_PHONE,
-  WIDE
-} from '@/app/(auth)/login/__fixtures__/replay-rooms';
-import type { BoxMark, Mark, ReplayFrame } from './replay-shapes';
+  nextOf,
+  previousOf,
+  type BoxMark,
+  type Mark,
+  type ReplayFrame,
+  type ReplayTime
+} from './replay-shapes';
 
 const NOW = { hour: 300, minute: 90 } as const;
-const at = (seconds: number, places = WIDE) => replayFrame(seconds, NOW, false, places);
-/** 장면이 바뀌는 앞뒤의 아주 짧은 사이다. */
-const INSTANT = 0.0005;
+const at = (time: ReplayTime, places = WIDE) => replayFrame(time, NOW, places);
 /** 장면의 그림이 다 그려진 때다. */
 const SETTLED = 3;
+const SCENES = [0, 1, 2] as const;
 
 const pictureOf = ({ layers }: ReplayFrame) => layers.at(-1)!.marks;
 const isTile = (mark: Mark): mark is BoxMark =>
@@ -41,67 +44,116 @@ const smallPicturesOf = ({ layers }: ReplayFrame) =>
     )
     .map(({ x, y }) => [Math.round(x), Math.round(y)]);
 
+/** 눈에 보이는 네모와 이름표의 네 모서리다. 이름표의 폭은 글꼴이 정해 왼쪽 끝과 위아래만 본다. */
+function cornersOf(mark: Mark): readonly (readonly [number, number])[] {
+  if (mark.opacity === 0) return [];
+  if (mark.kind === 'label') {
+    const left = mark.align === 'left' ? mark.x : mark.x - mark.size / 2;
+    return [
+      [left, mark.y - mark.size / 2],
+      [left, mark.y + mark.size / 2]
+    ];
+  }
+  if (mark.kind !== 'box') return [];
+  const turned = (mark.rotation * Math.PI) / 180;
+  return [-1, 1].flatMap((side) =>
+    [-1, 1].map((end) => {
+      const [dx, dy] = [(side * mark.width) / 2, (end * mark.height) / 2];
+      return [
+        mark.x + dx * Math.cos(turned) - dy * Math.sin(turned),
+        mark.y + dx * Math.sin(turned) + dy * Math.cos(turned)
+      ] as const;
+    })
+  );
+}
+
 describe('로그인 그림의 한 순간', () => {
-  test.each([
-    ['개찰 시각에서 낙찰로', SCENE_STARTS[1]],
-    ['낙찰에서 전국 투찰로', SCENE_STARTS[2]],
-    ['전국 투찰에서 다시 개찰 시각으로', REPLAY_SECONDS]
-  ])('%s 넘어갈 때 색 칸 셋이 뛰지 않고, 앞 그림은 그대로 남아 덮이기를 기다린다', (_, seconds) => {
-    for (const places of [WIDE, PHONE]) {
-      const [before, after] = [at(seconds - INSTANT, places), at(seconds + INSTANT, places)];
-      expect(tilesOf(after)).toEqual(tilesOf(before));
-      expect(smallPicturesOf(after)).toEqual(smallPicturesOf(before));
-      expect(after.layers[1]!.marks).toEqual(pictureOf(before));
-    }
-  });
-
-  test('다 그려진 그림은 큰 칸 밖으로 나가지 않고, 어느 순간에도 셈이 깨지지 않는다', () => {
-    for (const places of [WIDE, PHONE, SMALL_PHONE]) {
-      const { main } = places.room;
-      for (const start of SCENE_STARTS) {
-        for (const mark of pictureOf(at(start + SETTLED, places))) {
-          expect(mark.x).toBeGreaterThanOrEqual(main.x);
-          expect(mark.x).toBeLessThanOrEqual(main.x + main.width);
-          expect(mark.y).toBeGreaterThanOrEqual(main.y);
-          expect(mark.y).toBeLessThanOrEqual(main.y + main.height);
-        }
-      }
-      for (let seconds = 0; seconds < REPLAY_SECONDS; seconds += 0.05) {
-        for (const mark of at(seconds, places).layers.flatMap(({ marks }) => marks)) {
-          const numbers = Object.values(mark).filter((value) => typeof value === 'number');
-          expect(numbers.every(Number.isFinite)).toBe(true);
+  test.each(
+    SCENES.flatMap((scene) => [
+      [scene, nextOf(scene), '차례대로'] as const,
+      [scene, previousOf(scene), '둘째 좁은 칸을 눌러'] as const
+    ])
+  )(
+    '%i번에서 %i번 장면으로 %s 넘어갈 때 색 칸 셋이 뛰지 않고, 보던 그림은 그대로 남아 덮이기를 기다린다',
+    (from, to, _how) => {
+      for (const places of [WIDE, PHONE]) {
+        for (const seconds of [1, SCENE_SECONDS[from]]) {
+          const left = inScene(from, seconds);
+          const [before, after] = [at(left, places), at(startOf(to, left), places)];
+          expect(tilesOf(after)).toEqual(tilesOf(before));
+          expect(smallPicturesOf(after)).toEqual(smallPicturesOf(before));
+          expect(after.layers[1]!.marks).toEqual(pictureOf(before));
+          // 글 자리는 아직 보던 칸 위라 글 색도 그대로다.
+          expect(after.ground).toBe(before.ground);
         }
       }
     }
-  });
+  );
 
-  test('전국 지도는 가장 좁은 창에서도 글을 가리지 않는다', () => {
-    for (const [places, text] of [
-      [WIDE, NATION_TEXT.wide],
-      [PHONE, NATION_TEXT.phone],
-      [SMALL_PHONE, NATION_TEXT.phone]
-    ] as const) {
-      const covering = pictureOf(at(SCENE_STARTS[2] + SETTLED, places)).filter(
-        (mark) =>
-          mark.kind === 'box' &&
-          mark.opacity > 0 &&
-          mark.x - mark.width / 2 < text.right &&
-          mark.y - mark.height / 2 < text.bottom
+  test('차례를 건너뛰어 온 장면은 보지 않은 앞 차례의 시계나 하한선을 들고 오지 않는다', () => {
+    const kinds = (time: ReplayTime) =>
+      new Set(
+        pictureOf(at(time))
+          .filter(({ opacity }) => opacity > 0)
+          .map(({ kind }) => kind)
       );
-      expect(covering).toEqual([]);
+    expect(kinds(startOf(2, inScene(0, SETTLED)))).toEqual(new Set(['box']));
+    expect(kinds(startOf(1, inScene(2, SETTLED)))).toEqual(new Set(['box']));
+    expect(kinds(startOf(2, inScene(1, SETTLED)))).toContain('band');
+  });
+
+  test('다 그려진 그림은 어느 창에서도 큰 칸 밖으로 잘려 나가지 않는다', () => {
+    for (const { places } of WINDOWS) {
+      const { main } = places.room;
+      for (const scene of SCENES) {
+        for (const [x, y] of pictureOf(at(inScene(scene, SETTLED), places)).flatMap(cornersOf)) {
+          expect(x).toBeGreaterThanOrEqual(main.x);
+          expect(x).toBeLessThanOrEqual(main.x + main.width);
+          expect(y).toBeGreaterThanOrEqual(main.y);
+          expect(y).toBeLessThanOrEqual(main.y + main.height);
+        }
+      }
+    }
+  });
+
+  test('시계와 지도는 어느 창에서도 글을 가리지 않는다', () => {
+    for (const { places, openingText, nationText } of WINDOWS) {
+      for (const [scene, texts] of [
+        [0, openingText],
+        [2, nationText]
+      ] as const) {
+        const corners = pictureOf(at(inScene(scene, SETTLED), places)).flatMap(cornersOf);
+        for (const { right, bottom } of texts) {
+          expect(corners.filter(([x, y]) => x < right && y < bottom)).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test('어느 순간에도 셈이 깨지지 않는다', () => {
+    for (const { places } of WINDOWS) {
+      for (const scene of SCENES) {
+        for (let seconds = 0; seconds < SETTLED; seconds += 0.05) {
+          const frame = at(inScene(scene, seconds), places);
+          for (const mark of frame.layers.flatMap(({ marks }) => marks)) {
+            const numbers = Object.values(mark).filter((value) => typeof value === 'number');
+            expect(numbers.every(Number.isFinite)).toBe(true);
+          }
+        }
+      }
     }
   });
 
   test('처음 들어왔을 때는 첫 HTML과 같은 로고에서 시작하고, 누가 언제 열어도 같다', () => {
-    const first = replayFrame(0, NOW, true, WIDE);
-    expect(replayFrame(0, { hour: 10, minute: 20 }, true, WIDE)).toEqual(first);
-    expect({ captioned: first.captioned, slotted: first.slotted }).toEqual({
-      captioned: false,
-      slotted: false
-    });
-    // 첫 HTML의 SVG가 `width: 80%; height: 72%`에 비율을 지켜 맞추는 것과 같은 셈이다.
+    const first = replayFrame(ENTRY, NOW, WIDE);
+    expect(replayFrame(ENTRY, { hour: 10, minute: 20 }, WIDE)).toEqual(first);
+    expect(first).toMatchObject({ captioned: false, slotted: false, standing: false });
+    // 첫 HTML의 SVG가 제 몫의 네모에 비율을 지켜 맞추는 것과 같은 셈이다.
     const { width, height } = WIDE.room;
-    const cell = Math.min((width * 0.8) / LOGO.width, (height * 0.72) / LOGO.height);
+    const cell = Math.min(
+      (width * LOGO_SHARE.width) / LOGO.width,
+      (height * LOGO_SHARE.height) / LOGO.height
+    );
     const [left, top] = [(width - LOGO.width * cell) / 2, (height - LOGO.height * cell) / 2];
     const shown = pictureOf(first).filter(({ kind, opacity }) => kind === 'box' && opacity > 0);
     expect(shown).toHaveLength(LOGO_PARTS.length);
@@ -112,14 +164,6 @@ describe('로그인 그림의 한 순간', () => {
       expect(mark.width).toBeCloseTo(part.width * cell, 3);
       expect(mark.height).toBeCloseTo(part.height * cell, 3);
     });
-  });
-
-  test('한 바퀴를 돌면 첫 장면으로 돌아오고, 장면마다 지난 정도는 0에서 1로 찬다', () => {
-    expect(at(REPLAY_SECONDS + 1).scene).toBe(0);
-    expect(SCENE_STARTS.map((start) => sceneAt(start))).toEqual([0, 1, 2]);
-    for (const start of [...SCENE_STARTS.slice(1), REPLAY_SECONDS]) {
-      expect(at(start - INSTANT).progress).toBeCloseTo(1, 2);
-    }
   });
 
   test('네모 하나하나가 묶음 하나에 속하고, 묶음마다 비슷한 수로 나뉜다', () => {
@@ -142,7 +186,7 @@ describe('로그인 그림의 숫자와 글', () => {
       .map((n) => Number(n.replaceAll(',', '')));
 
   test('전국 장면은 지도와 건수만 보이고, 하한선이나 이름표로 투찰을 나누지 않는다', () => {
-    const seen = pictureOf(at(SCENE_STARTS[2] + SETTLED)).filter(({ opacity }) => opacity > 0);
+    const seen = pictureOf(at(inScene(2, SETTLED))).filter(({ opacity }) => opacity > 0);
     expect(new Set(seen.map((mark) => (mark.kind === 'box' ? mark.to : mark.kind)))).toEqual(
       new Set(['map', 'map-near'])
     );

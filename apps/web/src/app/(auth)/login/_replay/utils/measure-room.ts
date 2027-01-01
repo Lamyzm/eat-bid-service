@@ -2,7 +2,7 @@
 import type { ReplayRoom } from './replay-places';
 import type { Rect } from './replay-shapes';
 
-export interface ReplayTiles {
+interface ReplayTiles {
   readonly main: Element;
   readonly next: Element;
   readonly last: Element;

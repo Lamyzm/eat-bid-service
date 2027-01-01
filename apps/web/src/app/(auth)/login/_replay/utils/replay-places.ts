@@ -1,6 +1,6 @@
 /**
  * @module 책임: 화면에서 잰 칸 셋의 자리를 받아 시계·투찰 줄·지도·로고가 설 곳과 크기를 정한다. 자리는 CSS가 정하고(`opening-replay.css`) 여기서는 그 결과만
- * 읽으므로, 창이 바뀌어도 그림과 글이 어긋나지 않는다.
+ * 읽는다. 글이 차지하는 폭과 높이만은 아래에 글자 크기의 배수로 적어 두므로, `replay-data.ts`의 글이나 `opening-replay.css`의 글 크기를 바꾸면 함께 고친다.
  */
 import { LOGO, LOGO_SHARE } from './logo-shape';
 import {
@@ -31,11 +31,11 @@ export interface ReplayRoom {
   readonly textSize: number;
 }
 
-/** 시계가 가운데에서 왼쪽·위·오른쪽(아래)으로 쓰는 칸 수다. 오전 11시 막대가 길어 왼쪽 위로 치우친다. */
-const DIAL = { width: 128, right: 61 } as const;
+/** 시계가 쓰는 칸 수다. `right`는 가운데에서 오른쪽과 아래로 나간 만큼이고, 위로는 오전 11시 막대와 그 이름표까지 더 나간다. */
+const DIAL = { width: 128, height: 143, right: 61 } as const;
 /** 오전 10시 막대의 끝이 시계 가운데에서 왼쪽과 위로 나간 칸 수다. 글에 가장 가까이 가는 막대다. */
 const TEN_END = { left: 70, top: 44 } as const;
-/** 넓은 창에서 글이 차지하는 폭과 높이를 그림 글자 크기로 센 것이다. */
+/** 넓은 창에서 글이 차지하는 폭과 높이를 그림 글자 크기로 센 것이다. 높이는 짧은 마지막 줄(`59,656건`)을 뺀 둘째 줄까지다. */
 const WIDE_TEXT = { width: 14.6, height: 15.4 } as const;
 /** 좁은 창에서 글이 차지하는 폭을 그림 글자 크기로 센 것이다. 시계 옆 글과 지도 옆 글의 가장 긴 줄이 다르다. */
 const PHONE_TEXT_WIDTH = 9.9;
@@ -45,12 +45,16 @@ const WIDEST_MAP = 0.56;
 
 function dialPlace({ main, textSize }: ReplayRoom, compact: boolean, narrow: boolean) {
   const right = compact ? 12 : textSize * 2;
-  const bottom = compact ? (narrow ? 14 : 60) : textSize * 1.76;
+  const lifted = narrow ? 14 : Math.min(60, main.height * 0.1);
+  const bottom = compact ? lifted : textSize * 1.76;
   // 글이 왼쪽 위에 서므로 시계는 오른쪽 아래에 붙이고, 막대가 글의 오른쪽이나 아래 가운데 한쪽으로는 비켜 서는 크기까지만 키운다.
   const beside = (main.width - right - textSize * WIDE_TEXT.width) / (DIAL.right + TEN_END.left);
   const below = (main.height - bottom - textSize * WIDE_TEXT.height) / (DIAL.right + TEN_END.top);
   const scale = compact
-    ? Math.min((main.height * 0.8) / 143, (main.width - textSize * PHONE_TEXT_WIDTH) / 134)
+    ? Math.min(
+        (main.height * 0.8) / DIAL.height,
+        (main.width - textSize * PHONE_TEXT_WIDTH) / (DIAL.width + 6)
+      )
     : Math.min(main.height / 200, (main.width * 0.6) / DIAL.width, Math.max(beside, below));
   const x = main.x + main.width - DIAL.right * scale - right;
   const y = main.y + main.height - DIAL.right * scale - bottom;

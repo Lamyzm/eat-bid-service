@@ -7,5 +7,5 @@ export const LOGO_PARTS = [
   { x: 0, y: 0, width: 9, height: 23, radius: 3.375 },
   { x: 13.5, y: 14, width: 9, height: 9, radius: 2.8 }
 ] as const;
-/** 로고가 칸의 높이와 폭에서 차지하는 몫의 상한이다. 같은 수를 `opening-replay.css`의 첫 로고가 쓴다. */
+/** 로고가 칸의 높이와 폭에서 차지하는 몫의 상한이다. */
 export const LOGO_SHARE = { height: 0.72, width: 0.8 } as const;

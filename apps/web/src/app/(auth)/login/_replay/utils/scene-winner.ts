@@ -84,9 +84,9 @@ export function winnerLabels(
   ];
 }
 
-function bidBoxes(time: number, { dial, row }: Places) {
+/** `dropped`는 낙찰 네모가 하한선 위로 내려앉은 정도다. */
+function bidBoxes(time: number, { dial, row }: Places, dropped: number) {
   const shrunk = easeOut(during(time, 0, 0.5));
-  const dropped = easeIn(during(time, 1.6, 1.9));
   return RAY_LENGTHS.map((full, group) => {
     const seat = SEAT_OF_GROUP[group]!;
     const [seatX, seatY] = row.at(seat);
@@ -132,15 +132,17 @@ function bidBoxes(time: number, { dial, row }: Places) {
   });
 }
 
-export function winnerScene(time: number, now: HandAngles, places: Places) {
+/** `follows`는 개찰 장면의 시계를 이어받아 걷는지다. 다른 장면에서 건너왔으면 투찰 네모만 모인다. */
+export function winnerScene(time: number, now: HandAngles, places: Places, follows: boolean) {
+  const clock = follows ? 1 : 0;
   const lined = during(time, 1.3, 1.6);
   const dropped = easeIn(during(time, 1.6, 1.9));
   const [, seatY] = places.row.at(WINNER);
   const marks: readonly Mark[] = [
     ...floorMarks(places, easeOut(lined), lined),
-    facePlate(places, 1, 1 - easeInOut(during(time, 0.05, 0.5))),
-    ...bidBoxes(time, places),
-    ...clockHands(places, now, 1 - during(time, 0.05, 0.25)),
+    facePlate(places, clock, 1 - easeInOut(during(time, 0.05, 0.5))),
+    ...bidBoxes(time, places, dropped),
+    ...clockHands(places, now, clock * (1 - during(time, 0.05, 0.25))),
     ...winnerLabels(places, {
       wonY: mix(places.row.dropFrom, seatY, dropped),
       won: during(time, 1.3, 1.5),

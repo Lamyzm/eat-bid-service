@@ -6,30 +6,23 @@ import type { ElapsedMilliseconds } from '@eatbid/domain';
 
 import { kstTimeOf } from '@/shared/lib/instant-clock';
 
-import {
-  ENTRY,
-  advance,
-  isSettled,
-  nextScene,
-  rest,
-  secondsLeft,
-  startOf,
-  type ReplayTime
-} from './replay-clock';
+import { ENTRY, advance, isSettled, nextScene, rest, secondsLeft, startOf } from './replay-clock';
 import { replayFrame } from './replay-frame';
 import { paintFrame, readPalette } from './replay-paint';
+import { isPickable } from './replay-panels';
 import { arrange, type Places, type ReplayRoom } from './replay-places';
-import type { HandAngles, ReplayFrame, SceneIndex } from './replay-shapes';
+import type { HandAngles, ReplayFrame, ReplayTime, SceneIndex } from './replay-shapes';
 
 /** 그림이 화면의 절반을 넘어, 이보다 촘촘히 칠하면 보이는 차이 없이 느려지기만 한다. */
 const HIGHEST_DENSITY = 2;
 
-export interface ReplayMoment extends ReplayFrame {
+interface ReplayMoment extends ReplayFrame {
   /** 그림이 쉬는 동안 장면 막대가 혼자 끝까지 갈 초다. 0이면 막대도 지금 자리에 선다. */
   readonly barRunsFor: number;
 }
 
 export interface ReplayPlayer {
+  /** 고른 장면으로 간다. 칸이 아직 펼쳐지는 중이면 다 펼쳐지자마자 간다. */
   readonly showScene: (scene: SceneIndex) => void;
   readonly hold: (held: boolean) => void;
   /** 거두고, 어디까지 갔는지 돌려준다. 다른 화면에 다녀오면 그 자리에서 이어 간다. */
@@ -69,11 +62,13 @@ export function startReplay(
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** 쉬기 시작한 때다. 쉬지 않으면 null이다. */
   let restedAt: number | null = null;
+  /** 칸이 펼쳐지는 동안 고른 장면이다. */
+  let picked: SceneIndex | null = null;
 
   const draw = (barRunsFor = 0) => {
     if (places === null) return;
     const now = handAnglesAt(performance.timeOrigin + performance.now());
-    const frame = replayFrame(time.seconds, now, time.intro, places);
+    const frame = replayFrame(time, now, places);
     const density = Math.min(HIGHEST_DENSITY, Math.max(1, window.devicePixelRatio));
     const { width, height } = places.room;
     paintFrame(canvas, frame, palette, { width, height, density });
@@ -82,6 +77,10 @@ export function startReplay(
   const tick = (now: number) => {
     time = advance(time, previous === 0 ? 0 : (now - previous) / 1000);
     previous = now;
+    if (picked !== null && isPickable(time)) {
+      time = startOf(picked, time);
+      picked = null;
+    }
     if (isSettled(time)) {
       run();
       return;
@@ -141,8 +140,12 @@ export function startReplay(
 
   return {
     showScene: (scene) => {
+      if (!isPickable(time)) {
+        picked = scene;
+        return;
+      }
       halt();
-      time = startOf(scene);
+      time = startOf(scene, time);
       run();
     },
     hold: (next) => {

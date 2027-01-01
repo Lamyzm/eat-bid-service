@@ -12,34 +12,49 @@ export const WIDE_ROOM: ReplayRoom = {
   textSize: 17
 };
 
-/** 390×664 창에서 CSS가 놓는 자리다. */
-const PHONE_ROOM: ReplayRoom = {
-  width: 370,
-  height: 254,
-  main: { x: 0, y: 0, width: 310, height: 254 },
-  next: { x: 316, y: 0, width: 54, height: 124 },
-  last: { x: 316, y: 130, width: 54, height: 124 },
-  radius: 28,
-  slotRadius: 18,
-  textSize: 15
-};
+/** 좁은 꼴에서 CSS가 칸 셋을 놓는 자리다. 글자 크기는 휴대폰의 것이다. */
+function phoneRoom(width: number, height: number): ReplayRoom {
+  const slot = { x: width - 54, width: 54, height: (height - 6) / 2 };
+  return {
+    width,
+    height,
+    main: { x: 0, y: 0, width: width - 60, height },
+    next: { ...slot, y: 0 },
+    last: { ...slot, y: slot.height + 6 },
+    radius: 28,
+    slotRadius: 18,
+    textSize: 15
+  };
+}
 
-/** 320×568 창에서 CSS가 놓는 자리다. 글과 그림이 가장 가까이 서는 창이다. */
-const SMALL_PHONE_ROOM: ReplayRoom = {
-  ...PHONE_ROOM,
-  width: 300,
-  height: 280,
-  main: { x: 0, y: 0, width: 240, height: 280 },
-  next: { x: 246, y: 0, width: 54, height: 137 },
-  last: { x: 246, y: 143, width: 54, height: 137 }
-};
+/** 창마다 그림이 서는 곳과, 그 창에서 잰 글 덩이의 오른쪽 끝·아래 끝이다. 글은 모두 칸의 왼쪽 위에서 시작한다. */
+interface MeasuredWindow {
+  readonly name: string;
+  readonly places: Places;
+  readonly openingText: readonly { readonly right: number; readonly bottom: number }[];
+  readonly nationText: readonly { readonly right: number; readonly bottom: number }[];
+}
 
-/** 위 창들에서 잰 전국 장면 글의 오른쪽 끝과 아래 끝이다. */
-export const NATION_TEXT = {
-  wide: { right: 236, bottom: 213 },
-  phone: { right: 140, bottom: 153 }
+const PHONE_TEXT = {
+  openingText: [{ right: 128, bottom: 218 }],
+  nationText: [{ right: 140, bottom: 153 }]
 } as const;
 
 export const WIDE: Places = arrange(WIDE_ROOM);
-export const PHONE: Places = arrange(PHONE_ROOM);
-export const SMALL_PHONE: Places = arrange(SMALL_PHONE_ROOM);
+export const PHONE: Places = arrange(phoneRoom(370, 254));
+
+export const WINDOWS: readonly MeasuredWindow[] = [
+  {
+    name: '1366×633',
+    places: WIDE,
+    // 마지막 줄(`59,656건`)은 짧아 그 옆으로 오전 10시 막대가 들어온다.
+    openingText: [
+      { right: 236, bottom: 256 },
+      { right: 106, bottom: 282 }
+    ],
+    nationText: [{ right: 236, bottom: 213 }]
+  },
+  { name: '390×664', places: PHONE, ...PHONE_TEXT },
+  { name: '320×568', places: arrange(phoneRoom(300, 280)), ...PHONE_TEXT },
+  { name: '1366 노트북의 반쪽 683×633', places: arrange(phoneRoom(663, 230)), ...PHONE_TEXT }
+];

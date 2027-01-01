@@ -59,7 +59,7 @@ export function clockHands({ dial }: Places, { hour, minute }: HandAngles, opaci
 }
 
 /** 첫 HTML의 로고와 같은 모양이다. */
-export function logoMarks({ logo }: Places): readonly Mark[] {
+function logoMarks({ logo }: Places): readonly Mark[] {
   return LOGO_PARTS.map(({ x, y, width, height, radius }) =>
     box({
       x: logo.left + (x + width / 2) * logo.cell,

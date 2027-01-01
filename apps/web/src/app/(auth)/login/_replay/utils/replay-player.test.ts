@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
-import { startOf, type ReplayTime } from './replay-clock';
 import { handAnglesAt, startReplay } from './replay-player';
+import type { ReplayTime } from './replay-shapes';
 import { WIDE_ROOM } from '@/app/(auth)/login/__fixtures__/replay-rooms';
+import { inScene } from '@/app/(auth)/login/__fixtures__/replay-times';
 
 describe('로그인 그림의 시곗바늘', () => {
   test('기기의 시간대와 상관없이 한국 시각을 가리킨다', () => {
@@ -77,7 +78,7 @@ describe('로그인 그림의 재생과 멈춤', () => {
     Reflect.deleteProperty(document, 'hidden');
   });
 
-  function start(from: ReplayTime | null = startOf(1)) {
+  function start(from: ReplayTime | null = inScene(1, 0)) {
     const canvas = document.createElement('canvas');
     canvas.getContext = () => null;
     const frames: number[] = [];
@@ -184,6 +185,26 @@ describe('로그인 그림의 재생과 멈춤', () => {
     clock += 60_000;
     player.hold(false);
     expect(bars.at(-1)).toBeCloseTo(4.25, 1);
+  });
+
+  test('칸이 펼쳐지는 중에 고른 장면은 다 펼쳐진 뒤에 이어져, 그리던 칸이 한 번에 사라지지 않는다', () => {
+    const { player, scenes, pass, settle } = start();
+    resize();
+    pass((clock += 16));
+    player.showScene(0);
+    pass((clock += 16));
+    expect(scenes.at(-1)).toBe(1);
+    settle();
+    expect(scenes.at(-1)).toBe(0);
+  });
+
+  test('다 그려져 쉬는 동안 고르면 바로 그 장면으로 간다', () => {
+    const { player, scenes, pass, settle } = start();
+    resize();
+    settle();
+    player.showScene(0);
+    pass((clock += 16));
+    expect(scenes.at(-1)).toBe(0);
   });
 
   test('다른 화면에 다녀오면 로고가 다시 나오지 않고 떠난 자리에서 이어진다', () => {

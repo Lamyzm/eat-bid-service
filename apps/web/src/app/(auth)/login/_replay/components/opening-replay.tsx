@@ -4,9 +4,11 @@
  */
 'use client';
 
+import { cn } from '@/shared/lib/cn';
+
 import { useOpeningReplay } from '../hooks/use-opening-replay';
 import { REPLAY_SCENES } from '../utils/replay-data';
-import type { SceneIndex } from '../utils/replay-shapes';
+import { nextOf, previousOf } from '../utils/replay-shapes';
 import { ReplayCaptions } from './replay-captions';
 import { ReplayPoster } from './replay-poster';
 import { ReplaySlot } from './replay-slot';
@@ -16,8 +18,8 @@ export function OpeningReplay() {
   const { view, canvas, main, next, last, bars, showScene, hold } = useOpeningReplay();
   const waiting = view.kind === 'poster';
   const slots = [
-    { ref: next, scene: ((view.scene + 1) % 3) as SceneIndex },
-    { ref: last, scene: ((view.scene + 2) % 3) as SceneIndex }
+    { ref: next, scene: nextOf(view.scene) },
+    { ref: last, scene: previousOf(view.scene) }
   ];
   return (
     <section
@@ -30,11 +32,12 @@ export function OpeningReplay() {
       <canvas ref={canvas} aria-hidden className='login-canvas' />
       <div
         ref={main}
+        data-ground={REPLAY_SCENES[view.ground]!.id}
         className='login-scene-tile'
         onPointerEnter={(event) => hold('pointer', event.pointerType === 'mouse')}
         onPointerLeave={() => hold('pointer', false)}
       >
-        <div aria-hidden className='login-bars'>
+        <div aria-hidden className={cn('login-bars', view.standing && 'login-bars-on')}>
           {REPLAY_SCENES.map(({ id }, index) => (
             <span key={id} className='login-bar'>
               <span

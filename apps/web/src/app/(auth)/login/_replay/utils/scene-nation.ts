@@ -4,9 +4,10 @@ import type { Places } from './replay-places';
 import { box, during, easeInOut, mix, snap, type Mark } from './replay-shapes';
 import { floorMarks, winnerLabels } from './scene-winner';
 
-export function nationScene(time: number, places: Places) {
+/** `follows`는 낙찰 장면의 하한선과 이름표를 이어받아 걷는지다. 다른 장면에서 건너왔으면 네모만 갈라진다. */
+export function nationScene(time: number, places: Places, follows: boolean) {
   const { row, map } = places;
-  const leaving = 1 - during(time, 0, 0.25);
+  const leaving = follows ? 1 - during(time, 0, 0.25) : 0;
   const [, wonY] = row.at(WINNER);
   const marks: readonly Mark[] = [
     ...floorMarks(places, leaving, leaving),

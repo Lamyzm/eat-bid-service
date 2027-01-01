@@ -1,24 +1,32 @@
 /**
- * @module 책임: 로그인 그림의 재생기를 첫 화면이 선 뒤에 받아 canvas에 붙이고, 지금 장면·글과 옆 칸을 보일 때·붙들기·장면 고르기를 그림 부품에 잇는다.
+ * @module 책임: 로그인 그림의 재생기를 첫 화면이 선 뒤에 받아 canvas에 붙이고, 지금 장면·글과 옆 칸을 보일 때·장면 막대·붙들기·장면 고르기를 그림 부품에 잇는다.
  */
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { measureRoom } from '../utils/measure-room';
-import type { ReplayTime } from '../utils/replay-clock';
 import type { ReplayPlayer } from '../utils/replay-player';
-import type { SceneIndex } from '../utils/replay-shapes';
+import type { ReplayTime, SceneIndex } from '../utils/replay-shapes';
 
 /** 그림이 어디까지 왔는지다. `poster`는 아직 첫 HTML의 로고가 서 있는 때다. */
-export interface ReplayView {
+interface ReplayView {
   readonly kind: 'poster' | 'playing';
   readonly scene: SceneIndex;
+  readonly ground: SceneIndex;
   readonly captioned: boolean;
   readonly slotted: boolean;
+  readonly standing: boolean;
 }
 
-const POSTER: ReplayView = { kind: 'poster', scene: 0, captioned: false, slotted: false };
+const POSTER: ReplayView = {
+  kind: 'poster',
+  scene: 0,
+  ground: 0,
+  captioned: false,
+  slotted: false,
+  standing: false
+};
 
 export function useOpeningReplay() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -47,7 +55,7 @@ export function useOpeningReplay() {
           from: leftAt.current,
           measure: () => measureRoom(drawing, { main: mainTile, next: nextTile, last: lastTile }),
           held: holds.current.pointer || holds.current.focus,
-          onFrame: ({ scene, progress, captioned, slotted, barRunsFor }) => {
+          onFrame: ({ scene, ground, progress, captioned, slotted, standing, barRunsFor }) => {
             // 막대는 순간마다 바뀌어 React를 거치지 않는다. 장면과 글이 바뀔 때만 다시 그린다.
             bars.current.forEach((bar, index) => {
               const filled = index === scene ? progress : index < scene ? 1 : 0;
@@ -63,10 +71,12 @@ export function useOpeningReplay() {
             setView((before) =>
               before.kind === 'playing' &&
               before.scene === scene &&
+              before.ground === ground &&
               before.captioned === captioned &&
-              before.slotted === slotted
+              before.slotted === slotted &&
+              before.standing === standing
                 ? before
-                : { kind: 'playing', scene, captioned, slotted }
+                : { kind: 'playing', scene, ground, captioned, slotted, standing }
             );
           }
         });
@@ -78,6 +88,8 @@ export function useOpeningReplay() {
       if (player.current !== null) leftAt.current = player.current.stop();
       player.current = null;
       barRun.current?.cancel();
+      // 숨은 화면의 단추에서는 초점이 떠났다는 알림이 오지 않을 수 있다. 남겨 두면 돌아왔을 때 첫 장면에 멈춰 있다.
+      holds.current = { pointer: false, focus: false };
     };
   }, []);
 
