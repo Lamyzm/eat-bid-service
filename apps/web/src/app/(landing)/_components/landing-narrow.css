@@ -276,7 +276,7 @@
     font-size: 18px;
   }
   /* 줄 끝에 낱말 하나만 남지 않게 줄 길이를 맞춘다. */
-  [data-shell-width='landing'] :is(.fact, .ev, .ck, .fit, .three, .tip) {
+  [data-shell-width='landing'] :is(.fact, .ev, .ck, .fit, .way, .tip) {
     text-wrap: balance;
   }
   [data-shell-width='landing'] .src {
@@ -511,40 +511,46 @@
     margin-top: calc(14px + 16px * 1.5 + 26px);
   }
 
-  /* 이용 방법: 가로로 잇던 세 걸음을 세로로 잇는다. */
-  [data-shell-width='landing'] .three {
+  /* 이용 방법: 가로로 잇던 네 걸음을 세로로 잇는다. */
+  [data-shell-width='landing'] .way {
     grid-template-columns: minmax(0, 1fr);
     gap: 26px;
     margin-top: 36px;
   }
-  [data-shell-width='landing'] .three .line {
+  [data-shell-width='landing'] .way .line {
     inset: 24px auto 40px 22px;
     width: 4px;
     height: auto;
   }
-  [data-shell-width='landing'] .three .line i {
+  [data-shell-width='landing'] .way .line i {
     width: 100%;
     height: calc(clamp(0, calc((var(--p, 0) - 0.3) * 1.6), 1) * 100%);
   }
-  [data-shell-width='landing'] .three div.s {
+  [data-shell-width='landing'] .way div.s {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);
     column-gap: 16px;
     text-align: left;
   }
-  [data-shell-width='landing'] .three .n3 {
+  [data-shell-width='landing'] .way .n3 {
     grid-row: span 2;
     width: 48px;
     height: 48px;
     font-size: 17px;
   }
-  [data-shell-width='landing'] .three b {
+  [data-shell-width='landing'] .way b {
     margin-top: 0;
     font-size: 18px;
   }
-  [data-shell-width='landing'] .three span {
+  [data-shell-width='landing'] .way span {
     margin-top: 2px;
     font-size: 15px;
+  }
+  /* 단추는 번호 옆 글 칸의 왼쪽에 선다. */
+  [data-shell-width='landing'] .way .btn {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 10px;
   }
   [data-shell-width='landing'] .tip {
     align-items: flex-start;

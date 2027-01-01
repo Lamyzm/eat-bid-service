@@ -31,8 +31,10 @@ export const myAuctionOutcomeResultSchema = z.enum([...MY_AUCTION_LEDGER_RESULTS
  * - `bid`: 이 사업장이 넣은 가장 낮은 값(기초금액 대비 %와 원)이다. 넣지 않았거나 예정가격을 몰라 %로 옮길 수 없으면 null이다.
  * - `rank`: eaT가 매긴 개찰 순위 중 이 업체의 가장 앞 순위다. 원천이 순위를 주지 않았으면 null이다. `of`는 명단 줄 수다.
  * - `gapPp`: 내 값 − 낙찰 값(%p)이다. 둘 중 하나라도 없으면 null이다.
- * - `shownValue`: 그 공고의 개찰 달에 이 사업장이 받은 eatbid 값(장부의 eatbid 칸)이다. `sameAsShown`은 넣은 원 금액이 그 값의 원 금액과
- *   같은지이고, 둘 중 하나라도 없으면 null이다.
+ * - `shownValue`: 이 사업장이 마감 전에 마지막으로 본 eatbid 값이다. 넣었는지와 상관없이 싣는다. 고르는 순서는 개찰 전 칸의 `served-before-close`와
+ *   같고(번호로 받은 값, 없으면 화면 장부의 값), 나중에 계산한 값(`at-close`)은 싣지 않는다. 본 적이 없으면 `not-computed`, 개찰 달에 이용권이
+ *   없었으면 `outside-pass`다. `modelVersion`은 그 값을 낸 모형이나 규칙의 판이다. 결과 화면 장부의 `eatbid`(그 공고를 지금 방식으로 다시 계산한 값)와는
+ *   다른 사실이다. `sameAsShown`은 넣은 원 금액이 그 값의 원 금액과 같은지이고, 둘 중 하나라도 없으면 null이다.
  * - `beforePass`: `include=before-pass`로 부를 때만 싣는다. 개찰 달에 이용권이 없던 줄의 이용권 전 값(장부의 같은 칸)이고, 이용권 안이거나
  *   미리 낸 값이 없으면 null이다. `sameAsShown`은 받은 값끼리만 견주므로 이 값과는 견주지 않는다.
  */
@@ -131,7 +133,7 @@ export const myAuctionOutcomeV1ResponseSchema = z.discriminatedUnion("state", [
     meta: z.strictObject({
       calculationVersion: z.string().min(1).max(32),
       roundSummaryBuildId: positiveBigintTextSchema,
-      /** 학습 맞춤 값 활성 build다. 값을 물은 사업장이 없었거나 아직 계산한 적이 없으면 null이다. */
+      /** 이용권 전 값(`beforePass`)을 읽은 학습 맞춤 값 활성 build다. 그 값을 묻지 않았거나 물을 사업장이 없었으면 null이다. */
       learnedValueBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
     }),
   }),

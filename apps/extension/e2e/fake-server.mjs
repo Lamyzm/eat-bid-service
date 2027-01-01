@@ -236,7 +236,7 @@ const server = createServer(async (request, response) => {
   }
   // 사이트의 `eaT에서 열기` 자리다(ADR 0143).
   if (url.pathname === "/eat-open") return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(FAKE_SITE_OPEN_PAGE);
-  if (url.pathname === "/" || url.pathname === "/setup" || url.pathname === "/account" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
+  if (url.pathname === "/" || url.pathname === "/help" || url.pathname === "/setup" || url.pathname === "/account" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
     return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
 

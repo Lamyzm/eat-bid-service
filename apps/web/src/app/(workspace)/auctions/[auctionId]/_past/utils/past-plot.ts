@@ -5,6 +5,7 @@
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { isLow, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { winningRoomOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/winning-room';
 
 import { BEYOND_LINE, commonest, type PastPlace, type PastScale } from './past-scale';
 import type { PastSeries } from './past-series';
@@ -97,8 +98,8 @@ export function pastPlot(input: {
     // 하한이 축 밖이면 선을 긋지 않는다. 축 끝에 그으면 그 자리가 하한인 것처럼 보인다.
     const floorPlace = !floor || round.floor === null ? null : scale.place(round.floor, round);
     const floorY = floorPlace === null || floorPlace.beyond !== null ? null : floorPlace.y;
-    const winY =
-      !awarded || round.win === null ? null : (scale.place(round.win.rate, round)?.y ?? null);
+    const room = awarded ? winningRoomOf(round.floor, round.win?.rate ?? null) : null;
+    const winY = room === null ? null : (scale.place(room.won, round)?.y ?? null);
     return {
       round,
       x: xOf(index),
