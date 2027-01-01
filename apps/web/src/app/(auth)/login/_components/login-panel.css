@@ -1,4 +1,4 @@
-/* 로그인 칸 안의 제목·설명·단추·안내를 소유한다. 상태와 상관없이 같은 높이를 차지해 글이 바뀌어도 밀리지 않는다. 배율(`--u`)과 꼴의 경계는
+/* 로그인 칸 안의 제목·설명·단추·안내를 소유한다. 글이 바뀌어도 Google 단추는 밀리지 않는다. 배율(`--u`)과 꼴의 경계는
    `login-stage.css`가 정한다. */
 .login-title {
   height: calc(42 * var(--u));
@@ -74,7 +74,6 @@
   opacity: 0.5;
 }
 .login-note {
-  height: calc(62 * var(--u));
   margin-top: calc(12 * var(--u));
   font-size: calc(16 * var(--u));
   line-height: calc(26 * var(--u));
@@ -90,9 +89,9 @@
   justify-content: space-between;
   gap: calc(12 * var(--u));
   height: calc(44 * var(--u));
+  margin-top: calc(10 * var(--u));
+  font-size: calc(16 * var(--u));
   line-height: calc(20 * var(--u));
-  /* 실패 글과 같은 자리를 차지한다. */
-  margin-bottom: calc(18 * var(--u));
   font-weight: 600;
   color: var(--eb-login-ink);
 }
@@ -102,11 +101,10 @@
   border-radius: calc(12 * var(--u));
   font-size: calc(16 * var(--u));
 }
-/* 실패 글 두 줄과 주소 한 줄이 실패 글의 자리(62) 안에 선다. */
+/* 실패 글 두 줄과 주소 한 줄이다. 이보다 높으면 좁은 창에서 `확장 설치`가 약관에 닿는다. */
 .login-outside-failed {
   display: block;
   height: calc(62 * var(--u));
-  margin-bottom: 0;
   font-size: calc(15 * var(--u));
 }
 .login-address {

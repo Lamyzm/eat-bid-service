@@ -47,8 +47,12 @@
 }
 @media (hover: hover) {
   .login-stage .login-slot:hover {
-    background: var(--eb-login-slot-hover);
+    background: none;
     color: var(--login-on);
+  }
+  /* 칸이 펼쳐지는 동안에는 단추 자리에만 남은 색이 세로 띠로 보인다. */
+  .login-stage .login-slot-standing:hover {
+    background: var(--login-hover);
   }
 }
 .login-slot-name {
@@ -61,7 +65,7 @@
   opacity: 0;
   transition: opacity 0.15s;
 }
-.login-slot-named {
+.login-slot-standing .login-slot-name {
   opacity: 1;
   transition: opacity 0.3s;
 }
@@ -72,18 +76,21 @@
   --login-on-2: var(--eb-login-on-opening-2);
   --login-fill: var(--eb-login-on-opening);
   --login-track: var(--eb-login-on-opening-track);
+  --login-hover: var(--eb-login-on-opening-hover);
 }
 [data-ground='winner'] {
   --login-on: var(--eb-login-on-winner);
   --login-on-2: var(--eb-login-on-winner-2);
   --login-fill: var(--eb-login-on-winner);
   --login-track: var(--eb-login-on-winner-track);
+  --login-hover: var(--eb-login-on-winner-hover);
 }
 [data-ground='nation'] {
   --login-on: var(--eb-login-on-nation);
   --login-on-2: var(--eb-login-on-nation-2);
   --login-fill: var(--eb-login-tile-opening);
   --login-track: var(--eb-login-on-nation-track);
+  --login-hover: var(--eb-login-on-nation-hover);
 }
 
 /* ── 장면 막대 셋과 글 ── 로고가 서 있는 동안에는 아직 없다. */

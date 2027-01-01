@@ -2,7 +2,7 @@
  * @module 책임: 장면과 그 안의 시각을 받으면 그 순간 화면에 그릴 겹의 목록을 돌려주는 순수 함수 하나를 소유한다. 칸의 움직임(`replay-panels.ts`)과 세 장면(`scene-*.ts`)을
  * 시간에 맞춰 잇는다. 어느 순간이든 그대로 시험하고 사진으로 찍을 수 있다.
  */
-import { LOGO_SECONDS, PANEL_LEAD_SECONDS, unfold, wholeTile } from './replay-panels';
+import { LOGO_SECONDS, PANEL_LEAD_SECONDS, isNamed, unfold, wholeTile } from './replay-panels';
 import type { Places } from './replay-places';
 import {
   nextOf,
@@ -21,7 +21,7 @@ import { smallPictures } from './small-pictures';
 export const SCENE_SECONDS = [6.4, 6.95, 7.55] as const;
 
 interface PictureTime extends LeftScene {
-  /** 차례대로 앞 장면에서 이어졌는지다. 좁은 칸을 골라 건너왔으면 앞 차례의 시계나 하한선을 들고 오지 않는다. */
+  /** 차례대로 앞 장면에서 이어졌는지다. 좁은 칸을 골라 건너왔으면 낙찰 장면이 보지도 않은 시계를 들고 오지 않는다. */
   readonly follows: boolean;
 }
 
@@ -34,9 +34,7 @@ function picture(
   const moving = seconds - (fromLogo ? LOGO_SECONDS : PANEL_LEAD_SECONDS);
   const played = fromLogo ? moving : Math.max(0, moving);
   if (scene === 0) return openingScene(played, now, places, fromLogo);
-  return scene === 1
-    ? winnerScene(played, now, places, follows)
-    : nationScene(played, places, follows);
+  return scene === 1 ? winnerScene(played, now, places, follows) : nationScene(played, places);
 }
 
 /** 덮이는 동안 앞 장면은 떠날 때의 모습 그대로 뒤에 남는다. 칸이 다 선 뒤에야 떠날 수 있어 그 앞 차례에서 들고 온 그림은 이미 없다. */
@@ -83,7 +81,7 @@ export function replayFrame(time: ReplayTime, now: HandAngles, places: Places): 
       { clip: tiles.clip, marks }
     ],
     captioned,
-    slotted: tiles.slotted > 0.3,
-    standing: covers !== null || tiles.slotted > 0.3
+    slotted: isNamed(time),
+    standing: covers !== null || isNamed(time)
   };
 }

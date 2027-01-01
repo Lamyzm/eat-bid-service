@@ -1,6 +1,6 @@
 /**
- * @module 책임: 둘째 장면 — 시계 둘레의 막대가 투찰 값으로 줄 서고, 하한선이 그어진 뒤 낙찰 네모가 선 위에 내려앉는 그림 — 과, 다음 장면이 이어받아 걷는 하한선과
- * 이름표를 소유한다. 업체와 값은 모두 지어낸 것이다.
+ * @module 책임: 둘째 장면 — 시계 둘레의 막대가 투찰 값으로 줄 서고, 하한선이 그어진 뒤 낙찰 네모가 선 위에 내려앉는 그림 — 을 소유한다. 업체와 값은 모두 지어낸
+ * 것이다.
  */
 import { EXAMPLE_FLOOR } from './replay-data';
 import {
@@ -10,7 +10,8 @@ import {
   RAY_WIDTH,
   SEAT_OF_GROUP,
   WINNER,
-  groupAngle
+  groupAngle,
+  toneOfSeat
 } from './replay-layout';
 import type { Places } from './replay-places';
 import {
@@ -27,7 +28,7 @@ import {
 import { clockHands, facePlate } from './scene-opening';
 
 /** 하한선은 칸의 폭을 다 지난다. `length`는 왼쪽부터 그어진 몫(0~1)이다. */
-export function floorMarks({ room, row }: Places, length: number, opacity: number): Mark[] {
+function floorMarks({ room, row }: Places, length: number, opacity: number): Mark[] {
   const { x, y, width, height } = room.main;
   const thickness = Math.max(2, room.textSize / 8.5);
   return [
@@ -52,8 +53,8 @@ export function floorMarks({ room, row }: Places, length: number, opacity: numbe
   ];
 }
 
-/** 낙찰 네모의 이름과 하한선의 이름이다. 둘은 따로 나타나고 함께 사라진다. */
-export function winnerLabels(
+/** 낙찰 네모의 이름과 하한선의 이름이다. */
+function winnerLabels(
   { room, row, compact }: Places,
   { wonY, won, floor }: { readonly wonY: number; readonly won: number; readonly floor: number }
 ): Mark[] {
@@ -91,7 +92,7 @@ function bidBoxes(time: number, { dial, row }: Places, dropped: number) {
     const seat = SEAT_OF_GROUP[group]!;
     const [seatX, seatY] = row.at(seat);
     const [x, y] = dial.at(mix(RAY_START + full / 2, 80, shrunk), groupAngle(group));
-    const moved = easeInOut(during(time, 0.85 + seat * 0.013, 1.35 + seat * 0.013));
+    const moved = easeInOut(during(time, 0.5 + seat * 0.013, 1 + seat * 0.013));
     if (moved <= 0) {
       return box({
         x,
@@ -115,7 +116,7 @@ function bidBoxes(time: number, { dial, row }: Places, dropped: number) {
         height: size,
         rotation,
         from: 'bid',
-        to: 'won',
+        to: toneOfSeat(seat),
         blend: snap(moved)
       });
     }
@@ -126,7 +127,7 @@ function bidBoxes(time: number, { dial, row }: Places, dropped: number) {
       height: row.size,
       rotation,
       from: 'bid',
-      to: seat < WINNER ? 'below' : 'bid',
+      to: toneOfSeat(seat),
       blend: moved
     });
   });
@@ -135,8 +136,8 @@ function bidBoxes(time: number, { dial, row }: Places, dropped: number) {
 /** `follows`는 개찰 장면의 시계를 이어받아 걷는지다. 다른 장면에서 건너왔으면 투찰 네모만 모인다. */
 export function winnerScene(time: number, now: HandAngles, places: Places, follows: boolean) {
   const clock = follows ? 1 : 0;
-  const lined = during(time, 1.3, 1.6);
-  const dropped = easeIn(during(time, 1.6, 1.9));
+  const lined = during(time, 0.95, 1.25);
+  const dropped = easeIn(during(time, 1.25, 1.55));
   const [, seatY] = places.row.at(WINNER);
   const marks: readonly Mark[] = [
     ...floorMarks(places, easeOut(lined), lined),
@@ -145,9 +146,10 @@ export function winnerScene(time: number, now: HandAngles, places: Places, follo
     ...clockHands(places, now, clock * (1 - during(time, 0.05, 0.25))),
     ...winnerLabels(places, {
       wonY: mix(places.row.dropFrom, seatY, dropped),
-      won: during(time, 1.3, 1.5),
-      floor: during(time, 1.5, 1.75)
+      won: during(time, 0.95, 1.15),
+      floor: during(time, 1.15, 1.4)
     })
   ];
-  return { marks, captioned: time > 1.4 };
+  // 휴대폰에서는 낙찰 네모가 글 자리를 지나 떨어진다. 다 내려앉은 뒤에 글을 보여야 서로 가리지 않는다.
+  return { marks, captioned: dropped === 1 };
 }

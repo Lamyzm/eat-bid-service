@@ -37,7 +37,7 @@ function rgbOf(token: string): Rgb {
   return [0, 2, 4].map((at) => Number.parseInt(wide.slice(at, at + 2), 16)) as unknown as Rgb;
 }
 
-export interface Palette {
+interface Palette {
   readonly plain: (tone: Tone) => string;
   readonly blended: (from: Tone, to: Tone, ratio: number) => string;
   readonly fontFamily: string;

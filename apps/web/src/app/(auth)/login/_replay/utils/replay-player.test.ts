@@ -187,15 +187,46 @@ describe('로그인 그림의 재생과 멈춤', () => {
     expect(bars.at(-1)).toBeCloseTo(4.25, 1);
   });
 
-  test('칸이 펼쳐지는 중에 고른 장면은 다 펼쳐진 뒤에 이어져, 그리던 칸이 한 번에 사라지지 않는다', () => {
-    const { player, scenes, pass, settle } = start();
+  test('칸이 다 서기 전에 고른 장면은 다 선 뒤에 이어져, 그리던 칸이 한 번에 사라지지 않는다', () => {
+    // 좁은 칸의 이름은 나왔지만 아직 다 서지 않은 때다.
+    const { player, scenes, pass, settle } = start(inScene(1, 0.7));
     resize();
     pass((clock += 16));
-    player.showScene(0);
+    expect(player.showScene(0)).toBe(true);
     pass((clock += 16));
     expect(scenes.at(-1)).toBe(1);
     settle();
     expect(scenes.at(-1)).toBe(0);
+  });
+
+  test.each([0, 120])('좁은 칸을 %ims 사이로 두 번 눌러도 처음 고른 장면에 선다', (between) => {
+    const { player, scenes, pass, settle } = start();
+    resize();
+    settle();
+    expect(player.showScene(0)).toBe(true);
+    for (let passed = 0; passed < between; passed += 16) pass((clock += 16));
+    // 첫 누름을 화면이 아직 못 따라왔으면 같은 장면이, 따라왔으면 그 자리에 새로 온 장면이 눌린다.
+    expect(player.showScene(0)).toBe(false);
+    expect(player.showScene(1)).toBe(false);
+    settle();
+    expect(scenes.at(-1)).toBe(0);
+  });
+
+  test('로고가 서 있어 좁은 칸이 아직 없을 때 누른 것은 받지 않는다', () => {
+    const { player, scenes, settle } = start(null);
+    resize();
+    expect(player.showScene(1)).toBe(false);
+    settle();
+    expect(scenes.at(-1)).toBe(0);
+  });
+
+  test('쉬는 동안 창 크기가 바뀌면 그림을 한 번만 다시 칠한다', () => {
+    const { frames, settle } = start();
+    resize();
+    settle();
+    const drawn = frames.length;
+    resize();
+    expect(frames).toHaveLength(drawn + 1);
   });
 
   test('다 그려져 쉬는 동안 고르면 바로 그 장면으로 간다', () => {

@@ -30,6 +30,8 @@ export const LOGO_SECONDS = 0.6;
 /** 좁은 칸의 이름과 작은 그림이 나타난 정도다. */
 const slottedAt = ({ seconds, covers }: ReplayTime) =>
   covers === null ? during(seconds, 1.1, 1.4) : during(seconds, 0.55, 0.85);
+/** 좁은 칸의 이름이 보여 누를 수 있는 때인지다. 그전의 단추는 아직 보이지 않거나 방금 다른 장면으로 바뀐 것이라, 두 번 누르면 고르지 않은 장면으로 간다. */
+export const isNamed = (time: ReplayTime) => slottedAt(time) > 0.3;
 /** 좁은 칸이 다 서서 다음 장면으로 떠나도 되는 때인지다. 그전에 떠나면 아직 펼쳐지던 칸이 한 번에 사라져 튄다. */
 export const isPickable = (time: ReplayTime) => slottedAt(time) === 1;
 

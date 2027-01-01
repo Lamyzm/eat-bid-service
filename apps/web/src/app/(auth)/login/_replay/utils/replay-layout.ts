@@ -22,6 +22,11 @@ export const RAY_RADIUS = 2.7;
 
 /** 낮은 값부터 줄 선 투찰에서 낙찰 자리다. 하한을 넘는 값 가운데 가장 낮다. */
 export const WINNER = 7;
+/** 투찰 줄에서 그 자리의 색이다. 낙찰 장면의 끝과 전국 장면의 처음이 같은 색이라야 그림이 이어진다. */
+export function toneOfSeat(seat: number): Tone {
+  if (seat === WINNER) return 'won';
+  return seat < WINNER ? 'below' : 'bid';
+}
 /** 투찰 줄 좌표에서 하한선의 높이와 줄의 폭이다. */
 export const FLOOR_Y = 138;
 export const ROW_WIDTH = 196;

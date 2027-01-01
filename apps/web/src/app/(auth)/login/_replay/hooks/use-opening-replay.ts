@@ -28,6 +28,14 @@ const POSTER: ReplayView = {
   standing: false
 };
 
+interface Holds {
+  readonly pointer: boolean;
+  readonly touch: boolean;
+  readonly focus: boolean;
+}
+const FREE: Holds = { pointer: false, touch: false, focus: false };
+const isHeld = ({ pointer, touch, focus }: Holds) => pointer || touch || focus;
+
 export function useOpeningReplay() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -37,8 +45,8 @@ export function useOpeningReplay() {
   const player = useRef<ReplayPlayer | null>(null);
   /** 떠날 때 그림이 가 있던 자리다. 도움말에 다녀와도 로고가 다시 나오지 않고 이어 간다. */
   const leftAt = useRef<ReplayTime | null>(null);
-  /** 붙드는 까닭은 둘이고 따로 풀린다. 마우스가 지나갔다고 키보드로 보던 장면이 넘어가지 않는다. */
-  const holds = useRef({ pointer: false, focus: false });
+  /** 멈추는 까닭은 셋이고 따로 풀린다. 마우스가 지나갔다고 키보드로 보던 장면이 넘어가지 않는다. */
+  const holds = useRef(FREE);
   /** 그림이 쉬는 동안 혼자 가는 막대의 움직임이다. */
   const barRun = useRef<Animation | undefined>(undefined);
   const [view, setView] = useState(POSTER);
@@ -54,7 +62,7 @@ export function useOpeningReplay() {
         player.current = startReplay(drawing, {
           from: leftAt.current,
           measure: () => measureRoom(drawing, { main: mainTile, next: nextTile, last: lastTile }),
-          held: holds.current.pointer || holds.current.focus,
+          held: isHeld(holds.current),
           onFrame: ({ scene, ground, progress, captioned, slotted, standing, barRunsFor }) => {
             // 막대는 순간마다 바뀌어 React를 거치지 않는다. 장면과 글이 바뀔 때만 다시 그린다.
             bars.current.forEach((bar, index) => {
@@ -89,15 +97,23 @@ export function useOpeningReplay() {
       player.current = null;
       barRun.current?.cancel();
       // 숨은 화면의 단추에서는 초점이 떠났다는 알림이 오지 않을 수 있다. 남겨 두면 돌아왔을 때 첫 장면에 멈춰 있다.
-      holds.current = { pointer: false, focus: false };
+      holds.current = FREE;
     };
   }, []);
 
-  const showScene = useCallback((scene: SceneIndex) => player.current?.showScene(scene), []);
-  const hold = useCallback((by: 'pointer' | 'focus', held: boolean) => {
-    holds.current[by] = held;
-    player.current?.hold(holds.current.pointer || holds.current.focus);
+  const hold = useCallback((by: keyof Holds, held: boolean) => {
+    holds.current = { ...holds.current, [by]: held };
+    player.current?.hold(isHeld(holds.current));
   }, []);
+  const pauseByTouch = useCallback(() => hold('touch', !holds.current.touch), [hold]);
+  const showScene = useCallback(
+    (scene: SceneIndex) => {
+      // 멈춰 둔 사람이 다른 장면을 고르면 다시 이어 간다.
+      hold('touch', false);
+      return player.current?.showScene(scene) ?? false;
+    },
+    [hold]
+  );
 
-  return { view, canvas, main, next, last, bars, showScene, hold };
+  return { view, canvas, main, next, last, bars, showScene, hold, pauseByTouch };
 }

@@ -866,18 +866,20 @@
   --eb-login-second-ink: #1b64da;
   --eb-login-link: #1450b8;
   --eb-login-danger: #c8202d;
-  --eb-login-slot-hover: rgb(255 255 255 / 0.09);
   --eb-login-shadow: 0 14px 40px rgb(10 47 112 / 0.32), 0 2px 6px rgb(10 47 112 / 0.15);
   /* 칸 위의 글이다. 칸 색과 짝이다. */
   --eb-login-on-opening: #ffffff;
   --eb-login-on-opening-2: #e6eefd;
   --eb-login-on-opening-track: rgb(255 255 255 / 0.3);
+  --eb-login-on-opening-hover: rgb(255 255 255 / 0.09);
   --eb-login-on-winner: #3d2600;
   --eb-login-on-winner-2: #4a3100;
   --eb-login-on-winner-track: rgb(61 38 0 / 0.2);
+  --eb-login-on-winner-hover: rgb(61 38 0 / 0.1);
   --eb-login-on-nation: #0d2f6b;
   --eb-login-on-nation-2: #2f4d86;
   --eb-login-on-nation-track: rgb(27 100 218 / 0.2);
+  --eb-login-on-nation-hover: rgb(27 100 218 / 0.12);
   /* 그림 */
   --eb-login-tile-opening: #1b64da;
   --eb-login-tile-winner: #ffc04a;

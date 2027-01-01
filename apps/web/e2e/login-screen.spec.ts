@@ -30,6 +30,16 @@ async function alive(page: Page) {
   await expect(page.locator('.login-replay[data-playing]')).toBeVisible();
 }
 
+/** 전국 장면의 보이는 제목이다. 고른 장면은 낭독기에도 같은 글로 알려 그림 안에서만 찾는다. */
+const caption = (page: Page) => page.locator('.login-captions').getByText('8,514,842건');
+
+/** 좁은 칸은 이름이 보인 뒤에 누르고, 마우스는 그림 밖으로 치운다. 그림 위에 두면 그 장면에 멈춰 있다. */
+async function pick(page: Page, name: string) {
+  await expect(page.locator('.login-slot-standing')).toHaveCount(2);
+  await page.getByRole('button', { name }).click();
+  await page.mouse.move(0, 0);
+}
+
 /** 보기 좋은 폭 넷과, 넓은 꼴이 시작되는 창·낮은 창이다. */
 const WINDOWS = [
   { width: 1366, height: 768 },
@@ -70,8 +80,8 @@ for (const { width, height } of WINDOWS) {
     await page.goto('/login');
     const before = await go(page).boundingBox();
     await alive(page);
-    await page.getByRole('button', { name: '전국 투찰 보기' }).click();
-    await expect(page.getByText('8,514,842건')).toBeVisible();
+    await pick(page, '전국 투찰 보기');
+    await expect(caption(page)).toBeVisible();
 
     expect(await go(page).boundingBox()).toEqual(before);
     expect(
@@ -103,7 +113,7 @@ test('그림이 도는 도중에 눌러도 단추가 바로 답하고, 실패하
   });
   await page.goto('/login?next=%2Fwork');
   await expect(page.getByText('로그인하면 보던 화면으로 돌아가요.')).toBeVisible();
-  await page.getByRole('button', { name: '낙찰 보기' }).click();
+  await pick(page, '낙찰 보기');
 
   await go(page).click();
   await expect(go(page)).toHaveText('Google로 이동 중…', { timeout: 500 });
@@ -143,12 +153,35 @@ test('장면이 다 그려져 쉬는 동안에는 그림을 다시 칠하지 않
   const filled = () => bar.evaluate((element) => element.getBoundingClientRect().width);
   await page.goto('/login');
   await alive(page);
-  await page.getByRole('button', { name: '전국 투찰 보기' }).click();
+  await pick(page, '전국 투찰 보기');
   // 막대가 혼자 가기 시작하면 그림은 다 그려진 것이다.
   await expect.poll(() => bar.evaluate((element) => element.getAnimations().length)).toBe(1);
   const [paintsBefore, filledBefore] = [await paints(), await filled()];
   await expect.poll(filled).toBeGreaterThan(filledBefore + 10);
   expect(await paints()).toBe(paintsBefore);
+});
+
+test('좁은 칸을 두 번 눌러도 고른 장면에 서고, 그림 위에 마우스를 두면 넘어가지 않는다', async ({
+  page
+}) => {
+  await page.goto('/login');
+  await alive(page);
+  await expect(page.locator('.login-slot-standing')).toHaveCount(2);
+  await page.getByRole('button', { name: '전국 투찰 보기' }).dblclick();
+  // 둘째 누름을 받아 두었다면 글이 나오기 전에 다른 장면으로 떠난다.
+  await expect(page.locator('.login-caption-on')).toHaveText(/전국 투찰/);
+  await expect(page.locator('.login-replay[data-scene="nation"]')).toBeVisible();
+  // 고른 장면의 제목을 낭독기에도 알린다.
+  await expect(page.getByRole('status').filter({ hasText: '8,514,842건' })).toHaveCount(1);
+  // 그림이 다 그려지고도 남을 때까지 기다려도 막대가 혼자 가지 않는다.
+  const running = () =>
+    page
+      .locator('.login-bar-fill')
+      .evaluateAll((bars) => bars.flatMap((bar) => bar.getAnimations()).length);
+  await page.waitForTimeout(3_000);
+  expect(await running()).toBe(0);
+  await page.mouse.move(0, 0);
+  await expect.poll(running).toBe(1);
 });
 
 test('세션을 확인하는 동안 누른 단추도 바로 답하고, 서버가 끝내 답하지 않아도 이동 중인 채로 남는다', async ({
@@ -201,8 +234,8 @@ test('다른 화면에 갔다가 돌아와도 로고가 다시 나오지 않고 
 }) => {
   await page.goto('/login');
   await alive(page);
-  await page.getByRole('button', { name: '전국 투찰 보기' }).click();
-  await expect(page.getByText('8,514,842건')).toBeVisible();
+  await pick(page, '전국 투찰 보기');
+  await expect(caption(page)).toBeVisible();
   await page.getByRole('link', { name: '도움말' }).click();
   await expect(page).toHaveURL(/\/help$/);
   await page.goBack();

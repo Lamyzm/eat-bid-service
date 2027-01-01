@@ -90,7 +90,7 @@ describe('로그인 그림의 한 순간', () => {
     }
   );
 
-  test('차례를 건너뛰어 온 장면은 보지 않은 앞 차례의 시계나 하한선을 들고 오지 않는다', () => {
+  test('전국 장면은 앞 장면의 하한선을, 차례를 건너뛴 낙찰 장면은 보지 않은 시계를 들고 오지 않는다', () => {
     const kinds = (time: ReplayTime) =>
       new Set(
         pictureOf(at(time))
@@ -99,11 +99,13 @@ describe('로그인 그림의 한 순간', () => {
       );
     expect(kinds(startOf(2, inScene(0, SETTLED)))).toEqual(new Set(['box']));
     expect(kinds(startOf(1, inScene(2, SETTLED)))).toEqual(new Set(['box']));
-    expect(kinds(startOf(2, inScene(1, SETTLED)))).toContain('band');
+    expect(kinds(startOf(2, inScene(1, SETTLED)))).toEqual(new Set(['box']));
+    expect(kinds(startOf(1, inScene(0, SETTLED)))).toContain('disc');
   });
 
-  test('다 그려진 그림은 어느 창에서도 큰 칸 밖으로 잘려 나가지 않는다', () => {
-    for (const { places } of WINDOWS) {
+  test.each([...WINDOWS])(
+    '다 그려진 그림은 큰 칸 밖으로 잘려 나가지 않는다 ($name)',
+    ({ places }) => {
       const { main } = places.room;
       for (const scene of SCENES) {
         for (const [x, y] of pictureOf(at(inScene(scene, SETTLED), places)).flatMap(cornersOf)) {
@@ -114,31 +116,31 @@ describe('로그인 그림의 한 순간', () => {
         }
       }
     }
-  });
+  );
 
-  test('시계와 지도는 어느 창에서도 글을 가리지 않는다', () => {
-    for (const { places, openingText, nationText } of WINDOWS) {
-      for (const [scene, texts] of [
-        [0, openingText],
-        [2, nationText]
-      ] as const) {
-        const corners = pictureOf(at(inScene(scene, SETTLED), places)).flatMap(cornersOf);
-        for (const { right, bottom } of texts) {
-          expect(corners.filter(([x, y]) => x < right && y < bottom)).toEqual([]);
+  test.each([...WINDOWS])(
+    '글이 보이는 동안에는 움직이는 네모도 글을 가리지 않는다 ($name)',
+    ({ places, texts }) => {
+      for (const scene of SCENES) {
+        for (let seconds = 0; seconds < SETTLED; seconds += 0.02) {
+          const frame = at(inScene(scene, seconds), places);
+          if (!frame.captioned) continue;
+          const corners = pictureOf(frame).flatMap(cornersOf);
+          for (const { right, bottom } of texts[scene]!) {
+            expect(corners.filter(([x, y]) => x < right && y < bottom)).toEqual([]);
+          }
         }
       }
     }
-  });
+  );
 
-  test('어느 순간에도 셈이 깨지지 않는다', () => {
-    for (const { places } of WINDOWS) {
-      for (const scene of SCENES) {
-        for (let seconds = 0; seconds < SETTLED; seconds += 0.05) {
-          const frame = at(inScene(scene, seconds), places);
-          for (const mark of frame.layers.flatMap(({ marks }) => marks)) {
-            const numbers = Object.values(mark).filter((value) => typeof value === 'number');
-            expect(numbers.every(Number.isFinite)).toBe(true);
-          }
+  test.each([...WINDOWS])('어느 순간에도 셈이 깨지지 않는다 ($name)', ({ places }) => {
+    for (const scene of SCENES) {
+      for (let seconds = 0; seconds < SETTLED; seconds += 0.05) {
+        const frame = at(inScene(scene, seconds), places);
+        for (const mark of frame.layers.flatMap(({ marks }) => marks)) {
+          const numbers = Object.values(mark).filter((value) => typeof value === 'number');
+          expect(numbers.every(Number.isFinite)).toBe(true);
         }
       }
     }

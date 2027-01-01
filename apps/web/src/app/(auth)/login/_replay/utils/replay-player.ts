@@ -9,7 +9,7 @@ import { kstTimeOf } from '@/shared/lib/instant-clock';
 import { ENTRY, advance, isSettled, nextScene, rest, secondsLeft, startOf } from './replay-clock';
 import { replayFrame } from './replay-frame';
 import { paintFrame, readPalette } from './replay-paint';
-import { isPickable } from './replay-panels';
+import { isNamed, isPickable } from './replay-panels';
 import { arrange, type Places, type ReplayRoom } from './replay-places';
 import type { HandAngles, ReplayFrame, ReplayTime, SceneIndex } from './replay-shapes';
 
@@ -22,8 +22,8 @@ interface ReplayMoment extends ReplayFrame {
 }
 
 export interface ReplayPlayer {
-  /** 고른 장면으로 간다. 칸이 아직 펼쳐지는 중이면 다 펼쳐지자마자 간다. */
-  readonly showScene: (scene: SceneIndex) => void;
+  /** 고른 장면으로 가고, 받았는지를 돌려준다. 칸의 이름이 보이기 전에 누른 것은 받지 않는다. 이름만 나오고 칸이 아직 서는 중이면 다 서자마자 간다. */
+  readonly showScene: (scene: SceneIndex) => boolean;
   readonly hold: (held: boolean) => void;
   /** 거두고, 어디까지 갔는지 돌려준다. 다른 화면에 다녀오면 그 자리에서 이어 간다. */
   readonly stop: () => ReplayTime;
@@ -62,7 +62,7 @@ export function startReplay(
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** 쉬기 시작한 때다. 쉬지 않으면 null이다. */
   let restedAt: number | null = null;
-  /** 칸이 펼쳐지는 동안 고른 장면이다. */
+  /** 칸이 다 서기 전에 고른 장면이다. */
   let picked: SceneIndex | null = null;
 
   const draw = (barRunsFor = 0) => {
@@ -125,8 +125,8 @@ export function startReplay(
     const room = measure();
     places = room === null ? null : arrange(room);
     if (places === null) return;
-    // 크기가 바뀐 canvas는 비어 있어 바로 칠한다.
-    draw();
+    // 크기가 바뀐 canvas는 비어 있어 바로 칠한다. 다 그려진 장면은 `run`이 칠한다.
+    if (!isSettled(time)) draw();
     run();
   });
   const seen = new IntersectionObserver((entries) => {
@@ -140,13 +140,15 @@ export function startReplay(
 
   return {
     showScene: (scene) => {
+      if (!isNamed(time) || scene === time.scene) return false;
       if (!isPickable(time)) {
         picked = scene;
-        return;
+        return true;
       }
       halt();
       time = startOf(scene, time);
       run();
+      return true;
     },
     hold: (next) => {
       if (held === next) return;
