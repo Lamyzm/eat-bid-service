@@ -11,7 +11,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { TimeLeft } from '@/shared/ui/time-left';
 
-import type { NoticeOwn, OwnLine } from '../utils/notice-own';
+import type { NoticeOwn, OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import type { Deadline } from '../utils/present-deadline';
 
 const WORDS: OfferWords = {

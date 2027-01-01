@@ -171,10 +171,7 @@ function privateResponse(
     );
     return Response.json(
       methodsResponse({
-        auctions:
-          linked.length === 0
-            ? []
-            : homeSource(linked, scene === 'solo' || scene === 'varied' ? scene : 'usual'),
+        auctions: linked.length === 0 ? [] : homeSource(linked, 'usual'),
         businesses: linked,
         linked: scene !== 'zero',
         nameOf: () => ({ name: '가나푸드', businessId: null }),

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 열린 칸을 Esc와 바깥 누르기로 닫을지 가른다. 먼저 닫힐 것(고르기 창·메뉴·툴팁)이 떠 있거나 다른 것을 누른 것이면 칸은 그대로 둔다 —
- * 한 번 누를 때 한 가지 일만 한다.
+ * 한 번 누를 때 한 가지 일만 한다. Esc는 칸 안으로 들어간 만큼 한 단계씩 나온다.
  */
 'use client';
 
@@ -19,8 +19,19 @@ function isEmptyGround(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(HAS_OWN_JOB) === null;
 }
 
-export function useBoardDismiss(open: boolean, onDismiss: () => void) {
-  const dismiss = useEffectEvent(onDismiss);
+export function useBoardDismiss(
+  open: boolean,
+  {
+    onEscape,
+    onGround
+  }: {
+    readonly onEscape: () => void;
+    /** 판 바깥의 빈 바탕을 눌렀다. */
+    readonly onGround: () => void;
+  }
+) {
+  const escape = useEffectEvent(onEscape);
+  const dismiss = useEffectEvent(onGround);
   useEffect(() => {
     if (!open) return;
     // 누르기 시작한 자리도 본다. 펼친 칸 안에서 글을 끌어 고르다 바깥에서 놓으면 닫히지 않는다.
@@ -37,7 +48,7 @@ export function useBoardDismiss(open: boolean, onDismiss: () => void) {
     // 떠 있는 창은 document에서 Esc를 받아 더 올라가지 않게 막는다(Base UI). 그래서 window까지 온 Esc만 이 칸의 것이다.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
-      dismiss();
+      escape();
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('click', onClick);

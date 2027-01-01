@@ -56,6 +56,8 @@ export interface BoardTileProps {
   readonly tone: TileTone;
   /** 펼쳤을 때 자료 판을 넓히고 설명을 좁힌다(큰 그림·표처럼 자료가 주인공일 때). 설명은 숫자 하나에 두 줄까지다. */
   readonly wideSheet?: boolean;
+  /** 펼치면 왼쪽 설명 없이 자료 판만 칸을 채운다(열이 많은 표). 칸 제목은 눈에 보이지 않으므로 자료 판의 제목이 이름을 말한다. */
+  readonly sheetOnly?: boolean;
   /** 휴대폰에서 펼치면 설명과 자료를 위아래로 이어 붙여 칸 전체를 한 번에 스크롤한다. 자료 판만 스크롤하면 표가 서너 줄만 보이는 칸이 쓴다. */
   readonly phoneFlow?: boolean;
   /** 펼친 내용이다(`TileFull`). 열려 있을 때만 그린다. 펼쳐 볼 것이 없는 칸(번호 적기, 아직 값이 없는 칸)은 주지 않는다 — `+`가 사라지고 눌러도 커지지 않는다. `조건 && <Full />`은 빈 칸을 펼치므로 형에서 막는다. */
@@ -74,6 +76,7 @@ export function BoardTile({
   fullTitle = title,
   tone,
   wideSheet = false,
+  sheetOnly = false,
   phoneFlow = false,
   full,
   onIntent,
@@ -104,6 +107,7 @@ export function BoardTile({
       data-expanded={isOpen || undefined}
       data-base={isBase || undefined}
       data-wide-sheet={wideSheet || undefined}
+      data-sheet-only={sheetOnly || undefined}
       data-phone-flow={phoneFlow || undefined}
     >
       {/* 크기가 바뀌는 바탕 안에서 글자가 늘어나지 않게, 내용은 자리만 따라가는 층에 둔다. */}

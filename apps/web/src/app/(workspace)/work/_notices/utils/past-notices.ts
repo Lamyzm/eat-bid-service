@@ -7,7 +7,7 @@ import { instantMilliseconds } from '@/shared/lib/instant-clock';
 import { withoutPercent } from '@/shared/lib/number-format';
 
 import { kstDayOf } from '@/app/(workspace)/work/_utils/day-text';
-import type { OwnLine } from './notice-own';
+import type { OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 
 /** 점의 자리만 숫자로 셈한다. 적는 글은 서버 글 그대로다. */
 const placeOf = (text: string): PlaceValue => ({ text, at: Number(text) });

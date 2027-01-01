@@ -5,8 +5,8 @@ import { Button } from '@/shared/ui/button';
 
 import type { NoticeLine } from '@/app/(workspace)/work/_utils/present-notices';
 import type { MarkShape } from '../utils/notice-marks';
-import type { NoticeOwn } from '../utils/notice-own';
-import { rowFacts } from '../utils/present-facts';
+import type { NoticeOwn } from '@/app/(workspace)/work/_utils/notice-own';
+import { rowFacts } from '@/app/(workspace)/work/_utils/row-facts';
 import { NoticeMarks } from './notice-marks';
 
 /** 수백 줄이 서므로 고른 줄이 바뀔 때 두 줄만 다시 그린다. */

@@ -1,0 +1,21 @@
+/* 사업장마다의 공고 수를 나눠 그리는 막대다. 펼친 칸에서는 눕고(사업장 줄), 접힌 칸에서는 선다(`firm-face.css`). */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='mark-stack'] {
+    display: flex;
+    width: calc(100% * var(--ratio));
+    min-width: 0;
+    height: 0.875rem;
+    gap: 2px;
+    > i {
+      min-width: 0.1875rem;
+      flex: 1 1 0;
+      border-radius: 0.25rem;
+      /* 칸 색 위에서 값이 없는 공고는 흰 자리다. */
+      &[data-mark='none'] {
+        background-color: var(--eb-panel);
+      }
+    }
+  }
+}

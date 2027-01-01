@@ -1,0 +1,94 @@
+/* 마감 날과 시각으로 묶은 목록의 뼈대다. 날 줄은 스크롤해도 위에 붙고, 시각은 왼쪽 열(`--time`)에 선다. 줄의 모양은 부르는 목록이 정한다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='notice-day'] {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--eb-panel);
+    padding: 0.625rem 0.625rem 0.375rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 700;
+    > small {
+      margin-left: 0.5rem;
+      color: var(--eb-ink-2);
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+  }
+  section:first-child > [data-slot='notice-day'] {
+    padding-top: 0.375rem;
+  }
+  [data-slot='time-group'] {
+    display: grid;
+    grid-template-columns: var(--time) minmax(0, 1fr);
+    border-top: 1px solid var(--eb-line);
+    > h5 {
+      position: sticky;
+      /* 붙박인 날짜 줄 바로 아래다. */
+      top: 2.375rem;
+      align-self: start;
+      padding: 0.625rem 0 0.5rem 0.625rem;
+      font-size: 0.8125rem;
+      line-height: 1.35;
+      > b {
+        display: block;
+        font-size: 0.9375rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      > span {
+        color: var(--eb-ink-2);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+    }
+    > ul > li + li {
+      border-top: 1px solid var(--eb-line);
+    }
+  }
+  [data-slot='notice-more'] {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  /* 끝이 보이기 700px 전에 다음 쪽을 부르게 하는 보이지 않는 표지다. */
+  [data-slot='notice-more-mark'] {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 700px;
+    pointer-events: none;
+  }
+  /* 노트북을 확대한 폭이다. */
+  @media (1024px <= width <= 1240px) {
+    [data-slot='time-group'] > h5 {
+      padding-left: 0.375rem;
+      > span {
+        display: block;
+        white-space: normal;
+        word-break: keep-all;
+      }
+    }
+  }
+  @variant max-lg {
+    [data-slot='notice-day'] {
+      padding-inline: 0.25rem;
+    }
+    [data-slot='time-group'] > h5 {
+      top: 2.5rem;
+      padding-left: 0.25rem;
+      > span {
+        display: block;
+        max-width: 3.5rem;
+        white-space: normal;
+        word-break: keep-all;
+      }
+    }
+  }
+}

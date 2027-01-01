@@ -1,0 +1,188 @@
+/* 사업장별 목록의 왼쪽이다(#1557). 사업장 줄은 남는 높이를 나눠 갖고, 사업장이 많아 모자라면 줄만 스크롤한다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-tile='value'] [data-slot='tile-side'] {
+    position: relative;
+  }
+  [data-slot='firm-side-note'] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 1rem;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    [data-slot='mark-legend'] {
+      margin-left: 0;
+      color: inherit;
+      /* 칸 색 위에서 값이 없는 공고는 흰 자리다(`mark-stack.css`). */
+      > i[data-mark='none'] {
+        background-color: var(--eb-panel);
+      }
+    }
+  }
+  [data-slot='firm-rows'] {
+    display: grid;
+    min-height: 0;
+    max-height: calc(var(--firms) * 6rem);
+    flex: 1 1 auto;
+    grid-template-rows: repeat(var(--firms), minmax(2.125rem, 1fr));
+    margin-inline: -0.625rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--tile-mark) transparent;
+    scrollbar-width: thin;
+    &[data-few] {
+      flex: none;
+      grid-template-rows: repeat(var(--firms), 3.75rem);
+    }
+    > li {
+      min-height: 0;
+      border-top: 1px solid var(--tile-line);
+      /* 고른 줄의 흰 바탕에는 선이 닿지 않는다. */
+      &:first-child,
+      &:has([aria-pressed='true']),
+      &:has([aria-pressed='true']) + li {
+        border-color: transparent;
+      }
+    }
+  }
+  [data-slot='firm-days'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    > h4 {
+      flex: none;
+      overflow: hidden;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    li {
+      display: grid;
+      height: 2rem;
+      flex: none;
+      grid-template-columns: 4rem minmax(0, 1fr) 3.5rem;
+      align-items: center;
+      gap: 0.625rem;
+      font-size: 0.875rem;
+      white-space: nowrap;
+      > b {
+        font-weight: 600;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+  }
+}
+
+@layer utilities {
+  [data-slot='firm-rows'] > li > button[data-firm][aria-pressed] {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: 5.25rem minmax(2rem, 1fr) auto auto;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 0.75rem;
+    background: none;
+    padding: 0 0.75rem 0 0.625rem;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    white-space: nowrap;
+    > b {
+      overflow: hidden;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-overflow: ellipsis;
+    }
+    > [data-slot='firm-counting'] {
+      height: 0.875rem;
+      grid-column: 2 / -1;
+      background-color: var(--eb-tile-open);
+    }
+    > span:not([data-slot]) {
+      min-width: 3.25rem;
+      text-align: right;
+      > strong {
+        font-size: 1.0625rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+    }
+    @media (width >= 1800px) {
+      grid-template-columns: 8rem minmax(2rem, 1fr) auto auto;
+    }
+    @variant hover {
+      background-color: var(--eb-tile-open);
+    }
+    &[aria-pressed='true'] {
+      background-color: var(--eb-panel);
+      color: var(--eb-ink-1);
+      /* 흰 줄 위에서는 값이 없는 공고와 읽는 중인 자리가 회색이다. */
+      i[data-mark='none'],
+      [data-slot='firm-counting'] {
+        background-color: var(--eb-tile-grey-track);
+      }
+      @variant hover {
+        background-color: var(--eb-surface);
+      }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--tile-ink);
+      outline-offset: -2px;
+      box-shadow: none;
+    }
+  }
+  [data-slot='tile-side'] > button[data-slot='firm-back'] {
+    width: fit-content;
+    height: 2.25rem;
+    gap: 0.125rem;
+    border-radius: 0.625rem;
+    background-color: var(--eb-tile-open);
+    padding: 0 0.75rem 0 0.5rem;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    @variant hover {
+      background-color: var(--eb-panel);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--tile-ink);
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+    /* 큰 창에서는 칸 제목과 한 줄에 선다. 좁은 창에서는 그 자리에 `✕`가 있다. */
+    @variant lg {
+      position: absolute;
+      top: 1.25rem;
+      right: 1rem;
+    }
+    @variant max-lg {
+      height: 2.75rem;
+    }
+  }
+  /* 확대한 노트북이다. 막대가 점처럼 짧아져 이름과 수만 남긴다. */
+  @media (1024px <= width <= 1240px) {
+    [data-slot='firm-rows'] > li > button[data-firm][aria-pressed] {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      > [data-slot='mark-stack'] {
+        display: none;
+      }
+    }
+    [data-slot='firm-side-note'] > [data-slot='mark-legend'] {
+      display: none;
+    }
+  }
+}

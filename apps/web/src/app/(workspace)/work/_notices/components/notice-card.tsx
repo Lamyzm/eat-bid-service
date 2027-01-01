@@ -14,7 +14,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { useCardMode } from '../hooks/use-card-mode';
 import { useSettled } from '../hooks/use-school-record';
-import type { NoticeOwn, OwnLine } from '../utils/notice-own';
+import type { NoticeOwn, OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import { presentDeadline } from '../utils/present-deadline';
 import { cardFacts } from '../utils/present-facts';
 import { BusinessLines } from './business-lines';

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 넣을 공고(`/work`, #1249)의 칸 여닫기(누름·자판·Esc·뒤로 가기, 다른 칸이 밀리지 않음), 방식 성적, 창 크기 열한 가지의
- * 맞춤을 실제 브라우저에서 확인한다. 공고 목록과 고른 공고는 `work-notices.spec.ts`가 본다.
+ * @module 책임: 넣을 공고(`/work`, #1249)의 칸 여닫기(누름·자판·Esc·뒤로 가기, 다른 칸이 밀리지 않음)와 창 크기 열한 가지의 맞춤을 실제 브라우저에서 확인한다.
+ * 공고 목록과 고른 공고는 `work-notices.spec.ts`가, 사업장별 추천은 `work-firms.spec.ts`가 본다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -22,7 +22,6 @@ import {
 test.use({ viewport: { width: 1366, height: 633 } });
 
 const SMALL_TILES = WORK_TILES.filter((id) => id !== 'list');
-const expanded = '[data-expanded]';
 
 test('작은 칸을 누르면 그 칸이 펼쳐지고, 다시 누르거나 Esc를 누르면 목록이 같은 자리로 돌아온다', async ({
   page
@@ -164,7 +163,7 @@ for (const width of [390, 768]) {
   });
 }
 
-test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 방식의 막대가 빠지지 않는다', async ({
+test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 사업장마다의 막대가 빠지지 않는다', async ({
   page
 }) => {
   await openWork(page);
@@ -179,15 +178,9 @@ test('작은 칸 넷의 숫자는 제목 아래 같은 자리에 서고, 방식�
   );
   expect(places).not.toContain(null);
   expect(new Set(places).size).toBe(1);
-  const lines = tile(page, 'value').locator('[data-slot="method-line"]');
-  await expect(lines).toHaveCount(3);
-  await expect(lines.last()).toBeInViewport({ ratio: 1 });
-  const last = await lines.last().evaluate((line) => {
-    const list = line.parentElement?.getBoundingClientRect();
-    const box = line.getBoundingClientRect();
-    return list !== undefined && box.bottom <= list.bottom + 1 && box.left < list.right;
-  });
-  expect(last).toBe(true);
+  const bars = tile(page, 'value').locator('[data-slot="tile-figure"] [data-slot="mark-stack"]');
+  await expect(bars).toHaveCount(10);
+  for (const bar of await bars.all()) await expect(bar).toBeInViewport({ ratio: 1 });
 });
 
 test('작은 칸을 처음 열 때 옆 칸에 보이던 그림은 깜빡이지 않는다', async ({ page }) => {
@@ -230,21 +223,27 @@ test('작은 칸에 마우스를 올리면 제목, 숫자, 그림이 함께 떠�
   }
 });
 
-test('eatbid 추천을 펼치면 방식 넷의 지난 1년 성적이 서고 고르는 단추는 없다', async ({ page }) => {
-  await openWork(page, { search: '?open=value' });
-  const value = tile(page, 'value');
-  // 머리 줄, 방식 넷, 실제 결과다.
-  await expect(
-    value.getByRole('table', { name: '방식별 최근 1년 낙찰' }).getByRole('row')
-  ).toHaveCount(6);
-  await expect(value.getByRole('table', { name: '달마다 낙찰 건수' }).getByRole('row')).toHaveCount(
-    13
-  );
-  await expect(value.locator(expanded).getByRole('radio')).toHaveCount(0);
-});
+const ACCOUNTS = [
+  { account: '10', tiles: WORK_TILES },
+  // 사업장이 세 곳 이하면 `사업장별 eatbid 추천` 칸이 없다.
+  { account: '1', tiles: WORK_TILES.filter((id) => id !== 'value') },
+  { account: '10-nopass', tiles: WORK_TILES }
+] as const;
+/** 펼친 모습이다. `firm`은 사업장 하나의 목록이다. 첫 사업장의 번호는 301이다. */
+const SEARCHES = {
+  list: '',
+  due: '?open=due',
+  area: '?open=area',
+  item: '?open=item',
+  value: '?open=value',
+  firm: '?open=value&only=301'
+} as const;
 
 const FITS = [
-  ...['10', '1', '10-nopass'].flatMap((account) => WORK_TILES.map((id) => ({ account, id }))),
+  ...ACCOUNTS.flatMap(({ account, tiles }) => tiles.map((id) => ({ account, id }))),
+  ...['10', '3', '10-nopass'].map((account) => ({ account, id: 'firm' as const })),
+  { account: '14', id: 'value' },
+  { account: '3', id: 'list' },
   { account: '3-zero', id: 'list' },
   { account: '10-late', id: 'list' }
 ] as const;
@@ -253,7 +252,7 @@ for (const { account, id } of FITS) {
   test(`${account} 계정의 ${id} 칸을 펼친 모습은 창 크기 열한 가지에서 넘침·겹침·잘림·작은 글자가 없다`, async ({
     page
   }) => {
-    await openWork(page, { account, search: id === 'list' ? '' : `?open=${id}` });
+    await openWork(page, { account, search: SEARCHES[id] });
     for (const size of WINDOW_SIZES) {
       await page.setViewportSize(size);
       await settled(page);

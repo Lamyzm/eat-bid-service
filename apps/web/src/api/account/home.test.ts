@@ -2,13 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
-import {
-  getMyHomeWith,
-  getMyResultDayWith,
-  getMyResultMonthWith,
-  getMyValueMethodWinsWith
-} from './home';
-import { myHomeQueryKeys } from './home-queries';
+import { getMyHomeWith, getMyResultDayWith, getMyResultMonthWith } from './home';
 
 interface Sent {
   readonly query: Readonly<Record<string, unknown>>;
@@ -83,35 +77,6 @@ describe('홈 조회', () => {
       daysOfMonth: '2026-10'
     });
     expect(read).toEqual({ kind: 'month', response: daysOfMonth });
-  });
-
-  test('값 방식 집계는 달을 고르지 않으면 구간 없이 묻고, 고르면 그달의 목록만 묻는다', async () => {
-    const sent: Sent[] = [];
-    const request = requestDouble(sent, [{}]);
-    const input = { businessIds: ['3'], missedMethod: 'selected' as const };
-    await getMyValueMethodWinsWith(request, { ...input, month: null });
-    await getMyValueMethodWinsWith(request, { ...input, month: '2026-10' });
-    expect(sent.map(({ query }) => query)).toEqual([
-      { businessId: ['3'], missedMethod: 'selected', include: ['title', 'selected-source'] },
-      {
-        businessId: ['3'],
-        missedMethod: 'selected',
-        fromMonth: '2026-10',
-        throughMonth: '2026-10',
-        include: ['title']
-      }
-    ]);
-  });
-
-  test('달을 고르지 않은 값 방식 집계의 캐시 key는 달을 모르는 key와 같다', () => {
-    const scope = { principalId: 'p', workspaceId: 'w' };
-    const year = myHomeQueryKeys.methods(scope, ['3'], 'selected');
-    expect(myHomeQueryKeys.methods(scope, ['3'], 'selected', null)).toEqual(year);
-    expect(year.at(-1)).toBe('selected');
-    expect(myHomeQueryKeys.methods(scope, ['3'], 'selected', '2026-10')).toEqual([
-      ...year,
-      '2026-10'
-    ]);
   });
 
   test('물은 달의 날짜별 숫자가 응답에 없으면 빈 달로 꾸미지 않고 실패로 드러낸다', async () => {

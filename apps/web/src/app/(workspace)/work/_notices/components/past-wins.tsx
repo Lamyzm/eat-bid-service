@@ -9,7 +9,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { usePastRounds } from '../hooks/use-school-record';
-import type { OwnLine } from '../utils/notice-own';
+import type { OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import { lineKey, ownMarks, pastNotices } from '../utils/past-notices';
 import { UNKNOWN_FLOOR, UNKNOWN_SCHOOL } from '../utils/record-words';
 

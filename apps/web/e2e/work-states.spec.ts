@@ -294,7 +294,9 @@ test('서버가 목록을 못 읽은 첫 화면도 빈 목록으로 말하지 �
   await expect(page.locator('#main-content')).not.toContainText('공고가 없어요');
 });
 
-test('값만 못 읽으면 줄은 모름, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({ page }) => {
+test('값만 못 읽으면 줄은 불러오지 못했다고 말하고, 카드는 다시 시도를 내고 공고는 그대로 선다', async ({
+  page
+}) => {
   await visit(page, '3-novalue');
   await expect(card(page).getByRole('button', RETRY)).toBeVisible(GIVEN_UP);
   // 흰 상자 안의 글이 카드의 흰 글자색을 물려받으면 보이지 않는다.
@@ -312,7 +314,9 @@ test('값만 못 읽으면 줄은 모름, 카드는 다시 시도를 내고 공�
     'true'
   );
   await expect(rows(page)).toHaveCount(recount(RECENT).length);
-  await expect(rows(page).first().locator('[data-slot="notice-marks"]')).toHaveText('모름');
+  await expect(rows(page).first().locator('[data-slot="notice-marks"]')).toHaveText(
+    '불러오지 못함'
+  );
 });
 
 test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({

@@ -1,0 +1,35 @@
+/* 사업장마다의 값을 색으로만 말하는 작은 칸과 막대, 그 범례의 색이다. 파랑은 넣은 것, 청록은 eatbid 추천, 회색은 값이 없는 것이다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* 작은 칸과 값의 색이 무엇인지 말한다. */
+  [data-slot='mark-legend'] {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+    color: var(--eb-ink-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    > i {
+      width: 0.625rem;
+      height: 0.625rem;
+      flex: none;
+      border-radius: 0.1875rem;
+      &:not(:first-child) {
+        margin-left: 0.375rem;
+      }
+    }
+  }
+  i[data-mark] {
+    background-color: var(--eb-tile-grey-track);
+    &[data-mark='entered'] {
+      background-color: var(--eb-plot-mine);
+    }
+    &[data-mark='offer'] {
+      background-color: var(--eb-plot-k2);
+    }
+  }
+}

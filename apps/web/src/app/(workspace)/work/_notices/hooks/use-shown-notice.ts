@@ -10,7 +10,7 @@ import type { OpenAuction } from '@/api/auctions';
 
 import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import { firstNotice } from '../utils/first-notice';
-import type { OwnOf } from './use-notice-own';
+import type { OwnOf } from '@/app/(workspace)/work/_hooks/use-notice-own';
 
 export function useShownNotice(
   list: NoticeList | null,

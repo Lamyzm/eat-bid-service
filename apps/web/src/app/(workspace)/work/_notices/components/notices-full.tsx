@@ -11,10 +11,11 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import { useNoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
-import { useCountOn } from '../hooks/use-count-on';
-import { useNoticeOwn, useShownBusinesses } from '../hooks/use-notice-own';
+import { useCountOn } from '@/app/(workspace)/work/_hooks/use-count-on';
+import { useNoticeOwn, useShownBusinesses } from '@/app/(workspace)/work/_hooks/use-notice-own';
 import { useShownNotice } from '../hooks/use-shown-notice';
-import { standingLine, type NoticeOwn } from '../utils/notice-own';
+import { standingLine, type NoticeOwn } from '@/app/(workspace)/work/_utils/notice-own';
+import { markShape } from '../utils/notice-marks';
 import { NoMatches } from './no-matches';
 import { NoticeCard } from './notice-card';
 import { NoticeGroups } from './notice-groups';
@@ -39,6 +40,7 @@ function standingOf(own: NoticeOwn, noticeId: string, picked: PickedBusiness | n
 export function NoticesFull({
   tools,
   otherAreas,
+  firmNames,
   selectedId,
   picked,
   onSelect,
@@ -48,6 +50,8 @@ export function NoticesFull({
   readonly tools: ReactNode;
   /** 거른 공고가 없을 때 카드 자리에 선다. */
   readonly otherAreas: ReactNode;
+  /** 사업장마다의 값을 열로 세울 때 그 열 위에 선다. */
+  readonly firmNames: ReactNode;
   /** 고른 공고다. 없거나 목록에서 빠졌으면 `useShownNotice`가 정한다. */
   readonly selectedId: string | null;
   readonly picked: PickedBusiness | null;
@@ -101,7 +105,8 @@ export function NoticesFull({
             <NoticeGroups
               list={state.value}
               ownOf={ownOf}
-              businesses={businesses}
+              shape={markShape(businesses.length)}
+              columns={firmNames}
               countOn={countOn}
               selectedId={notice?.auctionAttemptId ?? null}
               onSelect={select}

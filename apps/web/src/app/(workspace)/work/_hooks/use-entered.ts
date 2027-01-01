@@ -10,18 +10,30 @@ import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
-import type { EnteredValues } from '../utils/notice-own';
+import type { EnteredValues } from '../_utils/notice-own';
+import type { ReadEnd } from '../_utils/read-state';
 
 export type EnteredOf = (auctionId: string) => EnteredValues;
 
 const NONE: EnteredValues = new Map();
 const AMOUNT_UNKNOWN: EnteredValue = { percent: null, won: null };
 
-/** 답을 기다리는 동안은 null이다. 실패하면 모르는 것으로 두고 추천만 보인다. */
-export function useEntered(): EnteredOf | null {
+function useEnteredQuery() {
   const { scope } = useNoticeScope();
   const { picked } = usePickedBusinesses();
-  const { data, isPending } = useQuery(myNoticeQueries.enteredAmounts(scope, picked));
+  return useQuery(myNoticeQueries.enteredAmounts(scope, picked));
+}
+
+/** 넣은 공고의 수를 세는 자리가 함께 본다. 기록을 못 읽었으면 `넣음`이 없는 공고도 넣었는지 모르는 것이라 0건이라고 말하지 못한다. */
+export function useEnteredEnd(): ReadEnd {
+  const { data, isPending, refetch } = useEnteredQuery();
+  if (data?.kind === 'entered') return { kind: 'ready' };
+  return isPending ? { kind: 'pending' } : { kind: 'failed', retry: () => void refetch() };
+}
+
+/** 답을 기다리는 동안은 null이다. 실패하면 모르는 것으로 두고 추천만 보인다. */
+export function useEntered(): EnteredOf | null {
+  const { data, isPending } = useEnteredQuery();
   return useMemo(() => {
     if (isPending) return null;
     const entered = new Map<string, EnteredValues>(
