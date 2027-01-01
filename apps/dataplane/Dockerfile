@@ -23,7 +23,7 @@ RUN uv sync --frozen --no-dev --no-editable
 # 파이썬 판을 올리는 일(아래 UV_PYTHON 줄)이 그 라이브러리를 고치는 길이다.
 #
 # venv의 python은 만든 쪽 인터프리터를 가리키는 symlink다. 실행 바탕에도 같은 경로(/opt/python)로 옮겨야 깨지지 않는다.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS learn_build
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS learn_build
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/python \
