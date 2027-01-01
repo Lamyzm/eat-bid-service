@@ -1,0 +1,48 @@
+/* 설치 사진과 그 위의 테다(#1596). 사진은 놓인 칸 안에 비율을 지켜 들어가고, 칸 크기는 놓는 쪽(`photo-room`)이 container로 정한다. */
+@reference '../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='photo-room'] {
+    display: grid;
+    min-height: 0;
+    place-items: start;
+    container-type: inline-size;
+  }
+  [data-slot='install-photo'] {
+    position: relative;
+    display: block;
+    width: 100cqw;
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--eb-figure-paper);
+    box-shadow:
+      0 0 0 1px var(--eb-figure-line),
+      0 0.5rem 1.75rem var(--eb-figure-shadow);
+    > img {
+      position: absolute;
+      max-width: none;
+      height: auto;
+    }
+  }
+  [data-slot='install-mark'] {
+    position: absolute;
+    border-radius: 0.875rem;
+    box-shadow:
+      0 0 0 0.3rem var(--eb-figure-point),
+      0 0 0 200rem var(--eb-figure-veil);
+    transform: scale(var(--lens, 1));
+    animation: install-mark-in 420ms 120ms var(--motion-easing-settle) both;
+    &[data-round] {
+      border-radius: 50%;
+      box-shadow: 0 0 0 0.1875rem var(--eb-figure-point);
+    }
+  }
+}
+@keyframes install-mark-in {
+  from {
+    opacity: 0;
+    transform: scale(calc(var(--lens, 1) * 1.6));
+  }
+}

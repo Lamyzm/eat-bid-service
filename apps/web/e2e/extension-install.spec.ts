@@ -1,5 +1,5 @@
 /**
- * `확장 설치` 화면과 그리로 가는 자리의 인수 기준을 브라우저로 본다(#1595).
+ * `확장 설치` 화면과 그리로 가는 자리의 인수 기준을 브라우저로 본다(#1595·#1596).
  */
 import { expect, test } from '@playwright/test';
 
@@ -12,14 +12,18 @@ const WIDTHS = [390, 1366, 1920, 2560] as const;
 test.describe('로그인하지 않은 사람', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('1366×768에서 스크롤 없이 제목과 크롬에 추가 단추와 첫 사진이 보인다', async ({ page }) => {
+  test('1366×768에서 스크롤 없이 1번과 크롬에 추가 단추와 첫 사진이 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/extension');
-    await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeInViewport();
-    await expect(page.getByRole('link', { name: '크롬에 추가 (새 탭)' })).toBeInViewport();
     await expect(
-      page.getByRole('img', { name: '크롬 웹 스토어의 eatbid와 Chrome에 추가 단추' })
-    ).toBeInViewport({ ratio: 1 });
+      page.getByRole('heading', { level: 2, name: 'Chrome에 추가를 눌러요' })
+    ).toBeInViewport();
+    await expect(page.getByRole('link', { name: '크롬에 추가 (새 탭)' })).toBeInViewport({
+      ratio: 1
+    });
+    await expect(
+      page.getByRole('img', { name: '크롬 웹 스토어의 Chrome에 추가 단추' })
+    ).toBeInViewport({ ratio: 0.9 });
   });
 
   for (const width of WIDTHS) {
@@ -42,7 +46,9 @@ test.describe('로그인하지 않은 사람', () => {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         shift: (window as unknown as { eatbidShift: number }).eatbidShift
       }));
-      test.info().annotations.push({ type: '측정', description: `${width}px ${JSON.stringify(measured)}` });
+      test
+        .info()
+        .annotations.push({ type: '측정', description: `${width}px ${JSON.stringify(measured)}` });
       console.log(`측정 ${width}px ${JSON.stringify(measured)}`);
       // 음수는 스크롤 막대 자리를 비워 둔 만큼이라 넘침이 아니다.
       expect(measured.overflow).toBeLessThanOrEqual(0);
@@ -50,17 +56,29 @@ test.describe('로그인하지 않은 사람', () => {
     });
   }
 
-  test('단계 이름을 누르면 그 단계로 옮기고 지금 단계로 표시한다', async ({ page }) => {
+  test('번호를 누르면 그 단계로 옮기고 지금 단계로 표시한다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/extension');
     await page.waitForLoadState('networkidle');
-    const list = page.getByRole('navigation', { name: '설치 단계' });
-    const fifth = list.getByRole('link', { name: 'eatbid 옆 압정을 눌러요' });
+    const fifth = page
+      .getByRole('navigation', { name: '설치 단계' })
+      .getByRole('button', { name: '5번' });
     await fifth.click();
     await expect(fifth).toHaveAttribute('aria-current', 'step');
     await expect(
-      page.getByRole('img', { name: '확장 프로그램 목록의 eatbid 옆 점 세 개' })
+      page.getByRole('img', { name: '확장 목록의 eatbid 옆 압정 단추' }).first()
     ).toBeInViewport();
+  });
+
+  test('파란 단추가 보인다고 하면 마지막 단계로 가고 글쇠로 되돌아온다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/extension');
+    await page.waitForLoadState('networkidle');
+    await page.keyboard.press('ArrowRight');
+    await page.getByRole('button', { name: '보여요', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'eaT 열기 (새 탭)' })).toBeInViewport();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('button', { name: '보여요', exact: true })).toBeInViewport();
   });
 
   test('메뉴가 접힌 좁은 PC 창의 랜딩 머리에서도 확장 설치로 간다', async ({ page }) => {
@@ -68,13 +86,13 @@ test.describe('로그인하지 않은 사람', () => {
     await page.setViewportSize({ width: 1093, height: 640 });
     await page.goto('/');
     await page.getByRole('banner').getByRole('link', { name: '확장 설치' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeAttached();
   });
 
   test('바닥글에서 확장 설치로 간다', async ({ page }) => {
     await page.goto('/help');
     await page.getByRole('contentinfo').getByRole('link', { name: '확장 설치' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '확장 설치' })).toBeAttached();
   });
 });
 

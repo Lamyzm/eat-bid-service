@@ -208,6 +208,27 @@
   --eb-day-lane: #f4f6f8;
   --eb-day-grid: #f0f1f2;
   --eb-day-won: #d47300;
+  /* 설치 안내와 도움말의 그림(#1596) — 크롬·엣지 창과 확장 패널을 본뜬 그림, 사진 위의 테 — 의 색이다. 본뜬 화면이 늘 밝으므로 어둡게에서도 같은 값을
+     쓴다(`.dark`에 다시 적지 않는다). `point`는 누를 곳을 두르는 주황이고, 화면의 단추 색과 겹치지 않아 사진 속에서 바로 보인다. */
+  --eb-figure-paper: #ffffff;
+  --eb-figure-page: #fafbfc;
+  --eb-figure-grey: #f2f4f6;
+  --eb-figure-bar: #e5e8ec;
+  --eb-figure-line: #cbd3de;
+  --eb-figure-ink: #191f28;
+  --eb-figure-ink-2: #4e5968;
+  --eb-figure-tabs: #d3e2fd;
+  --eb-figure-tabs-edge: #0a84b1;
+  --eb-figure-address: #e9eef6;
+  --eb-figure-blue: #1b64da;
+  --eb-figure-blue-sub: #e6eefd;
+  --eb-figure-blue-line: #7ba6ee;
+  --eb-figure-offer: #b5fbe3;
+  --eb-figure-chip: rgb(0 0 0 / 0.18);
+  --eb-figure-point: #ff5b1f;
+  --eb-figure-on-point: #1d0a02;
+  --eb-figure-veil: rgb(12 22 40 / 0.17);
+  --eb-figure-shadow: rgb(20 35 60 / 0.15);
 }
 
 .dark {

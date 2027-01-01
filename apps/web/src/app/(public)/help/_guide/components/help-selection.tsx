@@ -1,6 +1,6 @@
 /**
- * @module 책임: 도움말에서 고른 글 하나를 카드·목록 링크와 오른쪽 답 칸이 함께 읽게 한다. 글 내용은 서버가 그리고, 여기서는 고른 글만
- * 보이게 하고 고른 카드를 표시하며 누른 뒤 답이 화면 밖이면 답으로 옮긴다.
+ * @module 책임: 도움말에서 지금 보이는 화면 하나(첫 화면·설치 안내·글)와 첫 화면에서 펼친 묶음을 떨어진 링크들이 함께 고르고 읽게 한다. 내용은
+ * 서버가 모두 그려 두고, 여기서는 고른 것만 보이게 하며 고른 뒤 초점과 스크롤을 그리로 옮긴다(#1596).
  */
 'use client';
 
@@ -10,130 +10,159 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
   type MouseEvent,
   type ReactNode
 } from 'react';
 
-import { atLeastQuery } from '@/shared/lib/breakpoints';
+import { readHelpHash, useHelpHash } from '../hooks/use-help-hash';
+import { helpPlaceOf, type HelpPlace, type HelpPlaceNames } from '../utils/help-place';
 
-import { useHelpHash } from '../hooks/use-help-hash';
+import './help-selection.css';
 
 interface Selection {
-  readonly selected: string;
+  /** 브라우저가 붙기 전에는 주소를 몰라 `null`이다. */
+  readonly place: HelpPlace | null;
   readonly select: (id: string) => void;
+  /** 이 이름을 링크로 몇 번 골랐는지다. 다시 고를 때마다 처음 모습으로 돌릴 부품이 `key`로 쓴다. */
+  readonly picksOf: (id: string) => number;
 }
 
 const SelectionContext = createContext<Selection | null>(null);
 
-function useSelection(): Selection {
+export function useHelpSelection(): Selection {
   const selection = use(SelectionContext);
-  if (selection === null) throw new Error('HelpSelection 밖에서 도움말 글을 고를 수 없다');
+  if (selection === null) throw new Error('HelpSelection 밖에서 도움말 화면을 고를 수 없다');
   return selection;
 }
 
-/**
- * 좁은 폭에서는 답 칸이 카드 아래로 내려가 있어 초점을 답 글로 옮긴다 — 브라우저가 그 글로 스크롤하고 낭독기가 제목부터 읽는다.
- * 넓은 폭에서는 답 칸이 카드 옆에 보이므로 초점을 누른 카드에 두어 키보드로 다른 카드를 바로 견주게 하고, 고른 글 제목은 알림 줄이 읽는다.
- */
-function answerBesideCards(): boolean {
-  return window.matchMedia(atLeastQuery('lg')).matches;
-}
-
-function focusAnswer(id: string): void {
-  document.getElementById(id)?.focus();
+/** 새로 보인 것에 초점을 두면 낭독기가 제목부터 읽고, 키보드는 그 안의 링크로 이어 간다. */
+function focusShown(id: string): HTMLElement | null {
+  const shown = document.getElementById(id);
+  shown?.focus({ preventScroll: true });
+  return shown;
 }
 
 export function HelpSelection({
-  titles,
-  defaultId,
+  names,
   children
 }: {
-  /** 고를 수 있는 글 id와 그 제목이다. 제목은 넓은 폭의 알림 줄이 읽는다. */
-  readonly titles: Readonly<Record<string, string>>;
-  readonly defaultId: string;
+  readonly names: HelpPlaceNames;
   readonly children: ReactNode;
 }) {
-  const ids = useMemo(() => Object.keys(titles), [titles]);
   const [hash, setHash] = useHelpHash();
-  const [announced, setAnnounced] = useState('');
-  const selected = ids.includes(hash) ? hash : defaultId;
+  const [picks, setPicks] = useState<Readonly<Record<string, number>>>({});
+  const place = useMemo(() => (hash === null ? null : helpPlaceOf(hash, names)), [hash, names]);
+
   const value = useMemo<Selection>(
     () => ({
-      selected,
+      place,
+      picksOf: (id) => picks[id] ?? 0,
       select: (id) => {
+        setPicks((before) => ({ ...before, [id]: (before[id] ?? 0) + 1 }));
         setHash(id);
-        if (answerBesideCards()) {
-          setAnnounced(titles[id] ?? '');
-          return;
-        }
-        // 고른 글이 그려진 다음 틀에서 초점을 옮긴다. 그 전에는 아직 숨겨진 글이라 초점을 받지 못한다.
-        window.requestAnimationFrame(() => focusAnswer(id));
+        // 고른 것이 그려진 다음 틀에서 옮긴다. 그 전에는 아직 숨어 있어 초점을 받지 못한다.
+        window.requestAnimationFrame(() => {
+          const shown = focusShown(id);
+          // 묶음은 누른 자리에서 펼쳐진다. 화면이 바뀐 때만 맨 위로 옮긴다.
+          if (!names.groups.includes(id)) shown?.scrollIntoView({ block: 'start' });
+        });
       }
     }),
-    [selected, setHash, titles]
+    [place, picks, setHash, names]
   );
 
-  // 표지 링크로 들어오면 서버 그림(기본 글)이 주소의 글로 바뀐 뒤 한 번 답을 보인다. 그 뒤의 고르기는 `select`가 옮긴다.
+  // 뒤로 가기는 브라우저가 스크롤을 되돌린다. 여기서는 숨은 화면에 남은 초점만 보이는 화면으로 옮긴다.
   useEffect(() => {
-    const arrived = decodeURIComponent(window.location.hash.slice(1));
-    if (ids.includes(arrived) && !answerBesideCards()) {
-      window.requestAnimationFrame(() => focusAnswer(arrived));
+    function onPopState() {
+      window.requestAnimationFrame(() => {
+        const { screen, group } = helpPlaceOf(readHelpHash(), names);
+        focusShown(group ?? screen);
+      });
     }
-  }, [ids]);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [names]);
 
   return (
     <SelectionContext value={value}>
-      {children}
-      <p role='status' className='sr-only' aria-live='polite'>
-        {announced}
-      </p>
+      <div data-slot='help-selection' data-hydrated={place === null ? undefined : ''}>
+        {children}
+      </div>
     </SelectionContext>
   );
 }
 
-/** 글 하나를 고르는 링크다. 새 탭 열기(⌘·Ctrl·가운데 단추)는 브라우저에 맡긴다. */
+/** 화면이나 묶음 하나를 고르는 링크다. 새 탭 열기(⌘·Ctrl·가운데 단추)는 브라우저에 맡긴다. */
 export function HelpPick({
-  id,
-  className,
-  children
-}: {
-  readonly id: string;
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
-  const { selected, select } = useSelection();
+  to,
+  children,
+  ...props
+}: { readonly to: string } & Omit<ComponentProps<'a'>, 'href' | 'onClick'>) {
+  const { select } = useHelpSelection();
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
     }
     event.preventDefault();
-    select(id);
+    select(to);
   }
   return (
-    <a
-      href={`#${id}`}
-      aria-current={selected === id ? 'true' : undefined}
-      onClick={onClick}
-      className={className}
-    >
+    <a {...props} href={`#${to}`} onClick={onClick}>
       {children}
     </a>
   );
 }
 
-/** 답 칸의 글 하나다. 고르지 않은 글은 숨긴다. */
-export function HelpAnswer({
+/** 한 번에 하나만 보이는 화면이다. `first`는 주소에 이름이 없을 때 보이는 화면이다. */
+export function HelpScreen({
   id,
-  className,
+  labelledBy,
+  first = false,
   children
 }: {
   readonly id: string;
-  readonly className?: string;
+  readonly labelledBy: string;
+  readonly first?: boolean;
   readonly children: ReactNode;
 }) {
-  const { selected } = useSelection();
+  const { place } = useHelpSelection();
   return (
-    <div hidden={selected !== id} className={className}>
+    <section
+      id={id}
+      data-slot='help-screen'
+      data-first={first ? '' : undefined}
+      data-on={place?.screen === id ? '' : undefined}
+      aria-labelledby={labelledBy}
+      tabIndex={-1}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** 첫 화면의 찾기 칸 아래 한 자리에 번갈아 서는 목록이다. 묶음 이름이 없으면 묶음을 고르는 목록이다. */
+export function HelpShelf({
+  id,
+  label,
+  children
+}: {
+  readonly id?: string;
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  const { place } = useHelpSelection();
+  const on = place !== null && place.group === (id ?? null);
+  return (
+    <div
+      id={id}
+      data-slot='help-shelf'
+      data-first={id === undefined ? '' : undefined}
+      data-on={on ? '' : undefined}
+      role='group'
+      aria-label={label}
+      tabIndex={id === undefined ? undefined : -1}
+    >
       {children}
     </div>
   );

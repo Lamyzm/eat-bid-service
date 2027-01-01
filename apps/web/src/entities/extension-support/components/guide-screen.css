@@ -1,0 +1,68 @@
+/* 도움말과 확장 설치 화면의 크기다(#1596). 두 화면의 글자·간격·단추는 모두 `--g`의 배수로 적는다. `--g`는 1366×768 노트북에서 1rem이고, 그보다
+   좁은 PC 창에서는 화면째 줄고, 큰 창에서는 1.19rem까지 커진다. FHD를 넘는 창은 `window-scale.css`가 rem 자체를 키운다. 좁은 창은 늘 1rem이다. */
+@reference '../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='guide-screen'] {
+  --g: 1rem;
+  --guide-height: calc(100dvh - var(--workspace-header-height));
+  background: var(--eb-panel);
+  color: var(--eb-ink-1);
+  letter-spacing: -0.015em;
+}
+@variant lg {
+  [data-slot='guide-screen'] {
+    --g: clamp(
+      0.75rem,
+      min(
+        calc(100vw / 85.375),
+        calc(1rem + max(0px, min(calc((100vw - 1366px) * 0.0072), calc((100dvh - 700px) * 0.012))))
+      ),
+      1.19rem
+    );
+    /* 아주 낮은 창에서는 내용이 들어가는 높이에서 멈추고 화면을 내려 본다. 세워 둔 모니터처럼 높은 창에서는 폭의 3/4에서 멈춘다. */
+    --guide-height: clamp(
+      calc(35.875 * var(--g)),
+      calc(100dvh - var(--workspace-header-height)),
+      75vw
+    );
+  }
+}
+
+/* 도움말과 설치 안내가 함께 쓰는 단추다. shadcn `Button`의 utility를 이겨야 해서 층 밖에 둔다. */
+[data-slot='guide-button'] {
+  height: calc(4 * var(--g));
+  gap: calc(0.5 * var(--g));
+  padding: 0 calc(1.75 * var(--g));
+  border-radius: calc(1.125 * var(--g));
+  font-size: calc(1.25 * var(--g));
+  font-weight: 700;
+  &[data-look='white'] {
+    background: var(--eb-panel);
+    color: var(--eb-ink-1);
+    @variant hover {
+      background: var(--eb-line);
+    }
+  }
+  &[data-look='plain'] {
+    background: var(--eb-tile-grey);
+    color: var(--eb-ink-1);
+    @variant hover {
+      background: var(--eb-line);
+    }
+  }
+  &[data-look='ink'] {
+    background: var(--eb-ink-1);
+    color: var(--eb-panel);
+    @variant hover {
+      background: var(--eb-ink-2);
+    }
+  }
+  &[data-look='blue'] {
+    background: var(--eb-tile-blue);
+    color: var(--eb-tile-blue-ink);
+    @variant hover {
+      background: var(--eb-tile-blue-action);
+    }
+  }
+}

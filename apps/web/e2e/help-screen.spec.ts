@@ -1,0 +1,158 @@
+/**
+ * 도움말의 인수 기준을 브라우저로 본다(#1596): 첫 화면에 설치와 찾기가 다 보이고, 주소의 이름이 그 글을 바로 열고, 글쇠만으로 모든 글에 닿는다.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/** 노트북에서 크롬 창을 띄웠을 때, 흔한 모니터, 넓은 모니터다. */
+const PC_SCREENS = [
+  { width: 1366, height: 633 },
+  { width: 1366, height: 768 },
+  { width: 1920, height: 950 },
+  { width: 2560, height: 1300 }
+] as const;
+
+const PATHS = ['/help', '/help#start', '/help#install', '/help#eatbid-sign-in', '/help#extend'];
+
+async function measureShift(page: Page) {
+  await page.addInitScript(() => {
+    const target = window as unknown as { eatbidShift: number };
+    target.eatbidShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as {
+        value: number;
+        hadRecentInput: boolean;
+      }[])
+        if (!entry.hadRecentInput) target.eatbidShift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+
+for (const size of PC_SCREENS) {
+  test(`${size.width}×${size.height}에서 스크롤 없이 설치 단추와 찾는 칸과 묶음 여섯이 보인다`, async ({
+    page
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto('/help');
+    await expect(page.getByText('사진 보며 설치하기')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('searchbox', { name: '화면에 뜬 문구' })).toBeInViewport({
+      ratio: 1
+    });
+    const groups = page.getByRole('group', { name: '도움말 묶음' }).getByRole('link');
+    await expect(groups).toHaveCount(6);
+    for (const group of await groups.all()) await expect(group).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const width of [390, 1024, 1366, 1920, 2560]) {
+  test(`${width}px에서 어느 화면으로 들어와도 넘치거나 밀리지 않는다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await measureShift(page);
+    for (const path of PATHS) {
+      await page.goto('about:blank');
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const measured = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        shift: (window as unknown as { eatbidShift: number }).eatbidShift
+      }));
+      expect([path, measured.overflow <= 0, measured.shift < 0.01]).toEqual([path, true, true]);
+    }
+  });
+}
+
+test('브라우저가 붙기 전에도 주소의 글이 첫 그림부터 보인다', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/help#eatbid-sign-in');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('eatbid 로그인이 필요해요');
+  await page.goto('/help');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('도움말');
+  await context.close();
+});
+
+test('글쇠만으로 묶음을 펴고 글을 열고 되돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('link', { name: /^사업장/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('group', { name: '사업장', exact: true })).toBeFocused();
+  // 첫 Tab은 묶음 목록으로 돌아가는 링크, 그다음이 첫 글이다.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#business-unregistered$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('등록 안 된 사업장이에요');
+  await page.goBack();
+  await expect(page.getByRole('group', { name: '사업장', exact: true })).toBeVisible();
+});
+
+test('묶음마다 글을 모두 열 수 있고 연 글에는 할 일이 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help');
+  const names = await page
+    .locator('[data-slot="help-shelf"][id] a[data-slot="help-row"]')
+    .evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute('href') ?? ''))]);
+  expect(names.length).toBeGreaterThan(20);
+  for (const name of names) {
+    await page.goto(`/help${name}`);
+    const screen = page.locator(name);
+    await expect(screen).toBeVisible();
+    await expect(screen.getByRole('listitem').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  }
+});
+
+test('문구를 적으면 맞는 글이 나오고 엔터와 화살표로 그 글을 연다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('searchbox').fill('계산 전');
+  const found = page.getByRole('link', { name: /아직 계산 전이에요/ });
+  await expect(found).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(found).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#value-not-yet$/);
+  await page.getByRole('link', { name: '다른 문구 찾기' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await page.getByRole('searchbox').fill('없는말');
+  await expect(page.locator('[data-slot="help-none"]')).toHaveText('맞는 문구가 없어요');
+});
+
+test('확장 설치를 누르면 같은 화면에서 안내가 열리고 뒤로 가기로 돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help');
+  await page.waitForLoadState('networkidle');
+  await page.getByText('사진 보며 설치하기').click();
+  await expect(page).toHaveURL(/#install$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('확장 설치');
+  await expect(
+    page.getByRole('img', { name: '크롬 웹 스토어의 Chrome에 추가 단추' })
+  ).toBeInViewport({ ratio: 0.9 });
+  await page.goBack();
+  await expect(page.getByRole('searchbox')).toBeVisible();
+});
+
+test.describe('휴대폰', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('확장은 PC에서 설치한다고 말하고 찾는 칸도 첫 화면에 보인다', async ({ page }) => {
+    await page.goto('/help');
+    await expect(page.getByRole('heading', { name: '확장 설치는 PC에서 해요' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: '주소 보내기' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('searchbox')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('사진으로 순서 보기를 누르면 1번 사진부터 본다', async ({ page }) => {
+    await page.goto('/help');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('link', { name: '사진으로 순서 보기' }).click();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Chrome에 추가를 눌러요' })
+    ).toBeInViewport();
+    await expect(page.getByRole('button', { name: '1번' })).toHaveAttribute('aria-current', 'step');
+  });
+});

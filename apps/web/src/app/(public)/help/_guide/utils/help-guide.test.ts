@@ -1,38 +1,60 @@
 import { describe, expect, it } from 'bun:test';
 
-import { CUSTOMER_STATES, HELP_GUIDE_ANCHORS } from '@eatbid/state-words';
+import { CUSTOMER_STATES } from '@eatbid/state-words';
 
-import { HELP_START_ID } from './help-cards';
-import { HELP_ARTICLES } from './help-guide';
+import { helpArticles } from './help-guide';
 
-const articles = HELP_ARTICLES;
-const ids = [HELP_START_ID, ...articles.map((article) => article.id)];
+const PHONE = '02-0000-0000';
+const withPhone = helpArticles(PHONE);
+const withoutPhone = helpArticles(null);
+
+/** 확장·사이트 화면·문서가 `/help#<이름>`으로 여는 글이다. 이름을 지우거나 바꾸면 이미 깔린 확장의 링크가 끊긴다(ADR 0096 결정 3). */
+const LINKED_IDS = [
+  'sign-in-and-register',
+  'other-account',
+  'value-pass-waiting',
+  'open-panel',
+  'value-not-yet',
+  'value-not-offered',
+  'value-area-unset',
+  'business-checking',
+  'business-checking-some',
+  'business-other-owner',
+  'business-unregistered',
+  'firm-unobserved',
+  'eatbid-sign-in',
+  'eatbid-setup',
+  'eatbid-forbidden',
+  'eat-sign-in',
+  'eat-open-detail',
+  'extend',
+  'cancel',
+  'value-pass-ending',
+  'value-pass-ended'
+];
 
 describe('도움말 글 목록', () => {
+  it('링크로 열던 글이 하나도 사라지지 않는다', () => {
+    expect(withPhone.map((article) => article.id).toSorted()).toEqual(
+      expect.arrayContaining(LINKED_IDS.toSorted())
+    );
+    expect(new Set(withPhone.map((article) => article.id)).size).toBe(withPhone.length);
+  });
+
   it('상태 사전에서 도움말이 있는 표지마다 같은 id의 글이 있다', () => {
     const anchors = Object.values(CUSTOMER_STATES).flatMap((state) =>
       state.help === undefined ? [] : [state.help]
     );
     expect(anchors.length).toBeGreaterThan(0);
     for (const anchor of anchors) {
-      expect([anchor, articles.some((article) => article.id === anchor)]).toEqual([anchor, true]);
+      expect([anchor, withPhone.some((article) => article.id === anchor)]).toEqual([anchor, true]);
     }
   });
 
-  it('확장 첫 설치 탭과 준비 순서가 가는 표지 아닌 anchor가 화면에 있다', () => {
-    for (const anchor of Object.values(HELP_GUIDE_ANCHORS)) {
-      expect([anchor, ids.includes(anchor)]).toEqual([anchor, true]);
-    }
-  });
-
-  it('시작하기 순서와 글 id가 서로 겹치지 않는다', () => {
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('글 제목은 질문이 아니고 단계는 세 개에서 다섯 개 사이의 해요체 문장이다', () => {
-    for (const article of articles) {
+  it('글 제목은 질문이 아니고 단계는 두 개에서 다섯 개 사이의 해요체 문장이다', () => {
+    for (const article of [...withPhone, ...withoutPhone]) {
       expect([article.id, article.title.endsWith('?')]).toEqual([article.id, false]);
-      expect([article.id, article.steps.length >= 3 && article.steps.length <= 5]).toEqual([
+      expect([article.id, article.steps.length >= 2 && article.steps.length <= 5]).toEqual([
         article.id,
         true
       ]);
@@ -42,23 +64,46 @@ describe('도움말 글 목록', () => {
     }
   });
 
+  it('문의 번호가 없으면 어느 글도 번호로 전화하라고 하지 않는다', () => {
+    const steps = withoutPhone.flatMap((article) => article.steps);
+    expect(steps.filter((step) => step.includes('문의 번호'))).toEqual([]);
+    expect(withoutPhone.map((article) => article.id)).toEqual(
+      withPhone.map((article) => article.id)
+    );
+  });
+
+  it('문의 번호가 있으면 번호로 전화하는 단계가 그대로 나온다', () => {
+    const changed = withPhone.filter(
+      (article, index) => article.steps !== withoutPhone[index]?.steps
+    );
+    expect(changed.length).toBeGreaterThan(0);
+    for (const article of changed) {
+      expect([article.id, article.steps.some((step) => step.includes('문의 번호'))]).toEqual([
+        article.id,
+        true
+      ]);
+    }
+  });
+
   it('입금 계좌는 공개 화면에 싣지 않는다', () => {
-    const text = articles.flatMap((article) => [article.title, ...article.steps]).join('\n');
+    const text = [...withPhone, ...withoutPhone]
+      .flatMap((article) => [article.title, ...article.steps])
+      .join('\n');
     expect(text).not.toMatch(/계좌번호|예금주/);
   });
 
   it('단계 글의 링크는 이름 붙은 바깥 주소만 가리킨다', () => {
-    const keys = articles.flatMap((article) =>
+    const keys = withPhone.flatMap((article) =>
       article.steps.flatMap((step) =>
         [...step.matchAll(/\]\(([a-z]+)\)/g)].map((match) => match[1])
       )
     );
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.filter((key) => key !== 'store' && key !== 'eat')).toEqual([]);
+    expect(keys.filter((key) => key !== 'eat')).toEqual([]);
   });
 
   it('아직 계산 전 글만 문의 줄을 두지 않는다', () => {
-    expect(articles.filter((article) => !article.contact).map((article) => article.id)).toEqual([
+    expect(withPhone.filter((article) => !article.contact).map((article) => article.id)).toEqual([
       'value-not-yet'
     ]);
   });

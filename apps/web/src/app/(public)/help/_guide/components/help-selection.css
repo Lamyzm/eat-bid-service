@@ -1,0 +1,21 @@
+/* 도움말의 화면과 묶음은 모두 그려 두고 하나씩만 보인다(#1596). 브라우저가 붙은 뒤에는 `data-on`이 고르고, 그 전에는 주소의 `#` 이름(`:target`)이
+   골라 확장에서 바로 연 글이 첫 그림부터 보인다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  :is([data-slot='help-screen'], [data-slot='help-shelf']) {
+    display: none;
+    outline: none;
+    &[data-on] {
+      display: block;
+    }
+  }
+  [data-slot='help-selection']:not([data-hydrated]) {
+    > :target,
+    [data-slot='help-shelf']:target,
+    &:not(:has(> :target)) > [data-first],
+    &:not(:has([data-slot='help-shelf']:target)) [data-slot='help-shelf'][data-first] {
+      display: block;
+    }
+  }
+}
