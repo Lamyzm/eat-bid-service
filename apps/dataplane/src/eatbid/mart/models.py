@@ -38,6 +38,8 @@ DEFAULT_REGION_SCHEME = AUCTION_LOCATION_SIGUNGU.namespace
 # `--region-scheme`(공고지역)를 받으면 한 build에 다른 체계를 선언하게 된다(AGENTS 6, ADR 0121 결정 1).
 FIXED_REGION_SCHEMES: Mapping[MartName, str] = {
     "eligibility_round": ELIGIBILITY_AREA.namespace,
+    # 12달 합계의 지역은 공고의 참가제한지역에서 나온 자리 지역이다(ADR 0157 결정 2).
+    "firm_round_entry": ELIGIBILITY_AREA.namespace,
 }
 
 

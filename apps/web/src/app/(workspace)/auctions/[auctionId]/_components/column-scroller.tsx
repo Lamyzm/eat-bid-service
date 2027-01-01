@@ -20,6 +20,7 @@ export function ColumnScroller({
   belowHead,
   stand,
   spoken,
+  steps,
   onHover,
   onPick,
   children
@@ -36,6 +37,13 @@ export function ColumnScroller({
   readonly stand: string;
   /** 고른 열을 읽어 주는 글이다. */
   readonly spoken: string | null;
+  /** 열 하나에 고를 것이 여럿일 때의 방향키다. 없으면 열을 하나씩 옮긴다. */
+  readonly steps?: {
+    readonly count: number;
+    readonly active: number;
+    readonly columnOf: (step: number) => number;
+    readonly onStep: (step: number) => void;
+  };
   readonly onHover: (index: number | null) => void;
   readonly onPick: (index: number) => void;
   readonly children: ReactNode;
@@ -54,20 +62,22 @@ export function ColumnScroller({
     view.scrollBy({ left: way * Math.max(1, fit - 1) * column, behavior: 'smooth' });
   };
 
-  const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
+  const { count: most, active: at } = steps ?? { count, active };
+  const clamp = (index: number, end = count) => Math.max(0, Math.min(end - 1, index));
   const indexAt = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return clamp(Math.floor(((event.clientX - box.left) / box.width) * count));
   };
   const step = (next: number) => {
-    const index = clamp(next);
+    const index = clamp(next, most);
     // 마우스가 그림 위에 멈춰 있어도 짚은 열을 놓아야 방향키로 고른 열이 보이고, 다음 방향키가 거기서 이어진다.
     onHover(null);
-    onPick(index);
+    if (steps === undefined) onPick(index);
+    else steps.onStep(index);
     const view = scroller.current;
     if (view === null) return;
     const column = view.scrollWidth / count;
-    const left = index * column;
+    const left = (steps?.columnOf(index) ?? index) * column;
     if (left < view.scrollLeft) view.scrollTo({ left });
     const over = left + column - view.scrollLeft - view.getBoundingClientRect().width;
     if (over > 0) view.scrollBy({ left: over });
@@ -81,9 +91,9 @@ export function ColumnScroller({
       {/* 방향키와 초점은 공식 Slider가 맡고, 마우스는 아래 그림과 표가 받는다. */}
       <Slider
         aria-labelledby={name}
-        value={[active + 1]}
+        value={[at + 1]}
         min={1}
-        max={Math.max(2, count)}
+        max={Math.max(2, most)}
         // 가장자리 맞춤은 열이 바뀔 때마다 손잡이의 자리를 재느라 화면 전체의 배치를 다시 셈한다. 보이지 않는 손잡이라 맞출 것이 없다.
         thumbAlignment='center'
         onValueChange={(next) => step((typeof next === 'number' ? next : (next[0] ?? 1)) - 1)}

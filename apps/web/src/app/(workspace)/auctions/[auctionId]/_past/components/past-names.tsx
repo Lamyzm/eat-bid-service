@@ -16,26 +16,21 @@ import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { FirmGo } from '@/app/(workspace)/auctions/[auctionId]/_components/firm-go';
+import { pickedDayText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import type { FoundFirm } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
 import type { NamePick } from '../utils/line-pick';
 import type { NameRow, NamesState } from '../utils/round-names';
+import { NameCells } from './name-cells';
 
 /** 찾은 업체를 이만큼까지만 세운다. 더 적으면 좁혀진다. */
 const FOUND_MAX = 40;
 
-const INK: Record<NameRow['kind'], string> = {
-  won: 'text-plot-won-ink',
-  own: 'text-brand-strong',
-  firm: 'text-ink-1',
-  eatbid: 'text-plot-k2-ink',
-  national: 'text-ink-2'
-};
-
 export const PastNames = memo(function PastNames({
   round,
   nowDay,
+  year,
   rows,
   firms,
   own,
@@ -45,6 +40,8 @@ export const PastNames = memo(function PastNames({
   readonly round: Round | undefined;
   /** `이번` 열을 골랐을 때의 개찰일이다. 아직 명단이 없다. */
   readonly nowDay: string | null;
+  /** 여러 해의 공고가 함께 있어 날짜에 해를 붙인다. */
+  readonly year: boolean;
   readonly rows: readonly NameRow[];
   readonly firms: readonly FoundFirm[];
   readonly own: ReadonlySet<string>;
@@ -63,7 +60,7 @@ export const PastNames = memo(function PastNames({
             ? `${nowDay} 명단`
             : round === undefined
               ? '명단'
-              : `${round.monthDay} 명단 ${formatCount(round.bidderCount, '곳')}`
+              : `${pickedDayText(round.openedAt, year)} 명단 ${formatCount(round.bidderCount, '곳')}`
       }
       description={round === undefined || nowDay !== null ? undefined : '누르면 차트에 찍혀요'}
     >
@@ -98,10 +95,10 @@ export const PastNames = memo(function PastNames({
             {found.slice(0, FOUND_MAX).map(({ party, name, bids }) => (
               <NameLine
                 key={party}
+                kind={own.has(party) ? 'own' : 'firm'}
                 place=''
                 name={name}
                 value={`${formatCount(bids)} 참여`}
-                ink={own.has(party) ? INK.own : INK.firm}
                 party={party}
                 swatch={pick.swatchOf({ party, line: null })}
                 onFlip={() => pick.flip({ party, line: null, name })}
@@ -118,11 +115,10 @@ export const PastNames = memo(function PastNames({
           {rows.map((row) => (
             <NameLine
               key={row.key}
+              kind={row.kind}
               place={row.place}
-              won={row.kind === 'won'}
               name={row.name}
               value={rateDigits(row.rate)}
-              ink={INK[row.kind]}
               party={row.party}
               swatch={pick.swatchOf(row)}
               onFlip={() => pick.flip(row)}
@@ -135,20 +131,18 @@ export const PastNames = memo(function PastNames({
 });
 
 function NameLine({
+  kind,
   place,
-  won = false,
   name,
   value,
-  ink,
   party,
   swatch,
   onFlip
 }: {
+  readonly kind: NameRow['kind'];
   readonly place: string;
-  readonly won?: boolean;
   readonly name: string;
   readonly value: string;
-  readonly ink: string;
   readonly party: string | null;
   readonly swatch: string | null;
   readonly onFlip: () => void;
@@ -175,16 +169,7 @@ function NameLine({
         >
           {on ? null : <Icons.add className='size-3' />}
         </span>
-        <span
-          className={cn(
-            'w-6 shrink-0 text-left text-table font-semibold tracking-tight tabular-nums',
-            won ? ink : 'text-ink-3'
-          )}
-        >
-          {place}
-        </span>
-        <span className={cn('min-w-0 flex-1 truncate text-left font-semibold', ink)}>{name}</span>
-        <span className={cn('shrink-0 font-bold tabular-nums', ink)}>{value}</span>
+        <NameCells kind={kind} place={place} name={name} value={value} />
       </Button>
       <span className='grid w-5 shrink-0 place-items-center'>
         <FirmGo party={party} name={name} />

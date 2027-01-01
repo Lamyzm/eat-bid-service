@@ -57,11 +57,10 @@ export function RosterFace({
       ) : (
         <TileNumber asideOnly>{number.text}</TileNumber>
       )}
-      {own === null ? null : (
-        <StripAside>
-          <p>넣은 값 {formatValuePercent(own.rate.text)}</p>
-        </StripAside>
-      )}
+      {/* 넣지 않은 사업장이어도 줄의 자리를 둔다. 사업장을 바꿀 때 제목이 오르내리지 않는다. */}
+      <StripAside>
+        {own === null ? null : <p>넣은 값 {formatValuePercent(own.rate.text)}</p>}
+      </StripAside>
       <NoticeStrip isOpened>
         <StripLead title={title} isLong={number.kind === 'word'} isTall={isTall} lines={lines}>
           {number.kind === 'word' ? (

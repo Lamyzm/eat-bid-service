@@ -16,7 +16,11 @@ from eatbid.mart.build_marts import (
     OPEN_AUCTION_MARTS,
 )
 from eatbid.mart.models import DEFAULT_REGION_SCHEME, MART_NAMES, region_scheme_for
-from eatbid.mart.postgres_repository import MART_TABLES, RETENTION
+from eatbid.mart.postgres_repository import (
+    _MART_COMPANION_DELETES,
+    MART_TABLES,
+    RETENTION,
+)
 from eatbid.mart.reaper import REAP_TARGETS
 from eatbid.source.eat.code_schemes import ELIGIBILITY_AREA
 
@@ -73,6 +77,23 @@ def test_mart_이름마다_주_표와_보존_기간과_회수_대상이_있다()
         assert table.removeprefix("mart.") in {
             target.table for target in REAP_TARGETS if target.mart_name == name
         }
+
+
+def test_한_build가_함께_채우는_표는_회수할_때와_재개할_때_모두_지운다() -> None:
+    # 한쪽에만 있으면 재개한 build가 같은 줄을 다시 넣다 끊기거나, 물린 build의 합계가 영영 남는다.
+    companions = {
+        (target.mart_name, target.table)
+        for target in REAP_TARGETS
+        if target.mart_name in MART_TABLES
+        and MART_TABLES[target.mart_name] != f"mart.{target.table}"
+    }
+    deleted = {
+        (name, statement.split("mart.")[1].split(" ")[0])
+        for name, statements in _MART_COMPANION_DELETES.items()
+        for statement in statements
+    }
+    assert companions == deleted
+    assert ("firm_round_entry", "firm_period_summary") in companions
 
 
 def test_빌더가_없는_mart는_예약이_만들지_않는다() -> None:

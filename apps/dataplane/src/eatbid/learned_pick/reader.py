@@ -26,14 +26,11 @@ from typing import Any
 
 import numpy as np
 
+from eatbid.core.seat_area import NOTICE_AREA_ROLE, opens_in_seat
 from eatbid.learned_pick.grid import FLOOR_RATE_PERCENT
 from eatbid.learned_pick.market import AuctionInput, BidColumns
 from eatbid.learned_pick.observable import CODE_COLUMNS
-from eatbid.learned_pick.seat_target import (
-    NOTICE_AREA_ROLE,
-    SEAT_TARGETS_SELECT,
-    opens_in_seat,
-)
+from eatbid.learned_pick.seat_target import SEAT_TARGETS_SELECT
 from eatbid.learned_pick.target_notice import (
     TARGET_FLOOR_RATE,
     target_notice_predicate,

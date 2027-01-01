@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from eatbid.learned_pick.seat_target import NOTICE_AREA_ROLE, opens_in_seat
+from eatbid.core.seat_area import NOTICE_AREA_ROLE, opens_in_seat
 from eatbid.source.eat.code_schemes import BUSINESS_NUMBER
 
 if TYPE_CHECKING:
@@ -116,7 +116,7 @@ VALUE_TARGET_DRIFT_SQL = f"""
 # - build의 업체 기록(`mart.learned_pick_value_firm`)에 업체가 없으면 `not-in-build` — 12-10~11 사건의 꼴이다.
 # - `below-memory-minimum`은 명시된 결과다. 서버는 앞서 만든 목록이 옮겨져 있으면 그 값을, 없으면 전국 규칙이나 계산식 값을 낸다.
 # - `computed`인데 값 줄이 그 사업장 몫의 공고 수보다 적으면 `missing-values`. 몫은 build가 다룬 공고(어느 업체에든 줄이 있는 공고) 가운데 그
-#   계정이 build 전부터 든 자리의 지역에 열린 것이다. 값 계산과 같은 지역 조건(`seat_target.opens_in_seat`)으로 묻는다. 지역마다 몫이 달라
+#   계정이 build 전부터 든 자리의 지역에 열린 것이다. 값 계산과 같은 지역 조건(`core/seat_area.py`)으로 묻는다. 지역마다 몫이 달라
 #   업체별 줄 수끼리 견줄 수 없다. 어느 업체에도 줄이 없는 공고는 `value-pending-near-deadline`이 본다.
 # - 공고의 마감 여부는 보지 않는다. build가 다룬 공고 집합에 이미 "그때 마감 전 하한 90%"가 담겨 있고, 지금 마감이 지났어도 그 build가
 #   그 사업장을 빠뜨렸다는 사실은 그대로다. 다음 build가 나면 집합이 새로 정해진다.

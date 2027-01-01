@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from eatbid.mart.firm_period import fill_firm_period_summary
 from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.models import MartBuildPlan
 from eatbid.mart.plausibility import (
@@ -156,7 +157,8 @@ def fill_firm_round_entry(
     """이 build에 공고×업체 줄을 전량 적재하고 줄 수를 돌려준다.
 
     `fill_build`가 연 트랜잭션 안에서 부른다 — 빌더는 받은 연결로 커서만 연다(ADR 0059 결정 1). `verify_build`는 돌려준
-    수를 표에서 다시 센다.
+    수를 표에서 다시 센다. 방금 넣은 줄을 업체마다 미리 센 합계도 같은 트랜잭션에서 채운다 — 줄과 합계가 다른 build에 놓이면 같은 업체의 수가
+    화면마다 달라진다(ADR 0157 결정 1).
     """
     with connection.cursor() as cursor:
         cursor.execute(
@@ -169,4 +171,6 @@ def fill_firm_round_entry(
                 "comparable_max": COMPARABLE_PLANNED_TO_BASE_MAX,
             },
         )
-        return int(cursor.rowcount)
+        row_count = int(cursor.rowcount)
+        fill_firm_period_summary(cursor, build_id=build_id, as_of=plan.as_of)
+        return row_count

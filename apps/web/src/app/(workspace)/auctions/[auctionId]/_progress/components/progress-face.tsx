@@ -43,7 +43,7 @@ export function ProgressFace({
       ) : (
         <>
           <TileNumber asideOnly>{offer.face.main.text}</TileNumber>
-          <StripAside>
+          <StripAside isOffer>
             <OfferAside {...offer} />
             <p>
               {title} {time}

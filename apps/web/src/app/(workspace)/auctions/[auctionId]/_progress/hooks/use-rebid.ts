@@ -11,9 +11,9 @@ import { rebidOf, type Rebid } from '../utils/rebid';
 export function useRebid(isFailed: boolean): Rebid | null {
   const { notice } = useAuctionScope();
   const auctionId = isFailed ? (notice.rebid?.auctionId ?? null) : null;
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     ...auctionQueries.detail(auctionId ?? notice.auctionId),
     ...(auctionId === null ? { queryFn: skipToken } : {})
   });
-  return auctionId === null ? null : rebidOf(auctionId, data?.schedule.openedAt ?? null);
+  return auctionId === null ? null : rebidOf(auctionId, data?.schedule.openedAt ?? null, isLoading);
 }

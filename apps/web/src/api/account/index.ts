@@ -29,6 +29,7 @@ import {
 import { createAccountQueries } from './queries';
 import { putMyContactPhoneWith } from './contact';
 import { createMyAuctionQueries } from './my-auction-queries';
+import { createMyOrganizationQueries } from './my-organization-queries';
 import { createMyResultsQueries } from './my-results-queries';
 import { markMyResultsSeenWith } from './home';
 import { createMyHomeQueries } from './home-queries';
@@ -82,6 +83,7 @@ export { myOpeningDayQueryKeys } from './my-opening-day-queries';
 export { myResultsQueryKeys } from './my-results-queries';
 export { myHomeQueryKeys, myResultsSeenHere } from './home-queries';
 export type { MyAuctionOutcomeRead } from './my-auction';
+export type { MyOrganizationBidsV1Response } from './my-organization-queries';
 export type { MyAuctionModelValuesRead } from './my-auction-model-values';
 export type {
   FilterCombinationCountsInput,
@@ -174,6 +176,9 @@ export const accountQueries = createAccountQueries(browserRequest);
 
 /** 공고 상세의 내 결과다. 명단 대기인 동안 브라우저가 다시 읽어 명단이 들어온 순간을 안다. */
 export const myAuctionQueries = createMyAuctionQueries(browserRequest);
+
+/** 학교 하나의 처음 회차부터 내 사업장마다 넣은 값이다. 공고 상세에서 전체 기간을 고를 때 브라우저가 부른다. */
+export const myOrganizationQueries = createMyOrganizationQueries(browserRequest);
 
 /** 결과 화면 읽기다. 조건을 바꿀 때·다음 쪽을 펼칠 때·바뀐 줄을 받을 때 브라우저가 부른다. */
 export const myResultsQueries = createMyResultsQueries(browserRequest);
