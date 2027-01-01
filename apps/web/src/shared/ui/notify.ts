@@ -34,12 +34,20 @@ export function notifyUndo(
   {
     id,
     label,
+    description,
     onUndo
-  }: { readonly id: string; readonly label: string; readonly onUndo: () => void }
+  }: {
+    readonly id: string;
+    readonly label: string;
+    /** 되돌려도 돌아오지 않는 것이 있으면 적는다. */
+    readonly description?: string;
+    readonly onUndo: () => void;
+  }
 ): void {
   toastManager.add({
     id,
     title: message,
+    description,
     timeout: toastTimeout.undo,
     actionProps: {
       children: label,
@@ -49,4 +57,9 @@ export function notifyUndo(
       }
     }
   });
+}
+
+/** 떠 있는 알림을 닫는다. 그 알림의 단추가 더는 맞지 않게 됐을 때 쓴다. */
+export function closeNotice(id: string): void {
+  toastManager.close(id);
 }

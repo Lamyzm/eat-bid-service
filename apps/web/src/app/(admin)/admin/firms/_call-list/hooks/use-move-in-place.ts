@@ -33,19 +33,21 @@ export function useMoveInPlace(
   move: (id: string, direction: Direction) => number | null
 ) {
   const last = useRef<LastPress | null>(null);
-  return (pressedId: string, direction: Direction, press: MouseEvent): MovedFirm => {
-    const { clientX: x, clientY: y, timeStamp: at } = press;
-    // 키보드로 누르면 초점이 옮긴 업체를 따라가므로 누른 단추가 늘 맞다.
-    const byPointer = press.detail > 0;
+  /** 같은 자리를 이어 누른 것이면 앞의 누름을 돌려준다. 키보드는 초점이 옮긴 업체를 따라가므로 누른 단추가 늘 맞다. */
+  const pressBefore = ({ clientX, clientY, timeStamp, detail }: MouseEvent): LastPress | null => {
     const before = last.current;
-    const again =
-      byPointer &&
+    return detail > 0 &&
       before !== null &&
-      before.direction === direction &&
-      at - before.at < samePlacePress &&
-      Math.hypot(x - before.x, y - before.y) < PRESS_WOBBLE;
-    const id = again ? before.id : pressedId;
-    last.current = byPointer ? { id, direction, x, y, at } : null;
+      timeStamp - before.at < samePlacePress &&
+      Math.hypot(clientX - before.x, clientY - before.y) < PRESS_WOBBLE
+      ? before
+      : null;
+  };
+  const moveInPlace = (pressedId: string, direction: Direction, press: MouseEvent): MovedFirm => {
+    const { clientX: x, clientY: y, timeStamp: at } = press;
+    const before = pressBefore(press);
+    const id = before?.direction === direction ? before.id : pressedId;
+    last.current = press.detail > 0 ? { id, direction, x, y, at } : null;
     const top = () =>
       list.current?.querySelector(`[data-firm="${id}"]`)?.getBoundingClientRect().top ?? 0;
     const from = top();
@@ -54,4 +56,13 @@ export function useMoveInPlace(
     if (place !== null) window.scrollBy({ top: top() - from, behavior: 'instant' });
     return { id, place };
   };
+  /** 맨 끝까지 옮기면 화면이 더 따라가지 못해, 이어 누르던 자리에 다른 업체의 이름이 온다. 그 업체를 고른 것으로 보지 않는다. */
+  const dropMissed = (press: MouseEvent) => {
+    const before = pressBefore(press);
+    if (before === null || (press.target as Element).closest('[data-move]') !== null) return;
+    last.current = { ...before, at: press.timeStamp };
+    press.preventDefault();
+    press.stopPropagation();
+  };
+  return { moveInPlace, dropMissed };
 }

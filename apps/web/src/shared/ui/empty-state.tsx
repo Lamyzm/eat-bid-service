@@ -244,6 +244,8 @@ export function ReadFailure({
         <Button
           variant='secondary'
           disabled={pending || retrying}
+          // 저절로 다시 읽는 동안에도 기다리던 초점을 지킨다.
+          focusableWhenDisabled
           onClick={() => {
             if (onRetry === undefined) startTransition(() => router.refresh());
             else onRetry();

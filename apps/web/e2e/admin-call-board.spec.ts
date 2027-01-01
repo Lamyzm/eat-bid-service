@@ -2,14 +2,16 @@
  * @module 책임: 전화할 곳(`/admin/firms`) 한 화면에서 빼기, 되돌리기, 순서 바꾸기를 이어 눌러도 누르려던 업체만 바뀌는지, 다른 담당자가 목록을 바꾸거나
  * 읽기에 실패해도 보던 것이 말없이 달라지지 않는지 브라우저에서 검사한다(#1689).
  */
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { hydrated } from './support/hydrated';
 import { watchShifts } from './support/layout-shifts';
+import { BROWSE_FIRM } from './support/operator-firms-fixture';
 import {
   AS_CALLER,
   CALL_LIST_PATH,
   callTab,
+  firmLine,
   ids,
   lines,
   main,
@@ -18,6 +20,12 @@ import {
 } from './support/operator-call/pages';
 
 test.use(AS_CALLER);
+
+/** 처음에는 전화할 곳에 없는 업체다. */
+const NOT_LISTED = BROWSE_FIRM.supplierPartyId;
+/** 다른 담당자가 업체 찾기에서 담은 것과 같다. 보이는 목록은 다음에 다시 읽을 때 바뀐다. */
+const addFirm = (page: Page, id: string) =>
+  page.request.post(`${CALL_LIST_PATH}/firms/${id}`, { data: { seatConfirmed: true } });
 
 // 담은 업체와 번호는 가짜 서버가 기억한다. 다음 시험과 다음 파일이 처음 상태에서 시작하게 되돌린다.
 test.afterEach(async ({ request }, testInfo) => {
@@ -133,6 +141,61 @@ test('순서를 바꿔 저장하면 다시 열어도 그 차례이고 누르던 
   await page.reload();
   await expect(lines(page)).toHaveCount(before.length);
   expect(await ids(page)).toEqual(after);
+});
+
+test('순서를 바꾸는 사이 다른 담당자가 담고 빼도 옮긴 차례가 저장된다', async ({ page }) => {
+  await openCallList(page);
+  const before = await ids(page);
+  await main(page).getByRole('button', { name: '순서 바꾸기' }).click();
+  await lines(page)
+    .first()
+    .getByRole('button', { name: /아래로$/u })
+    .press('Enter');
+  const moved = await ids(page);
+  expect(moved).not.toEqual(before);
+  const gone = before.at(-1)!;
+  await page.request.delete(`${CALL_LIST_PATH}/firms/${gone}`);
+  await addFirm(page, NOT_LISTED);
+
+  await main(page).getByRole('button', { name: '순서 저장' }).click();
+  await expect(firmLine(page, NOT_LISTED)).toBeVisible();
+  await expect(firmLine(page, gone)).toHaveCount(0);
+  const kept = (await ids(page)).filter((id) => id !== NOT_LISTED);
+  expect(kept).toEqual(moved.filter((id) => id !== gone));
+});
+
+test('펼친 업체를 직접 뺀 뒤 다른 담당자가 다시 담아도 지금 펼친 업체가 바뀌지 않는다', async ({
+  page
+}) => {
+  await openCallList(page);
+  const [, second] = await ids(page);
+  await firmLine(page, second!).locator('[data-pick]').click();
+  await expect(page).toHaveURL(new RegExp(`firm=${second}$`, 'u'));
+  await firmLine(page, second!)
+    .getByRole('button', { name: /^빼기/u })
+    .press('Enter');
+  await expect(firmLine(page, second!)).toHaveCount(0);
+  const shown = (await tiles(page).getByRole('heading').first().textContent())!;
+  await expect(page).not.toHaveURL(new RegExp(`firm=${second}$`, 'u'));
+
+  await addFirm(page, second!);
+  // 다른 업체를 맡으면 새 목록을 읽는다.
+  await lines(page)
+    .getByRole('button', { name: /^내가 맡기/u })
+    .first()
+    .press('Enter');
+  await expect(firmLine(page, second!)).toBeVisible();
+  await expect(tiles(page).getByRole('heading').first()).toHaveText(shown);
+});
+
+test('다른 담당자가 맡은 업체를 빼면 되돌린 뒤 다시 맡아야 한다고 알린다', async ({ page }) => {
+  await openCallList(page);
+  const held = lines(page).filter({ hasText: '담당자 2' }).filter({ hasText: '까지 맡음' }).first();
+  const id = (await held.getAttribute('data-firm'))!;
+  await held.getByRole('button', { name: /^빼기/u }).click();
+  await expect(page.locator('[data-slot=toast]')).toContainText('담당자 2가 맡고 있었어요');
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(firmLine(page, id).getByRole('button', { name: /^내가 맡기/u })).toBeVisible();
 });
 
 test('펼쳐 둔 업체를 다른 담당자가 빼면 다른 업체로 바꾸지 않고 빠졌다고 알린다', async ({

@@ -9,9 +9,11 @@ import type {
 import { browserRequest } from '../_transport/browser-request';
 import {
   addOperatorCallListFirmWith,
+  getOperatorCallListWith,
   holdOperatorFirmWith,
   removeOperatorCallListFirmWith,
-  setOperatorCallListOrderWith
+  setOperatorCallListOrderWith,
+  type OperatorCallListRead
 } from './calls';
 import { createOperatorCallQueries } from './queries';
 
@@ -28,6 +30,11 @@ export type { OperatorCallListRead, OperatorCallSheetRead } from './calls';
 export { operatorCallQueryKeys } from './queries';
 
 export const operatorCallQueries = createOperatorCallQueries(browserRequest);
+
+/** 보이는 목록을 바꾸지 않고 지금 목록만 읽는다. 화면에 세울 때는 `operatorCallQueries.list()`를 쓴다. */
+export function readOperatorCallList(): Promise<OperatorCallListRead> {
+  return getOperatorCallListWith(browserRequest, {});
+}
 
 /** 업체를 전화할 곳에 담는다. `seatConfirmed`는 같은 지역과 품목의 고객을 보고도 담는다는 뜻이다. */
 export function addOperatorCallListFirm(

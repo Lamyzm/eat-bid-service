@@ -21,6 +21,10 @@ export type Holder =
   /** 전화하지 않을 업체라 아무도 맡지 않는다. */
   | { readonly kind: 'closed' };
 
+export function isMine(holder: Holder): boolean {
+  return (holder.kind === 'held' || holder.kind === 'on-call') && holder.mine;
+}
+
 /** 통화하기 전에 해야 할 일이다. `ready`는 번호가 있고 막는 사람이 없는 것이다. */
 export type NextStep =
   | { readonly kind: 'declined' }

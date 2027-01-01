@@ -15,9 +15,18 @@ export function CallListScreenSkeleton() {
   );
 }
 
-/** 아주 좁으면 `순서 바꾸기`가 탭 아래로 내려간다. 읽는 동안에도 그 자리를 잡아 아래가 밀리지 않게 한다. */
+/**
+ * `순서 바꾸기`의 자리다. 순서를 바꾸기 시작하면 단추가 하나 는다. 그때 아래가 밀리거나 누른 단추가 옆으로 가지 않게, 두 단추의 폭을 늘 잡고 누른 단추를 바깥쪽
+ * 끝에 둔다. 좁으면 탭 아래 왼쪽, 넓으면 탭과 같은 줄 오른쪽이다.
+ */
+export const ORDER_BUTTONS = 'flex min-w-52 items-center gap-2 max-sm:flex-row-reverse justify-end';
+
 function OrderButtonSkeleton() {
-  return <Skeleton aria-hidden className='h-11 w-25 rounded-control' />;
+  return (
+    <div className={ORDER_BUTTONS}>
+      <Skeleton aria-hidden className='h-11 w-25 rounded-control' />
+    </div>
+  );
 }
 
 function CallBoardSkeleton() {

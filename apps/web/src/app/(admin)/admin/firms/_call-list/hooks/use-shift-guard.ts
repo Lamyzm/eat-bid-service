@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체가 빠지거나 늘어 누르던 자리에 다른 업체가 들어온 뒤, 두 번 누르기의 둘째 누름이 그 업체를 빼거나 고르지 않게 잠깐 버린다(#1689).
+ * @module 책임: 업체가 빠지거나 늘어 누르던 자리에 다른 업체가 들어온 뒤, 이어 누른 것이 그 업체를 빼거나 고르지 않게 잠깐 버린다(#1689).
  */
 'use client';
 
@@ -8,18 +8,28 @@ import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { useClickGuard } from '@/shared/lib/use-click-guard';
 
 /** 목록 전체를 감싼 자리의 `onClickCapture`에 둔다. */
-export function useShiftGuard(count: number): (event: MouseEvent) => void {
+export function useShiftGuard(
+  firms: readonly { readonly id: string }[]
+): (event: MouseEvent) => void {
   const guard = useClickGuard();
-  const before = useRef(count);
+  // 하나를 빼는 사이 다른 업체가 담기면 수는 같다. 차례만 바뀐 것은 `useMoveInPlace`가 맡는다.
+  const listed = firms
+    .map(({ id }) => id)
+    .toSorted()
+    .join();
+  const before = useRef(listed);
   useLayoutEffect(() => {
-    if (before.current === count) return;
-    before.current = count;
+    if (before.current === listed) return;
+    before.current = listed;
     guard.start();
-  }, [count, guard]);
+  }, [listed, guard]);
   return useCallback(
     (event) => {
       // 키보드(detail 0)는 줄이 밀려도 초점이 있는 단추를 누른다. 뺀 뒤 초점은 옆 업체의 이름으로 가서 이어 누른 Enter가 그 업체를 빼지 않는다.
-      if (event.detail > 0) guard.swallow(event);
+      if (event.detail === 0 || !guard.covers(event)) return;
+      guard.swallow(event);
+      // 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다.
+      guard.start();
     },
     [guard]
   );

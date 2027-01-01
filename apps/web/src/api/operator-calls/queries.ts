@@ -29,7 +29,10 @@ export function createOperatorCallQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorCallQueryKeys.sheet(supplierPartyId),
         queryFn: ({ signal }) => getOperatorCallSheetWith(request, { supplierPartyId, signal }),
-        staleTime: queryFreshness.operatorFirm
+        staleTime: queryFreshness.operatorFirm,
+        // 번호를 보고 있는 사이 다른 운영자가 전화를 시작한 것도 목록과 같은 시간 안에 보인다.
+        refetchInterval: (query) =>
+          query.state.data?.kind === 'sheet' ? operatorCallPoll.interval : false
       });
     }
   };

@@ -264,6 +264,7 @@ export async function operatorCallResponse(request: Request): Promise<Response |
     const open = factsOf(listed).openCall;
     if (open !== null) return Response.json({ kind: 'on-call', principalId: open.principalId });
     setOrder(currentOrder().filter((id) => id !== listed));
+    change(listed, { holder: null });
     return Response.json({ kind: 'removed' });
   }
   const held = firmIn(pathname, calls.holdOperatorFirm);

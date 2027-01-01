@@ -1,58 +1,40 @@
 /**
- * @module 책임: 전화할 차례를 바꾸는 동안의 초안을 들고, 저장할 때 목록 전체를 새 차례로 보낸다. 그사이 누가 담거나 빼서 저장되지 않았으면 새 목록을 보이고
- * 알린다(#1689).
+ * @module 책임: 전화할 차례를 바꾸는 동안의 초안을 들고, 저장할 때 그사이 담기거나 빠진 업체에 맞춰 보낸다. 저장하지 못하면 옮긴 차례를 그대로 둔다(#1689).
  */
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { operatorCallQueries, setOperatorCallListOrder } from '@/api/operator-calls';
+import { operatorCallQueryKeys } from '@/api/operator-calls';
 import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';
 
 import type { CallFirm } from '../utils/present-call-list';
-import { moved, type Direction } from '../utils/reorder';
+import { moved, onLatest, type Direction } from '../utils/reorder';
+import { useSaveOrder } from './use-save-order';
 
 const TOAST = 'operator-call-order';
 
 export function useCallOrder(firms: readonly CallFirm[]) {
   const client = useQueryClient();
-  const { queryKey } = operatorCallQueries.list();
+  const saveOrder = useSaveOrder();
   /** 옮기는 중인 차례다. 옮기지 않으면 null이다. */
   const [draft, setDraft] = useState<readonly CallFirm[] | null>(null);
-  // 옮기는 사이 다른 담당자가 뺀 업체도 저장할 때까지 그대로 둔다. 누르던 줄이 사라지지 않고, 저장하면 서버가 목록이 바뀐 것을 알린다.
+  // 옮기는 사이 다른 담당자가 담거나 뺀 업체는 저장할 때 맞춘다. 누르던 줄이 그사이 사라지거나 밀리지 않는다.
   const ordered =
     draft === null ? firms : draft.map((firm) => firms.find(({ id }) => id === firm.id) ?? firm);
   const command = useSingleMutation({
-    mutationFn: setOperatorCallListOrder,
-    onSuccess: async (outcome, ids) => {
-      if (outcome.kind === 'saved') {
-        // 다시 읽기를 기다리는 동안 옛 차례가 잠깐 보이지 않게 저장한 차례를 먼저 넣는다.
-        const place = new Map(ids.map((id, index) => [id, index]));
-        client.setQueryData(queryKey, (read) =>
-          read?.kind !== 'list'
-            ? read
-            : {
-                ...read,
-                response: {
-                  ...read.response,
-                  firms: read.response.firms.toSorted(
-                    (left, right) =>
-                      (place.get(left.supplierPartyId) ?? ids.length) -
-                      (place.get(right.supplierPartyId) ?? ids.length)
-                  )
-                }
-              }
-        );
-      } else {
+    mutationFn: (ids: readonly string[]) => saveOrder((current) => onLatest(ids, current)),
+    onSuccess: async (saved) => {
+      if (saved) setDraft(null);
+      else {
         notifyFailure('그사이 목록이 바뀌어 순서를 저장하지 못했어요', {
           id: TOAST,
-          description: '새 목록을 확인한 뒤 순서를 다시 바꿔 주세요.'
+          description: '순서 저장을 다시 눌러 주세요.'
         });
       }
-      setDraft(null);
-      await client.invalidateQueries({ queryKey });
+      await client.invalidateQueries({ queryKey: operatorCallQueryKeys.list() });
     },
     onError: () =>
       notifyFailure('순서를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', { id: TOAST })
@@ -75,11 +57,13 @@ export function useCallOrder(firms: readonly CallFirm[]) {
       return next.findIndex((firm) => firm.id === id) + 1;
     },
     save: () => {
-      const unchanged =
-        ordered.length === firms.length &&
-        ordered.every((firm, index) => firm.id === firms[index]?.id);
-      if (unchanged) setDraft(null);
-      else command.mutate(ordered.map(({ id }) => id));
+      const now = firms.map(({ id }) => id);
+      const next = onLatest(
+        ordered.map(({ id }) => id),
+        now
+      );
+      if (next.every((id, index) => id === now[index])) setDraft(null);
+      else command.mutate(next);
     }
   };
 }

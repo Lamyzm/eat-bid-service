@@ -10,10 +10,11 @@ import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { OperatorCallListV1Response } from '@/api/operator-calls';
 import { FIRM_FIND_ROUTE } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
+import { withJosa } from '@/shared/lib/josa';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingButton } from '@/shared/ui/loading-button';
-import { notifyUndo } from '@/shared/ui/notify';
+import { closeNotice, notifyUndo } from '@/shared/ui/notify';
 
 import { CallHero, GoneHero } from '../_call-list/components/call-hero';
 import { CallList } from '../_call-list/components/call-list';
@@ -22,15 +23,18 @@ import { useHoldFirm } from '../_call-list/hooks/use-hold-firm';
 import { useMoveInPlace } from '../_call-list/hooks/use-move-in-place';
 import { usePickedFirm } from '../_call-list/hooks/use-picked-firm';
 import { useRemoveFirm } from '../_call-list/hooks/use-remove-firm';
-import { useRestoreFirm } from '../_call-list/hooks/use-restore-firm';
+import { useRestoreFirm, type FirmToRestore } from '../_call-list/hooks/use-restore-firm';
 import { useShiftGuard } from '../_call-list/hooks/use-shift-guard';
+import { isMine } from '../_call-list/utils/call-standing';
 import { presentCallList, seatBlocks } from '../_call-list/utils/present-call-list';
 import type { Direction } from '../_call-list/utils/reorder';
 import { AwardTile } from '../_listed-firm/components/award-tile';
 import { NextRankTile } from '../_listed-firm/components/next-rank-tile';
 import { periodName } from '../_listed-firm/utils/listed-firm';
-import { CALL_TILES } from './call-list-skeleton';
+import { CALL_TILES, ORDER_BUTTONS } from './call-list-skeleton';
 import { FirmsFrame } from './firms-frame';
+
+const REMOVED = 'operator-removed-call-firm';
 
 export function CallBoard({
   titleId,
@@ -51,8 +55,8 @@ export function CallBoard({
   const tiles = useRef<HTMLElement>(null);
   const list = useRef<HTMLElement>(null);
   const orderButton = useRef<HTMLButtonElement>(null);
-  const moveInPlace = useMoveInPlace(list, order.move);
-  const dropSecondPress = useShiftGuard(firms.length);
+  const { moveInPlace, dropMissed } = useMoveInPlace(list, order.move);
+  const dropSecondPress = useShiftGuard(firms);
   const [said, setSaid] = useState('');
 
   const nameOf = (id: string) => firms.find((firm) => firm.id === id)?.name ?? '';
@@ -83,27 +87,34 @@ export function CallBoard({
     const removed = firms[index];
     if (removed === undefined) return;
     const beside = firms[index + 1] ?? firms[index - 1];
-    const ids = firms.map((firm) => firm.id);
+    const { holder } = removed;
+    const back = { supplierPartyId: id, before: firms.map((firm) => firm.id), holder };
+    const wasPicked = picked.kind === 'shown' && picked.firm.id === id;
     const outcome = await remove.send({ supplierPartyId: id });
     if (outcome?.kind !== 'removed') return;
-    const { holder } = removed;
     notifyUndo(`${removed.name} 뺐어요`, {
-      id: 'operator-removed-call-firm',
+      id: REMOVED,
+      // 다른 담당자를 대신해 다시 맡을 수는 없다. 되돌리기 전에 알린다.
+      description:
+        holder.kind === 'held' && !isMine(holder)
+          ? `${withJosa(holder.name, '이/가')} 맡고 있었어요. 되돌린 뒤 다시 맡아야 해요.`
+          : undefined,
       label: '되돌리기',
-      onUndo: () =>
-        void restoreFirm(
-          id,
-          ids,
-          (holder.kind === 'held' || holder.kind === 'on-call') && holder.mine
-        )
+      onUndo: () => void restoreFirm(back, wasPicked)
     });
     if (beside === undefined) list.current?.focus();
     else focusIn(beside.id, '[data-pick]');
   };
-  const restoreFirm = async (id: string, ids: readonly string[], mine: boolean) => {
-    const outcome = await restore.send({ supplierPartyId: id, order: ids, mine });
+  const restoreFirm = async (firm: FirmToRestore, wasPicked: boolean) => {
+    const outcome = await restore.send(firm);
     if (outcome === null || outcome === 'refused') return;
-    focusIn(id, '[data-pick]');
+    if (wasPicked) showFirm(firm.supplierPartyId);
+    focusIn(firm.supplierPartyId, '[data-pick]');
+  };
+  const startOrdering = () => {
+    // 옮기는 동안 되돌리면 다시 담은 업체가 저장할 때까지 보이지 않는다.
+    closeNotice(REMOVED);
+    order.start();
   };
   const move = (pressedId: string, direction: Direction, press: MouseEvent) => {
     const { id, place } = moveInPlace(pressedId, direction, press);
@@ -119,7 +130,7 @@ export function CallBoard({
       titleId={titleId}
       aside={
         firms.length < 2 ? null : (
-          <div className='flex items-center gap-2'>
+          <div className={ORDER_BUTTONS}>
             {order.ordering ? (
               <Button
                 variant='ghost'
@@ -144,7 +155,7 @@ export function CallBoard({
                 !order.ordering && 'border-line bg-panel hover:bg-surface'
               )}
               loading={order.saving}
-              onClick={order.ordering ? order.save : order.start}
+              onClick={order.ordering ? order.save : startOrdering}
             >
               {order.ordering ? '순서 저장' : '순서 바꾸기'}
             </LoadingButton>
@@ -157,7 +168,10 @@ export function CallBoard({
         aria-label='전화할 곳'
         tabIndex={-1}
         className='@container/calls grid gap-3 outline-none'
-        onClickCapture={dropSecondPress}
+        onClickCapture={(press) => {
+          dropSecondPress(press);
+          if (order.ordering) dropMissed(press);
+        }}
       >
         {picked.kind === 'none' ? (
           <EmptyState
