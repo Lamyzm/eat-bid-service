@@ -91,9 +91,10 @@ async function valueFor(page: Page, organization: string): Promise<string> {
   await expect(row).toBeVisible();
   const cell = row.locator('[data-slot="notice-marks"]');
   await expect(cell.locator('[data-slot="skeleton"]')).toHaveCount(0);
-  const text = (await cell.innerText()).split('\n')[0]!.trim();
+  // 숫자 앞에는 무엇의 값인지 말하는 숨은 글(`추천`)이 한 줄로 먼저 온다.
+  const text = await cell.innerText();
   const [percent] = /\d{2}\.\d{3}/u.exec(text) ?? [];
-  return percent === undefined ? text : `${percent}%`;
+  return percent === undefined ? text.split('\n')[0]!.trim() : `${percent}%`;
 }
 
 /** 운영 목록에서 세 고객의 계정 번호를 찾는다. */

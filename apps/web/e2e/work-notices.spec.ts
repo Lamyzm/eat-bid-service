@@ -462,6 +462,8 @@ test('홈과 공고 상세를 오가도 목록과 카드, 홈의 시계 칸이 �
   expect(await workFaces()).toEqual(work);
   await signInHome(page, '10');
   await menu.getByRole('link', { name: '홈', exact: true }).click();
+  // 두 화면의 판이 같은 부품이라, 옮겨 가기 전의 판을 홈으로 읽지 않게 홈의 칸이 보일 때까지 기다린다.
+  await expect(page.locator(`#main-content ${clockHead}`).filter({ visible: true })).toBeVisible();
   await homeReady(page);
   expect(await faces(page, clockHead)).toEqual(home);
 });

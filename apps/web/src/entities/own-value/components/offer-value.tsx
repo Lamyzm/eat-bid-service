@@ -49,8 +49,14 @@ export function OfferValue({
         ) : (
           amount
         )}
+        {/* 금액의 폭이 달라 서는 자리가 바뀐다. 옆으로 밀지 않고 새 금액과 함께 새로 선다. */}
         {copy === null ? null : (
-          <CopyOffer name={name} digits={copy.digits} isOther={below?.kind === 'offer'} />
+          <CopyOffer
+            key={`${name} ${amount ?? ''}`}
+            name={name}
+            digits={copy.digits}
+            isOther={below?.kind === 'offer'}
+          />
         )}
       </div>
       {hasBelow ? <OfferBelow below={below} /> : null}
