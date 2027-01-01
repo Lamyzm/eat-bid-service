@@ -27,8 +27,9 @@ export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
 /** 공정거래위원회 사업자정보 공개 페이지. 뒤에 하이픈 없는 사업자등록번호를 붙인다(전자상거래법 제10조, #709). */
 export const FTC_BUSINESS_INFO_BASE = 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=';
 
-/** 네이버 지도 검색 주소. 뒤에 인코딩한 검색어(`상호 시군구`)를 붙인다. 운영자가 업체 전화번호를 찾을 때 새 창으로 연다(#712). */
+/** 지도 검색 주소. 뒤에 인코딩한 검색어(`경남 김해시 상호`)를 붙인다. 운영자가 업체 전화번호를 찾을 때 새 창으로 연다(#712·#1689). */
 export const NAVER_MAP_SEARCH_BASE = 'https://map.naver.com/p/search/';
+export const KAKAO_MAP_SEARCH_BASE = 'https://map.kakao.com/link/search/';
 
 /**
  * eaT 공개 첫 화면. 공고별 주소가 없어(eaT는 주소 인자를 읽지 않음) 첫 화면만 가리킨다. 수집이 늦을 때 머리의 `eaT에서 확인`이

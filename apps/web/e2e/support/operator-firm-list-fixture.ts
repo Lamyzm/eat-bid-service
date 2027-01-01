@@ -16,6 +16,8 @@ import {
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 export const FIRMS_SESSION_COOKIE_VALUE = `${OWNER_SESSION_COOKIE_PREFIX}2-firms`;
+/** 같은 자료를 보는 다른 담당자다. 앞부분이 같아 이 파일의 응답도 함께 받는다. */
+export const OTHER_CALLER_SESSION_COOKIE_VALUE = `${FIRMS_SESSION_COOKIE_VALUE}-other`;
 
 const AS_OF = '2026-12-20T03:00:00Z';
 const listOperation = operatorFirmListV1Operations.getOperatorFirmList;
@@ -37,6 +39,10 @@ const AREAS = [
   code: `${10_000 + index}`,
   label
 }));
+
+/** 이미 고객이 있는 지역과 품목이다. 업체를 담을 때 묻는 창이 이 자리에서 뜬다. */
+export const CUSTOMER_AREA_CODE_VALUE_ID = AREAS[1]!.codeValueId;
+export const CUSTOMER_ITEM = '육류';
 
 export const FIRM_RULE: OperatorFirmListRule = {
   minimumBidCount: 300,
@@ -144,8 +150,8 @@ export function operatorFirmListResponse(request: Request): Response | undefined
       areaGroups: [],
       occupied: [
         {
-          areaCodeValueId: AREAS[1]!.codeValueId,
-          item: '육류',
+          areaCodeValueId: CUSTOMER_AREA_CODE_VALUE_ID,
+          item: CUSTOMER_ITEM,
           accounts: [
             {
               accountSeatId: '821',

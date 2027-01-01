@@ -1,5 +1,5 @@
 /**
- * @module 책임: 업체 찾기 화면(`/admin/firms`)에서 묶음·지역·조건을 고를 때 세 자리의 업체 수가 늘 같은지, 읽는 동안과 읽은 뒤가 밀리지 않는지, 나눌 수 없을
+ * @module 책임: 업체 찾기 화면(`/admin/firms/find`)에서 묶음·지역·조건을 고를 때 세 자리의 업체 수가 늘 같은지, 읽는 동안과 읽은 뒤가 밀리지 않는지, 나눌 수 없을
  * 때 까닭을 적는지 브라우저에서 검사한다(#1676).
  *
  * 업체와 기준은 모두 지어낸 fixture다. 시험은 수를 적어 두지 않고 화면의 수끼리 견준다.
@@ -29,7 +29,7 @@ const countIn = (text: string | null) =>
   Number(/([\d,]+)곳$/u.exec(text ?? '')?.[1]?.replaceAll(',', ''));
 
 async function open(page: Page, search = '') {
-  await page.goto(`/admin/firms${search}`);
+  await page.goto(`/admin/firms/find${search}`);
   await expect(title(page)).toBeVisible();
   await hydrated(main(page).getByRole('searchbox', { name: '상호명으로 검색' }));
 }
@@ -214,7 +214,7 @@ test('업체 목록을 읽는 동안과 읽은 뒤에 화면이 밀리지 않는
       await route.fulfill({ json: firmList() });
     }
   );
-  await page.goto('/admin/firms');
+  await page.goto('/admin/firms/find');
   await hydrated(main(page).getByRole('searchbox', { name: '상호명으로 검색' }));
   await page.waitForLoadState('load');
   const shifted = await watchShifts(page);
@@ -226,7 +226,7 @@ test('업체 목록을 읽는 동안과 읽은 뒤에 화면이 밀리지 않는
 
 test('아직 계산하지 않았거나 읽지 못하면 까닭을 적는다', async ({ page }) => {
   await answer(page, firmList({ period: null, firms: [] }));
-  await page.goto('/admin/firms');
+  await page.goto('/admin/firms/find');
   await expect(main(page).getByText('업체별 투찰과 낙찰을 아직 계산하지 않았어요')).toBeVisible();
 
   await page.unrouteAll({ behavior: 'wait' });

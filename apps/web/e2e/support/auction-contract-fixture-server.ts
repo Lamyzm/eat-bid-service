@@ -38,6 +38,8 @@ import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { operatorFirmListResponse } from './operator-firm-list-fixture';
+import { operatorCallResponse } from './operator-call/responses';
+import { resetOperatorCalls } from './operator-call/state';
 import { operatorSeatsResponse } from './operator-seats-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
@@ -308,6 +310,7 @@ Bun.serve({
       resetHomeSeen();
       resetNationalArrivals();
       resetAccounts();
+      resetOperatorCalls();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -317,6 +320,10 @@ Bun.serve({
     // GET 문턱 앞에 둔다 — 뒤에 두면 남기기가 405로 돌아와 화면이 "남기지 못했어요"를 띄운 채로만 검증된다.
     const operatorFirms = operatorFirmsResponse(request);
     if (operatorFirms) return operatorFirms;
+
+    // 업체와의 통화 기록(#1689)은 담기·차례·맡기·번호를 쓰기로 보내므로 GET 문턱 앞에 둔다.
+    const operatorCall = await operatorCallResponse(request);
+    if (operatorCall) return operatorCall;
 
     // 운영자 성적 화면의 다시 계산한 성적 칸은 확인 대상 목록·성적을 읽고 넣기·빼기를 POST로 보낸다(#444). 넣기가 GET 문턱에
     // 막히지 않게 여기 둔다.

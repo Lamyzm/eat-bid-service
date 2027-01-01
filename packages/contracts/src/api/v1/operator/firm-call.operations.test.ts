@@ -94,6 +94,12 @@ describe("운영자 업체 통화 공개 계약", () => {
     const list = operatorFirmCallV1Operations.getOperatorCallList.successResponses[200].schema;
     const empty = { ...shared, firms: [], contactedFirms: [] };
     expect<unknown>(list.parse(empty)).toEqual(empty);
+    // 연락한 날은 물은 요청에만 싣는다. 이 key가 없어도 옛 응답으로 읽는다.
+    const contacted = { supplierPartyId: "42", contacted: true, nextContactOn: null };
+    expect(list.safeParse({ ...empty, contactedFirms: [contacted, { ...contacted, supplierPartyId: "43", lastContactedOn: "2027-01-07" }] }).success).toBe(true);
+    const { querySchema } = operatorFirmCallV1Operations.getOperatorCallList;
+    expect(querySchema.parse({ include: "last-contacted-on" })).toEqual({ include: "last-contacted-on" });
+    expect(querySchema.safeParse({ include: "all" }).success).toBe(false);
     const sheet = operatorFirmCallV1Operations.getOperatorCallSheet.successResponses[200].schema;
     const bare = { ...shared, firm, place: null, calls: [], closestNextRank: null };
     expect<unknown>(sheet.parse(bare)).toEqual(bare);

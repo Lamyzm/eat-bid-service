@@ -11,8 +11,8 @@ export const CHANNEL_TEXT: Readonly<Record<OperatorNoteChannel, string>> = {
   memo: '메모'
 };
 
-/** `12-10 14:20 · 전화 · 다시 연락 12-12 · 운영자`. 날을 바꾸지 않은 기록은 날을 붙이지 않는다. */
-export function noteHeadText(note: OperatorNote, today: Temporal.PlainDate): string {
+/** `12-10 14:20`, `전화`, `다시 연락 12-12`, `운영자`. 날을 바꾸지 않은 기록은 날을 붙이지 않는다. */
+export function noteHeadFacts(note: OperatorNote, today: Temporal.PlainDate): readonly string[] {
   const parts = [momentText(note.writtenAt, today), CHANNEL_TEXT[note.channel]];
   if (note.followUp.changed) {
     parts.push(
@@ -22,7 +22,7 @@ export function noteHeadText(note: OperatorNote, today: Temporal.PlainDate): str
     );
   }
   parts.push('운영자');
-  return parts.join(' · ');
+  return parts;
 }
 
 /** `12-10 14:20 · 전화 · 12-11 09:00에 숨김`. 숨기기는 글만 감추므로 남긴 때와 숨긴 때만 보인다. */

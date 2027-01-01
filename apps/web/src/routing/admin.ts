@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록·고객을 고른 자리 화면과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·전화할 곳·업체 찾기·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록·고객을 고른 자리 화면과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -40,12 +40,31 @@ export function buildCustomerAreaRoute(workspaceId: string): CustomerRoute {
   return `${buildCustomerRoute(workspaceId)}#business-areas`;
 }
 
+/** 통화하려고 담은 업체 목록이다. `firm`은 위 칸에 펼친 업체이고, 주소 이름은 그 화면의 주소 parser와 같아야 한다(#1689). */
+export const CALL_LIST_ROUTE = '/admin/firms';
+
+/** 그 업체를 위 칸에 펼친 전화할 곳이다. */
+export function buildCallListRoute(supplierPartyId: string): `/admin/firms?${string}` {
+  return `${CALL_LIST_ROUTE}?${new URLSearchParams({ firm: supplierPartyId }).toString()}`;
+}
+
+/** 전국 업체를 견주어 담을 업체를 찾는 화면이다(#1676). */
+export const FIRM_FIND_ROUTE = '/admin/firms/find';
+
 export type FirmRoute = `/admin/firms/${string}`;
 
 /** 업체 한 곳 운영 화면이다(#712). 주소의 식별자는 eaT 업체의 내부 숫자 ID다 — 상호는 표시용이다(AGENTS 2). */
 export function buildFirmRoute(supplierPartyId: string): FirmRoute {
   return `/admin/firms/${encodeURIComponent(supplierPartyId)}`;
 }
+
+/** 업체 한 곳 화면의 전화번호 판으로 바로 간다. 번호가 없는 업체의 `번호 적기`가 쓴다(#1689). */
+export function buildFirmPhoneRoute(supplierPartyId: string): FirmRoute {
+  return `${buildFirmRoute(supplierPartyId)}#${FIRM_PHONE_ANCHOR}`;
+}
+
+/** 전화번호 판의 요소 id다. */
+export const FIRM_PHONE_ANCHOR = 'firm-phone';
 
 export type FirmBrowseRoute = `/work?${string}`;
 

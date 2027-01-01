@@ -7,7 +7,7 @@ import { bigintArrayLiteral } from "../../../../../platform/database/sql-values"
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../../procurement/domain/kst-day";
 import { identifier, instantOf, rows, textArray, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
-import { latestFirmContactSql, notFromCall } from "../../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
+import { contactCall, contactNote, latestFirmContactSql } from "../../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
 import type { EndedFirmCall, FirmCallReader, FirmCallState, FirmLastContact } from "../../application/firm-call-reader";
 
 interface StateRow {
@@ -101,9 +101,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
                  from app.operator_note note
                 where note.supplier_party_id = hold.supplier_party_id
                   and note.written_by_principal_id = hold.principal_id
-                  and note.retracted_at is null
-                  and note.channel <> 'memo'
-                  and ${notFromCall(sql`note`)}
+                  and ${contactNote(sql`note`)}
              ))`)} as hold_latest_at,
              open_call.operator_call_id::text as open_call_id, open_call.principal_id::text as open_call_principal_id,
              ${utc(sql`open_call.started_at`)} as open_call_started_at
@@ -145,12 +143,15 @@ export class DrizzleFirmCallReader implements FirmCallReader {
   }
 
   async contactedFirms(transaction: TransactionHandle): ReturnType<FirmCallReader["contactedFirms"]> {
-    return rows<{ supplier_party_id: string; contacted: boolean; next_contact_on: string | null }>(await database(transaction).execute(sql`
+    return rows<{ supplier_party_id: string; last_contacted_on: string | null; next_contact_on: string | null }>(await database(transaction).execute(sql`
       with contact as (
-        select call.supplier_party_id from app.operator_call call where call.result is not null
-        union
-        select note.supplier_party_id from app.operator_note note
-         where note.supplier_party_id is not null and note.retracted_at is null and note.channel <> 'memo'
+        select call.supplier_party_id, call.started_at as contacted_at from app.operator_call call where ${contactCall(sql`call`)}
+        union all
+        select note.supplier_party_id, note.written_at from app.operator_note note
+         where note.supplier_party_id is not null and ${contactNote(sql`note`)}
+      ),
+      last_contact as (
+        select supplier_party_id, max(contacted_at) as contacted_at from contact group by supplier_party_id
       ),
       follow_up as (
         select distinct on (change.supplier_party_id) change.supplier_party_id, change.next_contact_on
@@ -158,14 +159,15 @@ export class DrizzleFirmCallReader implements FirmCallReader {
          where change.supplier_party_id is not null
          order by change.supplier_party_id, change.operator_follow_up_change_id desc
       )
-      select supplier_party_id::text, contact.supplier_party_id is not null as contacted, follow_up.next_contact_on::text as next_contact_on
-        from contact
+      select supplier_party_id::text, (last_contact.contacted_at at time zone 'Asia/Seoul')::date::text as last_contacted_on,
+             follow_up.next_contact_on::text as next_contact_on
+        from last_contact
         full join follow_up using (supplier_party_id)
-       where contact.supplier_party_id is not null or follow_up.next_contact_on is not null
+       where last_contact.contacted_at is not null or follow_up.next_contact_on is not null
        order by supplier_party_id
     `)).map((row) => ({
       supplierPartyId: identifier(row.supplier_party_id),
-      contacted: row.contacted,
+      lastContactedOn: row.last_contacted_on === null ? null : kstDate(row.last_contacted_on),
       nextContactOn: row.next_contact_on === null ? null : kstDate(row.next_contact_on),
     }));
   }
