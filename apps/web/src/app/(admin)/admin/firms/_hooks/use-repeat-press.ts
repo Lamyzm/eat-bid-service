@@ -10,16 +10,24 @@ import { useClickGuard, type ClickGuard } from '@/shared/lib/use-click-guard';
 import { isSamePlace, type PressPlace } from '../_utils/same-place';
 
 export interface RepeatPress {
-  /** 누르던 자리에 다른 것이 들어왔다. */
+  /** 누르던 자리에 다른 단추가 들어왔다. 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다. */
   readonly start: () => void;
+  /** 누르던 단추가 그대로 남아 있다. 바로 온 둘째 누름만 버리고, 천천히 이어 누르는 것은 듣는다. */
+  readonly startOnce: () => void;
   /** 단추들을 감싼 자리의 `onClickCapture`에 둔다. `anywhere`면 다른 자리를 누른 것도 버린다. */
   readonly drop: (event: MouseEvent, anywhere?: boolean) => void;
 }
 
 function createRepeatPress(guard: ClickGuard): RepeatPress {
   let last: PressPlace | null = null;
+  let untilStill = true;
+  const begin = (wait: boolean) => () => {
+    untilStill = wait;
+    guard.start();
+  };
   return {
-    start: guard.start,
+    start: begin(true),
+    startOnce: begin(false),
     drop: (event, anywhere = false) => {
       // 키보드(detail 0)는 자리가 아니라 초점이 있는 단추를 누른다.
       if (event.detail === 0) return;
@@ -28,8 +36,7 @@ function createRepeatPress(guard: ClickGuard): RepeatPress {
       last = { clientX, clientY };
       if ((!again && !anywhere) || !guard.covers(event)) return;
       guard.swallow(event);
-      // 서너 번 이어 눌러도 손이 멈출 때까지 한 번으로 본다.
-      if (again) guard.start();
+      if (again && untilStill) guard.start();
     }
   };
 }
@@ -40,14 +47,18 @@ export function useRepeatPress(): RepeatPress {
   return press;
 }
 
-/** `shown`은 단추들이 선 자리에 무엇이 보이는지다. 바뀐 뒤 이어 누른 것을 버릴 `onClickCapture`를 돌려준다. */
-export function useDropRepeatAfter(shown: string): RepeatPress['drop'] {
+/**
+ * 바뀐 뒤 이어 누른 것을 버릴 `onClickCapture`를 돌려준다. `buttons`는 누르는 자리에 어떤 단추들이 섰는지이고, `step`은 단추는 그대로인 채 바뀐
+ * 차례다.
+ */
+export function useDropRepeatAfter(buttons: string, step: number): RepeatPress['drop'] {
   const press = useRepeatPress();
-  const before = useRef(shown);
+  const before = useRef({ buttons, step });
   useLayoutEffect(() => {
-    if (before.current === shown) return;
-    before.current = shown;
-    press.start();
-  }, [shown, press]);
+    const was = before.current;
+    before.current = { buttons, step };
+    if (was.buttons !== buttons) press.start();
+    else if (was.step !== step) press.startOnce();
+  }, [buttons, step, press]);
   return press.drop;
 }

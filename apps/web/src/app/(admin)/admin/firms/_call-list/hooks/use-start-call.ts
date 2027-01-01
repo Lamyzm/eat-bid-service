@@ -12,6 +12,7 @@ import {
   startOperatorCall,
   type OperatorCallStartOutcome
 } from '@/api/operator-calls';
+import { useStillHere } from '@/app/(admin)/admin/firms/_hooks/use-still-here';
 import { buildFirmCallRoute } from '@/routing/admin';
 import { formatCount } from '@/shared/lib/number-format';
 import { notifyFailure } from '@/shared/ui/notify';
@@ -48,6 +49,7 @@ type Move = 'push' | 'replace';
 export function useStartCall() {
   const router = useRouter();
   const refresh = useCallRefresh();
+  const isHere = useStillHere();
   const [taken, setTaken] = useState<SeatTaken | null>(null);
   const [moving, startMoving] = useTransition();
   const { sending, send } = useFirmCommand({
@@ -55,6 +57,11 @@ export function useStartCall() {
       startOperatorCall(command.supplierPartyId, command.seatConfirmed),
     onSuccess: async (outcome, { seatConfirmed: _confirmed, move, ...firm }) => {
       const { supplierPartyId } = firm;
+      if (!isHere()) {
+        // 시작한 통화는 내 통화로 남는다. 목록에서 이어서 열 수 있다.
+        void refresh(supplierPartyId);
+        return;
+      }
       if (outcome.kind === 'seat-taken') {
         setTaken({ firm, customers: outcome.customers });
         return;

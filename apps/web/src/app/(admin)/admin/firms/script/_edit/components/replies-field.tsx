@@ -21,7 +21,7 @@ const RESULT_CHOICES = { [NO_RESULT]: '정하지 않음', ...CALL_RESULT_TEXT };
 type ResultChoice = OperatorCallResult | typeof NO_RESULT;
 
 export function RepliesField({ form }: { readonly form: ScriptForm }) {
-  const { list, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
+  const { list, removed, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
     move: (from, to) => form.moveFieldValues('replies', from, to),
     remove: (index) => {
       const removed = form.state.values.replies[index];
@@ -43,6 +43,7 @@ export function RepliesField({ form }: { readonly form: ScriptForm }) {
           addLabel='답 추가'
           full={count >= limits.replies}
           onAdd={addItem}
+          removed={removed}
         >
           {Array.from({ length: count }, (_, index) => (
             <ReplyItem

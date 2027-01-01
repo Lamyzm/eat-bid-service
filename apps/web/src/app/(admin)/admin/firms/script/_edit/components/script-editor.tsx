@@ -1,7 +1,7 @@
 /** @module 책임: 통화 대본을 고치는 칸을 조립한다. 저장, 그만두기, 그사이 바뀐 대본을 고르는 일을 폼과 잇는다(#1693). */
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { OperatorCallScriptRevision } from '@/api/operator-calls';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
@@ -14,6 +14,7 @@ import { useSaveScript } from '../hooks/use-save-script';
 import { useScriptForm } from '../hooks/use-script-form';
 import { ChangedDialog } from './changed-dialog';
 import { RepliesField } from './replies-field';
+import { SaveFailed } from './save-failed';
 import { StepsField } from './steps-field';
 
 interface ScriptEditorProps {
@@ -29,16 +30,26 @@ interface ScriptEditorProps {
 const focusOnOpen = (heading: HTMLElement | null) => heading?.focus({ preventScroll: true });
 
 export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: ScriptEditorProps) {
-  const { saving, changed, keepEditing, save } = useSaveScript(onSaved);
+  /** 저장하는 사이에 누른 이동이다. 저장한 뒤에 이어서 하고, 저장하지 못하면 하지 않는다. */
+  const afterSave = useRef<(() => void) | null>(null);
+  const { saving, failed, changed, keepEditing, save } = useSaveScript((revision) => {
+    onSaved(revision);
+    afterSave.current?.();
+  });
+  const send: typeof save = (command) => {
+    afterSave.current = null;
+    save(command);
+  };
   const form = useScriptForm({
     script: basis?.script ?? null,
-    onSubmit: (script) => save({ basedOnChangeId: basis?.changeId ?? null, script })
+    onSubmit: (script) => send({ basedOnChangeId: basis?.changeId ?? null, script })
   });
   /** 저장하지 않고 떠날지 묻는 중이다. `go`는 떠나기로 하면 이어서 할 이동이다. */
   const [leaving, setLeaving] = useState<{ readonly go: () => void } | null>(null);
   const leave = (go: () => void) => {
     if (form.state.isDefaultValue) return false;
-    setLeaving({ go });
+    if (saving) afterSave.current = go;
+    else setLeaving({ go });
     return true;
   };
   useHoldLeaving(leave);
@@ -57,7 +68,8 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
           <StepsField form={form} headingRef={focusOnOpen} />
           <RepliesField form={form} />
         </SavingLock>
-        <div className='sticky bottom-3 z-10 flex justify-end gap-2 rounded-panel bg-panel p-3 shadow-float'>
+        <div className='sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-panel bg-panel p-3 shadow-float'>
+          {failed ? <SaveFailed className='me-auto ps-1.5' /> : null}
           <Button
             variant='ghost'
             className='h-11'
@@ -88,10 +100,11 @@ export function ScriptEditor({ basis, onSaved, onCancel, onLoadChanged }: Script
       <ChangedDialog
         changed={changed}
         saving={saving}
+        failed={failed}
         onKeepEditing={keepEditing}
         onLoad={onLoadChanged}
         onSaveMine={({ changeId }) =>
-          save({ basedOnChangeId: changeId, script: form.state.values })
+          send({ basedOnChangeId: changeId, script: form.state.values })
         }
       />
     </form.AppForm>

@@ -19,7 +19,7 @@ interface StepsFieldProps {
 }
 
 export function StepsField({ form, headingRef }: StepsFieldProps) {
-  const { list, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
+  const { list, removed, dropRepeat, moveItem, removeItem, addItem } = useItemMoves({
     move: (from, to) => form.moveFieldValues('steps', from, to),
     remove: (index) => {
       const removed = form.state.values.steps[index];
@@ -42,6 +42,7 @@ export function StepsField({ form, headingRef }: StepsFieldProps) {
           addLabel='할 말 추가'
           full={count >= limits.steps}
           onAdd={addItem}
+          removed={removed}
         >
           {Array.from({ length: count }, (_, index) => (
             <StepItem

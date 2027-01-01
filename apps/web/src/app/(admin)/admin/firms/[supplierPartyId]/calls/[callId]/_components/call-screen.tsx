@@ -37,7 +37,7 @@ import { isWritten, promisedDay } from '../_result/utils/result-draft';
 import { PhoneSourceForm } from '../_talk/components/phone-source-form';
 import { TalkPanel } from '../_talk/components/talk-panel';
 import { scriptValues } from '../_talk/utils/script-values';
-import { TALK_START } from '../_talk/utils/talk-position';
+import { TALK_START, talkButtons } from '../_talk/utils/talk-position';
 import { callAccess } from '../_utils/call-access';
 import { callStage, type CallSide } from '../_utils/call-stage';
 import { CallBar } from './call-bar';
@@ -101,8 +101,11 @@ function OpenCall({
   const stage = callStage(side, phone, script);
   const talk = useRef<HTMLDivElement>(null);
   useStageFocus({ titleId: TITLE_ID, panel: talk, stage: stage.kind });
-  // 칸이나 차례가 바뀌면 누른 자리에 다른 단추가 온다. 두 번 누르기가 그 단추까지 누르지 않게 한다.
-  const dropRepeat = useDropRepeatAfter(`${stage.kind} ${position.step} ${position.reply}`);
+  // 칸이나 글이 바뀌면 누른 자리에 다른 단추가 온다. 두 번 누르기가 그 단추까지 누르지 않게 한다.
+  const dropRepeat = useDropRepeatAfter(
+    stage.kind === 'talk' ? talkButtons(stage.script, position) : stage.kind,
+    position.step
+  );
   const renderStage = () => {
     switch (stage.kind) {
       case 'result':
@@ -112,6 +115,7 @@ function OpenCall({
             today={initial.today}
             phone={callPhone(sheet, callId)}
             next={next}
+            notSaved={finish.notSaved}
             saving={finish.saving}
             blocked={finish.leaving}
           />

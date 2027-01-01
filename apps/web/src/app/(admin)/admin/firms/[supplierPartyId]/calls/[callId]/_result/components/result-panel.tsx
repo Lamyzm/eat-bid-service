@@ -15,6 +15,7 @@ import { FormFieldError, fieldMessages } from '@/shared/ui/form';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import type { NotSaved } from '../hooks/use-finish-call';
 import type { ResultForm } from '../hooks/use-result-form';
 import type { CallPhone } from '../utils/call-phone';
 import { RESULTS, resultEffect } from '../utils/result-draft';
@@ -22,6 +23,11 @@ import { ContactDayField } from './contact-day-field';
 import { DifficultyField } from './difficulty-field';
 
 const LABEL = 'text-control font-bold';
+const WHY_NOT_SAVED: Readonly<Record<NotSaved, string>> = {
+  failed: '통화 결과를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  'day-refused':
+    '방금 전화하지 않을 업체로 바뀌었어요. 다시 연락할 날은 지웠어요. 나머지를 저장하려면 한 번 더 눌러 주세요.'
+};
 const RESULT_CHOICES = RESULTS.map((value) => ({ value, label: CALL_RESULT_TEXT[value] }));
 
 interface ResultPanelProps {
@@ -31,11 +37,21 @@ interface ResultPanelProps {
   readonly phone: CallPhone;
   /** 이어서 전화할 업체다. 없으면 목록으로만 간다. */
   readonly next: NextFirm;
+  /** 방금 누른 저장이 되지 않은 까닭이다. */
+  readonly notSaved: NotSaved | null;
   readonly saving: boolean;
   readonly blocked: boolean;
 }
 
-export function ResultPanel({ draft, today, phone, next, saving, blocked }: ResultPanelProps) {
+export function ResultPanel({
+  draft,
+  today,
+  phone,
+  next,
+  notSaved,
+  saving,
+  blocked
+}: ResultPanelProps) {
   const id = useId();
   const { form, pickResult } = draft;
   const title = useRef<HTMLHeadingElement>(null);
@@ -138,7 +154,13 @@ export function ResultPanel({ draft, today, phone, next, saving, blocked }: Resu
           </form.AppField>
         </SavingLock>
         <div className='mt-auto grid gap-3'>
-          <NextLine next={next} />
+          {notSaved === null ? (
+            <NextLine next={next} />
+          ) : (
+            <p role='alert' className='text-label font-semibold break-keep text-danger'>
+              {WHY_NOT_SAVED[notSaved]}
+            </p>
+          )}
           <form.Subscribe selector={({ values }) => values.to}>
             {(to) => (
               <div className='grid auto-cols-fr grid-flow-col gap-2'>

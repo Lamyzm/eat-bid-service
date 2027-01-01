@@ -20,7 +20,7 @@ type HoldLeaving = (go: () => void) => boolean;
 
 interface LeaveGuard {
   readonly register: (hold: HoldLeaving) => () => void;
-  readonly holds: HoldLeaving;
+  readonly tryHold: HoldLeaving;
 }
 
 const LeaveGuardContext = createContext<LeaveGuard | null>(null);
@@ -34,7 +34,7 @@ function createLeaveGuard(): LeaveGuard {
         if (current === hold) current = null;
       };
     },
-    holds: (go) => current?.(go) ?? false
+    tryHold: (go) => current?.(go) ?? false
   };
 }
 
@@ -63,7 +63,7 @@ export function useGuardedPush(): (href: Route) => void {
   return useCallback(
     (href) => {
       const go = () => router.push(href);
-      if (!guard.holds(go)) go();
+      if (!guard.tryHold(go)) go();
     },
     [guard, router]
   );
@@ -74,6 +74,6 @@ export function useGuardedLink(href: Route): (event: { preventDefault: () => voi
   const guard = useLeaveGuard();
   const router = useRouter();
   return (event) => {
-    if (guard.holds(() => router.push(href))) event.preventDefault();
+    if (guard.tryHold(() => router.push(href))) event.preventDefault();
   };
 }

@@ -15,10 +15,14 @@ import {
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
+import { SaveFailed } from './save-failed';
+
 interface ChangedDialogProps {
   /** 고치는 사이에 저장된 대본이다. null이면 창을 열지 않는다. */
   readonly changed: OperatorCallScriptRevision | null;
   readonly saving: boolean;
+  /** 이 창에서 보낸 저장이 실패했다. */
+  readonly failed: boolean;
   /** 아무것도 하지 않고 고치던 칸으로 돌아간다. */
   readonly onKeepEditing: () => void;
   readonly onLoad: (revision: OperatorCallScriptRevision) => void;
@@ -28,6 +32,7 @@ interface ChangedDialogProps {
 export function ChangedDialog({
   changed,
   saving,
+  failed,
   onKeepEditing,
   onLoad,
   onSaveMine
@@ -61,6 +66,7 @@ export function ChangedDialog({
               <LoadingButton variant='outline' loading={saving} onClick={() => onSaveMine(changed)}>
                 내 대본으로 덮어쓰기
               </LoadingButton>
+              {failed ? <SaveFailed /> : null}
             </div>
           </AppDialogBody>
           <AppDialogFooter>

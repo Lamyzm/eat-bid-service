@@ -6,6 +6,9 @@ import type { MouseEventHandler, ReactNode, Ref } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
+import type { Removed } from '../hooks/use-item-moves';
+import { RemovedItem } from './removed-item';
+
 interface ItemListProps {
   readonly id: string;
   readonly title: string;
@@ -17,7 +20,9 @@ interface ItemListProps {
   /** 더 적을 수 없는 수에 닿았다. */
   readonly full: boolean;
   readonly onAdd: () => void;
-  readonly children: ReactNode;
+  readonly removed: Removed | null;
+  /** 항목 하나가 배열의 하나다. 뺀 자리를 그 사이에 끼운다. */
+  readonly children: readonly ReactNode[];
 }
 
 export function ItemList({
@@ -29,8 +34,17 @@ export function ItemList({
   addLabel,
   full,
   onAdd,
+  removed,
   children
 }: ItemListProps) {
+  const items =
+    removed === null
+      ? children
+      : children.toSpliced(
+          removed.index,
+          0,
+          <RemovedItem key='removed' name={removed.name} onUndo={removed.undo} />
+        );
   return (
     <section
       ref={listRef}
@@ -46,7 +60,7 @@ export function ItemList({
       >
         {title}
       </h2>
-      <ol className='grid items-start gap-3 @5xl/items:grid-cols-2'>{children}</ol>
+      <ol className='grid items-start gap-3 @5xl/items:grid-cols-2'>{items}</ol>
       <Button
         data-add
         variant='outline'

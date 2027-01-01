@@ -3,13 +3,27 @@
 
 import { useEffect, useEffectEvent } from 'react';
 
+/** 이 사이에 떠나려는 것은 번호를 누른 것으로 본다. */
+const DIALING_MS = 1000;
+
 export function useUnloadWarning(hasUnsaved: () => boolean): void {
   const warn = useEffectEvent((leaving: BeforeUnloadEvent) => {
     if (hasUnsaved()) leaving.preventDefault();
   });
   useEffect(() => {
-    const ask = (leaving: BeforeUnloadEvent) => warn(leaving);
+    // 전화번호 링크를 누르면 화면은 그대로인데도 브라우저가 떠난다고 알린다.
+    let dialedAt = Number.NEGATIVE_INFINITY;
+    const dial = ({ target, timeStamp }: MouseEvent) => {
+      if (target instanceof Element && target.closest('a[href^="tel:"]')) dialedAt = timeStamp;
+    };
+    const ask = (leaving: BeforeUnloadEvent) => {
+      if (leaving.timeStamp - dialedAt > DIALING_MS) warn(leaving);
+    };
+    document.addEventListener('click', dial);
     window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
+    return () => {
+      document.removeEventListener('click', dial);
+      window.removeEventListener('beforeunload', ask);
+    };
   }, []);
 }

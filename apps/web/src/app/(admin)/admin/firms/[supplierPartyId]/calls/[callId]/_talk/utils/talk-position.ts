@@ -53,3 +53,10 @@ export function speechAt(script: OperatorCallScript, { step, reply }: TalkPositi
     last: index === script.steps.length - 1
   };
 }
+
+/** 글 아래와 상대의 말에 어떤 단추들이 섰는지다. 차례만 넘어가고 단추가 그대로면 같은 값이다. */
+export function talkButtons(script: OperatorCallScript, position: TalkPosition): string {
+  const speech = speechAt(script, position);
+  if (speech.kind === 'reply') return `reply ${position.reply}`;
+  return speech.last ? 'last-step' : 'step';
+}
