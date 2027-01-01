@@ -157,6 +157,11 @@
       }
       [data-slot='manual-numbers'] {
         gap: calc(1.125 * var(--g));
+        /* 1024 가까운 창에서도 가장 긴 이름 둘이 나란히 들어간다. */
+        [data-tone] > p {
+          font-size: max(0.9375rem, calc(1.125 * var(--g)));
+          letter-spacing: -0.035em;
+        }
         a {
           width: max(2.75rem, calc(2.875 * var(--g)));
           height: max(2.75rem, calc(2.875 * var(--g)));
