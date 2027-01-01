@@ -42,11 +42,8 @@ function readServerHash(): null {
 export function useHelpHash(): readonly [string | null, (id: string) => void] {
   const hash = useSyncExternalStore<string | null>(subscribe, readHelpHash, readServerHash);
   const select = useCallback((id: string) => {
-    // 보고 있는 글을 다시 눌렀을 때 같은 기록을 쌓으면 뒤로 가기 한 번이 아무것도 바꾸지 않는다.
-    if (window.location.hash !== `#${id}`) {
-      // 주소를 `location.hash`로 바꾸면 브라우저가 글로 스크롤을 옮긴다. 스크롤은 고른 쪽(`HelpSelection`)이 정하려고 pushState를 쓴다.
-      window.history.pushState(null, '', `#${id}`);
-    }
+    // 주소를 `location.hash`로 바꾸면 브라우저가 글로 스크롤을 옮긴다. 스크롤은 고른 쪽(`HelpSelection`)이 정하려고 pushState를 쓴다.
+    window.history.pushState(null, '', `#${id}`);
     window.dispatchEvent(new Event(SELECT_EVENT));
   }, []);
   return [hash, select] as const;

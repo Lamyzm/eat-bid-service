@@ -17,7 +17,14 @@ import {
 } from 'react';
 
 import { readHelpHash, useHelpHash } from '../hooks/use-help-hash';
-import { HELP_HOME_ID, helpPlaceOf, type HelpPlace, type HelpPlaceNames } from '../utils/help-place';
+import { useHelpLink } from '../hooks/use-help-link';
+import {
+  HELP_HOME_ID,
+  helpPlaceOf,
+  type HelpPlace,
+  type HelpPlaceNames
+} from '../utils/help-place';
+import { opensHere } from '../utils/opens-here';
 
 import './help-selection.css';
 
@@ -73,10 +80,13 @@ export function HelpSelection({
       picksOf: (id) => picks[id] ?? 0,
       select: (id) => {
         setPicks((before) => ({ ...before, [id]: (before[id] ?? 0) + 1 }));
-        setHash(id);
-        seen.current = id;
         const next = helpPlaceOf(id, names);
         const sameScreen = next.screen === place?.screen;
+        // 보고 있는 것을 다시 눌렀을 때 기록을 쌓으면 뒤로 가기 한 번이 아무것도 바꾸지 않는다.
+        if (!sameScreen || next.group !== place?.group) {
+          setHash(id);
+          seen.current = id;
+        }
         // 고른 것이 그려진 다음 틀에서 옮긴다. 그 전에는 아직 숨어 있어 초점을 받지 못한다.
         window.requestAnimationFrame(() => {
           const shown = focusShown(id);
@@ -87,6 +97,8 @@ export function HelpSelection({
     }),
     [place, picks, setHash, names]
   );
+
+  useHelpLink(() => value.select(HELP_HOME_ID));
 
   // 뒤로 가기는 브라우저가 스크롤을 되돌린다. 여기서는 숨은 화면에 남은 초점만 보이는 화면으로 옮긴다.
   useEffect(() => {
@@ -123,9 +135,7 @@ export function HelpPick({
 }: { readonly to: string } & Omit<ComponentProps<'a'>, 'href' | 'onClick'>) {
   const { select } = useHelpSelection();
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
+    if (!opensHere(event)) return;
     event.preventDefault();
     select(to);
   }

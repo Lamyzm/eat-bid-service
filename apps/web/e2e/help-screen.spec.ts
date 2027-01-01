@@ -114,6 +114,38 @@ test('글을 읽다가 본문으로 건너뛰어도 그 글이 그대로 보인�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('연장');
 });
 
+test('읽던 글이나 설치 안내에서 로고 옆 도움말을 누르면 첫 화면으로 돌아온다', async ({ page }) => {
+  for (const width of [375, 820, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    for (const path of ['/help#extend', '/help#install', '/extension']) {
+      await page.goto('about:blank');
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const header = page.getByRole('banner');
+      const help = header.getByRole('link', { name: '도움말' });
+      const signIn = header.getByRole('link', { name: '로그인' });
+      const gap = (await signIn.boundingBox())!.x - (await help.boundingBox())!.x;
+      expect([path, width, gap > 60]).toEqual([path, width, true]);
+      await help.click();
+      await expect(page.getByRole('searchbox', { name: '화면에 뜬 문구' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('도움말');
+    }
+  }
+});
+
+test('첫 화면에서 로고 옆 도움말을 누르면 적은 글만 지우고 기록은 쌓지 않는다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/help');
+  await page.waitForLoadState('networkidle');
+  const visited = await page.evaluate(() => window.history.length);
+  await page.getByRole('searchbox').fill('계산 전');
+  await page.getByRole('banner').getByRole('link', { name: '도움말' }).press('Enter');
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  expect(await page.evaluate(() => window.history.length)).toBe(visited);
+});
+
 test('묶음마다 글을 모두 열 수 있고 연 글에는 할 일이 있다', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/help');

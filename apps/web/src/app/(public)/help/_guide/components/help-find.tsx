@@ -9,7 +9,7 @@ import { Icons } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 
 import type { HelpTopicId } from '../utils/help-groups';
-import { HELP_FIND_ID } from '../utils/help-place';
+import { HELP_FIND_ID, HELP_HOME_ID } from '../utils/help-place';
 import { findHelp, type HelpSearchText } from '../utils/help-search';
 
 import { HelpRow } from './help-row';
@@ -94,12 +94,12 @@ function HelpQuery({
   );
 }
 
-/** `다른 문구 찾기`로 돌아올 때마다 빈 칸에서 시작한다. 뒤로 가기로 돌아오면 적은 것이 남는다. */
+/** `다른 문구 찾기`나 `도움말`을 눌러 돌아올 때마다 빈 칸에서 시작한다. 뒤로 가기로 돌아오면 적은 것이 남는다. */
 export function HelpFind(props: {
   readonly topics: readonly HelpTopic[];
   readonly texts: readonly HelpSearchText[];
   readonly children: ReactNode;
 }) {
   const { picksOf } = useHelpSelection();
-  return <HelpQuery key={picksOf(HELP_FIND_ID)} {...props} />;
+  return <HelpQuery key={picksOf(HELP_FIND_ID) + picksOf(HELP_HOME_ID)} {...props} />;
 }
