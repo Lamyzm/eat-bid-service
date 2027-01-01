@@ -12,11 +12,11 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 
-import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
 import type { LedgerResultFactRecord, ResultPeriodReader } from "../../application/result-period-reader";
 import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../platform/event-loop/long-computation";
 import {
   awardDecisionOf,
   latestSoloBidLateral,
@@ -27,6 +27,7 @@ import {
   windowPredicate,
 } from "./drizzle-auction-ledger-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
+import { attemptFilter } from "./drizzle-my-auction-ledger-reader";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -76,10 +77,9 @@ function winnerColumns(withWinner: boolean): { readonly join: SQL; readonly colu
   };
 }
 
-export function resultFactsQuery(
-  rounds: RoundSummaryRelation,
-  input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean },
-): SQL {
+type ResultFactsInput = Parameters<ResultPeriodReader["findRosterResultFacts"]>[1];
+
+export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFactsInput): SQL {
   const parties = sql`${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]`;
   const winner = winnerColumns(input.withWinner === true);
   return sql`
@@ -88,6 +88,7 @@ export function resultFactsQuery(
         from core.bid_submission own_bid
        where own_bid.supplier_party_id = any(${parties})
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
+         ${attemptFilter(sql`own_bid.auction_attempt_id`, input.auctionAttemptIds)}
     ), own as materialized (
       -- 업체 몫을 먼저 묶는다. 장부 명단 집계와 같은 줄이다: 요약 revision, 요약 개찰 시각 등호, 같은 업체. 회차 칸을 먼저 만들고 이 묶음을
       -- 붙이면 planner가 회차 수를 1로 잘못 세어 회차마다 업체 줄 전부를 다시 묶는다(운영 9년 창에서 90초를 넘었다).
@@ -160,13 +161,10 @@ function factOf(row: ResultFactRow, withWinner: boolean): LedgerResultFactRecord
 }
 
 export class DrizzleResultPeriodReader implements ResultPeriodReader {
-  async findRosterResultFacts(
-    snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyIds: readonly bigint[]; readonly withWinner?: boolean },
-  ): Promise<readonly LedgerResultFactRecord[]> {
+  async findRosterResultFacts(snapshot: TransactionHandle, input: ResultFactsInput, work: LongComputation = new LongComputation()): Promise<readonly LedgerResultFactRecord[]> {
     const rounds = await roundSummaryOf(snapshot);
     if (rounds === null || input.supplierPartyIds.length === 0) return [];
     const withWinner = input.withWinner === true;
-    return (await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(rounds, input))).map((row) => factOf(row, withWinner));
+    return work.map(await rowsOf<ResultFactRow>(snapshot, resultFactsQuery(rounds, input)), (row) => factOf(row, withWinner));
   }
 }

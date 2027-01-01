@@ -75,8 +75,17 @@ describe("지난 공고들의 값 계산", () => {
     expect(splits.get(8_888n)).toBeNull();
   });
 
-  test("공고마다 밀린 다른 요청에 차례를 준다", async () => {
-    const { resolve, auctions } = harness();
+  test("오래 걸리는 공고마다 밀린 다른 요청에 차례를 준다", async () => {
+    const { resolve, reader, auctions } = harness(pastAuctionsFrom("2026-06", 1, 10, PARTIES));
+    const read = reader.notices.bind(reader);
+    // 공고 하나의 계산이 한 조각(8ms)보다 오래 걸리게 한다.
+    reader.notices = async (snapshot, query) => (await read(snapshot, query)).map((notice) => Object.defineProperty({ ...notice }, "enteredParties", {
+      get: () => {
+        const until = performance.now() + 10;
+        while (performance.now() < until);
+        return notice.enteredParties;
+      },
+    }));
     let resolved = false;
     let turns = 0;
     const otherRequest = () => {

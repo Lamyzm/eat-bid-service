@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { mergeMap, Observable } from "rxjs";
+import { LongComputation } from "../event-loop/long-computation";
 import type { StandardSchema } from "./standard-schema.pipe";
 
 const responseSchemaKey = "eatbid:response-schema";
@@ -44,6 +45,12 @@ export class ResponseSchemaInterceptor implements NestInterceptor {
       context.getClass(),
     ]);
     if (!schema) return next.handle();
-    return next.handle().pipe(mergeMap((value) => validateResponse(value, schema)));
+    return next.handle().pipe(mergeMap(async (value) => {
+      const work = new LongComputation();
+      const body = await validateResponse(value, schema);
+      // 검사가 긴 응답은 뒤이어 글자로 바꾸는 일도 길다. 한 번에 이어서 다른 요청을 붙들지 않게 사이에서 차례를 준다(#1451).
+      if (work.due()) await work.turn();
+      return body;
+    }));
   }
 }

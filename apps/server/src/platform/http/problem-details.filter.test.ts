@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+
 import {
   BadRequestException,
   ConflictException,
@@ -13,6 +15,7 @@ import { describe, expect, test } from "bun:test";
 // 관측 전용 RecordingJsonLogger로 만든다(EAT-157).
 import { RecordingJsonLogger } from "../logging/logging.module";
 import { fixedClock, Temporal } from "@eatbid/domain";
+import { disconnectSignalOf } from "./disconnect-signal";
 import { ProblemDetailsFilter } from "./problem-details.filter";
 import { claimCompletionLog } from "./request-completion-log";
 import { ResponseSchemaViolation } from "./response-schema.interceptor";
@@ -168,6 +171,45 @@ describe("Problem Details 상태 매핑", () => {
     expect(written).toBe(false);
     expect(destroyed).toBe(true);
     expect(logger.records.some((record) => record.event === "request_defect")).toBe(true);
+  });
+
+  test("손님이 끊어 멈춘 계산만 조용히 넘기고, 끊긴 뒤에 난 실제 오류와 연결이 살아 있는 요청의 중단은 그대로 결함으로 남긴다", () => {
+    const aborted = () => Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
+    const handled = (exception: unknown, request: { readonly signalled: boolean; readonly left: boolean }) => {
+      const logger = new RecordingJsonLogger({
+        buildSha: "e".repeat(40),
+        clock: fixedClock(Temporal.Instant.from("2027-01-01T09:00:00Z")),
+        write: () => undefined,
+      });
+      const sent: number[] = [];
+      const response = Object.assign(new EventEmitter(), {
+        ...responseHeaders(),
+        destroyed: false,
+        writableFinished: false,
+        locals: {} as Record<string, unknown>,
+        status(value: number) { sent.push(value); return this; },
+        type() { return this; },
+        send() { return this; },
+      });
+      claimCompletionLog(response as never);
+      if (request.signalled) disconnectSignalOf(response as never);
+      if (request.left) {
+        response.destroyed = true;
+        response.emit("close");
+      }
+      new ProblemDetailsFilter(logger).catch(exception, {
+        switchToHttp: () => ({ getRequest: () => ({ method: "GET", baseUrl: "", route: { path: "/api/v1/test" } }), getResponse: () => response }),
+      } as unknown as ArgumentsHost);
+      return { sent, events: logger.records.map((record) => record.event) };
+    };
+
+    expect(handled(aborted(), { signalled: true, left: true })).toEqual({ sent: [], events: [] });
+    // 실행이 끝난 뒤 응답을 만들다 난 오류다. 답을 받을 사람이 없어도 원인은 로그에 남아야 한다.
+    expect(handled(new TypeError("응답을 만들다 난 결함"), { signalled: true, left: true }).events).toEqual(["request_defect"]);
+    expect(handled(new ServiceUnavailableException(undefined, { cause: new Error("DB") }), { signalled: true, left: true }).events).toEqual(["request_dependency_unavailable"]);
+    // 우리가 신호를 끊지 않은 중단은 까닭을 모르는 결함이다.
+    expect(handled(aborted(), { signalled: true, left: false })).toEqual({ sent: [500], events: ["request_defect"] });
+    expect(handled(aborted(), { signalled: false, left: true }).events).toEqual(["request_defect"]);
   });
 
   test("완료 interceptor에 닿지 못한 거부만 요약 로그로 남기고 예외 message와 원문 URL은 싣지 않는다", () => {
