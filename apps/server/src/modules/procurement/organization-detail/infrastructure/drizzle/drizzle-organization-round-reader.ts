@@ -24,7 +24,7 @@ import {
   type FactRow,
 } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "../../../infrastructure/drizzle/drizzle-mart-build-reader";
-import { bigintValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
+import { bigintValue, moneyValue, observedBidRateValue } from "../../../infrastructure/drizzle/postgres-row-values";
 import type {
   OrganizationRoundBidRecord,
   OrganizationRoundReader,
@@ -42,7 +42,7 @@ type RoundRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
   item_unobserved: number;
 }>;
 
-type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string }>;
+type BidRow = Readonly<{ auction_revision_id: string | bigint; opened_at_text: string; supplier_party_id: string | bigint; bid_rate: string; effective_amount: string | null; currency: string }>;
 
 /** 활성 build가 없으면 `source`가 null이고 줄이 없다. */
 export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: RoundSummarySource | null): SQL {
@@ -97,10 +97,10 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: 
                picked.organization_id, picked.organization_label, picked.display_bid_no, picked.title,
                picked.base_amount::text as base_amount, nullif(picked.planned_amount, 0)::text as planned_amount, picked.currency,
                picked.floor_rate::text as floor_rate, picked.roster_observed, picked.bidder_count,
-               picked.lowest_valid_rate::text as lowest_valid_rate,
-               0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_valid_rate,
+               picked.lowest_valid_rate::text as lowest_valid_rate, picked.lowest_valid_amount::text as lowest_valid_amount,
+               0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_amount, null::text as own_lowest_valid_rate,
                picked.valid_supplier_count, picked.solo_bid_code,
-               picked.award_supplier_party_id, picked.award_rate::text as award_rate,
+               picked.award_supplier_party_id, picked.award_rate::text as award_rate, picked.award_amount::text as award_amount,
                picked.winner_party_id, picked.winner_label, picked.items
           from picked
          order by picked.opened_at desc, picked.auction_attempt_id desc
@@ -110,12 +110,13 @@ export function organizationRoundsQuery(query: OrganizationRoundsQuery, source: 
 }
 
 /**
- * 최근 회차들의 명단 투찰률이다. 명단은 (개정본, 개찰 시각) 등호로 붙인다 — 장부 조각과 같은 연결이고, 개찰 시각 등호가 연도 파티션을 하나로
+ * 최근 회차들의 명단 투찰률과 금액이다. 명단은 (개정본, 개찰 시각) 등호로 붙인다 — 장부 조각과 같은 연결이고, 개찰 시각 등호가 연도 파티션을 하나로
  * 줄인다. 투찰률이 원천 자리표시자(0·200 넘음)인 줄은 점이 아니라 뺀다(장부의 `usableRate`).
  */
 export function organizationRoundBidsQuery(rounds: readonly { readonly revisionId: bigint; readonly openedAt: string }[]): SQL {
   return sql`
-    select bid.auction_revision_id, bid.opened_at::text as opened_at_text, bid.supplier_party_id, bid.bid_rate::text as bid_rate
+    select bid.auction_revision_id, bid.opened_at::text as opened_at_text, bid.supplier_party_id, bid.bid_rate::text as bid_rate,
+           bid.effective_amount::text as effective_amount, bid.currency
       from unnest(${bigintArrayLiteral(rounds.map((round) => round.revisionId))}::bigint[],
                   ${textArrayLiteral(rounds.map((round) => round.openedAt))}::timestamptz[]) as picked(revision_id, opened_at)
       join core.bid_submission bid
@@ -171,7 +172,9 @@ async function bidsOf(snapshot: AuctionReadDatabase, rounds: readonly { readonly
     const rate = observedBidRateValue(row.bid_rate);
     if (rate === null) continue;
     const key = `${bigintValue(row.auction_revision_id)}@${row.opened_at_text}`;
-    byRound.set(key, [...byRound.get(key) ?? [], { supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate }]);
+    byRound.set(key, [...byRound.get(key) ?? [], {
+      supplierPartyId: bigintValue(row.supplier_party_id), bidRate: rate, amount: moneyValue(row.effective_amount, row.currency, false),
+    }]);
   }
   return byRound;
 }

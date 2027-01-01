@@ -5,7 +5,7 @@
 import type { BaseRelativeBidRate, Clock, Money, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import { baseRelativeOf } from "../../application/auction-ledger-row";
+import { rosterValueOf } from "../../application/auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { rosterPublished } from "../../shared/roster-publication/application/roster-publication";
@@ -32,7 +32,7 @@ export interface AuctionRostersRecord {
 
 /**
  * 명단은 개찰 + 20분이 지나고 명단 블록을 관측한 공고에만 싣는다 — 결과 화면과 같은 경계라 같은 공고의 명단이 몇 분 사이 보였다 숨었다 하지
- * 않는다(12-14 결정 9). 투찰 %는 장부의 `baseRelativeOf`다(투찰률 × 예정가격 ÷ 기초금액). 예정가격을 모르면 %만 null이고 금액은 그대로 싣는다.
+ * 않는다(12-14 결정 9). 투찰 %는 장부와 같은 셈(`rosterValueOf`)이다. 예정가격을 모르면 %만 null이고 금액은 그대로 싣는다.
  */
 function viewOf(read: AuctionRosterBundleRead, asOf: Temporal.Instant): AuctionRosterBundleView {
   if (!rosterPublished(read.openedAt, asOf) || !read.rosterObserved) return { auctionAttemptId: read.auctionAttemptId, state: "pending" };
@@ -43,7 +43,7 @@ function viewOf(read: AuctionRosterBundleRead, asOf: Temporal.Instant): AuctionR
       supplierPartyId: row.supplierPartyId,
       name: row.name,
       amount: row.submittedAmount,
-      rate: row.bidRate === null || read.plannedAmount === null ? null : baseRelativeOf(row.bidRate, read.plannedAmount, read.baseAmount),
+      rate: rosterValueOf(row.submittedAmount, row.bidRate, read)?.rate ?? null,
       rank: row.rank,
       submittedAt: row.submittedAt,
     })),

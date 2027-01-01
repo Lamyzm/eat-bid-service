@@ -17,6 +17,7 @@ import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { LongComputation } from "../../../../platform/event-loop/long-computation";
+import { awardedBidLateral, lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import {
   awardDecisionOf,
   latestSoloBidLateral,
@@ -42,12 +43,15 @@ type ResultFactRow = Readonly<{
   floor_rate: string | null;
   roster_observed: boolean;
   lowest_valid_rate: string | null;
+  lowest_valid_amount: string | null;
   valid_supplier_count: number | string;
   solo_bid_code: string | null;
   award_supplier_party_id: string | bigint | null;
   award_rate: string | null;
+  award_amount: string | null;
   own_bid_count: number | string;
   own_lowest_rate: string | null;
+  own_lowest_amount: string | null;
   own_lowest_valid_rate: string | null;
   winner_party_id: string | bigint | null;
 }>;
@@ -84,7 +88,8 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
   const winner = winnerColumns(input.withWinner === true);
   return sql`
     with mine as materialized (
-      select own_bid.auction_attempt_id, own_bid.auction_revision_id, own_bid.opened_at, own_bid.supplier_party_id, own_bid.bid_rate
+      select own_bid.auction_attempt_id, own_bid.auction_revision_id, own_bid.opened_at, own_bid.supplier_party_id, own_bid.bid_rate,
+             own_bid.effective_amount
         from core.bid_submission own_bid
        where own_bid.supplier_party_id = any(${parties})
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
@@ -95,6 +100,7 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
       select summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, mine.supplier_party_id,
              count(*)::integer as bid_count,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)}) as lowest_rate,
+             ${lowestBidAmount(sql`mine`, usableRate(sql`mine`))} as lowest_amount,
              min(mine.bid_rate) filter (where ${usableRate(sql`mine`)} and mine.bid_rate >= summary.floor_rate) as lowest_valid_rate
         from (select distinct auction_attempt_id, auction_revision_id, opened_at from mine) candidate
         -- 업체 줄이 아니라 서로 다른 회차마다 찾는다. 그래야 추정 비용이 JIT 최적화 문턱(운영 50만) 아래에 머문다 — 넘으면 컴파일에만 0.9초가
@@ -115,15 +121,18 @@ export function resultFactsQuery(rounds: RoundSummaryRelation, input: ResultFact
            summary.floor_rate::text as floor_rate,
            -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
            revision.roster_submission_count is not null as roster_observed,
-           roster.lowest_valid_rate::text as lowest_valid_rate, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
+           roster.lowest_valid_rate::text as lowest_valid_rate, roster.lowest_valid_amount::text as lowest_valid_amount, roster.valid_supplier_count, solo_bid.code as solo_bid_code,
            award.supplier_party_id as award_supplier_party_id, award.awarded_rate::text as award_rate,
-           own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,
+           awarded_bid.effective_amount::text as award_amount,
+           own.bid_count as own_bid_count, own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
+           own.lowest_valid_rate::text as own_lowest_valid_rate,
            ${winner.column}
       from own
       cross join ${rounds.at(sql`own.auction_attempt_id`)} summary
       join core.auction_revision revision on revision.auction_revision_id = own.auction_revision_id
       -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique).
       left join core.award_decision award on award.auction_revision_id = own.auction_revision_id
+      ${awardedBidLateral(sql`award`, sql`own.opened_at`)}
       left join lateral (
         select ${validBidColumns(sql`bid`, sql`summary.floor_rate`)}
           from core.bid_submission bid
@@ -150,11 +159,13 @@ function factOf(row: ResultFactRow, withWinner: boolean): LedgerResultFactRecord
     rosterObserved: row.roster_observed,
     // 낙찰 결정이 관측된 회차는 명단을 훑지 않는다 — 집계가 빈 입력을 세어 null·0이다. 판정은 결정을 먼저 쓰므로 이 칸을 읽지 않는다.
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
+    lowestValidAmount: moneyValue(row.lowest_valid_amount, row.currency, false),
     validSupplierCount: Number(row.valid_supplier_count),
     soloBid: soloBidOf(row.solo_bid_code),
     awardDecision: awardDecisionOf(row),
     ownBidCount: Number(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
+    ownLowestAmount: moneyValue(row.own_lowest_amount, row.currency, false),
     ownLowestValidRate: observedBidRateValue(row.own_lowest_valid_rate),
     ...(withWinner ? { winnerPartyId: row.winner_party_id === null ? null : bigintValue(row.winner_party_id) } : {}),
   };

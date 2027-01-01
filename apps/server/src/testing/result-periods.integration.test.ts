@@ -144,6 +144,16 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         "8101:below-floor", "8104:won", "8105:failed", "8106:below-floor", "8108:failed", "8109:failed", "8301:won",
       ]);
 
+      // 두 SQL은 같은 줄의 금액을 읽는다(#1604) — 내가 넣은 금액, 결정이 가리키는 명단 줄의 금액, 결정이 없는 회차의 하한 위 최저 금액.
+      const amounts = (facts: typeof resultFacts) => facts.map((fact) => [
+        fact.auctionAttemptId,
+        [fact.ownLowestAmount, fact.awardDecision?.awardedAmount, fact.awardDecision === null ? fact.lowestValidAmount : null].map((money) => String(money?.amount)),
+      ] as const).sort(([left], [right]) => Number(left - right));
+      expect(amounts(resultFacts)).toEqual(amounts(ledgerFacts));
+      const amountsOf = new Map(amounts(resultFacts));
+      expect(amountsOf.get(8104n)).toEqual(["43120180.00", "43120180.00", "undefined"]);
+      expect(amountsOf.get(8301n)).toEqual(["450000.00", "undefined", "450000.00"]);
+
       // 공고를 고르면 구간 전체를 읽은 줄 가운데 그 공고의 줄만 같은 값으로 온다(#1451). 명단을 훑는 회차(8301)와 결정 회차(8104)를 함께 고른다.
       for (const auctionAttemptIds of [[8104n, 8301n], [8105n], [9999n], []]) {
         const chosen = await snapshot.run((handle) => results.findRosterResultFacts(handle, { ...input, auctionAttemptIds }));

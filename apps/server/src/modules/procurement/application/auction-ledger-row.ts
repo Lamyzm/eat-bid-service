@@ -2,9 +2,9 @@
  * @module 책임: 공고 장부 한 줄(공고 × 사업장)의 판정 규칙 — 하한·낙찰(관측된 낙찰 결정, 없으면 하한 위 최저와 단독입찰 규칙)·내 값·eatbid 값과 그 이용권 판정·이용권 전
  * 값, 그리고 기초금액 대비 %와 원 금액을 만드는 한 식 — 을 소유한다.
  *
- * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 비교는 모두 투찰률(예정가격 대비 %) 정수 산술로 하고, 화면에 보일 값은
- * 기초금액 대비 %(소수 넷째, 반올림) 하나와 그 %에서 `올림(기초금액 × % / 100)` 한 원 금액으로만 낸다. 보이는 소수로 비교하면
- * 반올림 하나가 하한 위·아래를 뒤집는다.
+ * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 승패와 하한 위아래는 모두 투찰률(예정가격 대비 %) 정수 산술로 정한다. 보이는 소수로
+ * 비교하면 반올림 하나가 하한 위·아래를 뒤집는다. 화면에 보일 투찰 값은 명단에 적힌 금액과 그 금액 ÷ 기초금액이다(#1604). 명단에 금액이 없는
+ * 투찰과 하한·eatbid 값만 기초금액 대비 %(소수 넷째, 반올림)에서 `올림(기초금액 × % / 100)`으로 금액을 만든다.
  */
 import {
   baseRelativeBidRate,
@@ -30,7 +30,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-r
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
  * 지표를 되짚을 수 있다(AGENTS 7).
  */
-export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-5";
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-6";
 
 export interface LedgerValue {
   readonly rate: BaseRelativeBidRate;
@@ -149,7 +149,7 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
 }
 
 /**
- * 확장이 본 넣은 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
+ * 관측한 투찰 금액을 기초금액 대비 %(소수 넷째, 반올림)와 함께 값으로 만든다: 금액 ÷ 기초금액 × 100. 금액은 관측 그대로다 — %에서 금액을
  * 다시 셈하면 올림 때문에 사장님이 넣은 금액과 1원이 달라진다. 기초금액이 0이면 %를 셀 수 없어 null이다.
  */
 export function submittedValueOf(amount: Money, baseAmount: Money): LedgerValue | null {
@@ -190,6 +190,16 @@ function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
 }
 
+/**
+ * 명단 투찰 하나의 값이다. 명단에 금액이 있으면 그 금액 그대로이고, 없을 때만 투찰률에서 환산한다. 투찰률은 소수 셋째 자리에서 버린 값이라 환산한 금액은
+ * 실제 투찰보다 몇 원에서 백여 원 낮고, 같은 투찰이 개찰 앞뒤로 다른 %가 된다(#1604). 단가로 적힌 공고처럼 %로 옮길 수 없는 공고는 금액이 있어도 null이다
+ * — 기초금액으로 나눈 값에 뜻이 없다(#905).
+ */
+export function rosterValueOf(amount: Money | null, rate: string | null, fact: LedgerAmounts): LedgerValue | null {
+  const converted = valueOf(rate, fact);
+  return converted === null || amount === null ? converted : submittedValueOf(amount, fact.baseAmount);
+}
+
 /** 투찰률 둘이 같은 값인가. 소수 셋째 자리까지 정수로 맞춰 견준다 — 문자열 꼴(`90.5`·`90.500`)이 달라도 같은 값이다. */
 export function sameRate(left: string, right: string): boolean {
   return scaled(left, 3) === scaled(right, 3);
@@ -214,18 +224,20 @@ export function sameRate(left: string, right: string): boolean {
  */
 export type LedgerRoundOutcomeFacts = LedgerAmounts & Pick<
   AuctionLedgerFactRecord,
-  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "validSupplierCount" | "soloBid"
+  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "lowestValidAmount" | "validSupplierCount" | "soloBid"
 >;
 
 export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
-  if (fact.awardDecision !== null) return { state: "awarded", winning: valueOf(fact.awardDecision.awardedRate, fact) };
+  if (fact.awardDecision !== null) {
+    return { state: "awarded", winning: rosterValueOf(fact.awardDecision.awardedAmount, fact.awardDecision.awardedRate, fact) };
+  }
   if (fact.floorRate === null || !fact.rosterObserved) return { state: "undetermined" };
   if (fact.lowestValidRate === null) return { state: "failed" };
   if (fact.validSupplierCount === 1) {
     if (fact.soloBid === "not-allowed") return { state: "failed" };
     if (fact.soloBid === null) return { state: "undetermined" };
   }
-  return { state: "awarded", winning: valueOf(fact.lowestValidRate, fact) };
+  return { state: "awarded", winning: rosterValueOf(fact.lowestValidAmount, fact.lowestValidRate, fact) };
 }
 
 /**
@@ -234,7 +246,7 @@ export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
  */
 export type LedgerResultFacts = LedgerRoundOutcomeFacts & Pick<
   AuctionLedgerFactRecord,
-  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestValidRate"
+  "supplierPartyId" | "ownBidCount" | "ownLowestRate" | "ownLowestAmount" | "ownLowestValidRate"
 >;
 
 /** 낙찰은 결과 판정과 같은 길로 가린다 — 결과가 낙찰이 아니면 이 업체도 낙찰이 아니다. */
@@ -249,7 +261,7 @@ function ownOf(fact: LedgerResultFacts, outcome: LedgerOutcome): LedgerOwnBid | 
   if (fact.ownBidCount === 0) return null;
   const rate = fact.ownLowestRate;
   return {
-    value: valueOf(rate, fact),
+    value: rosterValueOf(fact.ownLowestAmount, rate, fact),
     belowFloor: rate === null || fact.floorRate === null ? null : scaled(rate, 3) < scaled(fact.floorRate, 3),
     won: wonBy(fact, outcome),
   };

@@ -3,7 +3,7 @@
  * 품목별 회차 수와 회차 요약 build 계보 — 의 port와 record를 정의한다(#1245).
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
-import type { ObservedBidRate, Temporal } from "@eatbid/domain";
+import type { Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { RoundSummaryBasis } from "../../../../platform/database/round-summary/round-summary-basis";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
@@ -27,6 +27,8 @@ export interface OrganizationRoundsQuery {
 export interface OrganizationRoundBidRecord {
   readonly supplierPartyId: bigint;
   readonly bidRate: ObservedBidRate;
+  /** 명단에 적힌 금액이다. 원천이 금액을 주지 않은 줄이면 null이다. */
+  readonly amount: Money | null;
 }
 
 export interface OrganizationRoundRead {

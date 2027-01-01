@@ -45,8 +45,10 @@ function fact(supplierPartyId: bigint, overrides: Partial<AuctionLedgerFactRecor
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 0,
     ownLowestRate: null,
+    ownLowestAmount: null,
     ownLowestValidRate: null,
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -204,6 +206,28 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     expect([lost!.shownValue, lost!.sameAsShown]).toEqual([{ state: "none", reason: "not-computed" }, null]);
     expect(record.roundSummaryBuildId).toBe(601n);
     expect(record.learnedValueBuild?.buildId).toBe(900n);
+  });
+
+  test("넣은 금액, 낙찰 금액, eatbid 값과 같은지, %p 차는 모두 명단에 적힌 금액으로 낸다", async () => {
+    const won = (amount: string) => krw(canonicalDecimal(amount, 2));
+    // 투찰률이 90.000으로 같아도 금액이 다르면 다르게 넣은 것이다. 1번 업체의 eatbid 값은 900,000원이다.
+    const rows = async (amount: string) => {
+      const awardDecision = { supplierPartyId: 7701n, awardedRate: observedBidRate("90.000"), awardedAmount: won(amount) };
+      const record = await right(harness({
+        now: "2026-11-05T05:20:00Z",
+        facts: [
+          fact(7701n, { ...own("90.000"), ownLowestAmount: won(amount), awardDecision }),
+          fact(7702n, { ...own("90.500"), ownLowestAmount: won("905007.00"), awardDecision }),
+          fact(7703n, { awardDecision }),
+        ],
+      }));
+      if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
+      if (record.outcome.state !== "awarded") throw new Error("낙찰이어야 한다");
+      expect(record.outcome.winning?.amount).toEqual(won(amount));
+      return record.rows.slice(0, 2).map((row) => [row.bid?.amount.amount as string, row.sameAsShown, row.gapPp as string]);
+    };
+    expect(await rows("900000.00")).toEqual([["900000.00", true, "0.0000"], ["905007.00", null, "0.5007"]]);
+    expect(await rows("900007.00")).toEqual([["900007.00", false, "0.0000"], ["905007.00", null, "0.5000"]]);
   });
 
   test("나누는 계정은 따로 계산한 값이 아니라 받은 값을 보이고, 넣은 금액도 그 값과 견준다(#1416)", async () => {

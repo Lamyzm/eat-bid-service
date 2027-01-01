@@ -21,7 +21,7 @@ export const maxAuctionRosterIds = 48;
 export const maxAuctionRosterBundleRows = 2_048;
 
 /**
- * 명단 한 줄이다. 값은 기초금액 대비 %다(투찰률 × 예정가격 ÷ 기초금액, 장부·학교 회차 점과 같은 셈). 예정가격을 몰라 옮길 수 없으면 `rate`가
+ * 명단 한 줄이다. 값은 기초금액 대비 %다(장부 `AuctionLedgerValue`·학교 회차 점과 같은 셈). 예정가격을 몰라 옮길 수 없으면 `rate`가
  * null이다. `amount`는 업체가 넣은 금액(eaT `EFT_ALL_AMT`)이고 관측하지 못했으면 null이다 — 원천 계산 금액은 자리표시자가 있어 싣지 않는다(ADR 0041).
  * `rank`는 eaT가 매긴 원천 순위다. 하한 위 최저로 정하는 낙찰 순위와 다를 수 있다.
  */

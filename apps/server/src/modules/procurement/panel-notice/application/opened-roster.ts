@@ -4,7 +4,7 @@
  */
 import type { Money } from "@eatbid/domain";
 
-import { baseRelativeOf, belowFloorAmount, compareAmounts, compareBidRates, ledgerAmount, type LedgerValue } from "../../application/auction-ledger-row";
+import { belowFloorAmount, compareAmounts, compareBidRates, rosterValueOf, type LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerFactRecord } from "../../application/auction-ledger-reader";
 import type { AuctionRosterRecord, RosterSubmissionRecord } from "../../application/auction-roster-reader";
 
@@ -59,13 +59,12 @@ export function placeOf(roster: OpenedRoster, supplierPartyId: bigint): number |
   return 1 + new Set(ahead.map(({ row }) => row.supplierPartyId)).size;
 }
 
-/** 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다. 값은 낙찰값과 같은 길(투찰률 × 예정가격 ÷ 기초금액)로 만든다. */
+/** 낙찰 업체를 뺀 하한 이상 가운데 가장 낮은 업체다. 값은 낙찰값과 같은 셈(`rosterValueOf`)이다. */
 export function runnerUpOf(roster: OpenedRoster, winnerPartyId: bigint): { readonly name: string | null; readonly value: LedgerValue } | null {
   const next = standingBids(roster)?.find(({ row }) => row.supplierPartyId !== winnerPartyId);
-  const { plannedAmount, baseAmount } = roster.floorFacts;
-  if (next === undefined || plannedAmount === null) return null;
-  const rate = baseRelativeOf(next.row.bidRate, plannedAmount, baseAmount);
-  return rate === null ? null : { name: next.row.supplierName, value: { rate, amount: ledgerAmount(baseAmount, rate) } };
+  if (next === undefined) return null;
+  const value = rosterValueOf(next.amount, next.row.bidRate, roster.floorFacts);
+  return value === null ? null : { name: next.row.supplierName, value };
 }
 
 /**

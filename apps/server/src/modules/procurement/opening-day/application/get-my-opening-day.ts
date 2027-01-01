@@ -38,7 +38,7 @@ export interface MyOpeningDayRowRecord {
   readonly registeredBusinessId: bigint;
   /** 이 공고에 넣은 내 줄 가운데 대표인가다. 고르는 규칙은 결과 화면과 같다(`representativeOf`). */
   readonly representative: boolean;
-  /** 명단에 적힌 금액이다. `own.value`는 투찰률에서 환산한 값이라 몇 원 다를 수 있다. */
+  /** 명단에 적힌 금액이다. `own.value`의 금액과 같다(#1604). 단가 공고는 `own.value`가 없어도 이 금액은 있다. */
   readonly submittedAmount: Money | null;
   readonly awardedAmount: Money | null;
   readonly rank: number | null;

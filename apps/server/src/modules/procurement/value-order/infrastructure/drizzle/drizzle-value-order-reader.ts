@@ -26,6 +26,7 @@ import {
   observedLabel,
   type EligibilityAreaJson,
 } from "../../../infrastructure/drizzle/postgres-row-values";
+import { lowestBidAmount } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import type {
   ValueOrderBidRecord,
   ValueOrderBusinessRecord,
@@ -209,7 +210,7 @@ function valueOrderBusinessesQuery(registeredBusinessIds: readonly bigint[]): SQ
 function valueOrderRoundsQuery(roundRows: SQL, input: RoundsInput): SQL {
   const attempts = ids(input.auctionAttemptIds);
   const selected = sql`(select * from ${roundRows} chosen where chosen.auction_attempt_id = any(${attempts})) summary`;
-  const lowest = (condition: SQL) => sql`(array_agg(bid.effective_amount order by bid.bid_rate, bid.bid_submission_id) filter (where ${condition}))[1]`;
+  const lowest = (condition: SQL) => lowestBidAmount(sql`bid`, condition);
   const usable = usableRate(sql`bid`);
   const valid = sql`${usable} and bid.bid_rate >= rounds.floor_rate`;
   return sql`
@@ -237,7 +238,9 @@ function valueOrderRoundsQuery(roundRows: SQL, input: RoundsInput): SQL {
            -- 줄 수 0은 "아무도 넣지 않았다"가 아니라 명단을 아직 받지 못한 개정본이다(ADR 0041). 여기서 거르지 않으면 모든 사업장이 안 넣음이 된다.
            (rounds.roster_observed and rounds.bidder_count > 0) as roster_observed,
            revision.source_status is not distinct from ${FAILED_STATUS_NAME}::text as source_failed, rounds.bidder_count, rounds.lowest_valid_rate::text as lowest_valid_rate,
+           rounds.lowest_valid_amount::text as lowest_valid_amount,
            rounds.valid_supplier_count, rounds.solo_bid_code, rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
+           rounds.award_amount::text as award_amount,
            rounds.winner_party_id, rounds.winner_label,
            own.supplier_party_id::text as asked_supplier_party_id, coalesce(own.bid_count, 0) as own_bid_count,
            own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate,

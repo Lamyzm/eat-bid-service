@@ -33,8 +33,8 @@ describe("개찰한 공고의 명단 셈", () => {
     expect([3n, 5n, 6n, 9n].map((party) => ownBelowFloor(roster, party))).toEqual([false, true, null, null]);
   });
 
-  test("낙찰 업체 다음으로 낮은 업체와 값을 낸다", () => {
-    expect(runnerUpOf(roster, 1n)).toMatchObject({ name: "다 업체", value: { rate: "90.1000", amount: { amount: "901000.00" } } });
+  test("낙찰 업체 다음으로 낮은 업체와 명단에 적힌 그 금액을 낸다", () => {
+    expect(runnerUpOf(roster, 1n)).toMatchObject({ name: "다 업체", value: { rate: "90.1001", amount: { amount: "901000.50" } } });
     expect(runnerUpOf(rosterOf([rosterRow(1n, "900020.00", "90.002")]), 1n)).toBeNull();
   });
 
