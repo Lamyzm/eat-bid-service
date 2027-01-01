@@ -4,6 +4,7 @@ import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain"
 import {
   directSnapshot, MemoryPastNoticeReader, pastAuctionsFrom, pastNumberOf, pastTicketOf, PAST_BASE, PAST_OWN_CELL, PAST_WORKSPACE, type PastAuction,
 } from "../../../../../../fixtures/past-splits.fixture";
+import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import { bidsOf, MemoryTicketStore, profileOf, TICKET_NOW } from "../../../../../../fixtures/ticket-values.fixture";
 import type { RegisteredBusinessRecord } from "../../../../account/application/account-repository";
 import { readReplayValues, replayKey, type FirmReplayRecord, type LedgerReplay, type ReplayValueReader } from "../../../application/auction-ledger-replay";
@@ -146,7 +147,7 @@ describe("번호표 스위치가 켜진 서버의 지난 값", () => {
   test("방식 줄(K2·V6·B0)은 업체를 따로 본 성적 그대로다", async () => {
     const { read, replay, june } = harness();
     const record = await read(all(june.slice(0, 1)));
-    const plain = await replay.read({ supplierPartyIds: PARTIES, auctionAttemptIds: [june[0]!.id] });
+    const plain = await replay.read({ supplierPartyIds: PARTIES, auctionAttemptIds: [june[0]!.id] }, new LongComputation());
     expect(record.unsplit.byParty.get(72n)!.rounds.get(june[0]!.id)).toEqual(plain.byParty.get(72n)!.rounds.get(june[0]!.id)!);
     expect(record.build).toEqual(BUILD);
   });

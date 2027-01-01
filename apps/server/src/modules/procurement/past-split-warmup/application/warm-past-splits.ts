@@ -8,6 +8,7 @@ import type { Clock } from "@eatbid/domain";
 import type { OnApplicationBootstrap, OnApplicationShutdown } from "@nestjs/common";
 
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../platform/event-loop/long-computation";
 import { RESULT_PERIODS_FIRST_MONTH } from "../../application/get-my-result-periods";
 import { spanThrough, type MyResultTallyReader } from "../../application/my-result-tallies";
 
@@ -49,7 +50,7 @@ export class WarmPastSplits implements OnApplicationBootstrap, OnApplicationShut
       if (this.#stopped) return;
       // 결과 화면의 기록 전부다. 홈·결과·장부가 묻는 지난 공고가 모두 이 안에 있다.
       const { asOf, span } = spanThrough(RESULT_PERIODS_FIRST_MONTH, this.clock);
-      await this.tallies.read(this.snapshot, { workspaceId, businessIds: null, span, asOf }).catch((error: unknown) => this.fail(error));
+      await this.tallies.read(this.snapshot, { work: new LongComputation(), workspaceId, businessIds: null, span, asOf }).catch((error: unknown) => this.fail(error));
     }
   }
 

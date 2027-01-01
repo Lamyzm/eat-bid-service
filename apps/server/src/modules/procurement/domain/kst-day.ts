@@ -5,7 +5,7 @@
  * 일반 문자열로 나르면 마감이 몰린 날짜와 아무 문자열이 같은 타입이 된다(AGENTS 15).
  */
 import { Temporal } from "@eatbid/domain";
-import { KST_TIME_ZONE, kstCalendarDayOf } from "./kst-month";
+import { KST_TIME_ZONE, kstCalendarDayOf, kstMonth, type KstMonth } from "./kst-month";
 
 declare const kstDateBrand: unique symbol;
 
@@ -42,6 +42,23 @@ export function kstDayAfter(date: KstDate): Temporal.Instant {
 export function kstDateOf(instant: Temporal.Instant): KstDate {
   const { year, month, day } = kstCalendarDayOf(instant);
   return kstDate(`${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`);
+}
+
+/**
+ * 시각이 속한 날과 달을 함께 내되 같은 시각은 한 번만 바꾸는 함수를 만든다. 한 공고에 넣은 사업장들의 줄은 모두 같은 개찰 시각이고, 같은 시각에
+ * 개찰하는 공고도 많다(#1451).
+ */
+export function kstCalendarLookup(): (instant: Temporal.Instant) => { readonly day: KstDate; readonly month: KstMonth } {
+  const known = new Map<number, { readonly day: KstDate; readonly month: KstMonth }>();
+  return (instant) => {
+    const at = instant.epochMilliseconds;
+    const found = known.get(at);
+    if (found !== undefined) return found;
+    const day = kstDateOf(instant);
+    const calendar = { day, month: kstMonth(day.slice(0, 7)) };
+    known.set(at, calendar);
+    return calendar;
+  };
 }
 
 /** 달력에서 날 수만큼 옮긴 날이다. 음수면 지난 날이다. */

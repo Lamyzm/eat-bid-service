@@ -144,6 +144,12 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
         "8101:below-floor", "8104:won", "8105:failed", "8106:below-floor", "8108:failed", "8109:failed", "8301:won",
       ]);
 
+      // 공고를 고르면 구간 전체를 읽은 줄 가운데 그 공고의 줄만 같은 값으로 온다(#1451). 명단을 훑는 회차(8301)와 결정 회차(8104)를 함께 고른다.
+      for (const auctionAttemptIds of [[8104n, 8301n], [8105n], [9999n], []]) {
+        const chosen = await snapshot.run((handle) => results.findRosterResultFacts(handle, { ...input, auctionAttemptIds }));
+        expect(chosen).toEqual(resultFacts.filter((fact) => auctionAttemptIds.includes(fact.auctionAttemptId)));
+      }
+
       const periods = new GetMyResultPeriods(snapshot, new MyResultTallyReader(
         new DrizzleRegisteredBusinessReader(), new DrizzleAuctionLedgerReader(), ledgerRows, results, new AccountReplayValues(replay),
       ), ledgerRows, clock);
