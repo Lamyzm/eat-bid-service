@@ -3,7 +3,7 @@
  * 하한 아래는 0이다.
  */
 import type { OrganizationRoundsRead } from '@/api/organizations';
-import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
+import { compareInstants, instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
 import { monthDayText } from './clock-text';
 import { firmNameOf } from './names';
@@ -82,6 +82,13 @@ function roundOf(round: RoundsResponse['rounds'][number]): Round {
         rate: rateOf(point.rate.value)
       })) ?? null
   };
+}
+
+/** 이 시각보다 먼저 개찰한 회차다. 시각을 모르면 모두다. */
+export function roundsBefore(rounds: readonly Round[], openedAt: string | null): readonly Round[] {
+  return openedAt === null
+    ? rounds
+    : rounds.filter((round) => compareInstants(round.openedAt, openedAt) < 0);
 }
 
 /** 이 업체가 넣은 값이다. 여러 번 적힌 명단에서는 가장 낮은 값이 그 업체의 값이다. */

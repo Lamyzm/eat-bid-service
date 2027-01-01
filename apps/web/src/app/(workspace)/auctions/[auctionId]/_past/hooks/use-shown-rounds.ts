@@ -3,6 +3,7 @@
 
 import { useMemo } from 'react';
 
+import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useRoundBook } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-round-book';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { withPoints } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
@@ -14,12 +15,16 @@ export function useShownRounds(
   timed: readonly Round[],
   all: readonly Round[]
 ) {
+  const openId = useAuctionScope().notice.auctionId;
   const awarded = useMemo(() => timed.filter(({ win }) => win !== null), [timed]);
   const everyAwarded = useMemo(() => all.filter(({ win }) => win !== null), [all]);
-  const compared = useMemo(() => comparedOf({ compared: chosen }, awarded), [chosen, awarded]);
+  const compared = useMemo(
+    () => comparedOf({ compared: chosen }, awarded, openId),
+    [chosen, awarded, openId]
+  );
   const bare = useMemo(
-    () => shownRounds({ mode, recent }, compared, awarded, everyAwarded),
-    [mode, recent, compared, awarded, everyAwarded]
+    () => shownRounds({ mode, recent }, { compared, awarded, everyAwarded, openId }),
+    [mode, recent, compared, awarded, everyAwarded, openId]
   );
   const newestFirst = useMemo(() => bare.toReversed().map(({ auctionId }) => auctionId), [bare]);
   const { book, waiting, failed } = useRoundBook(newestFirst);

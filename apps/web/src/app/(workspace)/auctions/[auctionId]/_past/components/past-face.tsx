@@ -1,6 +1,6 @@
 /**
- * @module 책임: 지난 낙찰 칸의 기본 모습 — 가장 최근 낙찰값과 하한과의 차이, 최근 공고들의 그림과 켜고 끄는 범례 — 을 그린다. 명단이 나오기 전이면 맨 오른쪽에 `이번` 열이
- * 선다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다.
+ * @module 책임: 지난 낙찰 칸의 기본 모습 — 이 공고나 가장 최근 낙찰값과 하한과의 차이, 그 앞뒤 공고들의 그림과 켜고 끄는 범례 — 을 그린다. 명단이 나오기 전이면 맨
+ * 오른쪽에 `이번` 열이 선다. 폭이 좁으면 보이는 공고 수와 값표의 이름을 줄인다.
  */
 'use client';
 
@@ -21,19 +21,24 @@ import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
 import { gapOf, gapSize, rateDigits } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
 import { crowdPath } from '../utils/past-crowd';
 import { pastPlot } from '../utils/past-plot';
 import { pastScale } from '../utils/past-scale';
 import { faceSeries, seenSeries, type PastSeries } from '../utils/past-series';
 import { nowTags, pastTags } from '../utils/past-tags';
-import { lineShown, roundsAround, shownIndexOf, type PastView } from '../utils/past-view';
+import {
+  faceRounds,
+  lineShown,
+  roundsAround,
+  shownIndexOf,
+  type PastView
+} from '../utils/past-view';
 import { OPEN_NOTICE } from '../utils/round-head';
 import { NowMarks } from './now-marks';
 import { PastAxis, PastPlotLayers, PastTags } from './past-plot';
 
-const MOST = 12;
 /** 달마다의 낙찰값(`88.619`)이 이웃과 떨어져 읽히는 열의 폭이다. 이만큼 못 서면 오래된 공고부터 뺀다. */
 const COLUMN = 50;
 /** 좁은 칸은 열도 좁아 `12월 90%`가 이웃한 달에 닿는다. */
@@ -51,6 +56,7 @@ export function PastFace({
   openId,
   standing,
   values,
+  isReading,
   now,
   shown,
   onShow
@@ -60,14 +66,16 @@ export function PastFace({
   readonly openId: string;
   readonly standing: OwnBusiness | null;
   readonly values: EatbidValues;
+  /** 고른 사업장의 값을 아직 읽는 중이다. */
+  readonly isReading: boolean;
   /** 명단이 나온 공고는 지난 공고 가운데 하나라 null이다. */
   readonly now: NowColumn | null;
   /** 펼친 칸과 함께 쓰는 켠 줄이다. */
   readonly shown: PastView['shown'];
   readonly onShow: (key: string, on: boolean) => void;
 }) {
-  const awarded = rounds.filter(({ win }) => win !== null);
-  const last = awarded[shownIndexOf(awarded, openId)];
+  const recent = faceRounds(rounds, openId);
+  const last = recent[shownIndexOf(recent, openId)];
   if (last === undefined || last.win === null)
     return (
       <>
@@ -78,14 +86,13 @@ export function PastFace({
         <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
       </>
     );
-  const recent = roundsAround(awarded, openId, MOST);
-  const series = faceSeries(recent, standing, values, now);
+  const series = faceSeries(recent, standing, values, { now, isReading });
   const isOn = (key: string) => lineShown(shown, key, true);
   return (
     <>
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
-        {last.monthDay} {last.win.name} 낙찰
+        {recentDay(last, recent.at(-1))} {last.win.name} 낙찰
         {last.floor === null
           ? null
           : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
@@ -101,7 +108,7 @@ export function PastFace({
         </LegendToggles>
       </TileLegend>
       <TileFigure>
-        <BoardPlot label='이 학교 최근 공고의 낙찰값, 하한, 참여 업체 값'>
+        <BoardPlot label='이 학교 공고의 낙찰값, 하한, 참여 업체 값'>
           {({ width, height }) => (
             <FacePlot
               width={width}

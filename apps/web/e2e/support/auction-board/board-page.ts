@@ -18,6 +18,8 @@ export const NOTICE = {
   notEntered: '9313',
   /** 내 사업장이 한 곳도 넣지 않은, 유찰된 공고다. */
   failedNotEntered: '9314',
+  /** 한 해 앞에 개찰한 육류 공고다. 앞뒤로 같은 품목의 공고가 이어진다. */
+  longAgo: '9412',
   readFailure: '9308',
   slow: '9309'
 } as const;

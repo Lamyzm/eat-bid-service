@@ -1,6 +1,6 @@
 /**
  * @module 책임: 상세의 지난 낙찰과 지역 낙찰률에 이번 공고의 값이 함께 서는지, 범례로 줄을 켜고 끄고 접었다 펴도 보던 조건이 남는지, 지금 연 공고의 표시가 다른 공고를 골라도
- * 남는지 확인한다(#1547). 이름과 숫자는 모두 지어낸 것이다.
+ * 남는지, 오래된 공고를 열면 앞뒤 공고가 함께 서는지 확인한다(#1547). 이름과 숫자는 모두 지어낸 것이다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -104,4 +104,55 @@ test('지난 공고를 열면 그 공고가 골라지고, 다른 공고를 눌�
   await page.keyboard.press('ArrowLeft');
   await expect(tile(page, 'past').getByRole('heading', { level: 3 }).first()).not.toHaveText(first);
   await expect(mark).toHaveCount(1);
+});
+
+test('오래된 공고를 열면 그 앞뒤의 공고가 함께 서고 `최근`이라고 부르지 않는다', async ({
+  page
+}) => {
+  await openNotice(page, NOTICE.longAgo);
+  await expect(figure(page, 'past').getByText('이 공고', { exact: true })).toBeVisible();
+  const around = async () => {
+    const heads = await tile(page, 'past').getByRole('columnheader').allInnerTexts();
+    const rounds = heads.slice(1);
+    const at = rounds.findIndex((text) => text.includes('이 공고'));
+    return { before: at, after: rounds.length - 1 - at };
+  };
+  await pressTile(page, 'past');
+  await opened(page, 'past');
+  const beside = await around();
+  expect(beside.before).toBeGreaterThan(0);
+  expect(beside.after).toBeGreaterThan(0);
+
+  await tile(page, 'past')
+    .getByRole('button', { name: /앞뒤 12건/ })
+    .click();
+  await expect(page.getByRole('radio', { name: '이 공고 앞뒤 12건' })).toBeChecked();
+  await expect(page.getByText('이 공고가 든 2년의 낙찰', { exact: true })).toBeVisible();
+});
+
+test.describe('휴대폰', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('추천이 있는 공고에서도 없는 공고에서도 사업장을 바꿀 때 지난 낙찰 그림의 자리와 높이가 그대로다', async ({
+    page
+  }) => {
+    for (const notice of [NOTICE.upcoming, NOTICE.upcomingOtherFloor]) {
+      await openNotice(page, notice);
+      const plotBox = async () => {
+        const box = (await figure(page, 'past').locator('svg').first().boundingBox())!;
+        return { y: Math.round(box.y), height: Math.round(box.height) };
+      };
+      await settled(page);
+      const scroll = () => page.evaluate(() => window.scrollY);
+      const top = await scroll();
+      const before = await plotBox();
+      for (const name of ['들꽃축산', '맑은샘식품', '온누리미트']) {
+        await pickStanding(page, name);
+        const after = await plotBox();
+        expect({ ...after, y: after.y + (await scroll()) - top }, `${notice} ${name}`).toEqual(
+          before
+        );
+      }
+    }
+  });
 });

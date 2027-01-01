@@ -69,18 +69,24 @@ describe('넣지 않은 이 공고에서 받은 추천', () => {
 
 describe('접힌 지난 낙찰의 범례', () => {
   test('사업장, 실제 낙찰, 추천의 차례로 하나씩 선다', () => {
-    expect(faceSeries(ROUNDS, STANDING, VALUES, null).map(({ name }) => name)).toEqual([
-      '가나푸드',
-      '실제 낙찰',
-      'eatbid 추천'
-    ]);
+    expect(
+      faceSeries(ROUNDS, STANDING, VALUES, { now: null, isReading: false }).map(({ name }) => name)
+    ).toEqual(['가나푸드', '실제 낙찰', 'eatbid 추천']);
   });
 
   test('이 학교에 넣은 적이 없어도 이번 공고에 값이 있으면 그 줄이 선다', () => {
-    const namesOf = (now: Parameters<typeof faceSeries>[3]) =>
-      faceSeries(FRESH, STANDING, valuesOf([]), now).map(({ name }) => name);
+    const namesOf = (now: Parameters<typeof faceSeries>[3]['now']) =>
+      faceSeries(FRESH, STANDING, valuesOf([]), { now, isReading: false }).map(({ name }) => name);
     expect(namesOf(null)).toEqual(['실제 낙찰']);
     expect(namesOf({ mine: null, eatbid: rateOf('88.620') })).toEqual(['실제 낙찰', 'eatbid 추천']);
     expect(namesOf({ mine: rateOf('88.700'), eatbid: rateOf('88.620') })).toHaveLength(3);
+  });
+
+  test('추천을 읽는 동안에는 값이 없어도 추천 줄을 빼지 않는다', () => {
+    const reading = { now: null, isReading: true };
+    expect(faceSeries(FRESH, STANDING, valuesOf([]), reading).map(({ name }) => name)).toEqual([
+      '실제 낙찰',
+      'eatbid 추천'
+    ]);
   });
 });

@@ -22,7 +22,8 @@ const PastFull = lazyFull(() => import('./past-full'));
 export function PastTile() {
   const { notice } = useAuctionScope();
   const rounds = useRounds();
-  const values = useOfferedValues(useEatbidValues());
+  const read = useEatbidValues();
+  const values = useOfferedValues(read);
   const { standing } = useStanding();
   const picks = usePastView(notice.items);
   const now = useNowColumn();
@@ -35,6 +36,7 @@ export function PastTile() {
             openId={notice.auctionId}
             standing={standing}
             values={values}
+            isReading={read.kind === 'pending'}
             now={now}
             shown={picks.view.shown}
             onShow={picks.showLine}

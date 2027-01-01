@@ -139,6 +139,7 @@ function PastBoard({
             all={choices.everyAwarded}
             timed={choices.awarded}
             compared={choices.compared}
+            openId={notice.auctionId}
             active={pickedRound?.auctionId ?? null}
             firstItems={notice.items}
           />

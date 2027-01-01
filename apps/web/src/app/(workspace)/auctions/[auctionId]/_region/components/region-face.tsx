@@ -88,7 +88,8 @@ function Bars({
   const rise = Math.max(...around.map(({ count }) => heightOf(count)));
   return (
     <div aria-hidden className='flex h-full flex-col'>
-      <div className={cn('relative flex min-h-0 flex-1 items-end', mark && 'mt-5')}>
+      {/* 막대 위의 숫자가 설 자리는 값이 없을 때도 비워 둔다. 값이 들어올 때 막대의 높이가 바뀌지 않는다. */}
+      <div className='relative mt-5 flex min-h-0 flex-1 items-end'>
         {bars.map(({ from, count }, index) => (
           <span key={from} className='flex h-full min-w-0 flex-1 items-end px-px'>
             <span

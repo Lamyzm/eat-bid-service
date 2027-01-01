@@ -48,12 +48,19 @@ export function seenSeries(
   return series.filter(({ rateOf }) => rounds.some((round) => rateOf(round) !== null));
 }
 
-/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 지난 회차와 이번 공고에 값이 하나도 없는 줄은 뺀다. */
+/** 접힌 칸의 줄이다. 옆으로 벌려 서는 차례이기도 하다. 지난 회차와 이번 공고에 값이 하나도 없는 줄은 뺀다. 추천은 읽는 동안에도 남긴다 — 사업장을 바꿀 때마다 범례에서 빠졌다 들어오면 옆의 단추가 밀린다. */
 export function faceSeries(
   rounds: readonly Round[],
   standing: OwnBusiness | null,
   values: EatbidValues,
-  now: Pick<NowColumn, 'mine' | 'eatbid'> | null
+  {
+    now,
+    isReading
+  }: {
+    readonly now: Pick<NowColumn, 'mine' | 'eatbid'> | null;
+    /** 고른 사업장의 추천을 아직 읽는 중이다. */
+    readonly isReading: boolean;
+  }
 ): readonly PastSeries[] {
   const party = standing?.supplierPartyId ?? null;
   const all: readonly PastSeries[] = [
@@ -79,7 +86,10 @@ export function faceSeries(
     },
     recommendedSeries(values)
   ];
-  const coming = [now?.mine == null ? null : 'mine', now?.eatbid == null ? null : 'eatbid'];
+  const coming = [
+    now?.mine == null ? null : 'mine',
+    isReading || now?.eatbid != null ? 'eatbid' : null
+  ];
   const seen = seenSeries(all, rounds);
   return all.filter((line) => seen.includes(line) || coming.includes(line.key));
 }

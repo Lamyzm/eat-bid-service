@@ -7,7 +7,7 @@ import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
-import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
+import { usePriorRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-prior-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
 import { ownValuesIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { crowdGuess } from '../utils/crowd';
@@ -18,7 +18,7 @@ import { useRebid } from './use-rebid';
 export function useProgress(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
   const { businesses, standing, registered, pick } = useStanding();
-  const rounds = useRounds();
+  const rounds = usePriorRounds();
   const now = useNow(outcome.asOf);
   const rebid = useRebid(outcome.state === 'opened');
   const progress =
