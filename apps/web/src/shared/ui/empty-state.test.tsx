@@ -46,6 +46,12 @@ describe('빈 상태와 읽기 실패 덩이', () => {
     expect(only.textContent).toBe('감시 기록이 없어요');
   });
 
+  test('다시 읽는 중에는 다시 시도가 잠기고 실패 글은 그대로 있다', () => {
+    const screen = render(<ReadFailure subject='전화할 곳' onRetry={() => {}} retrying />);
+    expect(screen.getByRole('alert').textContent).toContain('전화할 곳');
+    expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   test('읽기 실패는 알림으로 읽히고, 다시 시도는 넘긴 다시 읽기를 부른 뒤 초점을 제목으로 돌린다', async () => {
     const user = userEvent.setup();
     let retried = 0;

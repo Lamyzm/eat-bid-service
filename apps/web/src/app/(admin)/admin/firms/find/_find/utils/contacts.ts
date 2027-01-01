@@ -6,6 +6,8 @@ import { dateText } from '@/shared/lib/kst-text';
 
 /** 날짜는 KST의 `YYYY-MM-DD`다. 글자로 견주어도 차례가 맞는다. */
 export interface FirmContact {
+  readonly contacted: boolean;
+  /** 연락한 적이 없거나, 배포가 겹치는 동안 옛 서버가 날짜 없이 답했으면 null이다. */
   readonly lastOn: string | null;
   readonly nextOn: string | null;
   /** 다시 연락할 날이 오늘이거나 지났다. */
@@ -20,15 +22,20 @@ export function contactsOf(
   today: string
 ): Contacts {
   return new Map(
-    firms.map(({ supplierPartyId, lastContactedOn: lastOn, nextContactOn: nextOn }) => [
+    firms.map(({ supplierPartyId, contacted, lastContactedOn, nextContactOn: nextOn }) => [
       supplierPartyId,
-      { lastOn, nextOn, due: nextOn !== null && nextOn <= today }
+      {
+        contacted,
+        lastOn: lastContactedOn ?? null,
+        nextOn,
+        due: nextOn !== null && nextOn <= today
+      }
     ])
   );
 }
 
 const FITS: Readonly<Record<ContactFilter, (contact: FirmContact) => boolean>> = {
-  contacted: ({ lastOn }) => lastOn !== null,
+  contacted: ({ contacted }) => contacted,
   due: ({ due }) => due
 };
 

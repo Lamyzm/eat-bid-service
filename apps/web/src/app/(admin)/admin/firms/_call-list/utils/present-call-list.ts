@@ -49,7 +49,9 @@ export function recordFirmsText(firms: RecordFirms): string | null {
     right.sentOn.localeCompare(left.sentOn)
   );
   if (latest === undefined) return null;
-  const text = `${latest.supplierLabel ?? UNNAMED_FIRM} ${dateText(latest.sentOn)}`;
+  // 좁은 칸에서 `12월`과 `28일`이 두 줄로 나뉘지 않게 날짜 안의 빈칸을 붙인다.
+  const sentOn = dateText(latest.sentOn).replace(' ', '\u00a0');
+  const text = `${latest.supplierLabel ?? UNNAMED_FIRM} ${sentOn}`;
   return others.length === 0 ? text : `${text} 외 ${formatCount(others.length, '곳')}`;
 }
 

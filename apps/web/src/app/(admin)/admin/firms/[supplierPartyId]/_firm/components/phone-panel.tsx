@@ -17,6 +17,7 @@ import { useClearPhone, useSetPhone } from '../hooks/use-firm';
 import { useReplacementFocus } from '../hooks/use-replacement-focus';
 import type { PhoneSearch as Search } from '../utils/phone-search';
 import { phoneSourceText } from '../utils/phone-source';
+import { PhoneClearConfirm } from './phone-clear-confirm';
 import { PhoneForm } from './phone-form';
 import { MapLink, PhoneSearch } from './phone-search';
 
@@ -35,6 +36,7 @@ export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) 
   const save = useSetPhone(supplierPartyId);
   const clear = useClearPhone(supplierPartyId);
   const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const busy = save.isPending || clear.isPending;
   const showing = phone === null ? 'new' : editing ? 'edit' : 'number';
@@ -102,7 +104,15 @@ export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) 
       ) : null}
       {showing === 'edit' ? (
         <div className='grid grid-cols-2 gap-2'>
-          <Button variant='ghost' disabled={busy} onClick={() => show(false)}>
+          <Button
+            variant='ghost'
+            disabled={busy}
+            onClick={() => {
+              save.reset();
+              clear.reset();
+              show(false);
+            }}
+          >
             그대로 두기
           </Button>
           <LoadingButton
@@ -110,16 +120,25 @@ export function PhonePanel({ supplierPartyId, phone, search }: PhonePanelProps) 
             className='text-ink-2'
             loading={clear.isPending}
             disabled={save.isPending}
-            onClick={() => {
-              save.reset();
-              expectChange();
-              clear.mutate(undefined, settle);
-            }}
+            onClick={() => setAsking(true)}
           >
             번호 지우기
           </LoadingButton>
         </div>
       ) : null}
+      {phone === null ? null : (
+        <PhoneClearConfirm
+          open={asking}
+          phoneNumber={phone.phoneNumber}
+          onClose={() => setAsking(false)}
+          onClear={() => {
+            setAsking(false);
+            save.reset();
+            expectChange();
+            clear.mutate(undefined, settle);
+          }}
+        />
+      )}
     </section>
   );
 }

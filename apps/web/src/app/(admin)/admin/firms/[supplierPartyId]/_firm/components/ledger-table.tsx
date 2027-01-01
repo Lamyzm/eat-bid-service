@@ -13,6 +13,9 @@ import { windowText } from '@/app/(admin)/admin/_shared-customers/utils/present-
 import { ledgerView, LEDGER_ROW_LIMIT, type LedgerView } from '../utils/present-firm';
 import { LedgerLines } from './ledger-lines';
 
+/** 글은 작게 두고 누르는 자리만 44px로 넓힌다. */
+const TOUCH_LINK = 'relative after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline';
+
 interface LedgerTableProps {
   readonly supplierPartyId: string;
   /** 장부를 읽지 못했으면 null이다. 운영 판은 장부 없이도 선다. */
@@ -36,10 +39,10 @@ export function LedgerTable({ supplierPartyId, ledger, today }: LedgerTableProps
           {view.kind === 'failed' ? null : <LedgerSummary response={view.response} />}
         </h2>
         <div className='flex gap-4 text-label font-semibold text-brand-strong'>
-          <Link href={buildFirmBrowseRoute(supplierPartyId)} className='hover:underline'>
+          <Link href={buildFirmBrowseRoute(supplierPartyId)} className={TOUCH_LINK}>
             이 업체 값 보기
           </Link>
-          <Link href={buildFirmReviewRoute(supplierPartyId)} className='hover:underline'>
+          <Link href={buildFirmReviewRoute(supplierPartyId)} className={TOUCH_LINK}>
             성적 보기
           </Link>
         </div>

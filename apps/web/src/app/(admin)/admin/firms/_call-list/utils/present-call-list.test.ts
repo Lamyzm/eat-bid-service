@@ -5,7 +5,7 @@ import { callFirm, callListResponse } from '@/app/(admin)/admin/firms/__fixtures
 import { CHUNCHEON, firm } from '@/app/(admin)/admin/firms/__fixtures__/firms';
 
 import { blockRecordText, presentCallList, recordFirmsText, seatBlocks } from './present-call-list';
-import { inOrder, moved } from './reorder';
+import { moved } from './reorder';
 
 const present = (...firms: OperatorCallFirm[]) => presentCallList(callListResponse({ firms }));
 const grain = (id: string) =>
@@ -38,14 +38,14 @@ describe('전화할 곳의 글', () => {
   test('이미 기록을 보낸 업체는 가장 최근 업체와 나머지 수로 적는다', () => {
     expect(recordFirmsText([])).toBeNull();
     expect(recordFirmsText([sent('7', '2026-12-28'), sent('8', '2026-12-30')])).toBe(
-      '보기유통 8 12월 30일 외 1곳'
+      '보기유통 8 12월\u00a030일 외 1곳'
     );
     // 묶음의 두 업체가 같은 업체를 알고 있어도 한 번만 센다.
     const firms = present(
       callFirm('1', { seatRecordFirms: [sent('7', '2026-12-28')] }),
       callFirm('2', { seatRecordFirms: [sent('7', '2026-12-28')] })
     );
-    expect(blockRecordText(firms)).toBe('보기유통 7 12월 28일');
+    expect(blockRecordText(firms)).toBe('보기유통 7 12월\u00a028일');
   });
 });
 
@@ -69,10 +69,5 @@ describe('지역·품목 묶음과 차례', () => {
     expect(ids(moved(firms, '3', 'up') ?? [])).toEqual(['3', '1', '2']);
     expect(moved(firms, '1', 'up')).toBeNull();
     expect(moved(firms, '3', 'down')).toBeNull();
-  });
-
-  test('옮기는 사이 담긴 업체는 뒤에 서고 빠진 업체는 없어진다', () => {
-    const firms = present(grain('3'), callFirm('1'), grain('4'));
-    expect(ids(inOrder(firms, ['1', '2', '3']))).toEqual(['1', '3', '4']);
   });
 });

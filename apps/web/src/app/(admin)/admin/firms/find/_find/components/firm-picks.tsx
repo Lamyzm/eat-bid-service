@@ -86,13 +86,15 @@ export function PickButton({
         !inList && 'border-line bg-panel text-brand-strong hover:bg-surface',
         className
       )}
-      aria-pressed={inList}
       disabled={picked === null || (!inList && setAside.includes('declined'))}
       loading={sending(supplierPartyId)}
       onClick={() => toggle(row)}
     >
       {inList ? '담김' : '담기'}
-      <span className='sr-only'>, {row.name}</span>
+      <span className='sr-only'>
+        , {row.name}
+        {inList ? ', 누르면 빼요' : ''}
+      </span>
     </LoadingButton>
   );
 }

@@ -35,7 +35,8 @@ export async function getOperatorCallListWith(
     const response = await request({
       operation: operations.getOperatorCallList,
       path: undefined,
-      query: undefined,
+      // 연락한 날은 물은 요청에만 실린다. 배포가 겹치는 동안의 옛 서버는 이 경로의 query를 읽지 않아 400 없이 그 날짜만 빠진다.
+      query: { include: 'last-contacted-on' },
       signal: input.signal
     });
     return { kind: 'list', response };

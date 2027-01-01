@@ -54,13 +54,15 @@ function groupsBy<T>(values: readonly T[], keyOf: (value: T) => string): readonl
 const seatKey = (firm: OperatorListedFirm) =>
   `${firm.mainAreaCodeValueId} ${firm.items.kind === 'known' ? firm.items.items.join(' ') : firm.items.kind}`;
 
-/** 처음에 담긴 업체다. 같은 지역과 품목 둘이 있는 묶음 셋과 혼자인 업체 하나다. */
+/** 좁은 칸에서 두 줄이 되는 상호다. */
+const isLong = (label: string | null) => (label?.length ?? 0) >= 12;
+
+/** 처음에 담긴 업체다. 같은 지역과 품목 둘이 있는 묶음 셋과 상호가 긴 업체 하나다. */
 function firstOrder(): readonly string[] {
   const groups = groupsBy(
     LIST.firms.filter(
       (firm) =>
         firm.supplierLabel !== null &&
-        firm.supplierLabel.length < 12 &&
         firm.setAside.length === 0 &&
         firm.items.kind === 'known' &&
         firm.nextRankCount > 3 &&
@@ -73,11 +75,11 @@ function firstOrder(): readonly string[] {
     ...groups
       .filter((firms) => firms.length > 1)
       .slice(0, 3)
-      .flatMap((firms) => firms.slice(0, 2)),
+      .flatMap((firms) => firms.filter(({ supplierLabel }) => !isLong(supplierLabel)).slice(0, 2)),
     ...groups
-      .filter((firms) => firms.length === 1)
-      .slice(0, 1)
       .flat()
+      .filter(({ supplierLabel }) => isLong(supplierLabel))
+      .slice(0, 1)
   ].map(({ supplierPartyId }) => supplierPartyId);
 }
 
@@ -230,7 +232,14 @@ export function contactedFirms() {
   return [...facts].flatMap(([supplierPartyId, { lastContact, nextContactOn }]) =>
     lastContact === null && nextContactOn === null
       ? []
-      : [{ supplierPartyId, lastContactedOn: lastContact?.at.slice(0, 10) ?? null, nextContactOn }]
+      : [
+          {
+            supplierPartyId,
+            contacted: lastContact !== null,
+            lastContactedOn: lastContact?.at.slice(0, 10) ?? null,
+            nextContactOn
+          }
+        ]
   );
 }
 

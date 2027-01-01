@@ -15,9 +15,19 @@ import { firmRows } from './firm-rows';
 
 const CONTACTS = contactsOf(
   [
-    { supplierPartyId: '1', lastContactedOn: '2026-12-28', nextContactOn: '2027-01-05' },
-    { supplierPartyId: '2', lastContactedOn: '2027-01-04', nextContactOn: '2027-01-09' },
-    { supplierPartyId: '3', lastContactedOn: null, nextContactOn: '2027-01-02' }
+    {
+      supplierPartyId: '1',
+      contacted: true,
+      lastContactedOn: '2026-12-28',
+      nextContactOn: '2027-01-05'
+    },
+    {
+      supplierPartyId: '2',
+      contacted: true,
+      lastContactedOn: '2027-01-04',
+      nextContactOn: '2027-01-09'
+    },
+    { supplierPartyId: '3', contacted: false, lastContactedOn: null, nextContactOn: '2027-01-02' }
   ],
   TODAY
 );

@@ -27,11 +27,11 @@ export function CallListScreen() {
     case 'failed':
       return (
         <Notice>
-          <ReadFailure subject='전화할 곳' onRetry={state.retry} />
+          <ReadFailure subject='전화할 곳' onRetry={state.retry} retrying={state.retrying} />
         </Notice>
       );
     case 'ready':
-      return <CallBoard titleId={TITLE_ID} response={state.response} />;
+      return <CallBoard titleId={TITLE_ID} response={state.response} behind={state.behind} />;
   }
 }
 

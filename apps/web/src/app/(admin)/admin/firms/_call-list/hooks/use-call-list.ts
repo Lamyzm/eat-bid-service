@@ -7,18 +7,26 @@ import { operatorCallQueries, type OperatorCallListV1Response } from '@/api/oper
 
 export type CallListState =
   | { readonly kind: 'reading' }
-  | { readonly kind: 'failed'; readonly retry: () => void }
+  | { readonly kind: 'failed'; readonly retrying: boolean; readonly retry: () => void }
   | { readonly kind: 'forbidden' }
-  | { readonly kind: 'ready'; readonly response: OperatorCallListV1Response };
+  | {
+      readonly kind: 'ready';
+      readonly response: OperatorCallListV1Response;
+      /** 마지막으로 다시 읽은 것이 실패했다. 다른 담당자가 그사이 맡거나 통화를 시작했을 수 있다. */
+      readonly behind: boolean;
+    };
 
 export function useCallList(): CallListState {
   const query = useQuery(operatorCallQueries.list());
   const read = query.data;
   // 읽어 둔 목록이 있으면 다시 읽다 실패해도 그대로 둔다.
   if (read === undefined) {
-    return query.isError
-      ? { kind: 'failed', retry: () => void query.refetch() }
-      : { kind: 'reading' };
+    // 실패한 뒤의 다시 읽기를 처음 읽는 것으로 보지 않는다. 30초마다 화면이 통째로 뼈대로 바뀌고 누르던 자리를 잃는다.
+    return query.errorUpdateCount === 0
+      ? { kind: 'reading' }
+      : { kind: 'failed', retrying: query.isFetching, retry: () => void query.refetch() };
   }
-  return read.kind === 'list' ? { kind: 'ready', response: read.response } : read;
+  return read.kind === 'list'
+    ? { kind: 'ready', response: read.response, behind: query.isError }
+    : read;
 }

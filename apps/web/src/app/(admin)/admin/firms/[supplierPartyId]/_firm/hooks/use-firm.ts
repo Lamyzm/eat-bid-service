@@ -5,7 +5,7 @@
 'use client';
 
 import { Temporal } from '@eatbid/domain';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   clearOperatorFirmPhone,
@@ -18,6 +18,7 @@ import {
   type SetOperatorFirmDeclineCommand
 } from '@/api/operator';
 import { useCallRefresh } from '@/app/(admin)/admin/firms/_call-list/hooks/use-call-refresh';
+import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 
 import type { PhoneToSave } from './use-firm-phone-form';
 
@@ -44,7 +45,7 @@ export function useSetDecline(supplierPartyId: string) {
   const client = useQueryClient();
   const write = useFirmWriter(supplierPartyId);
   const refresh = useCallRefresh();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (command: SetOperatorFirmDeclineCommand) =>
       setOperatorFirmDecline(supplierPartyId, command),
     onSuccess: (firm) => {
@@ -59,7 +60,7 @@ export function useSetDecline(supplierPartyId: string) {
 export function useSetPhone(supplierPartyId: string) {
   const write = useFirmWriter(supplierPartyId);
   const refresh = useCallRefresh();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (phone: PhoneToSave) => setOperatorFirmPhone(supplierPartyId, phone),
     onSuccess: async (firm) => {
       write(firm);
@@ -72,7 +73,7 @@ export function useSetPhone(supplierPartyId: string) {
 export function useClearPhone(supplierPartyId: string) {
   const write = useFirmWriter(supplierPartyId);
   const refresh = useCallRefresh();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: () => clearOperatorFirmPhone(supplierPartyId),
     onSuccess: async (firm) => {
       write(firm);

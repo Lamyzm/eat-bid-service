@@ -13,7 +13,7 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { recordFirmsText, type CallFirm } from '../utils/present-call-list';
 
 const MAIN =
-  'h-13 min-w-0 w-full bg-tile-mark text-subhead text-(--eb-tile-blue) hover:bg-tile-sub focus-visible:ring-tile-sub';
+  'h-auto min-h-13 min-w-0 w-full bg-tile-mark py-2 text-subhead leading-tight break-keep wrap-anywhere whitespace-normal text-(--eb-tile-blue) hover:bg-tile-sub focus-visible:ring-tile-sub';
 const SIDE =
   'h-13 bg-(--eb-tile-blue-action) px-4 text-control text-tile-ink hover:bg-(--eb-tile-blue-action-hover) focus-visible:ring-tile-sub';
 /** 누를 수 없는 단추는 흐리게 하지 않고 바탕으로 가라앉혀, 누가 통화 중인지 읽을 수 있게 한다. */
@@ -36,15 +36,9 @@ export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroP
       <p className='text-control font-semibold text-tile-sub tabular-nums'>
         {of}곳 중 {at}번째
       </p>
-      <h2
-        title={firm.name}
-        className='truncate text-value leading-tight font-extrabold tracking-tight'
-      >
-        {firm.name}
-      </h2>
-      <p className='truncate text-control font-medium text-tile-sub'>{firm.placeText}</p>
+      <FirmName firm={firm} />
       {firm.seatCustomers === null ? null : <Note>이 지역·품목 고객 · {firm.seatCustomers}</Note>}
-      {records === null ? null : <Note>이미 기록을 보낸 업체 · {records}</Note>}
+      {records === null ? null : <Note>이 지역·품목에서 기록을 보낸 업체 · {records}</Note>}
       <p className='mt-1 text-stat-name font-bold tabular-nums'>
         {firm.firm.phone?.phoneNumber ?? '번호 없음'}
       </p>
@@ -57,6 +51,44 @@ export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroP
         )}
       </div>
     </FirmTile>
+  );
+}
+
+/** 펼쳐 둔 업체가 목록에서 빠졌을 때다. 번호를 지우고, 다음 업체는 사람이 눌러야 나온다. */
+export function GoneHero({
+  firm,
+  onNext,
+  className
+}: {
+  readonly firm: CallFirm;
+  readonly onNext: () => void;
+  readonly className?: string;
+}) {
+  return (
+    <FirmTile tone='blue' className={className}>
+      <FirmName firm={firm} />
+      <p role='status' className='mt-1 text-body font-bold'>
+        전화할 곳에서 빠진 업체예요
+      </p>
+      <div className='mt-auto pt-2'>
+        <Button onClick={onNext} className={MAIN}>
+          다음 업체 보기
+        </Button>
+      </div>
+    </FirmTile>
+  );
+}
+
+function FirmName({ firm }: { readonly firm: CallFirm }) {
+  return (
+    <>
+      <h2 className='text-value leading-tight font-extrabold tracking-tight break-keep wrap-anywhere'>
+        {firm.name}
+      </h2>
+      <p className='text-control font-medium break-keep wrap-anywhere text-tile-sub'>
+        {firm.placeText}
+      </p>
+    </>
   );
 }
 
@@ -76,7 +108,7 @@ function MainAction({ firm, onHold, holding }: Pick<CallHeroProps, 'firm' | 'onH
     case 'take-over':
       return (
         <LoadingButton loading={holding} onClick={onHold} className={MAIN}>
-          <span className='truncate'>{next.name}에게서 넘겨받기</span>
+          {next.name}에게서 넘겨받기
         </LoadingButton>
       );
     case 'add-phone':
@@ -97,7 +129,7 @@ function MainAction({ firm, onHold, holding }: Pick<CallHeroProps, 'firm' | 'onH
 function Blocked({ children }: { readonly children: ReactNode }) {
   return (
     <Button disabled focusableWhenDisabled className={cn(MAIN, BLOCKED)}>
-      <span className='truncate'>{children}</span>
+      {children}
     </Button>
   );
 }

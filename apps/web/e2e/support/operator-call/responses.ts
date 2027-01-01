@@ -214,6 +214,8 @@ async function firmPanelResponse(request: Request, pathname: string) {
       changes: [{ ...command, ...by }, ...factsOf(marked).changes],
       ...(command.declined && { nextContactOn: null, holder: null })
     });
+    // 서버처럼 표시한 업체를 전화할 곳에서도 뺀다.
+    if (command.declined) setOrder(currentOrder().filter((id) => id !== marked));
     return Response.json(panelOf(marked));
   }
   const phoned = firmIn(pathname, sales.setOperatorFirmPhone);

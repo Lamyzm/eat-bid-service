@@ -12,7 +12,7 @@ import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { notifyFailure } from '@/shared/ui/notify';
 
 import type { CallFirm } from '../utils/present-call-list';
-import { inOrder, moved, type Direction } from '../utils/reorder';
+import { moved, type Direction } from '../utils/reorder';
 
 const TOAST = 'operator-call-order';
 
@@ -20,8 +20,10 @@ export function useCallOrder(firms: readonly CallFirm[]) {
   const client = useQueryClient();
   const { queryKey } = operatorCallQueries.list();
   /** 옮기는 중인 차례다. 옮기지 않으면 null이다. */
-  const [draft, setDraft] = useState<readonly string[] | null>(null);
-  const ordered = draft === null ? firms : inOrder(firms, draft);
+  const [draft, setDraft] = useState<readonly CallFirm[] | null>(null);
+  // 옮기는 사이 다른 담당자가 뺀 업체도 저장할 때까지 그대로 둔다. 누르던 줄이 사라지지 않고, 저장하면 서버가 목록이 바뀐 것을 알린다.
+  const ordered =
+    draft === null ? firms : draft.map((firm) => firms.find(({ id }) => id === firm.id) ?? firm);
   const command = useSingleMutation({
     mutationFn: setOperatorCallListOrder,
     onSuccess: async (outcome, ids) => {
@@ -55,21 +57,27 @@ export function useCallOrder(firms: readonly CallFirm[]) {
     onError: () =>
       notifyFailure('순서를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', { id: TOAST })
   });
+  const saving = command.isPending && draft !== null;
   return {
     firms: ordered,
     ordering: draft !== null,
-    saving: command.isPending && draft !== null,
-    start: () => setDraft(firms.map(({ id }) => id)),
-    canMove: (id: string, direction: Direction) => moved(ordered, id, direction) !== null,
+    saving,
+    start: () => setDraft(firms),
+    cancel: () => setDraft(null),
+    // 저장하는 사이에 옮긴 것은 저장이 끝나며 사라진다.
+    canMove: (id: string, direction: Direction) =>
+      !saving && moved(ordered, id, direction) !== null,
     /** 옮긴 뒤 그 업체가 몇 번째인지 돌려준다. 옮기지 못하면 null이다. */
     move: (id: string, direction: Direction): number | null => {
-      const next = moved(ordered, id, direction);
+      const next = saving ? null : moved(ordered, id, direction);
       if (next === null) return null;
-      setDraft(next.map((firm) => firm.id));
+      setDraft(next);
       return next.findIndex((firm) => firm.id === id) + 1;
     },
     save: () => {
-      const unchanged = ordered.every((firm, index) => firm.id === firms[index]?.id);
+      const unchanged =
+        ordered.length === firms.length &&
+        ordered.every((firm, index) => firm.id === firms[index]?.id);
       if (unchanged) setDraft(null);
       else command.mutate(ordered.map(({ id }) => id));
     }

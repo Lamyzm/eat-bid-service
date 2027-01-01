@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { OperatorFirmV1Response } from '@/api/operator';
 import { operatorCallQueryKeys, type OperatorCallFirm } from '@/api/operator-calls';
+import { doubleClickMs } from '@/shared/lib/use-click-guard';
 
 type Phone = NonNullable<OperatorCallFirm['phone']>;
 type Command = Pick<Phone, 'phoneNumber' | 'source'>;
@@ -146,6 +147,13 @@ describe('업체 전화번호 판', () => {
     const screen = show(PHONE);
     await user.click(screen.getByRole('button', { name: '번호 고치기' }));
     await user.click(screen.getByRole('button', { name: '번호 지우기' }));
+    const confirm = await screen.findByRole('alertdialog', { name: '번호 지우기' });
+    expect(confirm.textContent).toContain(PHONE.phoneNumber);
+    // 창을 연 두 번 누르기의 둘째 누름은 버린다.
+    await user.click(within(confirm).getByRole('button', { name: '지우기' }));
+    expect(stored).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, doubleClickMs));
+    await user.click(within(confirm).getByRole('button', { name: '지우기' }));
 
     await waitFor(() =>
       expect((screen.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe('')

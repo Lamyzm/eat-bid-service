@@ -102,7 +102,7 @@ export function PlaceRail({ view, onPlace, onRetryOccupied }: PlaceRailProps) {
 }
 
 const LINE =
-  'h-auto min-h-11 w-full items-center rounded-nav px-2.5 py-1 text-start whitespace-normal text-control font-semibold text-ink-1 aria-[current=true]:bg-brand-weak-2 aria-[current=true]:text-brand-strong';
+  'h-auto min-h-11 w-full items-center rounded-nav px-2.5 py-1 text-start whitespace-normal text-control font-semibold text-ink-1 aria-[current=true]:bg-brand-weak-2';
 
 function PlaceLine({
   row,

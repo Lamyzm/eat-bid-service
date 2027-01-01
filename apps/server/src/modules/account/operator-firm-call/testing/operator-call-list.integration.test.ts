@@ -39,7 +39,7 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       // 빈 자리가 생겼으니 다시 담긴다.
       expect(await add(505n)).toEqual({ kind: "added" });
 
-      const response = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId));
+      const response = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId, false));
       expect(response).toMatchObject({ today: "2027-01-04", me: me.principalId.toString(), period: { fromKst: "2026-01-01", throughKst: "2026-12-31" } });
       expect(response.firms.map((firm) => [firm.supplierPartyId, firm.supplierLabel, firm.listed?.bidCount ?? null])).toEqual([
         ["503", "보기유통", 10], ["502", "예시축산", 20], ["501", "예시푸드", 30], ["505", null, null],
@@ -137,10 +137,15 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       await note(MEATS, "phone", "2027-01-02T01:00:00Z");
       await note(TRADE, "memo", "2027-01-05T01:00:00Z");
 
-      const { contactedFirms } = wire.parse(toCallListResponse(await run(desk.read.list()), me.principalId));
-      expect(contactedFirms).toEqual([
-        { supplierPartyId: FOOD.toString(), lastContactedOn: "2027-01-07", nextContactOn: "2027-01-11" },
-        { supplierPartyId: MEATS.toString(), lastContactedOn: "2027-01-02", nextContactOn: null },
+      const view = await run(desk.read.list());
+      expect(wire.parse(toCallListResponse(view, me.principalId, true)).contactedFirms).toEqual([
+        { supplierPartyId: FOOD.toString(), contacted: true, lastContactedOn: "2027-01-07", nextContactOn: "2027-01-11" },
+        { supplierPartyId: MEATS.toString(), contacted: true, lastContactedOn: "2027-01-02", nextContactOn: null },
+      ]);
+      // 연락한 날을 묻지 않은 요청에는 그 key가 없다.
+      expect(wire.parse(toCallListResponse(view, me.principalId, false)).contactedFirms).toEqual([
+        { supplierPartyId: FOOD.toString(), contacted: true, nextContactOn: "2027-01-11" },
+        { supplierPartyId: MEATS.toString(), contacted: true, nextContactOn: null },
       ]);
     });
   }, 120_000);

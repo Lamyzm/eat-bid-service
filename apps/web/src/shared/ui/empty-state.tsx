@@ -212,6 +212,8 @@ type ReadFailureProps = {
   readonly subject: string;
   /** 없으면 서버 화면을 다시 받는다(`router.refresh`). RSC가 그린 실패에는 다시 부를 query가 없어서다. */
   readonly onRetry?: () => void;
+  /** `onRetry`로 다시 읽는 중이다. 누른 단추가 답이 올 때까지 잠긴다. */
+  readonly retrying?: boolean;
   readonly size?: Size;
   /** 주면 빈 상태와 같은 가운데 덩이로 그린다(재설계 화면의 판 안 실패). */
   readonly art?: EmptyStateArt;
@@ -220,7 +222,13 @@ type ReadFailureProps = {
 const RETRY_LABEL = stateActionLabel('block.read-failed', 'retry');
 
 /** 읽기 실패 한 덩이. 빈 상태와 같은 꼴이며 "다시 시도" 하나를 가진다. 설명 줄은 두지 않는다(state-words §1 결정 4). */
-export function ReadFailure({ subject, onRetry, size = 'section', art }: ReadFailureProps) {
+export function ReadFailure({
+  subject,
+  onRetry,
+  retrying = false,
+  size = 'section',
+  art
+}: ReadFailureProps) {
   const titleRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -235,7 +243,7 @@ export function ReadFailure({ subject, onRetry, size = 'section', art }: ReadFai
       action={
         <Button
           variant='secondary'
-          disabled={pending}
+          disabled={pending || retrying}
           onClick={() => {
             if (onRetry === undefined) startTransition(() => router.refresh());
             else onRetry();

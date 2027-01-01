@@ -9,8 +9,8 @@ import { CALL_LINE, CallRow, type CallRowActions } from './call-row';
 
 interface CallListProps extends CallRowActions {
   readonly blocks: readonly SeatBlock[];
-  /** 위 칸에 펼친 업체다. */
-  readonly pickedId: string;
+  /** 위 칸에 펼친 업체다. 그 업체가 목록에서 빠졌으면 null이다. */
+  readonly pickedId: string | null;
   /** `2026년`이나 `12달`이다. */
   readonly periodName: string | null;
 }

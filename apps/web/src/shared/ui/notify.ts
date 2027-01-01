@@ -27,3 +27,26 @@ export function notifyFailure(
     ...(options?.description === undefined ? {} : { description: options.description })
   });
 }
+
+/** 누른 자리와 함께 사라진 것을 잘못 눌렀을 때 되돌리는 단추를 함께 띄운다. 같은 `id`로 이어 띄우면 마지막 것만 되돌릴 수 있다. */
+export function notifyUndo(
+  message: string,
+  {
+    id,
+    label,
+    onUndo
+  }: { readonly id: string; readonly label: string; readonly onUndo: () => void }
+): void {
+  toastManager.add({
+    id,
+    title: message,
+    timeout: toastTimeout.undo,
+    actionProps: {
+      children: label,
+      onClick: () => {
+        toastManager.close(id);
+        onUndo();
+      }
+    }
+  });
+}
