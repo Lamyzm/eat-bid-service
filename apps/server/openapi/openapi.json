@@ -23727,6 +23727,13 @@
           "new": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "noArea": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "noValue": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
@@ -24036,7 +24043,8 @@
           "expired",
           "no-value",
           "over",
-          "unobserved"
+          "unobserved",
+          "no-area"
         ],
         "type": "string"
       },
@@ -24094,6 +24102,13 @@
           },
           "sameNumberBusinessCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "seatAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "type": "array"
           },
           "workspaceId": {
             "$ref": "#/components/schemas/PositiveBigintText"
@@ -25180,6 +25195,14 @@
                 },
                 "auctionCount": {
                   "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "wholeSido": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/OperatorSeatWholeSido"
+                    }
+                  ],
+                  "nullable": true
                 }
               },
               "required": [
@@ -25307,6 +25330,22 @@
           "occupied",
           "auctionCounts",
           "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorSeatWholeSido": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          },
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "area",
+          "auctionCount"
         ],
         "type": "object"
       },
@@ -42370,7 +42409,8 @@
             "name": "include",
             "schema": {
               "enum": [
-                "business-slots"
+                "business-slots",
+                "seat-areas"
               ],
               "type": "string"
             }
@@ -46021,6 +46061,18 @@
     "/api/v1/operator/seats": {
       "get": {
         "operationId": "listOperatorSeats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "whole-sido"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -46031,6 +46083,16 @@
               }
             },
             "description": "고를 자리 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "조건 형식 오류"
           },
           "401": {
             "content": {

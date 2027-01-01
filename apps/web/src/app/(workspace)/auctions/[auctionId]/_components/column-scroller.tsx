@@ -1,5 +1,5 @@
 /**
- * @module 책임: 그림과 표가 같은 열을 나눠 갖는 가운데 자리다. 열이 많으면 옆으로 넘어가고 처음에는 맨 오른쪽(최근)이 보인다. 보이는 폭에는 늘 온전한 열만 서고, 가려진
+ * @module 책임: 그림과 표가 같은 열을 나눠 갖는 가운데 자리다. 열이 많으면 옆으로 넘어가고 처음에는 맨 오른쪽(최근)이나 고른 열이 보인다. 보이는 폭에는 늘 온전한 열만 서고, 가려진
  * 열은 넘기는 단추로 본다. 고른 열의 띠가 그림과 표를 함께 덮고, 열은 마우스로 짚거나 방향키로 고른다.
  */
 'use client';
@@ -32,7 +32,7 @@ export function ColumnScroller({
   readonly columnRem: number;
   /** 표 머리 줄 아래에 있는 줄들의 높이(css 길이)다. 넘기는 단추가 머리 줄의 왼쪽 빈 자리에 서서 그림을 가리지 않는다. */
   readonly belowHead: string;
-  /** 보는 열이 바뀌면 달라지는 글이다. 바뀔 때마다 최근 끝에서 다시 시작하고, 창 폭만 바뀌면 보던 자리에 남는다. */
+  /** 보는 열이 바뀌면 달라지는 글이다. 바뀔 때마다 고른 열이 보이는 자리에서 다시 시작하고, 창 폭만 바뀌면 보던 자리에 남는다. */
   readonly stand: string;
   /** 고른 열을 읽어 주는 글이다. */
   readonly spoken: string | null;
@@ -41,7 +41,12 @@ export function ColumnScroller({
   readonly children: ReactNode;
 }) {
   const name = useId();
-  const { scroller, wide, fit, hidden, onScroll } = useWholeColumns(count, columnRem, stand);
+  const { scroller, wide, fit, hidden, onScroll } = useWholeColumns({
+    count,
+    active,
+    columnRem,
+    stand
+  });
   const turn = (way: -1 | 1) => {
     const view = scroller.current;
     if (view === null) return;

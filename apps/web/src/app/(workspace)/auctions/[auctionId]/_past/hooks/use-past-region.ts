@@ -7,29 +7,22 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { analysisQueries, type AnalysisMonthlyQueryInput } from '@/api/analysis';
-import {
-  instantMilliseconds,
-  kstDateDays,
-  kstDateTextOf,
-  kstDateTextOfDays
-} from '@/shared/lib/instant-clock';
+import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import type { PastSource, RegionBand } from '../utils/past-lines';
-
-/** 지난 회차 조회의 기간(24개월)과 같다. */
-const DAYS = 731;
+import { regionWindow } from '../utils/region-window';
 
 export function usePastRegion(): PastSource['region'] {
   const { reads, notice } = useAuctionScope();
   const input = useMemo((): AnalysisMonthlyQueryInput | null => {
     if (reads.market === null) return null;
     const { include: _summary, ...market } = reads.market;
-    return { ...market, from: kstDateTextOfDays(kstDateDays(market.to) - DAYS) };
-  }, [reads.market]);
+    return { ...market, ...regionWindow(notice.openedAt, market.to) };
+  }, [reads.market, notice.openedAt]);
   const { data } = useQuery(analysisQueries.monthly(input));
   return useMemo(() => {
     if (data === undefined || data.rateBasis !== 'base' || notice.sido === null) return null;

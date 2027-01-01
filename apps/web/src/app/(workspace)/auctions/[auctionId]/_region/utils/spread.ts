@@ -1,6 +1,9 @@
-/** @module 책임: 펼친 분포에서 견줄 값이 지역의 어디쯤인지 말하는 한 문장과, 견줄 값과 가운데 값 표지의 자리를 정한다. */
+/** @module 책임: 펼친 분포에서 견줄 값이 지역의 어디쯤인지 말하는 한 문장과, 사업장의 값·견줄 값·가운데 값 표지의 자리를 정한다. */
 import { formatCount, formatSharePercent, formatValuePercent } from '@/shared/lib/number-format';
 
+import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
+import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import type { OwnMark } from './own-mark';
 import type { Reference } from '../hooks/use-reference';
 import type { MarketShape } from './bars';
 
@@ -16,70 +19,121 @@ export function spreadSentence(market: MarketShape, reference: Reference | null)
 }
 
 export interface SpreadPin {
-  readonly key: 'reference' | 'median';
-  readonly text: string;
+  readonly key: 'own' | 'reference' | 'median';
+  readonly tone: 'mine' | 'eatbid' | 'won' | 'plain';
+  /** 값 위에 서는 이름이다. 자리가 모자라면 사업장 이름을 뺀 `brief`가 선다. */
   readonly name: string;
-  /** 축의 왼쪽 끝에서 잰 자리(0~1)다. */
+  readonly brief: string;
+  readonly text: string;
   readonly at: number;
-  readonly side: 'left' | 'right';
-  /** 두 글이 겹칠 만큼 가까우면 뒤 표지를 아랫줄로 내린다. */
-  readonly lowered: boolean;
 }
 
+/** 펼친 분포에 세로줄로 서는 값이다. 낮은 값부터 선다. */
 export function spreadPins(
   market: MarketShape,
   reference: Reference | null,
-  {
-    from,
-    to,
-    room
-  }: {
-    readonly from: number;
-    readonly to: number;
-    /** 표지 글 하나가 차지하는 폭의 비율이다. */
-    readonly room: number;
-  }
+  own: OwnMark | null
 ): readonly SpreadPin[] {
-  const placed = (value: number) => (value - from) / (to - from);
-  const own = reference === null ? null : placed(reference.rate.at);
-  const middle = market.median === null ? null : placed(Number(market.median));
   const pins: SpreadPin[] = [];
-  if (own !== null && reference !== null && inside(own))
+  if (own !== null)
+    pins.push({
+      key: 'own',
+      tone: own.kind,
+      name: `${own.business} ${own.name}`,
+      brief: own.name,
+      text: ratePercent(own.rate),
+      at: own.rate.at
+    });
+  if (reference !== null)
     pins.push({
       key: 'reference',
-      text: formatValuePercent(reference.rate.text),
+      tone: 'won',
       name: reference.name,
-      at: own,
-      side: sideOf(own, middle === null || own <= middle, room),
-      lowered: false
+      brief: reference.name,
+      text: ratePercent(reference.rate),
+      at: reference.rate.at
     });
-  if (middle !== null && market.median !== null && inside(middle)) {
-    const side = sideOf(middle, own !== null && middle < own, room);
-    const other = pins[0];
+  if (market.median !== null)
     pins.push({
       key: 'median',
-      text: formatValuePercent(market.median),
+      tone: 'plain',
       name: '가운데 값',
-      at: middle,
-      side,
-      lowered: other !== undefined && overlaps(other, middle, side, room)
+      brief: '가운데 값',
+      text: formatValuePercent(market.median),
+      at: Number(market.median)
     });
+  return pins.toSorted((left, right) => left.at - right.at);
+}
+
+export interface PlacedPin extends SpreadPin {
+  /** 세로줄의 자리다. */
+  readonly line: number;
+  /** 이름과 숫자의 가운데다. 이웃과 겹치면 줄에서 비켜난다. */
+  readonly label: number;
+  readonly half: number;
+}
+
+/** 숫자 `88.639%`의 어림 폭이다. */
+const DIGITS = 62;
+const GAP = 14;
+
+/** 축 밖의 값은 세우지 않는다. 이름이 겹치면 줄 차례를 지키며 가운데로 모아 나란히 세운다. */
+export function placePins(
+  pins: readonly SpreadPin[],
+  { width, from, to }: { readonly width: number; readonly from: number; readonly to: number }
+): readonly PlacedPin[] {
+  const inside = pins.filter(({ at }) => at > from && at < to);
+  const halfOf = (name: string) => Math.max(DIGITS, nameWidth(name)) / 2;
+  const needed = inside.reduce((sum, { name }) => sum + halfOf(name) * 2 + GAP, -GAP);
+  const named = inside.map((pin) => {
+    const name = needed <= width ? pin.name : pin.brief;
+    return { ...pin, name, line: ((pin.at - from) / (to - from)) * width, half: halfOf(name) };
+  });
+  const labels = rowOf(named, width);
+  return named.map((pin, index) => ({ ...pin, label: labels[index] ?? pin.line }));
+}
+
+interface Cluster {
+  readonly start: number;
+  readonly size: number;
+  readonly count: number;
+  /** 벽에 막히지 않았다면 섰을 자리다. */
+  readonly wish: number;
+}
+
+/** 겹치는 이웃을 한 무리로 묶어 무리의 가운데를 원래 자리들의 가운데에 둔다. 무리끼리 다시 겹치면 또 묶는다. */
+function rowOf(
+  pins: readonly { readonly line: number; readonly half: number }[],
+  width: number
+): readonly number[] {
+  const clusters: Cluster[] = [];
+  const clamp = (start: number, size: number) => Math.max(0, Math.min(width - size, start));
+  for (const { line, half } of pins) {
+    let next: Cluster = {
+      start: clamp(line - half, half * 2),
+      size: half * 2,
+      count: 1,
+      wish: line - half
+    };
+    for (let last = clusters.at(-1); last !== undefined; last = clusters.at(-1)) {
+      if (last.start + last.size + GAP <= next.start) break;
+      clusters.pop();
+      const count = last.count + next.count;
+      const size = last.size + GAP + next.size;
+      const wish = (last.wish * last.count + (next.wish - last.size - GAP) * next.count) / count;
+      next = { start: clamp(wish, size), size, count, wish };
+    }
+    clusters.push(next);
   }
-  return pins;
-}
-
-function inside(at: number): boolean {
-  return at > 0 && at < 1;
-}
-
-/** 서로 바깥쪽으로 글을 두되, 끝에 붙어 잘릴 자리면 안쪽으로 돌린다. */
-function sideOf(at: number, outerLeft: boolean, room: number): 'left' | 'right' {
-  if (outerLeft) return at < room ? 'right' : 'left';
-  return at > 1 - room ? 'left' : 'right';
-}
-
-function overlaps(other: SpreadPin, at: number, side: 'left' | 'right', room: number): boolean {
-  const start = side === 'left' ? at - room : at;
-  const otherStart = other.side === 'left' ? other.at - room : other.at;
-  return start < otherStart + room && otherStart < start + room;
+  let index = 0;
+  return clusters.flatMap(({ start, count }) => {
+    let left = start;
+    return Array.from({ length: count }, () => {
+      const half = pins[index]?.half ?? 0;
+      index += 1;
+      const label = left + half;
+      left += half * 2 + GAP;
+      return label;
+    });
+  });
 }

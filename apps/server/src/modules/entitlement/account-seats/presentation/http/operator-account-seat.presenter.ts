@@ -37,7 +37,8 @@ export function toOperatorAccountSeatsResponse(view: AccountSeatsView): Operator
   };
 }
 
-export function toOperatorSeatsResponse(view: SeatsView): OperatorSeatsV1Response {
+/** 시도 `전체`의 공고 수는 물은 요청(`include=whole-sido`)에만 싣는다. 배포 사이의 옛 화면은 이 key를 모르는 strict schema로 읽는다. */
+export function toOperatorSeatsResponse(view: SeatsView, withWholeSido: boolean): OperatorSeatsV1Response {
   return {
     areaGroups: view.areaGroups.map((group) => ({
       sido: codeReferenceWire(group.sido),
@@ -51,7 +52,13 @@ export function toOperatorSeatsResponse(view: SeatsView): OperatorSeatsV1Respons
     auctionCounts: view.auctionCounts === null ? null : {
       period: { fromKst: view.auctionCounts.fromKst, throughKst: view.auctionCounts.throughKst },
       lineage: martBuildLineageWire(view.auctionCounts.lineage),
-      areas: view.auctionCounts.areas.map((area) => ({ areaCodeValueId: bigintText(area.areaCodeValueId), auctionCount: area.auctionCount })),
+      areas: view.auctionCounts.areas.map(({ areaCodeValueId, auctionCount, wholeSido }) => ({
+        areaCodeValueId: bigintText(areaCodeValueId),
+        auctionCount,
+        ...(withWholeSido
+          ? { wholeSido: wholeSido === null ? null : { area: codeReferenceWire(wholeSido.area), auctionCount: wholeSido.auctionCount } }
+          : {}),
+      })),
     },
     asOf: instantText(view.asOf),
   };

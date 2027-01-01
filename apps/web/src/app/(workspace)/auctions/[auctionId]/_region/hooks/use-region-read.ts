@@ -10,8 +10,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analysisQueries } from '@/api/analysis';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
-import { useItemRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-item-rounds';
+import { useRoundsToNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds-to-now';
 import { readOf, type ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { NO_ROUNDS, roundsIn } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { presentMarket, type MarketShape } from '../utils/bars';
 import { rangeOf, type MarketQuery, type RegionCondition } from '../utils/condition';
 import { presentMonths, schoolWins, type MarketMonth } from '../utils/months';
@@ -38,7 +39,7 @@ export function useMonths(
 ): ReadState<readonly MarketMonth[]> {
   const read = useQuery(analysisQueries.monthly(query));
   // 이 학교 낙찰은 덧붙이는 점이라 못 읽어도 지역의 그림은 선다.
-  const rounds = useItemRounds(query === null ? null : condition.items);
+  const rounds = useRoundsToNow(query === null ? null : condition.items, NO_ROUNDS, roundsIn);
   const school = rounds.kind === 'ready' ? rounds.value : null;
   const today = useAuctionScope().reads.market?.to ?? null;
   const months = useMemo(

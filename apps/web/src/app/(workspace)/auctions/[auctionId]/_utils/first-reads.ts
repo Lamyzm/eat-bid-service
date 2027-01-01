@@ -28,7 +28,10 @@ export interface SchoolRead<Query> {
 export interface RoundsQuery {
   readonly period: '24m';
   readonly items?: Notice['items'][number][];
+  /** 개찰 전 공고는 그 개찰보다 앞선 회차만 본다. */
   readonly before?: string;
+  /** 명단이 나온 공고는 그 앞뒤의 회차를 함께 본다. */
+  readonly around?: string;
   readonly include: ['points', 'below-floor'];
   readonly pointsLimit: typeof RECENT_ROUNDS;
 }
@@ -44,24 +47,10 @@ export interface AuctionReads {
   readonly market: AnalysisDistributionQueryInput | null;
 }
 
-function two(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** 개찰 시각 바로 다음 초다. 회차 조회의 `before`는 그 시각을 뺀 앞이라, 명단이 나온 이 공고까지 담는다. */
-function justAfter(instant: string): string {
-  const next = instantMilliseconds(instant) + 1_000;
-  const seconds = Math.floor(next / 1_000) % 60;
-  const minutes = Math.floor(next / 60_000) % 60;
-  const hours = Math.floor(next / 3_600_000) % 24;
-  // KST 날짜 글 함수에 9시간을 빼 넣어 UTC 날짜 글을 얻는다.
-  return `${kstDateTextOf(next - 9 * 3_600_000)}T${two(hours)}:${two(minutes)}:${two(seconds)}Z`;
-}
-
 export function auctionReads(notice: Notice, asOf: string, rosterOpen: boolean): AuctionReads {
   const { organizationId, openedAt } = notice;
   const items = notice.items.length === 0 ? {} : { items: [...notice.items] };
-  const before = openedAt === null ? {} : { before: rosterOpen ? justAfter(openedAt) : openedAt };
+  const when = openedAt === null ? {} : rosterOpen ? { around: openedAt } : { before: openedAt };
   return {
     rounds:
       organizationId === null
@@ -71,7 +60,7 @@ export function auctionReads(notice: Notice, asOf: string, rosterOpen: boolean):
             query: {
               period: '24m',
               ...items,
-              ...before,
+              ...when,
               include: ['points', 'below-floor'],
               pointsLimit: RECENT_ROUNDS
             }
@@ -103,11 +92,19 @@ function marketRead(notice: Notice, asOf: string): AnalysisDistributionQueryInpu
   };
 }
 
-/** 방식별 값을 물을 공고다. 개찰 전 공고는 재생할 명단이 없어 뺀다. */
+/**
+ * 방식별 값을 물을 공고다. 개찰 전 공고는 재생할 명단이 없어 뺀다. 상한을 넘으면 이 공고에 가까운 회차를 남긴다. 회차는 늦게 개찰한 것부터 받는다 — 부르는 자리마다
+ * 차례가 같아야 같은 답을 함께 쓴다.
+ */
 export function valuedAuctionIds(
   auctionId: string,
   rosterOpen: boolean,
   roundIds: readonly string[]
 ): readonly string[] {
-  return (rosterOpen ? [...new Set([auctionId, ...roundIds])] : roundIds).slice(0, VALUED_ROUNDS);
+  const others = roundIds.filter((id) => id !== auctionId);
+  const room = rosterOpen ? VALUED_ROUNDS - 1 : VALUED_ROUNDS;
+  const at = Math.max(0, roundIds.indexOf(auctionId));
+  const start = Math.max(0, Math.min(at - Math.floor(room / 2), others.length - room));
+  const near = others.slice(start, start + room);
+  return rosterOpen ? [auctionId, ...near] : near;
 }

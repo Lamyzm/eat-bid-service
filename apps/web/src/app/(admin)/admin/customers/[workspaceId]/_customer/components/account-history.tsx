@@ -15,7 +15,7 @@ import {
   type OperatorCustomerBusiness
 } from '@/api/operator';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
-import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/customers/_hooks/use-focus-heading-after-vanish';
+import { useFocusHeadingAfterVanish } from '@/app/(admin)/admin/_hooks/use-focus-heading-after-vanish';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { rejectedTextOf } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { stateActionLabel } from '@/shared/lib/state-action';

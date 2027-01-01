@@ -10,6 +10,7 @@ import { useNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-now';
 import { useRoster } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-roster';
 import { useRounds } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
+import { useYearBasis } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-year-basis';
 import { stageOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/stage';
 import { useMarket } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-market';
 import { useReference } from '@/app/(workspace)/auctions/[auctionId]/_region/hooks/use-reference';
@@ -22,6 +23,7 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
   const { notice } = useAuctionScope();
   const { businesses, standing, registered } = useStanding();
   const now = useNow(outcome.asOf);
+  const yearBasis = useYearBasis();
   const rounds = useRounds();
   const values = useEatbidValues();
   const offered = useOfferedValues(values);
@@ -42,6 +44,7 @@ export function useReport(outcome: MyAuctionOutcomeV1Response) {
   return {
     notice,
     now,
+    yearBasis,
     stage,
     standing,
     registered,

@@ -33,7 +33,7 @@ export function OpenOutside({ exit, nextRef }: OpenOutsideProps) {
     setCopy((await copyText(exit.address)) ? 'copied' : 'failed');
   }
   return (
-    <div className={cn('login-note login-outside', failed && 'login-outside-failed')}>
+    <div className={cn('login-outside', failed && 'login-outside-failed')}>
       {/* 실패는 아래 status가 읽어 주므로 보이는 글은 두 번 읽히지 않게 한다. */}
       <p aria-hidden={failed || undefined}>{failed ? FAILED : openInSentence(exit)}</p>
       {failed ? (

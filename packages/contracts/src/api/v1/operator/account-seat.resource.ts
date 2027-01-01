@@ -86,19 +86,36 @@ export const operatorOccupiedSeatSchema = z.strictObject({
 }).meta({ id: "OperatorOccupiedSeat" });
 
 /**
+ * 자리 지역이 드는 시도 `전체`로 열린 공고의 수다. 이 공고는 그 시도의 모든 자리에 열리므로 같은 시도의 자리에는 같은 수가 실린다. `area`는 그 `전체`
+ * 코드이고, 광주 자리에는 전남광주 `전체`가 온다. 자리 하나를 덮는 `전체` 코드가 둘이면 공고가 많은 코드의 것이다. 한 공고에 둘이 함께 적히기 때문이다.
+ */
+export const operatorSeatWholeSidoSchema = z.strictObject({
+  area: eligibilityAreaSchema,
+  auctionCount: nonNegativeCountSchema,
+}).meta({ id: "OperatorSeatWholeSido" });
+
+/**
  * 자리 지역마다 최근 12달에 개찰한 공고 수다. 요청 때 세지 않고 참가제한지역 mart가 기간마다 미리 센 값에서 고른다. `areas`는 고를 수 있는 지역을 모두
  * 싣는다.
  *
- * 시군구 자리는 그 시군구가 적힌 공고의 수다. 도 `전체`로만 열린 공고는 어느 시군구에도 더하지 않는다. 그래서 0은 그 시군구를 적은 공고가 없었다는
- * 뜻이고, 도 `전체`로 열린 공고는 있을 수 있다.
+ * 시군구 자리의 `auctionCount`는 그 시군구가 적힌 공고의 수다. 도 `전체`로 열린 공고는 여기에 더하지 않고 `wholeSido`에 따로 싣는다. 합치면 도의 모든
+ * 자리에 같은 큰 수가 더해져 시군구끼리의 차이가 묻히고, 시군구와 도 `전체`를 함께 적은 공고를 두 번 센다. `wholeSido`가 null이면 그 자리에 따로 열리는
+ * 시도 `전체`가 없다는 뜻이다. 시도 하나가 자리인 곳의 자기 `전체`는 `auctionCount`를 고르는 코드에 들므로 대개 null이고, 그런 곳 가운데 광주에만 전남광주
+ * `전체`가 따로 온다.
  *
  * 시도 하나가 자리인 곳은 그 자리에 드는 코드 가운데 공고가 가장 많은 코드의 수다. 한 공고가 시도 `전체`와 구에 함께 열려 더하면 같은 공고를 여러 번
  * 세기 때문이다. 그래서 실제보다 조금 적을 수 있고 많지는 않다.
+ *
+ * `wholeSido`는 `include=whole-sido`로 물은 요청에만 싣는다. 배포가 겹치는 동안의 옛 화면은 이 key를 모르는 strict schema로 읽는다.
  */
 export const operatorSeatAuctionCountsSchema = z.strictObject({
   period: z.strictObject({ fromKst: kstDateTextSchema, throughKst: kstDateTextSchema }),
   lineage: martBuildLineageSchema,
-  areas: z.array(z.strictObject({ areaCodeValueId: positiveBigintTextSchema, auctionCount: nonNegativeCountSchema })).max(maxEligibilityAreaSelection),
+  areas: z.array(z.strictObject({
+    areaCodeValueId: positiveBigintTextSchema,
+    auctionCount: nonNegativeCountSchema,
+    wholeSido: operatorSeatWholeSidoSchema.nullable().optional(),
+  })).max(maxEligibilityAreaSelection),
 }).meta({ id: "OperatorSeatAuctionCounts" });
 
 export type OperatorSeatAccount = z.infer<typeof operatorSeatAccountSchema>;

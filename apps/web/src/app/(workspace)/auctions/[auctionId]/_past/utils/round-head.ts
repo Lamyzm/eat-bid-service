@@ -1,39 +1,88 @@
 /**
- * @module 책임: 펼친 지난 낙찰의 공고 하나를 부르는 글 — 표 머리의 날짜와 해, 품목과 업체, 읽어 주는 한 문장 — 을 만든다.
+ * @module 책임: 지난 낙찰의 공고 하나를 부르는 글 — 접힌 그림의 열 이름, 펼친 표 머리의 날짜와 해, 품목과 업체, 읽어 주는 한 문장 — 을 만든다.
  */
+import { dotDayOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import { yearOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { formatValuePercent } from '@/shared/lib/number-format';
 import { instantMilliseconds, kstDateTextOf } from '@/shared/lib/instant-clock';
 
+import type { PastColumn } from './past-plot';
+
 export interface RoundHead {
+  /** 지금 연 공고다. 다른 공고를 골라도 이 표시는 남는다. */
+  readonly open: boolean;
   readonly year: string | null;
   readonly day: string;
   readonly item: string | null;
   readonly firm: string | null;
 }
 
-/** 날짜순은 해가 바뀌는 자리에만 해를 적고, 비교는 떨어진 공고끼리라 늘 적는다. */
+/** 지금 연 공고의 머리에 적는 말이다. */
+export const OPEN_NOTICE = '이 공고';
+
+/**
+ * 접힌 그림의 열 이름이다. 달로 부르고, 같은 달이 두 번 서면 그 둘은 날짜로 부른다(`12.1`, `12.31`). 하한율 표지가 붙은 공고가 나란히 서면 `12.31 88%`가 이웃에 닿아
+ * 달로 부른다.
+ */
+export function columnNames(
+  columns: readonly Pick<PastColumn, 'round' | 'note'>[],
+  openId: string
+): readonly string[] {
+  const months = columns
+    .filter(({ round }) => round.auctionId !== openId)
+    .map(({ round }) => round.month);
+  /** `이 공고` 열에는 표지를 적지 않는다. */
+  const isNoted = (index: number) => {
+    const column = columns[index];
+    return column !== undefined && column.note !== null && column.round.auctionId !== openId;
+  };
+  return columns.map(({ round, note }, index) => {
+    if (round.auctionId === openId) return OPEN_NOTICE;
+    const isTwice = months.filter((month) => month === round.month).length > 1;
+    const isTight = isNoted(index) && (isNoted(index - 1) || isNoted(index + 1));
+    const name = isTwice && !isTight ? dotDayOf(round.openedAt) : `${round.month}월`;
+    return note === null ? name : `${name} ${note}`;
+  });
+}
+
+/** 보이는 공고가 여러 해에 걸쳤다. 날짜만 적으면 어느 해인지 알 수 없다. */
+export function spansYears(rounds: readonly Round[]): boolean {
+  return new Set(rounds.map(yearOf)).size > 1;
+}
+
+/**
+ * 날짜순은 해가 바뀌는 자리에만 해를 적고, 비교는 떨어진 공고끼리라 늘 적는다. 지금 연 공고의 머리에는 해 자리에 `이 공고`가 서므로 해를 날짜 앞에 붙인다.
+ */
 export function headOf(
   rounds: readonly Round[],
   index: number,
-  { compare, items }: { readonly compare: boolean; readonly items: boolean }
+  {
+    compare,
+    items,
+    openId
+  }: { readonly compare: boolean; readonly items: boolean; readonly openId: string }
 ): RoundHead | null {
   const round = rounds[index];
   if (round === undefined) return null;
   const date = kstDateTextOf(instantMilliseconds(round.openedAt));
   const year = `${date.slice(2, 4)}년`;
+  const open = round.auctionId === openId;
   if (compare)
     return {
+      open,
       year: null,
       day: `${year} ${round.monthDay}`,
       item: itemText(round.items),
       firm: round.win?.name ?? null
     };
   const before = rounds[index - 1];
+  const starts = before === undefined || yearOf(before) !== yearOf(round);
+  const day = dotDayOf(round.openedAt);
   return {
-    year: before === undefined || yearOf(before) !== date.slice(0, 4) ? year : null,
-    day: `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`,
+    open,
+    year: starts && !open ? year : null,
+    day: starts && open ? `${date.slice(2, 4)}.${day}` : day,
     item: items ? itemText(round.items) : null,
     firm: null
   };

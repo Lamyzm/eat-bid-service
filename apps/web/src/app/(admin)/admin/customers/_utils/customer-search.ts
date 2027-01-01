@@ -14,6 +14,7 @@ export const CUSTOMER_STATES = [
   'ending',
   'expired',
   'over',
+  'no-area',
   'unobserved'
 ] as const;
 export const CUSTOMER_CHANGED = ['all', 'today', 'week'] as const;

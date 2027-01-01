@@ -15,6 +15,7 @@ import { OtherNotices } from '../_others/components/other-notices';
 import { ReportButton } from '../_report/components/report-button';
 import { useAuctionScope } from '../_hooks/use-auction-scope';
 import { useOutcome } from '../_hooks/use-outcome';
+import { useYearBasis } from '../_hooks/use-year-basis';
 import { noticeFacts } from '../_utils/facts';
 import { STAGE_TEXT, stageOf, type AuctionStage } from '../_utils/stage';
 import { AuctionHeaderRow } from './auction-header-row';
@@ -22,6 +23,7 @@ import { AuctionHeaderRow } from './auction-header-row';
 export function AuctionHeader() {
   const { notice } = useAuctionScope();
   const outcome = useOutcome();
+  const yearBasis = useYearBasis();
   const { organizationId, school, title } = notice;
   return (
     <AuctionHeaderRow
@@ -38,7 +40,7 @@ export function AuctionHeader() {
         )
       }
       badge={outcome.kind === 'ready' ? <StageBadge stage={stageOf(outcome.value)} /> : null}
-      facts={noticeFacts(notice)}
+      facts={noticeFacts(notice, yearBasis)}
       actions={
         <>
           <OtherNotices />

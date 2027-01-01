@@ -188,10 +188,11 @@ function CustomerBoard({
             <EmptyList anyCustomer={response.counts.all > 0 || list.searching} />
           ) : (
             <>
-              <div className='hidden @4xl/customers:block'>
+              {/* 표는 열 폭을 더하면 944는 있어야 `외 N곳`까지 들어간다. 그보다 좁으면 카드로 바꾼다. */}
+              <div className='hidden @min-[59rem]/customers:block'>
                 <CustomerTable view={view} sort={current.sort} onSort={sortBy} />
               </div>
-              <div className='@4xl/customers:hidden'>
+              <div className='@min-[59rem]/customers:hidden'>
                 <CustomerCards view={view} />
               </div>
             </>

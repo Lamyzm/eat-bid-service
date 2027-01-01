@@ -4,17 +4,12 @@
  */
 'use client';
 
-import { skipToken, useQuery } from '@tanstack/react-query';
-
-import { organizationQueries, type OrganizationRoundsRead } from '@/api/organizations';
-
-import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useItemBidders } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-bidders';
+import { useRoundsToNow } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-rounds-to-now';
 import type { SchoolBidders } from '@/app/(workspace)/auctions/[auctionId]/_utils/bidders';
-import { itemsQuery, type ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
+import type { ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import {
   joinReads,
-  readOf,
   type ReadState
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
 import {
@@ -31,22 +26,4 @@ export function useFirmRecords(
     useItemBidders(items),
     joinReads(useRoundsToNow(items, NO_ROUNDS, roundsIn), useRoundsToNow([], NO_COUNTS, countsIn))
   );
-}
-
-function useRoundsToNow<Value>(
-  items: readonly ItemPick[],
-  none: Value,
-  select: (found: OrganizationRoundsRead) => Value
-): ReadState<Value> {
-  const read = useAuctionScope().reads.rounds;
-  const query = useQuery({
-    ...organizationQueries.rounds(read?.organizationId ?? '0', {
-      period: '24m',
-      ...itemsQuery(items)
-    }),
-    ...(read === null ? { queryFn: skipToken } : {}),
-    select
-  });
-  if (read === null) return { kind: 'ready', value: none, refreshing: false };
-  return readOf(query);
 }

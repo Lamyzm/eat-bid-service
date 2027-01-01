@@ -1,5 +1,5 @@
 /**
- * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 칸 수·지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
+ * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 자리에 넣고 빼기, 사업장 칸 수·지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
  * 넣기·빼기, 수집 관제 조회 공개 표면을 제공한다.
  *
  * @boundary-waiver source-file-size owner=#712 reason="계약 타입 다시 내보내기와 browserRequest를 묶는 한 줄짜리 명령 함수만 있는 공개 표면이라 나누면 소비자 import 자리만 갈라진다" splitTrigger="명령 함수에 조회 조립이나 결과 해석이 들어가거나 업체 영업 명령이 셋을 넘으면 업체 명령을 따로 묶는다"
@@ -14,10 +14,12 @@ import type {
   ExtendAccountPassCommand,
   GrantAccountPassCommand,
   OperatorAccountPass,
+  OperatorAccountSeatsV1Response,
   OperatorBusinessAreasV1Response,
   OperatorBusinessSlotsV1Response,
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
+  OperatorSeatAccount,
   TerminateAccountPassCommand,
   AddOperatorNoteCommand,
   OperatorFirmV1Response,
@@ -34,6 +36,11 @@ import {
   grantAccountPassWith,
   terminateAccountPassWith
 } from './account-passes';
+import {
+  addOperatorAccountSeatWith,
+  removeOperatorAccountSeatWith,
+  type OperatorSeatPlace
+} from './account-seats';
 import { putOperatorContactSettingWith } from './contact-setting';
 import { setOperatorBusinessAreasWith } from './business-areas';
 import { setOperatorBusinessSlotsWith } from './business-slots';
@@ -77,6 +84,8 @@ export type {
   AccountPassTerminationReason,
   BulkAccountPassExtensionResult,
   OperatorAccountPass,
+  OperatorAccountSeat,
+  OperatorAccountSeatsV1Response,
   OperatorBusinessArea,
   OperatorBusinessAreasV1Response,
   OperatorBusinessSlotsV1Response,
@@ -86,6 +95,8 @@ export type {
   OperatorCustomerChangedFilter,
   OperatorCustomerChangesV1Response,
   OperatorSameNumberCustomer,
+  OperatorSeatAccount,
+  OperatorSeatsV1Response,
   OperatorCustomerListBusiness,
   OperatorCustomerListV1Response,
   OperatorCustomerName,
@@ -170,6 +181,12 @@ export type {
   OperatorCustomerListRead,
   OperatorCustomerRead
 } from './customers';
+export type {
+  OperatorSeatCustomerRead,
+  OperatorSeatItem,
+  OperatorSeatPlace,
+  OperatorSeatsRead
+} from './account-seats';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
 export type {
   OperatorFirmSharedCustomersRead,
@@ -340,4 +357,17 @@ export function setOperatorBusinessSlots(
   slots: number
 ): Promise<OperatorBusinessSlotsV1Response> {
   return setOperatorBusinessSlotsWith(browserRequest, { workspaceId, slots });
+}
+
+/** 고객을 지역과 품목 자리 하나에 넣는다. 다른 고객이 있어도 들어간다(ADR 0152). */
+export function addOperatorAccountSeat(
+  input: OperatorSeatPlace & { readonly workspaceId: string }
+): Promise<OperatorAccountSeatsV1Response> {
+  return addOperatorAccountSeatWith(browserRequest, input);
+}
+
+export function removeOperatorAccountSeat(
+  input: Pick<OperatorSeatAccount, 'workspaceId' | 'accountSeatId'>
+): Promise<OperatorAccountSeatsV1Response> {
+  return removeOperatorAccountSeatWith(browserRequest, input);
 }
