@@ -55,9 +55,9 @@ const seed = `
   select n, 'eat', 'ticket-' || n from generate_series(1, ${NOTICE_COUNT}) n;
   insert into core.auction_revision
     (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, source_status, title, announced_at, deadline_at,
-     base_amount, floor_rate, currency, lineage_observed, posted_at) overriding system value
+     opened_at, base_amount, floor_rate, currency, lineage_observed, posted_at) overriding system value
   select 1000 + n, n, 1000 + n, 1000 + n, lpad(to_hex(n), 64, '0'), '진행중', '합성 공고 ' || n, '2026-12-04T00:00:00Z', '2026-12-10T01:00:00Z',
-         3000000 + n * 137003, 90.000, 'KRW', false, '2026-12-04T03:00:00Z'
+         '2026-12-10T02:00:00Z', 3000000 + n * 137003, 90.000, 'KRW', false, '2026-12-04T03:00:00Z'
     from generate_series(1, ${NOTICE_COUNT}) n;
   insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
   select 1000 + n, 411, 'eligibility_area' from generate_series(1, ${NOTICE_COUNT}) n

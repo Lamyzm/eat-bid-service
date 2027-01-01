@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 테스트다. 값 계산 대상 view(`app.learned_pick_value_target`)가 서버의 두 규칙 — 이용권 판정,
-// 사업자번호→업체 대조(`readForValues`의 사업장) — 과 같은 답을 내는지 계정마다 견준다(ADR 0089 결정 6, ADR 0118).
+// 사업자번호→업체 대조(`readBusinesses`) — 과 같은 답을 내는지 계정마다 견준다(ADR 0089 결정 6, ADR 0118).
 // view는 이 규칙을 SQL로 다시 적은 것이라, 한쪽만 바뀌면 서버가 값을 내는 업체와 dataplane이 계산한 업체가 갈린다.
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
@@ -112,7 +112,7 @@ describe("값 계산 대상 view", () => {
         const expected = new Map<bigint, string[]>();
         for (const workspaceId of workspaces) {
           if (!await passes.holdsActivePass({ workspaceId, at })) continue;
-          const { businesses } = await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId));
+          const businesses = await unitOfWork.run((transaction) => accounts.readBusinesses(transaction, workspaceId));
           const lines = businesses.flatMap((business) => business.supplierPartyId === null
             ? []
             : [`${business.registeredBusinessId}:${business.supplierPartyId}:registered`]);

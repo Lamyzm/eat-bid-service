@@ -16,7 +16,8 @@ export interface AccountValueAuction {
 export interface DecideAccountValuesInput {
   readonly workspaceId: bigint;
   readonly asOf: Temporal.Instant;
-  readonly valued: WorkspaceLearnedPick;
+  /** 값을 물을 계정의 사업장이다. 관문은 업체마다의 다른 재료를 보지 않는다. */
+  readonly valued: Pick<WorkspaceLearnedPick, "businesses">;
   readonly rows: readonly AccountValueAuction[];
   readonly purpose: AccountValuePurpose;
 }

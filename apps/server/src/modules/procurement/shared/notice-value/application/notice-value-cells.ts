@@ -11,8 +11,9 @@ import { isOutOfSeat, type AuctionAmountAccess } from "../../../../entitlement/a
 import type { BidPositionResult } from "../../../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { fewBidsOf, type BidBoardCellRecord } from "../../../application/bid-board-cells";
-import { ruleValueOf, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
-import type { LearnedPickDecision, WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
+import { ruleValueOf, type BusinessValueRecord } from "../../../application/decide-business-value";
+import type { WorkspaceBusinessRecord } from "../../../application/decide-learned-pick";
+import type { MarketPickDecision } from "../../../application/decide-market-pick";
 
 /** 칸을 고르는 데 쓰는 공고 재료다. 공고 번호·기초금액·하한율만 본다. */
 export interface NoticeCellAuction {
@@ -33,13 +34,13 @@ export type NoticeValueCellRecord = NoticeBusinessCellRecord | { readonly kind: 
 type ValueRecord = Extract<BusinessValueRecord, { readonly kind: "value" }>;
 type Position = ValueRecord["position"];
 
-/** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`와 같다. */
-export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered" | "not-opened";
+/** 값이 없는 까닭이다. 공개 계약 `NOTICE_VALUE_ABSENT_REASONS`에서 지금 서버가 쓰지 않는 `not-opened`만 뺀 것이다. */
+export type NoticeValueAbsentReason = "floor-rate-excluded" | "no-pass" | "not-computed" | "not-offered";
 
 /** 공고 하나의 전국 규칙 1순위 값이다. 장부에 남길 때 쓰려고 고른 값 칸(`record`)을 함께 둔다. */
 export type NoticeNationalRecord =
   | { readonly kind: "value"; readonly position: Position; readonly record: ValueRecord }
-  | { readonly kind: Exclude<NoticeValueAbsentReason, "not-opened"> };
+  | { readonly kind: NoticeValueAbsentReason };
 
 export type NoticeValueSummaryRecord =
   | { readonly kind: "business"; readonly position: Position }
@@ -74,15 +75,16 @@ function passGateOf(access: AuctionAmountAccess | null): { readonly kind: "no-pa
 export function noticeCellFor(input: {
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   readonly access: AuctionAmountAccess | null;
-  readonly learned: LearnedPickDecision;
+  /** 이 업체 혼자의 이번 달 맞춤이다. 업체로 이어지지 않았으면 null이다. */
+  readonly market: MarketPickDecision | null;
   /** 이 사업장이 이 공고에서 받을 값이다(`AccountValues`). */
-  readonly value: AccountValueRecord;
+  readonly value: BusinessValueRecord;
 }): NoticeBusinessCellRecord {
   const gate = passGateOf(input.access);
   if (gate !== null) return gate;
   const { value } = input;
   if (value.kind !== "value") return value;
-  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(input.business, input.learned) : null };
+  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(input.business, input.market) : null };
 }
 
 /**
@@ -106,7 +108,7 @@ export function nationalValueFor(auction: NoticeCellAuction, access: AuctionAmou
  *   같은 응답의 사업장 칸이 `not-computed`로 말한다.
  * - 값이 있는 칸이 모두 같은 전국 규칙 값이면 `national`이다 — 그 값을 `business`로 내면 `전국 값` 표지가 빠진다. 계산하지 못한 칸이 하나라도 있으면
  *   `national`이 아니라 `not-computed`다. 그 사업장에 자기 값이 있을 수 있어 "모두 전국 값"이라고 말할 수 없다(#1323).
- *   열지 않은 칸이 섞였으면 `business`다. 그 사업장의 값이 전국 값인지 모른다. 사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0142) 하나로 줄이지 않고 `business-range`다.
+ *   사업장끼리 나눠 서로 다른 전국 규칙 값을 받았으면(ADR 0155) 하나로 줄이지 않고 `business-range`다.
  * - 사업장 칸이 없으면(사업장 없는 계정, 고른 사업장 없음) 공고의 전국 값이다.
  * - 값이 하나도 없으면 까닭이다. 이용권 없음이 앞서고(계정 하나의 사실), 칸들의 까닭이 하나면 그것, 섞이면 `not-computed`(기다리면 오는 칸이
  *   있다)다. 하한율이 값을 내는 하한율이 아닌 공고는 모든 칸이 `floor-rate-excluded`라 그것이 된다.
@@ -119,7 +121,7 @@ export function summaryOf(cells: readonly NoticeValueCellRecord[], national: Not
   if (low !== undefined && high !== undefined) {
     if (values.every((value) => value.method === "national-rule")) {
       if (cells.some((cell) => cell.kind === "not-computed")) return { kind: "none", reason: "not-computed" };
-      if (compareRate(low.position, high.position) === 0 && !cells.some((cell) => cell.kind === "not-opened")) return { kind: "national", position: low.position };
+      if (compareRate(low.position, high.position) === 0) return { kind: "national", position: low.position };
     }
     return compareRate(low.position, high.position) === 0
       ? { kind: "business", position: low.position }

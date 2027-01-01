@@ -13,7 +13,7 @@ import { activeMartBuildId } from "../../../../infrastructure/drizzle/drizzle-ma
 import { ELIGIBILITY_AREA_ROLE } from "../../../../infrastructure/drizzle/eligibility-area-sql";
 import { inputsEqual, LEARNED_PICK_VALUE_MART } from "../../../../infrastructure/drizzle/learned-pick-queries";
 import { itemAtomCte, OPEN_AUCTION_SNAPSHOT } from "../../../../infrastructure/drizzle/open-auction-queries";
-import { UTC_INSTANT_FORMAT } from "./ticket-queries";
+import { rowsAsJson, seatAccountsQuery, UTC_INSTANT_FORMAT, type SeatAccountRow } from "./ticket-queries";
 
 function latestRevisionCte(auctionAttemptIds: readonly bigint[]): SQL {
   return sql`
@@ -37,12 +37,14 @@ export type TicketListRow = Readonly<{
   train_to_month: string | null;
   computed_at: string | null;
   inputs_same: boolean | null;
+  calculable: boolean;
 }>;
 
 /**
  * (물은 공고, 물은 업체)마다 한 줄이다. 값 줄·업체 결과·build를 한 문장으로 읽는 까닭은 값 build가 문장 사이에 바뀔 수 있어서다. 입력 비교는 업체와 상관없어
  * (공고, 값이 쓴 개정본) 짝마다 한 번만 한다. 업체마다 비교하면 사업장 수만큼 되풀이한다. 계산 시각은 줄을 옮겨 담은 활성 build가 아니라 그 줄을 실제로
- * 계산한 build의 것이다.
+ * 계산한 build의 것이다. `calculable`은 값 작업이 마감이나 개찰 시각이 없는 공고를 계산하지 않아서 둔다(`learned_pick/reader.py`). 그런 공고의 목록은
+ * 기다려도 생기지 않는다.
  */
 export function ticketListsQuery(query: { readonly auctionAttemptIds: readonly bigint[]; readonly supplierPartyIds: readonly bigint[] }): SQL {
   const used = sql.raw("used");
@@ -81,7 +83,8 @@ export function ticketListsQuery(query: { readonly auctionAttemptIds: readonly b
            to_char(model.train_from_month_kst, 'YYYY-MM') as train_from_month,
            to_char(model.train_to_month_kst, 'YYYY-MM') as train_to_month,
            to_char(computed.computed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as computed_at,
-           checked.inputs_same
+           checked.inputs_same,
+           latest.deadline_at is not null and latest.opened_at is not null as calculable
       from latest_revision latest
      cross join firm
       left join value_build on true
@@ -131,6 +134,15 @@ export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
            to_json(array(select area.code from core.code_value area where area.code_value_id = any(notice.area_ids))) as area_codes,
            to_json(notice.item_ids::text[]) as item_ids
       from notice`;
+}
+
+export type TicketOpeningsRow = Readonly<{ notices: readonly TicketNoticeRow[]; accounts: readonly SeatAccountRow[] }>;
+
+/** 공고와 자리에 든 계정을 함께 읽는다. 어느 공고가 어느 계정에 열리는지는 둘을 모두 읽은 뒤에만 정할 수 있다. */
+export function ticketOpeningsQuery(query: { readonly auctionAttemptIds: readonly bigint[]; readonly at: Temporal.Instant }): SQL {
+  return sql`
+    select ${rowsAsJson(ticketNoticesQuery(query.auctionAttemptIds))} as notices,
+           ${rowsAsJson(seatAccountsQuery(query.at))} as accounts`;
 }
 
 export type FirmBidMonthsRow = Readonly<{

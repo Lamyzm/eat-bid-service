@@ -5,11 +5,10 @@ import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, Temporal } from "@
 
 import { kstMonth } from "../src/modules/procurement/domain/kst-month";
 import { positionBids } from "../src/modules/procurement/domain/bid-position-rule";
-import type { WorkspaceLearnedPick } from "../src/modules/procurement/application/decide-learned-pick";
 import type { AccountValueAuction, DecideAccountValuesInput } from "../src/modules/procurement/shared/value-split/application/account-value-request";
 import { DecideTicketValues } from "../src/modules/procurement/shared/value-split/application/decide-ticket-values";
 import type {
-  NewTicket, NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketState, TicketStateQuery, TicketStore,
+  NewTicket, NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
 } from "../src/modules/procurement/shared/value-split/application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../src/modules/procurement/shared/value-split/domain/ticket-notice-fit";
 import type { TransactionHandle } from "../src/platform/database/unit-of-work";
@@ -74,7 +73,7 @@ export class MemoryTicketStore implements TicketStore {
   readonly bidMonths: FirmBidMonth[] = [];
   /** 이용권이 있고 자리에 든 계정이다. null이면 번호를 등록한 계정이 모두 이 지역 자리에 들었다. */
   seatAccounts: readonly SeatAccount[] | null = null;
-  readonly calls = { seatAccounts: 0, numbers: 0, state: 0, lists: 0, notices: 0, bidMonths: 0, lock: 0, append: 0 };
+  readonly calls = { openings: 0, numbers: 0, state: 0, lists: 0, notices: 0, bidMonths: 0, lock: 0, append: 0 };
   /** 지난 값이 부르는 읽기의 횟수다. */
   readonly pastCalls = { tickets: 0, first: 0 };
   /** 번호가 한 장이라도 있을 때 그 첫 시각이다. */
@@ -85,10 +84,13 @@ export class MemoryTicketStore implements TicketStore {
 
   constructor(public profiles: readonly NumberProfile[]) {}
 
-  async readSeatAccounts(): Promise<readonly SeatAccount[]> {
-    this.count("seatAccounts");
-    return this.seatAccounts
-      ?? [...new Set(this.profiles.flatMap((profile) => profile.registrations.map((entry) => entry.workspaceId)))].map((workspaceId) => seatAccountOf(workspaceId));
+  async readOpenings(_transaction: TransactionHandle, query: Parameters<TicketStore["readOpenings"]>[1]): Promise<TicketOpenings> {
+    this.count("openings");
+    return {
+      notices: this.noticesOf(query.auctionAttemptIds),
+      accounts: this.seatAccounts
+        ?? [...new Set(this.profiles.flatMap((profile) => profile.registrations.map((entry) => entry.workspaceId)))].map((workspaceId) => seatAccountOf(workspaceId)),
+    };
   }
 
   async readNumbers(_transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]> {
@@ -100,7 +102,7 @@ export class MemoryTicketStore implements TicketStore {
     this.count("state");
     return {
       tickets: this.tickets.filter((ticket) => query.auctionAttemptIds.includes(ticket.auctionAttemptId)),
-      shown: this.shown.filter((value) => query.auctionAttemptIds.includes(value.auctionAttemptId) && query.supplierPartyIds.includes(value.supplierPartyId)),
+      shown: this.shown.filter((value) => query.auctionAttemptIds.includes(value.auctionAttemptId)),
     };
   }
 
@@ -121,7 +123,7 @@ export class MemoryTicketStore implements TicketStore {
 
   async readNotices(_transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>> {
     this.count("notices");
-    return new Map(auctionAttemptIds.map((id) => [id, this.notices.get(id) ?? { postedAt: POSTED_AT, areaIds: [AREA], areaCodes: [AREA_CODE], itemIds: [] }]));
+    return this.noticesOf(auctionAttemptIds);
   }
 
   async readBidMonths(_transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1]): Promise<readonly FirmBidMonth[]> {
@@ -142,6 +144,10 @@ export class MemoryTicketStore implements TicketStore {
   async append(_transaction: TransactionHandle, input: Parameters<TicketStore["append"]>[1]): Promise<void> {
     this.count("append");
     for (const ticket of input.tickets) this.insert(ticket);
+  }
+
+  private noticesOf(auctionAttemptIds: readonly bigint[]): ReadonlyMap<bigint, TicketNotice> {
+    return new Map(auctionAttemptIds.map((id) => [id, this.notices.get(id) ?? { postedAt: POSTED_AT, areaIds: [AREA], areaCodes: [AREA_CODE], itemIds: [] }]));
   }
 
   private insert(ticket: NewTicket): void {
@@ -188,16 +194,14 @@ export function ticketRow(auctionAttemptId: bigint, baseAmount = "10000000", flo
   };
 }
 
-/** 한 계정이 그 사업장들로 목록을 읽는 요청이다. 관문은 계정의 사업장 목록만 쓰고 다른 값 재료는 보지 않는다. */
+/** 한 계정이 그 사업장들로 목록을 읽는 요청이다. */
 export function ticketInput(
   shops: readonly TicketShop[],
   rows: readonly AccountValueAuction[],
   overrides: Partial<DecideAccountValuesInput> = {},
 ): DecideAccountValuesInput {
-  const valued: WorkspaceLearnedPick = {
+  const valued = {
     businesses: shops.map((shop, index) => ({ registeredBusinessId: shop.id, supplierPartyId: shop.firm, order: index + 1, businessNumber: shop.number })),
-    firms: new Map(),
-    rounds: null,
   };
   return { workspaceId: shops[0]?.workspaceId ?? 4n, asOf: TICKET_NOW, valued, rows, purpose: { kind: "list" }, ...overrides };
 }

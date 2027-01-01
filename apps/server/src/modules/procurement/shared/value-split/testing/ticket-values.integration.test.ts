@@ -6,14 +6,14 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { TestSql } from "../../../../../../fixtures/disposable-database.fixture";
 import { baseAmountOf, databaseGate, LIST_COMPUTED_AT, NOTICE_IDS, revisionOf, rewrite, TEN_SHOPS, ticketDatabase } from "../../../../../../fixtures/ticket-database.fixture";
 import { TICKET_NOW, ticketInput, ticketRow, type TicketShop } from "../../../../../../fixtures/ticket-values.fixture";
-import { businessValueLedgerEntries, type AccountValueRecord } from "../../../application/decide-business-value";
+import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { DrizzleBidDisplayLedger, type BidDisplayLedgerDatabase } from "../../../infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { DecideAccountValuesInput } from "../application/account-value-request";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = ticketDatabase;
 const rowsOf = (ids: readonly bigint[]) => ids.map((id) => ticketRow(id, baseAmountOf(id)));
 const [GANA, NARAE, DAON] = TEN_SHOPS as readonly TicketShop[] as [TicketShop, TicketShop, TicketShop];
-const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+const amountOf = (value: BusinessValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 
 /** 사업장마다, 공고마다 보인 금액이다. 읽지 못해 닫힌 값이 있으면 시험이 실패한다. */
 async function read(api: TestSql, input: DecideAccountValuesInput) {
@@ -107,8 +107,10 @@ describe("번호표 PostgreSQL 경계", () => {
                  method_version, ${version}, assigned_at
             from app.value_split_assignment where assignment_sequence = 1 and workspace_id = 1`);
       expect((await storedTickets(owner))).toHaveLength(10);
-      await expect(copyOf("9199999991", { amount: "amount", sequence: "99", version: "rule_version" })).rejects.toThrow("value_split_assignment_notice_amount_key");
-      await expect(copyOf("9199999991", { amount: "amount + 1000000", sequence: "1", version: "rule_version" })).rejects.toThrow("value_split_assignment_notice_sequence_key");
+      // bun의 `expect(promise).rejects`는 DB를 타는 실패에서 끝나지 않을 때가 있어 오류를 직접 받아 본다.
+      const refusalOf = (line: Parameters<typeof copyOf>[1]) => copyOf("9199999991", line).then(() => "저장됨", String);
+      expect(await refusalOf({ amount: "amount", sequence: "99", version: "rule_version" })).toContain("value_split_assignment_notice_amount_key");
+      expect(await refusalOf({ amount: "amount + 1000000", sequence: "1", version: "rule_version" })).toContain("value_split_assignment_notice_sequence_key");
       await copyOf("9199999991", { amount: "amount", sequence: "1", version: "'split-2'" });
       await copyOf("9199999992", { amount: "amount + 1000000", sequence: "99", version: "rule_version" });
     });
@@ -126,8 +128,8 @@ describe("번호표 PostgreSQL 경계", () => {
         expect(again.amounts).toEqual(first.amounts);
         counts.push([first.statements, again.statements]);
       }
-      // 처음: 공고·자리에 든 계정·번호·보인 값·저장한 번호 + 목록·지난 투찰 + 잠금·다시 읽기 둘·저장. 다시: 앞의 다섯.
-      expect(counts).toEqual([[11, 5], [11, 5], [11, 5]]);
+      // 처음: 공고와 계정·번호·받은 값 + 목록·지난 투찰 + 잠금·받은 값 다시 읽기·저장. 다시: 앞의 셋.
+      expect(counts).toEqual([[8, 3], [8, 3], [8, 3]]);
       expect(await storedTickets(owner)).toHaveLength(400);
     });
     await expectOwnedContainersCleanedUp();
@@ -136,20 +138,20 @@ describe("번호표 PostgreSQL 경계", () => {
   test("K2의 네 상태와 바뀐 입력을 SQL이 가르고, 계산 시각은 줄을 옮긴 build가 아니라 계산한 build의 것이다", async () => {
     await withDatabase(async ({ api, owner }) => {
       const three = [GANA, NARAE, DAON];
-      const [normal, missing, changed, bare, kept] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint, bigint];
+      const [normal, missing, changed, bare, kept, undated] = NOTICE_IDS as readonly bigint[] as [bigint, bigint, bigint, bigint, bigint, bigint];
       await rewrite(owner, `
         -- 이 지역에 등록된 번호가 모두 번호표를 나눠 받으므로, 세 곳만 남긴다.
         update app.registered_business set revoked_at = now(), revoked_by_principal_id = 1 where registered_business_id > 23;
-        -- 다온푸드는 기록이 모자라다. 나래푸드는 계산한 적이 없다.
+        -- 보기유통은 기록이 모자라다. 예시축산은 계산한 적이 없다.
         update mart.learned_pick_value_firm set outcome = 'below-memory-minimum' where supplier_party_id = ${DAON.firm};
         delete from mart.learned_pick_value_firm where supplier_party_id = ${NARAE.firm};
         delete from mart.learned_pick_value where supplier_party_id in (${NARAE.firm}, ${DAON.firm});
         -- 새 공고, 품목이 정정된 공고, 목록을 모르는 앞 버전 값 작업이 쓴 줄이다.
         delete from mart.learned_pick_value where auction_attempt_id = ${missing};
         insert into core.auction_revision (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, source_status, title,
-            announced_at, deadline_at, base_amount, floor_rate, currency, lineage_observed, posted_at) overriding system value
+            announced_at, deadline_at, opened_at, base_amount, floor_rate, currency, lineage_observed, posted_at) overriding system value
           select 5000 + auction_attempt_id, auction_attempt_id, 5000 + auction_attempt_id, 5000 + auction_attempt_id, repeat('f', 64), source_status, title,
-                 announced_at, deadline_at, base_amount, floor_rate, currency, lineage_observed, posted_at
+                 announced_at, deadline_at, opened_at, base_amount, floor_rate, currency, lineage_observed, posted_at
             from core.auction_revision where auction_revision_id = ${revisionOf(changed)};
         insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role) values (${5000n + changed}, 411, 'eligibility_area');
         update mart.learned_pick_value set ticket_multiples = null, computed_in_build_id = null where auction_attempt_id = ${bare}`);
@@ -172,12 +174,12 @@ describe("번호표 PostgreSQL 경계", () => {
         { number: DAON.number, reason: "next", version: "0123456789ab+split-3", bids: 57, ...basis },
       ]);
 
-      // 나래푸드의 계산이 끝나면 앞 번호를 두고 다음 번호를 받는다.
+      // 예시축산의 계산이 끝나면 앞 번호를 두고 다음 번호를 받는다.
       await rewrite(owner, `insert into mart.learned_pick_value_firm (build_id, supplier_party_id, outcome) values (903, ${NARAE.firm}, 'below-memory-minimum')`);
       expect((await read(api, list(three, [normal]))).amounts[0]![1]).toMatch(/^\d+\.00$/u);
       expect((await storedTickets(owner)).map((ticket) => [ticket.number, ticket.sequence])).toEqual([[GANA.number, 1], [DAON.number, 2], [NARAE.number, 3]]);
 
-      // 새 달이 되어 가나푸드의 기록도 모자라게 됐다. 앞서 만든 목록은 그대로 쓰고, 다시 계산할 수 없는 공고는 기다리지 않고 전국 규칙을 받는다.
+      // 새 달이 되어 예시푸드의 기록도 모자라게 됐다. 앞서 만든 목록은 그대로 쓰고, 다시 계산할 수 없는 공고는 기다리지 않고 전국 규칙을 받는다.
       await rewrite(owner, `update mart.learned_pick_value_firm set outcome = 'below-memory-minimum' where supplier_party_id = ${GANA.firm}`);
       await read(api, list(three, [kept, changed]));
       const first = await owner.unsafe(`
@@ -187,6 +189,14 @@ describe("번호표 PostgreSQL 경계", () => {
         { auction: Number(changed), method: "national-rule", reason: "own", basis: null },
         { auction: Number(kept), method: "learned", reason: "own", basis: Number(GANA.firm) },
       ]);
+
+      // 개찰 시각이 없는 공고는 값 작업이 계산하지 않는다. 오지 않을 목록을 기다리지 않고 전국 규칙을 받는다.
+      await rewrite(owner, `
+        update mart.learned_pick_value_firm set outcome = 'computed';
+        delete from mart.learned_pick_value where auction_attempt_id = ${undated};
+        update core.auction_revision set opened_at = null where auction_attempt_id = ${undated}`);
+      const withoutDate = (await read(api, list(three, [undated]))).values;
+      for (const shop of three) expect(withoutDate.of(undated, shop.id)).toMatchObject({ kind: "value", method: "national-rule" });
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);
@@ -221,18 +231,21 @@ describe("번호표 PostgreSQL 경계", () => {
       await owner`insert into app.bid_display_record (workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
           first_base_relative_rate, single_base_relative_rate, basis_period, basis_count, first_served_at, last_served_at)
         values (2, ${shownNotice}, ${GANA.firm}, 'market-pick', '2026-11-20', 90, 88.6410, 88.6410, '2026-08~2026-10', 90, '2026-12-04T05:00:00Z', '2026-12-04T05:00:00Z'),
-               (2, ${shownNotice}, ${GANA.firm}, 'segment-pick', '2026-12-01', 90, 89.8200, 89.8200, '2026-09~2026-11', 90, '2026-12-05T05:00:00Z', '2026-12-05T05:00:00Z')`;
+               (2, ${shownNotice}, ${GANA.firm}, 'segment-pick', '2026-12-01', 90, 89.8200, 89.8200, '2026-09~2026-11', 90, '2026-12-05T05:00:00Z', '2026-12-05T05:00:00Z'),
+               -- 등록을 뺀 사업장이 본 값이다. 예시축산의 K2와 같은 금액이다.
+               (3, ${shownNotice}, ${TEN_SHOPS[9]!.firm}, 'learned', '0123456789ab', 90, 89.2800, null, '2025-06~2026-10', 300, '2026-12-05T06:00:00Z', '2026-12-05T06:00:00Z')`;
       const row = rowsOf([shownNotice])[0]!;
       const { values } = await read(api, ticketInput(three, [row]));
       expect(values.of(shownNotice, GANA.id)).toMatchObject({ method: "segment-pick", position: { baseRelativeRate: "89.8200" }, source: { kind: "unassigned" } });
       const others = [NARAE, DAON].map((shop) => values.of(shownNotice, shop.id));
       for (const value of others) expect(value).toMatchObject({ method: "learned", source: { kind: "assigned" } });
       expect(new Set([GANA, NARAE, DAON].map((shop) => amountOf(values.of(shownNotice, shop.id)))).size).toBe(3);
+      for (const value of others) expect(value).not.toMatchObject({ position: { baseRelativeRate: "89.2800" } });
       // 다시 보여도 장부 줄은 늘지 않는다.
       const ledger = new DrizzleBidDisplayLedger(drizzle({ client: api }) as unknown as BidDisplayLedgerDatabase);
       await ledger.record({ workspaceId: 2n, servedAt: TICKET_NOW, entries: businessValueLedgerEntries(row.auction, null, [values.of(shownNotice, GANA.id)]) });
       expect(await owner.unsafe(`select method, served_count::int as served from app.bid_display_record order by bid_display_record_id`)).toEqual<object[]>([
-        { method: "market-pick", served: 1 }, { method: "segment-pick", served: 2 },
+        { method: "market-pick", served: 1 }, { method: "segment-pick", served: 2 }, { method: "learned", served: 1 },
       ]);
       expect((await storedTickets(owner)).filter((ticket) => ticket.auction === Number(shownNotice)).map((ticket) => [ticket.number, ticket.sequence]))
         .toEqual([[NARAE.number, 1], [DAON.number, 2], [late.number, 3]]);

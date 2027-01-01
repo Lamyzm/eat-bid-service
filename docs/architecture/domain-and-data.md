@@ -31,7 +31,7 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 - 학습 맞춤 값을 계산할 업체를 고르려고 계산 대상 view `app.learned_pick_value_target`을 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 6).
   view는 이용권 × 등록 × 사업자번호 대조 × 학습 지정을 묶어 "이용권 계정의 학습 업체"를 내고, 소유자 권한으로 바닥 표를 읽으므로
   dataplane은 이용권·사업장·지정 표 자체에 닿지 않는다. 규칙의 권위는 서버이고(대조 `registered-business-queries.ts`, 학습 업체
-  `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 값 지연 감시(`learned-pick-value-lag`)도 이 view를 읽는다.
+  `account-learned-firm.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 값 지연 감시(`learned-pick-value-lag`)도 이 view를 읽는다.
   view는 질의 시각으로 만들어 이력이 없으므로 `target_since` 열(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)로 "회차 전부터 대상이었나"를
   가늠한다(#628). 옛 스위치 표 `app.learned_pick_enablement`는 이제 아무도 읽지 않고, 그 SELECT 권한은 감시 배포 다음 배포에서 거둔다.
 - 업체 재생 성적이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`과 값 받는 업체 view `app.learned_pick_value_target`을 SELECT한다([ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md) 결정 2).
@@ -546,7 +546,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   무르며 되살림 셋이다. 되살림과 닫게 한 연결 결정은 #1545 전에 생긴 줄에만 있다.
 - **연결 계정 결정은 (사업자번호, 계정, 정한 시각·운영자, 처음/바꾸기, 취소 시각·운영자)이다.** 번호마다 줄이 쌓이고 지금 결정은
   취소되지 않은 가장 나중 줄이다. 다른 계정의 등록은 지우지 않는다 — 등록 유일성이 계정 안에서만 걸려 지우면 다시 등록할 수 있다.
-- 계정의 학습 업체를 정하는 규칙은 서버 `procurement/domain/number-holding.ts`가 소유한다.
+- 계정의 학습 업체를 정하는 규칙은 서버 `procurement/application/account-learned-firm.ts`가 소유한다.
 - **값 판정(#377, #473에서 고침):** 같은 번호가 다른 계정에 있어도 값을 막지 않는다. 이용권 계정은 등록한 업체 값을 모두 받고
   이용권 발급·연장도 막지 않는다. 운영자는 고객 화면 사업장 줄에서 같은 번호 고객을 보고 사업장을 빼거나 이용권을 해지한다.
   다시 막을 기준은 ADR 0089 결정 3에 있다.

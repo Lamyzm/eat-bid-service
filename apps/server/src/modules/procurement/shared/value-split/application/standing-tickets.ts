@@ -30,7 +30,7 @@ export interface Standing {
   readonly shown: ReadonlyMap<string, ShownValue>;
   /** 이 공고에서 이미 나간 칸이다. 지금 자리에서 빠진 사업장이 받은 배수도 든다. 그 값으로 이미 넣었을 수 있다. */
   readonly takenCells: readonly number[];
-  /** 번호를 주기 전에 보인 칸이다. 새 번호는 이 칸도 비켜 간다. */
+  /** 번호를 주기 전에 누구에게든 보인 칸이다. 이 공고의 번호를 나눠 받지 않는 업체가 본 칸도 든다. 새 번호는 이 칸도 비켜 간다. */
   readonly avoidCells: readonly number[];
   /** 가장 앞 차례가 쓴 값 목록의 업체다. 뒤에 들어온 사업장도 같은 목록에서 이어 받는다. */
   readonly basisSupplierPartyId: bigint | null;
@@ -47,9 +47,11 @@ export function standingOf({ members, target, state }: {
   const given = latestByNumber(state.tickets, target.baseAmount);
   const settled = new Map([...given].filter(([, ticket]) => isAtBase(ticket, target.baseAmount) && fixedCellOf(ticket) !== null));
   const waiting = [...given.values()].filter((ticket) => !settled.has(ticket.businessNumber));
-  const byParty = new Map(state.shown.map((value) => [value.supplierPartyId, value]));
+  // 번호를 받은 업체의 장부 줄은 그 번호의 값이다.
+  const numbered = new Set(members.flatMap((member) => given.has(member.businessNumber) && member.supplierPartyId !== null ? [member.supplierPartyId] : []));
+  const before = new Map(state.shown.filter((value) => !numbered.has(value.supplierPartyId)).map((value) => [value.supplierPartyId, value]));
   const shown = new Map(members.flatMap((member) => {
-    const value = member.supplierPartyId === null || given.has(member.businessNumber) ? undefined : byParty.get(member.supplierPartyId);
+    const value = member.supplierPartyId === null ? undefined : before.get(member.supplierPartyId);
     return value === undefined ? [] : [[member.businessNumber, value] as const];
   }));
   return {
@@ -58,7 +60,7 @@ export function standingOf({ members, target, state }: {
     nextSequence: Math.max(0, ...state.tickets.map((ticket) => ticket.sequence)) + 1,
     shown,
     takenCells: [...settled.values(), ...waiting.filter((ticket) => !numbers.has(ticket.businessNumber))].map((ticket) => ticket.cell),
-    avoidCells: [...shown.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
+    avoidCells: [...before.values()].map((value) => nearestCellOf(value.baseRelativeRate, target.floorRate)),
     basisSupplierPartyId: basisSupplierOf(state.tickets),
   };
 }

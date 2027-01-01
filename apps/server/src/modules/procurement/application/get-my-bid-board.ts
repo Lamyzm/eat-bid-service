@@ -20,7 +20,7 @@ import { businessCellRows, firmCellRows } from "./bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import { BidBoardBusinessNotOwned, resolveBidBoardScope, type BidBoardConditions } from "./bid-board-scope";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
-import { businessValueLedgerEntries, type AccountValueRecord } from "./decide-business-value";
+import { businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
 import {
   learnedPickFor,
   type DecideLearnedPick,
@@ -86,7 +86,7 @@ export interface MyBidBoardRowRecord {
 
 export interface BusinessValueCellRecord {
   readonly registeredBusinessId: bigint;
-  readonly value: AccountValueRecord;
+  readonly value: BusinessValueRecord;
 }
 
 export type MyBidBoardRecord =

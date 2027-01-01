@@ -134,7 +134,7 @@ function subject(options: {
   };
   const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide, valueReads());
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate(),
-    options.accountValues ?? ownAccountValues());
+    options.accountValues ?? ownAccountValues(learned));
 }
 
 const run = (use: GetBusinessBidValue, bidNo = BID_NO) =>

@@ -68,7 +68,7 @@ describe("학습 지정 PostgreSQL 저장", () => {
       const today = Temporal.Instant.from("2026-12-09T05:00:00Z");
       const designate = new DesignateLearnedFirm(unitOfWork, accounts, designations, fixedClock(today));
       const learnedFirms = async () => Promise.all([userAId, userBId].map(async (workspaceId) =>
-        (await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId))).learnedFirm));
+        (await unitOfWork.run((transaction) => accounts.readDesignated(transaction, workspaceId))).learnedFirm));
 
       // 같은 번호를 늦게 등록한 사용자 B 계정도 그 업체가 학습 업체다(#473).
       expect(await learnedFirms()).toEqual([{ supplierPartyId: SHARED_FIRM, source: "designated" }, { supplierPartyId: SHARED_FIRM, source: "first-business" }]);

@@ -22,7 +22,7 @@ import type { BusinessAreaReader } from "../modules/procurement/application/busi
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import { accountPassReaderFor, noticeSeatReaderFor } from "../../fixtures/amount-access.fixture";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -104,7 +104,7 @@ async function withServer(run: (server: Server, calls: Calls) => Promise<void>):
     databaseReadiness: { isReady: () => true },
     openAuctionReader,
     regionPreferenceRepository: { readPreference: async () => null } as unknown as RegionPreferenceRepository,
-    accountPassReader: accountPassReaderFor([7n]),
+    noticeSeatReader: noticeSeatReaderFor(undefined, undefined, accountPassReaderFor([7n])),
     businessAreaReader,
     bidBoardFacetReader,
     bidBoardArrivalReader,

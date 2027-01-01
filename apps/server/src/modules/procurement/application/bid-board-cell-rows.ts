@@ -22,7 +22,7 @@ import {
 } from "./bid-board-cells";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import { businessValueFor, businessValueLedgerEntries } from "./decide-business-value";
-import { decisionForBusiness, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
+import { marketForBusiness, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
 import type { AccountValues } from "../shared/value-split/application/account-values";
 
@@ -66,7 +66,7 @@ export async function businessCellRows(input: {
       cell: bidBoardCellFor({
         access: row.access,
         business,
-        learned: decisionForBusiness(valued, business),
+        market: marketForBusiness(valued, business),
         value: input.values.of(row.auction.auctionAttemptId, business.registeredBusinessId),
       }),
     })),
@@ -101,7 +101,7 @@ export async function firmCellRows(input: {
       cell: bidBoardCellFor({
         access,
         business,
-        learned: input.learned,
+        market: input.learned.kind === "on" ? input.learned.fallback : null,
         value: businessValueFor({
           auction: row.auction,
           business,

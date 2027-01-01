@@ -11,27 +11,25 @@ import { learnedPickVersion } from "../../../../domain/learned-pick-table";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
 import type {
-  NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketState, TicketStateQuery, TicketStore,
+  NumberProfile, SeatAccount, ShownValue, StoredTicket, TicketList, TicketLists, TicketOpenings, TicketState, TicketStateQuery, TicketStore,
 } from "../../application/ticket-store";
 import type { FirmBidMonth, TicketNotice } from "../../domain/ticket-notice-fit";
 import {
-  firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, type FirmBidMonthsRow, type TicketListRow, type TicketNoticeRow,
+  firmBidMonthsQuery, ticketListsQuery, ticketNoticesQuery, ticketOpeningsQuery, type FirmBidMonthsRow, type TicketListRow, type TicketNoticeRow,
+  type TicketOpeningsRow,
 } from "./ticket-fact-queries";
 import {
-  firstTicketQuery, numberProfilesQuery, seatAccountsQuery, shownValuesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery,
-  type FirstTicketRow, type NumberProfileRow, type SeatAccountRow, type ShownValueRow, type StoredTicketRow,
+  firstTicketQuery, numberProfilesQuery, storedTicketsQuery, ticketInsert, ticketLockQuery, ticketStateQuery,
+  type FirstTicketRow, type NumberProfileRow, type SeatAccountRow, type ShownValueRow, type StoredTicketRow, type TicketStateRow,
 } from "./ticket-queries";
 
 /** 한 문장에 넣을 번호 수다. 줄마다 값이 19개라 PostgreSQL의 문장당 파라미터 한도(65,535개)를 넘지 않게 나눈다. */
 const ROWS_PER_INSERT = 2000;
 
 export class DrizzleTicketStore implements TicketStore {
-  async readSeatAccounts(transaction: TransactionHandle, at: Temporal.Instant): Promise<readonly SeatAccount[]> {
-    return (await rowsOf<SeatAccountRow>(transaction, seatAccountsQuery(at))).map((row) => ({
-      workspaceId: bigintValue(row.workspace_id),
-      areaCodes: row.area_codes,
-      passes: row.passes.map((period) => ({ startsAt: Temporal.Instant.from(period.starts_at), endsAt: Temporal.Instant.from(period.ends_at) })),
-    }));
+  async readOpenings(transaction: TransactionHandle, query: Parameters<TicketStore["readOpenings"]>[1]): Promise<TicketOpenings> {
+    const [row] = await rowsOf<TicketOpeningsRow>(transaction, ticketOpeningsQuery(query));
+    return { notices: noticesOf(row?.notices ?? []), accounts: (row?.accounts ?? []).map(seatAccountOf) };
   }
 
   async readNumbers(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]> {
@@ -49,9 +47,8 @@ export class DrizzleTicketStore implements TicketStore {
   }
 
   async readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState> {
-    const shown = await rowsOf<ShownValueRow>(transaction, shownValuesQuery(query));
-    const tickets = await rowsOf<StoredTicketRow>(transaction, storedTicketsQuery({ auctionAttemptIds: query.auctionAttemptIds }));
-    return { shown: shown.map(shownValueOf), tickets: tickets.map(ticketOf) };
+    const [row] = await rowsOf<TicketStateRow>(transaction, ticketStateQuery(query));
+    return { shown: (row?.shown ?? []).map(shownValueOf), tickets: (row?.tickets ?? []).map(ticketOf) };
   }
 
   async readTickets(transaction: TransactionHandle, query: Parameters<TicketStore["readTickets"]>[1]): Promise<readonly StoredTicket[]> {
@@ -77,13 +74,7 @@ export class DrizzleTicketStore implements TicketStore {
   }
 
   async readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>> {
-    const found = await rowsOf<TicketNoticeRow>(transaction, ticketNoticesQuery(auctionAttemptIds));
-    return new Map(found.map((row) => [bigintValue(row.auction_attempt_id), {
-      postedAt: optionalInstant(row.posted_at),
-      areaIds: row.area_ids.map(bigintValue),
-      areaCodes: row.area_codes,
-      itemIds: row.item_ids.map(bigintValue),
-    }]));
+    return noticesOf(await rowsOf<TicketNoticeRow>(transaction, ticketNoticesQuery(auctionAttemptIds)));
   }
 
   async readBidMonths(transaction: TransactionHandle, query: Parameters<TicketStore["readBidMonths"]>[1]): Promise<readonly FirmBidMonth[]> {
@@ -118,11 +109,28 @@ async function rowsOf<Row>(transaction: TransactionHandle, query: SQL): Promise<
   return Array.isArray(result) ? result as Row[] : [];
 }
 
+function noticesOf(found: readonly TicketNoticeRow[]): ReadonlyMap<bigint, TicketNotice> {
+  return new Map(found.map((row) => [bigintValue(row.auction_attempt_id), {
+    postedAt: optionalInstant(row.posted_at),
+    areaIds: row.area_ids.map(bigintValue),
+    areaCodes: row.area_codes,
+    itemIds: row.item_ids.map(bigintValue),
+  }]));
+}
+
+function seatAccountOf(row: SeatAccountRow): SeatAccount {
+  return {
+    workspaceId: bigintValue(row.workspace_id),
+    areaCodes: row.area_codes,
+    passes: row.passes.map((period) => ({ startsAt: Temporal.Instant.from(period.starts_at), endsAt: Temporal.Instant.from(period.ends_at) })),
+  };
+}
+
 function listOf(row: TicketListRow): TicketList {
-  if (row.outcome === null) return { kind: "waiting" };
   // 이번 달 기록이 모자란 업체도 앞서 만든 목록은 그대로 쓴다(ADR 0148 결정 2). 새로 계산할 수는 없으므로 줄이 없거나 입력이 바뀐 공고를 기다리게 두지 않는다.
   if (row.multiple_ten_thousandths === null || row.inputs_same !== true) {
-    return { kind: row.outcome === "below-memory-minimum" ? "too-few-records" : "pending" };
+    if (!row.calculable || row.outcome === "below-memory-minimum") return { kind: "none" };
+    return { kind: row.outcome === null ? "waiting" : "pending" };
   }
   if (row.model_sha256 === null || row.train_from_month === null || row.train_to_month === null || row.computed_at === null || row.memory_round_count === null) {
     throw new TypeError("값 줄에 모형이나 계산 근거가 없다");

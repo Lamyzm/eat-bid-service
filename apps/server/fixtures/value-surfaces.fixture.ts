@@ -7,7 +7,7 @@ import { fixedClock, Temporal } from "@eatbid/domain";
 import { GetMyAuctionBidValues } from "../src/modules/procurement/application/auction-bid-values";
 import { EMPTY_ITEM_HISTORY } from "../src/modules/procurement/application/bid-board-item-history-reader";
 import { NO_BID_DISPLAY_LEDGER, type BidDisplayLedger } from "../src/modules/procurement/application/bid-display-ledger";
-import type { AccountValueRecord } from "../src/modules/procurement/application/decide-business-value";
+import type { BusinessValueRecord } from "../src/modules/procurement/application/decide-business-value";
 import { DecideLearnedPick } from "../src/modules/procurement/application/decide-learned-pick";
 import { DecideMarketPick } from "../src/modules/procurement/application/decide-market-pick";
 import { GetBusinessBidValue } from "../src/modules/procurement/application/get-business-bid-value";
@@ -35,7 +35,7 @@ const ids = businesses.map((business) => business.registeredBusinessId);
 export const areas = ids.map((registeredBusinessId) => ({ registeredBusinessId, source: "past-bids" as const, areas: [GIMHAE] }));
 
 export type Shown = ReadonlyMap<bigint, string>;
-const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+const amountOf = (value: BusinessValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 
 export function surfaces(
   accountValues: AccountValueGate,

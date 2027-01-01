@@ -141,6 +141,7 @@ const sampleContext = (businessId: bigint): OperationSampleContext => ({
     workspaceId: 1n, recentOrganizationAttemptIds: [], supplierAttemptIds: [],
   },
   workspaceId: 1n, counterpartWorkspaceId: 2n, businessIds: [businessId], supplierPartyIds: [501n], openAttemptId: 1n, openBidNo: OPEN_BID_NO,
+  openAttemptIds: [1n, 2n, 3n, 4n, 5n, 6n],
   observationAttempts: Array.from({ length: 5 }, (_, index) => ({ attemptId: String(index + 2), revisionId: String(index + 1_002) })),
   snapshotBuildId: 1n, roundSummaryBuildId: 1n, today: "2026-12-06", yearAgo: "2025-12-07", month: "2026-12", monthYearAgo: "2026-01",
   valueCheckTargetId: 1n, collectionSourceId: 1n,

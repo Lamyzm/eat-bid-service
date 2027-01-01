@@ -39,12 +39,12 @@ function shownValueOf(shown: ShownValue, target: TicketTarget): BusinessValueRec
   };
 }
 
-/** 번호를 주지 않는 공고에서 그 업체가 받을 값이다. K2, 기록이 모자라면 전국 규칙이고, 계산 중이면 다른 값으로 메우지 않는다. */
+/** 번호를 주지 않는 공고에서 그 업체가 받을 값이다. K2, K2를 만들 수 없으면 전국 규칙이고, 계산 중이면 다른 값으로 메우지 않는다. */
 function ownValueOf(member: ValuedMember, target: TicketTarget, facts: TicketFacts | null): BusinessValueRecord {
   const { supplierPartyId } = member;
   if (supplierPartyId === null) return ruleValueOf(target.rule);
   const list = facts?.lists.get(target.auctionAttemptId)?.get(supplierPartyId);
-  if (list?.kind === "too-few-records") return ruleValueOf(target.rule);
+  if (list?.kind === "none") return ruleValueOf(target.rule);
   return list?.kind === "ready" ? learnedValueOf(list, target) : NOT_COMPUTED;
 }
 

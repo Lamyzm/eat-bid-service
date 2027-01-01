@@ -12,7 +12,7 @@ import { withFirstItems } from "../../../application/bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "../../../application/bid-board-item-history-reader";
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
-import { decisionForBusiness, type DecideLearnedPick } from "../../../application/decide-learned-pick";
+import { marketForBusiness, type DecideLearnedPick } from "../../../application/decide-learned-pick";
 import { pickMyLedgerBusinesses, type MyLedgerBusiness } from "../../../application/my-auction-ledger";
 import type { OpenAuctionRecord } from "../../../application/open-auction-reader";
 import { businessValueModelsFor, type BusinessValueModelsRecord } from "../../../application/value-models-cell";
@@ -146,7 +146,7 @@ export class ComputeNoticeValueRows {
           cell: noticeCellFor({
             business,
             access: accessOf(auction),
-            learned: decisionForBusiness(valued, business),
+            market: marketForBusiness(valued, business),
             value: values.of(auction.auctionAttemptId, business.registeredBusinessId),
           }),
         })),

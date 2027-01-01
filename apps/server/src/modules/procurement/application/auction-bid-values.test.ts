@@ -70,7 +70,7 @@ function subject(options: {
     { read: async () => EMPTY_ITEM_HISTORY },
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
-    options.accountValues ?? ownAccountValues(),
+    options.accountValues ?? ownAccountValues(learned),
   );
 }
 
@@ -106,8 +106,6 @@ describe("공고 상세 사업장별 값 칸(getMyAuctionBidValues, #931)", () =
       [109n, "learned"],
       [110n, "learned"],
     ]);
-    if (record.state !== "open") throw new Error("열린 공고여야 한다");
-    expect(record.computedAt).toEqual(learnedValues.valueBuild!.computedAt);
   });
 
   test("하한 88% 공고는 받는 사업장 모두 값을 드리지 않는다(not-offered)", async () => {
@@ -153,7 +151,7 @@ describe("공고 상세 사업장별 값 칸(getMyAuctionBidValues, #931)", () =
       entry.cell.kind === "value" ? [entry.cell.value.position.amount.amount, entry.cell.value.position.baseRelativeRate] : []);
     expect(leaks.length).toBeGreaterThan(0);
     const hidden = await run(subject({ ...input, access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }) }));
-    const text = JSON.stringify(toMyAuctionBidValuesResponse(hidden, false));
+    const text = JSON.stringify(toMyAuctionBidValuesResponse(hidden));
     for (const leak of leaks) expect(text.includes(leak)).toBe(false);
   });
 

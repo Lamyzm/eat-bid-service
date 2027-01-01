@@ -5,6 +5,7 @@
 import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
+import { hasActivePass } from "../../../../../../platform/database/active-pass";
 import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../../../platform/database/supplier-party-of-number";
@@ -21,12 +22,10 @@ export type SeatAccountRow = Readonly<{
 }>;
 
 /**
- * 지금 이용권이 있고 자리에 든 고객 계정이다. 이용권은 계정 이용권 판정(`holdsActivePass`)과 같은 반열림 `[시작, 끝)`이고 취소한 줄은 세지 않는다. 그 판정이
- * 이용권 없이 통과시키는 점검 계정은 고객이 아니라서 뺀다(ADR 0151). 이용권 기간은 끝난 것까지 모두 낸다. 연장은 새 줄이라 지금 이용권만 보면 오래된 고객이
- * 새로 들어온 것으로 보인다.
+ * 지금 이용권이 있고 자리에 든 고객 계정이다. 값 판정이 이용권 없이 통과시키는 점검 계정은 고객이 아니라서 뺀다(ADR 0151). 이용권 기간은 끝난 것까지 모두
+ * 낸다. 연장은 새 줄이라 지금 이용권만 보면 오래된 고객이 새로 들어온 것으로 보인다.
  */
 export function seatAccountsQuery(at: Temporal.Instant): SQL {
-  const instant = sql`${at.toString()}::timestamptz`;
   return sql`
     select seat.workspace_id::text as workspace_id,
            json_agg(distinct area.code) as area_codes,
@@ -39,10 +38,7 @@ export function seatAccountsQuery(at: Temporal.Instant): SQL {
       join core.code_value area on area.code_value_id = seat.region_code_value_id
      where seat.removed_at is null
        and ${notProbeWorkspace(sql`seat.workspace_id`)}
-       and exists (
-         select 1 from app.account_pass pass
-          where pass.workspace_id = seat.workspace_id and pass.canceled_at is null and pass.starts_at <= ${instant} and pass.ends_at > ${instant}
-       )
+       and ${hasActivePass(sql`seat.workspace_id`, at)}
      group by seat.workspace_id
      order by seat.workspace_id`;
 }
@@ -161,8 +157,8 @@ export type ShownValueRow = Readonly<{
 }>;
 
 /**
- * (공고, 업체)마다 화면이 마지막으로 보인 업체 값이다. 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않는다. 계정을 함께 거는 까닭은 장부 색인의 앞
- * 열이 계정이라 공고만으로는 장부를 통째로 훑기 때문이다.
+ * 이 계정들의 장부에서 (공고, 업체)마다 화면이 마지막으로 보인 업체 값이다. 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않는다. 계정을 함께 거는
+ * 까닭은 장부 색인의 앞 열이 계정이라 공고만으로는 장부를 통째로 훑기 때문이다.
  */
 export function shownValuesQuery(query: TicketStateQuery): SQL {
   return sql`
@@ -180,9 +176,22 @@ export function shownValuesQuery(query: TicketStateQuery): SQL {
       from app.bid_display_record record
      where record.workspace_id = any(${bigintArrayLiteral(query.ledgerWorkspaceIds)}::bigint[])
        and record.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
-       and record.supplier_party_id = any(${bigintArrayLiteral(query.supplierPartyIds)}::bigint[])
+       and record.supplier_party_id is not null
        and record.method in ('learned', 'segment-pick', 'market-pick')
      order by record.auction_attempt_id, record.supplier_party_id, record.last_served_at desc, record.bid_display_record_id desc`;
+}
+
+/** 조회 하나의 줄 전부를 JSON 배열 한 칸으로 만든다. 꼴이 다른 두 조회를 한 문장에 담아 같은 시점에서 읽고, 요청의 SQL 수를 줄인다(ADR 0125). */
+export function rowsAsJson(query: SQL): SQL {
+  return sql`(select coalesce(json_agg(entry), '[]'::json) from (${query}) entry)`;
+}
+
+export type TicketStateRow = Readonly<{ shown: readonly ShownValueRow[]; tickets: readonly StoredTicketRow[] }>;
+
+export function ticketStateQuery(query: TicketStateQuery): SQL {
+  return sql`
+    select ${rowsAsJson(shownValuesQuery(query))} as shown,
+           ${rowsAsJson(storedTicketsQuery({ auctionAttemptIds: query.auctionAttemptIds }))} as tickets`;
 }
 
 /** 공고 열쇠를 공고 번호 순으로 얻는다. 모든 요청이 같은 순서로 얻어야 서로 기다리다 멈추지 않는다. */

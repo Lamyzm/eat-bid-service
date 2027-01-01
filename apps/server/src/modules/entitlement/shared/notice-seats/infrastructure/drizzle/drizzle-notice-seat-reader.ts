@@ -1,7 +1,8 @@
-/** @module 책임: 계정이 지금 든 자리와 공고의 참가제한지역을 PostgreSQL 한 문장으로 읽는다(ADR 0155 결정 1·8). */
+/** @module 책임: 계정의 이용권, 지금 든 자리, 공고의 참가제한지역을 PostgreSQL 한 문장으로 읽는다(ADR 0155 결정 1·8). */
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
+import { mayReadValues } from "../../../../../../platform/database/active-pass";
 import { ELIGIBILITY_AREA_ROLE } from "../../../../../../platform/database/eligibility-area-role";
 import { latestRevisionOrder } from "../../../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral, firstRow } from "../../../../../../platform/database/sql-values";
@@ -29,11 +30,14 @@ function seatColumns(workspaceId: bigint): SQL {
 export class DrizzleNoticeSeatReader implements NoticeSeatReader {
   constructor(private readonly database: { execute(query: SQL): PromiseLike<unknown> }) {}
 
-  async readNotices(input: { readonly workspaceId: bigint; readonly auctionAttemptIds: readonly bigint[] }): Promise<NoticeSeatFacts> {
-    const row = await firstRow<SeatColumns & { readonly notices: readonly { readonly id: string; readonly codes: readonly string[] }[] }>(
+  async readNotices(input: Parameters<NoticeSeatReader["readNotices"]>[0]): Promise<NoticeSeatFacts> {
+    const row = await firstRow<SeatColumns & {
+      readonly holds_pass: boolean;
+      readonly notices: readonly { readonly id: string; readonly codes: readonly string[] }[];
+    }>(
       this.database,
       sql`
-        select ${seatColumns(input.workspaceId)},
+        select ${mayReadValues(sql`${input.workspaceId}::bigint`, input.at)} as holds_pass, ${seatColumns(input.workspaceId)},
                (select coalesce(json_agg(json_build_object('id', notice.id::text, 'codes', areas.codes)), '[]'::json)
                   from unnest(${bigintArrayLiteral(input.auctionAttemptIds)}::bigint[]) as notice(id)
                   cross join lateral (
@@ -50,7 +54,7 @@ export class DrizzleNoticeSeatReader implements NoticeSeatReader {
     );
     if (row === undefined) throw new TypeError("Notice seat query returned no row");
     const found = new Map(row.notices.map(({ id, codes }) => [BigInt(id), codes]));
-    return { seats: seatsOf(row), areaCodesByNotice: new Map(input.auctionAttemptIds.map((id) => [id, found.get(id) ?? []])) };
+    return { holdsPass: row.holds_pass, seats: seatsOf(row), areaCodesByNotice: new Map(input.auctionAttemptIds.map((id) => [id, found.get(id) ?? []])) };
   }
 
   async readCatalog(workspaceId: bigint): Promise<SeatAreaCatalog> {

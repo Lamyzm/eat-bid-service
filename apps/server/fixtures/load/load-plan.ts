@@ -134,6 +134,7 @@ try {
       businessIds,
       supplierPartyIds,
       openAttemptId: BigInt(chosen.attempt),
+      openAttemptIds: open.slice(0, 100).map((notice) => BigInt(notice.attempt)),
       openBidNo: chosen.bid_no,
       observationAttempts: observed.map((row) => ({ attemptId: row.attempt, revisionId: row.revision })),
       snapshotBuildId: BigInt(chosen.build),

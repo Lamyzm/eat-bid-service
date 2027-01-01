@@ -193,6 +193,19 @@ describe("공고 상세 개찰 전 칸의 사업장별 값(#1245 D2)", () => {
     expect(shown).toEqual([["88.5500", "served-before-close", true], ["88.3000", "served-before-close", false], "not-computed"]);
   });
 
+  test("받은 번호가 있어도 이 계정에 보인 기록이 없으면 마감 전에 본 값이라고 하지 않는다(#1594)", async () => {
+    const served: ServedValueRecord[] = [
+      { supplierPartyId: 7702n, method: "learned", baseRelativeRate: rate("88.6600"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },
+    ];
+    const cells = { "1": assignedCell("learned", "88.5500"), "2": assignedCell("learned", "88.6600"), "3": assignedCell("national-rule", "88.0500") };
+    const shownWith = async (seen: readonly ServedValueRecord[]) => (await harness({ now: "2026-12-01T01:00:00Z", served: seen, cells }).read()).map((row) =>
+      row.eatbid.kind === "value" ? [String(row.eatbid.position.baseRelativeRate), row.eatbid.basis] : row.eatbid.kind);
+    expect(await shownWith(served)).toEqual([["88.5500", "at-close"], ["88.6600", "served-before-close"], ["88.0500", "at-close"]]);
+    // 전국 규칙의 장부 줄은 계정에 하나다.
+    const national: ServedValueRecord = { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: served[0]!.lastServedAt };
+    expect((await shownWith([national])).map((entry) => entry[1])).toEqual(["at-close", "at-close", "served-before-close"]);
+  });
+
   test("마감 뒤 재료를 읽지 못한 사업장은 전국 줄이 있어도 전국 값으로 메우지 않는다(#1308)", async () => {
     const served: ServedValueRecord[] = [
       { supplierPartyId: null, method: "national-rule", baseRelativeRate: rate("88.0500"), lastServedAt: Temporal.Instant.from("2026-11-30T08:00:00Z") },

@@ -87,11 +87,6 @@ export type BusinessValueRecord =
   | { readonly kind: "not-computed"; readonly readFailed?: true }
   | { readonly kind: "not-offered" };
 
-/**
- * 계정의 사업장이 화면에서 볼 값이다. 한 계정의 사업장끼리 값을 나누면 공고를 열어야 정해지는 값이 있어, 목록에서만 `not-opened`가 더 있다(ADR 0142).
- */
-export type AccountValueRecord = BusinessValueRecord | { readonly kind: "not-opened" };
-
 export type AssignedValueMethod = "learned" | "segment-pick" | "market-pick" | "national-rule";
 
 /** 값을 낸 방법이 값 모델 목록의 어느 줄인가다. 전국 규칙은 그 목록에 줄이 없다. */
@@ -258,7 +253,7 @@ export function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord
 export function businessValueLedgerEntries(
   auction: { readonly auctionAttemptId: bigint; readonly floorRate: BidRate | null },
   rule: BidPositionResult | null,
-  values: readonly AccountValueRecord[],
+  values: readonly BusinessValueRecord[],
 ): readonly BidDisplayEntry[] {
   const { auctionAttemptId, floorRate } = auction;
   if (floorRate === null) return [];

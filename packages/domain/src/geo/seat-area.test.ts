@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
+import { opensInSeatAreas, seatAreaCodeOf, seatAreasOfNotice } from "./seat-area";
 
 const GWANGJU_DISTRICTS = ["18060", "18061", "18062", "18063", "18064"];
 /** 자리로 고를 수 있는 지역의 표본이다. 서울, 부산, 대구, 인천, 광주, 경기와 경남의 시, 전남의 시군이다. */
@@ -59,6 +59,7 @@ describe("공고 하나가 열리는 자리 지역", () => {
 
   test("지역 코드가 없는 공고는 어디에도 안 열린 것이 아니라 모름이다", () => {
     expect(seatAreasOfNotice([], SEATS)).toEqual({ kind: "unknown" });
+    expect(opensInSeatAreas([], SEATS)).toBe(false);
     // 코드는 있는데 자리 목록에 없는 지역이면 열리는 자리가 없는 것이다.
     expect(opened("14610")).toEqual([]);
   });

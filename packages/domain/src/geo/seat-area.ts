@@ -61,3 +61,12 @@ export function seatAreasOfNotice(noticeAreaCodes: readonly string[], seatAreaCo
     seatAreaCodes: seatAreaCodes.filter((seat) => noticeAreaCodes.some((code) => opensAt(code, seat))),
   };
 }
+
+/**
+ * 이 자리 지역들 가운데 하나라도 공고가 열리는가다. 지역 코드가 없는 공고는 어디에 열리는지 모르므로 열린 것으로 치지 않는다. 계정에 값을 주는 판정과
+ * 한 공고의 값을 나눠 받을 계정을 고르는 판정이 같아야 해서 여기 하나만 둔다(ADR 0155).
+ */
+export function opensInSeatAreas(noticeAreaCodes: readonly string[], seatAreaCodes: readonly string[]): boolean {
+  const areas = seatAreasOfNotice(noticeAreaCodes, seatAreaCodes);
+  return areas.kind === "known" && areas.seatAreaCodes.length > 0;
+}

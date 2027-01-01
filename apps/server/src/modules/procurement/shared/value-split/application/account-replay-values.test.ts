@@ -175,7 +175,7 @@ describe("번호표로 정한 지난 값", () => {
     const { read, june, store } = harness();
     const { values } = await read(all(june));
     for (const { id } of june) expect(new Set(PARTIES.map((party) => amountOf(values.get(replayKey(party, id))))).size).toBe(3);
-    expect(store.calls.seatAccounts).toBe(0);
+    expect(store.calls.openings).toBe(0);
   });
 
   test("한 곳만 넣은 공고는 공고 사실을 읽지 않고 K2와 재생 성적의 낙찰 그대로다", async () => {

@@ -18,7 +18,9 @@ export interface OperationSampleContext {
   readonly businessIds: readonly bigint[];
   readonly supplierPartyIds: readonly bigint[];
   /** 지금 열린 공고 하나(열린 공고 스냅숏에서 고름) */
+  /** 마감 전이고 하한 90%이며 계정의 자리에 열린 공고 하나와, 그런 공고들(최대 100건)이다. */
   readonly openAttemptId: bigint;
+  readonly openAttemptIds: readonly bigint[];
   readonly openBidNo: string;
   /** 표본 기관의 활성 회차 요약 build 안 최근 회차(학교 판이 보내는 묶음) */
   readonly observationAttempts: readonly { readonly attemptId: string; readonly revisionId: string }[];
@@ -215,14 +217,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   // 공고 상세는 값 모델 목록(ADR 0124)까지 받는다.
-  // 보이는 쪽 100건이다. 표본에 열린 공고가 하나뿐이라 표본 기관의 최근 회차로 채운다 — 열리지 않은 id는 응답에서 빠지지만 SQL은 100건을 묻는다.
-  getMyNoticeValues: (context) => ({
-    query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
-  }),
+  // 보이는 쪽 100건이다.
+  getMyNoticeValues: (context) => ({ query: { ids: context.openAttemptIds.map(id) } }),
   // 보이는 쪽 값과 같은 읽기다. 장부 쓰기만 없다(#1546).
-  listMyNoticeValueStates: (context) => ({
-    query: { ids: [id(context.openAttemptId), ...context.observationAttempts.map((attempt) => attempt.attemptId)].slice(0, 100) },
-  }),
+  listMyNoticeValueStates: (context) => ({ query: { ids: context.openAttemptIds.map(id) } }),
   listMyRecentBidAreas: () => ({ query: {} }),
   listMyEnteredAuctions: () => ({ query: { include: ["amounts"] } }),
   // 사업장을 고르지 않은 꼴이 계정의 사업장 전부다. 합성 자료에 업체 회차·참가제한지역 회차 build가 없어 계보 셋만 읽고 끝나며, 세는 SQL은
@@ -261,10 +259,10 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { fromMonth: context.monthYearAgo, throughMonth: context.month, floorRate: context.samples.floorRate },
   }),
   // 확장
-  // 확장이 보내는 꼴이다(#1046). 사업장 값과 공고 머리를 함께 받는다.
+  // 확장이 보내는 꼴이다(#1046). 사업장 값과 공고 머리를 함께 받는다. 값 모델 목록(`value-models`)은 이 operation에 묻는 화면이 없다.
   getMyBusinessBidValue: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },
-    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context", "value-models"] },
+    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context"] },
   }),
   // 열린 공고에 물으면 이 학교의 두 해 회차까지 읽는다. 덧붙일 칸을 모두 물은 가장 무거운 꼴이다. 마감 공고를 찾는 SQL은 읽기 시나리오가 잰다(#1389).
   getMyPanelNotice: (context) => ({

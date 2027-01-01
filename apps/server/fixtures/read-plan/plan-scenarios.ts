@@ -22,13 +22,13 @@ import {
   firmBidMonthsQuery,
   ticketListsQuery,
   ticketNoticesQuery,
+  ticketOpeningsQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-fact-queries";
 import {
   firstTicketQuery,
   numberProfilesQuery,
-  seatAccountsQuery,
-  shownValuesQuery,
   storedTicketsQuery,
+  ticketStateQuery,
 } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/ticket-queries";
 import { DrizzleValueOrderReader } from "../../src/modules/procurement/value-order/infrastructure/drizzle/drizzle-value-order-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
@@ -934,23 +934,21 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "넣을 공고·공고 상세·확장·목록 — 계정의 자리와 공고의 참가제한지역",
     run: async ({ database, samples }) => {
       const reader = new DrizzleNoticeSeatReader(database);
-      await reader.readNotices({ workspaceId: samples.workspaceId, auctionAttemptIds: samples.recentOrganizationAttemptIds });
+      await reader.readNotices({ workspaceId: samples.workspaceId, auctionAttemptIds: samples.recentOrganizationAttemptIds, at: samples.anchor });
       await reader.readCatalog(samples.workspaceId);
     },
   },
   {
     reader: procurementFeature("shared/value-split", "drizzle-ticket-store.ts"),
     name: "넣을 공고·공고 상세·확장 — 번호표",
-    // 다시 읽을 때의 조회 다섯과, 새 번호를 정할 때만 하는 조회 둘이다(#1551, #1594). 같은 자리의 사업장 열 곳을 번호가 이어진 업체로 채운다.
+    // 읽을 때마다 하는 조회 셋과, 새 번호를 정할 때만 하는 조회 둘이다(#1551, #1594). 같은 자리의 사업장 열 곳을 번호가 이어진 업체로 채운다.
     run: async ({ database, samples }) => {
       const auctionAttemptIds = samples.recentOrganizationAttemptIds;
       const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
-      await database.execute(seatAccountsQuery(samples.anchor));
+      await database.execute(ticketOpeningsQuery({ auctionAttemptIds, at: samples.anchor }));
       await database.execute(numberProfilesQuery([samples.workspaceId]));
-      await database.execute(shownValuesQuery({ auctionAttemptIds, supplierPartyIds, ledgerWorkspaceIds: [samples.workspaceId] }));
-      await database.execute(storedTicketsQuery({ auctionAttemptIds }));
+      await database.execute(ticketStateQuery({ auctionAttemptIds, ledgerWorkspaceIds: [samples.workspaceId] }));
       await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));
-      await database.execute(ticketNoticesQuery(auctionAttemptIds));
       await database.execute(firmBidMonthsQuery({
         supplierPartyIds, ...windowBefore(samples, 365), areaIds: [samples.eligibilityAreaCodeValueId], itemIds: [],
       }));

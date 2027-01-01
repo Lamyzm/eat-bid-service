@@ -268,7 +268,6 @@
     "apps/server/src/modules/procurement/domain/morning-habit-pick-table.ts",
     "apps/server/src/modules/procurement/domain/morning-habit-regulars.ts",
     "apps/server/src/modules/procurement/domain/morning-habit-win-probability.ts",
-    "apps/server/src/modules/procurement/domain/number-holding.ts",
     "apps/server/src/modules/procurement/domain/organization-id.ts",
     "apps/server/src/modules/procurement/domain/percentage-point-difference.ts",
     "apps/server/src/modules/procurement/domain/planned-base-comparable.ts",

@@ -182,7 +182,7 @@ export function board(options: {
   };
   return new GetMyBidBoard(
     reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned, options.access ?? amountAccessGate(),
-    businessAreas, itemHistory, options.accountValues ?? ownAccountValues(),
+    businessAreas, itemHistory, options.accountValues ?? ownAccountValues(learned),
   );
 }
 

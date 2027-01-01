@@ -101,7 +101,7 @@ interface Decided {
   readonly reasons: ReadonlyMap<string, UnnumberedReason>;
 }
 
-const TOO_FEW_RECORDS: TicketList = { kind: "too-few-records" };
+const NO_LIST: TicketList = { kind: "none" };
 const WAITING: TicketList = { kind: "waiting" };
 
 function nothingToAdd(open: readonly GroupMember[], reason: UnnumberedReason): Decided {
@@ -120,7 +120,7 @@ function contendersOf(input: NoticePlanInput, standing: Standing, open: readonly
   const lists = facts.lists.get(target.auctionAttemptId);
   if (notice === null || lists === undefined) return nothingToAdd(open, "calculating");
 
-  const listOf = (supplierPartyId: bigint | null) => supplierPartyId === null ? TOO_FEW_RECORDS : lists.get(supplierPartyId) ?? WAITING;
+  const listOf = (supplierPartyId: bigint | null) => supplierPartyId === null ? NO_LIST : lists.get(supplierPartyId) ?? WAITING;
   const bidCountOf = bidCountIn(notice, countingMonthsOf(notice.postedAt));
   const everyone = members.flatMap((member): readonly Contender[] => {
     const enteredAt = member.enteredAt(notice.postedAt);

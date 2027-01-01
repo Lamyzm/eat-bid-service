@@ -4,7 +4,7 @@
  *
  * 묻는 계정이 누구인지 받지 않는다. 누가 먼저 열어도 같은 사업장이 같은 차례로 번호를 받는다.
  */
-import { seatAreasOfNotice, Temporal } from "@eatbid/domain";
+import { opensInSeatAreas, Temporal } from "@eatbid/domain";
 
 import type { TicketNotice } from "../domain/ticket-notice-fit";
 import { enteredAtOf } from "../domain/ticket-order";
@@ -30,10 +30,7 @@ export function accountsByNotice(
 ): ReadonlyMap<bigint, readonly SeatAccount[]> {
   const shared = new Map<string, readonly SeatAccount[]>();
   return new Map([...notices].map(([auctionAttemptId, { areaCodes }]) => {
-    const open = accounts.filter((account) => {
-      const areas = seatAreasOfNotice(areaCodes, account.areaCodes);
-      return areas.kind === "known" && areas.seatAreaCodes.length > 0;
-    });
+    const open = accounts.filter((account) => opensInSeatAreas(areaCodes, account.areaCodes));
     const key = open.map((account) => account.workspaceId).join(",");
     const same = shared.get(key) ?? open;
     shared.set(key, same);

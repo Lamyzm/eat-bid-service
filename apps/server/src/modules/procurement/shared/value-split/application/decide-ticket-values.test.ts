@@ -4,7 +4,7 @@ import {
   AREA, AREA_CODE, bidsOf, listOf, MemoryTicketStore, OTHER_AREA_CODE, POSTED_AT, profileOf, seatAccountOf, shopOf, shownValueOf, TICKET_NOW, ticketAccountValues, ticketInput, ticketRow, type TicketShop,
 } from "../../../../../../fixtures/ticket-values.fixture";
 import { valueReads } from "../../../../../../fixtures/value-reads.fixture";
-import { businessValueLedgerEntries, type AccountValueRecord } from "../../../application/decide-business-value";
+import { businessValueLedgerEntries, type BusinessValueRecord } from "../../../application/decide-business-value";
 import type { ValueReadFailure } from "../../value-reads/application/value-reads";
 import type { DecideAccountValuesInput } from "./account-value-request";
 import type { AccountValues } from "./account-values";
@@ -23,7 +23,7 @@ function storeOf(shops: readonly TicketShop[]): MemoryTicketStore {
   return store;
 }
 
-const amountOf = (value: AccountValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
+const amountOf = (value: BusinessValueRecord) => value.kind === "value" ? value.position.amount.amount : value.kind;
 const amountsOf = (values: AccountValues, input: DecideAccountValuesInput) =>
   input.rows.map((row) => input.valued.businesses.map((business) => amountOf(values.of(row.auction.auctionAttemptId, business.registeredBusinessId))));
 const cellsOf = (store: MemoryTicketStore) => new Map(store.tickets.map((ticket) =>
@@ -51,19 +51,19 @@ describe("번호를 정하고 저장하기", () => {
     const store = storeOf(TEN);
     const input = ticketInput(TEN, [ticketRow(1n), ticketRow(2n, "7654321")]);
     const first = await ticketAccountValues(store).decide(input);
-    expect(store.calls).toEqual({ notices: 1, seatAccounts: 1, numbers: 1, state: 2, lists: 1, bidMonths: 1, lock: 1, append: 1 });
+    expect(store.calls).toEqual({ openings: 1, notices: 0, numbers: 1, state: 2, lists: 1, bidMonths: 1, lock: 1, append: 1 });
     for (const row of amountsOf(first, input)) expect(new Set(row).size).toBe(10);
 
     // 모형이 바뀌어 목록이 달라져도 이미 정한 값은 그대로다.
     for (const shop of TEN) store.lists.set(shop.firm!, listOf(shop.firm!, 9820));
     const again = await ticketAccountValues(store).decide(input);
     expect(amountsOf(again, input)).toEqual(amountsOf(first, input));
-    expect(store.calls).toEqual({ notices: 2, seatAccounts: 2, numbers: 2, state: 3, lists: 1, bidMonths: 1, lock: 1, append: 1 });
+    expect(store.calls).toEqual({ openings: 2, notices: 0, numbers: 2, state: 3, lists: 1, bidMonths: 1, lock: 1, append: 1 });
   });
 
   test("첫 사업장은 자기 K2를 받고 다음 사업장은 첫 사업장의 목록에서 받는다", async () => {
     const store = storeOf([GANA, NARAE]);
-    // 가나푸드가 두 배 넘게 넣어 늘 먼저다.
+    // 예시푸드가 두 배 넘게 넣어 늘 먼저다.
     store.bidMonths.push(bidsOf(GANA.firm!, 500));
     await ticketAccountValues(store).decide(ticketInput([NARAE, GANA], [ticketRow(1n)]));
     expect(store.tickets).toMatchObject([
@@ -110,7 +110,7 @@ describe("번호를 정하고 저장하기", () => {
     store.profiles = [GANA, NARAE].map((shop) => profileOf([shop]));
     const row = ticketRow(1n);
     await ticketAccountValues(store).decide(ticketInput([GANA, NARAE], [row]));
-    // 이 공고의 첫 차례는 나래푸드다. 그 사업장을 뺀 뒤에 다온푸드를 등록한다.
+    // 이 공고의 첫 차례는 예시축산이다. 그 사업장을 뺀 뒤에 보기유통을 등록한다.
     store.profiles = [GANA, DAON].map((shop) => profileOf([shop]));
     await ticketAccountValues(store).decide(ticketInput([GANA, DAON], [row]));
     expect(store.tickets.map((ticket) => [ticket.businessNumber, ticket.sequence, ticket.cell, ticket.basisSupplierPartyId])).toEqual([
@@ -147,7 +147,7 @@ describe("저장하지 못했을 때와 번호를 주지 않는 공고", () => {
   });
 
   test("K2 목록이나 번호를 읽지 못하면 값 없음이 아니라 읽지 못함이다", async () => {
-    for (const call of ["notices", "seatAccounts", "numbers", "state", "lists", "bidMonths"] as const) {
+    for (const call of ["openings", "numbers", "state", "lists", "bidMonths"] as const) {
       const store = storeOf([GANA]);
       store.failing = { [call]: true };
       expect((await ticketAccountValues(store).decide(ticketInput([GANA], [ticketRow(1n)]))).of(1n, GANA.id)).toEqual(NOT_READ);
@@ -175,7 +175,7 @@ describe("저장하지 못했을 때와 번호를 주지 않는 공고", () => {
     expect(shown).toMatchObject({ kind: "value", method: "segment-pick", position: { amount: { amount: "8949600.00" }, baseRelativeRate: "89.4960" } });
     // 다시 보인 값도 처음과 같은 장부 줄이다. 줄이 달라지면 마지막에 보인 값이 바뀐다.
     expect(businessValueLedgerEntries(row.auction, row.rule, [shown])).toEqual([store.shown[0]!.entry]);
-    // 나래푸드의 K2는 가나푸드가 이미 본 0.9944배다.
+    // 예시축산의 K2는 예시푸드가 이미 본 0.9944배다.
     expect(store.tickets).toMatchObject([{ businessNumber: NARAE.number, sequence: 1, cell: 9959, reason: "next" }]);
     expect(values.of(1n, NARAE.id)).toMatchObject({ kind: "value", method: "learned", position: { baseRelativeRate: "89.6310" }, source: { kind: "assigned" } });
     // 기초금액이 정정돼도 본 %를 지킨다.
@@ -244,6 +244,15 @@ describe("같은 공고를 보는 다른 고객", () => {
     expect([GANA, NARAE].map((shop) => waiting.of(1n, shop.id).kind)).toEqual(["not-computed", "not-computed"]);
     const values = await ticketAccountValues(store).decide(ticketInput([HAEDEUL], [ticketRow(1n)]));
     expect(values.of(1n, HAEDEUL.id).kind).toBe("value");
+  });
+
+  test("이 공고의 번호를 받지 않는 고객이 번호를 주기 전에 본 금액도 다른 사업장에 주지 않는다", async () => {
+    const store = storeOf([GANA, HAEDEUL]);
+    store.seatAccounts = [seatAccountOf(4n), seatAccountOf(5n, { areaCodes: [OTHER_AREA_CODE] })];
+    // 예시푸드의 K2는 0.9940배(89.46%)다.
+    store.shown.push(shownValueOf(1n, HAEDEUL.firm!, "89.4600"));
+    await ticketAccountValues(store).decide(ticketInput([GANA], [ticketRow(1n)]));
+    expect(store.tickets).toMatchObject([{ businessNumber: GANA.number, sequence: 1, cell: 9955, reason: "next" }]);
   });
 
   test("자리 지역이 다른 고객의 사업장은 이 공고의 번호를 받지 않고, 두 지역에 열린 공고에서는 함께 나눠 받는다", async () => {

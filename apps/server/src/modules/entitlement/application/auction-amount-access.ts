@@ -29,7 +29,7 @@ export function isOutOfSeat(access: AuctionAmountAccess | null): boolean {
 }
 
 /**
- * 권한 경계다. 금액 경로는 결과가 `granted`인 공고에만 금액을 싣는다. 이용권이 먼저다. 이용권이 없는 계정에는 자리 안인지를 묻지도 말하지도 않는다.
+ * 권한 경계다. 금액 경로는 결과가 `granted`인 공고에만 금액을 싣는다. 이용권이 먼저다. 이용권이 없는 계정에는 자리 안인지를 말하지 않는다.
  * 이용권이나 자리를 읽지 못하면 던지지 않고 모든 공고를 `withheld`로 닫는다(fail-closed). 장애가 공고 목록까지 503으로 만들지 않는다.
  */
 export class CheckAuctionAmountAccess {
@@ -55,10 +55,10 @@ export class CheckAuctionAmountAccess {
     if (ids.length === 0) return new Map();
     const all = (access: AuctionAmountAccess) => new Map(ids.map((id) => [id, access]));
     try {
-      if (!await this.passes.holdsActivePass({ workspaceId: input.workspaceId, at: this.clock.now() })) {
-        return all({ kind: "withheld", reason: "no-seat" });
-      }
-      const { seats, areaCodesByNotice } = await this.seats.readNotices({ workspaceId: input.workspaceId, auctionAttemptIds: ids });
+      const { holdsPass, seats, areaCodesByNotice } = await this.seats.readNotices({
+        workspaceId: input.workspaceId, auctionAttemptIds: ids, at: this.clock.now(),
+      });
+      if (!holdsPass) return all({ kind: "withheld", reason: "no-seat" });
       return new Map(ids.map((id) => [
         id,
         opensInSeats(areaCodesByNotice.get(id) ?? [], seats) ? { kind: "granted" } : { kind: "withheld", reason: "out-of-seat" },

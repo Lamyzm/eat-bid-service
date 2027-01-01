@@ -7,8 +7,9 @@
  */
 import { isOutOfSeat, type AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { isFirstItem, type BidBoardItemHistory } from "./bid-board-item-history-reader";
-import type { AccountValueRecord, BusinessValueRecord } from "./decide-business-value";
-import type { LearnedPickDecision, WorkspaceBusinessRecord } from "./decide-learned-pick";
+import type { BusinessValueRecord } from "./decide-business-value";
+import type { WorkspaceBusinessRecord } from "./decide-learned-pick";
+import type { MarketPickDecision } from "./decide-market-pick";
 
 export type BidBoardNationalReason =
   | { readonly kind: "few-bids"; readonly bidCount: number }
@@ -21,8 +22,6 @@ export type BidBoardCellRecord =
   | { readonly kind: "no-pass" }
   | Extract<BusinessValueRecord, { readonly kind: "not-computed" }>
   | { readonly kind: "not-offered" }
-  /** 공고를 열어야 정해지는 값이다(ADR 0142). */
-  | { readonly kind: "not-opened" }
   /** 공고의 참가제한지역이 이 계정의 자리에 들지 않는다. */
   | { readonly kind: "out-of-area" };
 
@@ -44,9 +43,10 @@ export interface BidBoardCellInput {
   readonly access: AuctionAmountAccess | null;
   /** 값은 업체만 보고 고른다 — 등록 id·등록 순서를 보면 같은 업체가 계정마다 다른 값을 받는다(#827). */
   readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
-  readonly learned: LearnedPickDecision;
+  /** 이 업체 혼자의 이번 달 맞춤이다. 업체로 이어지지 않았으면 null이다. */
+  readonly market: MarketPickDecision | null;
   /** 이 사업장이 이 공고에서 받을 값이다. 고객 화면은 `AccountValues`에서, 운영자 둘러보기는 `businessValueFor`에서 온다. */
-  readonly value: AccountValueRecord;
+  readonly value: BusinessValueRecord;
 }
 
 /**
@@ -58,7 +58,7 @@ export function bidBoardCellFor(input: BidBoardCellInput): BidBoardCellRecord {
   const { access, business, value } = input;
   if (isOutOfSeat(access)) return { kind: "out-of-area" };
   if (value.kind !== "value") return value;
-  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(business, input.learned) : null };
+  return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(business, input.market) : null };
 }
 
 /**
@@ -66,12 +66,10 @@ export function bidBoardCellFor(input: BidBoardCellInput): BidBoardCellRecord {
  * 맞춤이 직전 석 달 공고 수 문턱에 못 미쳤을 때 그 수를 낸다 — 학습 값(K2)도 같은 기억 창이라 문턱 아래면 둘 다 없다(#502). 다른 까닭으로
  * 물러섰으면 null이다.
  */
-export function fewBidsOf(business: Pick<WorkspaceBusinessRecord, "supplierPartyId">, learned: LearnedPickDecision): BidBoardNationalReason | null {
+export function fewBidsOf(business: Pick<WorkspaceBusinessRecord, "supplierPartyId">, market: MarketPickDecision | null): BidBoardNationalReason | null {
   if (business.supplierPartyId === null) return { kind: "few-bids", bidCount: 0 };
-  if (learned.kind !== "on") return null;
-  const fallback = learned.fallback;
-  if (fallback.kind !== "not-applicable" || fallback.marketRounds === null) return null;
-  return fallback.reasons.includes("market-rounds-below-minimum") ? { kind: "few-bids", bidCount: fallback.marketRounds } : null;
+  if (market === null || market.kind !== "not-applicable" || market.marketRounds === null) return null;
+  return market.reasons.includes("market-rounds-below-minimum") ? { kind: "few-bids", bidCount: market.marketRounds } : null;
 }
 
 /** 첫 품목을 물어야 하는 칸이다 — 전국 규칙 값이고 업체로 이어진 사업장만. 품목 이력 reader를 한 번만 부르려고 줄 전체에서 모은다. */

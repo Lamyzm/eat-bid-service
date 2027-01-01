@@ -9,7 +9,7 @@ import type { Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../../../../platform/database/unit-of-work";
 import { isOutOfSeat } from "../../../../entitlement/application/auction-amount-access";
-import { businessValueFor, READ_FAILED, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
+import { businessValueFor, READ_FAILED, type BusinessValueRecord } from "../../../application/decide-business-value";
 import { kstMonthOf, kstMonthStart, shiftKstMonth, type KstMonth } from "../../../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import type { ValueReads } from "../../value-reads/application/value-reads";
@@ -59,7 +59,7 @@ export class DecideTicketValues implements AccountValueGate {
       : await this.reads.read("split", () => this.resolve(input, [...targets.values()]));
     const resolved = read?.ok === true ? await this.saved(input, read.value) : null;
     const planned = new Map((resolved?.planned ?? []).map((entry) => [entry.round.target.auctionAttemptId, entry]));
-    const valueOf = (row: AccountValueAuction, businessNumber: string): AccountValueRecord => {
+    const valueOf = (row: AccountValueAuction, businessNumber: string): BusinessValueRecord => {
       const target = targets.get(row.auction.auctionAttemptId);
       if (target === undefined) return valueWithoutTicket(row);
       if (resolved === null) return READ_FAILED;
@@ -100,7 +100,7 @@ export class DecideTicketValues implements AccountValueGate {
   private async readStates(
     transaction: Transaction, rounds: readonly TicketRound[], ledgerWorkspaceIds: readonly bigint[],
   ): Promise<(round: TicketRound) => TicketState> {
-    const query: TicketStateQuery = { auctionAttemptIds: auctionsOf(rounds), supplierPartyIds: partiesOf(rounds), ledgerWorkspaceIds };
+    const query: TicketStateQuery = { auctionAttemptIds: auctionsOf(rounds), ledgerWorkspaceIds };
     const { tickets, shown } = await this.store.readState(transaction, query);
     const ticketsOf = groupedBy(tickets, (ticket) => ticket.auctionAttemptId);
     const shownOf = groupedBy(shown, (value) => value.auctionAttemptId);

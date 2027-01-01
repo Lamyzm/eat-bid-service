@@ -97,7 +97,7 @@ function subject(options: PartOptions & {
     { read: async () => EMPTY_ITEM_HISTORY },
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
     clock,
-    options.accountValues ?? ownAccountValues(),
+    options.accountValues ?? ownAccountValues(learned),
   );
 }
 
@@ -177,7 +177,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
       unreadFirms: [102n],
     }), [1n]);
     expect(shape(record)[0]).toMatchObject({ cells: [[101n, "learned"], [102n, "not-computed"]], summary: "business" });
-    const wire = toMyNoticeValuesResponse(record, false).rows[0]!;
+    const wire = toMyNoticeValuesResponse(record).rows[0]!;
     expect(wire.businesses.map((entry) => entry.cell.state)).toEqual(["value", "not-computed"]);
   });
 
@@ -233,7 +233,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
     ]);
     expect(leaks.length).toBeGreaterThan(0);
     const hidden = await run(subject({ ...input, access: noSeatGate() }), [1n]);
-    const text = JSON.stringify(toMyNoticeValuesResponse(hidden, false));
+    const text = JSON.stringify(toMyNoticeValuesResponse(hidden));
     for (const leak of leaks) expect(text.includes(leak)).toBe(false);
   });
 
@@ -258,7 +258,7 @@ describe("넣을 공고 보이는 쪽 값(getMyNoticeValues, #1246)", () => {
     ]);
     expect(myNoticeValueStatesV1ResponseSchema.parse(states)).toEqual(states);
     expect(recorded).toEqual([]);
-    const shown = toMyNoticeValuesResponse(await run(subject(input), [1n, 2n, 3n]), true);
+    const shown = toMyNoticeValuesResponse(await run(subject(input), [1n, 2n, 3n]));
     expect(shown.rows.map((row) => row.summary.kind === "none" ? row.summary.reason : "value")).toEqual(states.rows.map((row) => row.state));
     expect(recorded.length).toBeGreaterThan(0);
   });
@@ -333,7 +333,7 @@ describe("확장과 같은 값(E4, #530)", () => {
     for (const access of [amountAccessGate(), amountAccessGate({ withheld: new Map([[1n, "out-of-seat"]]) })]) {
       const notice = await run(subject({ auctions: [open], businesses, access }), [1n]);
       const { clock, snapshot, businesses: reader, learned } = parts({ businesses });
-      const extension = new GetBusinessBidValue(snapshot, reader, readerOf([open]), learned, clock, NO_BID_DISPLAY_LEDGER, access, ownAccountValues());
+      const extension = new GetBusinessBidValue(snapshot, reader, readerOf([open]), learned, clock, NO_BID_DISPLAY_LEDGER, access, ownAccountValues(learned));
       for (const business of businesses) {
         const shown = await new EffectRunner().run(extension.execute({
           principal,
@@ -343,7 +343,7 @@ describe("확장과 같은 값(E4, #530)", () => {
         if (shown.state !== "valued") throw new Error("확장이 공고를 찾아야 한다");
         const cell = notice.rows[0]!.businesses.find((entry) => entry.registeredBusinessId === business.registeredBusinessId)!.cell;
         const shapeOf = (value: typeof shown.value) => value.kind === "value" ? [value.method, value.position] : [value.kind];
-        if (cell.kind === "floor-rate-excluded" || cell.kind === "not-opened") throw new Error("하한 90% 공고의 값 칸이어야 한다");
+        if (cell.kind === "floor-rate-excluded") throw new Error("하한 90% 공고의 값 칸이어야 한다");
         expect(shapeOf(cell.kind === "value" ? cell.value : cell)).toEqual(shapeOf(shown.value));
       }
     }

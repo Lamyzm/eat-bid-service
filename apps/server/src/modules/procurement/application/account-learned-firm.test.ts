@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { learnedFirmOf } from "./number-holding";
+import { learnedFirmOf } from "./account-learned-firm";
 
 describe("계정의 학습 업체", () => {
   const yeoubi = { registeredBusinessId: 1n, supplierPartyId: 100n };

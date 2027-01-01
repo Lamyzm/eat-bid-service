@@ -24,7 +24,7 @@ export interface TicketRound {
 
 export interface TicketRounds {
   readonly rounds: readonly TicketRound[];
-  /** 이 번호들을 등록한 적이 있는 계정 전부다. 번호를 주기 전에 본 값을 이 계정들의 장부에서 찾는다. */
+  /** 번호를 주기 전에 본 값을 찾을 장부의 계정이다. */
   readonly ledgerWorkspaceIds: readonly bigint[];
 }
 
@@ -37,7 +37,7 @@ interface RoundsQuery {
   readonly targets: readonly TicketTarget[];
 }
 
-type RoundsStore = Pick<TicketStore, "readNotices" | "readSeatAccounts" | "readNumbers">;
+type RoundsStore = Pick<TicketStore, "readOpenings" | "readNumbers">;
 
 export function ticketRoundsOf(store: RoundsStore, transaction: TransactionHandle, query: RoundsQuery): Promise<TicketRounds> {
   return query.purpose.kind === "closed" ? closedRounds(store, transaction, query) : sharedRounds(store, transaction, query);
@@ -49,8 +49,8 @@ export function ticketRoundsOf(store: RoundsStore, transaction: TransactionHandl
  */
 async function sharedRounds(store: RoundsStore, transaction: TransactionHandle, query: RoundsQuery): Promise<TicketRounds> {
   const { workspaceId, targets } = query;
-  const notices = await store.readNotices(transaction, targets.map((target) => target.auctionAttemptId));
-  const accounts = accountsByNotice(notices, await store.readSeatAccounts(transaction, query.asOf));
+  const { notices, accounts: seated } = await store.readOpenings(transaction, { auctionAttemptIds: targets.map((target) => target.auctionAttemptId), at: query.asOf });
+  const accounts = accountsByNotice(notices, seated);
   const chosen = targets.flatMap((target) => {
     const notice = notices.get(target.auctionAttemptId);
     const sharing = accounts.get(target.auctionAttemptId) ?? [];
@@ -69,7 +69,8 @@ async function sharedRounds(store: RoundsStore, transaction: TransactionHandle, 
   for (const { sharing } of chosen) if (!known.has(sharing)) known.set(sharing, sharedBy(sharing));
   return {
     rounds: chosen.map(({ target, notice, sharing }) => ({ target, notice, ...known.get(sharing)! })),
-    ledgerWorkspaceIds: ledgersOf(profiles),
+    // 번호를 나눠 받는 계정이 아니어도 이 공고의 값을 미리 봤을 수 있다. 자리가 생기기 전에는 전국 공고의 값을 보였다. 그 금액도 비켜 가야 겹치지 않는다.
+    ledgerWorkspaceIds: [...new Set([...seated.map((account) => account.workspaceId), ...ledgersOf(profiles)])],
   };
 }
 
@@ -87,6 +88,7 @@ async function closedRounds(store: RoundsStore, transaction: TransactionHandle, 
   };
 }
 
+/** 이 번호들을 등록한 적이 있는 계정 전부다. 지금은 자리가 없거나 등록을 뺀 계정도 든다. */
 function ledgersOf(profiles: readonly NumberProfile[]): readonly bigint[] {
   return [...new Set(profiles.flatMap((profile) => profile.registrations.map((entry) => entry.workspaceId)))];
 }

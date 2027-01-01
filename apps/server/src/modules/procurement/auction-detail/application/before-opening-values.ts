@@ -1,6 +1,6 @@
 /**
  * @module 책임: 공고 상세 개찰 전(개찰 전·명단 대기) 칸에서 사업장마다 넣은 금액과 eatbid 값 한 칸을 정한다 — 마감 전에는 넣을 공고와 같은 값을
- * 지금 고르고, 마감 뒤에는 다시 고르지 않고 그 사업장에 배정한 값, 화면 장부에 마감 전 보인 마지막 값, 마감 시각 기준으로 고른 값 순서로 낸다(#1245 D2).
+ * 지금 고르고, 마감 뒤에는 다시 고르지 않고 그 사업장이 받은 번호의 값, 화면 장부에 마감 전 보인 마지막 값, 마감 시각 기준으로 고른 값 순서로 낸다(#1245 D2).
  *
  * 마감 뒤에 지금 다시 고르면 이용권·달·참여 수가 바뀐 값이 나와 "그때 받은 값"이 아니게 된다. 그래서 마감 뒤에는 기록이 권위다. 배정
  * 기록이 먼저다 — 장부의 전국 줄은 계정에 하나라 사업장마다 다른 값을 말하지 못한다(ADR 0148). 배정도 장부도 없을 때만 마감 시각의 재료(그
@@ -35,7 +35,7 @@ export const BEFORE_OPENING_CALCULATION_VERSION = "before-opening-1";
 /** 화면이 그 값에 붙일 방식이다. 학습(K2)·구간(V6)·업체 맞춤(B0)·전국 규칙이다. */
 export type BeforeOpeningModelId = "k2" | "v6" | "b0" | "national";
 
-/** 값이 어디서 왔는가다: 지금 고름, 마감 전에 보인 마지막 값(화면 장부나 배정 기록), 그 기록이 없어 마감 시각 기준으로 고름. */
+/** 값이 어디서 왔는가다: 지금 고름, 이 계정 화면에 마감 전에 보인 마지막 값, 보인 기록이 없어 받은 번호나 마감 시각 기준으로 고른 값. */
 export type BeforeOpeningBasis = "live" | "served-before-close" | "at-close";
 
 export type BeforeOpeningEatbidRecord =
@@ -142,7 +142,8 @@ export class DecideBeforeOpeningValues {
   /**
    * 마감 뒤: 다시 고르지 않고 장부의 마감 전 값을 낸다. 계정 장부의 전국 규칙 줄은 계정 안 어느 사업장이 전국 값을 봤다는 사실일 뿐 이 사업장이 봤다는
    * 뜻이 아니다 — 확장은 로그인한 사업장 하나의 줄만 남기고, 넣을 공고는 사업장 하나만 골라도 전국 값을 남긴다. 그래서 사업장마다 이렇게 정한다.
-   * 1. 배정해 기록한 값이 있으면 그 값(`served-before-close`). 장부에도 같은 값이 남지만 장부는 배정한 값인지, 번호를 주기 전에 보인 값인지 말하지 않는다.
+   * 1. 이 사업장이 받은 번호가 있으면 그 값이다. 번호는 같은 공고를 연 다른 계정의 요청으로도 정해지므로, 번호가 있다는 것만으로 이 계정이 봤다고 하지 않는다.
+   *    장부에 이 계정에 보인 줄이 있으면 `served-before-close`, 없으면 `at-close`다(ADR 0155 결정 2).
    * 2. 업체 줄(학습·구간·업체 맞춤)이 있으면 그 값(`served-before-close`).
    * 3. 그 밖은 마감 시각 기준(그 달·마감 전 마지막 참여 수)으로 고른다. 자기 값(K2·V6·B0)이면 그 값(`at-close`), 아니면(전국 값이거나 값 없음) 전국
    *    줄이 있을 때 그 값에 고른 결과의 물러선 까닭을 붙이고, 없을 때 고른 결과를 그대로 낸다. 재료를 읽지 못한 칸은 전국 줄로 메우지 않는다 —
@@ -169,8 +170,10 @@ export class DecideBeforeOpeningValues {
     const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses);
     return new Map(businesses.map(({ registeredBusinessId }) => {
       const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
-      const assigned = cell.kind === "value" && cell.assigned === true;
-      return [registeredBusinessId, assigned ? cell : fromLedger.get(registeredBusinessId) ?? withoutLedger(cell, national, auction.baseAmount)];
+      const shown = fromLedger.get(registeredBusinessId);
+      if (cell.kind !== "value" || cell.assigned !== true) return [registeredBusinessId, shown ?? withoutLedger(cell, national, auction.baseAmount)];
+      const served = shown !== undefined || (cell.modelId === "national" && national !== undefined);
+      return [registeredBusinessId, served ? { ...cell, basis: "served-before-close" } : cell];
     }));
   }
 
@@ -228,8 +231,6 @@ function cellsOf(
 }
 
 function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningBasis, "served-before-close">): BeforeOpeningEatbidRecord {
-  // 열었거나 마감 뒤라 열지 않음은 나오지 않는다. 나오면 전국 값으로 메우지 않게 읽지 못함으로 닫는다.
-  if (cell.kind === "not-opened") return { kind: "not-computed", readFailed: true };
   if (cell.kind !== "value") return cell;
   const assigned = cell.value.source.kind === "assigned";
   return {
@@ -237,8 +238,7 @@ function eatbidOfCell(cell: NoticeValueCellRecord, basis: Exclude<BeforeOpeningB
     modelId: modelOf(cell.value),
     position: { amount: cell.value.position.amount, baseRelativeRate: cell.value.position.baseRelativeRate },
     nationalReason: cell.nationalReason,
-    // 배정은 공고를 연 때만 남으므로 마감 뒤에 읽어도 마감 전에 보인 값이다.
-    basis: assigned && basis === "at-close" ? "served-before-close" : basis,
+    basis,
     ...(assigned ? { assigned: true as const } : {}),
   };
 }

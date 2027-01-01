@@ -65,7 +65,7 @@ async function withServer(
     readonly grants: OperatorGrantReader;
     /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
     readonly passes?: AccountPassReader;
-    /** 계정 자리다. 주지 않으면 공고가 열리는 지역의 자리에 들었다. */
+    /** 계정 자리와 이용권이다. 주지 않으면 공고가 열리는 지역의 자리에 들었고 이용권은 `passes`다. */
     readonly seats?: NoticeSeatReader;
   },
   run: (server: Server) => Promise<void>,
@@ -77,8 +77,7 @@ async function withServer(
     auctionReader: options.reader ?? { findById: async () => auction },
     accountRepository,
     operatorGrantReader: options.grants,
-    accountPassReader: options.passes ?? accountPassReaderFor([7n]),
-    noticeSeatReader: options.seats ?? noticeSeatReaderFor(),
+    noticeSeatReader: options.seats ?? noticeSeatReaderFor(undefined, undefined, options.passes ?? accountPassReaderFor([7n])),
     sessionAuthenticator: signedInSessionAuthenticator,
   });
   const server = await runtime.listen(0, "127.0.0.1");

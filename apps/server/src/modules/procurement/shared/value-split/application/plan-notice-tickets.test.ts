@@ -12,7 +12,7 @@ import type { SeatAccount, ShownValue, StoredTicket, TicketList } from "./ticket
 const [GANA, NARAE, DAON] = [1, 2, 3].map((order) => shopOf(order)) as [TicketShop, TicketShop, TicketShop];
 /** 다른 고객의 사업장이다. */
 const HAEDEUL = shopOf(4, { workspaceId: 7n });
-const FEW: TicketList = { kind: "too-few-records" };
+const FEW: TicketList = { kind: "none" };
 const WAITING: TicketList = { kind: "waiting" };
 const PENDING: TicketList = { kind: "pending" };
 const K2 = (shop: TicketShop, cell = 9940) => listOf(shop.firm!, cell);

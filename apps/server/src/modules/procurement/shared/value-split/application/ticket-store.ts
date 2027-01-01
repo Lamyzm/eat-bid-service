@@ -101,33 +101,42 @@ export type TicketList =
   | { readonly kind: "pending" }
   /** 아직 한 번도 계산하지 않은 업체다. 막 등록한 업체가 그렇다. */
   | { readonly kind: "waiting" }
-  /** 석 달 기록이 모자라 이 공고의 K2를 만들 수 없다. 기록이 넉넉하던 때 만든 목록이 있으면 `ready`다. */
-  | { readonly kind: "too-few-records" };
+  /** 이 공고의 K2를 만들 수 없다. 업체의 석 달 기록이 모자라거나, 공고에 마감이나 개찰 시각이 없어 계산하는 대상이 아니다. 앞서 만든 목록이 있으면 `ready`다. */
+  | { readonly kind: "none" };
 
 /** 공고마다, 업체마다의 K2 상태다. 물은 업체는 모두 있고, 최신 개정본을 찾지 못한 공고는 빠진다. */
 export type TicketLists = ReadonlyMap<bigint, ReadonlyMap<bigint, TicketList>>;
 
+/** 물은 공고와, 그 공고가 열릴 수 있는 고객 계정이다. */
+export interface TicketOpenings {
+  /** 찾지 못한 공고는 빠진다. */
+  readonly notices: ReadonlyMap<bigint, TicketNotice>;
+  /** 물은 시각에 이용권이 있고 자리에 든 고객 계정 전부다. 어느 공고가 어느 계정에 열리는지는 여기서 정하지 않는다. */
+  readonly accounts: readonly SeatAccount[];
+}
+
 export interface TicketStateQuery {
   readonly auctionAttemptIds: readonly bigint[];
-  readonly supplierPartyIds: readonly bigint[];
-  /** 장부를 찾을 계정이다. 나눠 받을 번호를 등록한 적이 있는 계정 전부다. */
+  /** 보인 값을 찾을 장부의 계정이다. */
   readonly ledgerWorkspaceIds: readonly bigint[];
 }
 
 export interface TicketState {
   /** 이 공고들에서 저장한 번호 전부다. 지금 자리에서 빠진 사업장의 번호도 든다. 저장한 순서다. */
   readonly tickets: readonly StoredTicket[];
-  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도 든다. 번호를 주기 전에 본 값인지는 읽는 쪽이 정한다. */
+  /** (공고, 업체)마다 마지막으로 보인 업체 값이다. 번호를 받은 업체의 값도, 번호를 나눠 받지 않는 업체의 값도 든다. 번호를 주기 전에 본 값인지는 읽는 쪽이 정한다. */
   readonly shown: readonly ShownValue[];
 }
 
 export interface TicketStore {
   readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>>;
-  /** `at`에 이용권이 있고 자리에 든 고객 계정 전부다. 어느 공고가 어느 계정에 열리는지는 여기서 정하지 않는다. */
-  readSeatAccounts(transaction: TransactionHandle, at: Temporal.Instant): Promise<readonly SeatAccount[]>;
+  readOpenings(transaction: TransactionHandle, query: {
+    readonly auctionAttemptIds: readonly bigint[];
+    readonly at: Temporal.Instant;
+  }): Promise<TicketOpenings>;
   /** 이 계정들이 지금 등록해 둔 번호 전부다. */
   readNumbers(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]>;
-  /** 보인 값을 먼저, 번호를 나중에 읽는다. 거꾸로 읽으면 그 사이에 저장하고 보인 번호를 번호를 주기 전에 본 값으로 잘못 본다. */
+  /** 보인 값과 번호를 한 시점에서 읽는다. 번호를 먼저 읽고 보인 값을 나중에 읽으면, 그 사이에 저장하고 보인 번호를 번호를 주기 전에 본 값으로 잘못 본다. */
   readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState>;
   /** 이 사업자번호들이 받은 번호만 읽는다. 이미 개찰한 공고에서 쓴다. 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다. */
   readTickets(transaction: TransactionHandle, query: {

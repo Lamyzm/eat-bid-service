@@ -54,7 +54,7 @@ export class DesignateLearnedFirm {
           throw new LearnedFirmWorkspaceNotFound(input.workspaceId);
         }
         // 번호 연결은 보지 않는다 — 같은 번호가 다른 계정에 있어도 이 계정의 업체를 지정할 수 있다(#473).
-        const account = await this.accounts.readForValues(transaction, input.workspaceId);
+        const account = await this.accounts.readDesignated(transaction, input.workspaceId);
         const matching = account.businesses.filter((business) => business.supplierPartyId === input.supplierPartyId);
         if (matching.length === 0) return { kind: "rejected", rejection: { reason: "firm-not-registered" } };
         if (account.designation?.supplierPartyId === input.supplierPartyId) return { kind: "designated", designation: account.designation };

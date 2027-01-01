@@ -62,20 +62,14 @@ async function findOpenAuction(reader: OpenAuctionReader, asOf: Temporal.Instant
 }
 
 /**
- * 칸에 학습 값이 실린 업체의 값 build다. 계정의 업체들은 같은 활성 값 build를 읽으므로 처음 만난 것을 쓴다. 번호로 받은 값은 번호를 정할 때 그 목록을
- * 계산한 build의 시각이다. 활성 build의 시각을 쓰면 줄을 옮겨 담을 때마다 다시 계산한 것처럼 보인다(ADR 0148).
+ * 칸에 실린 K2 값의 계산 시각이다. 번호를 정할 때 적어 둔 시각을 쓴다. 지금 활성 build의 시각을 쓰면 줄을 옮겨 담을 때마다 다시 계산한 것처럼
+ * 보인다(ADR 0148).
  */
-function computedAtOf(valued: WorkspaceLearnedPick, cells: readonly BidBoardBusinessCellRecord[]): Temporal.Instant | null {
+function computedAtOf(cells: readonly BidBoardBusinessCellRecord[]): Temporal.Instant | null {
   for (const entry of cells) {
     if (entry.cell.kind !== "value" || entry.cell.value.method !== "learned" || entry.supplierPartyId === null) continue;
     const { source } = entry.cell.value;
-    if (source.kind === "assigned" || source.kind === "unassigned") {
-      const recorded = source.entry?.basisObservedThrough ?? null;
-      if (recorded !== null) return recorded;
-      continue;
-    }
-    const decision = valued.firms.get(entry.supplierPartyId);
-    const computedAt = decision?.kind === "on" ? decision.values?.valueBuild?.computedAt ?? null : null;
+    const computedAt = source.kind === "assigned" || source.kind === "unassigned" ? source.entry?.basisObservedThrough ?? null : null;
     if (computedAt !== null) return computedAt;
   }
   return null;
@@ -139,7 +133,7 @@ export class GetMyAuctionBidValues {
     const cells = rows.cells[0] ?? [];
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068). 이 칸이 보인 값만 남긴다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: rows.ledgerEntries });
-    const record = { state: "open" as const, cells, computedAt: computedAtOf(valued, cells), asOf };
+    const record = { state: "open" as const, cells, computedAt: computedAtOf(cells), asOf };
     return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access, values) } : record;
   }
 }

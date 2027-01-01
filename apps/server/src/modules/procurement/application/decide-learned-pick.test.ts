@@ -216,7 +216,7 @@ describe("학습 맞춤 결정", () => {
       values: values([[1n, learnedValue(9956)]]),
       asked,
       markets,
-    }).decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
+    }).decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n], withModels: true });
 
     expect([...valued.firms.keys()]).toEqual([HAEDEUL, YEOUBI, SOLHYANG]);
     expect(asked.map((entry) => entry.supplierPartyId).sort()).toEqual([YEOUBI, SOLHYANG, HAEDEUL].sort());
@@ -237,7 +237,7 @@ describe("학습 맞춤 결정", () => {
     const firms = [HAEDEUL, YEOUBI, SOLHYANG];
     const shared = values([[1n, learnedValue(9956)]]);
     const valued = await harness({ businesses: firms.map(linked), values: shared, batches })
-      .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
+      .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n], withModels: true });
     expect(batches.sort()).toEqual(["market", "values"]);
     for (const party of firms) {
       const alone = await decide(harness({ businesses: [], values: shared }), { kind: "firm", supplierPartyId: party });
@@ -249,9 +249,9 @@ describe("학습 맞춤 결정", () => {
     const shared = values([[1n, learnedValue(9956)]]);
     const target = { auctionAttemptId: 1n, ...ninety };
     const alone = await harness({ businesses: [linked(YEOUBI)], values: shared })
-      .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
+      .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n], withModels: true });
     const household = await harness({ businesses: [linked(HAEDEUL), linked(SOLHYANG), linked(YEOUBI)], values: shared })
-      .decideForWorkspace({ workspaceId: 5n, month, auctionAttemptIds: [1n] });
+      .decideForWorkspace({ workspaceId: 5n, month, auctionAttemptIds: [1n], withModels: true });
     expect(learnedPickFor(decisionForBusiness(household, { supplierPartyId: YEOUBI }), target))
       .toEqual(learnedPickFor(decisionForBusiness(alone, { supplierPartyId: YEOUBI }), target));
   });
