@@ -76,7 +76,9 @@ values (%s, %s, %s)
 _ACTIVE_VALUE_BUILD_SQL = """
 select b.build_id, b.calc_version, b.source_release_id, b.publication_id,
        coalesce(array_agg(f.supplier_party_id order by f.supplier_party_id)
-                  filter (where f.supplier_party_id is not null), '{}')
+                  filter (where f.supplier_party_id is not null), '{}'),
+       coalesce(array_agg(f.supplier_party_id order by f.supplier_party_id)
+                  filter (where f.outcome = 'computed'), '{}')
   from mart.build b
   left join mart.learned_pick_value_firm f on f.build_id = b.build_id
  where b.mart_name = 'learned_pick_value' and b.status = 'active'
@@ -134,13 +136,15 @@ class LearnedPickModelRow:
 
 @dataclass(frozen=True, slots=True)
 class ActiveValueBuild:
-    """지금 공개 중인 값 build다. `target_firms`는 그 build가 계산 대상으로 받은 업체 전부다(값을 만든 업체와 건너뛴 업체)."""
+    """지금 공개 중인 값 build다. `target_firms`는 그 build가 계산 대상으로 받은 업체 전부(값을 만든 업체와 건너뛴 업체)이고
+    `computed_firms`는 그 가운데 값을 만든 업체다."""
 
     build_id: int
     calc_version: str
     source_release_id: UUID
     publication_id: UUID | None
     target_firms: tuple[int, ...]
+    computed_firms: tuple[int, ...]
 
 
 LearnedPickValueFirmOutcome = Literal["computed", "below-memory-minimum"]
@@ -278,13 +282,14 @@ class PsycopgLearnedPickStore:
             )
         if not rows:
             return None
-        build_id, calc_version, release_id, publication_id, firms = rows[0]
+        build_id, calc_version, release_id, publication_id, firms, computed = rows[0]
         return ActiveValueBuild(
             build_id=int(build_id),
             calc_version=str(calc_version),
             source_release_id=release_id,
             publication_id=publication_id,
             target_firms=tuple(int(firm) for firm in firms),
+            computed_firms=tuple(int(firm) for firm in computed),
         )
 
     def fill_values(
