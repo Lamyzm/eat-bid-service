@@ -32,7 +32,7 @@ export function usePickedMonth(months: readonly Month[]): PickedMonth {
   return { picked: picked ?? null, pickMonth };
 }
 
-/** 접은 칸의 막대를 누르면 그달을 고르고 칸을 연다. */
+/** 접은 칸의 곡선에서 달을 누르면 그달을 고르고 칸을 연다. */
 export function useOpenMonth(): (month: string) => void {
   const { pickMonth } = useAskedMonth();
   const { open } = useBoard();

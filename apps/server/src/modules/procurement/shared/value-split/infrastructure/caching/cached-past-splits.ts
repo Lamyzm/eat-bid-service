@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 
 import { hours, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
 
+import { LongComputation } from "../../../../../../platform/event-loop/long-computation";
 import { BoundedLifetimeCache } from "../../../../infrastructure/caching/bounded-lifetime-cache";
 import type { PastAccountFirm, PastSplitTarget } from "../../application/past-rounds";
 import type { PastSplit, PastSplits } from "../../application/past-splits";
@@ -28,20 +29,31 @@ export class CachedPastSplits implements PastSplits {
 
   async resolve(query: Parameters<PastSplits["resolve"]>[0]): Promise<ReadonlyMap<bigint, PastSplit>> {
     const firms = signatureOf(query.firms);
-    const wanted = query.targets.map((target) => ({ target, key: keyOf(target, firms) }));
-    const found = wanted.map(({ target, key }) => ({ target, key, split: this.#known.get(key) }));
-    const missing = found.filter((entry) => entry.split === undefined);
-    // 여러 요청과 서버가 뜬 뒤의 미리 읽기가 같은 공고를 동시에 묻는다. 계산이 끝나기 전에 온 물음도 같은 계산을 기다리게 약속을 넣는다.
-    const computed = missing.length === 0 ? null : this.source.resolve({ ...query, targets: missing.map((entry) => entry.target) });
-    const pending = missing.map(({ target, key }) => {
-      const split = computed!.then((splits) => splits.get(target.auctionAttemptId) ?? null);
-      this.#known.set(key, split);
-      // 실패한 계산을 남기면 수명 동안 같은 실패가 되풀이된다.
-      split.then((found) => { if (found === null) this.#known.delete(key); }, () => this.#known.delete(key));
-      return [target.auctionAttemptId, split] as const;
-    });
-    const known = found.flatMap((entry) => entry.split === undefined ? [] : [[entry.target.auctionAttemptId, entry.split] as const]);
-    return new Map(await Promise.all([...known, ...pending].map(async ([auction, split]) => [auction, await split] as const)));
+    // 다른 요청도 이 계산을 기다릴 수 있어 취소 신호 없이 차례만 나눈다.
+    const work = new LongComputation();
+    // 열쇠를 먼저 다 만든다. 약속을 넣은 뒤에 던지면 그 약속을 기다리는 다른 요청이 끝나지 않는다.
+    const wanted = await work.map(query.targets, (target) => ({ target, key: keyOf(target, firms) }));
+    let answerWith!: (splits: Promise<ReadonlyMap<bigint, PastSplit>>) => void;
+    const computed = new Promise<ReadonlyMap<bigint, PastSplit>>((resolve) => { answerWith = resolve; });
+    const missing: PastSplitTarget[] = [];
+    const answers: (readonly [bigint, Promise<PastSplit>])[] = [];
+    for (const { target, key } of wanted) {
+      if (work.due()) await work.turn();
+      const known = this.#known.get(key);
+      if (known === undefined) missing.push(target);
+      // 여러 요청과 서버가 뜬 뒤의 미리 읽기가 같은 공고를 동시에 묻는다. 계산이 끝나기 전에 온 물음도 같은 계산을 기다리게, 없는 것을 본 자리에서
+      // 차례를 넘기지 않고 바로 약속을 넣는다.
+      answers.push([target.auctionAttemptId, known ?? this.#remember(key, computed.then((splits) => splits.get(target.auctionAttemptId) ?? null))]);
+    }
+    if (missing.length > 0) answerWith(this.source.resolve({ ...query, targets: missing }));
+    return new Map(await work.map(answers, async ([auction, split]) => [auction, await split] as const));
+  }
+
+  #remember(key: string, split: Promise<PastSplit>): Promise<PastSplit> {
+    this.#known.set(key, split);
+    // 실패한 계산을 남기면 수명 동안 같은 실패가 되풀이된다.
+    split.then((found) => { if (found === null) this.#known.delete(key); }, () => this.#known.delete(key));
+    return split;
   }
 }
 

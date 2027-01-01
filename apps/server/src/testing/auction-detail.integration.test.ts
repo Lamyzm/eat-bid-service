@@ -1,9 +1,9 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 참가제한지역과 지역 회차 mart build 하나를 얹는다.
 // 여기서만 확인되는 것은 SQL이다 — 이 지역 낙찰 점이 build 기준 날짜로 기간을 자르고 조건 칸마다 바꾸면 남는 건수를 같은 build에서 세는지,
-// 공고 상세 결과가 장부와 같은 회차 사실을 읽되 개찰 뒤 20분 전에는 싣지 않는지(#931).
+// 공고 상세 결과가 장부와 같은 회차 사실을 읽되 개찰 뒤 20분 전에는 싣지 않는지(#931), 넣지 않은 사업장에도 마감 전에 마지막으로 본 값을 싣는지(#1617).
 import { describe, expect, test } from "bun:test";
 import { awardPointsV1ResponseSchema, myAuctionOutcomeV1ResponseSchema } from "@eatbid/contracts";
-import { bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 
@@ -11,10 +11,14 @@ import { DrizzleAccountRepository, type AccountDatabase } from "../modules/accou
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { GetMyAuctionOutcome } from "../modules/procurement/application/auction-outcome";
 import { AwardPointsAreaNotFound, ListAreaAwardPoints } from "../modules/procurement/application/award-points";
+import type { BidDisplayEntry } from "../modules/procurement/application/bid-display-ledger";
+import { DecideBeforeOpeningValues } from "../modules/procurement/auction-detail/application/before-opening-values";
+import { DrizzleBeforeOpeningFactReader } from "../modules/procurement/auction-detail/infrastructure/drizzle/drizzle-before-opening-fact-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleAuctionReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleAuctionRosterReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleAwardPointsReader } from "../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
+import { DrizzleBidDisplayLedger, type BidDisplayLedgerDatabase } from "../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMyAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { toMyAuctionOutcomeResponse } from "../modules/procurement/presentation/http/auction-detail.presenter";
@@ -34,6 +38,7 @@ const openedSeed = `
   update mart.org_round_summary
      set opened_at = '2026-09-06T05:00:00Z', planned_amount = 990000.00
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8102;
+  update core.auction_revision set deadline_at = '2026-09-06T04:00:00Z' where auction_attempt_id = 8102;
 `;
 
 /**
@@ -141,7 +146,7 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
         new DrizzleLearnedPickReader(database),
         fixedClock(Temporal.Instant.from(now)),
         // 개찰 전 칸은 묻지 않는다. 그 칸의 읽기는 `before-opening-fact.integration.test.ts`가 맡는다.
-        { decide: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); } },
+        { decide: async () => { throw new Error("개찰 전 칸을 묻지 않았다"); }, servedBeforeClose: async () => new Map() },
         new ReceivedValues(null),
       ).execute({ workspaceId: workspace.workspaceId, auctionAttemptId }));
 
@@ -167,6 +172,69 @@ describe("공고 상세 PostgreSQL 읽기(#931)", () => {
       expect(skipped.rows.map((row) => [row.result, row.rank, row.gapPp])).toEqual([["not-bid", null, null]]);
 
       expect((await read(8101n, "2026-09-05T04:59:00Z")).state).toBe("not-opened");
+    });
+  }, 180_000);
+
+  test("넣지 않은 공고에도 이 계정이 마감 전에 마지막으로 본 값을 싣고, 마감 뒤 기록과 다른 계정이 본 값은 쓰지 않는다(#1617)", async () => {
+    await detailDatabase.withDatabase(async ({ api, owner }) => {
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const ledger = new DrizzleBidDisplayLedger(database as unknown as BidDisplayLedgerDatabase);
+      const join = async (subject: string) => {
+        const { workspace, principalId } = await account.initializeAccount({ subject, workspaceName: subject });
+        const registered = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+        if (registered.kind !== "registered" || registered.business.supplier.kind !== "linked") throw new Error("픽스처 사업장 등록이 실패했다");
+        await owner`
+          insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+          values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pilot', now())`;
+        return { workspaceId: workspace.workspaceId, supplierPartyId: registered.business.supplier.supplierPartyId };
+      };
+      const mine = await join("received-1617");
+      const other = await join("received-1617-other");
+      const see = ({ workspaceId, supplierPartyId }: typeof mine, rate: string, servedAt: string) => ledger.record({
+        workspaceId,
+        servedAt: Temporal.Instant.from(servedAt),
+        entries: [{
+          auctionAttemptId: 8102n, supplierPartyId, method: "learned", methodVersion: "learned-test",
+          floorRate: bidRate(canonicalDecimal("88.000", 3)), baseRelativeRates: [baseRelativeBidRate(canonicalDecimal(rate, 4))],
+          singleBaseRelativeRate: null, basisPeriod: null, basisObservedThrough: null, basisCount: null,
+        } satisfies BidDisplayEntry],
+      });
+      // 마감은 04시다. 두 번 본 값이 다르면 나중 값이고, 마감 뒤에 처음 본 값은 받은 값이 아니다.
+      await see(mine, "88.1000", "2026-09-06T01:00:00Z");
+      await see(mine, "88.2000", "2026-09-06T03:00:00Z");
+      await see(mine, "88.4000", "2026-09-06T04:30:00Z");
+      await see(other, "88.3000", "2026-09-06T03:30:00Z");
+
+      const snapshot = createUnitOfWork({
+        transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
+      });
+      const unused = async () => { throw new Error("본 값이 장부에 있으면 다시 고르지 않는다"); };
+      const beforeOpening = new DecideBeforeOpeningValues(
+        { listOpen: unused } as unknown as ConstructorParameters<typeof DecideBeforeOpeningValues>[0],
+        { compute: unused },
+        new DrizzleBeforeOpeningFactReader(database),
+        ledger,
+      );
+      const shownIn = async (workspaceId: bigint) => {
+        const record = await Effect.runPromise(new GetMyAuctionOutcome(
+          snapshot,
+          new DrizzleRegisteredBusinessReader(),
+          new DrizzleAuctionReader(database),
+          new DrizzleAuctionLedgerReader(),
+          new DrizzleMyAuctionLedgerReader(),
+          new DrizzleAuctionRosterReader(database),
+          new DrizzleLearnedPickReader(database),
+          fixedClock(Temporal.Instant.from("2026-09-06T06:00:00Z")),
+          beforeOpening,
+          new ReceivedValues(null),
+        ).execute({ workspaceId, auctionAttemptId: 8102n }));
+        const response = myAuctionOutcomeV1ResponseSchema.parse(toMyAuctionOutcomeResponse(record));
+        if (response.state !== "opened") throw new Error("개찰 결과여야 한다");
+        return response.rows.map((row) => [row.result, row.shownValue.state === "value" ? [row.shownValue.value.rate.value, row.shownValue.value.amount.amount, row.shownValue.modelVersion] : row.shownValue.reason]);
+      };
+      expect(await shownIn(mine.workspaceId)).toEqual([["not-bid", ["88.2000", "441000.00", "learned-test"]]]);
+      expect(await shownIn(other.workspaceId)).toEqual([["not-bid", ["88.3000", "441500.00", "learned-test"]]]);
     });
   }, 180_000);
 

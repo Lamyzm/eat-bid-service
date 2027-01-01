@@ -23,4 +23,4 @@
 - `value-gap.ts`·`value-format.ts`: 두 값의 차이와 %·원 표기.
 - `notice-facts.ts`: 공고 머리(학교, 마감까지 남은 시간, 품목·하한율·기초금액)에 끼울 사실과 그 표기.
 - `open-notice.ts`: 사이트에서 누른 공고를 어느 eaT 탭에서 열지, 그 탭에서 무엇을 할지와 주문의 모양(ADR 0143).
-- `eat-page-messages.ts`: content script와 패널이 주고받는 메시지 이름(두 칸이 모두 judge만 부를 수 있어 여기 둔다).
+- `eat-page-messages.ts`: content script가 패널·background와 주고받는 메시지 이름(세 칸이 모두 judge만 부를 수 있어 여기 둔다).

@@ -6,6 +6,8 @@
  * 기록이 먼저다 — 장부의 전국 줄은 계정에 하나라 사업장마다 다른 값을 말하지 못한다(ADR 0148). 배정도 장부도 없을 때만 마감 시각의 재료(그
  * 달·마감 전 마지막 참여 수)로 고른다. 마감 전 경로는 지금 보인 값이라 화면 장부(`app.bid_display_record`)에 남기고, 마감 뒤
  * 경로는 남기지 않는다 — 그때 보인 값이 아니다.
+ *
+ * 명단이 나온 뒤의 칸은 보인 값만 쓴다(`servedBeforeClose`, #1617). 마감 뒤 규칙에서 마감 시각 기준으로 고른 값만 뺀 것이라 여기서 함께 정한다.
  */
 import { Temporal, type BaseRelativeBidRate, type Money } from "@eatbid/domain";
 
@@ -70,6 +72,16 @@ const NOT_COMPUTED: BeforeOpeningEatbidRecord = { kind: "not-computed" };
 
 type EatbidByBusiness = ReadonlyMap<bigint, BeforeOpeningEatbidRecord>;
 
+/** 화면 장부에서 읽은 마감 전에 보인 값이다. */
+interface LedgerServed {
+  /** 물은 사업장의 업체 줄과 계정의 전국 줄 전부이고, 나중에 보인 것이 앞이다. */
+  readonly shown: readonly ServedValueRecord[];
+  /** 사업장마다 그 업체 줄 가운데 마지막에 보인 것이다. */
+  readonly own: ReadonlyMap<bigint, ServedValueRecord>;
+  /** 마지막에 보인 전국 규칙 줄이다. 계정에 하나라 어느 사업장이 봤는지는 말하지 않는다. */
+  readonly national: ServedValueRecord | undefined;
+}
+
 interface BeforeOpeningInput {
   readonly workspaceId: bigint;
   readonly auction: AuctionRecord;
@@ -108,6 +120,28 @@ export class DecideBeforeOpeningValues {
       }),
       calculationVersion: BEFORE_OPENING_CALCULATION_VERSION,
     };
+  }
+
+  /**
+   * 사업장마다 마감 전에 마지막으로 본 값이다. 본 값이 없으면 map에 없다. 받은 번호의 값은 싣지 않는다. 부르는 쪽이 `ReceivedValues`로 찾는다.
+   *
+   * 고르는 규칙은 마감 뒤 칸(`afterCloseOf`)의 2·3과 같고, 마감 시각 기준으로 고른 값은 보인 적이 없어 뺀다. 그래서 전국 줄이 그 사업장이 본 값인지
+   * 가려야 할 때만 다시 고른다. 마감 시각을 모르면 언제까지가 마감 전인지 말할 수 없어 아무 값도 내지 않는다.
+   */
+  async servedBeforeClose(input: Omit<BeforeOpeningInput, "asOf">): Promise<ReadonlyMap<bigint, ServedValueRecord>> {
+    const { auction, businesses } = input;
+    const closesAt = auction.deadlineAt;
+    if (closesAt === null || businesses.length === 0) return new Map();
+    const auctionAttemptId = BigInt(auction.auctionId);
+    const { own, national } = await this.ledgerServed(input, auctionAttemptId, closesAt);
+    const undecided = businesses.filter(({ registeredBusinessId }) => !own.has(registeredBusinessId));
+    if (national === undefined || undecided.length === 0) return own;
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, undecided);
+    return new Map([
+      ...own,
+      ...undecided.flatMap(({ registeredBusinessId }) =>
+        isNational(chosen.get(registeredBusinessId) ?? NOT_COMPUTED) ? [[registeredBusinessId, national] as const] : []),
+    ]);
   }
 
   /**
@@ -153,33 +187,45 @@ export class DecideBeforeOpeningValues {
    * 장부에는 남기지 않는다.
    */
   private async afterCloseOf(input: BeforeOpeningInput, auctionAttemptId: bigint, closesAt: Temporal.Instant): Promise<EatbidByBusiness> {
-    const { auction, businesses, workspaceId } = input;
-    const served = await this.facts.servedBefore({
+    const { auction: { baseAmount }, businesses } = input;
+    const { shown, own, national } = await this.ledgerServed(input, auctionAttemptId, closesAt);
+    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses);
+    return new Map(businesses.map(({ registeredBusinessId, supplierPartyId }) => {
+      const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
+      if (cell.kind === "value" && cell.assigned === true) {
+        return [registeredBusinessId, shown.some((record) => isSameValue(record, cell, supplierPartyId)) ? { ...cell, basis: "served-before-close" } : cell];
+      }
+      const seen = own.get(registeredBusinessId);
+      if (seen !== undefined) return [registeredBusinessId, servedValueOf(seen, baseAmount, null)];
+      if (national === undefined || !isNational(cell)) return [registeredBusinessId, cell];
+      return [registeredBusinessId, servedValueOf(national, baseAmount, cell.nationalReason)];
+    }));
+  }
+
+  /** 장부에서 마감 전에 보인 값을 읽는다. 업체로 이어지지 않은 사업장은 번호를 받았을 수 있어 여기서 전국 줄로 채우지 않는다. */
+  private async ledgerServed(
+    { workspaceId, businesses }: Pick<BeforeOpeningInput, "workspaceId" | "businesses">,
+    auctionAttemptId: bigint,
+    closesAt: Temporal.Instant,
+  ): Promise<LedgerServed> {
+    const shown = await this.facts.servedBefore({
       workspaceId,
       auctionAttemptId,
       before: closesAt,
       supplierPartyIds: businesses.flatMap((business) => (business.supplierPartyId === null ? [] : [business.supplierPartyId])),
     });
-    const national = served.find((record) => record.supplierPartyId === null);
-    const fromLedger = new Map<bigint, BeforeOpeningEatbidRecord>();
+    const national = shown.find((record) => record.supplierPartyId === null);
+    const own = new Map<bigint, ServedValueRecord>();
     for (const { registeredBusinessId, supplierPartyId } of businesses) {
-      // 업체로 이어지지 않은 사업장은 배정을 읽지 못했을 수 있어 전국 줄로 먼저 채우지 않는다.
-      const shown = supplierPartyId === null ? undefined : served.find((record) => record.supplierPartyId === supplierPartyId);
-      if (shown !== undefined) fromLedger.set(registeredBusinessId, servedValueOf(shown, auction.baseAmount, null));
+      const last = supplierPartyId === null ? undefined : shown.find((record) => record.supplierPartyId === supplierPartyId);
+      if (last !== undefined) own.set(registeredBusinessId, last);
     }
-    const chosen = await this.chooseAtClose(input, auctionAttemptId, closesAt, businesses);
-    return new Map(businesses.map(({ registeredBusinessId, supplierPartyId }) => {
-      const cell = chosen.get(registeredBusinessId) ?? NOT_COMPUTED;
-      if (cell.kind !== "value" || cell.assigned !== true) {
-        return [registeredBusinessId, fromLedger.get(registeredBusinessId) ?? withoutLedger(cell, national, auction.baseAmount)];
-      }
-      return [registeredBusinessId, served.some((record) => isSameValue(record, cell, supplierPartyId)) ? { ...cell, basis: "served-before-close" } : cell];
-    }));
+    return { shown, own, national };
   }
 
   /** 마감 시각 기준으로 고른다: 마감 시각의 KST 달 학습 값과 마감 전에 관측한 가장 나중 참여 수다. 마감 뒤 관측은 그때 화면이 알 수 없었다. */
   private async chooseAtClose(
-    input: BeforeOpeningInput,
+    input: Pick<BeforeOpeningInput, "workspaceId" | "auction">,
     auctionAttemptId: bigint,
     closesAt: Temporal.Instant,
     businesses: readonly MyLedgerBusiness[],
@@ -206,19 +252,20 @@ export class DecideBeforeOpeningValues {
   }
 }
 
+type ValueCell = Extract<BeforeOpeningEatbidRecord, { readonly kind: "value" }>;
+
 /**
  * 이 장부 줄이 그 번호의 값을 보인 줄인가. 전국 규칙 1순위는 계정 줄로, K2로 고른 값은 그 업체 줄로 남고, 줄은 보인 비율마다 하나다. 그래서 비율까지 같아야
  * 그 값을 본 것이다. 줄을 남기지 않는 번호(전국 규칙의 다음 순위, 업체로 이어지지 않은 사업장의 나눈 값)는 봤는지 알 수 없어 거짓이다.
  */
-function isSameValue(record: ServedValueRecord, cell: Extract<BeforeOpeningEatbidRecord, { readonly kind: "value" }>, supplierPartyId: bigint | null): boolean {
+function isSameValue(record: ServedValueRecord, cell: ValueCell, supplierPartyId: bigint | null): boolean {
   const ofCell = cell.modelId === "national" ? record.supplierPartyId === null : record.supplierPartyId !== null && record.supplierPartyId === supplierPartyId;
   return ofCell && record.baseRelativeRate === cell.position.baseRelativeRate;
 }
 
-/** 배정도 자기 장부 줄도 없는 사업장의 칸이다. 전국 값일 때만 계정에 보인 전국 줄이 먼저다. 자기 값이거나 값이 없으면 고른 결과 그대로다. */
-function withoutLedger(cell: BeforeOpeningEatbidRecord, national: ServedValueRecord | undefined, baseAmount: Money): BeforeOpeningEatbidRecord {
-  if (cell.kind !== "value" || cell.modelId !== "national" || national === undefined) return cell;
-  return servedValueOf(national, baseAmount, cell.nationalReason);
+/** 전국 값인 칸에서만 계정의 전국 줄을 그 사업장이 봤다고 말할 수 있다(위 3). 자기 값이 나오거나 값이 없으면 그렇게 말하지 않는다. */
+function isNational(cell: BeforeOpeningEatbidRecord): cell is ValueCell {
+  return cell.kind === "value" && cell.modelId === "national";
 }
 
 /** 장부의 %에서 금액을 다시 셈한다 — 화면이 보인 금액과 같은 올림 규칙(`ledgerAmount`)이다. 장부는 물러선 까닭을 남기지 않아 부르는 쪽이 넘긴다. */

@@ -56,10 +56,10 @@ describe("공고 상세 개찰 전 칸의 계정 사실(#1245)", () => {
 
       const reader = new DrizzleBeforeOpeningFactReader(drizzle({ client: api }) as unknown as AuctionReadDatabase);
       const served = await reader.servedBefore({ workspaceId, auctionAttemptId: AUCTION, before: CLOSES_AT, supplierPartyIds: [7701n, 7702n] });
-      expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`)).toEqual([
-        "7701 segment-pick 88.2000 2026-11-30T12:00:00Z",
-        "계정 national-rule 88.0500 2026-11-30T09:00:00Z",
-        "7701 learned 88.1000 2026-11-30T09:00:00Z",
+      expect(served.map((row) => `${row.supplierPartyId ?? "계정"} ${row.method} ${row.methodVersion} ${row.baseRelativeRate} ${row.lastServedAt.toString()}`)).toEqual([
+        "7701 segment-pick test-1 88.2000 2026-11-30T12:00:00Z",
+        "계정 national-rule test-1 88.0500 2026-11-30T09:00:00Z",
+        "7701 learned test-1 88.1000 2026-11-30T09:00:00Z",
       ]);
       // 다른 계정의 장부는 읽지 않는다.
       const other = await account.initializeAccount({ subject: "before-opening-2", workspaceName: "다른 워크스페이스" });

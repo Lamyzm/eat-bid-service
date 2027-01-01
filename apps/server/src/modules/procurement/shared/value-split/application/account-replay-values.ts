@@ -7,6 +7,7 @@
 import { Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import type { RegisteredBusinessReader } from "../../../../account/application/registered-business-reader";
 import {
   readReplayRecord,
@@ -73,13 +74,15 @@ export class AccountReplayValues {
     readonly workspaceId: bigint;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths?: WithMonths;
+    /** 여러 해의 공고를 묻는 화면이 자기 요청의 계산을 넘긴다. 비우면 취소 없이 차례만 나눈다. */
+    readonly work?: LongComputation;
   }): Promise<AccountReplayRecord> {
-    const { workspaceId, facts, withMonths } = input;
+    const { workspaceId, facts, withMonths, work = new LongComputation() } = input;
     if (this.split === null || !facts.some(isOffered)) {
-      const { build, values, read } = await readReplayValues(this.replay, facts, withMonths);
+      const { build, values, read } = await readReplayValues(this.replay, facts, withMonths, work);
       return { build, values, unsplit: read, splitRule: null };
     }
-    return this.ticketed(this.split, { account: await firmsOf(this.split, workspaceId), facts, withMonths });
+    return this.ticketed(this.split, { account: await firmsOf(this.split, workspaceId), facts, withMonths, work });
   }
 
   /**
@@ -90,27 +93,33 @@ export class AccountReplayValues {
     readonly account: AccountFirms;
     readonly facts: readonly PartyReplayFacts[];
     readonly withMonths: WithMonths | undefined;
+    readonly work: LongComputation;
   }): Promise<AccountReplayRecord> {
-    const { facts, withMonths, account: { firms, firstTicketAt } } = input;
+    const { facts, withMonths, work, account: { firms, firstTicketAt } } = input;
     const parties = firms.map((firm) => firm.supplierPartyId);
     const record = await readReplayRecord(this.replay, facts, {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
-    });
-    const own = ownValuesOf(record, parties);
-    const targets = [...new Map(facts.filter(isOffered).map((fact) => [fact.auctionAttemptId, fact])).values()]
-      .flatMap((fact): readonly PastSplitTarget[] => {
-        const { auctionAttemptId, baseAmount, openedAt } = fact;
-        const values = own.get(auctionAttemptId) ?? new Map<bigint, OwnRound>();
-        const mayHaveTicket = firstTicketAt !== null && Temporal.Instant.compare(openedAt, firstTicketAt) > 0;
-        return mayHaveTicket || values.size > 1 ? [{ auctionAttemptId, baseAmount, own: values }] : [];
-      });
+    }, work);
+    const own = await ownValuesOf(work, record, parties);
+    const offered = new Map<bigint, PartyReplayFacts>();
+    for (const fact of facts) {
+      if (work.due()) await work.turn();
+      if (isOffered(fact)) offered.set(fact.auctionAttemptId, fact);
+    }
+    const targets: PastSplitTarget[] = [];
+    for (const { auctionAttemptId, baseAmount, openedAt } of offered.values()) {
+      if (work.due()) await work.turn();
+      const values = own.get(auctionAttemptId) ?? new Map<bigint, OwnRound>();
+      const mayHaveTicket = firstTicketAt !== null && Temporal.Instant.compare(openedAt, firstTicketAt) > 0;
+      if (mayHaveTicket || values.size > 1) targets.push({ auctionAttemptId, baseAmount, own: values });
+    }
     const splits = targets.length === 0
       ? new Map<bigint, PastSplit>()
       : await split.past.resolve({ firms, scoreBuildId: record.build?.buildId ?? null, targets });
     const mine = new Set(parties);
     return {
       build: record.build,
-      values: new Map(facts.map((fact) => {
+      values: new Map(await work.map(facts, (fact): [string, LedgerReplay] => {
         const alone = replayModelOf(fact, record.byParty.get(fact.supplierPartyId), "k2");
         const asked = isOffered(fact) && mine.has(fact.supplierPartyId) && splits.has(fact.auctionAttemptId);
         return [
@@ -137,7 +146,7 @@ const isOffered = (fact: ReplayFacts) => fact.floorRate === LEARNED_PICK_FLOOR_R
 type OwnRound = { readonly cell: number; readonly won: boolean };
 
 /** 공고마다, K2 줄이 있는 업체의 값이다. */
-function ownValuesOf(record: ReplayValuesRecord, parties: readonly bigint[]): ReadonlyMap<bigint, ReadonlyMap<bigint, OwnRound>> {
+async function ownValuesOf(work: LongComputation, record: ReplayValuesRecord, parties: readonly bigint[]): Promise<ReadonlyMap<bigint, ReadonlyMap<bigint, OwnRound>>> {
   const found = new Map<bigint, Map<bigint, OwnRound>>();
   const add = (party: bigint, auction: bigint, round: ReplayRoundRecord) => {
     const values = found.get(auction) ?? new Map<bigint, OwnRound>();
@@ -146,6 +155,7 @@ function ownValuesOf(record: ReplayValuesRecord, parties: readonly bigint[]): Re
   };
   for (const party of parties) {
     for (const [auction, models] of record.byParty.get(party)?.rounds ?? []) {
+      if (work.due()) await work.turn();
       const round = models.get("k2");
       if (round !== undefined) add(party, auction, round);
     }

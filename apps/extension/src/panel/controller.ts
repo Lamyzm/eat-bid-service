@@ -35,8 +35,8 @@ export interface PanelPorts extends FactPorts {
    */
   updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'account', businessNumber?: string): void;
-  /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 사이트 탭 하나에 연다(#982). */
-  openWork(target: { readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }): void;
+  /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 새 탭에 연다(#982). `businessId`를 주면 상세가 그 사업장으로 열린다(#1615). */
+  openWork(target: { readonly page: 'auction'; readonly auctionId: string; readonly businessId?: string } | { readonly page: 'work' }): void;
   /** 사이트의 공개 도움말에서 그 표지의 글을 연다(ADR 0096 결정 3). */
   openHelp(anchor: HelpAnchor): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
@@ -90,8 +90,12 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let drawnView = '';
   const viewKey = (facts: PanelFacts) => JSON.stringify(panelView(facts));
 
+  /** 지금 그린 화면의 등록 사업장이다. 다시 모으는 동안에도 사장님이 누르는 것은 이 화면의 단추다. 등록이 풀렸거나 아직 모르면 없다. */
+  let drawnBusiness: string | undefined;
+
   const draw = (facts: PanelFacts) => {
     drawnView = viewKey(facts);
+    drawnBusiness = facts.match?.kind === 'matched' ? facts.match.businessId : undefined;
     renderPanel(root, panelView(facts), actions);
   };
 
@@ -100,7 +104,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
     signOutOnSite: () => ports.openSite('account'),
-    openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId }),
+    openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId, ...(drawnBusiness === undefined ? {} : { businessId: drawnBusiness }) }),
     openWork: () => ports.openWork({ page: 'work' }),
     openHelp: (anchor) => ports.openHelp(anchor),
     retry: () => void collect(),

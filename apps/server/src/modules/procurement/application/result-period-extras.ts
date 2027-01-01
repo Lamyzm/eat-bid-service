@@ -4,8 +4,10 @@
  */
 import type { BaseRelativeBidRate, Temporal } from "@eatbid/domain";
 
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import { kstMonthsBetween } from "../domain/kst-month";
 import type { PercentagePointDifference } from "../domain/percentage-point-difference";
+import { openingOrder, type OpenedAuction } from "../shared/result-tally/application/opening-order";
 import type { LedgerValue } from "./auction-ledger-row";
 import {
   auctionResultOf,
@@ -37,10 +39,11 @@ export interface NearMissPeriods {
  * 공고들의 아깝게 놓친 공고다. 가장 가까운 공고는 차이가 가장 작은 공고이고, 같으면 늦게 개찰한 공고, 그다음 id 큰 공고다 — 화면이 같은
  * 공고를 늘 같은 자리에 그리게 한다.
  */
-export function nearMissOf(auctions: Iterable<ResultTallyAuction>): NearMissRecord {
+export async function nearMissOf(work: LongComputation, auctions: Iterable<ResultTallyAuction>): Promise<NearMissRecord> {
   let within = 0;
   let closest: NearMissRecord["closest"] = null;
   for (const { auctionAttemptId, entries } of auctions) {
+    if (work.due()) await work.turn();
     const gap = nearMissGapOf(entries);
     const openedAt = entries[0]?.openedAt;
     if (!isNearMiss(gap) || openedAt === undefined) continue;
@@ -60,12 +63,12 @@ function closer(left: NonNullable<NearMissRecord["closest"]>, right: NonNullable
 }
 
 /** 기록 구간의 달마다·해마다·전체의 아깝게 놓친 공고다. 결과 기간 숫자(`resultPeriodsOf`)와 같은 구간으로 나눈다. */
-export function nearMissPeriodsOf(tallies: ResultTallies, span: ResultSpan, businessIds?: readonly bigint[]): NearMissPeriods {
+export async function nearMissPeriodsOf(work: LongComputation, tallies: ResultTallies, span: ResultSpan): Promise<NearMissPeriods> {
+  const nearMissIn = (period: ResultSpan) => nearMissOf(work, tallies.auctions(period));
   return {
-    months: kstMonthsBetween(span.fromMonth, span.throughMonth)
-      .map((month) => ({ month, ...nearMissOf(tallies.auctions({ fromMonth: month, throughMonth: month }, businessIds)) })),
-    years: yearSpansOf(span).map((year) => ({ ...year, ...nearMissOf(tallies.auctions(year, businessIds)) })),
-    total: { ...span, ...nearMissOf(tallies.auctions(span, businessIds)) },
+    months: await work.map(kstMonthsBetween(span.fromMonth, span.throughMonth), async (month) => ({ month, ...await nearMissIn({ fromMonth: month, throughMonth: month }) })),
+    years: await work.map(yearSpansOf(span), async (year) => ({ ...year, ...await nearMissIn(year) })),
+    total: { ...span, ...await nearMissIn(span) },
   };
 }
 
@@ -91,39 +94,38 @@ export interface ResultPointRecord {
 
 /**
  * 센 구간의 공고 점이다. 개찰 이른 순(같은 시각이면 id 작은 순)이고, 한도를 넘으면 최근 공고부터 한도만큼 남긴다 — 화면은 `total`로 잘린 것을
- * 안다. 개찰 시각을 모르는 칸(숫자만 센 셈)은 점을 낼 수 없어 건너뛴다.
+ * 안다. 개찰 시각을 모르는 칸(숫자만 센 셈)은 점을 낼 수 없어 건너뛴다. 점은 남길 공고를 고른 뒤에만 만든다.
  */
-export function resultPointsOf(
+export async function resultPointsOf(
+  work: LongComputation,
   tallies: ResultTallies,
   span: ResultSpan,
-  options: { readonly businessIds?: readonly bigint[]; readonly withMethods: boolean },
-): { readonly total: number; readonly rows: readonly ResultPointRecord[] } {
-  const rows: ResultPointRecord[] = [];
-  for (const { auctionAttemptId, entries } of tallies.auctions(span, options.businessIds)) {
-    const openedAt = entries[0]?.openedAt;
-    if (openedAt === undefined) continue;
-    const floor = firstOf(entries, (entry) => entry.floor);
-    rows.push({
-      auctionAttemptId,
-      openedAt,
-      result: auctionResultOf(entries),
-      floor: floor?.rate ?? null,
-      winning: firstOf(entries, (entry) => entry.winning)?.rate ?? null,
-      own: representativeOwnOf(entries.map((entry) => entry.own ?? null))?.rate ?? null,
-      near: isNearMiss(nearMissGapOf(entries)),
-      mine: [...entries]
-        .sort((left, right) => (left.registeredBusinessId < right.registeredBusinessId ? -1 : 1))
-        .map((entry) => ({
-          registeredBusinessId: entry.registeredBusinessId,
-          rate: entry.own?.value?.rate ?? null,
-          result: entry.result,
-          ...(options.withMethods ? { methods: pointMethodsOf(entry, floor) } : {}),
-        })),
-    });
-  }
-  rows.sort((left, right) => left.openedAt.epochMilliseconds - right.openedAt.epochMilliseconds
-    || (left.auctionAttemptId < right.auctionAttemptId ? -1 : left.auctionAttemptId > right.auctionAttemptId ? 1 : 0));
-  return { total: rows.length, rows: rows.slice(-RESULT_POINTS_LIMIT) };
+  options: { readonly withMethods: boolean },
+): Promise<{ readonly total: number; readonly rows: readonly ResultPointRecord[] }> {
+  const opened = await openingOrder(work, tallies.auctions(span));
+  const points = await work.map(opened.slice(-RESULT_POINTS_LIMIT), (auction) => pointOf(auction, options.withMethods));
+  return { total: opened.length, rows: points };
+}
+
+function pointOf({ auctionAttemptId, openedAt, entries }: OpenedAuction, withMethods: boolean): ResultPointRecord {
+  const floor = firstOf(entries, (entry) => entry.floor);
+  return {
+    auctionAttemptId,
+    openedAt,
+    result: auctionResultOf(entries),
+    floor: floor?.rate ?? null,
+    winning: firstOf(entries, (entry) => entry.winning)?.rate ?? null,
+    own: representativeOwnOf(entries.map((entry) => entry.own ?? null))?.rate ?? null,
+    near: isNearMiss(nearMissGapOf(entries)),
+    mine: [...entries]
+      .sort((left, right) => (left.registeredBusinessId < right.registeredBusinessId ? -1 : 1))
+      .map((entry) => ({
+        registeredBusinessId: entry.registeredBusinessId,
+        rate: entry.own?.value?.rate ?? null,
+        result: entry.result,
+        ...(withMethods ? { methods: pointMethodsOf(entry, floor) } : {}),
+      })),
+  };
 }
 
 /** 줄 하나의 방식 넷 값이다. `selected`는 그 달 선정 값, 나머지는 그 방식 줄만이다(B0로 물러서지 않는다). */

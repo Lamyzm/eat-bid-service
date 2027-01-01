@@ -35,7 +35,7 @@ const openings = (input: Partial<DayOpenings> = {}): DayOpenings => ({
 const waiting = closingRow(waitingRow({ auctionId: '2', openedAt: kst(11) }));
 const opened = closingRow(openedRow({ auctionId: '1', openedAt: kst(10) }));
 
-describe('시각 줄의 구슬', () => {
+describe('다이얼의 구슬', () => {
   test('마감한 시각, 다음 시각, 그 뒤의 시각을 나누고 마감 시각마다 센다', () => {
     const slots = hourSlots({
       notices: read({

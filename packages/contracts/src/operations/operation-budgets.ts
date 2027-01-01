@@ -204,7 +204,10 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyReadiness: tier("session"),
   markMyResultsSeen: tier("write"),
   // 오늘 판·결과·심화 분석(사업장별 계산)
-  getMyBidBoard: tier("analysis"),
+  getMyBidBoard: {
+    tier: "analysis",
+    exceeds: { estimatedRowsRead: estimatedRowCount(1_200_000), owner: "#1667", reason: "아침 갱신과 맞춤 시장이 업체의 지난 투찰을 개찰 시각으로 좁히지 않고 이어 붙여 월별 분할을 모두 찾는다" },
+  },
   getMyBidBoardFacets: tier("list"),
   listMyBidBoardArrivals: tier("list"),
   getBusinessAuctionLedger: {

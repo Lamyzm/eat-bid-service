@@ -7,6 +7,7 @@
 import type { BaseRelativeBidRate, BidRate, Money, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../../../platform/database/unit-of-work";
+import type { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import type { BidDisplayEntry } from "../../../application/bid-display-ledger";
 import type { AssignedValueMethod } from "../../../application/decide-business-value";
 import type { SplitReason } from "../domain/plan-tickets";
@@ -130,7 +131,7 @@ export interface TicketState {
 }
 
 export interface TicketStore {
-  readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<ReadonlyMap<bigint, TicketNotice>>;
+  readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[], work?: LongComputation): Promise<ReadonlyMap<bigint, TicketNotice>>;
   readOpenings(transaction: TransactionHandle, query: {
     readonly auctionAttemptIds: readonly bigint[];
     readonly at: Temporal.Instant;
@@ -139,11 +140,16 @@ export interface TicketStore {
   readNumbers(transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]>;
   /** 보인 값과 번호를 한 시점에서 읽는다. 번호를 먼저 읽고 보인 값을 나중에 읽으면, 그 사이에 저장하고 보인 번호를 번호를 주기 전에 본 값으로 잘못 본다. */
   readState(transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState>;
-  /** 이 사업자번호들이 받은 번호만 읽는다. 이미 개찰한 공고에서 쓴다. 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다. */
+  /**
+   * 이 사업자번호들이 받은 번호만 읽는다. 이미 개찰한 공고에서 쓴다. 마감 뒤에는 번호를 저장하지 않아 답이 바뀌지 않는다. 저장한 순서다.
+   *
+   * 지난 값은 긴 기간의 공고를 한 번에 물어 자기 계산(`work`)을 넘긴다. 이 읽기와 `readNotices`, `readBidMonths`는 줄을 옮기는 사이에 차례를 준다.
+   * 비우면 취소 없이 차례만 나눈다.
+   */
   readTickets(transaction: TransactionHandle, query: {
     readonly auctionAttemptIds: readonly bigint[];
     readonly businessNumbers: readonly string[];
-  }): Promise<readonly StoredTicket[]>;
+  }, work?: LongComputation): Promise<readonly StoredTicket[]>;
   /** 서비스가 번호를 처음 저장한 시각이다. 한 장도 없으면 null이다. 이보다 먼저 개찰한 공고에는 번호가 있을 수 없다. */
   firstTicketAt(transaction: TransactionHandle): Promise<Temporal.Instant | null>;
   readLists(transaction: TransactionHandle, query: {
@@ -157,7 +163,7 @@ export interface TicketStore {
     readonly openedBefore: Temporal.Instant;
     readonly areaIds: readonly bigint[];
     readonly itemIds: readonly bigint[];
-  }): Promise<readonly FirmBidMonth[]>;
+  }, work?: LongComputation): Promise<readonly FirmBidMonth[]>;
   /** 이 공고들의 저장을 transaction이 끝날 때까지 줄 세운다. 얻는 순서가 늘 같아 서로 기다리다 멈추지 않는다. */
   lock(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[]): Promise<void>;
   append(transaction: TransactionHandle, input: { readonly assignedAt: Temporal.Instant; readonly tickets: readonly NewTicket[] }): Promise<void>;

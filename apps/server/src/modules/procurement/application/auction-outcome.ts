@@ -2,8 +2,9 @@
  * @module 책임: 공고 상세 개찰 뒤 오른쪽 칸 — 개찰된 공고 하나에서 계정의 사업장마다 결과(`getMyAuctionOutcome`) — 를 결과 화면 장부와 같은
  * 사실·같은 말 규칙으로 모으고, 명단 공개 전에는 결과를 싣지 않는 경계를 소유한다(06 §6.1 ③, #931).
  *
- * 줄 하나의 값·말은 장부(`auction-ledger-row`·`my-auction-ledger-result`)가 정한다. 여기서 더하는 것은 셋뿐이다 — 계정 사업장 전부를 한 칸씩
- * 채우는 `안 넣음`, 명단의 개찰 순위, 내 값과 낙찰 값의 %p 차.
+ * 줄 하나의 값·말은 장부(`auction-ledger-row`·`my-auction-ledger-result`)가 정한다. 여기서 더하는 것은 계정 사업장 전부를 한 칸씩 채우는 `안 넣음`,
+ * 명단의 개찰 순위, 내 값과 낙찰 값의 %p 차, 마감 전에 받은 값이다. `shownValue`는 넣었는지와 상관없이 사업장마다 마감 전에 마지막으로 본 값이다(#1617).
+ * 번호로 받은 값(`ReceivedValues`)이 먼저고, 없으면 화면 장부의 값이다. 지금 다시 계산한 값으로 채우지 않는다.
  *
  * 개찰 전·명단 대기 상태에 물으면(`include=before-opening`, #1245) 사업장마다 넣은 금액과 eatbid 값 칸을 `DecideBeforeOpeningValues`에서 받아 싣는다.
  * 그 칸은 마감 전이면 보인 값을 화면 장부에 남긴다 — 이 조회가 쓰기를 따르는 유일한 갈래다.
@@ -20,8 +21,8 @@ import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } 
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
   beforePassOf,
-  eatbidOf,
   insidePass,
+  ledgerAmount,
   ledgerRoundRowFacts,
   ledgerRowFacts,
   ledgerShareOf,
@@ -34,6 +35,7 @@ import {
 import type { AuctionReader } from "./auction-reader";
 import type { BeforeOpeningRecord, DecideBeforeOpeningValues } from "../auction-detail/application/before-opening-values";
 import { ROSTER_PUBLISH_DELAY, rosterPublished } from "../shared/roster-publication/application/roster-publication";
+import type { ServedValueRecord } from "../auction-detail/application/before-opening-fact-reader";
 import type { ReceivedValueOf, ReceivedValues } from "../shared/value-split/application/received-values";
 import type { AuctionRosterReader } from "./auction-roster-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
@@ -55,6 +57,9 @@ const ROUND_WINDOW = Temporal.Duration.from({ hours: 24 });
  * 쓰지 않는다 — 사업장 칸은 사업장 자기 업체 줄로만 채운다. 0 같은 없는 id는 읽기 경계의 양수 검사가 막는다.
  */
 const ROUND_PROBE_PARTY = 1n;
+
+/** 결과 칸 규칙의 판이다. 장부의 줄 규칙을 함께 쓰므로 그 판을 붙인다. 앞 판의 `shownValue`는 받은 값이 아니라 다시 계산한 값이었다(#1617). */
+export const AUCTION_OUTCOME_CALCULATION_VERSION = `outcome-2+${AUCTION_LEDGER_CALCULATION_VERSION}`;
 
 export type MyAuctionOutcomeResult = MyAuctionLedgerResult | "not-bid";
 
@@ -110,7 +115,7 @@ interface RoundRead {
   /** 확장이 이 회차에서 넣은 금액을 관측한 사업장이다. */
   readonly observed: ReadonlySet<bigint>;
   readonly passPeriods: readonly AccountPassPeriod[];
-  /** 사업장이 마감 전에 받은 값이다. 나누는 계정에서는 업체마다 따로 계산한 값과 다르다(ADR 0142). 회차 사실을 읽지 않았으면 null이다. */
+  /** 사업장이 마감 전에 번호로 받은 값이다(ADR 0148). 번호가 없으면 넘긴 값을 그대로 준다. 회차 사실을 읽지 않았으면 null이다. */
   readonly received: ReceivedValueOf | null;
 }
 
@@ -124,7 +129,7 @@ export class GetMyAuctionOutcome {
     private readonly roster: AuctionRosterReader,
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
-    private readonly beforeOpening: Pick<DecideBeforeOpeningValues, "decide">,
+    private readonly beforeOpening: Pick<DecideBeforeOpeningValues, "decide" | "servedBeforeClose">,
     private readonly received: ReceivedValues,
   ) {}
 
@@ -189,7 +194,11 @@ export class GetMyAuctionOutcome {
       return { ...pending, beforeOpening: await this.beforeOpening.decide({ workspaceId, auction, asOf, businesses: read.selected }) };
     }
     const roundFacts = ledgerRoundRowFacts(round);
-    const [ranks, lookups] = await Promise.all([this.ranks(auctionAttemptId, read, roundFacts.bidderCount), this.lookups(read, withBeforePass)]);
+    const [ranks, lookups, served] = await Promise.all([
+      this.ranks(auctionAttemptId, read, roundFacts.bidderCount),
+      withBeforePass ? this.beforePassLookups(read) : NO_LOOKUPS,
+      this.beforeOpening.servedBeforeClose({ workspaceId, auction, businesses: read.selected }),
+    ]);
     return {
       state: "opened",
       asOf,
@@ -197,8 +206,11 @@ export class GetMyAuctionOutcome {
       outcome: roundFacts.outcome,
       floor: roundFacts.floor,
       bidderCount: roundFacts.bidderCount,
-      rows: read.selected.map((business) => rowOf(business, read, ranks, lookups.byParty, roundFacts.bidderCount, withBeforePass)),
-      calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
+      rows: read.selected.map((business) => ({
+        ...rowOf(business, read, ranks, shownValueOf(business, read, round, served), roundFacts.bidderCount),
+        ...(withBeforePass ? { beforePass: beforePassIn(business, read, lookups.byParty) } : {}),
+      })),
+      calculationVersion: AUCTION_OUTCOME_CALCULATION_VERSION,
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
     };
@@ -261,18 +273,15 @@ export class GetMyAuctionOutcome {
   }
 
   /**
-   * eatbid 값은 하한율 90이고 이용권 안인 업체 줄만 묻는다(결과 화면 장부와 같은 규칙). 이용권 전 값을 물었으면 이용권 밖 줄도 묻는다 — 개찰된
-   * 지난 공고라 앞으로 넣을 값이 아니다. 읽기 실패는 503이다 — 값이 있는 공고를 없다고 말하지 않는다.
+   * 이용권 전 값의 재료다. 하한율 90이고 이용권 밖인 업체 줄만 묻는다(결과 화면 장부와 같은 규칙). 개찰된 지난 공고라 앞으로 넣을 값이 아니다.
+   * 읽기 실패는 503이다 — 값이 있는 공고를 없다고 말하지 않는다.
    */
-  private async lookups(read: RoundRead, withBeforePass: boolean): Promise<{
-    readonly byParty: ReadonlyMap<bigint, LearnedPickLookup | undefined>;
-    readonly valueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
-  }> {
+  private async beforePassLookups(read: RoundRead): Promise<BeforePassLookups> {
     const byParty = new Map<bigint, LearnedPickLookup | undefined>();
     let valueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null = null;
     for (const fact of read.facts) {
       if (!read.parties.has(fact.supplierPartyId) || fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
-      if (!insidePass(read.passPeriods, fact.openedAt) && !withBeforePass) continue;
+      if (insidePass(read.passPeriods, fact.openedAt)) continue;
       const values = await this.learned.read({ supplierPartyId: fact.supplierPartyId, auctionAttemptIds: [fact.auctionAttemptId] });
       byParty.set(fact.supplierPartyId, values.byAuction.get(fact.auctionAttemptId));
       valueBuild ??= values.valueBuild;
@@ -281,9 +290,48 @@ export class GetMyAuctionOutcome {
   }
 }
 
+interface BeforePassLookups {
+  readonly byParty: ReadonlyMap<bigint, LearnedPickLookup | undefined>;
+  readonly valueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
+}
+
+const NO_LOOKUPS: BeforePassLookups = { byParty: new Map(), valueBuild: null };
+
+/**
+ * 사업장이 마감 전에 마지막으로 본 값이다. 이용권 밖이면 그때 값을 봤더라도 `outside-pass`다. 업체로 이어지지 않은 사업장도 번호나 전국 규칙 값을 받으므로
+ * 회차의 기초금액으로 금액을 낸다. 번호는 같은 공고를 연 다른 계정의 요청으로도 정해진다. 그래서 이 계정이 본 기록이 없으면 번호가 있어도 값을 내지
+ * 않는다(ADR 0156 결정 2).
+ */
+function shownValueOf(
+  { registeredBusinessId }: MyLedgerBusiness,
+  read: RoundRead,
+  { openedAt, baseAmount }: AuctionLedgerFactRecord,
+  served: ReadonlyMap<bigint, ServedValueRecord>,
+): LedgerEatbid {
+  if (!insidePass(read.passPeriods, openedAt)) return { state: "none", reason: "outside-pass" };
+  const seen = served.get(registeredBusinessId);
+  if (seen === undefined) return { state: "none", reason: "not-computed" };
+  const fromLedger: LedgerEatbid = {
+    state: "value",
+    value: { rate: seen.baseRelativeRate, amount: ledgerAmount(baseAmount, seen.baseRelativeRate) },
+    modelVersion: seen.methodVersion,
+  };
+  return read.received === null ? fromLedger : read.received(registeredBusinessId, baseAmount, fromLedger);
+}
+
+function factOf({ supplierPartyId }: MyLedgerBusiness, read: RoundRead): AuctionLedgerFactRecord | undefined {
+  return supplierPartyId === null ? undefined : read.facts.find((candidate) => candidate.supplierPartyId === supplierPartyId);
+}
+
+/** 이용권 전 값이다. 업체로 이어지지 않았거나 명단에 그 업체 줄이 없으면 물을 사실이 없어 null이다. */
+function beforePassIn(business: MyLedgerBusiness, read: RoundRead, byParty: BeforePassLookups["byParty"]): LedgerBeforePass | null {
+  const fact = factOf(business, read);
+  return fact === undefined ? null : beforePassOf(fact, ledgerShareOf(read.passPeriods, fact.openedAt), byParty.get(fact.supplierPartyId));
+}
+
 /**
  * 사업장 한 칸이다. 순서가 규칙이다.
- * 1. 업체로 이어졌고 명단에 그 업체 줄이 있으면 장부 줄 그대로다(값·말·eatbid 칸).
+ * 1. 업체로 이어졌고 명단에 그 업체 줄이 있으면 장부 줄 그대로다(값·말).
  * 2. 명단에 줄이 없는데 확장이 넣은 금액을 봤으면 장부와 같은 `결과 모름`이다 — 넣었다는 관측을 "안 넣음"으로 바꾸지 않는다.
  * 3. 그 밖은 명단을 관측한 회차라 `안 넣음`이다.
  */
@@ -291,30 +339,16 @@ function rowOf(
   business: MyLedgerBusiness,
   read: RoundRead,
   ranks: ReadonlyMap<bigint, number>,
-  byParty: ReadonlyMap<bigint, LearnedPickLookup | undefined>,
+  shownValue: LedgerEatbid,
   bidderCount: number,
-  withBeforePass = false,
 ): MyAuctionOutcomeRowRecord {
-  const passed = read.facts[0] !== undefined && insidePass(read.passPeriods, read.facts[0].openedAt);
-  const fact = business.supplierPartyId === null
-    ? undefined
-    : read.facts.find((candidate) => candidate.supplierPartyId === business.supplierPartyId);
-  const computed: LedgerEatbid = fact === undefined
-    ? { state: "none", reason: passed ? "not-computed" : "outside-pass" }
-    : eatbidOf(fact, passed, byParty.get(fact.supplierPartyId));
-  const shownValue = fact === undefined || read.received === null
-    ? computed
-    : read.received(business.registeredBusinessId, fact.baseAmount, computed);
-  // 이용권 전 값은 물었을 때만 칸을 싣는다. 업체로 이어지지 않았거나 명단에 그 업체 줄이 없으면 물을 사실이 없어 null이다.
-  const beforePass = !withBeforePass
-    ? {}
-    : { beforePass: fact === undefined ? null : beforePassOf(fact, ledgerShareOf(read.passPeriods, fact.openedAt), byParty.get(fact.supplierPartyId)) };
+  const fact = factOf(business, read);
   const facts: LedgerRowFacts | null = fact === undefined || fact.ownBidCount === 0 ? null : ledgerRowFacts(fact);
   const own = facts?.own ?? null;
   if (facts === null || own === null) {
     // 명단을 관측한 회차라 장부 규칙으로는 `결과 모름`이다(myAuctionLedgerResultOf 1번).
     const result: MyAuctionOutcomeResult = read.observed.has(business.registeredBusinessId) ? "unknown" : "not-bid";
-    return { registeredBusinessId: business.registeredBusinessId, result, bid: null, rank: null, gapPp: null, shownValue, sameAsShown: null, ...beforePass };
+    return { registeredBusinessId: business.registeredBusinessId, result, bid: null, rank: null, gapPp: null, shownValue, sameAsShown: null };
   }
   const rank = fact === undefined ? undefined : ranks.get(fact.supplierPartyId);
   const winning = facts.outcome.state === "awarded" ? facts.outcome.winning : null;
@@ -328,6 +362,5 @@ function rowOf(
     shownValue,
     // 넣은 금액은 원으로 입력하므로 원 금액으로 견준다. 같은 %라도 원 단위 올림이 다르면 다르게 넣은 것이다.
     sameAsShown: bid === null || shownValue.state !== "value" ? null : bid.amount.amount === shownValue.value.amount.amount,
-    ...beforePass,
   };
 }

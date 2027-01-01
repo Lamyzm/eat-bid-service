@@ -94,33 +94,97 @@ export async function delayLateStyles(page: Page, path: string): Promise<void> {
 type TileDelayWindow = {
   $RC?: (place: string, content: string) => void;
   eatbidDelayedTiles?: number;
+  eatbidTilesShown?: () => void;
 };
 
 /**
- * 칸의 내용을 뼈대보다 늦게 보인다. React는 HTML이 크면 뒤쪽 칸을 뼈대로 먼저 보내고 내용을 이어 보내, `$RC`를 불러 갈아 끼운다. 빠른 PC는 그 사이를
- * 그리지 않고 지나가므로, 갈아 끼우기를 늘 늦춰야 뼈대와 내용의 높이 차이가 실행마다 똑같이 드러난다. 화면을 열기 전에 부른다.
+ * 옆으로 비킨 칸을 모두 뼈대부터 보이고, 내용은 늦게 보인다. 뼈대와 내용의 높이가 다르면 그때 칸 제목이 밀린다. 화면을 열기 전에 부른다.
+ *
+ * React는 HTML이 크면 뒤쪽 칸을 뼈대로 먼저 보내고 내용을 이어 보내, `$RC`를 불러 갈아 끼운다. 어느 칸을 나눌지는 그때의 크기와 순서로 정한다(시계를 펼친
+ * 주소에서는 나머지 네 칸을 한 번에 보낸다). 거기에 기대면 자료나 칸의 구성이 바뀔 때 시험이 아무것도 보지 못하므로, 한 번에 온 칸은 나눠 보냈을 때와 같은 DOM으로
+ * 바꿔 늦춘다.
+ *
+ * 화면의 JS는 내용이 다 들어온 뒤에 보낸다. 먼저 돌면 React가 뼈대로 남은 칸을 제 손으로 그려, 뼈대가 한 번도 그려지지 않는 때가 있다.
  */
 export async function delayTileContents(page: Page): Promise<void> {
+  let release = () => {};
+  const shown = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.exposeFunction('eatbidTilesShown', release);
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await shown;
+    await route.continue();
+  });
   await page.addInitScript((late) => {
     const target = window as unknown as TileDelayWindow;
+    // 칸의 `Suspense`만 담는 틀이다(`SectionBoundary`). 첫 자식과 끝 자식이 React가 적은 경계 표지다.
+    const frame = '[data-slot="tile-face"] > [data-slot="section-boundary"]';
     let reveal: TileDelayWindow['$RC'];
-    const revealLate: TileDelayWindow['$RC'] = (place, content) => {
-      if (document.getElementById(place)?.closest('[data-slot="tile-face"]') == null)
-        return reveal?.(place, content);
-      target.eatbidDelayedTiles = (target.eatbidDelayedTiles ?? 0) + 1;
-      // 첫 그림이 늦는 기계에서도 뼈대를 먼저 그리도록, 그림을 한 번 그린 때부터 센다.
-      requestAnimationFrame(() => setTimeout(() => reveal?.(place, content), late));
+    const arrivals: Promise<void>[] = [];
+
+    const until = (isReady: () => boolean) =>
+      new Promise<void>((resolve) => {
+        const look = () => (isReady() ? resolve() : requestAnimationFrame(look));
+        requestAnimationFrame(look);
+      });
+
+    const revealLate = async (skeleton: Element, content: string) => {
+      // 첫 그림이 늦는 기계에서도 뼈대를 먼저 그리도록, 뼈대가 화면에 놓인 다음 그림부터 센다.
+      await until(() => skeleton.closest('[hidden]') === null);
+      await new Promise((resolve) => setTimeout(resolve, late));
+      reveal?.(skeleton.id, content);
+      await until(() => !skeleton.isConnected);
+    };
+
+    /** React가 한 번에 보낸 칸을 뼈대와 뒤에 온 내용으로 나눈다. */
+    const splitTiles = (content: string) => {
+      for (const arrived of document.getElementById(content)?.querySelectorAll(frame) ?? []) {
+        const opening = arrived.firstChild;
+        // `$`는 내용까지 온 경계, `$?`는 React가 이미 뼈대로 나눈 경계다.
+        if (!(opening instanceof Comment) || opening.data !== '$') continue;
+        const tile = arrived.closest('[data-tile]')?.getAttribute('data-tile');
+        // 화면을 읽는 동안의 뼈대는 칸이 React에 준 뼈대와 같은 부품이다.
+        const skeleton = document.querySelector(`#main-content [data-tile="${tile}"] ${frame}`);
+        if (skeleton === null) continue;
+        const held = document.createElement('div');
+        held.id = `late-content-${tile}`;
+        held.hidden = true;
+        held.append(...[...arrived.childNodes].slice(1, -1));
+        document.body.append(held);
+        const place = document.createElement('template');
+        place.id = `late-place-${tile}`;
+        opening.data = '$?';
+        opening.after(place, ...skeleton.cloneNode(true).childNodes);
+        arrivals.push(revealLate(place, held.id));
+      }
+    };
+
+    const revealInOrder: TileDelayWindow['$RC'] = (place, content) => {
+      const skeleton = document.getElementById(place);
+      if (skeleton?.closest('[data-slot="tile-face"]') != null) {
+        arrivals.push(revealLate(skeleton, content));
+        return;
+      }
+      splitTiles(content);
+      reveal?.(place, content);
     };
     Object.defineProperty(target, '$RC', {
-      get: () => (reveal === undefined ? undefined : revealLate),
+      get: () => (reveal === undefined ? undefined : revealInOrder),
       set: (next: TileDelayWindow['$RC']) => {
         reveal = next;
       }
     });
+    // HTML을 다 읽었으면 더 올 칸이 없다.
+    document.addEventListener('DOMContentLoaded', async () => {
+      target.eatbidDelayedTiles = arrivals.length;
+      await Promise.all(arrivals);
+      target.eatbidTilesShown?.();
+    });
   }, LATE_MILLISECONDS);
 }
 
-/** 늦게 보인 칸의 수다. 0이면 React가 칸을 나눠 보내지 않았거나 `$RC`의 이름이 바뀌어, 시험이 아무것도 늦추지 못했다. */
+/** 늦게 보인 칸의 수다. 옆으로 비킨 칸의 수보다 적으면 React의 표지나 칸의 틀이 바뀌어, 시험이 그 칸을 늦추지 못했다. */
 export async function countDelayedTiles(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as TileDelayWindow).eatbidDelayedTiles ?? 0);
 }

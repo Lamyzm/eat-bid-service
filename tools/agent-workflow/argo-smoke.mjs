@@ -40,6 +40,7 @@ const DUMMY_SECRETS = {
   "eatbid-database-dataplane": {
     DATABASE_URL: "postgresql://eatbid_dataplane:smoke@postgres:5432/eatbid",
     EATBID_CACHE_REVALIDATE_TOKEN: "smoke",
+    EATBID_SPEED_PROBE_TOKEN: "smoke",
   },
   "eatbid-cache-revalidate": { EATBID_CACHE_REVALIDATE_TOKEN: "smoke" },
   "eatbid-r2": {

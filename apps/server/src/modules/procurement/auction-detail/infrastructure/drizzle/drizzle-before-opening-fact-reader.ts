@@ -20,6 +20,7 @@ type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 interface ServedRow {
   readonly supplier_party_id: string | null;
   readonly method: ServedValueMethod;
+  readonly method_version: string;
   readonly rate: string;
   readonly last_served_at: PostgresTimestamp;
 }
@@ -48,7 +49,7 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
   async servedBefore(input: Parameters<BeforeOpeningFactReader["servedBefore"]>[0]): Promise<readonly ServedValueRecord[]> {
     const before = input.before.toString();
     const result = await this.database.execute(sql`
-      select record.supplier_party_id::text as supplier_party_id, record.method,
+      select record.supplier_party_id::text as supplier_party_id, record.method, record.method_version,
              record.first_base_relative_rate::text as rate, record.last_served_at
         from app.bid_display_record record
        where record.workspace_id = ${input.workspaceId}::bigint
@@ -68,6 +69,7 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
       return {
         supplierPartyId: row.supplier_party_id === null ? null : bigintValue(row.supplier_party_id),
         method: row.method,
+        methodVersion: row.method_version,
         baseRelativeRate,
         lastServedAt,
       };

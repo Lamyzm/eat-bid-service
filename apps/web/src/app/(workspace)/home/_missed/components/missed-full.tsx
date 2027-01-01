@@ -76,7 +76,7 @@ function MissedAmount({ figures }: { readonly figures: ReplayFigures }) {
   return (
     <p data-slot='missed-amount'>
       <span>
-        <FlowText>{`eatbid 값만 낙찰한 ${formatCount(figures.replayWonMissed)}의 낙찰 금액`}</FlowText>
+        <FlowText>{`eatbid 값만 낙찰한 ${formatCount(figures.replayWonMissed)}의 금액`}</FlowText>
       </span>
       <b>
         <FlowText>{formatEokWon(figures.replayAmountMissed.amount)}</FlowText>

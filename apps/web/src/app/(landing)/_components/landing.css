@@ -1266,34 +1266,34 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 [data-shell-width='landing'] .daily .end h2 + .btn {
   margin-top: calc(16px + 19px * 1.5 + 30px);
 }
-[data-shell-width='landing'] .three {
+[data-shell-width='landing'] .way {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
   margin-top: 60px;
 }
-[data-shell-width='landing'] .three .line {
+[data-shell-width='landing'] .way .line {
   position: absolute;
-  left: 16.6%;
-  right: 16.6%;
+  left: 12.5%;
+  right: 12.5%;
   top: 28px;
   height: 4px;
   background: var(--g2);
   border-radius: 2px;
 }
-[data-shell-width='landing'] .three .line i {
+[data-shell-width='landing'] .way .line i {
   display: block;
   height: 100%;
   width: calc(clamp(0, calc((var(--p, 0) - 0.3) * 1.6), 1) * 100%);
   background: var(--blue);
   border-radius: 2px;
 }
-[data-shell-width='landing'] .three div.s {
+[data-shell-width='landing'] .way div.s {
   position: relative;
   text-align: center;
 }
-[data-shell-width='landing'] .three .n3 {
+[data-shell-width='landing'] .way .n3 {
   width: 60px;
   height: 60px;
   margin: 0 auto;
@@ -1308,16 +1308,20 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   justify-content: center;
   transition: all 0.3s;
 }
-[data-shell-width='landing'] .three b {
+[data-shell-width='landing'] .way b {
   display: block;
   font-size: 21px;
   margin-top: 18px;
 }
-[data-shell-width='landing'] .three span {
+[data-shell-width='landing'] .way span {
   display: block;
   color: var(--g6);
   margin-top: 8px;
   font-size: 15.5px;
+}
+/* 설치 걸음의 단추는 그 걸음의 설명 아래 가운데에 선다(#1630). */
+[data-shell-width='landing'] .way .btn {
+  margin-top: 14px;
 }
 [data-shell-width='landing'] .tip {
   margin-top: 44px;
@@ -1730,8 +1734,8 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
     --p: 1;
   }
 }
-/* 시작 세 걸음: 진행값이 그 걸음 자리(.3·.6·.92)를 넘으면 파랗게 찬다(시안은 class로 바꿈). */
-[data-shell-width='landing'] .three .n3 {
+/* 시작 네 걸음: 진행값이 그 걸음 자리(.3·.5·.71·.92)를 넘으면 파랗게 찬다(시안은 class로 바꿈). */
+[data-shell-width='landing'] .way .n3 {
   --on: clamp(0, (var(--p, 0) - var(--at)) * 100, 1);
   background: color-mix(in srgb, var(--blue) calc(var(--on) * 100%), var(--l1-ffffff));
   border-color: color-mix(in srgb, var(--blue) calc(var(--on) * 100%), var(--g2));

@@ -48,7 +48,8 @@ export function todayWinnersView(
       name: firmNameOf(name),
       count: auctionCount,
       share: auctionCount / first.auctionCount,
-      mine: false
+      mine: false,
+      pinned: false
     }))
   };
 }

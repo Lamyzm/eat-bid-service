@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { cutRateOf, rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 
 import { faceWords } from './face-words';
@@ -19,7 +19,7 @@ const rowOf = (party: string, rate: string, rest: Partial<RosterRow>): RosterRow
 });
 const FLOOR = { rate: rateOf('88.0'), amount: '7568000.00' };
 const wordsOf = (...rows: readonly RosterRow[]) =>
-  faceWords({ rows, standingId: '1', floor: FLOOR, absent: false });
+  faceWords({ rows, standingId: '1', floor: FLOOR, absent: false, received: null });
 
 describe('결과가 나온 공고의 첫 자리', () => {
   test('1등이 철회해 낙찰 업체보다 낮게 넣었으면 등수와 함께 낮은 값이라 말한다', () => {
@@ -58,11 +58,46 @@ describe('결과가 나온 공고의 첫 자리', () => {
   test('넣지 않은 것과 결과를 모르는 것을 나눈다', () => {
     const won = rowOf('나래', '88.4', { place: 1, won: true });
     const other = (absent: boolean) =>
-      faceWords({ rows: [won], standingId: '1', floor: FLOOR, absent });
+      faceWords({ rows: [won], standingId: '1', floor: FLOOR, absent, received: null });
     expect(other(true)).toEqual({
       number: { kind: 'word', text: '안 넣음' },
       lines: ['낙찰 88.400%']
     });
     expect(other(false).number).toEqual({ kind: 'word', text: '결과 모름' });
+  });
+
+  test('넣지 않은 사업장이 받은 추천은 낙찰이었을 값인지, 낙찰보다 높았는지, 하한미달이었을 값인지 말한다', () => {
+    const won = rowOf('나래', '88.4', { place: 1, won: true });
+    const linesOf = (rate: string, rows: readonly RosterRow[] = [won]) =>
+      faceWords({
+        rows,
+        standingId: '1',
+        floor: FLOOR,
+        absent: true,
+        received: rateOf(rate)
+      }).lines;
+    expect(linesOf('88.5')).toEqual(['낙찰 88.400%', '추천 88.500%', '낙찰값보다 0.100%p 높은 값']);
+    expect(linesOf('88.3')[2]).toBe('넣었으면 낙찰인 값');
+    expect(linesOf('88.0')[2]).toBe('넣었으면 낙찰인 값');
+    expect(linesOf('88.4')[2]).toBe('낙찰값과 같은 값');
+    expect(linesOf('87.9')[2]).toBe('하한보다 0.100%p 낮은 값');
+    expect(linesOf('88.5', [])).toEqual(['추천 88.500%']);
+  });
+
+  test('추천과 낙찰의 차이는 넷째 자리를 버리고 적은 두 값의 차이다', () => {
+    const linesOf = (rate: string, floor: string | null = '88.0') =>
+      faceWords({
+        rows: [rowOf('나래', '88.4', { place: 1, won: true })],
+        standingId: '1',
+        floor: floor === null ? null : { ...FLOOR, rate: rateOf(floor) },
+        absent: true,
+        received: cutRateOf(rate)
+      }).lines.slice(1);
+    expect(linesOf('88.5006')).toEqual(['추천 88.500%', '낙찰값보다 0.100%p 높은 값']);
+    expect(linesOf('88.4006')).toEqual(['추천 88.400%', '낙찰값과 차이 0.001%p 미만']);
+    expect(linesOf('87.9996')).toEqual(['추천 87.999%', '하한보다 0.001%p 낮은 값']);
+    expect(linesOf('88.0242', '88.0244')).toEqual(['추천 88.024%', '하한과 차이 0.001%p 미만']);
+    // 하한을 모르면 낙찰보다 낮은 추천이 낙찰이었을 값인지 하한미달이었을 값인지 말하지 않는다.
+    expect(linesOf('88.3', null)).toEqual(['추천 88.300%']);
   });
 });

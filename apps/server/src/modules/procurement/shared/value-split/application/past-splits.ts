@@ -3,6 +3,7 @@
  * 어느 공고를 물을지와 화면 값으로 바꾸는 일은 모른다.
  */
 import type { TransactionHandle, UnitOfWork } from "../../../../../platform/database/unit-of-work";
+import { LongComputation } from "../../../../../platform/event-loop/long-computation";
 import { kstMonthStart } from "../../../domain/kst-month";
 import { pastValuesOf, type PastNotice, type PastRoundValues } from "../domain/past-value-split";
 import { bidCountIn, countingMonthsOf, type CountingMonths, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
@@ -26,18 +27,19 @@ export interface PastSplits {
   resolve(query: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>>;
 }
 
+/** `work`는 읽은 줄을 옮기는 사이에 다른 요청에 차례를 주는 계산이다. 공고마다 투찰 명단이 통째로 와서 줄을 옮기는 일도 길다. */
 export interface PastNoticeReader {
   /** 물은 공고 가운데 예정가격과 투찰 명단이 있는 하한 90% 공고의 투찰이다. `supplierPartyIds`의 투찰에는 누구의 것인지 적는다. */
   notices(snapshot: TransactionHandle, query: {
     readonly supplierPartyIds: readonly bigint[];
     readonly auctionAttemptIds: readonly bigint[];
-  }): Promise<readonly PastNotice[]>;
+  }, work: LongComputation): Promise<readonly PastNotice[]>;
   /** 재생 성적의 K2 값 목록이다. 공고, 업체 순서의 열쇠다. 목록을 아직 만들지 않은 줄은 없다. */
   lists(snapshot: TransactionHandle, query: {
     readonly scoreBuildId: bigint;
     readonly supplierPartyIds: readonly bigint[];
     readonly auctionAttemptIds: readonly bigint[];
-  }): Promise<ReadonlyMap<bigint, ReadonlyMap<bigint, readonly number[]>>>;
+  }, work: LongComputation): Promise<ReadonlyMap<bigint, ReadonlyMap<bigint, readonly number[]>>>;
 }
 
 type OrderingStore = Pick<TicketStore, "readTickets" | "readNotices" | "readBidMonths">;
@@ -51,13 +53,16 @@ export class ComputedPastSplits implements PastSplits {
     if (targets.length === 0) return new Map();
     const supplierPartyIds = firms.map((firm) => firm.supplierPartyId);
     const known = new Map<bigint, PastSplit>();
+    // 같은 공고를 물은 요청들이 이 계산 하나를 함께 기다린다. 한 요청이 떠나도 멈추지 않게 취소 신호 없이 차례만 나눈다.
+    const work = new LongComputation();
     const { waiting, notices, lists, bidCountsOf } = await this.snapshot.run(async (handle) => {
       const tickets = groupedBy(await this.store.readTickets(handle, {
         auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
         businessNumbers: firms.flatMap((firm) => firm.businessNumbers),
-      }), (ticket) => ticket.auctionAttemptId);
+      }, work), (ticket) => ticket.auctionAttemptId);
       const rounds: PastRound[] = [];
       for (const target of targets) {
+        if (work.due()) await work.turn();
         const round = pastRoundOf(firms, target, tickets.get(target.auctionAttemptId) ?? []);
         const answer = valuesWithoutNotice(round);
         if (answer === null) rounds.push(round);
@@ -66,17 +71,16 @@ export class ComputedPastSplits implements PastSplits {
       const listed = rounds.filter(needsLists).map(auctionOf);
       return {
         waiting: rounds,
-        notices: rounds.length === 0 ? [] : await this.reader.notices(handle, { supplierPartyIds, auctionAttemptIds: rounds.map(auctionOf) }),
+        notices: rounds.length === 0 ? [] : await this.reader.notices(handle, { supplierPartyIds, auctionAttemptIds: rounds.map(auctionOf) }, work),
         lists: scoreBuildId === null || listed.length === 0
           ? new Map<bigint, ReadonlyMap<bigint, readonly number[]>>()
-          : await this.reader.lists(handle, { scoreBuildId, supplierPartyIds, auctionAttemptIds: listed }),
-        bidCountsOf: await this.bidCounts(handle, supplierPartyIds, rounds.filter(needsOrder).map(auctionOf)),
+          : await this.reader.lists(handle, { scoreBuildId, supplierPartyIds, auctionAttemptIds: listed }, work),
+        bidCountsOf: await this.bidCounts(handle, supplierPartyIds, rounds.filter(needsOrder).map(auctionOf), work),
       };
     });
     const byId = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
     for (const { target, account } of waiting) {
-      // 공고마다 밀린 다른 요청에 차례를 준다. 수천 건을 이어서 계산하면 그동안 모든 고객의 화면이 멈춘다.
-      await new Promise((resolve) => setImmediate(resolve));
+      if (work.due()) await work.turn();
       const { auctionAttemptId } = target;
       const notice = byId.get(auctionAttemptId);
       const cellsOf = lists.get(auctionAttemptId);
@@ -90,13 +94,17 @@ export class ComputedPastSplits implements PastSplits {
   }
 
   /** 차례를 정할 공고마다, 올라온 달 앞 1년에 그 공고의 지역·품목에 넣은 횟수를 센다(결정 5). */
-  private async bidCounts(handle: TransactionHandle, supplierPartyIds: readonly bigint[], auctionAttemptIds: readonly bigint[]): Promise<BidCountsOf> {
-    const notices = auctionAttemptIds.length === 0 ? [] : [...await this.store.readNotices(handle, auctionAttemptIds)];
-    // 달을 정하는 KST 계산은 느려서 공고마다 한 번만 한다.
-    const counted = notices.flatMap(([auctionAttemptId, { postedAt, ...notice }]) => {
+  private async bidCounts(
+    handle: TransactionHandle, supplierPartyIds: readonly bigint[], auctionAttemptIds: readonly bigint[], work: LongComputation,
+  ): Promise<BidCountsOf> {
+    const notices = auctionAttemptIds.length === 0 ? [] : await this.store.readNotices(handle, auctionAttemptIds, work);
+    const counted: CountedNotice[] = [];
+    for (const [auctionAttemptId, { postedAt, ...notice }] of notices) {
+      if (work.due()) await work.turn();
+      // 달을 정하는 KST 계산은 느려서 공고마다 한 번만 한다.
       const months = countingMonthsOf(postedAt);
-      return months === null ? [] : [{ auctionAttemptId, ...notice, months }];
-    });
+      if (months !== null) counted.push({ auctionAttemptId, ...notice, months });
+    }
     if (counted.length === 0) return () => () => 0;
     const bids = await this.store.readBidMonths(handle, {
       supplierPartyIds,
@@ -104,7 +112,7 @@ export class ComputedPastSplits implements PastSplits {
       openedBefore: kstMonthStart(counted.map((notice) => notice.months.before).reduce((last, month) => month > last ? month : last)),
       areaIds: distinct(counted.flatMap((notice) => notice.areaIds)),
       itemIds: distinct(counted.flatMap((notice) => notice.itemIds)),
-    });
+    }, work);
     return bidCountsIn(counted, bids);
   }
 }

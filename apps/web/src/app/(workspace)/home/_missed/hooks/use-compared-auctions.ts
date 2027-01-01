@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고른 묶음의 공고 목록을 쪽마다 이어 읽는다. 결과 화면과 같은 조회와 key라 서버가 넘긴 첫 쪽과 결과 화면에서 읽은 것을 함께 쓴다. 묶음이나 달,
+ * @module 책임: 고른 묶음의 공고 목록을 쪽마다 이어 읽는다. 결과 화면과 같은 조회와 key라 거기서 읽은 것을 함께 쓴다. 묶음이나 달,
  * 사업장을 바꾸는 동안에는 앞 목록이 그대로 있고 새로 읽는 중이라고 알린다.
  */
 'use client';
@@ -34,7 +34,7 @@ type Year = Pick<ReplayWins, 'fromMonth' | 'throughMonth'>;
 export function useComparedAuctions(
   year: Year,
   group: CompareGroupKey,
-  month: string | null = null
+  month: string | null
 ): ReadState<ComparedAuctions> {
   const { scope } = useHomeScope();
   const { picked } = usePickedBusinesses();
@@ -74,7 +74,7 @@ export function useComparedAuctions(
 }
 
 /** 묶음 단추에 손이 가면 그 묶음을 미리 읽는다. */
-export function usePrepareGroup(year: Year, month: string | null = null) {
+export function usePrepareGroup(year: Year, month: string | null) {
   const client = useQueryClient();
   const { scope } = useHomeScope();
   const { picked } = usePickedBusinesses();
