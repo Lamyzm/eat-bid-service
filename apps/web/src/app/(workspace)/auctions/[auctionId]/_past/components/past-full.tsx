@@ -8,10 +8,10 @@ import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { NoMatch } from '@/app/(workspace)/auctions/[auctionId]/_components/no-match';
 import { ReadFull } from '@/app/(workspace)/auctions/[auctionId]/_components/read-full';
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
+import { useOfferedValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-offered-values';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
 import { useValuesOf } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-values-of';
-import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
@@ -61,16 +61,17 @@ function PastBoard({
   const compare = view.mode === 'compare';
 
   // 날짜순은 접힌 칸이 물은 것과 같은 공고를 물어 받은 답을 그대로 쓴다.
-  const read = useValuesOf(
-    compare
-      ? newestFirst
-      : valuedAuctionIds(
-          notice.auctionId,
-          outcome.kind === 'ready' && outcome.value.state === 'opened',
-          timed.toReversed().map(({ auctionId }) => auctionId)
-        )
+  const values = useOfferedValues(
+    useValuesOf(
+      compare
+        ? newestFirst
+        : valuedAuctionIds(
+            notice.auctionId,
+            outcome.kind === 'ready' && outcome.value.state === 'opened',
+            timed.toReversed().map(({ auctionId }) => auctionId)
+          )
+    )
   );
-  const values = read.kind === 'ready' ? read.value : NO_VALUES;
 
   const { shown, mode, added } = view;
   const lines = useMemo(

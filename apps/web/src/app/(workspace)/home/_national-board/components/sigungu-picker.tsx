@@ -3,7 +3,6 @@
 
 import type { CSSProperties } from 'react';
 
-import { groupDigits } from '@/shared/lib/number-format';
 import { FlowText } from '@/shared/ui/flow-number';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
@@ -55,7 +54,7 @@ function groundOf({ count, heat }: SigunguTile): 'none' | 'full' | 'soft' {
 }
 
 function Tile({ tile }: { readonly tile: SigunguTile }) {
-  const { id, name, shortName, count, countText, seat, heat } = tile;
+  const { id, name, shortName, digits, countText, seat, heat } = tile;
   return (
     <ToggleGroupItem
       value={id}
@@ -69,7 +68,7 @@ function Tile({ tile }: { readonly tile: SigunguTile }) {
     >
       <span data-slot='sigungu-name'>{shortName}</span>
       <span data-slot='sigungu-count'>
-        <FlowText>{count === 0 ? '–' : groupDigits(count)}</FlowText>
+        <FlowText>{digits}</FlowText>
       </span>
     </ToggleGroupItem>
   );

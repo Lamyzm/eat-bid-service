@@ -5,7 +5,7 @@ import { shownOnChange } from './shown-hour';
 const pinned = { hour: 13, isPinned: true };
 const hovered = { hour: 13, isPinned: false };
 
-describe('시각 줄에서 목록이 뜬 시각', () => {
+describe('다이얼에서 목록이 뜬 시각', () => {
   test('가리키면 뜨고 손이 떠나면 닫힌다', () => {
     expect(shownOnChange(null, { hour: 13, isOpening: true, reason: 'trigger-hover' })).toEqual(
       hovered

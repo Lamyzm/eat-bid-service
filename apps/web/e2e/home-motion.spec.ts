@@ -27,6 +27,8 @@ import {
 const ACCOUNT = '10-usual';
 const DIGITS = 'number-flow-react';
 const SLOW_CODE = 1_200;
+const DIAL_FILL = '[data-tile="clock"] [data-slot="dial-fill"]';
+const RISE_LINES = '[data-tile="missed"] [data-slot="rise-lines"]';
 
 test.use({ viewport: { width: 1366, height: 633 } });
 
@@ -50,20 +52,16 @@ function expectAllMoved(seen: Seen<Record<string, never>>): void {
 }
 
 test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
-  test('처음 들어오면 칸의 큰 숫자가 굴러 서고 시각 줄과 막대가 자란다', async ({ page }) => {
+  test('처음 들어오면 칸의 큰 숫자가 굴러 서고 고리와 바늘과 곡선과 막대가 자란다', async ({
+    page
+  }) => {
     const seen = await movementFromStart(
       page,
       {
         '큰 숫자': FIRST_ROLL,
-        '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
-        '날짜 막대': {
-          selector: '[data-tile="results"] [data-slot="column-fill"]',
-          read: 'translate'
-        },
-        '달 막대': {
-          selector: '[data-tile="missed"] [data-slot="column-fill"]',
-          read: 'translate'
-        },
+        고리: { selector: DIAL_FILL, read: 'stroke-dashoffset' },
+        바늘: { selector: '[data-tile="clock"] [data-slot="dial-hand"]', read: 'rotate' },
+        '누적 곡선': { selector: RISE_LINES, read: 'clip-path' },
         '순위 막대': { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
       },
       () => open(page)
@@ -219,7 +217,7 @@ test.describe('움직임 줄이기를 켠 기기에서도 움직인다', () => {
   });
 });
 
-test('화면 코드가 늦게 붙어도 이미 다 자란 시각 줄과 막대는 다른 칸을 여닫을 때 다시 자라지 않는다', async ({
+test('화면 코드가 늦게 붙어도 이미 다 자란 고리와 곡선과 막대는 다른 칸을 여닫을 때 다시 자라지 않는다', async ({
   page
 }) => {
   // 자라는 움직임이 끝난 뒤에야 화면 코드를 받는다.
@@ -231,7 +229,8 @@ test('화면 코드가 늦게 붙어도 이미 다 자란 시각 줄과 막대�
   const seen = await looksDuring(
     page,
     {
-      '시각 줄': { selector: '[data-tile="clock"] [data-slot="row-fill"]', read: 'translate' },
+      고리: { selector: DIAL_FILL, read: 'stroke-dashoffset' },
+      '누적 곡선': { selector: RISE_LINES, read: 'clip-path' },
       '순위 막대': { selector: '[data-tile="rank"] [data-slot="row-fill"]', read: 'translate' }
     },
     async () => {
@@ -242,7 +241,7 @@ test('화면 코드가 늦게 붙어도 이미 다 자란 시각 줄과 막대�
       await settled(page);
     }
   );
-  expect(seen).toEqual({ '시각 줄': 1, '순위 막대': 1 });
+  expect(seen).toEqual({ 고리: 1, '누적 곡선': 1, '순위 막대': 1 });
 });
 
 test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸과 둘레는 밀리지 않는다', async ({
@@ -258,7 +257,11 @@ test('숫자가 구르는 동안에도 글자는 앞 값과 새 값뿐이고 칸
       칸: { selector: '[data-slot="board-tile"]', read: 'box' },
       '칸 제목': { selector: '[data-slot="tile-title"]', read: 'box' },
       '숫자 자리': { selector: '[data-slot="tile-number"]', read: 'box' },
-      '숫자 아래 글': { selector: '[data-slot="tile-caption"]', read: 'box' }
+      // 이번 달 칸의 글은 큰 수 옆에 서서 수의 폭을 따라 옮겨진다.
+      '숫자 아래 글': {
+        selector: '[data-slot="tile-caption"]:not([data-slot="results-head"] *)',
+        read: 'box'
+      }
     },
     async () => {
       await pickBusiness(page, /온누리미트/);

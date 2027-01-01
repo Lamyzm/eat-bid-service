@@ -14,7 +14,7 @@ const placeOf = (input: Partial<typeof auction> = {}) =>
     (floorTrack({ ...auction, ...input })?.dots ?? []).map(({ tone, place }) => [tone, place])
   );
 
-describe('접은 칸 한 줄의 짧은 자', () => {
+describe('표 한 줄의 짧은 자', () => {
   test('하한에서 떨어진 거리로 세워 여러 공고를 위아래로 견준다', () => {
     const place = placeOf();
     expect(place['winning']).toBeCloseTo(FLOOR_PLACE + 0.1);

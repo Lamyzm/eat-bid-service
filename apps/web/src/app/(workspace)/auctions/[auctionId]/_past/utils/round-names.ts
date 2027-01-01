@@ -5,6 +5,7 @@ import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-nam
 
 import {
   NATIONAL_NAME,
+  offeredIn,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
@@ -45,9 +46,9 @@ export function nameRows(input: {
       line: null
     };
   });
-  const { picked } = values;
+  const offered = offeredIn(values);
   const recommended: readonly NameRow[] =
-    picked === null
+    offered === null
       ? []
       : [
           {
@@ -55,7 +56,7 @@ export function nameRows(input: {
             kind: 'eatbid',
             place: '',
             name: RECOMMENDED_SHORT,
-            rate: picked.rate,
+            rate: offered.rate,
             party: null,
             line: 'eatbid'
           }

@@ -1,6 +1,10 @@
-/** @module 책임: 크롬 확장 칸을 판에 놓는다 — 연결 상태와 추가 단추, eatbid 패널이 서는 자리의 그림, 펼친 내용 미리 받기. */
+/** @module 책임: 크롬 확장 칸을 판에 놓는다 — 연결 상태, 설치 화면으로 가는 단추 하나, eatbid 패널이 서는 자리의 그림, 펼친 내용 미리 받기. */
 'use client';
 
+import Link from 'next/link';
+
+import { cn } from '@/shared/lib/cn';
+import { buttonVariants } from '@/shared/ui/button';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 import { LazyTile } from '@/shared/ui/expand-board/lazy-tile';
 import {
@@ -14,7 +18,6 @@ import { ReadFace } from '@/app/(workspace)/account/_components/read-face';
 import { useReadiness } from '@/app/(workspace)/account/_hooks/use-account-reads';
 import { extensionView } from '../utils/present-extension';
 import { EXTENSION_TILE } from '../utils/tile';
-import { AddExtension } from './add-extension';
 import { PanelPicture } from './panel-picture';
 
 const ExtensionFull = lazyFull(() => import('./extension-full'));
@@ -40,13 +43,22 @@ export function ExtensionTile() {
                 </div>
               </TileFigure>
               {/* 단추는 그림 옆 왼쪽 아래에 선다. 그림이 남은 높이를 다 쓰게 흐름에서 뺀다. */}
-              {view.isConnected ? null : (
-                <div className='absolute bottom-4 left-4.5 max-w-2/5 lg:bottom-5.5 lg:left-6 lg:short:bottom-4 lg:short:left-4.5'>
-                  <TileActions>
-                    <AddExtension />
-                  </TileActions>
-                </div>
-              )}
+              {/* 순서 안내와 `크롬에 추가`는 `/extension`과 펼친 판이 맡아 칸에는 단추 하나만 둔다. 연결된 뒤에도 남겨 새 PC에서 다시 설치할 때 여기서 찾는다(#1630). */}
+              <div className='absolute bottom-4 left-4.5 max-w-2/5 lg:bottom-5.5 lg:left-6 lg:short:bottom-4 lg:short:left-4.5'>
+                <TileActions>
+                  <Link
+                    href='/extension'
+                    className={cn(
+                      buttonVariants(),
+                      view.isConnected
+                        ? 'bg-tile-track text-tile-ink hover:bg-tile-track/80'
+                        : 'bg-tile-ink text-tile-ground hover:bg-tile-ink/90'
+                    )}
+                  >
+                    {view.isConnected ? '확장 설치' : '확장 설치하기'}
+                  </Link>
+                </TileActions>
+              </div>
             </>
           );
         }}

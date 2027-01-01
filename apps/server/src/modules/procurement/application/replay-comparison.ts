@@ -7,6 +7,7 @@
  */
 import type { Money } from "@eatbid/domain";
 
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import { sumKrw } from "../domain/krw-sum";
 import type { KstDate } from "../domain/kst-day";
 import type { KstMonth } from "../domain/kst-month";
@@ -43,12 +44,25 @@ export function pickedReplay(entry: ResultTallyEntry, pick: ReplayPick): LedgerR
  * null이다. 낙찰 여부까지 견준다 — 같은 값이라도 형제 사업장이 나눈 값을 넣은 것으로 세면 낙찰이 달라져 두 줄의 숫자가 갈린다. 한쪽에만 값이 있는 줄도
  * 다른 것이다.
  */
-export function selectedSourceOf(auctions: Iterable<ResultTallyAuction>): SelectableValueModel | null {
-  const entries = [...auctions].flatMap((auction) => auction.entries);
-  const source = entries.flatMap(({ replay }) => replay.state === "value" ? [replay.modelId] : [])[0];
+export async function selectedSourceOf(work: LongComputation, auctions: Iterable<ResultTallyAuction>): Promise<SelectableValueModel | null> {
+  const all = await work.map(auctions, (auction) => auction);
+  const source = await firstModelOf(work, all);
   // 전국 규칙으로 받은 번호표의 값은 견줄 방식 줄이 없다.
   if (source === undefined || source === "national") return null;
-  return entries.every((entry) => sameReplay(entry.replay, pickedReplay(entry, source))) ? source : null;
+  for (const { entries } of all) {
+    if (work.due()) await work.turn();
+    if (!entries.every((entry) => sameReplay(entry.replay, pickedReplay(entry, source)))) return null;
+  }
+  return source;
+}
+
+/** 처음 나오는 선정 값의 방식이다. */
+async function firstModelOf(work: LongComputation, auctions: readonly ResultTallyAuction[]) {
+  for (const { entries } of auctions) {
+    if (work.due()) await work.turn();
+    for (const { replay } of entries) if (replay.state === "value") return replay.modelId;
+  }
+  return undefined;
 }
 
 function sameReplay(left: LedgerReplay, right: LedgerReplay): boolean {
@@ -71,22 +85,21 @@ export interface AuctionComparison {
   readonly replayWin: LedgerValue | null;
 }
 
-export function* comparisonsOf(auctions: Iterable<ResultTallyAuction>, pick: ReplayPick): Generator<AuctionComparison> {
-  for (const { month, auctionAttemptId, entries } of auctions) {
-    const valued = entries.flatMap((entry) => {
-      const replay = pickedReplay(entry, pick);
-      return replay.state === "value" ? [replay] : [];
-    });
-    const day = entries[0]?.day;
-    if (valued.length === 0 || day === undefined) continue;
-    yield {
-      month,
-      day,
-      auctionAttemptId,
-      winner: entries.find((entry) => entry.result === "won"),
-      replayWin: lowestValue(valued.filter((replay) => replay.won).map((replay) => replay.value)),
-    };
-  }
+/** 공고 하나를 견준다. 견준 공고가 아니면 null이다. */
+export function comparisonOf({ month, auctionAttemptId, entries }: ResultTallyAuction, pick: ReplayPick): AuctionComparison | null {
+  const valued = entries.flatMap((entry) => {
+    const replay = pickedReplay(entry, pick);
+    return replay.state === "value" ? [replay] : [];
+  });
+  const day = entries[0]?.day;
+  if (valued.length === 0 || day === undefined) return null;
+  return {
+    month,
+    day,
+    auctionAttemptId,
+    winner: entries.find((entry) => entry.result === "won"),
+    replayWin: lowestValue(valued.filter((replay) => replay.won).map((replay) => replay.value)),
+  };
 }
 
 /**
@@ -95,7 +108,7 @@ export function* comparisonsOf(auctions: Iterable<ResultTallyAuction>, pick: Rep
  * - `won`·`missed`는 견준 공고 안에서 센다(`missed` = `compared` − `won`). 낙찰 금액은 낙찰한 사업장의 금액이고 모르면 수에만 든다.
  * - `replayWon`은 실제 결과와 상관없이 센다. `replayWonMissed`는 놓친 공고 가운데 그 값이었다면 낙찰인 공고다.
  */
-export function replayComparisonOf(auctions: Iterable<ResultTallyAuction>, pick: ReplayPick): ResultReplayComparison | null {
+export async function replayComparisonOf(work: LongComputation, auctions: Iterable<ResultTallyAuction>, pick: ReplayPick): Promise<ResultReplayComparison | null> {
   let compared = 0;
   let won = 0;
   let replayWon = 0;
@@ -103,7 +116,10 @@ export function replayComparisonOf(auctions: Iterable<ResultTallyAuction>, pick:
   const wonAmounts: Money[] = [];
   const replayAmounts: Money[] = [];
   const missedAmounts: Money[] = [];
-  for (const comparison of comparisonsOf(auctions, pick)) {
+  for (const auction of auctions) {
+    if (work.due()) await work.turn();
+    const comparison = comparisonOf(auction, pick);
+    if (comparison === null) continue;
     compared += 1;
     if (comparison.winner !== undefined) {
       won += 1;

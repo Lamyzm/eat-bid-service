@@ -1,14 +1,14 @@
-/** @module 책임: 명단이 나온 공고 칸의 접힌 모습과 펼친 모습이 함께 쓰는 재료 — 명단, 기준 사업장, 하한, 이 공고의 eatbid 값, 넣지 않은 사업장 — 를 모은다. */
+/** @module 책임: 명단이 나온 공고 칸의 접힌 모습과 펼친 모습이 함께 쓰는 재료 — 명단, 기준 사업장, 하한, 이 공고의 eatbid 추천, 넣지 않은 사업장 — 를 모은다. */
 'use client';
 
 import { useMemo } from 'react';
 
 import { useAuctionScope } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-auction-scope';
 import { useEatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-eatbid-values';
+import { useOfferedValues } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-offered-values';
 import { useOutcome } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-outcome';
 import { useRoster } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-roster';
 import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-standing';
-import { NO_VALUES } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 
 import type { Floor } from '../utils/face-words';
@@ -22,7 +22,7 @@ export function useNoticeRoster() {
   const { businesses, standing, pick } = useStanding();
   const outcome = useOutcome();
   const roster = useRoster();
-  const values = useEatbidValues();
+  const values = useOfferedValues(useEatbidValues());
   const opened =
     outcome.kind === 'ready' && outcome.value.state === 'opened' ? outcome.value : null;
   const said = opened?.floor ?? null;
@@ -45,7 +45,7 @@ export function useNoticeRoster() {
     floorRate: Number(notice.floorRate ?? USUAL_FLOOR_RATE),
     /** 기준 사업장이 이 공고에 넣지 않은 것을 안다. 명단에 없다고 넣지 않은 것은 아니다. */
     absent: notBid.some(({ businessId }) => businessId === standing?.businessId),
-    values: (values.kind === 'ready' ? values.value : NO_VALUES).of(notice.auctionId),
+    values: values.of(notice.auctionId),
     notBid,
     /** 이 공고를 처음부터 다시 보는 주소다. 유찰처럼 다시 볼 장면이 없으면 null이다. */
     replayRoute: opened === null || opened.outcome.state === 'failed' ? null : replayRouteOf(notice)

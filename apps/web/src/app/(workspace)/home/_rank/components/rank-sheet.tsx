@@ -49,7 +49,11 @@ export function RankSheet({
         </div>
       }
     >
-      <OwnRanksBelow own={own} picked={picked}>
+      <OwnRanksBelow
+        own={own}
+        picked={picked}
+        isPickedBelow={!bars.some(({ supplierPartyId }) => supplierPartyId === picked)}
+      >
         {bars.length === 0 ? (
           <p className='py-6 text-control text-ink-3'>아직 낙찰된 공고가 없어요</p>
         ) : (

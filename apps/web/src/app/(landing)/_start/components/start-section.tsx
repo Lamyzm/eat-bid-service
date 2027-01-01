@@ -1,6 +1,9 @@
 /**
- * @module 책임: 랜딩 이용 방법 — 신청·승인·사용 세 걸음과 차오르는 선, 써 볼 때의 팁을 둔다(확정 시안 L1 ⑨). 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
+ * @module 책임: 랜딩 이용 방법 — 신청·승인·확장 설치·사용 네 걸음과 차오르는 선, 써 볼 때의 팁을 둔다(확정 시안 L1 ⑨, #1630). 확장이 중심 기능이라
+ * 설치 걸음에는 `/extension`으로 가는 단추를 둔다. 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
  */
+import Link from 'next/link';
+
 import { cssVars } from '@/shared/lib/css-vars';
 
 export function StartSection() {
@@ -9,7 +12,8 @@ export function StartSection() {
       <div className='wrap'>
         <p className='eyebrow'>이용 방법</p>
         <h2 className='t'>이렇게 시작하면 돼요</h2>
-        <div className='three'>
+        {/* `--at`은 선이 그 번호에 닿는 진행값이다. 선은 .3에서 시작해 .925에 끝까지 차므로 네 번호가 같은 간격으로 켜진다. */}
+        <div className='way'>
           <div className='line'>
             <i></i>
           </div>
@@ -21,15 +25,25 @@ export function StartSection() {
             <span>Google 계정으로 로그인하고 사업자등록번호를 입력해요</span>
           </div>
           <div className='s'>
-            <div className='n3' style={cssVars({ '--at': '.6' })}>
+            <div className='n3' style={cssVars({ '--at': '.5' })}>
               2
             </div>
             <b>승인</b>
             <span>담당자가 확인하면 이용권을 드려요</span>
           </div>
           <div className='s'>
-            <div className='n3' style={cssVars({ '--at': '.92' })}>
+            <div className='n3' style={cssVars({ '--at': '.71' })}>
               3
+            </div>
+            <b>확장 설치</b>
+            <span>PC 크롬에 eatbid 확장 프로그램을 설치해요</span>
+            <Link href='/extension' className='btn sm s'>
+              확장 설치하기
+            </Link>
+          </div>
+          <div className='s'>
+            <div className='n3' style={cssVars({ '--at': '.92' })}>
+              4
             </div>
             <b>사용</b>
             <span>eaT 화면 옆에서 AI 추천 값을 확인해요</span>

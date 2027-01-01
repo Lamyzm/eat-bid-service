@@ -199,8 +199,9 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 감시 줄은 2026-12-11에 더했다 — 24시간 2분마다 새 공고만 불러 밤·주말 공고가 아침까지 비지 않게 한다(#636, ADR 0115).
     # 업체 회차 mart는 2026-12-14에 더했다 — 업체 상세의 공고×업체 이력을 밤에 한 번 만든다(#935, ADR 0099).
     # 기다리는 업체 회차는 2026-12-30에 더했다 — 막 등록한 업체가 다음 정규 회차를 기다리지 않고 값을 받는다(#1535, ADR 0148).
+    # 화면 속도 점검은 2027-01-01에 더했다 — 새 버전이 나온 뒤 로그인한 화면의 속도를 재고 직전 버전들과 비교한다(#1562, ADR 0153).
     # 고객 기록 5분 사본은 2027-01-01에 더했다 — 원본이 없는 `app`을 전체 백업보다 자주 복사한다(#1619, ADR 0103).
-    assert manifests.kinds.count("CronWorkflow") == 18
+    assert manifests.kinds.count("CronWorkflow") == 19
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -465,6 +466,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
             "eatbid-learned-pick-waiting-firms",
             "eatbid-learned-pick-train",
             "eatbid-value-check-replay",
+            "eatbid-speed-probe",
         }
     ]
     assert {_metadata(cron)["name"] for cron in cron_workflows} == {

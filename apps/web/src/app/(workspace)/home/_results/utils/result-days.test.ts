@@ -40,27 +40,17 @@ describe('펼친 달력이 처음 고르는 날과 그날의 줄', () => {
 
   test('새 결과가 있으면 가장 늦은 그날, 없으면 오늘, 오늘 개찰이 없으면 가장 늦은 낙찰 날이다', () => {
     const home = month(rows, { '2026-11-20': 1, '2026-11-22': 1, '2026-11-23': 1 });
-    expect(firstLanding(home, freshOn('2026-11-22', '2026-11-20'), null).day).toBe('2026-11-22');
-    expect(firstLanding(home, null, null).day).toBe('2026-11-23');
-    expect(firstLanding(month(rows, { '2026-11-20': 1, '2026-11-22': 1 }), null, null).day).toBe(
+    expect(firstLanding(home, freshOn('2026-11-22', '2026-11-20')).day).toBe('2026-11-22');
+    expect(firstLanding(home, null).day).toBe('2026-11-23');
+    expect(firstLanding(month(rows, { '2026-11-20': 1, '2026-11-22': 1 }), null).day).toBe(
       '2026-11-20'
     );
-    expect(firstLanding(homeResponse(), null, null)).toEqual({ month: '2026-11', day: null });
+    expect(firstLanding(homeResponse(), null)).toEqual({ month: '2026-11', day: null });
   });
 
   test('새 결과가 지난달에만 있으면 지난달을 연다', () => {
     const home = month(rows, { '2026-11-23': 1 });
-    expect(firstLanding(home, freshOn('2026-10-30', '2026-10-28'), null)).toEqual({
-      month: '2026-10',
-      day: '2026-10-30'
-    });
-  });
-
-  test('막대에서 누른 날을 열되, 새 결과가 지난달에 있으면 지난달을 먼저 연다', () => {
-    const home = month(rows, { '2026-11-20': 1, '2026-11-22': 1, '2026-11-23': 1 });
-    expect(firstLanding(home, null, '2026-11-20').day).toBe('2026-11-20');
-    expect(firstLanding(home, freshOn('2026-11-22'), '2026-11-20').day).toBe('2026-11-20');
-    expect(firstLanding(home, freshOn('2026-10-30'), '2026-11-20')).toEqual({
+    expect(firstLanding(home, freshOn('2026-10-30', '2026-10-28'))).toEqual({
       month: '2026-10',
       day: '2026-10-30'
     });

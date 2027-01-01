@@ -1,11 +1,9 @@
-/** @module 책임: 접은 칸과 펼친 칸의 쌍 막대가 함께 쓰는 틀과 글 — 폭을 재는 상자, 달 이름, 견준 공고가 있는 달의 막대 한 쌍 — 을 그린다. 무엇을 보일지는 `year-pairs.css`가 폭으로 정한다. */
+/** @module 책임: 펼친 칸의 쌍 막대가 쓰는 틀과 글 — 폭을 재는 상자, 달 이름, 견준 공고가 있는 달의 막대 한 쌍 — 을 그린다. 무엇을 보일지는 `year-pairs.css`가 폭으로 정한다. */
 import type { ReactNode } from 'react';
 
 import { PairLanes } from '@/entities/value-method/components/pair-lanes';
 import type { MonthPair } from '@/entities/value-method/utils/month-pairs';
 import { FlowText } from '@/shared/ui/flow-number';
-
-import './year-pairs.css';
 
 export function YearChart({ children }: { readonly children: ReactNode }) {
   return <div data-slot='year-chart'>{children}</div>;

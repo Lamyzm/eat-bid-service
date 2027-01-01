@@ -1,0 +1,37 @@
+/* 펼친 시계의 다이얼 아래에 가로로 서는 줄이다(#1592). 줄 수가 달라져도 다이얼이 움직이지 않게 늘 한 줄 자리를 둔다. 낮은 창에서는 범례처럼 다이얼에 높이를 준다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='day-lines'] {
+    display: grid;
+    min-height: 2.875rem;
+    flex: none;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    justify-content: space-between;
+    gap: 0.5rem;
+    dt {
+      color: var(--tile-sub);
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    dd {
+      font-size: 1.125rem;
+      line-height: 1.35;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      &[data-won] {
+        color: var(--eb-tile-blue-won);
+      }
+    }
+  }
+  @container tile-side (height < 22rem) {
+    [data-slot='day-lines'] {
+      display: none;
+    }
+  }
+}
