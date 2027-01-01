@@ -23,7 +23,7 @@ import {
 } from "../../../application/auction-ledger-replay";
 import { LEARNED_PICK_FLOOR_RATE } from "../../../domain/learned-pick-table";
 import { PAST_SPLIT_RULE_VERSION } from "../domain/past-value-split";
-import { pastFirmsOf, type PastAccountFirm, type PastSplitTarget } from "./past-rounds";
+import { pastFirmsOf, unlinkedNumbersOf, type PastAccountFirm, type PastSplitTarget } from "./past-rounds";
 import type { PastSplit, PastSplits } from "./past-splits";
 import { cellValueOf } from "./cell-value";
 import type { TicketStore } from "./ticket-store";
@@ -33,6 +33,7 @@ export type PartyReplayFacts = ReplayFacts & { readonly supplierPartyId: bigint 
 /** 계정의 업체와, 번호를 처음 저장한 시각이다. 그 시각 앞에 개찰한 공고에는 번호가 없다. */
 interface AccountFirms {
   readonly firms: readonly PastAccountFirm[];
+  readonly unlinkedNumbers: readonly string[];
   readonly firstTicketAt: Temporal.Instant | null;
 }
 
@@ -96,7 +97,7 @@ export class AccountReplayValues {
     readonly withMonths: WithMonths | undefined;
     readonly work: LongComputation;
   }): Promise<AccountReplayRecord> {
-    const { workspaceId, facts, withMonths, work, account: { firms, firstTicketAt } } = input;
+    const { workspaceId, facts, withMonths, work, account: { firms, unlinkedNumbers, firstTicketAt } } = input;
     const parties = firms.map((firm) => firm.supplierPartyId);
     const record = await readReplayRecord(this.replay, facts, {
       supplierPartyIds: [...withMonths?.supplierPartyIds ?? [], ...parties], auctionAttemptIds: withMonths?.auctionAttemptIds ?? [],
@@ -116,7 +117,7 @@ export class AccountReplayValues {
     }
     const splits = targets.length === 0
       ? new Map<bigint, PastSplit>()
-      : await split.past.resolve({ workspaceId, firms, scoreBuildId: record.build?.buildId ?? null, targets });
+      : await split.past.resolve({ workspaceId, firms, unlinkedNumbers, scoreBuildId: record.build?.buildId ?? null, targets });
     const mine = new Set(parties);
     return {
       build: record.build,
@@ -136,10 +137,10 @@ export class AccountReplayValues {
 
 /** 다른 계정의 사업장은 읽지 않는다. 다른 고객이 등록하거나 그만둬도 지난 공고의 값이 달라지지 않는다(ADR 0156). */
 function firmsOf(split: PastSplitSources, workspaceId: bigint): Promise<AccountFirms> {
-  return split.snapshot.run(async (handle) => ({
-    firms: pastFirmsOf(await split.businesses.list(handle, workspaceId)),
-    firstTicketAt: await split.tickets.firstTicketAt(handle),
-  }));
+  return split.snapshot.run(async (handle) => {
+    const businesses = await split.businesses.list(handle, workspaceId);
+    return { firms: pastFirmsOf(businesses), unlinkedNumbers: unlinkedNumbersOf(businesses), firstTicketAt: await split.tickets.firstTicketAt(handle) };
+  });
 }
 
 const isOffered = (fact: ReplayFacts) => fact.floorRate === LEARNED_PICK_FLOOR_RATE;

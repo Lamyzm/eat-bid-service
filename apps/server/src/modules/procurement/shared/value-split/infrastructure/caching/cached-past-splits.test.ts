@@ -14,7 +14,7 @@ const PARTIES = [71n, 72n, 73n];
 const targetOf = (auction: PastAuction, own: Readonly<Record<string, number>> = { 71: PAST_OWN_CELL, 72: PAST_OWN_CELL, 73: PAST_OWN_CELL }): PastSplitTarget =>
   ({ auctionAttemptId: auction.id, baseAmount: PAST_BASE, own: new Map(Object.entries(own).map(([party, cell]) => [BigInt(party), { cell, won: true }])) });
 const queryOf = (targets: readonly PastSplitTarget[], overrides: Partial<PastSplitQuery> = {}): PastSplitQuery =>
-  ({ workspaceId: PAST_WORKSPACE, firms: pastFirms(PARTIES), scoreBuildId: 811n, targets, ...overrides });
+  ({ workspaceId: PAST_WORKSPACE, firms: pastFirms(PARTIES), unlinkedNumbers: [], scoreBuildId: 811n, targets, ...overrides });
 
 function harness(auctions = pastAuctionsFrom("2026-06", 1, 3, PARTIES), clock: Clock = fixedClock(NOW)) {
   const reader = new MemoryPastNoticeReader([...auctions]);
@@ -72,6 +72,9 @@ describe("지난 공고의 번호표 값 보관", () => {
     await cached.resolve(queryOf([targetOf(auction!, { 71: PAST_OWN_CELL, 72: 9984, 73: PAST_OWN_CELL })]));
     await cached.resolve(queryOf([targetOf(auction!)], { firms: pastFirms([71n, 72n]) }));
     expect(asked).toHaveLength(3);
+    // 업체로 이어지지 않은 사업장의 번호도 번호를 본 공고인지를 바꾼다.
+    await cached.resolve(queryOf([targetOf(auction!)], { unlinkedNumbers: ["9000000074"] }));
+    expect(asked).toHaveLength(4);
   });
 
   test("값 목록이 아직 없어 정하지 못한 답은 남기지 않아, 재생 작업이 끝나면 바로 보인다", async () => {

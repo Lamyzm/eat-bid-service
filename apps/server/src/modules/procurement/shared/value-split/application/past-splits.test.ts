@@ -19,7 +19,7 @@ function harness(auctions: PastAuction[] = pastAuctionsFrom("2026-06", 1, 30, PA
   store.bidMonths.push(bidsOf(71n, 10), bidsOf(72n, 100), bidsOf(73n, 30));
   const splits = new ComputedPastSplits(directSnapshot, reader, store);
   const resolve = (overrides: Partial<PastSplitQuery> = {}) =>
-    splits.resolve({ workspaceId: PAST_WORKSPACE, firms: FIRMS, scoreBuildId: 811n, targets: auctions.map((auction) => targetOf(auction)), ...overrides });
+    splits.resolve({ workspaceId: PAST_WORKSPACE, firms: FIRMS, unlinkedNumbers: [], scoreBuildId: 811n, targets: auctions.map((auction) => targetOf(auction)), ...overrides });
   return { auctions, reader, store, resolve };
 }
 
@@ -61,6 +61,17 @@ describe("지난 공고들의 값 계산", () => {
     // K2가 없는 업체도 같다.
     const splits = await resolve({ targets: auctions.map((auction) => targetOf(auction, [71n])) });
     expect(auctions.map((auction) => splits.get(auction.id)?.get(73n)?.cell ?? null)).toEqual([9961, null, null]);
+  });
+
+  test("업체로 이어지지 않은 사업장의 번호만 봤어도 번호를 본 공고다. 공고 상세와 같은 값이 나온다(#1594)", async () => {
+    const { auctions, store, resolve } = harness(pastAuctionsFrom("2026-06", 1, 1, PARTIES));
+    const [unlinked, sibling] = [pastTicketOf(auctions[0]!.id, 74n, 9961, 1), pastTicketOf(auctions[0]!.id, 71n, 9976, 2)];
+    store.tickets.push(unlinked, sibling);
+    store.seenLines.push(seenLineOf(unlinked, null));
+    const split = (await resolve({ unlinkedNumbers: [unlinked.businessNumber] })).get(auctions[0]!.id)!;
+    expect([split.get(71n)!.cell, [...split.keys()]]).toEqual([9976, PARTIES]);
+    // 이 계정에 없는 번호를 본 줄은 아무것도 바꾸지 않는다.
+    expect((await resolve()).get(auctions[0]!.id)!.get(71n)!.cell).not.toBe(9976);
   });
 
   test("값이 한 곳뿐인 공고만 물으면 번호만 읽는다", async () => {

@@ -43,8 +43,13 @@ export function pastFirmsOf(businesses: readonly Pick<RegisteredBusinessRecord, 
   return [...firms].map(([supplierPartyId, businessNumbers]) => ({ supplierPartyId, businessNumbers }));
 }
 
+/** 원본 업체로 이어지지 않은 사업장의 번호다. 지난 값은 없지만, 그 번호를 본 공고도 이 계정이 번호를 본 공고다. */
+export function unlinkedNumbersOf(businesses: readonly Pick<RegisteredBusinessRecord, "businessNumber" | "supplier">[]): readonly string[] {
+  return businesses.filter(({ supplier }) => supplier.kind !== "linked").map(({ businessNumber }) => businessNumber);
+}
+
 /**
- * `tickets`는 이 공고에서 이 계정의 사업자번호들이 받은 번호이고 저장한 순서다. `seen`은 이 계정의 화면이 이 공고에서 마감 전에 보인 줄이다.
+ * `tickets`는 이 공고에서 이 계정의 사업자번호 전부가 받은 번호이고 저장한 순서다. `seen`은 이 계정의 화면이 이 공고에서 마감 전에 보인 줄이다.
  *
  * 이 계정이 번호를 하나도 보지 않은 공고의 번호는 다른 고객이 공고를 열어 정해진 것이라 없는 것으로 본다. 쓰면 그런 공고에서만 지난 값과 낙찰 여부가 달라져 다른
  * 고객이 있다는 사실이 드러난다. 번호를 본 공고에서도 K2가 없는 업체는 본 번호만 값으로 낸다(ADR 0156 결정 9).

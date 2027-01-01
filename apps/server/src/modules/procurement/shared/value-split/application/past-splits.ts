@@ -16,6 +16,8 @@ export interface PastSplitQuery {
   readonly workspaceId: bigint;
   /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0156). */
   readonly firms: readonly PastAccountFirm[];
+  /** 묻는 계정에서 업체로 이어지지 않은 사업장의 번호다. 값은 내지 않고 이 계정이 번호를 본 공고인지 가릴 때 쓴다. */
+  readonly unlinkedNumbers: readonly string[];
   /** 공고마다의 K2를 읽은 재생 성적 build다. 값 목록도 이 build에서 읽는다. */
   readonly scoreBuildId: bigint | null;
   readonly targets: readonly PastSplitTarget[];
@@ -51,7 +53,7 @@ type BidCountsOf = (auctionAttemptId: bigint) => (supplierPartyId: bigint) => nu
 export class ComputedPastSplits implements PastSplits {
   constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader, private readonly store: OrderingStore) {}
 
-  async resolve({ workspaceId, firms, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
+  async resolve({ workspaceId, firms, unlinkedNumbers, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
     if (targets.length === 0) return new Map();
     const supplierPartyIds = firms.map((firm) => firm.supplierPartyId);
     const known = new Map<bigint, PastSplit>();
@@ -60,7 +62,7 @@ export class ComputedPastSplits implements PastSplits {
     const { waiting, notices, lists, bidCountsOf } = await this.snapshot.run(async (handle) => {
       const tickets = groupedBy(await this.store.readTickets(handle, {
         auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
-        businessNumbers: firms.flatMap((firm) => firm.businessNumbers),
+        businessNumbers: [...firms.flatMap((firm) => firm.businessNumbers), ...unlinkedNumbers],
       }, work), (ticket) => ticket.auctionAttemptId);
       const seen = groupedBy(tickets.size === 0 ? [] : await this.store.readSeenLines(handle, {
         workspaceId, auctionAttemptIds: [...tickets.keys()],
