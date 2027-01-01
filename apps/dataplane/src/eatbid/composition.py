@@ -80,7 +80,7 @@ from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
 from eatbid.mart.reaper import reap_expired_builds
 from eatbid.mart.win_rate_distribution import fill_win_rate_distribution
 from eatbid.monitoring.backup import (
-    BACKUP_EXPECTATIONS,
+    FULL_BACKUP,
     BackupExpectation,
     BackupObject,
     evaluate_backups,
@@ -1270,7 +1270,7 @@ class _MonitoringRunner:
         return self._backup_lister.list(expectation.prefix)
 
     def _newest_backup(self) -> datetime | None:
-        objects = self._backup_lister.list(BACKUP_EXPECTATIONS[0].prefix)
+        objects = self._backup_lister.list(FULL_BACKUP.prefix)
         return max((item.last_modified for item in objects), default=None)
 
     @staticmethod

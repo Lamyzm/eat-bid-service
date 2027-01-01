@@ -292,6 +292,13 @@ def test_cron마다_따로_본다() -> None:
     assert sorted(v.key for v in 위반) == ["cron-workflow:가", "cron-workflow:다"]
 
 
+def test_5분_사본_cron의_실패는_회차_실패로_알리지_않는다() -> None:
+    # 배포와 겹쳐 짧게 실패하는 것은 정상이다. 사본이 늙는 것은 백업 신선도 판정이 알린다.
+    실패 = _회차(cron="eatbid-db-app-copy", phase="Failed", name="사본회차")
+
+    assert judge_cron_workflows([실패], now=_지금) == []
+
+
 def test_남은_회차가_없으면_위반이_아니다() -> None:
     # 성공이 TTL로 지워진 것과 한 번도 안 돈 것을 구분할 수 없고, 구분할 수 없는 것을 위반이라
     # 부르면 매일 울린다.
