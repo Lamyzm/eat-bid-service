@@ -59,6 +59,7 @@ describe("학교 지난 회차 계약(#1245)", () => {
     expect(organizationRoundsQuerySchema.parse({ around })).toEqual({ period: "24m", around });
     expect(organizationRoundsQuerySchema.safeParse({ around: "2023-05-10" }).success).toBe(false);
     expect(organizationRoundsQuerySchema.safeParse({ around, before: around }).success).toBe(false);
+    expect(organizationRoundsQuerySchema.safeParse({ around, before: around, include: "points" }).success).toBe(false);
   });
 
   test("회차 줄은 장부와 같은 결과·하한 꼴이고 점은 물은 회차에만 업체 id와 기초금액 대비 %로 싣는다", () => {
