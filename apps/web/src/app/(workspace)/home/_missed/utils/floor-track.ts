@@ -1,5 +1,5 @@
 /**
- * @module 책임: 접은 칸 한 줄의 값 셋(내 값·eatbid 값·낙찰값)을 하한에서 떨어진 거리로 짧은 자 위에 놓는다. 하한이 줄마다 같은 자리에 서야 여러 공고를 위아래로
+ * @module 책임: 표 한 줄의 값 셋(내 값·eatbid 값·낙찰값)을 하한에서 떨어진 거리로 짧은 자 위에 놓는다. 하한이 줄마다 같은 자리에 서야 여러 공고를 위아래로
  * 견줄 수 있다. 자리는 그림에만 쓰고 글의 숫자는 응답 값을 그대로 쓴다.
  */
 import type { ComparedAuction } from './compared-auction';
@@ -33,34 +33,40 @@ export function floorTrack({
   floor,
   winning,
   mine,
+  isMineBelowFloor,
   eatbid,
   isMineWinning
 }: Pick<
   ComparedAuction,
-  'floor' | 'winning' | 'mine' | 'eatbid' | 'isMineWinning'
+  'floor' | 'winning' | 'mine' | 'isMineBelowFloor' | 'eatbid' | 'isMineWinning'
 >): FloorTrack | null {
   if (floor === null) return null;
   const from = Number(floor);
-  const dot = (tone: TrackDot['tone'], rate: string | null): readonly TrackDot[] => {
+  const dot = (
+    tone: TrackDot['tone'],
+    rate: string | null,
+    isBelowFloor: boolean
+  ): readonly TrackDot[] => {
     if (rate === null) return [];
     const place = FLOOR_PLACE + (Number(rate) - from) / SPAN;
     return [
       {
         tone,
         place: Math.min(1, Math.max(0, place)),
-        isBelowFloor: Number(rate) < from,
+        isBelowFloor,
         beyond: place < 0 ? 'below' : place > 1 ? 'above' : null
       }
     ];
   };
-  const won = dot('winning', winning);
+  // 낙찰값은 하한 아래일 수 없다.
+  const won = dot('winning', winning, false);
   return {
     room: won[0] === undefined ? null : Math.max(0, won[0].place - FLOOR_PLACE),
     // 내 값이 낙찰값이면 낙찰 점 하나가 둘을 말한다.
     dots: [
-      ...(isMineWinning ? [] : dot('mine', mine)),
+      ...(isMineWinning ? [] : dot('mine', mine, isMineBelowFloor)),
       ...won,
-      ...dot('eatbid', eatbid?.rate ?? null)
+      ...dot('eatbid', eatbid?.rate ?? null, eatbid?.isBelowFloor ?? false)
     ]
   };
 }

@@ -5,9 +5,10 @@ import { RECOMMENDED_SHORT } from '@/entities/value-method/utils/recommended-nam
 
 import {
   NATIONAL_NAME,
+  offeredIn,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import type { Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { isLow, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import type { BookRow, RoundBook } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
@@ -45,9 +46,9 @@ export function nameRows(input: {
       line: null
     };
   });
-  const { picked } = values;
+  const offered = offeredIn(values);
   const recommended: readonly NameRow[] =
-    picked === null
+    offered === null
       ? []
       : [
           {
@@ -55,7 +56,7 @@ export function nameRows(input: {
             kind: 'eatbid',
             place: '',
             name: RECOMMENDED_SHORT,
-            rate: picked.rate,
+            rate: offered.rate,
             party: null,
             line: 'eatbid'
           }
@@ -74,10 +75,10 @@ export function nameRows(input: {
             line: 'national'
           }
         ];
-  const isLow = ({ rate }: NameRow) => Number(round.floor !== null && rate.at < round.floor.at);
+  const sunk = ({ rate }: NameRow) => Number(isLow(rate, round.floor));
   return [...firms, ...recommended, ...national].toSorted(
     (left, right) =>
-      isLow(left) - isLow(right) ||
+      sunk(left) - sunk(right) ||
       left.rate.at - right.rate.at ||
       Number(left.kind === 'eatbid') - Number(right.kind === 'eatbid')
   );

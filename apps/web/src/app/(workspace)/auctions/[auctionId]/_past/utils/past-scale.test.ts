@@ -5,7 +5,7 @@ import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import { pastPlot } from './past-plot';
-import { pastScale } from './past-scale';
+import { pastScale, wholeTicks } from './past-scale';
 import type { PastSeries } from './past-series';
 
 const round = (id: number, floorRate: string, floor: string, win: string) =>
@@ -42,6 +42,15 @@ describe('지난 낙찰의 세로축', () => {
     expect(scale.place(odd.win!.rate, odd)?.beyond).toBe('down');
     const [first, ...rest] = wonY(100);
     expect(first! - rest.at(-1)!).toBeGreaterThan(15);
+  });
+
+  test('좁은 칸은 정수 눈금만 같은 높이에 적는다', () => {
+    const { ticks } = pastScale({ rounds, height: 300 });
+    const whole = wholeTicks(ticks);
+    expect(whole.map(({ text }) => text)).toEqual(['86', '87', '88', '89', '90']);
+    expect(whole.map(({ y }) => y)).toEqual(
+      ticks.filter(({ value }) => value % 1 === 0).map(({ y }) => y)
+    );
   });
 
   test('그림이 높거나 값표가 그 공고를 말하면 모두 축에 담는다', () => {

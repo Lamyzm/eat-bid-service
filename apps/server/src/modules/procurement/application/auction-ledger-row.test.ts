@@ -6,13 +6,16 @@ import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledge
 import {
   baseRelativeOf,
   beforePassOf,
+  belowFloorAmount,
   eatbidOf,
   insidePass,
   ledgerAmount,
+  ledgerResultOf,
   ledgerRow,
   ledgerShareOf,
   roundOutcomeOf,
   roundWinnerOf,
+  submittedValueOf,
   type LedgerRoundOutcomeFacts,
 } from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
@@ -36,8 +39,10 @@ function fact(overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFa
     rosterObserved: true,
     bidderCount: 3,
     lowestValidRate: rate("90.002"),
+    lowestValidAmount: null,
     ownBidCount: 2,
     ownLowestRate: rate("89.001"),
+    ownLowestAmount: null,
     ownLowestValidRate: null,
     validSupplierCount: 2,
     soloBid: "not-allowed",
@@ -89,7 +94,9 @@ describe("공고 장부 값 환산", () => {
         plannedAmount: money("14509.00"),
         floorRate: bidRate(canonicalDecimal("82.995", 3)),
         lowestValidRate: rate("86.120"),
+        lowestValidAmount: null,
         ownLowestRate: rate("85.000"),
+        ownLowestAmount: null,
         ownLowestValidRate: rate("85.000"),
       }),
       3n,
@@ -167,7 +174,7 @@ describe("공고 장부 한 줄 판정", () => {
     // 하한 위 최저는 내 업체(90.002)지만 eaT는 다른 업체의 90.500을 낙찰로 냈다.
     const decided = ledgerRow(fact({
       ownLowestValidRate: rate("90.002"),
-      awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500") },
+      awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500"), awardedAmount: null },
     }), 3n, eatbid);
     expect(decided.outcome).toEqual({
       state: "awarded",
@@ -179,7 +186,7 @@ describe("공고 장부 한 줄 판정", () => {
     const soloAwarded = ledgerRow(fact({
       validSupplierCount: 1,
       ownLowestValidRate: rate("90.002"),
-      awardDecision: { supplierPartyId: 7701n, awardedRate: rate("90.002") },
+      awardDecision: { supplierPartyId: 7701n, awardedRate: rate("90.002"), awardedAmount: null },
     }), 3n, eatbid);
     expect(soloAwarded.outcome.state).toBe("awarded");
     expect(soloAwarded.own?.won).toBe(true);
@@ -210,18 +217,99 @@ describe("공고 장부 한 줄 판정", () => {
   });
 });
 
+describe("명단에 적힌 금액으로 만드는 투찰 값", () => {
+  /** 기초금액 1,000만 원, 예정가격 9,873,211원, 하한율 90%다. 하한은 8,885,889.9원이다. */
+  const PLANNED = 9_873_211;
+  const notice = { baseAmount: money("10000000.00"), plannedAmount: money(`${PLANNED}.00`) };
+  /** eaT 투찰률이다. 예정가격 대비 %를 소수 셋째 자리에서 버린다. */
+  const sourceRate = (amount: number) => rate((Math.floor((amount * 100_000) / PLANNED) / 1_000).toFixed(3));
+  const none = { state: "none", reason: "not-computed" } as const;
+  const wire = (value: ReturnType<typeof submittedValueOf>) => (value === null ? null : [value.rate as string, value.amount.amount as string]);
+
+  test("명단에 금액이 있으면 그 금액 그대로이고 %도 개찰 전과 같은 금액 ÷ 기초금액이다", () => {
+    const row = ledgerRow(fact({ ...notice, ownLowestRate: sourceRate(8_901_234), ownLowestAmount: money("8901234.00") }), 3n, none);
+    expect(sourceRate(8_901_234)).toBe(rate("90.155"));
+    expect(wire(row.own!.value)).toEqual(["89.0123", "8901234.00"]);
+    expect(row.own!.value).toEqual(submittedValueOf(money("8901234.00"), notice.baseAmount));
+  });
+
+  test("명단에 금액이 없을 때만 투찰률에서 환산한다", () => {
+    const row = ledgerRow(fact({ ...notice, ownLowestRate: sourceRate(8_901_234), ownLowestAmount: null }), 3n, none);
+    // 90.155 × 9,873,211 ÷ 10,000,000 = 89.0119%, 올림(10,000,000 × 89.0119%) = 8,901,190원이다.
+    expect(wire(row.own!.value)).toEqual(["89.0119", "8901190.00"]);
+  });
+
+  test("낙찰 값은 낙찰 결정이 가리키는 줄의 금액이고, 결정이 없으면 하한 위 최저 줄의 금액이다", () => {
+    const winning = (overrides: Partial<AuctionLedgerFactRecord>) => {
+      const outcome = roundOutcomeOf(fact({ ...notice, lowestValidRate: sourceRate(8_890_055), lowestValidAmount: money("8890055.00"), ...overrides }));
+      return outcome.state === "awarded" ? wire(outcome.winning) : outcome.state;
+    };
+    const decision = { supplierPartyId: 7702n, awardedRate: sourceRate(8_905_678) };
+    expect(winning({ awardDecision: { ...decision, awardedAmount: money("8905678.00") } })).toEqual(["89.0568", "8905678.00"]);
+    // 결정이 있는데 그 줄의 금액만 없으면 하한 위 최저 줄의 금액을 빌리지 않는다.
+    expect(winning({ awardDecision: { ...decision, awardedAmount: null } })).toEqual(["89.0564", "8905640.00"]);
+    expect(winning({})).toEqual(["88.9006", "8890055.00"]);
+    expect(winning({ lowestValidAmount: null })).toEqual(["88.9004", "8890040.00"]);
+  });
+
+  test("여러 번 넣은 업체의 값은 가장 낮은 줄의 금액이고, 낙찰은 하한 위 줄로 가린다", () => {
+    const row = ledgerRow(fact({
+      ...notice,
+      lowestValidRate: sourceRate(8_890_055), lowestValidAmount: money("8890055.00"),
+      ownBidCount: 2, ownLowestRate: sourceRate(8_880_000), ownLowestAmount: money("8880000.00"), ownLowestValidRate: sourceRate(8_890_055),
+    }), 3n, none);
+    expect(row.own).toMatchObject({ belowFloor: true, won: true, value: { amount: { amount: "8880000.00" } } });
+  });
+
+  test("하한에 딱 붙은 금액은 보이는 %가 하한과 같아도 하한 위아래가 갈린다", () => {
+    const at = (amount: number) => {
+      const row = ledgerRow(fact({ ...notice, ownLowestRate: sourceRate(amount), ownLowestAmount: money(`${amount}.00`) }), 3n, none);
+      return [row.own!.value!.rate as string, row.floor!.rate as string, row.own!.belowFloor];
+    };
+    expect(at(8_885_890)).toEqual(["88.8589", "88.8589", false]);
+    expect(at(8_885_889)).toEqual(["88.8589", "88.8589", true]);
+  });
+
+  test("예정가격이 단가이거나 모르는 공고는 금액이 있어도 기초금액 대비 %를 만들지 않는다", () => {
+    for (const plannedAmount of [money("1200.00"), null]) {
+      const row = ledgerRow(fact({
+        baseAmount: notice.baseAmount, plannedAmount, ownLowestAmount: money("8901234.00"), lowestValidAmount: money("8890055.00"),
+      }), 3n, none);
+      expect(row.own?.value).toBeNull();
+      expect(row.outcome).toEqual({ state: "awarded", winning: null });
+    }
+  });
+
+  test("금액을 읽어도 승패와 하한 위아래는 달라지지 않는다", () => {
+    for (let step = 0; step < 400; step += 1) {
+      const own = 8_885_889 - 40 + step * 7;
+      const lowest = 8_885_890 + (step * 131) % 2_000;
+      const amounts = { ownLowestAmount: money(`${own}.00`), lowestValidAmount: money(`${lowest}.00`) };
+      const record = fact({
+        ...notice, ownLowestRate: sourceRate(own), lowestValidRate: sourceRate(lowest), validSupplierCount: 1 + step % 3,
+        ownLowestValidRate: Number(sourceRate(own)) >= 90 ? sourceRate(own) : null,
+        soloBid: ([null, "allowed", "not-allowed"] as const)[step % 3]!,
+      });
+      const [before, after] = [ledgerResultOf(record), ledgerResultOf({ ...record, ...amounts })];
+      expect([after.outcome.state, after.own?.won, after.own?.belowFloor]).toEqual([before.outcome.state, before.own?.won, before.own?.belowFloor]);
+      // 투찰률로 낸 판정이 원 금액으로 낸 판정과 같다. 명단 화면과 하루 그림이 서로 다른 쪽을 쓴다.
+      expect(after.own?.belowFloor).toBe(belowFloorAmount(amounts.ownLowestAmount, record));
+    }
+  });
+});
+
 describe("업체 칸 없는 회차 낙찰 판정", () => {
   /** 업체 칸을 떼어 낸 회차 사실이다. 지도 낙찰 소식의 "안 넣은 공고"가 받는 모양이다(ADR 0106 결정 5). */
   function roundOnly(record: AuctionLedgerFactRecord): LedgerRoundOutcomeFacts {
-    const { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount } = record;
-    return { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount };
+    const { awardDecision, floorRate, rosterObserved, lowestValidRate, lowestValidAmount, validSupplierCount, soloBid, baseAmount, plannedAmount } = record;
+    return { awardDecision, floorRate, rosterObserved, lowestValidRate, lowestValidAmount, validSupplierCount, soloBid, baseAmount, plannedAmount };
   }
 
   test("업체 칸 없이도 장부 줄과 같은 결과를 낸다 — 관측 결정·하한 위 최저·단독입찰·명단 미관측·예정가격 모름", () => {
     const none = { state: "none", reason: "not-computed" } as const;
     const cases: readonly Partial<AuctionLedgerFactRecord>[] = [
       {},
-      { awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500") } },
+      { awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500"), awardedAmount: null } },
       { lowestValidRate: null },
       { floorRate: null },
       { rosterObserved: false, bidderCount: 0, lowestValidRate: null },

@@ -10,6 +10,7 @@ import type { RoundSummaryRelation } from "../../../../../platform/database/roun
 import type { AuctionLedgerWindow } from "../../../application/auction-ledger-reader";
 import { windowPredicate } from "../../../infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { organizationLabelSql } from "../../../infrastructure/drizzle/organization-label-sql";
+import { awardedBidAmount } from "../../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 
 /** 원천 공고 상태 이름이다(`BID_STT_NM`, docs/audit-source codebook). */
 const CANCELLED_STATUS_NAME = "공고취소";
@@ -66,7 +67,7 @@ export function openingDayGroupsQuery(rounds: RoundSummaryRelation, input: Aucti
 }
 
 /**
- * 공고마다 한 줄이다. 명단은 (개정본, 개찰 시각)으로 공고마다 한 번만 훑어 업체 수, 하한미달 수, 낙찰 줄의 이름, 하한과의 거리 글을 함께 낸다. 개찰
+ * 공고마다 한 줄이다. 명단은 (개정본, 개찰 시각)으로 공고마다 한 번만 훑어 업체 수, 하한미달 수, 낙찰 줄의 이름과 금액, 하한과의 거리 글을 함께 낸다. 개찰
  * 시각 등호가 있어야 연도 파티션을 실행 중에 잘라 낸다.
  *
  * 거리의 셈(ADR 0134 결정 3):
@@ -99,7 +100,7 @@ export function openingDayRoundsQuery(rounds: RoundSummaryRelation, input: Aucti
            roster.bidder_count, roster.unobserved_amount_count,
            case when day_round.day_floor_amount is null then null else roster.below_floor_count end as below_floor_count,
            coalesce(roster.above_floor_points, '') as above_floor_points, coalesce(roster.below_floor_points, '') as below_floor_points,
-           roster.award_name
+           roster.award_name, roster.award_amount::text as award_amount
       from day_round
       left join organization_label on organization_label.organization_id = day_round.organization_id
       -- 개정본마다 한 줄이라 limit이 답을 바꾸지 않는다. 그냥 join하면 수집한 공고가 쌓인 날 planner가 낙찰 결정 전체를 읽는 merge로 바꾼다.
@@ -115,7 +116,8 @@ export function openingDayRoundsQuery(rounds: RoundSummaryRelation, input: Aucti
                  filter (where not bid.below and (bid.previous_gap is null or bid.gap > bid.previous_gap)) as above_floor_points,
                string_agg((bid.gap - coalesce(bid.previous_gap, 0))::text, ',' order by bid.gap)
                  filter (where bid.below and (bid.previous_gap is null or bid.gap > bid.previous_gap)) as below_floor_points,
-               max(bid.supplier_label) filter (where bid.roster_ordinal = award.awarded_roster_ordinal) as award_name
+               max(bid.supplier_label) filter (where bid.roster_ordinal = award.awarded_roster_ordinal) as award_name,
+               ${awardedBidAmount(sql`bid`, sql`award`)} as award_amount
           from (
             select measured.*, lag(measured.gap) over (partition by measured.below order by measured.gap) as previous_gap
               from (

@@ -9,6 +9,7 @@ import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator"
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import { PrincipalGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
+import { DisconnectSignal } from "../../../../platform/http/disconnect-signal";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden } from "../../../account/application/account-repository";
@@ -47,6 +48,7 @@ export class MyResultPeriodsController {
   async periods(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(periods.querySchema)) query: MyResultPeriodsQuery,
+    @DisconnectSignal() signal: AbortSignal,
   ): Promise<MyResultPeriodsV1Response> {
     try {
       return toMyResultPeriodsResponse(await this.runner.run(this.getPeriods.execute({
@@ -66,7 +68,7 @@ export class MyResultPeriodsController {
           points: query.include?.includes("points") === true,
           pointMethods: query.include?.includes("point-methods") === true,
         },
-      })));
+      }), { signal }));
     } catch (error) {
       throw httpFailure(error);
     }

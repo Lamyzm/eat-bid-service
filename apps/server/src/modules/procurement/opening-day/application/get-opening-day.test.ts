@@ -37,6 +37,7 @@ const round = (overrides: Partial<OpeningDayRoundRecord> = {}): OpeningDayRoundR
   submittedPoints: POINTS,
   awardName: "업체 나",
   awardBaseRate: baseRate("89.8200"),
+  awardAmount: won("8982060.00"),
   ...overrides,
 });
 
@@ -99,13 +100,20 @@ describe("개찰 하루의 결과", () => {
   test("예정 + 20분이면 낙찰, 하한, 업체 수와 점을 낸다", async () => {
     const auction = await only(round(), at(20));
     if (auction.state !== "awarded") throw new Error("낙찰이어야 한다");
-    expect(auction.award).toEqual({ name: "업체 나", baseRate: baseRate("89.8200") });
+    expect(auction.award).toEqual({ name: "업체 나", baseRate: baseRate("89.8206") });
     expect(auction.result).toEqual({ floorBaseRate: baseRate("89.8200"), bidderCount: 5, unobservedAmountCount: 1, belowFloorCount: 1 });
     expect(auction.submittedPoints).toEqual(POINTS);
   });
 
+  test("낙찰 줄에 금액이 없으면 환산해 둔 %를 쓰고, 단가 공고는 금액이 있어도 %가 없다", async () => {
+    const converted = await only(round({ awardAmount: null }), at(20));
+    const unitPrice = await only(round({ awardBaseRate: null }), at(20));
+    if (converted.state !== "awarded" || unitPrice.state !== "awarded") throw new Error("낙찰이어야 한다");
+    expect([converted.award.baseRate, unitPrice.award.baseRate]).toEqual([baseRate("89.8200"), null]);
+  });
+
   test("명단을 받았지만 eaT 낙찰 표시가 없으면 결과 모름이고 점과 낙찰 칸이 없다", async () => {
-    const auction = await only(round({ awarded: false, submittedPoints: NO_POINTS, awardName: null, awardBaseRate: null }), at(60));
+    const auction = await only(round({ awarded: false, submittedPoints: NO_POINTS, awardName: null, awardBaseRate: null, awardAmount: null }), at(60));
     if (auction.state !== "unknown") throw new Error("결과 모름이어야 한다");
     expect(auction.result.bidderCount).toBe(5);
     expect(auction).not.toHaveProperty("award");
@@ -120,7 +128,9 @@ describe("개찰 하루의 결과", () => {
 
   test("낙찰은 났는데 명단 줄이 없으면 업체 수를 0이 아니라 모름으로 낸다", async () => {
     const auction = await only(
-      round({ rosterObserved: false, bidderCount: 0, unobservedAmountCount: 0, belowFloorCount: 0, submittedPoints: NO_POINTS, awardName: null }), at(60));
+      round({ rosterObserved: false, bidderCount: 0, unobservedAmountCount: 0, belowFloorCount: 0, submittedPoints: NO_POINTS, awardName: null, awardAmount: null }),
+      at(60),
+    );
     if (auction.state !== "awarded") throw new Error("낙찰이어야 한다");
     expect(auction.result).toEqual({ floorBaseRate: baseRate("89.8200"), bidderCount: null, unobservedAmountCount: null, belowFloorCount: null });
     expect(auction.award).toEqual({ name: null, baseRate: baseRate("89.8200") });

@@ -5,11 +5,14 @@
 import { NO_VALUE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { formatPercentPointDelta } from '@/shared/lib/number-format';
 
+import {
+  isSameValue,
+  type EatbidCell,
+  type OwnValue
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
-import type { EatbidCell, OwnValue } from './own-values';
 import type { PlaceMark } from './place-plot';
-import { isSameValue } from './strip-values';
 
 export type OfferCell =
   | {

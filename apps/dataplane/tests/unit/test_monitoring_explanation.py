@@ -15,6 +15,7 @@ from eatbid.monitoring.backup import (
 )
 from eatbid.monitoring.cluster import (
     APPLICATIONS_PATH,
+    FRESHNESS_JUDGED_CRONS,
     NODES_PATH,
     WORKFLOWS_PATH,
     evaluate_cluster,
@@ -149,7 +150,7 @@ def test_클러스터_판정의_모든_갈래가_설명을_든다() -> None:
     }
     assert "stuck-lock:죽은보유-1" in {v.key for v in 판정}
     cron_위반 = [v for v in 판정 if v.key.startswith("cron-workflow:")]
-    assert len(cron_위반) == len(CRON_IMPACTS)
+    assert len(cron_위반) == len(set(CRON_IMPACTS) - FRESHNESS_JUDGED_CRONS)
     assert all(
         "확인 못 함" not in v.explanation.impact for v in cron_위반 if v.explanation
     )

@@ -4,7 +4,7 @@ import { EXTENSION_PUBLIC_KEY } from './scripts/extension-identity.mjs';
 import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mjs';
 import { MANIFEST_ICONS } from './scripts/icon-sizes.mjs';
 
-// 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script 둘은 eaT 화면의
+// 값과 안내를 보이는 화면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT에는 공고 상세에서 그 패널을 여는 단추 하나만 그린다(ADR 0155). content script 둘은 eaT 화면의
 // 공고번호·로그인 업체·판정을 읽고, 사용자가 누를 때만 금액 칸 하나에 값을 넣거나(ADR 0077) 누른 공고를 연다(ADR 0143) — 페이지 쪽(MAIN world) 하나가 Nexacro 값을 꺼내고 격리 쪽 하나가 패널에 넘긴다(#280). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
 //
 // 사이트 주소는 빌드 때 정한다. 배포 zip은 운영 사이트이고, e2e 빌드(scripts/build-for-e2e.mjs)만 127.0.0.1의 가짜 Server와

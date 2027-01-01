@@ -14,6 +14,14 @@ export const NOTICE = {
   failed: '9304',
   otherFloor: '9305',
   oneBidder: '9306',
+  /** 내 사업장이 한 곳도 넣지 않은, 명단이 나온 공고다. */
+  notEntered: '9313',
+  /** 내 사업장이 한 곳도 넣지 않은, 유찰된 공고다. */
+  failedNotEntered: '9314',
+  /** 한 해 앞에 개찰한 육류 공고다. 앞뒤로 같은 품목의 공고가 이어진다. */
+  longAgo: '9412',
+  /** 한 해 앞에 유찰된 육류 공고다. 세울 낙찰 공고 가운데 이 공고가 없다. */
+  failedLongAgo: '9315',
   readFailure: '9308',
   slow: '9309'
 } as const;

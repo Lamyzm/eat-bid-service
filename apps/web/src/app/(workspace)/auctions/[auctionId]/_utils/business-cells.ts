@@ -4,7 +4,8 @@
  */
 import type { AuctionStage } from './stage';
 
-export type CellNoteTone = 'plain' | 'offer' | 'won';
+/** `received`는 넣지 않은 공고에서 받은 추천이다. 숫자는 추천의 색이고 옆의 `안 넣음`은 등수와 같은 색이다. */
+export type CellNoteTone = 'plain' | 'offer' | 'received' | 'won';
 
 export interface BusinessCell {
   readonly businessId: string;
@@ -14,8 +15,8 @@ export interface BusinessCell {
     | { readonly kind: 'value'; readonly text: string }
     | { readonly kind: 'locked' }
     | { readonly kind: 'none'; readonly reason: string };
-  /** 값 옆의 말(`넣음`, `추천`, `3등`)과 값의 색이다. 섞이지 않아 말할 것이 없으면 null이다. */
-  readonly note: { readonly text: string; readonly tone: CellNoteTone } | null;
+  /** 값 옆의 말(`넣음`, `추천`, `3등`)과 값의 색이다. 섞이지 않아 나눌 것이 없으면 null이고, 색만 두면 말이 null이다. */
+  readonly note: { readonly text: string | null; readonly tone: CellNoteTone } | null;
   /** 넣은 값과 다른 추천이다. */
   readonly suggested: string | null;
   /** 보이는 값의 금액이다. */
@@ -40,12 +41,12 @@ export const isPaged = (count: number) => count > MOST_CELLS;
 export function standsInCells(input: {
   readonly stage: AuctionStage | null;
   readonly count: number;
-  /** 이 공고에 넣은 사업장 수다. */
-  readonly entered: number;
+  /** 넣은 값이나 마감 전에 받은 추천이 있는 사업장이 있다. */
+  readonly hasValues: boolean;
 }): boolean {
-  const { stage, count, entered } = input;
+  const { stage, count, hasValues } = input;
   if (count > 1) return true;
-  return stage === 'opened' ? count > 0 : stage === 'failed' && entered > 0;
+  return stage === 'opened' ? count > 0 : stage === 'failed' && hasValues;
 }
 
 export interface CellPage {

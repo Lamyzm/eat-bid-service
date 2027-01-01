@@ -8,7 +8,12 @@ import { dotDateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-t
 import { medianOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { gapOf, rateOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import {
+  gapOf,
+  isLow,
+  rateOf,
+  type Rate
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 export interface ReplayCell {
@@ -53,7 +58,7 @@ export function replayedRounds(rounds: readonly Round[], values: EatbidValues): 
 
 function cellOf(round: Round, rate: Rate, won: boolean, party: string | null): ReplayCell {
   const place = placeOf(rate, round, party);
-  const low = round.floor !== null && rate.at < round.floor.at;
+  const low = isLow(rate, round.floor);
   return {
     rate,
     won,

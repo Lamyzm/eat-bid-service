@@ -12,6 +12,13 @@ const TIMES = {
 };
 const failedAt = (instant: string, hasRebid: boolean) =>
   presentFailed({ now: at(instant), openedAt: TIMES.openedAt, hasRebid });
+const openedNote = (yearBasis: string | undefined) =>
+  presentFailed({
+    now: at('2027-12-31T02:00:00Z'),
+    openedAt: TIMES.openedAt,
+    yearBasis,
+    hasRebid: false
+  }).steps[0]?.note;
 const progressAt = (instant: string) => presentProgress({ ...TIMES, now: at(instant) });
 
 describe('개찰 단계', () => {
@@ -62,6 +69,11 @@ describe('개찰 단계', () => {
       { amount: 5, unit: '시간' }
     ]);
     expect(durationParts(120)).toEqual([{ amount: 2, unit: '시간' }]);
+  });
+
+  test('해가 바뀐 뒤에 연 유찰 공고는 개찰일에 해를 붙인다', () => {
+    expect(openedNote('2027-12-31T02:00:00Z')).toBe('26년 12월 24일 11:00');
+    expect(openedNote(TIMES.openedAt)).toBe('12월 24일 11:00');
   });
 
   test('재공고를 찾지 못한 유찰에는 재공고 단계가 없다', () => {

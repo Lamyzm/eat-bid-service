@@ -8,9 +8,10 @@
 import type { Temporal } from "@eatbid/domain";
 
 import type { AccountPassHistory } from "../../entitlement/application/account-pass-store";
+import type { CodeReferenceRecord } from "../../procurement/application/auction-reader";
 import type { OperatorNoteChannelRecord } from "./operator-notes";
 
-export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value" | "over" | "unobserved";
+export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value" | "over" | "unobserved" | "no-area";
 export type OperatorCustomerChangedFilterRecord = "all" | "today" | "week";
 export type OperatorCustomerSortRecord = "ends" | "joined" | "name" | "number";
 
@@ -54,6 +55,8 @@ export interface OperatorCustomerRow {
   readonly businessSlots: number | null;
   // 등록 차례(대표 사업장이 맨 앞)다.
   readonly businesses: readonly OperatorCustomerListBusinessRow[];
+  // 지금 든 자리의 지역이다. 품목이 여럿이어도 지역마다 한 번이고 지역 코드 순이다(ADR 0152).
+  readonly seatAreas: readonly CodeReferenceRecord[];
   readonly sameNumberBusinessCount: number;
   // 대조가 안 됐거나 둘로 갈렸거나 같은 번호가 다른 고객에도 있는 사업장 수다. 이용권 상태와 묶어 `값 못 받는 사업장`이 된다.
   readonly blockedBusinessCount: number;
@@ -71,6 +74,8 @@ export interface OperatorCustomerStateCountsRecord {
   readonly noValue: number;
   readonly over: number;
   readonly unobserved: number;
+  // 이용 중인데 어느 자리에도 들지 않은 고객이다.
+  readonly noArea: number;
 }
 
 export interface OperatorCustomerPage {

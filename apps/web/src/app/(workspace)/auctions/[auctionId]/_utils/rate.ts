@@ -16,10 +16,25 @@ export interface Rate {
   readonly at: number;
   /** 소수 셋째 자리에서 버려 보인다. 없으면 반올림한다. */
   readonly cut?: true;
+  /** 명단에서 읽은 값이면 서버가 낸 하한미달 판정이다. */
+  readonly low?: boolean;
 }
 
 export function rateOf(text: string): Rate {
   return { text, at: Number(text) };
+}
+
+/** 명단에 적힌 투찰이다. 서버가 하한을 모르거나 판정을 주지 않았으면 판정이 없다. */
+export function bidRateOf(text: string, belowFloor: boolean | null | undefined): Rate {
+  return typeof belowFloor === 'boolean' ? { ...rateOf(text), low: belowFloor } : rateOf(text);
+}
+
+/**
+ * 하한미달인가다. 명단의 투찰은 서버의 판정을 쓴다. 하한에 몇 원 모자란 투찰은 %가 하한과 같아져 여기서 견주면 하한 이상이 된다. 판정이 없는 값(eatbid 값,
+ * 판정을 싣지 않는 옛 서버의 명단)은 %로 견준다.
+ */
+export function isLow(rate: Rate, floor: Rate | null): boolean {
+  return floor !== null && (rate.low ?? rate.at < floor.at);
 }
 
 /** eatbid 값과, 그 곁에 서는 개찰 전의 넣은 값이다. 홈과 확장, eaT의 투찰률처럼 셋째 자리에서 버린다(#1058). */
@@ -32,8 +47,17 @@ export function gapOf(left: Rate, right: Rate): Rate {
   return rateOf(differenceOf(left.text, right.text));
 }
 
+/** 다른 값인데 셋째 자리에서 0이 되는 차이다. `0.000%p`로 적으면 같은 값으로 읽힌다. */
+export const TINY_GAP = '0.001%p 미만';
+
+/** 셋째 자리에서 0이 되는가다. 끝자리까지 같은 두 값도 그렇다. */
+export function isTinyGap(gap: Rate): boolean {
+  return !/[1-9]/u.test(formatPercentPointDelta(gap.text));
+}
+
 /** 부호 없는 %p 크기다. 높고 낮음을 글로 말하는 문장에 쓴다. */
 export function gapSize(gap: Rate): string {
+  if (gap.at !== 0 && isTinyGap(gap)) return TINY_GAP;
   return formatPercentPointDelta(gap.text).replace(/^[+\u2212]/, '');
 }
 

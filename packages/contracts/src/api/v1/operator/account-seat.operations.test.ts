@@ -47,6 +47,20 @@ describe("운영자 계정 자리 공개 계약", () => {
     expect(schema.safeParse({ ...empty, occupied: [{ areaCodeValueId: "15653", item: "육류", accounts: [] }] }).success).toBe(false);
   });
 
+  test("물은 요청에만 지역마다 시도 전체로 열린 공고 수를 따로 싣고, 따로 열리는 시도 전체가 없는 곳은 null로 밝힌다", () => {
+    const { querySchema, successResponses } = operatorAccountSeatV1Operations.listOperatorSeats;
+    expect(querySchema.parse(undefined)).toEqual({});
+    expect(querySchema.parse({ include: "whole-sido" })).toEqual({ include: "whole-sido" });
+    expect(querySchema.safeParse({ include: "all" }).success).toBe(false);
+    const counts = successResponses[200].schema.shape.auctionCounts.unwrap().shape.areas.element;
+    const row = { areaCodeValueId: "15653", auctionCount: 12 };
+    const whole = { area: { ...gimhae, codeValueId: "15000", code: "15000", label: "경남/전체" }, auctionCount: 70 };
+    expect(counts.parse({ ...row, wholeSido: whole })).toEqual({ ...row, wholeSido: whole });
+    expect(counts.safeParse({ ...row, wholeSido: null }).success).toBe(true);
+    // 묻지 않은 요청의 응답이다. 배포 사이의 옛 화면이 읽던 꼴과 같다.
+    expect(counts.parse(row)).toEqual(row);
+  });
+
   test("네 operation이 운영자 경로에 서고 공개 registry와 응답 시간 표에 실린다", () => {
     const { getOperatorAccountSeats, addOperatorAccountSeats, removeOperatorAccountSeat, listOperatorSeats } = operatorAccountSeatV1Operations;
     const path = { workspaceId: "4" };

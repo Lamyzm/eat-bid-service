@@ -13,9 +13,10 @@ import {
   valuesBefore,
   type EatbidCell,
   type OwnValue
-} from '@/app/(workspace)/auctions/[auctionId]/_progress/utils/own-values';
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import {
-  NATIONAL_NAME,
+  offeredIn,
+  receivedOf,
   type NoticeValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
@@ -83,11 +84,6 @@ function valueRows(values: readonly OwnValue[]): OwnSheet {
   };
 }
 
-function replayText({ picked, national }: NoticeValues): string {
-  if (picked !== null) return ratePercent(picked.rate);
-  return national === null ? EMPTY : `${NATIONAL_NAME} ${ratePercent(national)}`;
-}
-
 function orderOf(row: Opened['rows'][number], roster: readonly RosterRow[] | null): number {
   const place = rankedPlace(row, roster);
   if (place !== null) return place;
@@ -101,21 +97,19 @@ function placeRows(
   valuesOf: (businessId: string) => NoticeValues,
   roster: readonly RosterRow[] | null
 ): OwnSheet {
-  const recommended = outcome.rows.some(({ businessId }) => valuesOf(businessId).picked !== null);
+  // 넣은 사업장은 재생한 추천, 넣지 않은 사업장은 마감 전에 받은 추천이다.
+  const offeredTo = (businessId: string) =>
+    offeredIn({ ...valuesOf(businessId), received: receivedOf(outcome, businessId) });
+  const showOffer = outcome.rows.some(({ businessId }) => offeredTo(businessId) !== null);
   const names = new Map(businesses.map(({ businessId, name }) => [businessId, name]));
   return {
-    heads: [
-      '등수',
-      '넣은 값',
-      '금액',
-      '낙찰과의 차이',
-      recommended ? RECOMMENDED_NAME : 'eatbid 값'
-    ],
+    heads: ['등수', '넣은 값', '금액', '낙찰과의 차이', ...(showOffer ? [RECOMMENDED_NAME] : [])],
     rows: outcome.rows
       .toSorted((left, right) => orderOf(left, roster) - orderOf(right, roster))
       .flatMap(({ businessId, bid, gapPp }) => {
         const name = names.get(businessId);
         if (name === undefined) return [];
+        const offer = offeredTo(businessId);
         return [
           {
             key: businessId,
@@ -125,7 +119,7 @@ function placeRows(
               bid === null ? EMPTY : formatValuePercent(bid.rate.value),
               bid === null ? EMPTY : wonText(bid.amount.amount),
               gapPp === null ? EMPTY : formatPercentPointDelta(gapPp.value),
-              replayText(valuesOf(businessId))
+              ...(showOffer ? [offer === null ? EMPTY : ratePercent(offer.rate)] : [])
             ]
           }
         ];

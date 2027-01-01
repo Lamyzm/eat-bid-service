@@ -1,4 +1,4 @@
-/** @module 책임: `오늘 넣을 공고` 칸을 판에 놓는다 — 사업장이 있는 계정의 시각 줄과 없는 계정의 번호 적기를 고르고, 펼칠 것이 있는지와 펼친 제목을 정한다. */
+/** @module 책임: `오늘 넣을 공고` 칸을 판에 놓는다 — 사업장이 있는 계정의 다이얼과 없는 계정의 번호 적기를 고르고, 펼칠 것이 있는지와 펼친 제목을 정한다. */
 'use client';
 
 import type { MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
@@ -12,10 +12,11 @@ import { ReadFace } from '@/app/(workspace)/home/_components/read-face';
 import { useHome } from '@/app/(workspace)/home/_hooks/use-home';
 import { useClockBoard } from '../hooks/use-clock-board';
 import { CLOCK_TILE, REGISTER_TITLE } from '../utils/tile';
-import { DayStrip, DayStripSkeleton } from './day-strip';
-import { RegisterStrip } from './register-strip';
-// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import { DayDial, DayDialSkeleton } from './day-dial';
+import { RegisterFace } from './register-face';
 import './dial-face.css';
+// 펼친 모습에만 쓴다. 펼친 내용의 파일에서 부르면 서버가 보낸 HTML에 실리지 않아, 펼친 채 새로고침할 때 화면이 한 번 밀린다.
+import './day-lines.css';
 import './value-grid.css';
 
 const ClockFull = lazyFull(() => import('./clock-full'));
@@ -29,15 +30,15 @@ export function ClockTile({
   const state = useHome();
   if (state.kind !== 'ready')
     return (
-      <BoardTile {...CLOCK_TILE} skeleton={<DayStripSkeleton />}>
-        <ReadFace state={state} skeleton={<DayStripSkeleton />}>
+      <BoardTile {...CLOCK_TILE} skeleton={<DayDialSkeleton />}>
+        <ReadFace state={state} skeleton={<DayDialSkeleton />}>
           {() => null}
         </ReadFace>
       </BoardTile>
     );
   return state.value.businesses.length === 0 ? (
-    <BoardTile {...CLOCK_TILE} title={REGISTER_TITLE} skeleton={<DayStripSkeleton />}>
-      <RegisterStrip openings={openings} />
+    <BoardTile {...CLOCK_TILE} title={REGISTER_TITLE} skeleton={<DayDialSkeleton />}>
+      <RegisterFace openings={openings} />
     </BoardTile>
   ) : (
     <DayTile home={state.value} homeRefreshing={state.refreshing} />
@@ -62,7 +63,7 @@ function DayTile({
       title={title}
       fullTitle={count === null || refreshing ? title : `${title} ${formatCount(count)}`}
       phoneFlow
-      skeleton={<DayStripSkeleton />}
+      skeleton={<DayDialSkeleton />}
       onIntent={ClockFull.preload}
       full={
         board === null || board.slots.length === 0 ? null : (
@@ -70,8 +71,8 @@ function DayTile({
         )
       }
     >
-      <ReadFace state={state} skeleton={<DayStripSkeleton />}>
-        {(value) => <DayStrip board={value} asOf={asOf} />}
+      <ReadFace state={state} skeleton={<DayDialSkeleton />}>
+        {(value) => <DayDial board={value} asOf={asOf} />}
       </ReadFace>
     </BoardTile>
   );

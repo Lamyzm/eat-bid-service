@@ -6,7 +6,13 @@ import { baseRelativeBidRateWire, bidRateWire, bigintText, collectedIfAsked, ins
 import { valueWire } from "../../../presentation/http/auction-ledger.presenter";
 import type { OrganizationRoundRecord, OrganizationRoundsRecord } from "../../application/list-organization-rounds";
 
-function roundWire(round: OrganizationRoundRecord): OrganizationRoundWire {
+/** 물은 요청에만 싣는 칸이다. */
+interface RoundColumns {
+  readonly collected?: boolean;
+  readonly belowFloor?: boolean;
+}
+
+function roundWire(round: OrganizationRoundRecord, { belowFloor }: RoundColumns): OrganizationRoundWire {
   const { outcome } = round;
   const wire: OrganizationRoundWire = {
     auctionId: bigintText(round.auctionAttemptId),
@@ -25,13 +31,17 @@ function roundWire(round: OrganizationRoundRecord): OrganizationRoundWire {
     ...wire,
     points: round.points === null
       ? null
-      : round.points.map((point) => ({ supplierPartyId: bigintText(point.supplierPartyId), rate: baseRelativeBidRateWire(point.rate) })),
+      : round.points.map((point) => ({
+        supplierPartyId: bigintText(point.supplierPartyId),
+        rate: baseRelativeBidRateWire(point.rate),
+        ...(belowFloor === true ? { belowFloor: point.belowFloor } : {}),
+      })),
   };
 }
 
-export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord, wire: { readonly collected?: boolean }): OrganizationRoundsV1Response {
+export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord, columns: RoundColumns): OrganizationRoundsV1Response {
   return {
-    rounds: record.rounds.map(roundWire),
+    rounds: record.rounds.map((round) => roundWire(round, columns)),
     facets: {
       items: AUCTION_ITEM_ATOMS.map((item) => ({ item, count: record.itemCounts.get(item) ?? 0 })),
       itemUnobserved: record.itemUnobserved,
@@ -41,7 +51,7 @@ export function toOrganizationRoundsResponse(record: OrganizationRoundsRecord, w
       window: { openedFrom: instantText(record.window.openedFrom), openedBefore: instantText(record.window.openedBefore) },
       lineage: martBuildLineageWire(record.lineage),
       sampleCount: record.sampleCount,
-      ...collectedIfAsked(wire.collected, record.basis),
+      ...collectedIfAsked(columns.collected, record.basis),
     },
   };
 }

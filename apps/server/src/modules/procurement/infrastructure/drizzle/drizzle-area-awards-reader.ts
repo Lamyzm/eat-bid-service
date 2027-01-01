@@ -82,10 +82,10 @@ const roundColumns = sql`rounds.auction_attempt_id, rounds.opened_at, rounds.org
            rounds.display_bid_no, rounds.title, rounds.base_amount::text as base_amount,
            nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency,
            rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
-           rounds.lowest_valid_rate::text as lowest_valid_rate,
-           0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_valid_rate,
+           rounds.lowest_valid_rate::text as lowest_valid_rate, rounds.lowest_valid_amount::text as lowest_valid_amount,
+           0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_amount, null::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
-           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
+           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate, rounds.award_amount::text as award_amount,
            rounds.winner_party_id, rounds.winner_label`;
 
 /**

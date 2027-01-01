@@ -4,7 +4,7 @@
   (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답 질문은 추천안), #593 병합 · #772)
 - Date: 2026-12-10
 - Supersedes: 없음
-- Superseded-by: [ADR 0144](../../adr/0144-signup-requires-contact-and-business.md)가 결정 1 중 "가입은 `약관에 동의하고 시작하기` 한 번"과 결정 5 중 "번호는 선택으로 둔다"를 대체한다(2026-12-25). 가입 화면(#698)이 나가면 새 계정은 약관 동의·이름·전화번호·사업자등록번호를 함께 넣는다. 나머지는 그대로다.
+- Superseded-by: [ADR 0144](../../adr/0144-signup-requires-contact-and-business.md)가 결정 1 중 "가입은 `약관에 동의하고 시작하기` 한 번"과 결정 5 중 "번호는 선택으로 둔다"를 대체한다(2026-12-25). 가입 화면(#698)이 나가면 새 계정은 약관 동의·이름·전화번호·사업자등록번호를 함께 넣는다. [PDR-0051](0051-extension-install-one-photo-at-a-time-and-help-home.md)이 결정 7 중 첫 화면의 모양(표지 카드를 모두 깔기, `시작하기` 순서, `기타`)을 대체한다(2027-01-01). 나머지는 그대로다.
 - Issue: #560
 - 근거 아키텍처: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(Accepted), [ADR 0089](../../adr/0089-account-pass-gates-values.md), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md), [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md), [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed, 자리)
 - 함께 읽는 제품 결정: [PDR-0029](0029-one-customer-per-seat-checked-at-pass.md)(자리 하나는 고객 하나, 이용권 발급 때 자리를 함께 잡는다). 이 문서는 #768에서 그 결정에 맞췄다.
@@ -30,6 +30,7 @@
 3. **크롬 확장 줄은 eaT 공고 상세에서 연 확장 패널이 이 계정의 등록 사업장을 처음 읽은 때 `연결됨`(날짜)이 된다. 사업장마다 따로 센다.**
    - 사업장이 둘 이상이면 `N곳 중 M곳 연결`과 사업장별 줄을 보인다.
    - 그 전에는 `연결 전`과 `크롬에 추가`(스토어 비공개 링크) · `추가하는 법`이다.
+   - 2027-01-01(#1630): 접힌 `크롬 확장` 칸의 단추는 `확장 설치하기` 하나이고 `/extension`으로 간다. `크롬에 추가`는 칸을 펼친 판과 `확장 설치` 화면에 둔다.
    - **이 단추는 이용권 전에도 보인다(사장님 결정, 2026-12-11).**
      - 비공개 링크는 비밀이 아니고, 값은 이용권과 자리가 막는다.
      - 입금을 기다리는 동안 설치를 끝내 두면 이용권이 열리는 순간 내 자리 공고에 값이 뜬다.

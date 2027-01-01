@@ -11,6 +11,7 @@ resources:
   - poll-results.yaml
   - reference-refresh.yaml
   - db-backup.yaml
+  - db-app-copy.yaml
   - expectation-check.yaml
   - backfill-advance.yaml
   - mart-reap.yaml
@@ -23,3 +24,4 @@ resources:
   - replay-advance.yaml
   - lock-release.yaml
   - watch.yaml
+  - speed-probe.yaml

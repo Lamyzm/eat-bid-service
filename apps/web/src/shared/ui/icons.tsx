@@ -82,6 +82,7 @@ import {
   IconPizza,
   IconPlus,
   IconProps,
+  IconPuzzle,
   IconRosetteDiscountCheck,
   IconSchool,
   IconSearch,
@@ -213,6 +214,8 @@ export const Icons = {
   upload: IconUpload,
   download: IconDownload,
   share: IconShare,
+  // 크롬 확장.
+  puzzle: IconPuzzle,
   login: IconLogin,
   logout: IconLogout,
   gripVertical: IconGripVertical,

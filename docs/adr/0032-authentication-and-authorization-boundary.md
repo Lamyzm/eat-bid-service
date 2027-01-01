@@ -110,10 +110,11 @@ web에는 Better Auth 클라이언트(`apps/web/src/lib/auth-client.ts`, basePat
   막는다. production은 https base URL만 허용하고, http는 개발자 기기의 loopback host에서만 허용한다.
   검사를 뒤로 미루면 로그인은 되는데 쿠키가 평문으로 오가는 배포가 정상처럼 동작한다.
 - **세션 갱신은 브라우저가 한다.** provider의 `session.deferSessionRefresh`를 켜고, 서버가 부르는 검증은
-  `disableRefresh`·`disableCookieCache`로 읽기만 한다. 이 옵션이 없으면 GET 하나가 DB 만료를 연장하며
+  `disableRefresh`로 읽기만 한다. 이 옵션이 없으면 GET 하나가 DB 만료를 연장하며
   `Set-Cookie`를 만드는데, RSC와 서버 간 조회는 그 헤더를 브라우저에 전달하지 못해 DB 수명과 쿠키 수명이
   갈라진다. 만료 세션의 DB 삭제도 GET에서 일어나지 않으므로 읽기 한 번이 로그아웃을 확정하지 않는다.
-  실제 갱신은 브라우저가 provider endpoint에 POST해 `Set-Cookie`를 직접 받는다.
+  실제 갱신은 브라우저가 provider endpoint에 POST해 `Set-Cookie`를 직접 받는다. 이 POST만은 §12의 쿠키 사본을 읽지 않고 저장소의
+  세션을 본다. 바로 앞의 GET이 사본을 새로 심으므로, 사본을 읽으면 연장하지 않고 끝난다(#1660).
 - **provider 로그는 저장소의 안전한 로그 경계를 지난다.** 기본 logger는 `console.error(message, error)`로
   driver 예외를 그대로 쏟고, 그 예외의 message·params에는 세션 토큰이 들어 있다. provider logger를 주입해
   고정 event와 분류형 오류만 남기고 원문 문자열을 복사하지 않는다.
@@ -517,7 +518,7 @@ message는 어떤 필드로도 들어가지 않는다(§6). Express에서 닫히
 
 **세션 쿠키 캐시를 켠다.** 게이트와 캐시는 한 쌍이다. 게이트를 세우면 화면 진입마다 세션 확인이 하나씩
 늘고, 캐시가 없으면 그 확인이 그대로 DB 조회가 된다. `session.cookieCache`를 60초로 켜고 서버 검증에서
-`disableCookieCache`를 뺀다. 서명된 사본이 실린 요청은 저장소를 읽지 않는다.
+`disableCookieCache`를 뺀다. 서명된 사본이 실린 요청은 세션을 갱신하는 POST(§1)를 빼고는 저장소를 읽지 않는다.
 
 - 사본은 provider secret으로 서명되므로 브라우저가 고쳐 통과할 수 없고, 세션 토큰 쿠키가 없으면 사본
   단독으로는 주체가 되지 않는다.

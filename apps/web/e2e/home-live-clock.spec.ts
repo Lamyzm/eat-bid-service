@@ -14,18 +14,18 @@ import {
   movementOf,
   MOVING
 } from './support/home/home-motion';
-import { frame, openHome } from './support/home/home-page';
+import { frame, openHome, pressTile } from './support/home/home-page';
 import { items, recountDay, sourceOf } from './support/home/recount';
 
 const ACCOUNT = '10-usual';
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
-/** 바늘은 펼친 칸에만 있다. */
+/** 가운데에 가리키는 시각을 크게 쓰는 것은 펼친 다이얼이다. */
 const DIAL = '?open=clock';
 const HAND = '[data-expanded] [data-slot="dial-hand"]';
 const DIAL_HOUR = '[data-expanded] [data-slot="dial-hour"]';
 /** 시와 분은 한 칸만 밀려 바뀐다. */
-const MINUTE_STEP = '[data-tile="clock"] [data-slot="strip-number"] [data-slot="flow-step"]';
+const MINUTE_STEP = '[data-tile="clock"] [data-slot="dial-left"] [data-slot="flow-step"]';
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -100,7 +100,7 @@ test('마감 10분 전부터 초까지 보여 초마다 바뀌고, 초는 굴리
   expect(moved).toBe(0);
 });
 
-test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리지 않고, 분은 한 칸만 밀려 바뀐다', async ({
+test('10분에서 9분으로 자릿수가 줄어도 칸과 가운데 글은 밀리지 않고, 분은 한 칸만 밀려 바뀐다', async ({
   page
 }) => {
   const clock = await openClock(page, nextClosingIn(10 * MINUTE + 3 * SECOND));
@@ -112,13 +112,19 @@ test('10분에서 9분으로 자릿수가 줄어도 칸과 둘레 글은 밀리�
     page,
     {
       칸: { selector: '[data-slot="board-tile"]', read: 'box' },
-      '둘레 글': { selector: '[data-tile="clock"] [data-slot="strip-title"]', read: 'box' },
-      '시각 줄': { selector: '[data-tile="clock"] [data-slot="hour-line"] > *', read: 'box' },
+      '가운데 글': {
+        selector: '[data-tile="clock"] [data-slot="dial-center"] > p:first-child',
+        read: 'box'
+      },
+      '시각과 구슬': {
+        selector: '[data-tile="clock"] :is([data-slot="dial-label"], [data-slot="dial-bead"])',
+        read: 'box'
+      },
       분: { selector: `${MINUTE_STEP}::before`, read: 'transform' }
     },
     async () => await expect(clock).toContainText('9분 57초')
   );
-  expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '둘레 글': 1, '시각 줄': 1, 분: 0 });
+  expect({ ...seen, 분: 0 }).toEqual({ 칸: 1, '가운데 글': 1, '시각과 구슬': 1, 분: 0 });
   expect(seen.분).toBeGreaterThanOrEqual(MOVING);
   await expect(page.locator(MINUTE_STEP)).toHaveCount(0);
 });
@@ -141,19 +147,20 @@ test('초를 세는 동안 읽기 도구에 알리는 자리가 없고, 누르�
     await expect(page.getByRole(role, { name: /\d초/ })).toHaveCount(0);
 });
 
-test('마감 시각이 지나면 접힌 시각 줄의 구슬 색이 서서히 바뀐다', async ({ page }) => {
+test('마감 시각이 지나면 접힌 시계의 바늘이 다음 시각으로 돌고 지난 구슬의 색이 서서히 바뀐다', async ({
+  page
+}) => {
   const clock = await openClock(page, nextClosingIn(3 * SECOND));
   await expect(clock).toContainText('초');
   const seen = await movementOf(
     page,
     {
-      구슬: {
-        selector: '[data-tile="clock"] [data-slot="hour-bead-count"]',
-        read: 'background-color'
-      }
+      바늘: { selector: '[data-tile="clock"] [data-slot="dial-hand"]', read: 'rotate' },
+      구슬: { selector: '[data-tile="clock"] [data-slot="dial-bead"]', read: 'background-color' }
     },
     async () => await expect(clock).not.toContainText('초', { timeout: 6 * SECOND })
   );
+  expect(seen.바늘).toBeGreaterThanOrEqual(MOVING);
   expect(seen.구슬).toBeGreaterThanOrEqual(MOVING);
 });
 
@@ -181,12 +188,11 @@ test('시각이 지나면 내가 넣은 공고만 남아 `개찰 전`이라고 �
   const { at, hours } = recountDay(10);
   const left = hours.filter((hour) => hour > 12);
   const total = left.reduce((sum, hour) => sum + at(hour), 0);
-  const count = clock.locator('[data-slot="strip-count"] [data-slot="strip-number"]');
+  const count = clock.locator('[data-slot="day-head"] [data-slot="tile-number"]');
   await expect(count).toHaveText(items(total));
   const mine = sourceOf(10).filter(({ closesAt }) => closesAt === NEXT_CLOSING).length;
   const passed = clock.getByRole('button', { name: /^12시/ });
   await expect(passed).toHaveAccessibleName(new RegExp(`^12시 ${items(mine)}, 개찰 전$`));
-  await expect(clock.locator('[data-slot="hour-note"]').last()).toHaveText('개찰 전');
 });
 
 test('오늘의 마지막 개찰이 지나면 접힌 칸은 뼈대로 돌아가지 않고 오늘 결과와 다음 마감을 말한다', async ({
@@ -201,8 +207,9 @@ test('오늘의 마지막 개찰이 지나면 접힌 칸은 뼈대로 돌아가�
     async () => await expect(clock).toContainText('오늘 결과', { timeout: 8 * SECOND })
   );
   expect(seen).toEqual({ 뼈대: 0 });
-  await expect(clock.locator('[data-slot="strip-next"]')).toHaveText(/^다음 마감내일 \d+시/);
-  await expect(clock).toContainText(/명단 나오기 전\d+건/);
+  await expect(clock.locator('[data-slot="dial-center"]')).toHaveText(/^다음 마감내일 \d+시/);
+  await pressTile(page, 'clock');
+  await expect(clock.locator('[data-slot="day-lines"]')).toContainText(/명단 나오기 전\d+건/);
 });
 
 test('오늘의 마지막 개찰이 지나도 펼친 시계의 바늘은 결과를 기다리는 그 시각에 머문다', async ({

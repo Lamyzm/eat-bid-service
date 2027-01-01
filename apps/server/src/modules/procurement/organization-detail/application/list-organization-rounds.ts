@@ -10,8 +10,9 @@ import type { RoundSummaryBasis } from "../../../../platform/database/round-summ
 import { organizationId as toOrganizationId } from "../../domain/organization-id";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import {
-  baseRelativeOf,
+  belowFloorRate,
   ledgerFloorOf,
+  rosterValueOf,
   roundOutcomeOf,
   roundWinnerOf,
   type LedgerOutcome,
@@ -47,6 +48,7 @@ export interface ListOrganizationRoundsInput {
 export interface OrganizationRoundPointRecord {
   readonly supplierPartyId: bigint;
   readonly rate: BaseRelativeBidRate;
+  readonly belowFloor: boolean | null;
 }
 
 export interface OrganizationRoundRecord {
@@ -91,18 +93,17 @@ function windowEndOf(around: Temporal.Instant | null, months: 12 | 24, asOf: Tem
 }
 
 /**
- * 명단 투찰을 점으로 옮긴다. 셈은 장부의 내 값·명단과 같은 `baseRelativeOf`(투찰률 × 예정가격 ÷ 기초금액, 반올림)다 — 같은 투찰이 두 화면에서 다른 %가
- * 되지 않는다. 예정가격을 모르거나 기초금액과 같은 축의 금액이 아니면 한 줄도 옮길 수 없으므로 null이다.
+ * 명단 투찰을 점으로 옮긴다. 셈은 장부의 내 값·명단과 같은 `rosterValueOf`다 — 같은 투찰이 두 화면에서 다른 %가 되지 않는다. 예정가격을 모르거나
+ * 기초금액과 같은 축의 금액이 아니면 한 줄도 옮길 수 없으므로 null이다.
  */
 function pointsOf(read: OrganizationRoundRead): readonly OrganizationRoundPointRecord[] | null | undefined {
   if (read.bids === undefined) return undefined;
-  const { plannedAmount, baseAmount } = read.fact;
-  if (plannedAmount === null) return null;
+  if (read.fact.plannedAmount === null) return null;
   const points: OrganizationRoundPointRecord[] = [];
   for (const bid of read.bids) {
-    const rate = baseRelativeOf(bid.bidRate, plannedAmount, baseAmount);
-    if (rate === null) return null;
-    points.push({ supplierPartyId: bid.supplierPartyId, rate });
+    const value = rosterValueOf(bid.amount, bid.bidRate, read.fact);
+    if (value === null) return null;
+    points.push({ supplierPartyId: bid.supplierPartyId, rate: value.rate, belowFloor: belowFloorRate(bid.bidRate, read.fact.floorRate) });
   }
   return points;
 }

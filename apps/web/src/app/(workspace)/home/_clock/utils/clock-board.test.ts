@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { homeResponse, openedRow, waitingRow } from '@/app/(workspace)/home/__fixtures__/home';
 import { closingRow, kst, openAuction } from '@/app/(workspace)/home/__fixtures__/notices';
 import type { MyHomeRowWire, MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
-import { clockBoard, nextText, sideNote } from './clock-board';
+import { clockBoard, faceNote, nextText, sideNote } from './clock-board';
 import { countDay, countToday, type DayList, type DaySummary } from './day-count';
 
 const NOW = Date.parse(kst(10, 42));
@@ -132,7 +132,7 @@ describe('시계 칸의 판', () => {
       expect(shown.slots.map(({ hour, count }) => [hour, count])).toEqual([[10, 1]]);
       expect(shown.total).toMatchObject({ title: '내일 넣을 공고', count: 1 });
       expect(shown.others.map(({ auctionId }) => auctionId)).toEqual(['7']);
-      // 시각 줄이 내일이라 남은 개찰은 오늘 것이라고 밝힌다.
+      // 다이얼이 내일이라 남은 개찰은 오늘 것이라고 밝힌다.
       expect(nextText(shown)).toEqual(
         row.state.kind === 'opened'
           ? { title: '다음 마감', main: '내일 10시', sub: '11월 24일 화요일, 1건' }
@@ -173,6 +173,37 @@ describe('시계 칸의 판', () => {
     const listed = [openAuction('1', kst(14))];
     expect(board({ listed, connected: false }).message).toContain('크롬 확장');
     expect(board({ listed }).message).toBeNull();
+  });
+
+  test('접힌 칸의 한마디는 결과가 들어오는 중에도 이용권이 없다고 말하고, 할 말이 없으면 비운다', () => {
+    const shown = board({
+      listed: [openAuction('1', kst(14))],
+      rows: [openedRow({ openedAt: kst(10) })]
+    });
+    expect(shown.phase).toBe('mid');
+    expect(faceNote(shown)).toBeNull();
+    const [notice] = shown.notices.filter(({ isOpen }) => isOpen);
+    expect(faceNote({ ...shown, notices: [{ ...notice!, valueState: 'no-pass' }] })).toBe(
+      'eatbid 추천 이용권 없음'
+    );
+  });
+
+  test('접힌 칸의 한마디는 수집이 멈춘 시각, 확장 안내, 오늘 낙찰의 차례로 하나만 고른다', () => {
+    const shown = board({ listed: [openAuction('1', kst(14))], connected: false });
+    const noteWith = (
+      line: { readonly label: string; readonly value: string; readonly isStopped: boolean },
+      message = shown.message
+    ) =>
+      faceNote({
+        ...shown,
+        message,
+        total: { ...shown.total, lines: [{ ...line, isWon: false, isKey: true }] }
+      });
+    const stopped = { label: '결과 마지막 수집', value: '어제 18:30', isStopped: true };
+    const won = { label: '오늘 낙찰', value: '2건', isStopped: false };
+    expect(noteWith(stopped)).toBe('결과 마지막 수집 어제 18:30');
+    expect(noteWith(won)).toBe('넣은 공고는 크롬 확장을 연결하면 개찰 전에도 나와요');
+    expect(noteWith(won, null)).toBe('오늘 낙찰 2건');
   });
 
   test('펼친 칸의 한 줄은 결과가 들어오는 중이면 개찰한 공고 수를 말한다', () => {

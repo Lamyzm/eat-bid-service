@@ -1,0 +1,46 @@
+/* 문구가 뜬 자리를 본뜬 그림이다(#1596). 길이는 `figures.css`처럼 그림 원본 1px인 `--u`의 배수이고, 본뜬 화면이 늘 밝아 색도 `--figure-*`만 쓴다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='help-picture'] {
+    overflow: hidden;
+    width: calc(390 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--figure-paper);
+    box-shadow:
+      0 0 0 1px var(--figure-line),
+      0 calc(14 * var(--u)) calc(40 * var(--u)) var(--figure-shadow);
+    font-size: calc(15 * var(--u));
+    line-height: 1.45;
+    color: var(--figure-ink);
+  }
+  [data-slot='help-picture-body'] {
+    padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  }
+  [data-slot='help-sign'] {
+    margin-top: calc(16 * var(--u));
+    font-size: calc(24 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  [data-slot='help-sign-note'] {
+    margin-top: calc(4 * var(--u));
+    color: var(--figure-ink-2);
+  }
+  /* 누를 단추 둘레에 테를 두른다. 글을 열면 한 번 조여든다. */
+  [data-slot='figure-button'][data-press] {
+    box-shadow: 0 0 0 calc(5 * var(--u)) var(--figure-point);
+    animation: help-press 0.42s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+}
+/* 사이트 화면에는 패널보다 낮은 칸에 뜬다. */
+[data-slot='help-picture'][data-site] [data-slot='figure-slab'] {
+  min-height: calc(150 * var(--u));
+}
+@keyframes help-press {
+  from {
+    box-shadow: 0 0 0 calc(22 * var(--u)) transparent;
+  }
+}

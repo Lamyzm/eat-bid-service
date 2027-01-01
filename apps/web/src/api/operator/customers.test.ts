@@ -77,15 +77,15 @@ function oldServer(rejects: (input: { operation: unknown; query?: unknown }) => 
 }
 
 describe('배포가 겹치는 동안의 옛 서버', () => {
-  test('목록이 칸 수 물음을 거절하면 그 물음을 빼고 한 번 더 읽는다', async () => {
+  test('목록이 맡은 지역 물음을 거절하면 칸 수까지만 물어 한 번 더 읽는다', async () => {
     const { inputs, request } = oldServer(({ query }) =>
-      (query as { include?: string }).include === undefined ? null : 400
+      (query as { include?: string }).include === 'seat-areas' ? 400 : null
     );
     const read = await listOperatorCustomersWith(request, { state: 'ending' });
     expect(read.kind).toBe('customers');
     expect(inputs.map((input) => input.query)).toEqual([
-      expect.objectContaining({ state: 'ending', include: 'business-slots' }),
-      expect.not.objectContaining({ include: 'business-slots' })
+      expect.objectContaining({ state: 'ending', include: 'seat-areas' }),
+      expect.objectContaining({ state: 'ending', include: 'business-slots' })
     ]);
   });
 
@@ -109,13 +109,13 @@ describe('배포가 겹치는 동안의 옛 서버', () => {
 });
 
 describe('운영자 고객의 사업장 칸 수', () => {
-  test('목록은 칸 수와 칸에 든 사업장을 늘 함께 물어본다', async () => {
+  test('목록은 칸 수와 칸에 든 사업장, 맡은 지역을 늘 함께 물어본다', async () => {
     const { inputs, request } = recorder({});
     await listOperatorCustomersWith(request, { state: 'over' });
     expect(inputs).toEqual([
       expect.objectContaining({
         operation: operatorCustomerV1Operations.listOperatorCustomers,
-        query: expect.objectContaining({ state: 'over', include: 'business-slots' })
+        query: expect.objectContaining({ state: 'over', include: 'seat-areas' })
       })
     ]);
   });

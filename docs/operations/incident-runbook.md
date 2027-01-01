@@ -97,10 +97,12 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
      보호를 받지 않으므로 매시 :05 회차가 끝난 뒤 띄우고, KST 03시대는 피한다(그 회차의 덤프는 `daily/`에도 30일 복사된다).
      덤프 시간은 2026-09 주석의 40분 남짓 말고 실측이 없고 시한은 90분이다. DB가 열리지 않아 `pg_dump`가 실패하면 증거
      덤프는 건너뛴다(VM 디스크의 `pgdata`는 건드리지 않고 둔다).
-4. 그다음 [`backup-and-restore.md`](backup-and-restore.md) §4다. 먼저 §4.1 일회용 DB 리허설로 덤프가 열리는지
+4. 고객 기록의 5분 사본(`backup/postgres/app/recent/`)도 48시간이 지나면 지워진다. 사고 시각 바로 앞의 것을 함께 받는다.
+   덮는 순서는 [`backup-and-restore.md`](backup-and-restore.md) §4.4다.
+5. 그다음 [`backup-and-restore.md`](backup-and-restore.md) §4다. 먼저 §4.1 일회용 DB 리허설로 덤프가 열리는지
    보고, 운영 복원(§4.2)은 사람이 정한다. 원본에서 다시 만들 수 없는 것은 `app`(사용자 상태)뿐이다.
-5. 손실 허용치는 1시간(매시 덤프)이다. 그 사이 관측은 R2 raw와 `daily-reconcile`이 다시 받는다.
-6. **보안 사고 뒤의 복원이면 복원된 DB 안의 세션도 끊는다.** 덤프에는 그 시점의 로그인 세션이 그대로 들어 있다.
+6. 손실 허용치는 `app`이 5분(5분 사본), 나머지가 1시간(매시 덤프)이다. 그 사이 관측은 R2 raw와 `daily-reconcile`이 다시 받는다.
+7. **보안 사고 뒤의 복원이면 복원된 DB 안의 세션도 끊는다.** 덤프에는 그 시점의 로그인 세션이 그대로 들어 있다.
    §6.1의 세션 무효화를 복원 뒤에 한 번 더 한다.
 
 ## 5. 확장에 값이 안 나옴

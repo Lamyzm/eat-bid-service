@@ -14,8 +14,9 @@ import { Temporal, type Clock, type Money } from "@eatbid/domain";
 
 import type { RoundSummaryBasis } from "../../../platform/database/round-summary/round-summary-basis";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
+import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import { kstDateOf, type KstDate } from "../domain/kst-day";
+import { kstCalendarLookup, type KstDate } from "../domain/kst-day";
 import { kstMonthOf, kstMonthStart, type KstMonth } from "../domain/kst-month";
 import { SELECTABLE_VALUE_MODELS, type SelectableValueModel } from "../domain/value-model-selection";
 import type { AccountReplayRecord, AccountReplayValues, PartyReplayFacts } from "../shared/value-split/application/account-replay-values";
@@ -36,6 +37,8 @@ import type { LedgerResultFactRecord, ResultPeriodReader } from "./result-period
 import { ResultTallies, type ResultSpan } from "./result-period-tally";
 
 export interface MyResultTallyInput {
+  /** 이 요청의 긴 계산이다. 긴 기간은 줄이 많아 줄을 도는 일을 모두 이것으로 나누고(#1451), 취소 신호도 여기 들어 있다. */
+  readonly work: LongComputation;
   readonly workspaceId: bigint;
   /** null이면 계정의 활성 등록 사업장 전부다. 하나라도 이 계정의 것이 아니면 읽기 전에 403이다. */
   readonly businessIds: readonly bigint[] | null;
@@ -46,6 +49,8 @@ export interface MyResultTallyInput {
   readonly withWinner?: boolean;
   /** 참이면 줄마다 방식(K2·V6·B0)별 다시 계산한 값을 칸에 담는다(값 방식 집계, #1241). 같은 재생 성적 읽기에서 고르므로 읽기가 늘지 않는다. */
   readonly withModels?: boolean;
+  /** 있으면 구간 안에서 이 공고만 읽는다. 공고 몇 개를 다시 읽을 때 여러 해의 줄을 모두 읽지 않게 한다. */
+  readonly auctionAttemptIds?: readonly bigint[];
 }
 
 export interface MyResultTallyRecord {
@@ -64,7 +69,7 @@ export function resultWindow(span: ResultSpan, asOf: Temporal.Instant): AuctionL
   return { openedFrom: kstMonthStart(span.fromMonth), openedBefore: monthWindow(span.throughMonth, asOf).openedBefore };
 }
 
-export interface MyResultFactsInput extends Pick<MyResultTallyInput, "span" | "asOf" | "withWinner"> {
+export interface MyResultFactsInput extends Pick<MyResultTallyInput, "work" | "span" | "asOf" | "withWinner" | "auctionAttemptIds"> {
   /** 부르는 쪽이 이미 소유를 판정한 사업장이다. */
   readonly selected: readonly MyLedgerBusiness[];
 }
@@ -118,7 +123,7 @@ export class MyResultTallyReader {
   ) {}
 
   async read(snapshot: UnitOfWork, input: MyResultTallyInput): Promise<MyResultTallyRecord> {
-    return this.readTallies(await this.readRows(snapshot, input), { withModels: input.withModels === true, replayFor: "all" });
+    return this.readTallies(input.work, await this.readRows(snapshot, input), { withModels: input.withModels === true, replayFor: "all" });
   }
 
   /** 사실과 줄만 읽는다. 다시 계산한 값은 읽지 않는다. */
@@ -128,7 +133,7 @@ export class MyResultTallyReader {
       const selected = await selectMyLedgerBusinesses(this.businesses, handle, input.workspaceId, input.businessIds);
       return this.readFacts(handle, { ...input, selected });
     });
-    return { workspaceId: input.workspaceId, selected: read.selected, roundSummary: read.roundSummary, rows: resultRowsOf(read) };
+    return { workspaceId: input.workspaceId, selected: read.selected, roundSummary: read.roundSummary, rows: await resultRowsOf(input.work, read) };
   }
 
   /**
@@ -136,16 +141,16 @@ export class MyResultTallyReader {
    * 값은 계산 전으로 남는다 — 그래서 집합으로 부른 칸의 재생 숫자(`figures().replay`, 방식 비교)는 물은 공고만 센 것이고, 부르는 쪽은 그 칸에서
    * 물은 공고만 읽는다(결과 공고 목록). `withModels`면 방식마다의 값도 담는다(같은 읽기에서 고른다).
    */
-  async readTallies(read: MyResultRowsRecord, options: TallyOptions): Promise<MyResultTallyRecord> {
-    const replay = await this.replay.read({ workspaceId: read.workspaceId, facts: replayFactsOf(read.rows, options.replayFor) });
+  async readTallies(work: LongComputation, read: MyResultRowsRecord, options: TallyOptions): Promise<MyResultTallyRecord> {
+    const replay = await this.replay.read({ workspaceId: read.workspaceId, facts: await replayFactsOf(work, read.rows, options.replayFor), work });
     return {
-      selected: read.selected, tallies: talliesOf(read.rows, replay, options), roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule,
+      selected: read.selected, tallies: await talliesOf(work, read.rows, replay, options), roundSummary: read.roundSummary, replayBuild: replay.build, splitRule: replay.splitRule,
     };
   }
 
   /** 부르는 쪽이 연 스냅숏에서 고른 사업장의 사실을 읽는다. */
   async readFacts(handle: TransactionHandle, input: MyResultFactsInput): Promise<MyResultFactsRecord> {
-    const { selected } = input;
+    const { selected, work, auctionAttemptIds } = input;
     const roundSummary = await this.ledger.roundSummaryBasis(handle);
     const window = resultWindow(input.span, input.asOf);
     const noRounds = roundSummary === null;
@@ -155,22 +160,22 @@ export class MyResultTallyReader {
     const supplierPartyIds = partiesOf(selected);
     const roster = supplierPartyIds.length === 0
       ? []
-      : await this.results.findRosterResultFacts(handle, { ...window, supplierPartyIds, withWinner: input.withWinner === true });
+      : await this.results.findRosterResultFacts(handle, { ...window, supplierPartyIds, auctionAttemptIds, withWinner: input.withWinner === true }, work);
     // 확장 관측 줄은 장부와 같은 읽기다. 관측은 확장이 나온 뒤의 공고에만 있어 구간이 길어도 줄이 적다.
-    const observed = await this.ledgerRows.findObservedRounds(handle, { ...window, registeredBusinessIds: selected.map((business) => business.registeredBusinessId) });
+    const observed = await this.ledgerRows.findObservedRounds(handle, { ...window, auctionAttemptIds, registeredBusinessIds: selected.map((business) => business.registeredBusinessId) });
     return { selected, roundSummary, roster, observed };
   }
 }
 
 /** 명단 줄과 확장 관측 줄을 (공고, 사업장) 하나로 합치고 결과 말을 붙인다. */
-export function resultRowsOf(read: MyResultFactsRecord): readonly ResultRow[] {
-  return mergedLedgerRowsOf<LedgerResultFactRecord, ResultRow>({
+export async function resultRowsOf(work: LongComputation, read: MyResultFactsRecord): Promise<readonly ResultRow[]> {
+  const calendarOf = kstCalendarLookup();
+  const rows = mergedLedgerRowsOf<LedgerResultFactRecord, ResultRow>({
     ...read,
     rosterRow: (fact, registeredBusinessId) => {
       const { outcome, own } = ledgerResultOf(fact);
       return {
-        month: kstMonthOf(fact.openedAt),
-        day: kstDateOf(fact.openedAt),
+        ...calendarOf(fact.openedAt),
         openedAt: fact.openedAt,
         auctionAttemptId: fact.auctionAttemptId,
         registeredBusinessId,
@@ -185,8 +190,7 @@ export function resultRowsOf(read: MyResultFactsRecord): readonly ResultRow[] {
       };
     },
     observedRow: ({ registeredBusinessId, round }, party) => ({
-      month: kstMonthOf(round.openedAt),
-      day: kstDateOf(round.openedAt),
+      ...calendarOf(round.openedAt),
       openedAt: round.openedAt,
       auctionAttemptId: round.auctionAttemptId,
       registeredBusinessId,
@@ -201,6 +205,7 @@ export function resultRowsOf(read: MyResultFactsRecord): readonly ResultRow[] {
       partyFact: party === null ? null : { ...round, supplierPartyId: party },
     }),
   });
+  return work.map(rows, (row) => row);
 }
 
 export interface TallyOptions {
@@ -211,14 +216,20 @@ export interface TallyOptions {
 const isAsked = (row: ResultRow, replayFor: TallyOptions["replayFor"]) => replayFor === "all" || replayFor.has(row.auctionAttemptId);
 
 /** 다시 계산한 값을 물을 업체 사실이다. */
-export function replayFactsOf(rows: readonly ResultRow[], replayFor: TallyOptions["replayFor"]): readonly PartyReplayFacts[] {
-  return rows.flatMap((row) => row.partyFact !== null && isAsked(row, replayFor) ? [row.partyFact] : []);
+export async function replayFactsOf(work: LongComputation, rows: readonly ResultRow[], replayFor: TallyOptions["replayFor"]): Promise<readonly PartyReplayFacts[]> {
+  const facts: PartyReplayFacts[] = [];
+  for (const row of rows) {
+    if (work.due()) await work.turn();
+    if (row.partyFact !== null && isAsked(row, replayFor)) facts.push(row.partyFact);
+  }
+  return facts;
 }
 
 /** 이미 읽은 다시 계산한 값으로 줄을 칸에 담는다. `replay`는 `replayFactsOf`가 낸 사실을 모두 물은 답이어야 한다. 빠진 공고는 계산 전으로 센다. */
-export function talliesOf(rows: readonly ResultRow[], replay: Pick<AccountReplayRecord, "values" | "unsplit">, options: TallyOptions): ResultTallies {
+export async function talliesOf(work: LongComputation, rows: readonly ResultRow[], replay: Pick<AccountReplayRecord, "values" | "unsplit">, options: TallyOptions): Promise<ResultTallies> {
   const tallies = new ResultTallies();
   for (const row of rows) {
+    if (work.due()) await work.turn();
     const valued = row.partyFact !== null && isAsked(row, options.replayFor);
     tallies.add({
       month: row.month,

@@ -31,6 +31,13 @@ describe("운영자 고객 공개 계약", () => {
     expect(operatorCustomerListCountsSchema.parse({ ...counts, over: 1, unobserved: 2 })).toEqual({ ...counts, over: 1, unobserved: 2 });
   });
 
+  test("맡은 지역은 include=seat-areas로 물을 때만 싣고 지역 없는 고객만 거를 수 있다", () => {
+    expect(operatorCustomerListQuerySchema.parse({ include: "seat-areas", state: "no-area" }))
+      .toEqual({ state: "no-area", changed: "all", sort: "ends", page: 1, include: "seat-areas" });
+    const counts = { all: 1, new: 0, active: 1, ending: 0, expired: 0, noValue: 0, over: 0, unobserved: 0, noArea: 1 };
+    expect(operatorCustomerListCountsSchema.parse(counts)).toEqual(counts);
+  });
+
   test("같은 번호를 등록한 고객의 이름은 물었을 때만 고객 한 명 응답에 온다", () => {
     const { querySchema } = operatorCustomerV1Operations.getOperatorCustomer;
     expect(querySchema.parse(undefined)).toEqual({});

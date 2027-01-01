@@ -6,6 +6,7 @@
 
 import { useEffect, useRef } from 'react';
 
+import { customerQueryMaxLength } from '@/app/(admin)/admin/_utils/customer-query';
 import {
   CHANGED_TEXT,
   CUSTOMER_CHANGED,
@@ -17,7 +18,6 @@ import {
 import { Icons } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 
-import { customerQueryMaxLength } from '../hooks/use-customer-list';
 import { OptionSelect } from './option-select';
 
 /** `최근 변경`·`정렬`이 나타나는 고객 수다. 줄이 적을 때는 쓸 일이 없는 장치가 자리를 차지하지 않게 한다. */

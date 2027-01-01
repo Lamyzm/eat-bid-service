@@ -17,6 +17,7 @@ import type {
 import { roundSummaryOf, type RoundSummaryRelation } from "../../../../platform/database/round-summary/round-summary-relation";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
+import { lowestBidAmount } from "../../shared/roster-amount/infrastructure/drizzle/roster-amount-sql";
 import {
   factOf,
   latestSoloBidCte,
@@ -32,7 +33,7 @@ import { bigintValue, moneyValue } from "./postgres-row-values";
 
 const ids = (values: readonly bigint[]): SQL => sql`${bigintArrayLiteral(values)}::bigint[]`;
 /** 고른 공고만 읽는 조건이다. 낙찰 업체 순위의 `고른 업체의 낙찰 공고`가 그 업체가 딴 공고만 장부 사실로 읽는다 — 구간 전체를 읽지 않는다. */
-const attemptFilter = (column: SQL, attemptIds: readonly bigint[] | undefined): SQL =>
+export const attemptFilter = (column: SQL, attemptIds: readonly bigint[] | undefined): SQL =>
   attemptIds === undefined ? sql`` : sql`and ${column} = any(${ids(attemptIds)})`;
 
 const soloJoin = sql`left join latest_solo_bid solo_bid on solo_bid.auction_attempt_id = summary.auction_attempt_id`;
@@ -44,9 +45,9 @@ const roundColumns = sql`
   -- 예정가격 0은 eaT가 추첨 전·유찰 회차에 보내는 값이라 금액이 아니다(domain-and-data). 모름으로 읽는다.
   nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency,
   rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
-  rounds.lowest_valid_rate::text as lowest_valid_rate,
+  rounds.lowest_valid_rate::text as lowest_valid_rate, rounds.lowest_valid_amount::text as lowest_valid_amount,
   rounds.valid_supplier_count, rounds.solo_bid_code,
-  rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
+  rounds.award_supplier_party_id, rounds.award_rate::text as award_rate, rounds.award_amount::text as award_amount,
   rounds.winner_party_id, rounds.winner_label, rounds.item_label`;
 
 // @plan-waiver large-result owner=#1363 reason="계정의 사업장이 구간 안에 넣은 (공고, 업체) 줄을 모두 받아 장부 규칙이 서버에서 결과를 판정한다. planner는 거르기 전 투찰 수로 예상한다" moveTrigger="한 계정의 한 해 줄이 실제로 5만을 넘거나 운영 평균 3초를 넘으면 판정을 mart로 옮김(docs/operations/read-plan-check.md)"
@@ -74,13 +75,15 @@ export function rosterFactsQuery(rounds: RoundSummaryRelation, input: AuctionLed
       true,
     )}
     select ${roundColumns}, own.supplier_party_id, own.bid_count as own_bid_count,
-           own.lowest_rate::text as own_lowest_rate, own.lowest_valid_rate::text as own_lowest_valid_rate
+           own.lowest_rate::text as own_lowest_rate, own.lowest_amount::text as own_lowest_amount,
+           own.lowest_valid_rate::text as own_lowest_valid_rate
       from rounds
       -- 회차마다 그 명단을 한 번 훑어 업체로 묶는다. 먼저 전부 묶어 두고 붙이면 planner가 CTE인 rounds를 한 줄로 보고 회차마다 묶음을 처음부터
       -- 다시 세어, 줄 수의 제곱으로 느려진다(하루 4,452줄에서 3.4초, #1293).
       cross join lateral (
         select bid.supplier_party_id, count(*)::integer as bid_count,
                min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
+               ${lowestBidAmount(sql`bid`, usableRate(sql`bid`))} as lowest_amount,
                min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
           from core.bid_submission bid
          where bid.auction_revision_id = rounds.auction_revision_id
@@ -136,7 +139,7 @@ export function observedRoundsQuery(rounds: RoundSummaryRelation, input: Auction
       true,
     )}
     select ${roundColumns}, observed.registered_business_id, observed.submitted_amount::text as submitted_amount, ${listedColumns},
-           0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_valid_rate
+           0 as own_bid_count, null::text as own_lowest_rate, null::text as own_lowest_amount, null::text as own_lowest_valid_rate
       from rounds
       join observed on observed.auction_attempt_id = rounds.auction_attempt_id
       ${listed}
