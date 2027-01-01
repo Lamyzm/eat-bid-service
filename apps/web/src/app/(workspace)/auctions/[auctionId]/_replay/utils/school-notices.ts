@@ -47,8 +47,13 @@ export function schoolTitle(notices: SchoolNotices | null, item: string | null):
   return count === 0 ? `이 학교 ${subject}` : `이 학교 ${subject} ${formatCount(count)}`;
 }
 
-export function schoolNote(notices: SchoolNotices, name: string): string {
+/**
+ * 이 학교의 회차는 두 해를 읽는다. 왼쪽의 1년과 섞어 읽지 않게 기간을 먼저 말한다.
+ * @param isCurrent 읽은 두 해가 오늘까지 이어지는지다. 오래된 공고는 그 공고의 앞뒤 두 해라 `최근`이 아니다.
+ */
+export function schoolNote(notices: SchoolNotices, name: string, isCurrent: boolean): string {
+  const span = isCurrent ? '최근 2년 동안' : '이 공고 무렵 2년 동안';
   return notices.kind === 'entered'
-    ? `내 낙찰 ${formatCount(notices.count.mine)}, eatbid 값이었다면 ${formatCount(notices.count.picked)}. 색칠한 칸이 낙찰 자리예요`
-    : `${withJosa(name, '이/가')} 넣은 공고가 없어 전국 값과 실제 낙찰을 비교해요`;
+    ? `${span} 내 낙찰 ${formatCount(notices.count.mine)}, eatbid 값이었다면 ${formatCount(notices.count.picked)}. 색칠한 칸이 낙찰 자리예요`
+    : `${span} ${withJosa(name, '이/가')} 넣은 공고가 없어 전국 값과 실제 낙찰을 비교해요`;
 }

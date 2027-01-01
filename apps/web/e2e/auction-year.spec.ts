@@ -100,6 +100,7 @@ test('사업장이 한 곳이면 고를 단추 없이 이 학교에 넣은 공�
   await openNotice(page, NOTICE.upcoming, { account: '1', open: 'rec' });
   await expect(sheet(page).getByRole('radio')).toHaveCount(0);
   await expect(sheet(page).getByRole('heading')).toHaveText(/^이 학교에 넣은 육류 공고 \d+건$/);
+  await expect(sheet(page)).toContainText(/최근 2년 동안 내 낙찰 \d+건, eatbid 값이었다면 \d+건/);
 
   await openNotice(page, NOTICE.upcoming, { account: '14', open: 'rec' });
   await line(page, '여울목수산').click();
@@ -107,7 +108,7 @@ test('사업장이 한 곳이면 고를 단추 없이 이 학교에 넣은 공�
     .getByText(/^이 학교 \d+건$/)
     .click();
   await expect(sheet(page)).toContainText(
-    '여울목수산이 넣은 공고가 없어 전국 값과 실제 낙찰을 비교해요'
+    '최근 2년 동안 여울목수산이 넣은 공고가 없어 전국 값과 실제 낙찰을 비교해요'
   );
   await expect(sheet(page).getByRole('columnheader', { name: '전국 값' })).toBeVisible();
 });

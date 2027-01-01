@@ -105,6 +105,12 @@
   [data-slot='business-years'] tbody {
     --spacing-row: max(2.75rem, min(4.25rem, calc((100cqh - 11rem) / var(--rows))));
   }
+  /* 휴대폰은 판이 아니라 화면이 스크롤하므로 남은 높이로 늘리지 않는다. */
+  @media (width < 1024px) {
+    [data-slot='business-years'] tbody {
+      --spacing-row: 3.25rem;
+    }
+  }
   [data-slot='business-years'] tr[data-picked] > * {
     background: var(--eb-brand-weak);
   }

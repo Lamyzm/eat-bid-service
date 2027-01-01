@@ -73,7 +73,12 @@ function BusinessLine({
   readonly onPick: (businessId: string) => void;
 }) {
   const textOf = (key: keyof BusinessCount) =>
-    counted === 'waiting' ? <Skeleton className='ml-auto h-4 w-9' /> : (counted?.[key] ?? '–');
+    counted === 'waiting' ? (
+      // 마우스를 올린 줄의 바탕이 뼈대의 기본 색과 같아 한 단 짙게 둔다.
+      <Skeleton className='ml-auto h-4 w-9 bg-line' />
+    ) : (
+      (counted?.[key] ?? '–')
+    );
   return (
     <TableRow data-picked={isPicked || undefined} className='relative'>
       <TableHead scope='row' className='w-full max-w-0 min-w-21 max-sm:pl-2 @md/table:w-auto'>

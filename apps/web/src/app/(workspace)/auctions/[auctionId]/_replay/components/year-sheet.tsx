@@ -14,6 +14,7 @@ import { useStanding } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-s
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { itemNameOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
 import type { ReadState } from '@/app/(workspace)/auctions/[auctionId]/_utils/read-state';
+import { reachesNow } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
 import { useListedRounds, useSchoolNotices } from '../hooks/use-school-notices';
 import type { YearView } from '../hooks/use-year-view';
 import { useBusinessYears } from '../hooks/use-year-wins';
@@ -34,7 +35,7 @@ export function YearSheet({
   /** 고른 달이다. 고르지 않았으면 null이다. */
   readonly month: string | null;
 }) {
-  const { notice } = useAuctionScope();
+  const { notice, asOf } = useAuctionScope();
   const { businesses, pick } = useStanding();
   const school = useSchoolNotices(standing);
   const found = school.kind === 'ready' ? school.value : null;
@@ -61,7 +62,9 @@ export function YearSheet({
               onPick={pickSheet}
             />
           ) : null}
-          {isSchool && found !== null ? schoolNote(found, standing.name) : null}
+          {isSchool && found !== null
+            ? schoolNote(found, standing.name, reachesNow(notice.openedAt, asOf))
+            : null}
         </>
       }
       resetKey={sheet}
