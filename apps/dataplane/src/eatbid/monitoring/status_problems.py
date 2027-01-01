@@ -14,6 +14,7 @@ from datetime import datetime
 from .explanation import Explanation, urgency_for, urgency_for_age
 from .notify import age_text, parse_instant
 from .state import UNOBSERVED, OpenViolation
+from .tracked import TrackedIssue
 
 OK, WARN, FAIL = "✅", "⚠️", "❌"
 
@@ -127,3 +128,31 @@ def problem_block(problems: Sequence[OpenViolation], now: datetime) -> str:
         block += line
         used += len(line)
     return block
+
+
+def handed_over_block(
+    handed_over: Sequence[tuple[OpenViolation, TrackedIssue]], now: datetime
+) -> str:
+    """issue로 넘긴 위반 구획. issue·기대마다 한 줄이며 급함 문장 대신 넘긴 이유를 적는다.
+
+    왜 따로 접는가: 넘긴 위반이 "일주일 넘게 그대로"로 매번 되풀이되면 새 문제가 그 아래에 묻힌다(#536). 그렇다고 빼 버리면
+    issue가 멈춘 것도 보이지 않는다. 그래서 줄 하나로 남기되 판정(✅·⚠️)과 "살펴볼 곳" 수에는 넣지 않는다.
+    한 건짜리 줄은 detail을 함께 적는다 — 행을 가르는 key가 없는 기대(planned-release-age)는 넘긴 뒤 수가 늘어도
+    같은 key라서, detail이 없으면 늘어난 것이 보이지 않는다.
+    """
+    if not handed_over:
+        return ""
+    groups: dict[tuple[int, str], list[OpenViolation]] = {}
+    reasons: dict[int, str] = {}
+    for item, issue in sorted(handed_over, key=lambda pair: pair[0].first_seen_at):
+        groups.setdefault((issue.issue, item.expectation_key), []).append(item)
+        reasons[issue.issue] = issue.reason
+    lines = [f"↪ issue로 넘긴 문제 {len(handed_over)}건 — 고칠 일에서 처리 중, 원인이 사라지면 저절로 닫힘"]
+    for (number, _), items in sorted(groups.items()):
+        what = _problem_explanation(items[0]).what
+        count = f" — {len(items)}건" if len(items) > 1 else ""
+        line = f"· #{number} {_age_range(items, now)} · {what}{count}\n   넘긴 이유: {reasons[number]}"
+        if len(items) == 1 and items[0].detail:
+            line += f"\n   지금: {items[0].detail}"
+        lines.append(line)
+    return "\n".join(lines)
