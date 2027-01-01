@@ -23,6 +23,11 @@ export function bigintArrayLiteral(values: readonly bigint[]): string {
   return `{${values.map((value) => value.toString(10)).join(",")}}`;
 }
 
+/** 조회가 `array_to_string(열, ',')`으로 낸 bigint 목록을 되돌린다. driver가 `bigint[]`를 배열로 줄 때와 글로 줄 때가 있어 조회가 먼저 글로 좁힌다. */
+export function joinedBigints(joined: string): readonly bigint[] {
+  return joined === "" ? [] : joined.split(",").map(BigInt);
+}
+
 /**
  * 문자열 목록을 PostgreSQL 배열 파라미터 하나로 옮긴다.
  *
