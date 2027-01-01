@@ -26,7 +26,14 @@ const VIEW = { mode: 'trend', shown: {}, added: [] } as unknown as PastView;
 describe('지난 낙찰의 eatbid 줄', () => {
   test('추천 한 줄만 서고 처음부터 켜지며, 값과 낙찰 여부는 서버가 준 것이다', () => {
     const lines = pastLines(
-      { rounds: ROUNDS, businesses: [], standing: STANDING, values: VALUES, region: null },
+      {
+        rounds: ROUNDS,
+        now: null,
+        businesses: [],
+        standing: STANDING,
+        values: VALUES,
+        region: null
+      },
       VIEW
     ).filter(({ name }) => name.startsWith('eatbid'));
     expect(lines.map(({ name, on }) => ({ name, on }))).toEqual([
@@ -45,7 +52,7 @@ describe('넣지 않은 이 공고에서 받은 추천', () => {
     amount: '886200.00'
   });
   const [recommended] = pastLines(
-    { rounds: ROUNDS, businesses: [], standing: STANDING, values, region: null },
+    { rounds: ROUNDS, now: null, businesses: [], standing: STANDING, values, region: null },
     VIEW
   ).filter(({ key }) => key === 'eatbid');
   const [, opened] = ROUNDS;

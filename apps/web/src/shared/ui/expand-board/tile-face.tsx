@@ -4,7 +4,9 @@
  */
 import type { ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
+import { Toggle } from '@/shared/ui/toggle';
 
 import type { TileTone } from './board-tile';
 import { EntryNumber } from './entry-number';
@@ -98,6 +100,34 @@ export function LegendMark({
       <span aria-hidden data-tile-tone={tone} className={className} />
       {children}
     </span>
+  );
+}
+
+/** 누르면 그림에서 그 줄이 꺼지고 켜지는 범례다. 칸 전체를 덮은 누름 자리보다 앞에 서서, 눌러도 칸이 펼쳐지지 않는다. */
+export function LegendToggle({
+  className,
+  pressed,
+  onPressedChange,
+  children
+}: {
+  /** 표지의 색과 모양이다. */
+  readonly className: string;
+  readonly pressed: boolean;
+  readonly onPressedChange: (pressed: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Toggle
+      variant='outline'
+      size='sm'
+      data-slot='legend-toggle'
+      pressed={pressed}
+      onPressedChange={onPressedChange}
+      className='not-aria-pressed:bg-transparent not-aria-pressed:text-ink-3'
+    >
+      <span aria-hidden className={cn('size-2.5 shrink-0', className, !pressed && 'opacity-35')} />
+      <span className='truncate'>{children}</span>
+    </Toggle>
   );
 }
 

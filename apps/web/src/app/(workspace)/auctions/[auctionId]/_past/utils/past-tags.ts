@@ -8,6 +8,7 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
+import type { NowColumn } from './now-column';
 import type { PastScale } from './past-scale';
 import type { PastSeries } from './past-series';
 
@@ -64,6 +65,24 @@ export function pastTags(input: {
   });
   const most = Math.max(1, Math.floor((room - top - EDGE * 2) / TAG_STEP) + 1);
   return stackTags(read.slice(0, most), room, top);
+}
+
+/** `이번` 열의 값표다. 이름은 사업장이 아니라 넣은 값인지 추천인지를 말한다. */
+export function nowTags(input: {
+  readonly scale: PastScale;
+  readonly now: NowColumn;
+  readonly room?: number;
+  readonly top?: number;
+}): readonly PastTag[] {
+  const { scale, now, room = scale.height, top = 0 } = input;
+  return stackTags(
+    now.marks.flatMap(({ key, look, name, rate }) => {
+      const place = scale.placeNow(rate);
+      return place === null ? [] : [{ key, look, name, text: rateDigits(rate), from: place.y }];
+    }),
+    room,
+    top
+  );
 }
 
 function stackTags(

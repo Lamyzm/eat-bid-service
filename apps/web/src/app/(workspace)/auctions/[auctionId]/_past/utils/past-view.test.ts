@@ -4,6 +4,7 @@ import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round'
 
 import {
   firstView,
+  roundsAround,
   shownIndexOf,
   shownRounds,
   toCompare,
@@ -65,5 +66,25 @@ describe('지난 낙찰에서 고른 것', () => {
     expect(four.map(({ party }) => party)).toEqual(['b', 'c', 'd']);
     expect(toneOf(four, 'b')).toBe(1);
     expect(toneOf(four, 'd')).toBe(0);
+  });
+});
+
+describe('접힌 그림에 세울 공고', () => {
+  const idsOf = (openId: string, room: number) =>
+    roundsAround(rounds, openId, room).map(({ auctionId }) => auctionId);
+
+  test('지난 공고를 열면 앞뒤가 함께 보인다', () => {
+    expect(idsOf('3', 3)).toEqual(['2', '3', '4']);
+    expect(idsOf('3', 4)).toEqual(['1', '2', '3', '4']);
+  });
+
+  test('끝의 공고면 모자란 쪽을 반대쪽으로 채운다', () => {
+    expect(idsOf('1', 3)).toEqual(['1', '2', '3']);
+    expect(idsOf('6', 3)).toEqual(['4', '5', '6']);
+  });
+
+  test('지난 공고가 아니면 최근 공고를, 자리가 넉넉하면 모두 세운다', () => {
+    expect(idsOf('9', 3)).toEqual(['4', '5', '6']);
+    expect(idsOf('1', 10)).toHaveLength(6);
   });
 });

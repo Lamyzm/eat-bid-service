@@ -1,6 +1,6 @@
 /**
- * @module 책임: 지역 낙찰의 0.1%p 막대 분포를 크게 그린다. 견줄 값이 든 막대만 호박색이고, 견줄 값과 가운데 값에 세로줄과 숫자를 단다. 막대를 짚으면 범위와
- * 건수가 뜬다.
+ * @module 책임: 지역 낙찰의 0.1%p 막대 분포를 크게 그린다. 고른 사업장의 값이 든 막대는 그 값의 색, 견줄 낙찰값이 든 막대는 호박색이다. 막대를 짚으면 범위와 건수가
+ * 뜬다.
  */
 'use client';
 
@@ -9,13 +9,16 @@ import { useMemo, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 
+import type { OwnMark } from '../hooks/use-own-mark';
 import type { Reference } from '../hooks/use-reference';
 import { barAt, type MarketBar, type MarketShape } from '../utils/bars';
-import { spreadPins, type SpreadPin } from '../utils/spread';
+import { spreadPins } from '../utils/spread';
+import { SpreadPins } from './spread-pins';
 
 const BARS = 48;
 /** 축의 왼쪽 끝이 하한율보다 이만큼(%p) 낮다. 하한율 90%면 87.8%부터 92.6%까지다. */
 const BELOW_FLOOR_RATE = 2.2;
+const OWN_BAR = { mine: 'bg-plot-mine', eatbid: 'bg-plot-k2' } as const;
 
 function rangeText({ from, to }: MarketBar): string {
   return `${from.toFixed(1)}~${to.toFixed(1)}%`;
@@ -24,10 +27,12 @@ function rangeText({ from, to }: MarketBar): string {
 export function SpreadChart({
   market,
   floorRate,
+  own,
   reference
 }: {
   readonly market: MarketShape;
   readonly floorRate: number;
+  readonly own: OwnMark | null;
   readonly reference: Reference | null;
 }) {
   const [pointed, setPointed] = useState<number | null>(null);
@@ -36,6 +41,7 @@ export function SpreadChart({
   const bars = useMemo(() => market.barsOf(from, BARS, 1), [market, from]);
   const highest = Math.max(1, ...bars.map(({ count }) => count));
   const hit = barAt(bars, reference?.rate.at ?? null);
+  const ownHit = barAt(bars, own?.rate.at ?? null);
   const ticks = Array.from({ length: 6 }, (_, index) => Math.ceil(from) + index).filter(
     (value) => value < to
   );
@@ -53,7 +59,11 @@ export function SpreadChart({
             <span
               className={cn(
                 'w-full rounded-t-badge transition-[height] duration-(--motion-duration-panel)',
-                index === hit ? 'bg-plot-won' : 'bg-plot-market',
+                index === ownHit && own !== null
+                  ? OWN_BAR[own.kind]
+                  : index === hit
+                    ? 'bg-plot-won'
+                    : 'bg-plot-market',
                 index === pointed && 'brightness-90'
               )}
               style={{ height: `${(bar.count / highest) * 100}%` }}
@@ -73,12 +83,7 @@ export function SpreadChart({
           </span>
         )}
       </div>
-      <div className='lg:hidden'>
-        <Pins pins={spreadPins(market, reference, { from, to, room: 0.24 })} />
-      </div>
-      <div className='max-lg:hidden'>
-        <Pins pins={spreadPins(market, reference, { from, to, room: 0.14 })} />
-      </div>
+      <SpreadPins pins={spreadPins(market, reference, own)} from={from} to={to} />
       <div aria-hidden className='absolute inset-x-0 top-full pt-2'>
         {ticks.map((value) => (
           <span
@@ -111,36 +116,4 @@ export function SpreadChart({
       </table>
     </div>
   );
-}
-
-/** 좁은 그림에서는 글이 차지하는 몫이 커 글의 방향이 달라진다. 폭마다 따로 놓고 하나만 보인다. */
-function Pins({ pins }: { readonly pins: readonly SpreadPin[] }) {
-  return pins.map(({ key, text, name, at, side, lowered }) => (
-    <div
-      key={key}
-      className={cn(
-        'pointer-events-none absolute inset-y-0 w-0 border-l-2',
-        key === 'reference' ? 'border-plot-won-ink' : 'border-ink-3'
-      )}
-      style={{ left: `${at * 100}%` }}
-    >
-      <p
-        className={cn(
-          'absolute text-table leading-tight whitespace-nowrap text-ink-2',
-          side === 'left' ? 'right-2.5 text-right' : 'left-2',
-          lowered ? 'top-9' : 'top-0'
-        )}
-      >
-        <b
-          className={cn(
-            'block text-heading leading-tight font-bold tabular-nums',
-            key === 'reference' ? 'text-plot-won-ink' : 'text-ink-1'
-          )}
-        >
-          {text}
-        </b>
-        {name}
-      </p>
-    </div>
-  ));
 }

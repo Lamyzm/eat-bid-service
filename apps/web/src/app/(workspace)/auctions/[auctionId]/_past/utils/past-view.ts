@@ -50,6 +50,11 @@ export function firstView(items: readonly AuctionItemAtom[]): PastView {
   };
 }
 
+/** 사람이 켜거나 끈 줄이면 그대로, 아니면 그 줄의 처음 값이다. */
+export function lineShown(shown: PastView['shown'], key: string, first: boolean): boolean {
+  return shown[key] ?? first;
+}
+
 export function comparedOf(
   view: Pick<PastView, 'compared'>,
   rounds: readonly Round[]
@@ -67,6 +72,18 @@ export function shownRounds(
   if (mode === 'compare')
     return everyAwarded.filter(({ auctionId }) => compared.includes(auctionId));
   return recent ? awarded.slice(-RECENT_COUNT) : awarded;
+}
+
+/** 접힌 그림에 세울 공고다. 지금 연 공고가 지난 공고 가운데 하나면 그 앞뒤가 함께 보이고, 아니면 최근 공고가 선다. */
+export function roundsAround(
+  rounds: readonly Round[],
+  openId: string,
+  room: number
+): readonly Round[] {
+  const at = rounds.findIndex(({ auctionId }) => auctionId === openId);
+  const end = at === -1 ? rounds.length : Math.min(rounds.length, at + Math.ceil(room / 2));
+  const start = Math.max(0, end - room);
+  return rounds.slice(start, Math.max(end, start + room));
 }
 
 /** 날짜순에서 보던 공고를 비교에 넣어 데려간다. 자리가 없으면 가장 앞의 공고가 빠진다. */

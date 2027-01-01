@@ -1,6 +1,5 @@
 /**
- * @module 책임: 지난 낙찰 그림에 세울 값의 줄 — 실제 낙찰, 기준 사업장, eatbid 추천, 전국 값, 하한 — 을 회차마다 값을 찾는 꼴로 만든다. 전국 값은 사업장이
- * 넣지 않은 공고에만 있고 공고끼리 잇지 않는다.
+ * @module 책임: 접힌 지난 낙찰 그림에 세울 값의 줄 — 실제 낙찰, 기준 사업장, eatbid 추천 — 을 회차마다 값을 찾는 꼴로 만든다.
  */
 import {
   RECOMMENDED_NAME,
@@ -8,7 +7,6 @@ import {
 } from '@/entities/value-method/utils/recommended-name';
 
 import {
-  NATIONAL_NAME,
   offeredIn,
   type EatbidValues
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
@@ -76,16 +74,7 @@ export function faceSeries(
       rateOf: (round) => round.win?.rate ?? null,
       tagOf: (round) => round.win?.name ?? '실제 낙찰'
     },
-    recommendedSeries(values),
-    {
-      key: 'national',
-      name: NATIONAL_NAME,
-      look: LOOKS.national,
-      joined: false,
-      rateOf: (round) =>
-        pointOf(round, party) === null ? values.of(round.auctionId).national : null,
-      tagOf: () => NATIONAL_NAME
-    }
+    recommendedSeries(values)
   ];
   return seenSeries(all, rounds);
 }

@@ -19,6 +19,8 @@ const TRIM_FROM = 8;
 /** 공고 비교는 업체마다 점을 세우므로 명단의 이 비율까지 축에 담는다. */
 const CROWD_SHARE = 0.92;
 const TICK_SPACE = 34;
+/** 이번 값과 축 끝 사이에 남기는 폭(%p)이다. */
+const NOW_ROOM = 0.2;
 /** 1%p가 이보다 낮게(px) 눌리면 달마다의 차이가 보이지 않는다. 하한율이 다른 공고 때문에 눌렸다면 그 공고를 축 밖으로 보낸다. */
 const FLAT = 40;
 /** 축 밖의 값을 세모 곁에 적는 한 줄의 높이다. 첫 줄은 그림 위 여백을 나눠 쓴다. */
@@ -52,6 +54,8 @@ export interface PastScale {
   readonly ticks: readonly { readonly value: number; readonly y: number; readonly text: string }[];
   /** 하한을 모르는 공고는 하한과 차이를 낼 수 없어 null이다. */
   readonly place: (rate: Rate, round: Round) => PastPlace | null;
+  /** 명단이 나오기 전 이번 값의 자리다. 하한을 몰라 하한과 차이 보기에서는 null이다. */
+  readonly placeNow: (rate: Rate) => PastPlace | null;
   /** 세모 곁에 숫자로 적을 값이다. 아래에 값 표가 있거나 그림이 낮아 적을 자리가 없으면 비어 있다. */
   readonly beyondOf: (round: Round) => readonly BeyondValue[];
 }
@@ -112,6 +116,18 @@ function rangeOf(
     : [lowest - BELOW_FLOOR, Math.max(trimmed + ABOVE_WIN, crowd)];
 }
 
+/** 이번 값이 끝에 붙지 않게 조금 더 담는다. */
+function widened(
+  [low, high]: readonly [number, number],
+  also: readonly Rate[]
+): readonly [number, number] {
+  const values = also.map(({ at }) => at);
+  return [
+    Math.min(low, ...values.map((value) => value - NOW_ROOM)),
+    Math.max(high, ...values.map((value) => value + NOW_ROOM))
+  ];
+}
+
 /** 실제 낙찰은 그림 아래 달마다 적혀 있어 다시 적지 않는다. 하한까지 축 아래인 공고는 칸이 비어 있어 세모 위에 적는다. */
 function outsideOf(
   round: Round,
@@ -144,11 +160,15 @@ export function pastScale(input: {
   readonly wide?: boolean;
   /** 아래에 표가 없는 그림이 세우는 줄이다. 축 밖의 값을 세모 곁에 적을 자리를 남긴다. */
   readonly told?: readonly ToldLine[];
+  /** 지난 공고와 함께 축에 담을 이번 값이다. */
+  readonly also?: readonly Rate[];
 }): PastScale {
-  const { rounds, height, offset = false, wide = false, told = [] } = input;
-  const full = rangeOf(rounds, offset, wide);
+  const { rounds, height, offset = false, wide = false, told = [], also = [] } = input;
+  const full = widened(rangeOf(rounds, offset, wide), offset ? [] : also);
   const flat = !wide && !offset && height / (full[1] - full[0]) < FLAT;
-  const range = flat ? rangeOf(usualRounds(rounds, input.basis ?? rounds), offset, wide) : full;
+  const range = flat
+    ? widened(rangeOf(usualRounds(rounds, input.basis ?? rounds), offset, wide), also)
+    : full;
   const [low, high] = range;
   const found = rounds.map((round) => outsideOf(round, told, offset, range));
   const above = mostOutside(found, 'above');
@@ -162,6 +182,10 @@ export function pastScale(input: {
   const { top, bottom } = roomy ? wanted : plain;
   // 그림이 아무리 낮아도 높은 값이 위에 선다.
   const { toPixel } = linearScale([high, low], [top, Math.max(top + 1, height - bottom)]);
+  const placed = (value: number): PastPlace => ({
+    y: toPixel(Math.max(low, Math.min(high, value))),
+    beyond: value > high ? 'up' : value < low ? 'down' : null
+  });
   const step = ((high - low) * TICK_SPACE) / (height - top - bottom) > 0.5 ? 1 : 0.5;
   const first = Math.ceil(low / step);
   const ticks = Array.from({ length: Math.max(0, Math.floor(high / step) - first + 1) })
@@ -181,11 +205,8 @@ export function pastScale(input: {
     beyondOf: (round) => (roomy ? outsideOf(round, told, offset, range) : []),
     place(rate, round) {
       const value = shiftOf(rate, round, offset);
-      if (value === null) return null;
-      return {
-        y: toPixel(Math.max(low, Math.min(high, value))),
-        beyond: value > high ? 'up' : value < low ? 'down' : null
-      };
-    }
+      return value === null ? null : placed(value);
+    },
+    placeNow: ({ at }) => (offset ? null : placed(at))
   };
 }

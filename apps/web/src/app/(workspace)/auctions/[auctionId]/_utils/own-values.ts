@@ -3,9 +3,10 @@
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { hasOwnValue } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
-import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { cutRateOf, gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { hasOwnValue } from './eatbid-value';
+import type { OwnBusiness } from './names';
+import { cutRateOf, gapOf, ratePercent, type Rate } from './rate';
+import { wonDigits } from './won';
 
 export interface MoneyRate {
   readonly rate: Rate;
@@ -122,4 +123,19 @@ export function valuesAfter(
     })),
     businesses
   );
+}
+
+/** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
+export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
+  return (
+    ratePercent(bid.rate) === ratePercent(offer.rate) ||
+    wonDigits(bid.amount) === wonDigits(offer.amount)
+  );
+}
+
+/** 넣은 값과 다른 추천이다. */
+export function otherOffer({ bid, eatbid }: OwnValue): MoneyRate | null {
+  return bid === null || eatbid.kind !== 'value' || isSameValue(bid, eatbid.value)
+    ? null
+    : eatbid.value;
 }

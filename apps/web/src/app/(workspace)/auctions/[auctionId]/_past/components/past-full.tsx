@@ -15,14 +15,17 @@ import { useValuesOf } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-v
 import { valuedAuctionIds } from '@/app/(workspace)/auctions/[auctionId]/_utils/first-reads';
 import { pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { firmsOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/round-book';
+import { useNowColumn } from '../hooks/use-now-column';
 import { usePastRegion } from '../hooks/use-past-region';
 import { usePastRounds } from '../hooks/use-past-rounds';
-import { usePastView, type PastPicks } from '../hooks/use-past-view';
+import type { PastPicks } from '../hooks/use-past-view';
 import { useShownRounds } from '../hooks/use-shown-rounds';
 import { flipParty, namePick } from '../utils/line-pick';
+import { sharesItem } from '../utils/now-column';
 import { hasMixedFloor } from '../utils/past-cells';
 import { shownIndexOf } from '../utils/past-view';
 import { pastLines } from '../utils/past-lines';
+import { spansYears } from '../utils/round-head';
 import { namesStateOf, nameRows } from '../utils/round-names';
 import { PastNames } from './past-names';
 import { PastRead } from './past-read';
@@ -30,9 +33,8 @@ import { PastStage } from './past-stage';
 import { PastTools } from './past-tools';
 import './past-full.css';
 
-export default function PastFull() {
-  const { notice } = useAuctionScope();
-  const picks = usePastView(notice.items);
+/** 고른 것은 칸이 들고 있다. 접으면 이 내용은 사라지지만 고른 것은 남는다. */
+export default function PastFull({ picks }: { readonly picks: PastPicks }) {
   const rounds = usePastRounds(picks.view.items);
   return (
     <ReadFull state={rounds} title='이 학교 지난 낙찰'>
@@ -55,10 +57,12 @@ function PastBoard({
   const outcome = useOutcome();
   const region = usePastRegion();
   const [hovered, setHovered] = useState<string | null>(null);
+  const coming = useNowColumn();
 
   const { rounds, newestFirst, choices, roster } = useShownRounds(view, timed, all);
   const { book, waiting, failed } = roster;
   const compare = view.mode === 'compare';
+  const now = compare || !sharesItem(view.items, notice.items) ? null : coming;
 
   // 날짜순은 접힌 칸이 물은 것과 같은 공고를 물어 받은 답을 그대로 쓴다.
   const values = useOfferedValues(
@@ -75,11 +79,17 @@ function PastBoard({
 
   const { shown, mode, added } = view;
   const lines = useMemo(
-    () => pastLines({ rounds, businesses, standing, values, region }, { shown, mode, added }),
-    [rounds, businesses, standing, values, region, shown, mode, added]
+    () => pastLines({ rounds, now, businesses, standing, values, region }, { shown, mode, added }),
+    [rounds, now, businesses, standing, values, region, shown, mode, added]
   );
-  const active = shownIndexOf(rounds, hovered, view.picked);
-  const pickedRound = rounds[shownIndexOf(rounds, view.picked)];
+  const isNow = (auctionId: string | null) => now !== null && auctionId === now.auctionId;
+  const active = isNow(hovered ?? view.picked)
+    ? rounds.length
+    : shownIndexOf(rounds, hovered, view.picked, notice.auctionId);
+  const onNow = isNow(view.picked);
+  const pickedRound = onNow
+    ? undefined
+    : rounds[shownIndexOf(rounds, view.picked, notice.auctionId)];
 
   const ownParty = standing?.supplierPartyId ?? null;
   const own = useMemo(
@@ -119,6 +129,8 @@ function PastBoard({
         <div data-slot='past-head'>
           <PastRead
             round={rounds[active]}
+            now={active === rounds.length ? now : null}
+            year={spansYears(rounds)}
             naming={{ item: several, floorRate: hasMixedFloor(rounds) }}
           />
           <PastTools
@@ -144,12 +156,14 @@ function PastBoard({
           <PastStage
             picture={{
               rounds,
+              now,
               lines,
               active,
               compare,
               offset: view.offset,
               joined: view.joined
             }}
+            openId={notice.auctionId}
             items={several}
             uncounted={waiting || failed}
             nameOf={nameOf}
@@ -163,6 +177,7 @@ function PastBoard({
       </TileSide>
       <PastNames
         round={pickedRound}
+        nowDay={onNow ? (now?.monthDay ?? null) : null}
         rows={names}
         firms={firms}
         own={own}

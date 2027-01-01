@@ -7,9 +7,10 @@ import { memo } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { cellOf, type PastCell } from '../utils/past-cells';
+import type { NowColumn } from '../utils/now-column';
+import { cellOf, nowCellOf, type PastCell } from '../utils/past-cells';
 import type { PastLine } from '../utils/past-lines';
-import { headOf } from '../utils/round-head';
+import { headOf, OPEN_NOTICE } from '../utils/round-head';
 
 const TONE: Record<PastCell['tone'], string> = {
   won: 'rounded-badge bg-plot-won font-semibold text-tile-on-won',
@@ -20,12 +21,16 @@ const TONE: Record<PastCell['tone'], string> = {
 
 export const PastTable = memo(function PastTable({
   rounds,
+  now,
+  openId,
   lines,
   compare,
   items,
   offset
 }: {
   readonly rounds: readonly Round[];
+  readonly now: NowColumn | null;
+  readonly openId: string;
   readonly lines: readonly PastLine[];
   readonly compare: boolean;
   /** 날짜 아래에 품목을 적는가다. */
@@ -41,10 +46,12 @@ export const PastTable = memo(function PastTable({
             <span className='sr-only'>값의 이름</span>
           </th>
           {rounds.map((round, index) => {
-            const head = headOf(rounds, index, { compare, items });
+            const head = headOf(rounds, index, { compare, items, openId });
             return (
               <th key={round.auctionId} scope='col' className='p-0 pb-1 font-semibold'>
-                {head?.year == null ? null : (
+                {head?.open === true ? (
+                  <span className='block text-brand-strong leading-4'>{OPEN_NOTICE}</span>
+                ) : head?.year == null ? null : (
                   <span className='block text-ink-3 leading-4'>{head.year}</span>
                 )}
                 <span
@@ -64,6 +71,11 @@ export const PastTable = memo(function PastTable({
               </th>
             );
           })}
+          {now === null ? null : (
+            <th scope='col' className='p-0 pb-1 font-bold text-ink-1'>
+              이번
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -83,9 +95,18 @@ export const PastTable = memo(function PastTable({
                 </td>
               );
             })}
+            {now === null ? null : <NowCell {...nowCellOf(line, now, offset)} />}
           </tr>
         ))}
       </tbody>
     </table>
   );
 });
+
+function NowCell({ text, tone }: PastCell) {
+  return (
+    <td className='p-0 whitespace-nowrap'>
+      <span className={TONE[tone]}>{text}</span>
+    </td>
+  );
+}

@@ -9,7 +9,12 @@ import type { BusinessCell } from '@/app/(workspace)/auctions/[auctionId]/_utils
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { rateDigits, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { wonDigits, wonText } from '@/app/(workspace)/auctions/[auctionId]/_utils/won';
-import type { EatbidCell, MoneyRate, OwnValue } from './own-values';
+import {
+  otherOffer,
+  type EatbidCell,
+  type MoneyRate,
+  type OwnValue
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 
 /** 사업장을 등록한 차례로 세운다. 응답에 없는 사업장은 값이 없는 줄로 남겨, 칸이 빠진 것을 사업장이 없는 것으로 읽지 않게 한다. */
 export function inRegisteredOrder(
@@ -30,21 +35,6 @@ export function inRegisteredOrder(
 }
 
 const enteredIn = (rows: readonly OwnValue[]) => rows.filter(({ bid }) => bid !== null).length;
-
-/** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
-export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
-  return (
-    ratePercent(bid.rate) === ratePercent(offer.rate) ||
-    wonDigits(bid.amount) === wonDigits(offer.amount)
-  );
-}
-
-/** 넣은 값과 다른 추천이다. */
-export function otherOffer({ bid, eatbid }: OwnValue): MoneyRate | null {
-  return bid === null || eatbid.kind !== 'value' || isSameValue(bid, eatbid.value)
-    ? null
-    : eatbid.value;
-}
 
 export function floorRateReason(floorRate: string | null): string {
   return `하한율 ${Number(floorRate ?? '88')}% 공고는 값이 없어요`;
