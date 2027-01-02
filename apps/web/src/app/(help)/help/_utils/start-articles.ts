@@ -55,7 +55,7 @@ export const START_ARTICLES: readonly HelpArticle[] = [
     slug: 'sign-in-and-register',
     title: '로그인하고 사업장 등록하기',
     lead: 'Google 계정으로 로그인하고 사업자번호를 적으면 돼요. 휴대폰에서도 할 수 있어요.',
-    words: '가입 구글 사업자번호 사업자등록번호 회원가입 이용 신청 업체 추가 업체 등록',
+    words: '가입 구글 사업자번호 사업자등록번호 회원가입 이용 신청 업체 추가 업체 등록 번호 바꾸기',
     steps: [
       {
         id: 'login',
@@ -84,7 +84,7 @@ export const START_ARTICLES: readonly HelpArticle[] = [
     lead: '이용권이 있으면 계약한 지역의 공고에 eatbid 추천이 나와요.',
     before:
       '사업장을 아직 등록하지 않았으면 [로그인하고 사업장 등록하기](sign-in-and-register)를 먼저 해요.',
-    words: '계좌 돈 결제 요금 이용권과 입금 이용권 발급 이용권 받기',
+    words: '계좌 돈 결제 요금 이용권과 입금 이용권 발급 이용권 받기 전화번호 바꾸기',
     todo: [
       '**내 계정**의 **로그인과 연락처** 칸에서 **번호 적기**로 연락받을 번호를 남겨요.',
       '담당자가 그 번호로 전화해 입금할 계좌를 알려 드려요.',

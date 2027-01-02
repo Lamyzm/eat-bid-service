@@ -13,6 +13,7 @@ import { HELP_ARTICLES } from '@/app/(help)/help/_utils/help-shelves';
 import { findHelp } from './find-help';
 
 const first = (typed: string) => findHelp(typed)[0]?.href;
+const slugs = (typed: string) => findHelp(typed).map(({ href }) => href.replace('/help/', ''));
 const STATES = Object.values(CUSTOMER_STATES);
 
 describe('도움말 찾기', () => {
@@ -65,7 +66,50 @@ describe('도움말 찾기', () => {
   test('낱말의 차례가 글과 달라도 모두 든 글을 찾는다', () => {
     expect(first('업체 추가')).toBe('/help/sign-in-and-register');
     expect(first('크롬 압정')).toBe('/help/install');
-    expect(findHelp('크롬 zzzz')).toEqual([]);
+  });
+
+  test.each([
+    ['값이 안 나와요', ['value-not-yet', 'value-not-offered']],
+    ['값이 안나와요', ['value-not-yet', 'value-not-offered']],
+    ['금액이 안 들어가요', ['fill-amount']],
+    ['안 보여요', ['open-panel', 'value-not-yet', 'value-not-offered']],
+    ['설치', ['install', 'fill-amount', 'open-panel']],
+    ['엣지', ['install']],
+    ['휴대폰', ['sign-in-and-register']],
+    ['88', ['value-not-offered']],
+    ['품목', ['value-notices']],
+    ['입금', ['value-pass-waiting', 'value-pass-ended', 'extend']],
+    ['계좌', ['value-pass-waiting', 'extend', 'value-pass-ended']],
+    ['e 단추가 없어요', ['open-panel', 'fill-amount']]
+  ])('고객이 적을 말 `%s`에는 그 답만 나온다', (typed, answers) => {
+    expect(slugs(typed)).toEqual(answers);
+  });
+
+  test.each([
+    ['로그인이 안 돼요', ['eatbid-sign-in', 'eat-sign-in']],
+    ['로그인이 안 돼요?', ['eatbid-sign-in', 'eat-sign-in']],
+    ['로그인 안되요', ['eatbid-sign-in', 'eat-sign-in']],
+    ['확장이 안 보여요', ['open-panel']],
+    ['사업자번호 바꾸기', ['firm-unobserved', 'sign-in-and-register']],
+    ['사업자번호를 바꾸려면', ['firm-unobserved', 'sign-in-and-register']],
+    ['전화번호', ['value-pass-waiting', 'extend']],
+    ['전화번호 바꾸기', ['value-pass-waiting', 'extend']],
+    ['설치가 안 돼요', ['install']],
+    ['어떻게 해지하나요', ['cancel']]
+  ])('조사와 말끝이 붙은 `%s`에도 그 답만 나온다', (typed, answers) => {
+    expect(slugs(typed)).toEqual(answers);
+  });
+
+  test('낱말이 모두 든 글이 없으면 많이 든 글부터 내고, 증상만 같은 글은 뺀다', () => {
+    expect(first('구글 계정 메일 바꾸기 zzzz')).toBe('/help/other-account');
+    expect(slugs('크롬 zzzz')).toEqual(['install']);
+    expect(slugs('압정이 없어요 zzzz')).toEqual(['open-panel']);
+  });
+
+  test('아직 답이 정해지지 않은 말에는 관계없는 글을 내지 않는다', () => {
+    expect(findHelp('얼마예요')).toEqual([]);
+    expect(findHelp('환불')).toEqual([]);
+    expect(findHelp('환불해 주세요')).toEqual([]);
   });
 
   test('아직 옮기지 않은 화면 글은 옛 설명서의 그 자리로 간다', () => {

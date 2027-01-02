@@ -6,7 +6,7 @@ export const PASS_ARTICLES: readonly HelpArticle[] = [
     slug: 'extend',
     title: '이용권 연장하기',
     lead: '만료일 전에 입금하면 쓰던 그대로 이어서 쓸 수 있어요.',
-    words: '연장 기간 갱신 더 쓰기',
+    words: '연장 기간 갱신 더 쓰기 전화번호 바꾸기',
     todo: [
       '**내 계정**의 **로그인과 연락처** 칸에 연락받을 번호가 있는지 확인해요.',
       '담당자가 그 번호로 전화해 입금 방법을 알려 드려요.',

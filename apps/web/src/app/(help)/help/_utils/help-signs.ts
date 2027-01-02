@@ -189,7 +189,8 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
       '**eatbid 로그인**을 눌러요.',
       '사업장을 등록한 Google 계정으로 로그인해요.',
       'eaT 공고 상세 화면으로 돌아와요. 닫혀 있으면 **eatbid 열기**를 눌러요.'
-    ]
+    ],
+    words: '로그인이 안 돼요'
   },
   'eat-sign-in': {
     lead: 'eaT에 로그인하지 않았거나 로그인이 풀렸을 때 나와요.',
@@ -197,7 +198,8 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
       '같은 크롬 창에서 eaT에 로그인해요.',
       '넣을 공고의 상세 화면을 열어요.',
       '닫혀 있으면 **eatbid 열기**를 눌러요.'
-    ]
+    ],
+    words: '로그인이 안 돼요'
   },
   'eat-open-detail': {
     lead: '공고 상세가 아닌 eaT 화면을 보고 있을 때 나와요.',
@@ -254,7 +256,8 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
     facts: [
       '번호가 틀렸으면 **번호 다시 넣기**를 눌러 맞는 번호로 다시 등록해요.',
       '번호가 맞으면 그대로 두면 돼요. 이 번호로 투찰한 공고가 개찰되면 성적이 나와요.'
-    ]
+    ],
+    words: '번호 바꾸기'
   },
   'value-pass-ending': {
     lead: '이용권 만료일까지 7일이 남으면 사업장 이름 옆에 만료일이 나와요.',

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 찾기 칸에 적은 말로 도움말 글을 고른다(#1713). 화면에 뜬 글을 그대로 적으면 그 답이 맨 앞에 온다. 전화로 불러 주는 대로 적거나 기억나는 만큼만 적어도 찾도록 띄어쓰기와
- * 점을 빼고 견준다.
+ * 문장 부호를 빼고 견준다.
  */
 import { buildHelpArticleRoute, type HelpLinkRoute } from '@/routing/help';
 
@@ -25,7 +25,8 @@ interface FindText extends FoundHelp {
 function flat(text: string): string {
   return text
     .replace(/\]\([a-z-]+\)/g, '')
-    .replace(/[\s.,·*[\]\u00a0]/g, '')
+    .replace(/[\s.,?!·*[\]\u00a0]/g, '')
+    .replaceAll('되요', '돼요')
     .toLowerCase();
 }
 
@@ -50,14 +51,42 @@ const TEXTS: readonly FindText[] = [
 /** 날짜와 곳 수는 사람마다 다르다. */
 const withoutNumbers = (text: string) => text.replace(/[\d-]/g, '');
 
+const wordsOf = (typed: string) => typed.split(/\s+/).map(flat).filter(Boolean);
+const inNames = ({ names }: FindText, word: string) => names.some((name) => name.includes(word));
+/** 본문은 어느 글에나 나오는 말이 많다. 일부만 맞아도 낼 때는 제목과 부르는 말만 본다. */
+const isAbout = (text: FindText, word: string) => inNames(text, word) || text.words.includes(word);
+
+/** 낱말이 많이 든 글, 그 가운데 제목에 많이 든 글부터다. */
+function closestFirst(texts: readonly FindText[], words: readonly string[]) {
+  const count = (text: FindText, holds: typeof isAbout) =>
+    words.filter((word) => holds(text, word)).length;
+  return texts.toSorted(
+    (a, b) => count(b, isAbout) - count(a, isAbout) || count(b, inNames) - count(a, inNames)
+  );
+}
+
 /** 적은 낱말이 흩어져 있어도 모두 든 글이다. */
 function matchEveryWord(typed: string): readonly FindText[] {
-  const words = typed.split(/\s+/).map(flat).filter(Boolean);
+  const words = wordsOf(typed);
   if (words.length < 2) return [];
-  return TEXTS.filter((text) => {
-    const all = [...text.names, text.words, text.body].join(' ');
-    return words.every((word) => all.includes(word));
-  });
+  const every = TEXTS.filter((text) =>
+    words.every((word) => isAbout(text, word) || text.body.includes(word))
+  );
+  return closestFirst(every, words);
+}
+
+/** 낱말 끝의 조사와 말끝이다. 잘못 떼어도 남은 앞부분은 원래 낱말이 든 글에 그대로 들어 있어 놓치는 글은 없다. */
+const ENDING = /(?<=..)(?:이|가|을|를|은|는|의|도|에|에서|로|으로|려면|[하해할했].*)$/;
+
+/** 조사와 말끝을 떼고 찾는다. 모두 든 글이 없으면 일부만 든 글이라도 낸다. `안 보여요` 같은 증상만 같은 글은 묻는 일이 달라 뺀다. */
+function matchStems(typed: string): readonly FindText[] {
+  const stems = wordsOf(typed)
+    .map((word) => word.replace(ENDING, ''))
+    .filter((stem) => stem.length > 1);
+  const topics = stems.filter((stem) => !stem.endsWith('요'));
+  const some = TEXTS.filter((text) => topics.some((topic) => isAbout(text, topic)));
+  const every = some.filter((text) => stems.every((stem) => isAbout(text, stem)));
+  return closestFirst(every.length > 0 ? every : some, stems);
 }
 
 function match(query: string, read: (text: string) => string): readonly FindText[] {
@@ -71,11 +100,13 @@ function match(query: string, read: (text: string) => string): readonly FindText
   return [...new Set(ranks.flatMap((fits) => TEXTS.filter(fits)))];
 }
 
-/** 이름이 똑같은 글, 이름에 든 글, 부르는 말에 든 글, 본문에 든 글 차례다. 하나도 없으면 숫자를 빼고, 그래도 없으면 낱말마다 찾는다. */
+/** 이름이 똑같은 글, 이름에 든 글, 부르는 말에 든 글, 본문에 든 글 차례다. 하나도 없으면 숫자를 빼고, 낱말마다 나누고, 조사를 떼어 가며 차례로 더 찾는다. */
 export function findHelp(typed: string): readonly FoundHelp[] {
   const query = flat(typed);
   const found = match(query, (text) => text);
   if (found.length > 0) return found;
   const close = match(withoutNumbers(query), withoutNumbers);
-  return close.length > 0 ? close : matchEveryWord(typed);
+  if (close.length > 0) return close;
+  const every = matchEveryWord(typed);
+  return every.length > 0 ? every : matchStems(typed);
 }
