@@ -33,7 +33,7 @@ export function SeatsSection() {
                 이용권은 하나
               </h2>
               <p>
-                <span className='ln'>사업장마다 다른 추천 값을</span>
+                <span className='ln'>사업장마다 다른 추천값을</span>
                 <span className='ln'>한 계정에서 모두 볼 수 있어요.</span>
               </p>
               <div className='leg'>
