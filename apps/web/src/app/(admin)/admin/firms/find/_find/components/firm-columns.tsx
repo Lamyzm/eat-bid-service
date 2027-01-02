@@ -8,7 +8,7 @@ import { dateText } from '@/shared/lib/kst-text';
 import { formatEokWon, groupDigits } from '@/shared/lib/number-format';
 
 import type { FirmRow } from '../utils/firm-rows';
-import { FirmLink } from './firm-list';
+import { FirmName } from './firm-list';
 import { PickButton } from './firm-picks';
 
 const column = createColumnHelper<FirmRow>();
@@ -97,7 +97,11 @@ export function firmColumns({
             showPlace && '@max-7xl/panel:max-w-44'
           )}
         >
-          <FirmLink id={original.firm.supplierPartyId} name={original.name} />
+          <FirmName
+            id={original.firm.supplierPartyId}
+            name={original.name}
+            hasPhone={original.hasPhone}
+          />
         </div>
       ),
       meta: {

@@ -11,6 +11,11 @@ import { operatorFirmLedgerV1ResponseSchema } from "./firm-ledger.resource";
 export const operatorFirmLedgerQuerySchema = z.strictObject({
   fromMonth: kstMonthTextSchema,
   throughMonth: kstMonthTextSchema,
+  /**
+   * `skip`이면 달마다 고르는 계산식 값을 셈하지 않는다. 학습 값이 없는 줄의 eatbid 값은 `not-computed`가 된다. 줄의 넣은 값·낙찰 값·결과만 쓰는
+   * 화면이 빨리 읽으려고 쓴다.
+   */
+  formula: z.literal("skip").optional(),
 }).meta({ id: "OperatorFirmLedgerQuery" });
 
 /**

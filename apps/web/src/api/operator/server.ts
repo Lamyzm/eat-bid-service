@@ -146,7 +146,7 @@ export async function getOperatorFirmPhonesFromServer(
   return await getOperatorFirmPhonesWith(privateServerRequest, { supplierPartyId });
 }
 
-/** 업체 하나의 12달 장부다. 사장님 장부와 같은 무거운 조회 예산을 쓴다. */
+/** 업체 하나의 장부다. 창은 12달을 넘지 않는다. 사장님 장부와 같은 무거운 조회 예산을 쓴다. */
 export async function getOperatorFirmLedgerFromServer(
   input: Omit<OperatorFirmLedgerInput, 'signal'>
 ): Promise<OperatorFirmLedgerRead> {

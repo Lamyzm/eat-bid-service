@@ -1,8 +1,14 @@
 /**
- * @module 책임: 업체 찾기 화면 주소의 묶음, 지역·품목, 보기, 순서, 다시 보이게 한 까닭, 연락 조건, 찾는 이름, 늘린 줄 수를 nuqs parser로 읽는 이름과 기본값을 소유한다. 업체 한 곳을
+ * @module 책임: 업체 찾기 화면 주소의 묶음, 지역·품목, 보기, 순서, 다시 보이게 한 까닭, 연락 조건, 전화번호 조건, 찾는 이름, 늘린 줄 수를 nuqs parser로 읽는 이름과 기본값을 소유한다. 업체 한 곳을
  * 보고 돌아오면 보던 목록이 그대로 나온다(#1676).
  */
-import { createParser, parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server';
+import {
+  createParser,
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsString,
+  parseAsStringLiteral
+} from 'nuqs/server';
 
 import type { OperatorFirmSetAsideReason } from '@/api/operator';
 import { PLACE_ITEMS } from '@/app/(admin)/admin/firms/_listed-firm/utils/place';
@@ -91,6 +97,8 @@ export const firmListSearchParsers = {
   sort: parseAsFirmSort,
   shown: parseAsArrayOf(parseAsStringLiteral(SET_ASIDE_REASONS)).withDefault([]),
   contact: parseAsArrayOf(parseAsStringLiteral(CONTACT_FILTERS)).withDefault([]),
+  // 켜면 전화번호가 적힌 업체만 남는다.
+  phone: parseAsBoolean.withDefault(false),
   q: parseAsString.withDefault(''),
   // 업체 한 곳을 보고 돌아와도 늘린 줄과 보던 자리가 남는다.
   rows: parseAsRows.withDefault(ROWS)
@@ -104,6 +112,7 @@ export interface FirmListSearch {
   /** 처음에는 빼 두는 까닭 가운데 다시 보이게 한 것이다. */
   readonly shown: OperatorFirmSetAsideReason[];
   readonly contact: ContactFilter[];
+  readonly phone: boolean;
   readonly q: string;
   /** 지금까지 늘린 줄 수다. */
   readonly rows: number;

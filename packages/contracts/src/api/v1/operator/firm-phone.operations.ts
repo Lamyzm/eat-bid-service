@@ -7,6 +7,7 @@ import { createOperationRegistry, defineOperation, pathParameter } from "../../o
 import {
   chooseOperatorFirmPhoneCommandSchema,
   operatorFirmPhoneEntrySeenQuerySchema,
+  operatorFirmPhoneHoldersSchema,
   operatorFirmPhoneSourceKindSchema,
   operatorFirmPhonesSchema,
   saveOperatorFirmPhoneCommandSchema,
@@ -30,6 +31,26 @@ const successResponses = { 200: { description: "업체 한 곳의 전화번호 �
 const unlessChanged = "그 칸이 그사이 바뀌었으면 쓰지 않고 지금 칸을 돌려준다.";
 
 export const operatorFirmPhoneV1Operations = {
+  // `firms/{supplierPartyId}`와 겹치지 않게 업체 번호 자리 밖에 둔다.
+  listOperatorFirmPhoneHolders: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["firm-phone-holders"] },
+    operationId: "listOperatorFirmPhoneHolders",
+    implementationOwner: "server",
+    summary: "전화번호가 하나라도 적혀 있는 업체의 번호 목록이다. 전화번호 자체는 싣지 않는다.",
+    tags,
+    pathSchema: z.undefined(),
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: { 200: { description: "전화번호가 있는 업체 목록", schema: operatorFirmPhoneHoldersSchema } },
+    problemResponses: {
+      ...unauthenticatedProblemResponse,
+      403: problemResponses[403],
+      500: problemResponses[500],
+      503: problemResponses[503],
+    },
+  }),
   getOperatorFirmPhones: defineOperation({
     method: "get",
     versioning,
@@ -89,6 +110,7 @@ export const operatorFirmPhoneV1Operations = {
 } as const;
 
 export const operatorFirmPhoneV1OperationRegistry = createOperationRegistry([
+  operatorFirmPhoneV1Operations.listOperatorFirmPhoneHolders,
   operatorFirmPhoneV1Operations.getOperatorFirmPhones,
   operatorFirmPhoneV1Operations.saveOperatorFirmPhone,
   operatorFirmPhoneV1Operations.removeOperatorFirmPhone,

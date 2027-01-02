@@ -11,6 +11,8 @@ interface PhoneWrite {
 }
 
 export interface FirmPhoneStore {
+  /** 전화번호가 하나라도 적힌 업체다. */
+  holders(transaction: TransactionHandle): Promise<readonly bigint[]>;
   /** 통화와 연락 기록 쓰기와 같은 잠금이다. */
   lockFirm(transaction: TransactionHandle, supplierPartyId: bigint): Promise<void>;
   /** 출처의 차례로 온다. 업체가 없으면 null이다. */

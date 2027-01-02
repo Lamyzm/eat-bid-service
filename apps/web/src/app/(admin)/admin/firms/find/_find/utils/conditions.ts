@@ -21,7 +21,14 @@ export interface ChangedCondition {
   readonly undo: FirmListChange;
 }
 
-export const FIRST_CONDITIONS: FirmListChange = { shown: null, contact: null, sort: null };
+export const FIRST_CONDITIONS: FirmListChange = {
+  shown: null,
+  contact: null,
+  phone: null,
+  sort: null
+};
+
+const PHONE_NAME = '전화번호 있는 업체만';
 
 const CONTACT_NAME: Readonly<Record<ContactFilter, string>> = {
   contacted: '연락한 업체만',
@@ -77,8 +84,13 @@ export function changedConditions(
       label: textOf(reason).show,
       undo: without(view, search, reason)
     }));
+  const phone =
+    view.phonesRead && search.phone
+      ? [{ id: 'phone', label: PHONE_NAME, undo: { phone: null } }]
+      : [];
   return [
     ...contact,
+    ...phone,
     ...shown,
     ...(isFirstSort(view) ? [] : [{ id: 'sort', label: sortName(view.sort), undo: { sort: null } }])
   ];
@@ -120,7 +132,15 @@ export function conditionSwitches(
       toggle: on ? changeShown(view, [...search.shown, reason]) : without(view, search, reason)
     };
   });
-  return [...contact, ...reasons];
+  const phone = {
+    id: 'phone',
+    label: PHONE_NAME,
+    on: view.phonesRead && search.phone,
+    disabled: !view.phonesRead,
+    count: null,
+    toggle: { phone: !search.phone }
+  };
+  return [...contact, phone, ...reasons];
 }
 
 /** 목록 이름 옆에 적는 글이다. 어떤 순서로 섰는지는 처음 순서일 때만 적는다. 바꾼 순서는 그 옆의 해제 단추에 이름이 있다. */

@@ -12,6 +12,7 @@ import { awardBars } from '../utils/award-bars';
 import type { FirmRow } from '../utils/firm-rows';
 import { AwardBarLegend, AwardBarPair } from './award-bars';
 import { PickButton } from './firm-picks';
+import { PhoneMark } from './phone-mark';
 
 /** 좁으면 이름, 투찰 수, 막대가 위에서 아래로 서고 담기 단추는 이름 옆에 남는다. */
 const LINE =
@@ -83,7 +84,7 @@ function FirmLine({
       )}
     >
       <div className='min-w-0'>
-        <FirmLink id={firm.supplierPartyId} name={name} />
+        <FirmName id={firm.supplierPartyId} name={name} hasPhone={row.hasPhone} />
         {note.length === 0 ? null : <FactLine facts={note} className='text-label text-ink-2' />}
       </div>
       <p className='text-control tabular-nums @2xl/panel:text-end @max-2xl/panel:col-span-2 @max-2xl/panel:text-ink-2'>
@@ -99,12 +100,30 @@ function FirmLine({
   );
 }
 
+/** 이름과 그 옆의 전화번호 표시다. */
+export function FirmName({
+  id,
+  name,
+  hasPhone
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly hasPhone: boolean;
+}) {
+  return (
+    <div className='text-body'>
+      <FirmLink id={id} name={name} />
+      <PhoneMark has={hasPhone} />
+    </div>
+  );
+}
+
 /** 상호는 뒤쪽이 서로 다르다. 길어도 자르지 않고 줄을 바꾼다. */
-export function FirmLink({ id, name }: { readonly id: string; readonly name: string }) {
+function FirmLink({ id, name }: { readonly id: string; readonly name: string }) {
   return (
     <Link
       href={buildFirmRoute(id)}
-      className='block text-body font-bold break-keep wrap-anywhere underline-offset-4 hover:underline'
+      className='text-body font-bold break-keep wrap-anywhere underline-offset-4 hover:underline'
     >
       {name}
     </Link>

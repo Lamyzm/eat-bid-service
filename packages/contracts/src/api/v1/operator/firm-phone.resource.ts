@@ -9,6 +9,7 @@ import { kstDateTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { phoneNumberTextSchema } from "../../../atoms/phone-number";
+import { maxOperatorListedFirms } from "./firm-list.resource";
 
 /** 번호를 얻은 곳을 직접 적을 때의 글자 수 상한이다. DB check(`operator_firm_phone_source_text_when_other`)와 같은 값이다. */
 export const operatorFirmPhoneSourceTextMaxLength = 40;
@@ -95,6 +96,15 @@ export const operatorFirmPhoneEntrySeenQuerySchema = z.strictObject({
   seen: z.union([instantTextSchema, z.literal("none")]),
 }).meta({ id: "OperatorFirmPhoneEntrySeenQuery" });
 
+/**
+ * 전화번호가 하나라도 적혀 있는 업체들이다. 목록에서 표시하고 거르는 데만 쓰므로 번호와 출처는 싣지 않는다. 전화하지 않을 업체의 번호는 저장하지 않아
+ * 따로 빼지 않는다.
+ */
+export const operatorFirmPhoneHoldersSchema = z.strictObject({
+  supplierPartyIds: z.array(positiveBigintTextSchema).max(maxOperatorListedFirms),
+}).meta({ id: "OperatorFirmPhoneHolders" });
+
+export type OperatorFirmPhoneHoldersV1Response = z.infer<typeof operatorFirmPhoneHoldersSchema>;
 export type OperatorFirmPhoneSourceKind = z.infer<typeof operatorFirmPhoneSourceKindSchema>;
 export type OperatorFirmPhoneSource = z.infer<typeof operatorFirmPhoneSourceSchema>;
 export type OperatorFirmPhoneClearedReason = z.infer<typeof operatorFirmPhoneClearedReasonSchema>;

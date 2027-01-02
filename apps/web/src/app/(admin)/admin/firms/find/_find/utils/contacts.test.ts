@@ -39,6 +39,7 @@ const FIRST: FirmListSearch = {
   sort: null,
   shown: [],
   contact: [],
+  phone: false,
   q: '',
   rows: ROWS
 };
@@ -46,12 +47,13 @@ const response = firmListResponse({ firms: ['1', '2', '3', '4'].map((id) => firm
 
 function view(search: Partial<FirmListSearch>, contacts: typeof CONTACTS | null = CONTACTS) {
   return findView({
-    rows: firmRows(response, contacts),
+    rows: firmRows(response, contacts, null),
     grouping: 'ready',
     reasons: reasonsOf(response),
     recommendableCounted: countsRecommendable(response),
     occupied: new Map(),
     contactsRead: contacts !== null,
+    phonesRead: false,
     search: { ...FIRST, ...search }
   });
 }

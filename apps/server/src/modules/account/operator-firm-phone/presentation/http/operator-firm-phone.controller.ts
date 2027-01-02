@@ -17,6 +17,7 @@ import {
   operatorFirmPhoneV1Operations,
   type ChooseOperatorFirmPhoneCommand,
   type OperatorFirmPhoneEntrySeenQuery,
+  type OperatorFirmPhoneHoldersV1Response,
   type OperatorFirmPhoneSourceKind,
   type OperatorFirmPhonesV1Response,
   type SaveOperatorFirmPhoneCommand,
@@ -31,9 +32,10 @@ import { ResponseSchema } from "../../../../../platform/http/response-schema.int
 import { StandardSchemaPipe } from "../../../../../platform/http/standard-schema.pipe";
 import { FirmPhoneOwnerNotFound, FirmPhonesUnavailable, type FirmPhoneFailure } from "../../application/firm-phone-failures";
 import { ManageFirmPhones, type FirmPhones } from "../../application/manage-firm-phones";
-import { seenEntryOf, toFirmPhonesResponse } from "./operator-firm-phone.presenter";
+import { seenEntryOf, toFirmPhoneHoldersResponse, toFirmPhonesResponse } from "./operator-firm-phone.presenter";
 
 const read = operatorFirmPhoneV1Operations.getOperatorFirmPhones;
+const holders = operatorFirmPhoneV1Operations.listOperatorFirmPhoneHolders;
 const save = operatorFirmPhoneV1Operations.saveOperatorFirmPhone;
 const remove = operatorFirmPhoneV1Operations.removeOperatorFirmPhone;
 const choose = operatorFirmPhoneV1Operations.chooseOperatorFirmPhone;
@@ -61,6 +63,23 @@ export class OperatorFirmPhoneController {
     @Param("supplierPartyId", new StandardSchemaPipe(read.pathSchema.shape.supplierPartyId)) rawId: string,
   ): Promise<OperatorFirmPhonesV1Response> {
     return this.run(this.phones.read(BigInt(rawId)));
+  }
+
+  @Get(holders.handlerPath)
+  @ApiOperation({ operationId: holders.operationId, summary: holders.summary })
+  @ApiResponse({ status: 200, description: holders.successResponses[200].description })
+  @ApiResponse({ status: 401, description: holders.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: holders.problemResponses[403].description })
+  @ApiResponse({ status: 500, description: holders.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: holders.problemResponses[503].description })
+  @ResponseSchema(holders.successResponses[200].schema)
+  async listHolders(): Promise<OperatorFirmPhoneHoldersV1Response> {
+    try {
+      return toFirmPhoneHoldersResponse(await this.runner.run(this.phones.holders()));
+    } catch (error) {
+      if (error instanceof FirmPhonesUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" }, { cause: error });
+      throw error;
+    }
   }
 
   @Put(save.handlerPath)

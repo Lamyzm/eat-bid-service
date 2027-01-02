@@ -136,6 +136,8 @@ export interface FindView {
   readonly firstSort: FirmSort;
   /** 통화 목록을 읽어 연락 조건과 연락 순서를 쓸 수 있는지다. */
   readonly contactsRead: boolean;
+  /** 전화번호가 있는 업체를 읽어 그 조건을 쓸 수 있는지다. */
+  readonly phonesRead: boolean;
   /** 추천이 나오는 공고를 센 결과라 그 비율을 보이고 그 순서로 세울 수 있는지다. */
   readonly recommendableCounted: boolean;
   /** 점 그래프로 볼 수 있는지다. 평균과 견준 값이 없으면 점을 놓을 자리가 없고, 이름으로 찾은 몇 곳은 그림으로 견줄 것이 없다. */
@@ -150,15 +152,20 @@ export function findView(input: {
   readonly reasons: readonly OperatorFirmSetAsideReason[];
   readonly occupied: OccupiedPlaces;
   readonly contactsRead: boolean;
+  readonly phonesRead: boolean;
   readonly recommendableCounted: boolean;
   readonly search: FirmListSearch;
 }): FindView {
-  const { rows, grouping, contactsRead, recommendableCounted } = input;
+  const { rows, grouping, contactsRead, phonesRead, recommendableCounted } = input;
   // 연락을 읽지 못했으면 연락 조건이 켜진 주소도 그 조건 없이 읽는다. 연락한 업체가 한 곳도 없는 것으로 보이지 않게 한다.
   const search = contactsRead ? input.search : { ...input.search, contact: [] };
   const open = OPEN_GROUPS[grouping];
   const group = open.includes(search.group) ? search.group : (open[0] ?? 'all');
-  const inContact = rows.filter((row) => fitsContact(row.contact, search.contact));
+  // 전화번호 목록을 읽지 못했으면 연락 조건과 같이 그 조건 없이 읽는다.
+  const onlyPhone = phonesRead && search.phone;
+  const inContact = rows.filter(
+    (row) => fitsContact(row.contact, search.contact) && (!onlyPhone || row.hasPhone)
+  );
   const wide = inContact.filter((row) => kept(row, search.shown));
   const pool = wide.filter((row) => inGroup(group, row));
   const places = countPlaces(pool, input.occupied);
@@ -208,6 +215,7 @@ export function findView(input: {
     sort,
     firstSort: first,
     contactsRead,
+    phonesRead,
     recommendableCounted,
     dotsOpen,
     shape: search.view === 'dots' && !dotsOpen ? 'list' : search.view

@@ -45,6 +45,7 @@ export const operatorQueryKeys = {
   firms: () => [...operatorQueryKeys.all(), 'firms'] as const,
   // 업체 한 곳의 명령이 업체 갈래를 무효화할 때마다 전국 목록을 다시 받지 않게 따로 둔다. 목록은 화면에 들어올 때 다시 읽는다.
   firmList: () => [...operatorQueryKeys.all(), 'firm-list'] as const,
+  firmPhoneHolders: () => [...operatorQueryKeys.all(), 'firm-phone-holders'] as const,
   firmBoard: (supplierPartyId: string) => [...operatorQueryKeys.firms(), supplierPartyId] as const,
   firm: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'board'] as const,

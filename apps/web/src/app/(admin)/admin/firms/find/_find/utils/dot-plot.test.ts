@@ -10,7 +10,8 @@ const at = (id: string, bidCount: number, percent: number | null) =>
     bidCount,
     standing: { bidsMany: false, awardedFew: false, awardedPercentOfAverage: percent }
   });
-const rowsOf = (...firms: ReturnType<typeof firm>[]) => firmRows(firmListResponse({ firms }), null);
+const rowsOf = (...firms: ReturnType<typeof firm>[]) =>
+  firmRows(firmListResponse({ firms }), null, null);
 
 describe('투찰 수 눈금', () => {
   test('유난히 많이 넣은 몇 곳은 끝에 모으고 끝 눈금에 더하기를 붙인다', () => {
