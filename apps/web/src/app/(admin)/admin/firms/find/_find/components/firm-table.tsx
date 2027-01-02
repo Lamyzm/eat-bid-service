@@ -21,6 +21,7 @@ interface FirmTableProps {
   readonly showPlace: boolean;
   /** 연락 조건으로 걸렀으면 연락한 날과 연락할 날도 보인다. */
   readonly showContact: boolean;
+  readonly showRecommendable: boolean;
 }
 
 export function FirmTable({
@@ -29,12 +30,13 @@ export function FirmTable({
   onSort,
   periodName,
   showPlace,
-  showContact
+  showContact,
+  showRecommendable
 }: FirmTableProps) {
   const data = useMemo(() => [...rows], [rows]);
   const columns = useMemo(
-    () => firmColumns({ periodName, showPlace, showContact }),
-    [periodName, showPlace, showContact]
+    () => firmColumns({ periodName, showPlace, showContact, showRecommendable }),
+    [periodName, showPlace, showContact, showRecommendable]
   );
   const sorting: SortingState = [{ id: sort.key, desc: sort.descending }];
   const onSortingChange: OnChangeFn<SortingState> = (updater) => {

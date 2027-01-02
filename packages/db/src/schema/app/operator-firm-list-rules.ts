@@ -30,6 +30,8 @@ export const operatorFirmListRuleChange = appSchema.table(
     highBidFloorMultiplier: numeric("high_bid_floor_multiplier", { precision: 6, scale: 4 }).notNull(),
     // 넣은 공고 가운데 한 지역과 한 품목의 몫이 모두 이 이상이면 그 자리에만 넣는 업체로 본다.
     singleSeatShare: share("single_seat_share").notNull(),
+    // 넣은 공고 가운데 eatbid가 값을 내는 공고의 몫이 이보다 적은 업체는 목록에서 뺀다. null이면 이 조건으로는 빼지 않는다.
+    recommendableShareBelow: share("recommendable_share_below"),
     // 이 지역에 한 건이라도 넣은 업체는 목록에서 뺀다. 자리 지역의 code value다(체계 `eat:eligibility-area`).
     excludedAreaCodeValueIds: bigint("excluded_area_code_value_ids", { mode: "bigint" }).array().notNull(),
     changedByPrincipalId: bigint("changed_by_principal_id", { mode: "bigint" }).notNull(),
@@ -49,6 +51,10 @@ export const operatorFirmListRuleChange = appSchema.table(
       "operator_firm_list_rule_change_shares_between",
       sql`${table.awardShareBelow} > 0 and ${table.awardShareBelow} <= 1
         and ${table.singleSeatShare} > 0 and ${table.singleSeatShare} <= 1`,
+    ),
+    check(
+      "operator_firm_list_rule_change_recommendable_share_between",
+      sql`${table.recommendableShareBelow} > 0 and ${table.recommendableShareBelow} <= 1`,
     ),
     // 1이면 하한율 그대로라 거의 모든 투찰이 걸린다.
     check("operator_firm_list_rule_change_multiplier_above_floor", sql`${table.highBidFloorMultiplier} > 1`),

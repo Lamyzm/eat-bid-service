@@ -19,6 +19,7 @@ export const SET_ASIDE_REASONS = [
   'customer',
   'declined',
   'inactive',
+  'few-recommendable',
   'excluded-area',
   'occupied-seat'
 ] as const satisfies readonly OperatorFirmSetAsideReason[];
@@ -30,6 +31,7 @@ export type ContactFilter = (typeof CONTACT_FILTERS)[number];
 export const FIRM_SORT_KEYS = [
   'share',
   'bids',
+  'recommendable',
   'awarded',
   'average',
   'next',

@@ -27,6 +27,7 @@ import {
   operatorSeatConfirmationSchema,
   recordOperatorCallResultCommandSchema,
 } from "./firm-call.resource";
+import { operatorRecommendableBidsQuerySchema } from "./firm-list.resource";
 
 /**
  * 목록과 통화 재료가 함께 싣는 것이다. `today`는 서버가 맡은 날과 다시 연락할 날을 판단한 날짜(KST)이고, `callers`는 줄이 가리키는 운영자의 이름이다.
@@ -162,7 +163,7 @@ export const operatorFirmCallV1Operations = {
     summary: "업체 하나와 통화할 때 보는 것(합계, 번호, 맡은 사람, 목록에서의 자리, 지난 통화, 낙찰값과 가장 가까웠던 공고)을 조회한다.",
     tags,
     pathSchema: firmPathSchema,
-    querySchema: z.undefined(),
+    querySchema: operatorRecommendableBidsQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: { 200: { description: "업체 하나의 통화 재료", schema: operatorCallSheetV1ResponseSchema } },
     problemResponses: firmProblems,

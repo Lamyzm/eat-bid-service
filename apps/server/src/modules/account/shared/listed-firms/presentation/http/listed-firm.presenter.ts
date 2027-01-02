@@ -8,7 +8,11 @@ import { averageAwardCountText, firmItems, type FirmItems } from "../../domain/f
 const itemsWire = (items: FirmItems): OperatorListedFirm["items"] =>
   items.kind === "known" ? { kind: "known", items: [...items.items] } : { kind: items.kind };
 
-export function listedFirmWire({ totals, placement }: ListedFirm): OperatorListedFirm {
+/**
+ * 추천을 받을 수 있는 공고의 수와 그 까닭은 물은 요청에만 싣는다. 배포가 겹치는 동안의 옛 화면은 모르는 key와 까닭이 하나라도 있으면 목록 전체를
+ * 읽지 못한다(time-and-value-contracts §7).
+ */
+export function listedFirmWire({ totals, placement }: ListedFirm, asked: { readonly recommendableBids: boolean }): OperatorListedFirm {
   return {
     supplierPartyId: bigintText(totals.supplierPartyId),
     supplierLabel: totals.supplierLabel,
@@ -22,9 +26,10 @@ export function listedFirmWire({ totals, placement }: ListedFirm): OperatorListe
     highBids: totals.highBids === null
       ? null
       : { bidCount: totals.highBids.bidCount, awardedCount: totals.highBids.awardedCount },
+    ...asked.recommendableBids ? { recommendableBids: totals.recommendableBids } : {},
     mainAreaCodeValueId: totals.mainArea === null ? null : bigintText(totals.mainArea.codeValueId),
     items: itemsWire(firmItems(totals)),
     standing: placement.standing,
-    setAside: [...placement.setAside],
+    setAside: placement.setAside.filter((reason) => asked.recommendableBids || reason !== "few-recommendable"),
   };
 }
