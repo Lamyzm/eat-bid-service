@@ -31,6 +31,7 @@ import { OperatorCallScriptModule } from "./modules/account/operator-call-script
 import { OperatorFirmCallModule } from "./modules/account/operator-firm-call/operator-firm-call.module";
 import { OperatorFirmListModule } from "./modules/account/operator-firm-list/operator-firm-list.module";
 import { OperatorFirmPhoneModule } from "./modules/account/operator-firm-phone/operator-firm-phone.module";
+import { OperatorFirmValueComparisonModule } from "./modules/account/operator-firm-value-comparison/operator-firm-value-comparison.module";
 import { OperatorTrialAccountModule } from "./modules/account/operator-trial-account/operator-trial-account.module";
 import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
@@ -114,6 +115,7 @@ export class AppModule {
         OperatorFirmListModule,
         OperatorFirmCallModule,
         OperatorFirmPhoneModule,
+        OperatorFirmValueComparisonModule,
         OperatorCallScriptModule,
         OperatorTrialAccountModule,
         EntitlementModule,

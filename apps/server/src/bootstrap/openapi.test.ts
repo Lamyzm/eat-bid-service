@@ -345,6 +345,8 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorFirmLedger",
         "getOperatorFirmList",
         "getOperatorFirmPhones",
+        "getOperatorFirmValueComparison",
+        "getOperatorFirmValueComparisons",
         "getOperatorTrialAccount",
         "getOperatorValueOrderBoard",
         "getOrganizationAuctionLedger",
