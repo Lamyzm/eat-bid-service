@@ -61,6 +61,7 @@ spec:
                     ('auction_attempt', 'business_eat_observation', 'auction_attempt_id', false),
                     ('auction_attempt', 'value_split_assignment', 'auction_attempt_id', false),
                     ('supplier_party', 'bid_display_record', 'supplier_party_id', false),
+                    ('supplier_party', 'firm_record_link', 'supplier_party_id', false),
                     ('supplier_party', 'learned_pick_designation', 'supplier_party_id', false),
                     ('supplier_party', 'learned_pick_enablement', 'supplier_party_id', false),
                     ('supplier_party', 'operator_call', 'supplier_party_id', false),

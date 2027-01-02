@@ -7,10 +7,10 @@
 import { z } from "zod";
 
 import { kstMonthTextSchema } from "../../../atoms/calendar";
-import { nonNegativeCountSchema } from "../../../atoms/count";
+import { averageAwardCountTextSchema, nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
-import { averageAwardCountTextSchema, maxOperatorListedFirms } from "./firm-list.resource";
+import { maxOperatorListedFirms } from "./firm-list.resource";
 
 /** 업체 하나의 달별 줄 상한이다. 지금 발행은 12달이고, 기간을 늘려 다시 넣어도 두 해까지 받는다. */
 export const maxOperatorFirmValueComparisonMonths = 24;

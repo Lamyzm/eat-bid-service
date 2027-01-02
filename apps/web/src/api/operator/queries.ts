@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자 업체 검색·고객 목록·연락 기록(고객·업체)·사업장 지역·함께 넣은 고객·업체 한 곳·수집 관제 queryOptions를
- * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서(#1395)와 지역·품목 자리(#1600)도 여기서 읽는다. 사업장 삭제 명령의 정책도 둔다(#1683).
+ * @module 책임: 운영자 업체 검색·고객 목록·연락 기록(고객·업체)·사업장 지역·함께 넣은 고객·업체 한 곳과 투찰 기록 링크(#1737)·수집 관제 queryOptions를
+ * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서(#1395)와 지역·품목 자리(#1600)도 여기서 읽는다. 사업장 삭제와 투찰 기록 링크 명령의 정책도 둔다(#1683·#1737).
  */
 import {
   infiniteQueryOptions,
@@ -23,6 +23,11 @@ import {
 } from './customers';
 import { getOperatorFirmListWith } from './firm-list';
 import { getOperatorFirmPhoneHoldersWith, getOperatorFirmPhonesWith } from './firm-phones';
+import {
+  getOperatorFirmRecordLinkWith,
+  issueOperatorFirmRecordLinkWith,
+  revokeOperatorFirmRecordLinkWith
+} from './firm-record-link';
 import { getOperatorFirmWith } from './firm-sales';
 import { searchOperatorFirmsWith } from './firms';
 import {
@@ -106,6 +111,30 @@ export function createOperatorQueries(request: ContractRequest) {
         staleTime: queryFreshness.operatorFirm,
         // 다른 운영자가 지우거나 바꾼 번호로 전화하지 않게 통화 목록과 같은 주기로 다시 읽는다.
         refetchInterval: operatorCallPoll.interval
+      });
+    },
+    firmRecordLink(supplierPartyId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.firmRecordLink(supplierPartyId),
+        queryFn: ({ signal }) =>
+          getOperatorFirmRecordLinkWith(request, { supplierPartyId, signal }),
+        staleTime: queryFreshness.operatorFirm
+      });
+    },
+    /**
+     * 링크를 오늘부터 다시 열어 둔다. 끄지 않은 링크가 있으면 같은 주소가 온다. 통화하면서 누르므로 인터넷이 끊겨도 기다리지 않고 실패로 끝낸다.
+     */
+    issueFirmRecordLink(supplierPartyId: string) {
+      return mutationOptions({
+        mutationFn: () => issueOperatorFirmRecordLinkWith(request, supplierPartyId),
+        networkMode: 'always'
+      });
+    },
+    /** 이미 보낸 주소도 열리지 않게 한다. 인터넷이 끊기면 기다리지 않는다. 기다리는 동안에는 확인 창을 닫을 수 없다. */
+    revokeFirmRecordLink(supplierPartyId: string) {
+      return mutationOptions({
+        mutationFn: () => revokeOperatorFirmRecordLinkWith(request, supplierPartyId),
+        networkMode: 'always'
       });
     },
     firmShared(supplierPartyId: string) {

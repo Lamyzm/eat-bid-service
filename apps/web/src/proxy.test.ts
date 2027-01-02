@@ -60,6 +60,17 @@ describe('로그인 게이트 proxy', () => {
     }
   });
 
+  it('투찰 기록 링크는 세션 없이 열리고 검색에도 캐시에도 남지 않는다', () => {
+    const path = '/r/abcdefghijkmnpqrstuvwxyz23';
+    for (const signedIn of [true, false]) {
+      const response = proxy(requestFor(path, { signedIn }));
+      expect(redirectTarget(path, { signedIn })).toBeNull();
+      expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect(redirectTarget('/reports')).toBe('/login?next=%2Freports');
+  });
+
   it('시행일로 고른 방침은 세션 없이 열리고 검색에는 나오지 않는다', () => {
     const response = proxy(requestFor('/privacy/2026-12-10'));
     expect(redirectTarget('/privacy/2026-12-10')).toBeNull();

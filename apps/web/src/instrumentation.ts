@@ -1,4 +1,7 @@
+/** @module 책임: 서버 runtime의 Sentry를 켜고 요청 오류를 보고한다. 보내기 전에 투찰 기록 링크의 값을 가린다(ADR 0163). */
 import * as Sentry from '@sentry/nextjs';
+
+import { withoutRecordLinks } from '@/shared/lib/record-link-mask';
 
 const sentryOptions: Sentry.NodeOptions | Sentry.EdgeOptions = {
   // Sentry DSN
@@ -12,6 +15,10 @@ const sentryOptions: Sentry.NodeOptions | Sentry.EdgeOptions = {
 
   // Adjust this value in production, or use tracesSampler for greater control
   tracesSampleRate: 1,
+
+  beforeSend: (event) => withoutRecordLinks(event),
+  beforeSendTransaction: (event) => withoutRecordLinks(event),
+  beforeSendSpan: (span) => withoutRecordLinks(span),
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false

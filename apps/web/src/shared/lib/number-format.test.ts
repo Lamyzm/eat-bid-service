@@ -6,6 +6,7 @@ import {
   flowRuns,
   formatCount,
   formatEokWon,
+  formatExactEokWon,
   formatFlowNumber,
   formatPercent,
   formatPercentPointDelta,
@@ -52,6 +53,14 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatEokWon('18354999')).toBe('1,835만 원');
     expect(formatEokWon('9999')).toBe('9,999원');
     expect(formatEokWon('0.00')).toBe('0원');
+  });
+
+  test('장부와 맞춰 보는 합계는 원 단위까지 적고 0인 자리는 말하지 않는다', () => {
+    expect(formatExactEokWon('104049000.00')).toBe('1억 404만 9,000원');
+    expect(formatExactEokWon('300000000.00')).toBe('3억원');
+    expect(formatExactEokWon('5348100')).toBe('534만 8,100원');
+    expect(formatExactEokWon('100000050')).toBe('1억 50원');
+    expect(formatExactEokWon('0.00')).toBe('0원');
   });
 
   test('열 머리가 단위를 말하는 좁은 표에서는 끝의 %만 뗀다', () => {

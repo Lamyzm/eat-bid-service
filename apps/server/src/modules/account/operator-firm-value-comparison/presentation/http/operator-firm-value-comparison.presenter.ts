@@ -7,7 +7,12 @@ import type {
 } from "@eatbid/contracts";
 
 import { bigintText, instantText } from "../../../../../platform/http/wire";
-import type { ComparedFirm, ComparisonPublication, FirmValueComparison, FirmValueComparisonList } from "../../application/read-firm-value-comparison";
+import type {
+  ComparedFirm,
+  ComparisonPublication,
+  FirmValueComparison,
+  FirmValueComparisonList,
+} from "../../../shared/firm-value-comparison/application/firm-value-comparison-reader";
 
 const publicationWire = (publication: ComparisonPublication): OperatorFirmValueComparisonPublication => ({
   fromMonth: publication.fromMonth,

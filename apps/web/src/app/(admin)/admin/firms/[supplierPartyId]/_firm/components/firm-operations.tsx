@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { OperatorFirmV1Response } from '@/api/operator';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import { NoteBoard } from '@/app/(admin)/admin/_notes/components/note-board';
+import { KakaoPanel } from '@/app/(admin)/admin/firms/_kakao/components/kakao-panel';
 import { firmName } from '@/capabilities/operator-firm-browse';
 
 import { useCallSheet } from '../hooks/use-call-sheet';
@@ -49,6 +50,7 @@ export function FirmOperations({ initialFirm, initialSheet, phones }: FirmOperat
           />
         </div>
         <div className='grid min-w-0 content-start gap-3 @xl/ops:col-start-1 @xl/ops:row-start-3 @6xl/ops:col-start-3 @6xl/ops:row-start-2'>
+          <KakaoPanel supplierPartyId={supplierPartyId} firmLabel={firm.firm.supplierLabel} />
           <OurCustomersPanel customers={firm.ourCustomers} count={firm.ourCustomerCount} />
           <FirmSharedPanel
             supplierPartyId={supplierPartyId}

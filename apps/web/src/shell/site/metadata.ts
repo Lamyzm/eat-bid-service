@@ -55,7 +55,10 @@ type MetadataInput = (
       readonly absoluteTitle?: undefined;
     }
   | {
-      /** 사이트 이름을 뒤에 붙이지 않고 그대로 쓰는 제목이다. 첫 방문 랜딩처럼 제목 안에 이미 사이트 이름이 든 화면만 쓴다. */
+      /**
+       * 사이트 이름을 뒤에 붙이지 않고 그대로 쓰는 제목이다. 첫 방문 랜딩처럼 제목 안에 이미 사이트 이름이 든 화면과, 받은 사람이 자기 업체 이름을 먼저 읽는
+       * 투찰 기록(ADR 0163)만 쓴다.
+       */
       readonly absoluteTitle: string;
       readonly title?: undefined;
     }
@@ -63,13 +66,16 @@ type MetadataInput = (
   readonly description?: string;
   /** 검색·공유에 실릴 공개 화면만 넘긴다. canonical과 공유 카드 주소가 같은 값에서 나온다. */
   readonly path?: `/${string}`;
-  /** 카카오톡 같은 곳에 주소를 보냈을 때 뜰 그림이다. 1200×630으로 그려 `public/share`에 둔다. 적지 않으면 사이트 그림(`SHARE_IMAGE`)이다. */
-  readonly image?: { readonly url: `/share/${string}`; readonly alt: string };
+  /**
+   * 카카오톡 같은 곳에 주소를 보냈을 때 뜰 그림이다. 1200×630으로 그려 `public/share`에 둔다. 적지 않으면 사이트 그림(`SHARE_IMAGE`)이다. `path` 없이
+   * 그림만 넘기면 공유 카드는 짓되 주소를 싣지 않는다. 주소를 아는 사람만 여는 화면이 쓰고, 제 그림이 없으면 `{}`를 넘겨 사이트 그림을 쓴다.
+   */
+  readonly image?: { readonly url?: `/share/${string}`; readonly alt?: string };
 };
 
 /**
  * 화면(page)용이다. 업무·운영·로그인 화면은 제목만 내고 공유 카드는 루트 것을 그대로 물려받는다.
- * 공개 화면(`path`)만 공유 카드를 새로 짓는데, Next는 자식의 `openGraph`를 부모 것과 합치지 않고 통째로 갈아 끼우고 파일 그림은
+ * 공개 화면(`path`)과 공유 그림을 넘긴 화면만 공유 카드를 새로 짓는데, Next는 자식의 `openGraph`를 부모 것과 합치지 않고 통째로 갈아 끼우고 파일 그림은
  * 루트 segment에만 붙으므로 그림(`SHARE_IMAGE`)을 함께 적는다 — 빠뜨리면 그 화면의 공유 카드에서 그림이 사라진다.
  */
 export function constructMetadata({
@@ -81,16 +87,16 @@ export function constructMetadata({
 }: MetadataInput): Metadata {
   const pageTitle: Metadata['title'] =
     absoluteTitle === undefined ? title : { absolute: absoluteTitle };
-  if (path === undefined)
+  if (path === undefined && image === undefined)
     return description === undefined ? { title: pageTitle } : { title: pageTitle, description };
-  const url = new URL(path, SITE_URL).toString();
+  const url = path === undefined ? undefined : new URL(path, SITE_URL).toString();
   const shareTitle = absoluteTitle ?? siteTitle(title);
   const shareDescription = description ?? DESCRIPTION;
   const shareImage = { ...SHARE_IMAGE, ...image };
   return {
     title: pageTitle,
     description: shareDescription,
-    alternates: { canonical: url },
+    alternates: url === undefined ? undefined : { canonical: url },
     openGraph: {
       type: 'website',
       locale: 'ko_KR',

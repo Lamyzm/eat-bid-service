@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { SPEECH_HEIGHT, TALK_STACK } from '../_talk/components/speech-tile';
-import { CallColumns, CallFrame, CallTiles } from './call-frame';
+import { CallColumns, CallFrame, CallPanels, CallTiles } from './call-frame';
 
 const TITLE_ID = 'call-title-loading';
 
@@ -39,7 +39,10 @@ export function CallScreenSkeleton() {
               <Skeleton className='rounded-[24px]' />
               <Skeleton className='rounded-[24px]' />
             </CallTiles>
-            <Skeleton className='h-52 rounded-panel lg:h-auto lg:flex-1' />
+            <CallPanels>
+              <Skeleton className='h-72 rounded-panel @xl/facts:h-auto' />
+              <Skeleton className='h-52 rounded-panel @xl/facts:h-auto' />
+            </CallPanels>
           </>
         }
       />

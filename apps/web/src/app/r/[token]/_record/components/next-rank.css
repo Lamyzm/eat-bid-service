@@ -1,0 +1,241 @@
+/* 낙찰 업체 바로 다음 순위였던 공고의 칸이다(비공개 시안 2027-01 `가`, #1737). 공고 하나에 네모 하나를 놓고, 가까운 셋은 낙찰 값과 넣은 값의 사이를 자로 그린다. */
+@layer theme, base, components, utilities;
+@layer components {
+  [data-slot='record-tile'][data-tile='next-rank'] {
+    gap: 0.875rem;
+  }
+  [data-slot='next-rank-head'],
+  [data-slot='next-rank-close'] {
+    display: grid;
+    gap: 0.625rem;
+  }
+  [data-slot='next-rank-squares'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+
+    i {
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid var(--eb-tile-amber-line-other);
+      border-radius: 0.25rem;
+      background-color: var(--eb-panel);
+    }
+    i[data-close] {
+      background-color: var(--eb-tile-amber-line-other);
+    }
+  }
+  [data-slot='next-rank-cards'] {
+    display: grid;
+    gap: 0.625rem;
+  }
+  [data-slot='next-rank-card'] {
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+    min-width: 0;
+    border-radius: 1.125rem;
+    padding: 1rem;
+    background-color: var(--eb-panel);
+    color: var(--eb-ink-1);
+    font-size: 0.9375rem;
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    h3 {
+      font-size: 1.1875rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    :is(header div p, [data-part='title'], dt, dd small) {
+      color: var(--eb-ink-2);
+    }
+    [data-part='title'] {
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    [data-part='gap'] {
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      text-align: right;
+      white-space: nowrap;
+
+      small {
+        display: block;
+        margin-top: 0.125rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--eb-ink-2);
+      }
+    }
+    dl {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+
+      > :last-child {
+        text-align: right;
+      }
+    }
+    dd {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      line-height: 1.35;
+      white-space: nowrap;
+
+      small {
+        display: block;
+        font-size: 0.9375rem;
+        font-weight: 500;
+      }
+    }
+  }
+  /* 낙찰 값(호박 점)에서 넣은 값(검은 고리)까지의 자다. `--gap`은 셋 가운데 가장 먼 것을 1로 둔 길이다. */
+  [data-slot='next-rank-ruler'] {
+    --dot: 1rem;
+    position: relative;
+    height: var(--dot);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: calc(50% - 1px);
+      height: 1px;
+      inset-inline: 0;
+      background-color: var(--eb-line);
+    }
+    &::after {
+      top: calc(50% - 1.5px);
+      left: calc(var(--dot) / 2);
+      right: auto;
+      width: calc((100% - var(--dot)) * var(--gap));
+      height: 3px;
+      background-color: var(--eb-ink-1);
+    }
+    i {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      width: var(--dot);
+      height: var(--dot);
+      border-radius: 50%;
+      background-color: var(--eb-tile-won);
+    }
+    i:last-child {
+      left: calc((100% - var(--dot)) * var(--gap));
+      border: 4px solid var(--eb-ink-1);
+      background-color: var(--eb-panel);
+    }
+  }
+  [data-slot='next-rank-rest'] {
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 3.25rem;
+      border-radius: 0.875rem;
+      background-color: var(--eb-tile-open);
+      font-weight: 700;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+      svg {
+        width: 1.125rem;
+        height: 1.125rem;
+        transition: rotate var(--motion-duration-state);
+      }
+    }
+    &[open] summary svg {
+      rotate: 180deg;
+    }
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 0.75rem;
+      border-top: 1px solid var(--tile-line);
+      padding-block: 0.625rem;
+      break-inside: avoid;
+    }
+    li > :nth-child(even) {
+      text-align: right;
+    }
+    b {
+      font-weight: 700;
+    }
+    b:nth-of-type(2) {
+      font-weight: 800;
+    }
+    small {
+      font-size: 0.9375rem;
+      color: var(--tile-sub);
+    }
+  }
+
+  @container record (max-width: 379px) {
+    [data-slot='next-rank-squares'] {
+      gap: 0.1875rem;
+
+      i {
+        width: 0.9375rem;
+        height: 0.9375rem;
+      }
+    }
+    [data-slot='next-rank-card'] h3 {
+      font-size: 1rem;
+    }
+  }
+  @container record (min-width: 820px) {
+    [data-slot='next-rank-cards'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    [data-slot='next-rank-rest'] ul {
+      columns: 3;
+      column-gap: 2rem;
+      padding-top: 0.75rem;
+    }
+  }
+  @container record (min-width: 1040px) {
+    [data-slot='next-rank-head'] {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 2rem;
+    }
+    [data-slot='next-rank-close'] {
+      justify-items: end;
+      gap: 0.5rem;
+    }
+  }
+  /* 카드가 좁은 세 칸일 때는 차이가 학교 이름 아래로 내려온다. */
+  @container record (min-width: 820px) and (max-width: 1039px) {
+    [data-slot='next-rank-card'] {
+      header {
+        display: block;
+      }
+      [data-part='gap'] {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+        font-size: 1.625rem;
+        text-align: left;
+      }
+      dl {
+        gap: 0.5rem;
+      }
+      dd {
+        font-size: 1rem;
+      }
+    }
+  }
+}

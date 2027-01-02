@@ -4,6 +4,7 @@
  */
 import type { MetadataRoute } from 'next';
 
+import { FIRM_RECORD_PREFIX } from '@/routing/firm-record';
 import { INDEXABLE_SCREEN_PATHS } from '@/shell/site/public-paths';
 import { SITE_URL } from '@/shell/site/site-url';
 
@@ -15,9 +16,19 @@ function robotsAllowPath(path: string): string {
   return path === '/' ? '/$' : path;
 }
 
+/**
+ * 검색에는 나오지 않지만 읽는 것은 막지 않는 자리다. 투찰 기록은 메신저가 링크를 미리 보려고 읽고, 검색엔진도 읽어야 응답의 색인 거부(`x-robots-tag`)를 안다.
+ * `/share/`는 그 미리보기의 그림이다.
+ */
+const READABLE_PATHS = [`${FIRM_RECORD_PREFIX}/`, '/share/'] as const;
+
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: INDEXABLE_SCREEN_PATHS.map(robotsAllowPath), disallow: '/' },
+    rules: {
+      userAgent: '*',
+      allow: [...INDEXABLE_SCREEN_PATHS.map(robotsAllowPath), ...READABLE_PATHS],
+      disallow: '/'
+    },
     sitemap: new URL('/sitemap.xml', SITE_URL).toString()
   };
 }

@@ -60,6 +60,17 @@ describe('메타데이터 함수', () => {
     expect(metadata.twitter?.images).toEqual(['/share/guide.png']);
   });
 
+  it('그림만 넘긴 화면은 공유 카드를 짓되 어디에도 주소를 싣지 않는다', () => {
+    const metadata = constructMetadata({
+      absoluteTitle: '예시푸드 2026년 투찰 기록',
+      image: { url: '/share/record.png', alt: 'eatbid 투찰 기록' }
+    });
+    expect(metadata.openGraph?.title).toBe('예시푸드 2026년 투찰 기록');
+    expect(metadata.twitter?.images).toEqual(['/share/record.png']);
+    expect(metadata.alternates).toBeUndefined();
+    expect(metadata.openGraph).toMatchObject({ url: undefined });
+  });
+
   it('사이트 이름이 든 제목은 absolute로 내고 공유 카드에도 그대로 싣는다', () => {
     const metadata = constructMetadata({ absoluteTitle: 'eatbid — 첫 화면', path: '/' });
     expect(metadata.title).toEqual({ absolute: 'eatbid — 첫 화면' });

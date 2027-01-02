@@ -106,6 +106,8 @@ export type {
   OperatorFirmPhoneSource,
   OperatorFirmPhoneSourceKind,
   OperatorFirmPhonesV1Response,
+  OperatorFirmRecordLink,
+  OperatorFirmRecordLinkV1Response,
   OperatorFirmListRule,
   OperatorFirmListV1Response,
   OperatorFirmSetAsideReason,

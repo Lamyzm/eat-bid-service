@@ -34,6 +34,8 @@ export interface OperationSampleContext {
   readonly monthYearAgo: string;
   readonly valueCheckTargetId: bigint;
   readonly collectionSourceId: bigint;
+  /** 열려 있는 투찰 기록 링크 하나의 값(ADR 0163) */
+  readonly firmRecordToken: string;
 }
 
 export interface OperationSampleRequest {
@@ -322,6 +324,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listOperatorValueOrderNotices: (context) => ({ query: { month: context.month, limit: 20 } }),
   getOperatorFirm: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
   getOperatorFirmPhones: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  getOperatorFirmRecordLink: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  getFirmRecord: (context) => ({ path: { token: context.firmRecordToken } }),
   getOperatorBusinessAreas: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   listOperatorUnsetBusinesses: () => ({}),
   listValueCheckTargets: () => ({}),

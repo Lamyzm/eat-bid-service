@@ -13,6 +13,7 @@ import type { NextRequest } from 'next/server';
 
 import { RETIRED_ANALYSIS_PATH, movedAnalysisPath } from '@/routing/analysis';
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
+import { FIRM_RECORD_PREFIX } from '@/routing/firm-record';
 import { LANDING_PATH, SIGNED_IN_LANDING_PATH } from '@/routing/landing';
 import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
 import { signInErrorRoute } from '@/shell/auth/sign-in-error';
@@ -41,14 +42,16 @@ const NON_SCREEN_PREFIXES = [
  * 세션 없이 열려야 하는 화면이다. 로그인을 게이트가 막으면 로그인하러 갈 곳이 없어진다.
  * 개인정보처리방침은 크롬 웹 스토어 심사와 설치 전 사용자가 로그인 없이 읽어야 하고(ADR 0079), 이용약관은
  * 가입 전에 읽혀야 한다(#486). 도움말은 로그인이 막힌 사람과 설치를 돕는 사람이 읽는 곳이라 로그인 없이 열린다(ADR 0096·#1713). 사용 설명서는 처음
- * 쓰는 사람에게 보낸 주소가 열려야 한다(#1633). 나머지는 전부 막는다. 열 것을 적는 목록이라 새 업무 route가 기본으로 공개되지 않는다.
+ * 쓰는 사람에게 보낸 주소가 열려야 한다(#1633). 투찰 기록은 링크를 받은 사람이 로그인 없이 연다(ADR 0163). 나머지는 전부 막는다. 열 것을 적는 목록이라
+ * 새 업무 route가 기본으로 공개되지 않는다.
  */
 const OPEN_SCREEN_PREFIXES = [
   '/login',
   '/privacy',
   '/terms',
   '/help',
-  '/guide'
+  '/guide',
+  FIRM_RECORD_PREFIX
 ] as const;
 
 /**
@@ -125,7 +128,12 @@ export function proxy(request: NextRequest) {
     // 요청 경로를 여기서 한 번 실어 준다. 브라우저가 같은 이름을 넣어 보내도 이 대입이 덮어쓴다.
     const headers = new Headers(request.headers);
     headers.set(RETURN_PATH_HEADER, path);
-    return screenResponse(pathname, NextResponse.next({ request: { headers } }));
+    const response = NextResponse.next({ request: { headers } });
+    // 운영자가 링크를 끈 뒤에 중간 캐시나 브라우저에 남은 기록이 대신 열리지 않게 한다.
+    if (startsWithSegment(pathname, FIRM_RECORD_PREFIX)) {
+      response.headers.set('cache-control', 'private, no-store');
+    }
+    return screenResponse(pathname, response);
   }
   return screenResponse(
     pathname,
