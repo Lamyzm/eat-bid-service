@@ -3,7 +3,7 @@
  * 낸다. 목록·상세·확장이 같은 관문에 묻는다.
  *
  * 순서는 읽기 → 계획 → (새 번호가 있으면) 잠금 → 다시 읽기 → 다시 계획 → 저장 → 값이다. 저장하지 못한 공고는 값을 내지 않고 읽지 못함으로 닫는다.
- * 저장하지 않은 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다.
+ * 저장하지 않은 값을 보이면 다음 요청이 그 값을 다른 사업장에 줄 수 있다. 체험 계정이 미리 보는 번호만 저장하지 않고 보인다(ADR 0159).
  *
  * 공고가 많고 그 지역의 사업장이 많으면 계획을 세우는 데 오래 걸린다. 공고마다 다른 요청에 차례를 준다(#1451).
  */
@@ -129,9 +129,9 @@ export class DecideTicketValues implements AccountValueGate {
     return { lists, bidMonths: groupedBy(months, (month) => month.supplierPartyId) };
   }
 
-  /** 새 번호를 저장한다. 저장하지 못하면 그 공고들만 `unsaved`로 표시한다. 마감 뒤에는 저장하지 않는다. */
+  /** 새 번호를 저장한다. 저장하지 못하면 그 공고들만 `unsaved`로 표시한다. 마감 뒤의 공고와 체험 계정이 미리 보는 공고는 저장하지 않는다. */
   private async saved(input: DecideAccountValuesInput, resolved: Resolved, work: LongComputation): Promise<Resolved> {
-    const adding = resolved.planned.filter((entry) => entry.plan.added.length > 0);
+    const adding = resolved.planned.filter((entry) => !entry.round.preview && entry.plan.added.length > 0);
     if (input.purpose.kind === "closed" || adding.length === 0) return resolved;
     const rounds = adding.map((entry) => entry.round);
     const written = await this.reads.read("split", () => this.transactions.run(async (transaction) => {

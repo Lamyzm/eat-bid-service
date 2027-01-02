@@ -136,10 +136,12 @@ export function ticketNoticesQuery(auctionAttemptIds: readonly bigint[]): SQL {
 export type TicketOpeningsRow = Readonly<{ notices: readonly TicketNoticeRow[]; accounts: readonly SeatAccountRow[] }>;
 
 /** 공고와 자리에 든 계정을 함께 읽는다. 어느 공고가 어느 계정에 열리는지는 둘을 모두 읽은 뒤에만 정할 수 있다. */
-export function ticketOpeningsQuery(query: { readonly auctionAttemptIds: readonly bigint[]; readonly at: Temporal.Instant }): SQL {
+export function ticketOpeningsQuery(query: {
+  readonly workspaceId: bigint; readonly auctionAttemptIds: readonly bigint[]; readonly at: Temporal.Instant;
+}): SQL {
   return sql`
     select ${rowsAsJson(ticketNoticesQuery(query.auctionAttemptIds))} as notices,
-           ${rowsAsJson(seatAccountsQuery(query.at))} as accounts`;
+           ${rowsAsJson(seatAccountsQuery(query.at, query.workspaceId))} as accounts`;
 }
 
 export type FirmBidMonthsRow = Readonly<{

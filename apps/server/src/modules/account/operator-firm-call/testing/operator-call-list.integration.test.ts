@@ -53,8 +53,10 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       await seedFirms(owner);
       const me = await signUp(api, "call-seat-me");
       const customer = await signUp(api, "call-seat-customer");
+      // 체험 계정도 같은 자리에 있다. 고객이 아니므로 알리지 않는다(ADR 0159).
+      await owner.unsafe(`insert into app.workspace (name, kind) values ('고객 화면 점검', 'trial')`);
       await owner.unsafe(`insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
-        values (${customer.workspaceId}, ${GIMHAE}, ${MEAT}, now(), ${me.principalId})`);
+        select workspace_id, ${GIMHAE}, ${MEAT}, now(), ${me.principalId} from app.workspace where workspace_id = ${customer.workspaceId} or kind = 'trial'`);
       const desk = callDesk(api);
       const command = { supplierPartyId: FOOD, principalId: me.principalId };
 

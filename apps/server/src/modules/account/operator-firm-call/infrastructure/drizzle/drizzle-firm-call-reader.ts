@@ -3,6 +3,7 @@ import { auctionItemAtomSchema, operatorCallDifficultySchema, operatorCallResult
 import { sql } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../../platform/auth/auth-identity";
+import { isCustomerWorkspace } from "../../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../../procurement/domain/kst-day";
@@ -177,7 +178,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
       select seat.workspace_id::text, seat.region_code_value_id::text as area_code_value_id, item.code::text as item
         from app.account_seat seat
         join core.code_value item on item.code_value_id = seat.item_code_value_id
-       where seat.removed_at is null
+       where seat.removed_at is null and ${isCustomerWorkspace(sql`seat.workspace_id`)}
        order by seat.added_at, seat.account_seat_id
     `)).map((row) => ({
       workspaceId: identifier(row.workspace_id),
