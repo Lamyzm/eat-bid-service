@@ -57,6 +57,21 @@ for (const account of ['3-zero', '1-zero', '0'])
     await expect(tile(page, 'area')).toHaveAttribute('data-expanded');
   });
 
+test('걸린 조건이 없으면 지역 칸의 조건 줄에 넘기는 단추가 뜨지 않는다', async ({ page }) => {
+  await openWork(page, { account: '3-zero', search: '?open=area' });
+  const row = page.locator('#main-content').getByRole('group', { name: '조건', exact: true });
+  await expect(row).toBeAttached();
+  await expect(row.getByRole('button')).toHaveCount(0);
+  // 단추는 끝의 표지가 줄 밖에 있으면 뜬다. 뜨기 전에 지나치지 않도록 표지의 자리를 먼저 본다.
+  const endOffset = await row.evaluate(
+    (node) =>
+      (node.lastElementChild?.getBoundingClientRect().left ?? Number.NEGATIVE_INFINITY) -
+      node.getBoundingClientRect().left
+  );
+  expect(endOffset).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('button', { name: '다음 조건 보기' })).toHaveCount(0);
+});
+
 test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이나 취소라고 말하고 다른 줄의 값은 그대로다', async ({
   page
 }) => {
