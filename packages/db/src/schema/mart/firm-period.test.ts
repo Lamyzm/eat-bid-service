@@ -32,14 +32,24 @@ describe("업체 12달 합계 mart 표 스키마", () => {
     const notNull = columnNullability(firmPeriodSummary);
     expect([notNull.high_bid_count, notNull.high_bid_floor_multiplier, notNull.awarded_amount, notNull.main_area_code_value_id])
       .toEqual([false, false, false, false]);
+    expect([notNull.recommendable_bid_count, notNull.unknown_floor_bid_count]).toEqual([false, false]);
     expect([notNull.bid_count, notNull.average_award_count, notNull.seat_area_code_value_ids]).toEqual([true, true, true]);
     expect(checkNames(firmPeriodSummary)).toEqual(expect.arrayContaining([
       "firm_period_summary_counts_consistent",
       "firm_period_summary_currency_with_amount",
       "firm_period_summary_high_bids_whole",
+      "firm_period_summary_recommendable_whole",
       "firm_period_summary_main_area_whole",
       "firm_period_summary_items_whole",
     ]));
+  });
+
+  test("추천이 나오는 공고 수의 확인은 이미 있는 줄을 훑지 않고 더한다", () => {
+    const sql = migrationSql("20270102013436_firm_recommendable_bids");
+
+    expect(sql).toContain('ADD CONSTRAINT "firm_period_summary_recommendable_whole"');
+    // 생성된 문장에 손으로 더한 것이라 다시 만들면 사라진다. 빼면 잠금을 쥔 채 지난 build의 업체 줄 전체를 확인한다.
+    expect(sql.trimEnd()).toEndWith("NOT VALID;");
   });
 
   test("building build에만 쓰게 하는 trigger를 붙이고 core 표는 건드리지 않는다", () => {

@@ -39,8 +39,23 @@ function toggleContact(search: FirmListSearch, filter: ContactFilter): FirmListC
   };
 }
 
-function without(search: FirmListSearch, reason: OperatorFirmSetAsideReason): FirmListChange {
-  return { shown: search.shown.filter((candidate) => candidate !== reason) };
+/**
+ * 까닭을 켜고 꺼도 보고 있던 곳에 머문다. 곳을 고르지 않은 주소는 조건에 남은 업체가 가장 많은 곳을 보여, 그대로 두면 다른 곳으로 옮겨 가고 서랍에 적은
+ * 수와 늘어난 업체 수가 달라진다.
+ */
+function changeShown(view: FindView, shown: FirmListSearch['shown']): FirmListChange {
+  return { shown, place: view.place?.key ?? EVERY_PLACE };
+}
+
+function without(
+  view: FindView,
+  search: FirmListSearch,
+  reason: OperatorFirmSetAsideReason
+): FirmListChange {
+  return changeShown(
+    view,
+    search.shown.filter((candidate) => candidate !== reason)
+  );
 }
 
 export function changedConditions(
@@ -60,7 +75,7 @@ export function changedConditions(
     .map((reason) => ({
       id: reason,
       label: textOf(reason).show,
-      undo: without(search, reason)
+      undo: without(view, search, reason)
     }));
   return [
     ...contact,
@@ -75,6 +90,8 @@ export interface ConditionSwitch {
   readonly label: string;
   readonly on: boolean;
   readonly disabled: boolean;
+  /** 이것 하나를 켜고 끌 때 달라지는 업체 수다. 세지 않는 조건이면 null이다. */
+  readonly count: number | null;
   readonly toggle: FirmListChange;
 }
 
@@ -89,6 +106,7 @@ export function conditionSwitches(
     label: CONTACT_NAME[filter],
     on: view.contactsRead && search.contact.includes(filter),
     disabled: !view.contactsRead,
+    count: null,
     toggle: toggleContact(search, filter)
   }));
   const reasons = view.reasons.map((reason) => {
@@ -98,7 +116,8 @@ export function conditionSwitches(
       label: textOf(reason).hide,
       on,
       disabled: false,
-      toggle: on ? { shown: [...search.shown, reason] } : without(search, reason)
+      count: view.reasonCounts === null ? null : (view.reasonCounts.get(reason) ?? 0),
+      toggle: on ? changeShown(view, [...search.shown, reason]) : without(view, search, reason)
     };
   });
   return [...contact, ...reasons];

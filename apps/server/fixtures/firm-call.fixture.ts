@@ -52,8 +52,9 @@ const seed = `
   insert into mart.firm_period_summary (
     build_id, supplier_party_id, period_from_kst, period_through_kst, supplier_label, bid_count, awarded_count, average_award_count,
     next_rank_count, below_floor_count, last_opened_at, seat_area_code_value_ids, main_area_code_value_id, main_area_bid_count,
-    single_item_bid_count, several_item_bid_count, first_item_code_value_id, first_item_bid_count)
-  select 901, party, '2026-01-01', '2026-12-31', label, bids, 1, 2, 1, 1, '2026-12-30T02:00:00Z', array[area], area, bids, bids, 0, ${MEAT}, bids
+    single_item_bid_count, several_item_bid_count, first_item_code_value_id, first_item_bid_count,
+    recommendable_bid_count, unknown_floor_bid_count)
+  select 901, party, '2026-01-01', '2026-12-31', label, bids, 1, 2, 1, 1, '2026-12-30T02:00:00Z', array[area], area, bids, bids, 0, ${MEAT}, bids, bids / 2, 0
     from (values (${FOOD}::bigint, '예시푸드', 30, ${GIMHAE}::bigint), (${MEATS}, '예시축산', 20, ${GIMHAE}), (${TRADE}, '보기유통', 10, ${CHANGWON}))
       as firm(party, label, bids, area);`;
 

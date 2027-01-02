@@ -97,7 +97,7 @@ describe("업체 통화 PostgreSQL 경계", () => {
       expect(await owner.unsafe("select 1 from app.operator_note")).toHaveLength(1);
       expect(await owner.unsafe("select 1 from app.operator_follow_up_change")).toHaveLength(1);
 
-      const sheet = wire.parse(toCallSheetResponse(await run(desk.read.sheet(FOOD)), me.principalId));
+      const sheet = wire.parse(toCallSheetResponse(await run(desk.read.sheet(FOOD)), me.principalId, { recommendableBids: true }));
       expect(sheet.place).toEqual({ at: 1, of: 1 });
       expect(sheet.calls).toEqual([{
         callId: started.callId.toString(), principalId: me.principalId.toString(), startedAt: "2027-01-04T01:00:00Z", endedAt: "2027-01-04T01:07:00Z",
@@ -113,6 +113,10 @@ describe("업체 통화 PostgreSQL 경계", () => {
         auctionAttemptId: CLOSEST_ATTEMPT.toString(), openedOn: "2026-11-03", organizationLabel: null, gapAmount: { amount: "1000.00", currency: "KRW" },
       });
       expect(sheet.callers).toEqual([{ principalId: me.principalId.toString(), name: null }]);
+
+      // 추천을 받을 수 있는 공고의 수는 물은 요청에만 싣는다.
+      expect(sheet.firm.listed?.recommendableBids).toEqual({ bidCount: 15, unknownFloorBidCount: 0 });
+      expect(JSON.stringify(wire.parse(toCallSheetResponse(await run(desk.read.sheet(FOOD)), me.principalId, { recommendableBids: false })))).not.toMatch(/recommendable/);
 
       // 합계가 없는 업체도 통화 재료를 연다. 없는 업체는 404다.
       expect(await run(desk.read.sheet(QUIET))).toMatchObject({ place: null, closestNextRank: null, calls: [], firm: { listed: null } });

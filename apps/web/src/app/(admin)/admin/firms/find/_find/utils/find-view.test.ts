@@ -13,8 +13,9 @@ import {
 import { placeKey } from '@/app/(admin)/admin/firms/_listed-firm/utils/place';
 import { ROWS, type FirmListSearch } from '@/app/(admin)/admin/firms/find/_utils/firm-list-search';
 import { headNote, widerSearch } from './conditions';
-import { findView, groupingOf, occupiedPlaces, reasonsOf, type Grouping } from './find-view';
+import { findView, groupingOf, occupiedPlaces, type Grouping } from './find-view';
 import { firmRows } from './firm-rows';
+import { countsRecommendable, reasonsOf } from './set-aside';
 
 const FIRST: FirmListSearch = {
   group: 'both',
@@ -61,13 +62,14 @@ function view(
     occupied = new Map()
   }: { grouping?: Grouping; occupied?: ReadonlyMap<string, string> } = {}
 ) {
-  const rows = firmRows(firmListResponse({ firms: [...firms] }), null);
+  const response = firmListResponse({ firms: [...firms] });
   return findView({
-    rows,
+    rows: firmRows(response, null),
     grouping,
-    reasons: reasonsOf(RULE),
+    reasons: reasonsOf(response),
     occupied,
     contactsRead: true,
+    recommendableCounted: countsRecommendable(response),
     search: { ...FIRST, ...search }
   });
 }
@@ -199,11 +201,30 @@ describe('빼 둔 업체', () => {
   });
 });
 
-describe('빼는 까닭', () => {
-  test('빼는 지역을 적지 않았으면 그 까닭을 켜고 끌 수 없다', () => {
-    expect(reasonsOf(RULE)).toContain('excluded-area');
-    expect(reasonsOf({ ...RULE, excludedAreaCodeValueIds: [] })).not.toContain('excluded-area');
-    expect(reasonsOf(null)).toEqual(['customer', 'declined']);
+describe('까닭마다의 업체 수', () => {
+  const firms = [
+    firm('1'),
+    firm('2', { setAside: ['few-recommendable'] }),
+    firm('3', { setAside: ['few-recommendable', 'inactive'] }),
+    firm('4', { ...IN_CHUNCHEON, setAside: ['few-recommendable'] }),
+    firm('5', { standing: WINS, setAside: ['few-recommendable'] })
+  ];
+
+  test('고른 묶음과 지역에서 그 까닭 하나를 꺼서 더 나오는 업체만 센다', () => {
+    const hidden = view(firms, { place: KIMCHI });
+    expect(hidden.reasonCounts?.get('few-recommendable')).toBe(1);
+    const shown = view(firms, { place: KIMCHI, shown: ['few-recommendable'] });
+    expect(shown.listed.length - hidden.listed.length).toBe(1);
+    // 다시 켜면 빠질 업체 수라 그대로다. 까닭이 하나 남은 업체는 이제 그 까닭으로 센다.
+    expect(shown.reasonCounts?.get('few-recommendable')).toBe(1);
+    expect([hidden, shown].map(({ reasonCounts }) => reasonCounts?.get('inactive'))).toEqual([
+      undefined,
+      1
+    ]);
+  });
+
+  test('이름으로 찾으면 뺀 업체도 나와 세지 않는다', () => {
+    expect(view(firms, { q: '예시' }).reasonCounts).toBeNull();
   });
 });
 
@@ -231,6 +252,18 @@ describe('순서', () => {
   test('처음 순서는 이름 옆에 적고 바꾼 순서는 적지 않는다', () => {
     expect(headNote(view(firms, all))).toBe('참여 업체 평균보다 낙찰이 적은 순');
     expect(headNote(view(firms, { ...all, sort: { key: 'bids', descending: true } }))).toBeNull();
+  });
+
+  test('추천이 나오는 공고 비율로 세우고, 아직 세지 않은 결과면 처음 순서로 둔다', () => {
+    const sort = { key: 'recommendable', descending: true } as const;
+    const rows = [
+      firm('1', { recommendableBids: { bidCount: 120, unknownFloorBidCount: 0 } }),
+      firm('2', { recommendableBids: null }),
+      firm('3', { recommendableBids: { bidCount: 399, unknownFloorBidCount: 0 } })
+    ];
+    expect(ids(view(rows, { sort }).listed)).toEqual(['3', '1', '2']);
+    const uncounted = rows.map((row) => ({ ...row, recommendableBids: null }));
+    expect(view(uncounted, { sort }).sort).toEqual({ key: 'share', descending: false });
   });
 
   test('거꾸로 세워도 견줄 수 없는 업체는 맨 뒤에 남는다', () => {

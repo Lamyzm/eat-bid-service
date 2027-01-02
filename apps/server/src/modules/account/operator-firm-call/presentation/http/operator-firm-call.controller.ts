@@ -1,11 +1,12 @@
 /** @module 책임: 업체 하나의 통화 재료 읽기와 통화 시작, 나가기, 결과 남기기 HTTP 계약을 운영자 인가, use case, 공개 응답으로 잇는다(ADR 0158). */
-import { Body, Controller, Get, HttpCode, Param, Post, Put, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   operatorFirmCallV1Operations,
   type OperatorCallRecordOutcome,
   type OperatorCallSheetV1Response,
   type OperatorCallStartOutcome,
+  type OperatorRecommendableBidsQuery,
   type OperatorSeatConfirmation,
   type RecordOperatorCallResultCommand,
 } from "@eatbid/contracts";
@@ -48,9 +49,14 @@ export class OperatorFirmCallController {
   @ResponseSchema(sheet.successResponses[200].schema)
   async readSheet(
     @Param("supplierPartyId", new StandardSchemaPipe(sheet.pathSchema.shape.supplierPartyId)) rawId: string,
+    @Query(new StandardSchemaPipe(sheet.querySchema)) query: OperatorRecommendableBidsQuery,
     @CurrentPrincipal() principal: ResolvedPrincipal,
   ): Promise<OperatorCallSheetV1Response> {
-    return toCallSheetResponse(await runFirmCall(this.runner, this.firms.sheet(BigInt(rawId))), principal.principalId);
+    return toCallSheetResponse(
+      await runFirmCall(this.runner, this.firms.sheet(BigInt(rawId))),
+      principal.principalId,
+      { recommendableBids: query.include === "recommendable-bids" },
+    );
   }
 
   @Post(start.handlerPath)

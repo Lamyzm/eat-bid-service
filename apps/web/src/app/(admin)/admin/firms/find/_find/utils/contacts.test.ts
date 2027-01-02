@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { TODAY } from '@/app/(admin)/admin/firms/__fixtures__/calls';
-import { RULE, firm, firmListResponse } from '@/app/(admin)/admin/firms/__fixtures__/firms';
+import { firm, firmListResponse } from '@/app/(admin)/admin/firms/__fixtures__/firms';
 import {
   EVERY_PLACE,
   ROWS,
@@ -10,7 +10,8 @@ import {
 
 import { changedConditions, conditionSwitches } from './conditions';
 import { contactNote, contactsOf } from './contacts';
-import { findView, reasonsOf } from './find-view';
+import { findView } from './find-view';
+import { countsRecommendable, reasonsOf } from './set-aside';
 import { firmRows } from './firm-rows';
 
 const CONTACTS = contactsOf(
@@ -47,7 +48,8 @@ function view(search: Partial<FirmListSearch>, contacts: typeof CONTACTS | null 
   return findView({
     rows: firmRows(response, contacts),
     grouping: 'ready',
-    reasons: reasonsOf(RULE),
+    reasons: reasonsOf(response),
+    recommendableCounted: countsRecommendable(response),
     occupied: new Map(),
     contactsRead: contacts !== null,
     search: { ...FIRST, ...search }
