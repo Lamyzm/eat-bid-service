@@ -25,7 +25,7 @@ const fingerprint = (response: unknown) => {
 };
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const YEAR = { fromMonth: kstMonth("2025-11"), throughMonth: kstMonth("2026-10") };
-const EVERY_EXTRA = { wonAmount: true, nearMiss: true, points: true, pointMethods: true , comparedWon: false};
+const EVERY_EXTRA = { wonAmount: true, nearMiss: true, points: true, pointMethods: true, comparedWon: false };
 const listInput = {
   workspaceId, businessIds: null, range: WHOLE_RECORD, result: null, compare: null, search: null, cursor: null, ids: null, withCounts: false,
 } as const;

@@ -10,7 +10,7 @@ let fakeEatOrigin: string;
 let siteOrigin: string;
 
 const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
-const SAME = 'eaT 금액 칸 3,503,135원, 추천과 같아요';
+const SAME = 'eaT 칸이 추천과 같아요, 3,503,135원';
 const VALUE_PATH = /\/bid-value$/u;
 
 test.beforeAll(async ({}, testInfo) => {

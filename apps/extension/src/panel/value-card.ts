@@ -63,7 +63,7 @@ function sameMark(document: Document, amount: string): HTMLElement {
   ], () => undefined, 'go ok', 'panel-fill');
   node.setAttribute('aria-disabled', 'true');
   // 두 줄로 나뉜 글이라 그대로 읽히면 붙는다. 읽는 이름에서는 쉼표로 가른다.
-  node.setAttribute('aria-label', `eaT 금액 칸 ${formatWon(amount)}원, 추천과 같아요`);
+  node.setAttribute('aria-label', `eaT 칸이 추천과 같아요, ${formatWon(amount)}원`);
   return node;
 }
 
