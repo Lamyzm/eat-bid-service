@@ -49,6 +49,7 @@ import {
   type OperatorTaskListInput,
   type OperatorTaskListRead
 } from './tasks';
+import { getOperatorTrialAccountWith } from './trial-account';
 import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 import {
   FIRST_VALUE_ORDER_PAGE,
@@ -107,6 +108,11 @@ export async function getOperatorCustomerFromServer(
   workspaceId: string
 ): Promise<OperatorCustomerRead> {
   return await getOperatorCustomerWith(privateServerRequest, { workspaceId });
+}
+
+/** 고객과 같은 화면을 점검하는 체험 계정의 번호다. 없으면 null이다. */
+export async function getOperatorTrialAccountFromServer(): Promise<string | null> {
+  return await getOperatorTrialAccountWith(privateServerRequest, {});
 }
 
 export async function listOperatorSeatsFromServer(): Promise<OperatorSeatsRead> {

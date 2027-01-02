@@ -36,6 +36,7 @@ import {
   listOperatorSharedAttemptsWith,
   type OperatorSharedAttemptsSource
 } from './shared-customers';
+import { addOperatorTrialBusinessWith } from './trial-account';
 import {
   FIRST_VALUE_ORDER_PAGE,
   NEXT_VALUE_ORDER_LIMIT,
@@ -158,6 +159,14 @@ export function createOperatorQueries(request: ContractRequest) {
       return mutationOptions({
         mutationFn: () =>
           revokeOperatorCustomerBusinessWith(request, { workspaceId, registeredBusinessId }),
+        networkMode: 'always'
+      });
+    },
+    /** 체험 계정에 사업자번호를 넣는다. 인터넷이 끊겨도 기다리지 않고 실패로 끝낸다. 기다리는 동안에는 단추가 풀리지 않는다. */
+    addTrialBusiness(workspaceId: string) {
+      return mutationOptions({
+        mutationFn: (businessNumber: string) =>
+          addOperatorTrialBusinessWith(request, { workspaceId, businessNumber }),
         networkMode: 'always'
       });
     },

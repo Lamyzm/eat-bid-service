@@ -281,6 +281,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   findMyFloorRegion: (context) => ({ query: floorQuery(context) }),
   listOperatorMarketSeats: () => ({}),
   listOperatorSeats: () => ({}),
+  getOperatorTrialAccount: () => ({}),
   getOperatorAccountSeats: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   listOperatorWorkspaces: () => ({}),
   searchOperatorFirms: () => ({ query: { q: "합성" } }),
