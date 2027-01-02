@@ -67,6 +67,7 @@ spec:
                     ('supplier_party', 'operator_call_list_entry', 'supplier_party_id', false),
                     ('supplier_party', 'operator_firm_hold', 'supplier_party_id', false),
                     ('supplier_party', 'operator_firm_phone', 'supplier_party_id', false),
+                    ('supplier_party', 'operator_firm_phone_source', 'supplier_party_id', false),
                     ('supplier_party', 'operator_follow_up_change', 'supplier_party_id', false),
                     ('supplier_party', 'operator_note', 'supplier_party_id', false),
                     ('supplier_party', 'operator_recent_firm', 'supplier_party_id', false),

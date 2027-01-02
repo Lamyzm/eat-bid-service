@@ -12,12 +12,11 @@ import { instantTextSchema } from "../../../atoms/instant";
 import { phoneNumberTextSchema } from "../../../atoms/phone-number";
 import { supplierFirmSchema } from "../../../values/supplier-firm";
 import { operatorCustomerNameSchema } from "./customer.resource";
+import { operatorFirmPhoneSourceSchema } from "./firm-phone.resource";
 import { operatorSharedStandingSchema } from "./shared-customer.resource";
 
 /** 켤 때 적는 사유의 글자 수 상한이다. DB check(`sales_decline_change_reason_when_declined`)와 같은 값이다. */
 export const operatorFirmDeclineReasonMaxLength = 200;
-/** 번호를 얻은 곳을 직접 적을 때의 글자 수 상한이다. DB check(`operator_firm_phone_source_text_when_other`)와 같은 값이다. */
-export const operatorFirmPhoneSourceTextMaxLength = 40;
 /** 판 아래에 보이는 `영업 안 함` 이력 줄 상한이다. 사람이 손으로 켜고 끄는 줄이라 작다. */
 export const maxOperatorFirmDeclineChanges = 50;
 /** `우리 고객` 줄 상한이다. 같은 사업자번호로 사업장을 등록한 계정 수라 작다. */
@@ -52,17 +51,7 @@ export const operatorFirmDeclineChangeSchema = z.discriminatedUnion("declined", 
   }),
 ]).meta({ id: "OperatorFirmDeclineChange" });
 
-/**
- * 업체 전화번호를 어디서 얻었는지다. 상대가 물으면 답해야 해서 번호와 함께 남긴다. 고를 것이 없을 때만 `other`로 직접 적는다.
- * `procurement-registry` 조달청 등록 정보, `naver-map` 네이버 지도, `kakao-map` 카카오맵, `website` 업체 홈페이지,
- * `web-search` 인터넷 검색이다.
- */
-export const operatorFirmPhoneSourceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.enum(["procurement-registry", "naver-map", "kakao-map", "website", "web-search"]) }),
-  z.strictObject({ kind: z.literal("other"), text: z.string().trim().min(1).max(operatorFirmPhoneSourceTextMaxLength) }),
-]).meta({ id: "OperatorFirmPhoneSource" });
-
-/** 운영자가 적은 업체 전화번호다. 현재값만 있다 — 비우면 null이다. */
+/** 전화에 쓰는 번호다. 고른 번호가 없으면 null이다. 출처마다 둔 번호는 `getOperatorFirmPhones`가 읽는다(ADR 0160). */
 export const operatorFirmPhoneSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema,
   updatedAt: instantTextSchema,
@@ -93,8 +82,9 @@ export const setOperatorFirmDeclineCommandSchema = z.discriminatedUnion("decline
 ]).meta({ id: "SetOperatorFirmDeclineCommand" });
 
 /**
- * 업체 전화번호 적기다. 화면은 사람이 적은 표기를 `phoneNumberInputSchema`로 맞춘 뒤 보낸다(고객 전화번호와 같은 계약).
- * 얻은 곳이 없으면 모르는 것으로 저장한다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. 확인한 날은 저장한 날(KST)로 서버가 적는다.
+ * 번호를 업체마다 하나만 두던 화면의 저장이다. 번호를 얻은 곳의 칸에 적고 전화에 쓸 번호로 고른다. 이 operation과 `clearOperatorFirmPhone`은
+ * 화면이 `saveOperatorFirmPhone` 계열로 옮긴 다음 배포에서 지운다(ADR 0160). 화면은 사람이 적은 표기를 `phoneNumberInputSchema`로 맞춘 뒤 보낸다(고객 전화번호와 같은 계약).
+ * 얻은 곳을 보내지 않으면 모른다고 적는다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. 확인한 날은 저장한 날(KST)로 서버가 적는다.
  */
 export const setOperatorFirmPhoneCommandSchema = z.strictObject({
   phoneNumber: phoneNumberTextSchema,
@@ -114,7 +104,6 @@ export type OperatorFirmPhoneSeenQuery = z.infer<typeof operatorFirmPhoneSeenQue
 export type OperatorFirm = z.infer<typeof operatorFirmSchema>;
 export type OperatorFirmCustomer = z.infer<typeof operatorFirmCustomerSchema>;
 export type OperatorFirmDeclineChange = z.infer<typeof operatorFirmDeclineChangeSchema>;
-export type OperatorFirmPhoneSource = z.infer<typeof operatorFirmPhoneSourceSchema>;
 export type OperatorFirmPhone = z.infer<typeof operatorFirmPhoneSchema>;
 export type SetOperatorFirmDeclineCommand = z.infer<typeof setOperatorFirmDeclineCommandSchema>;
 export type SetOperatorFirmPhoneCommand = z.infer<typeof setOperatorFirmPhoneCommandSchema>;

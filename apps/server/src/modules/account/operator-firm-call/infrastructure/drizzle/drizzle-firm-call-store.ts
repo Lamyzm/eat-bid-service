@@ -1,7 +1,7 @@
 /** @module 책임: 업체 통화 쓰기 port를 `app`의 목록·맡기·통화 표와 연락 기록 쓰기로 구현한다(ADR 0158). */
 import { randomUUID } from "node:crypto";
 
-import { operatorCallResultSchema } from "@eatbid/contracts";
+import { operatorCallResultSchema, operatorFirmPhoneSourceKindSchema } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 import { sql } from "drizzle-orm";
 
@@ -10,6 +10,7 @@ import { transactionDatabase, type TransactionHandle } from "../../../../../plat
 import { at, identifier, instantOf, rows, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
 import { writeFirmDecline } from "../../../infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { firmNoteLockKey, insertFollowUpChange, insertNote } from "../../../infrastructure/drizzle/drizzle-operator-note-store";
+import { clearRefusedFirmPhones, clearWrongFirmPhone } from "../../../shared/firm-phones/infrastructure/drizzle/firm-phone-sql";
 import type { FirmCallStore, OwnCallRecord } from "../../application/firm-call-store";
 
 type Input<Method extends keyof FirmCallStore> = Parameters<FirmCallStore[Method]>[1];
@@ -76,8 +77,8 @@ export class DrizzleFirmCallStore implements FirmCallStore {
 
   async startCall(transaction: TransactionHandle, input: Input<"startCall">): Promise<bigint> {
     const [row] = rows<{ call_id: string }>(await database(transaction).execute(sql`
-      insert into app.operator_call (supplier_party_id, principal_id, started_at)
-      values (${input.supplierPartyId}::bigint, ${input.principalId}::bigint, ${at(input.at)})
+      insert into app.operator_call (supplier_party_id, principal_id, started_at, phone_source)
+      values (${input.supplierPartyId}::bigint, ${input.principalId}::bigint, ${at(input.at)}, ${input.phoneSource})
       returning operator_call_id::text as call_id
     `));
     if (row === undefined) throw new TypeError("Operator call insert returned no row");
@@ -85,14 +86,17 @@ export class DrizzleFirmCallStore implements FirmCallStore {
   }
 
   async ownCall(transaction: TransactionHandle, callId: bigint, principalId: bigint): Promise<OwnCallRecord | null> {
-    const [row] = rows<{ supplier_party_id: string; started_at: string; result: string | null }>(await database(transaction).execute(sql`
-      select supplier_party_id::text, to_char(started_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as started_at, result
+    const [row] = rows<{
+      supplier_party_id: string; started_at: string; phone_source: string | null; result: string | null;
+    }>(await database(transaction).execute(sql`
+      select supplier_party_id::text, to_char(started_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as started_at, phone_source, result
         from app.operator_call
        where operator_call_id = ${callId}::bigint and principal_id = ${principalId}::bigint
     `));
     return row === undefined ? null : {
       supplierPartyId: identifier(row.supplier_party_id),
       startedAt: instantOf(row.started_at),
+      phoneSource: row.phone_source === null ? null : operatorFirmPhoneSourceKindSchema.parse(row.phone_source),
       result: row.result === null ? null : operatorCallResultSchema.parse(row.result),
     };
   }
@@ -140,11 +144,13 @@ export class DrizzleFirmCallStore implements FirmCallStore {
     await writeFirmDecline(database(transaction), input.supplierPartyId, { declined: true, reason: input.reason }, input.principalId);
   }
 
-  async clearPhone(transaction: TransactionHandle, supplierPartyId: bigint, unchangedSince?: Temporal.Instant): Promise<void> {
-    await database(transaction).execute(sql`
-      delete from app.operator_firm_phone
-       where supplier_party_id = ${supplierPartyId}::bigint
-         ${unchangedSince === undefined ? sql`` : sql`and updated_at <= ${at(unchangedSince)}`}
-    `);
+  clearWrongPhone(transaction: TransactionHandle, input: Input<"clearWrongPhone">): Promise<void> {
+    return clearWrongFirmPhone(database(transaction), {
+      supplierPartyId: input.supplierPartyId, source: input.phoneSource, startedAt: input.startedAt, at: at(input.at),
+    });
+  }
+
+  clearRefusedPhones(transaction: TransactionHandle, input: Input<"clearRefusedPhones">): Promise<void> {
+    return clearRefusedFirmPhones(database(transaction), { supplierPartyId: input.supplierPartyId, at: at(input.at) });
   }
 }

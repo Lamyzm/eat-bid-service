@@ -30,6 +30,8 @@ export function FirmScreenSkeleton() {
         operations={
           <div className='@container/ops'>
             <div className='grid items-start gap-3 @xl/ops:grid-cols-2 @6xl/ops:grid-cols-3'>
+              {/* 전화번호 판이다. 칸이 한 열, 두 열, 네 열로 서는 높이를 따라간다. */}
+              <Skeleton className='h-129 rounded-panel @xl/ops:col-span-full @xl/ops:h-71 @6xl/ops:h-42' />
               <Skeleton className='h-48 rounded-panel' />
               <Skeleton className='h-96 rounded-panel' />
               <Skeleton className='hidden h-24 rounded-panel @6xl/ops:block' />

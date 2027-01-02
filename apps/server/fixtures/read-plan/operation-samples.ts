@@ -318,6 +318,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getOperatorValueOrderBoard: (context) => ({ query: { month: context.month } }),
   listOperatorValueOrderNotices: (context) => ({ query: { month: context.month, limit: 20 } }),
   getOperatorFirm: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  getOperatorFirmPhones: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
   getOperatorBusinessAreas: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
   listOperatorUnsetBusinesses: () => ({}),
   listValueCheckTargets: () => ({}),

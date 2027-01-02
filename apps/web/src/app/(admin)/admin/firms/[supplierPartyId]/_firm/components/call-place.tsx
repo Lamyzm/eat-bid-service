@@ -14,7 +14,7 @@ import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { useReplacementFocus } from '../hooks/use-replacement-focus';
+import { useReplacementFocus } from '@/app/(admin)/admin/firms/_hooks/use-replacement-focus';
 
 interface CallPlaceProps {
   readonly firm: FirmToAdd;

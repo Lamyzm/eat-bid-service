@@ -35,7 +35,6 @@ export const FIRM_SORT_KEYS = [
   'awarded',
   'average',
   'next',
-  'below',
   'amount',
   'last',
   'name',

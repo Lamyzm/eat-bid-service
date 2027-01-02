@@ -60,6 +60,7 @@ import { operatorNoteV1OperationRegistry } from "./v1/operator/operator-note.ope
 import { operatorTaskV1OperationRegistry } from "./v1/operator/task.operations";
 import { operatorSharedCustomerV1OperationRegistry } from "./v1/operator/shared-customer.operations";
 import { operatorValueOrderV1OperationRegistry } from "./v1/operator/value-order.operations";
+import { operatorFirmPhoneV1OperationRegistry } from "./v1/operator/firm-phone.operations";
 import { operatorFirmSalesV1OperationRegistry } from "./v1/operator/firm-sales.operations";
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorBusinessSlotsV1OperationRegistry } from "./v1/operator/business-slots.operations";
@@ -197,6 +198,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorSharedCustomerV1OperationRegistry,
   ...operatorValueOrderV1OperationRegistry,
   // 업체 한 곳 운영 판(우리 고객·영업 안 함·운영자가 적은 전화번호)이다(ADR 0094 결정 2·3, #712).
+  ...operatorFirmPhoneV1OperationRegistry,
   ...operatorFirmSalesV1OperationRegistry,
   // 전국 업체를 12달 합계 한 줄씩으로 견주는 목록과 목록을 나누는 기준이다(ADR 0157).
   ...operatorFirmListV1OperationRegistry,

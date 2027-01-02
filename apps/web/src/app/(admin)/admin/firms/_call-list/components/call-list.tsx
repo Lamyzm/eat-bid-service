@@ -1,10 +1,14 @@
 /**
- * @module 책임: 담은 업체를 차례대로 세운다. 지역과 품목이 같은 업체들은 회색 바탕 하나로 묶고, 그 머리에 이미 기록을 받은 업체를 적는다(#1689).
+ * @module 책임: 담은 업체를 차례대로 세운다. 지역과 품목이 같은 업체들은 회색 바탕 하나로 묶고, 그 머리에 이미 기록을 받은 업체를 적는다. 번호부터 찾을
+ * 업체는 뒤에 따로 모은다(#1689·#1685).
  */
+import { useId } from 'react';
+
+import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Icons } from '@/shared/ui/icons';
 
-import { blockRecordText, type SeatBlock } from '../utils/present-call-list';
+import { blockRecordText, splitByPhone, type SeatBlock } from '../utils/present-call-list';
 import { CALL_LINE, CallRow, type CallRowActions } from './call-row';
 
 interface CallListProps extends CallRowActions {
@@ -16,6 +20,7 @@ interface CallListProps extends CallRowActions {
 }
 
 export function CallList({ blocks, pickedId, periodName, ...actions }: CallListProps) {
+  const findId = useId();
   const row = (block: SeatBlock, index: number, grouped: boolean) => {
     const firm = block.firms[index];
     return firm === undefined ? null : (
@@ -29,6 +34,18 @@ export function CallList({ blocks, pickedId, periodName, ...actions }: CallListP
       />
     );
   };
+  const rows = (shown: readonly SeatBlock[]) =>
+    shown.map((block) =>
+      block.firms.length === 1 ? (
+        row(block, 0, false)
+      ) : (
+        <li key={block.firms[0]?.id} className='my-1 rounded-summary bg-surface p-1'>
+          <SeatHead block={block} />
+          <ol>{block.firms.map((_firm, index) => row(block, index, true))}</ol>
+        </li>
+      )
+    );
+  const { toCall, toFind } = splitByPhone(blocks);
   return (
     <div className='rounded-panel bg-panel px-2 pb-2 shadow-panel'>
       <div
@@ -43,18 +60,27 @@ export function CallList({ blocks, pickedId, periodName, ...actions }: CallListP
         <span>맡은 사람</span>
         <span />
       </div>
-      <ol className='grid @max-2xl/calls:pt-2'>
-        {blocks.map((block) =>
-          block.firms.length === 1 ? (
-            row(block, 0, false)
-          ) : (
-            <li key={block.firms[0]?.id} className='my-1 rounded-summary bg-surface p-1'>
-              <SeatHead block={block} />
-              <ol>{block.firms.map((_firm, index) => row(block, index, true))}</ol>
-            </li>
-          )
-        )}
-      </ol>
+      {toCall.length === 0 ? null : <ol className='grid @max-2xl/calls:pt-2'>{rows(toCall)}</ol>}
+      {toFind.length === 0 ? null : (
+        <section aria-labelledby={findId}>
+          <h2
+            id={findId}
+            className={cn(
+              'px-3 pb-1.5 text-body font-bold',
+              toCall.length === 0 ? 'pt-2' : 'mt-2 border-t border-line pt-4'
+            )}
+          >
+            번호 없는 업체
+            <span className='ms-2 text-control font-semibold text-ink-2 tabular-nums'>
+              {formatCount(
+                toFind.reduce((sum, block) => sum + block.firms.length, 0),
+                '곳'
+              )}
+            </span>
+          </h2>
+          <ol className='grid'>{rows(toFind)}</ol>
+        </section>
+      )}
     </div>
   );
 }

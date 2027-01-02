@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영자가 영업할 업체에 남기는 `영업 안 함` 변경 이력과 운영자가 적은 업체 전화번호(현재값)를 소유한다(ADR 0094 결정 2·3,
+ * @module 책임: 운영자가 영업할 업체에 남기는 `영업 안 함` 변경 이력과, 한 배포 동안 남겨 두는 옛 전화번호 표를 소유한다(ADR 0094 결정 2·3,
  * admin-ia spec §3, #712).
  *
  * 왜 업체는 FK가 없는가: 업체(`core.supplier_party`)는 원천 해석이 소유하는 표다. `app` 표는 core를 번호로만 가리킨다 — core에 FK를 걸면
@@ -47,8 +47,8 @@ export const salesDeclineChange = appSchema.table(
 );
 
 /**
- * 운영자가 공개된 사업장 정보에서 찾아 적은 업체 전화번호다. 현재값만 둔다 — 비우면 줄을 지운다. 이력을 남기면 개인정보만 는다
- * (`workspace_contact_phone`과 같은 정책). 저장은 계약의 정본 꼴(하이픈 포함) 그대로이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+ * 번호를 업체마다 하나만 두던 옛 표다. 번호의 권위는 `operator_firm_phone_source`로 옮겼다(ADR 0160). 배포가 겹치는 동안 옛 서버가 읽고 쓰므로
+ * 한 배포만 남긴다. 새 서버는 이 표를 읽지 않고, 번호를 지울 때만 여기서도 지운다. 다음 마이그레이션이 그사이 적힌 번호를 옮기고 이 표를 지운다.
  */
 export const operatorFirmPhone = appSchema.table(
   "operator_firm_phone",

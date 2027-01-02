@@ -16,7 +16,7 @@ import {
 } from '@/api/operator-calls';
 import { CALL_RESULT_TEXT } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import type { FirmToAdd } from '@/app/(admin)/admin/firms/_call-list/hooks/use-add-firm';
-import { useCallRefresh } from '@/app/(admin)/admin/firms/_call-list/hooks/use-call-refresh';
+import { useCallRefresh } from '@/app/(admin)/admin/firms/_hooks/use-call-refresh';
 import { useStartCall } from '@/app/(admin)/admin/firms/_call-list/hooks/use-start-call';
 import { useStillHere } from '@/app/(admin)/admin/firms/_hooks/use-still-here';
 import { buildCallListRoute, CALL_LIST_ROUTE } from '@/routing/admin';
@@ -68,6 +68,11 @@ export function useFinishCall({ callId, supplierPartyId, firmName }: FinishCallO
     void refresh(supplierPartyId);
     void client.invalidateQueries({ queryKey: operatorQueryKeys.firm(supplierPartyId) });
     void client.invalidateQueries({ queryKey: operatorQueryKeys.firmNotes(supplierPartyId) });
+    // 거절하거나 틀린 번호는 서버가 지운다. 업체 화면으로 돌아갔을 때 지운 번호가 먼저 보이지 않게 지금 읽는다.
+    void client.invalidateQueries({
+      queryKey: operatorQueryKeys.firmPhones(supplierPartyId),
+      refetchType: 'all'
+    });
   };
 
   const record = useSingleMutation({

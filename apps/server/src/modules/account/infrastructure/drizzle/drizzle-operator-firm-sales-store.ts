@@ -1,11 +1,10 @@
 /**
- * @module 책임: 업체 운영 판 port를 `app.sales_decline_change`(추가 전용)·`app.operator_firm_phone`(현재값)과 core 업체 관측으로 읽고 쓴다
- * (ADR 0094 결정 2·3, #712).
+ * @module 책임: 업체 운영 판 port를 `app.sales_decline_change`(추가 전용), 고른 전화번호 칸과 core 업체 관측으로 읽고 쓴다
+ * (ADR 0094 결정 2·3, ADR 0160, #712).
  *
  * 왜 연락 기록과 같은 잠금 열쇠인가: `영업 안 함`을 켜는 거래는 다시 연락할 날을 비우고, 연락 기록 남기기는 켜진 업체에 새 날을 받지 않는다.
  * 두 거래가 서로 다른 잠금을 잡으면 켜는 사이 남긴 기록이 새 날을 잡아 켠 업체가 할 일에 다시 뜬다. 같은 열쇠로 줄을 세운다.
  */
-import { Temporal } from "@eatbid/domain";
 import { sql } from "drizzle-orm";
 
 import type {
@@ -16,6 +15,14 @@ import type {
   OperatorFirmSalesStore,
   SeenFirmPhone,
 } from "../../application/operator-firm-sales";
+import { chosenPhone, isSeen, UNKNOWN_SOURCE } from "../../shared/firm-phones/domain/firm-phone";
+import {
+  chooseFirmPhone,
+  joinChosenFirmPhone,
+  readFirmPhones,
+  removeFirmPhone,
+  saveFirmPhone,
+} from "../../shared/firm-phones/infrastructure/drizzle/firm-phone-sql";
 import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
 import { firmNoteLockKey } from "./drizzle-operator-note-store";
 
@@ -42,29 +49,6 @@ const firmExists = (supplierPartyId: bigint) =>
 
 const lockFirm = (supplierPartyId: bigint) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${firmNoteLockKey(supplierPartyId)}, 0))`;
-
-/** 잠근 거래 안에서 읽는 지금 번호다. 업체가 없으면 `found`가 false다. */
-async function currentPhone(transaction: Pick<AccountDatabase, "execute">, supplierPartyId: bigint) {
-  const row = rows<{ found: boolean; phone_number: string | null; updated_at: string | null }>(await transaction.execute(sql`
-    select ${firmExists(supplierPartyId)} as found,
-           (select phone_number from app.operator_firm_phone where supplier_party_id = ${supplierPartyId}) as phone_number,
-           (select to_char(updated_at at time zone 'utc', ${UTC_INSTANT_FORMAT})
-              from app.operator_firm_phone where supplier_party_id = ${supplierPartyId}) as updated_at
-  `))[0];
-  const updatedAt = row?.updated_at ?? null;
-  return {
-    found: row?.found ?? false,
-    phoneNumber: row?.phone_number ?? null,
-    updatedAt: updatedAt === null ? null : instantOf(updatedAt),
-  };
-}
-
-/** 누른 사람이 보던 번호가 지금 번호인가. 무엇을 보았는지 보내지 않은 요청은 예전처럼 그대로 쓴다. */
-function isSeen(updatedAt: Temporal.Instant | null, seen: SeenFirmPhone): boolean {
-  if (seen === undefined) return true;
-  if (seen === null || updatedAt === null) return seen === updatedAt;
-  return Temporal.Instant.compare(seen, updatedAt) === 0;
-}
 
 /**
  * 업체를 `firmNoteLockKey`로 잠근 거래 안에서 지금 값과 다를 때만 한 줄을 남기고, 켜는 줄이면 다시 연락할 날을 비우고 연락할 목록에서 뺀다. 업체가 없으면
@@ -139,7 +123,7 @@ export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
            order by code.code
            limit 1
         ) area on true
-        left join app.operator_firm_phone phone on phone.supplier_party_id = party.supplier_party_id
+        ${joinChosenFirmPhone(sql`party.supplier_party_id`)}
         left join app.value_check_target target on target.supplier_party_id = party.supplier_party_id and target.removed_at is null
        where party.supplier_party_id = ${supplierPartyId}
     `))[0];
@@ -182,23 +166,14 @@ export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
   ): Promise<boolean> {
     return this.database.transaction(async (transaction) => {
       await transaction.execute(lockFirm(supplierPartyId));
-      const now = await currentPhone(transaction, supplierPartyId);
-      if (!now.found) return false;
-      if (!isSeen(now.updatedAt, seen) && now.phoneNumber !== input.phoneNumber) return true;
-      await transaction.execute(sql`
-        insert into app.operator_firm_phone (supplier_party_id, phone_number, source, source_text, confirmed_on, updated_at, updated_by_principal_id)
-        values (${supplierPartyId}, ${input.phoneNumber}, ${input.source?.kind ?? null}::varchar,
-                ${input.source?.kind === "other" ? input.source.text : null}::text, (now() at time zone 'Asia/Seoul')::date, now(), ${actorPrincipalId})
-        on conflict (supplier_party_id) do update
-          set phone_number = excluded.phone_number,
-              source = excluded.source,
-              source_text = excluded.source_text,
-              confirmed_on = excluded.confirmed_on,
-              -- 같은 번호를 다시 확인했거나 찾은 곳만 고쳤으면 번호를 적은 시각은 그대로다. 통화 결과가 시작할 때 있던 번호인지를 이 시각으로 가른다(ADR 0158).
-              updated_at = case when operator_firm_phone.phone_number = excluded.phone_number
-                                then operator_firm_phone.updated_at else excluded.updated_at end,
-              updated_by_principal_id = excluded.updated_by_principal_id
-      `);
+      const entries = await readFirmPhones(transaction, supplierPartyId);
+      if (entries === null) return false;
+      const chosen = chosenPhone(entries);
+      if (seen !== undefined && !isSeen(chosen, seen) && chosen?.phoneNumber !== input.phoneNumber) return true;
+      const source = input.source ?? UNKNOWN_SOURCE;
+      const write = { supplierPartyId, at: sql`now()` };
+      await saveFirmPhone(transaction, { ...write, phoneNumber: input.phoneNumber, source, principalId: actorPrincipalId });
+      await chooseFirmPhone(transaction, { ...write, source: source.kind });
       return true;
     });
   }
@@ -206,10 +181,11 @@ export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
   async clearPhone(supplierPartyId: bigint, seen?: SeenFirmPhone): Promise<boolean> {
     return this.database.transaction(async (transaction) => {
       await transaction.execute(lockFirm(supplierPartyId));
-      const now = await currentPhone(transaction, supplierPartyId);
-      if (!now.found) return false;
-      if (!isSeen(now.updatedAt, seen)) return true;
-      await transaction.execute(sql`delete from app.operator_firm_phone where supplier_party_id = ${supplierPartyId}`);
+      const entries = await readFirmPhones(transaction, supplierPartyId);
+      if (entries === null) return false;
+      const chosen = chosenPhone(entries);
+      if (chosen === null || (seen !== undefined && !isSeen(chosen, seen))) return true;
+      await removeFirmPhone(transaction, { supplierPartyId, source: chosen.source.kind, at: sql`now()` });
       return true;
     });
   }
