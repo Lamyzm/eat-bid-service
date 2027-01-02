@@ -11,8 +11,9 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { useNoticeRows } from '../hooks/use-notice-rows';
 import { useNoticeSelection } from '../hooks/use-notice-selection';
+import type { PhoneRows } from '../hooks/use-phone-rows';
 import { usePhoneSheet } from '../hooks/use-phone-sheet';
-import { viewedId, type ViewedFirm } from '../utils/viewed-firm';
+import { viewedId } from '../utils/viewed-firm';
 import { NoticeCard } from './notice-card';
 import { NoticeSheet } from './notice-sheet';
 import { PhoneCard } from './phone-card';
@@ -31,7 +32,7 @@ export function NoticesFull({
   tools,
   otherAreas,
   firmNames,
-  viewed,
+  phone,
   picked,
   onPick
 }: {
@@ -41,8 +42,8 @@ export function NoticesFull({
   readonly otherAreas: ReactNode;
   /** 사업장마다의 값을 열로 세울 때 그 열 위에 선다. */
   readonly firmNames: ReactNode;
-  /** 좁은 창에서 값을 보일 사업장이다. */
-  readonly viewed: ViewedFirm;
+  /** 좁은 창에서 값을 보일 사업장과, 접어 둔 공고를 편 사실이다. */
+  readonly phone: PhoneRows;
   readonly picked: PickedBusiness | null;
   readonly onPick: (picked: PickedBusiness) => void;
 }) {
@@ -55,6 +56,7 @@ export function NoticesFull({
   const returning = useRef(selectedId !== null);
   const sheet = usePhoneSheet(rows);
   const { open } = sheet;
+  const { unfold } = phone;
   const toCard = useCallback(
     (id: string, keyboard: boolean) => {
       if (window.matchMedia(belowQuery('lg')).matches) open(id);
@@ -83,8 +85,11 @@ export function NoticesFull({
   }, []);
   useEffect(() => {
     // 다른 칸의 목록에서 누른 공고다. 누른 줄은 칸과 함께 사라졌으므로 초점도 카드로 간다.
-    if (takeArrival() && selectedId !== null) toCard(selectedId, true);
-  }, [takeArrival, toCard, selectedId]);
+    if (!takeArrival() || selectedId === null) return;
+    // 넓은 창에서만 이렇게 온다. 접어 둔 것이 없는 창이라 편 것으로 해 두면 Tab이 고른 줄 하나에만 선다.
+    unfold();
+    toCard(selectedId, true);
+  }, [takeArrival, unfold, toCard, selectedId]);
 
   const none = list !== null && list.notices.length === 0;
   const isFailed = state.kind === 'failed';
@@ -112,10 +117,10 @@ export function NoticesFull({
   };
   return (
     <div data-slot='notices-full' data-alone={isFailed || list?.openTotal === 0 || undefined}>
-      <PhoneHead rows={rows} viewed={viewed} />
+      <PhoneHead rows={rows} viewed={phone.viewed} />
       <NoticeSheet
         rows={rows}
-        viewed={viewed}
+        phone={phone}
         tools={tools}
         firmNames={firmNames}
         onSelect={select}
@@ -123,7 +128,7 @@ export function NoticesFull({
       />
       {side()}
       {/* 줄에서 본 사업장의 값이 카드에서도 먼저 선다. 옆 카드에서 고른 사업장과는 따로다. */}
-      <PhoneCard sheet={sheet} firmId={viewedId(viewed)} />
+      <PhoneCard sheet={sheet} firmId={viewedId(phone.viewed)} />
     </div>
   );
 }

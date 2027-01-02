@@ -30,6 +30,26 @@
       max-width: 100%;
     }
   }
+  /* 값 열 셋이 학교 이름의 자리를 다 쓰는 폭이다. 값을 이름 아래의 줄로 내린다. 값을 기다리는 동안에도 그 줄을 비워 두어 값이 와도 밀리지 않는다. */
+  @media (width < 480px), ((640px <= width < 740px) and (height < 576px)) {
+    [data-notice-beside] [data-marks='columns'] [data-slot='notice-row'] {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.125rem;
+      padding-block: 0.5rem;
+      > [data-slot='notice-marks'] {
+        width: var(--marks);
+        min-height: 1.5rem;
+        align-items: center;
+        justify-self: end;
+      }
+    }
+  }
+  /* 사업장마다의 작은 칸은 색만 보이면 되므로 폭을 덜어 이름과 지역에 준다. */
+  @media (width < 360px), ((640px <= width < 800px) and (height < 576px)) {
+    [data-notice-beside] [data-marks='cells'] {
+      --marks: 5rem;
+    }
+  }
   /* 좁은 목록에서는 품목이 먼저 잘린다. 칸이 줄어도 읽히는 왼쪽에서 폭을 덜어 목록에 준다. */
   @media (1024px <= width <= 1340px) {
     [data-expanded]:has([data-notice-beside]) [data-slot='tile-full'] {

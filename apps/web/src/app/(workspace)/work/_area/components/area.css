@@ -151,4 +151,17 @@
       scrollbar-width: thin;
     }
   }
+  /* 그 가운데 좁은 것이다. 일곱 열로 서는 시도의 세 글자 이름이 타일을 넘치지 않게 타일에 폭을 준다. */
+  @media (640px <= width < 800px) and (height < 576px) {
+    [data-tile='area'][data-expanded]:has([data-notice-beside]) [data-slot='tile-full'] {
+      grid-template-columns: 6fr 7fr;
+    }
+    [data-slot='seat-grid'] {
+      gap: 0.1875rem;
+      span {
+        font-size: 0.75rem;
+        letter-spacing: -0.05em;
+      }
+    }
+  }
 }

@@ -272,6 +272,81 @@ test('아래 칸을 펼쳐 목록에서 공고를 누르면 그 위로 카드가
   await expect(head(page).getByRole('button')).toContainText(name);
 });
 
+test('목록 아래의 칸을 펼쳤다 닫으면, 어떻게 닫든 맨 위로 가지 않고 누른 칸이 보던 자리에 있다', async ({
+  page
+}) => {
+  await openWork(page);
+  const due = tile(page, 'due');
+  const toggle = due.locator('[data-slot="tile-toggle"]');
+  await due.scrollIntoViewIfNeeded();
+  const place = (await due.boundingBox())!.y;
+  const ways = [() => page.keyboard.press('Escape'), () => toggle.click(), () => page.goBack()];
+  for (const close of ways) {
+    await toggle.click();
+    await expect(due).toHaveAttribute('data-expanded');
+    await workReady(page);
+    await close();
+    await expect(due).not.toHaveAttribute('data-expanded');
+    await workReady(page);
+    await expect.poll(async () => Math.abs((await due.boundingBox())!.y - place)).toBeLessThan(2);
+    await expect(toggle).toBeInViewport();
+  }
+});
+
+test('더 보기로 편 목록은 다른 칸에 다녀와도 펴진 채이고, 펼친 칸에서 뒤쪽 공고를 본 것으로는 펴지지 않는다', async ({
+  page
+}) => {
+  await openWork(page);
+  const notices = recount(RECENT);
+  const item = tile(page, 'item');
+  const openItem = async () => {
+    await item.locator('[data-slot="tile-toggle"]').click();
+    await workReady(page);
+  };
+  const closeItem = async () => {
+    await page.keyboard.press('Escape');
+    await expect(item).not.toHaveAttribute('data-expanded');
+    await workReady(page);
+  };
+  await openItem();
+  // 옆 목록은 내리는 만큼 이어 그린다. 접어 두는 자리의 공고가 그려질 때까지 내린다.
+  await item.locator('[data-notice]').last().scrollIntoViewIfNeeded();
+  const late = item.locator(`[data-notice="${notices[24]!.wire.auctionAttemptId}"]`);
+  await late.click();
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await closeItem();
+  await expect(seen(page)).toHaveCount(20);
+  await page.getByRole('button', { name: '더 보기' }).click();
+  await expect(seen(page)).toHaveCount(notices.length);
+  await openItem();
+  await closeItem();
+  await expect(seen(page)).toHaveCount(notices.length);
+});
+
+for (const width of [320, 390])
+  test(`사업장이 세 곳이면 ${width}px 폭의 펼친 목록은 값 셋을 학교 이름 아래에 세우고 이름을 자르지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 693 });
+    await openWork(page, { account: '3', search: '?open=due' });
+    const due = tile(page, 'due');
+    const offer = due
+      .locator('[data-slot="notice-row"]')
+      .filter({ has: page.locator('[data-slot="mark-columns"]') });
+    await expect(offer.first()).toBeVisible();
+    const clipped = await offer.evaluateAll((all) =>
+      all.flatMap((row) => {
+        const name = row.querySelector('[data-notice]')!;
+        const values = row.querySelector('[data-slot="mark-columns"]')!;
+        const isUnder = values.getBoundingClientRect().top >= name.getBoundingClientRect().bottom;
+        return name.scrollHeight <= name.clientHeight + 1 && isUnder ? [] : [name.textContent];
+      })
+    );
+    expect(clipped).toEqual([]);
+  });
+
 test('올라온 카드는 뒤로 가기로 닫히고, 닫기를 눌러도 방문 기록에 남지 않는다', async ({
   page
 }) => {

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useCopy } from '@/entities/own-value/hooks/use-copy';
@@ -18,10 +18,10 @@ import type { NoticeList } from '@/app/(workspace)/work/_hooks/use-notice-list';
 import type { OwnOf } from '@/app/(workspace)/work/_hooks/use-notice-own';
 import { firstNotices, groupNotices } from '@/app/(workspace)/work/_utils/group-notices';
 import { copiedIn } from '@/app/(workspace)/work/_utils/firm-line';
-import { useNoticeSelection } from '../hooks/use-notice-selection';
+import type { PhoneRows } from '../hooks/use-phone-rows';
 import { lateIds, tabStops } from '../utils/folded-rows';
 import type { MarkShape } from '../utils/notice-marks';
-import { viewedId, type ViewedFirm } from '../utils/viewed-firm';
+import { viewedId } from '../utils/viewed-firm';
 import { NoticeRow } from './notice-row';
 
 /** 나누지 않고 읽은 공고를 다 그린다. */
@@ -34,7 +34,7 @@ export function NoticeGroups({
   columns,
   countOn,
   shownId,
-  viewed,
+  phone,
   drawing: { limit, end, drawMore } = WHOLE,
   onSelect
 }: {
@@ -47,8 +47,8 @@ export function NoticeGroups({
   readonly countOn: (day: string) => number | null;
   /** 카드에 세울 공고를 아직 정하지 못했으면 null이다. */
   readonly shownId: string | null;
-  /** 좁은 창에서 줄마다 값을 보일 사업장이다. 첫 화면만 준다. */
-  readonly viewed?: ViewedFirm;
+  /** 좁은 창에서 줄마다 값을 보일 사업장과, 접어 둔 공고를 편 사실이다. 첫 화면만 준다. */
+  readonly phone?: PhoneRows;
   /** 앞에서부터 몇 건까지 그리는지다. 펼친 칸의 옆 목록만 준다. 한 번에 다 그리면 칸을 펼치는 순간 화면이 멈춘다. */
   readonly drawing?: DrawnRows;
   readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
@@ -56,16 +56,22 @@ export function NoticeGroups({
   const root = useRef<HTMLDivElement>(null);
   const { notices, today, asOf } = list;
   const { copied, copy } = useCopy();
-  const { selectedId } = useNoticeSelection();
-  const [isOpened, setOpened] = useState(false);
+  const viewed = phone?.viewed;
+  const unfold = phone?.unfold;
   const ids = useMemo(() => notices.map(({ auctionAttemptId }) => auctionAttemptId), [notices]);
   const late = useMemo(() => lateIds(ids), [ids]);
-  // 뒤쪽의 공고를 고르면 펴고, 그 뒤에는 앞의 공고를 골라도 다시 접지 않는다. 다른 칸에 다녀오면 고른 공고가 뒤쪽일 때만 편 채로 선다.
-  if (!isOpened && selectedId !== null && late.has(selectedId)) setOpened(true);
-  const isFolded = viewed !== undefined && !isOpened && late.size > 0;
+  const isFolded = phone !== undefined && !phone.isUnfolded && late.size > 0;
   const undrawn = useMemo(() => new Set(ids.slice(limit)), [ids, limit]);
   const stops = tabStops(ids, shownId, isFolded ? late : undrawn);
   const groups = useMemo(() => groupNotices(notices, today, countOn), [notices, today, countOn]);
+  // 이 목록에서 뒤쪽의 공고를 고르면 편다. 펼친 다른 칸에서 고른 공고로는 펴지 않는다. 목록 아래의 그 칸이 화면 몇 장 밑으로 밀린다.
+  const pick = useCallback(
+    (id: string, opened: boolean, keyboard: boolean) => {
+      if (late.has(id)) unfold?.();
+      onSelect(id, opened, keyboard);
+    },
+    [late, unfold, onSelect]
+  );
   const move = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
       const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -78,14 +84,14 @@ export function NoticeGroups({
       // 글쇠를 누르고 있으면 그리는 것보다 빨리 내려온다. 초점이 갈 줄부터 그린다.
       if (undrawn.has(next)) return drawMore();
       // 접어 둔 줄에는 초점이 가지 않는다. 고르면 목록이 펴지므로 편 다음에 초점을 옮긴다.
-      flushSync(() => onSelect(next, false, true));
+      flushSync(() => pick(next, false, true));
       root.current?.querySelector<HTMLElement>(`[data-notice='${next}']`)?.focus();
     },
-    [ids, undrawn, drawMore, onSelect]
+    [ids, undrawn, drawMore, pick]
   );
-  const unfold = () => {
+  const showMore = () => {
     const [first] = late;
-    flushSync(() => setOpened(true));
+    flushSync(() => unfold?.());
     // 누른 단추가 사라진다. 이어서 보이는 첫 공고로 초점을 옮긴다.
     root.current
       ?.querySelector<HTMLElement>(`[data-notice='${first}']`)
@@ -114,13 +120,13 @@ export function NoticeGroups({
               viewed={viewed}
               copied={copiedIn(copied, line.id)}
               onCopy={copy}
-              onSelect={onSelect}
+              onSelect={pick}
               onMove={move}
             />
           )}
         />
         {isFolded ? (
-          <Button variant='neutral' data-slot='notice-unfold' onClick={unfold}>
+          <Button variant='neutral' data-slot='notice-unfold' onClick={showMore}>
             더 보기
           </Button>
         ) : null}

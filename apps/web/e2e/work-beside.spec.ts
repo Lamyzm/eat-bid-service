@@ -53,7 +53,8 @@ for (const id of BESIDE)
     await drawAll(page, first.length);
     expect(await listedIds(page)).toEqual(first);
 
-    const opener = tile(page, id).locator('[data-notice]').nth(4);
+    // 휴대폰의 첫 화면이 접어 두는 21번째 뒤의 공고다.
+    const opener = tile(page, id).locator('[data-notice]').nth(24);
     const school = await opener.innerText();
     await opener.click();
     await expect(tile(page, 'list')).toHaveAttribute('data-expanded');
@@ -63,6 +64,8 @@ for (const id of BESIDE)
     // 누른 줄은 칸과 함께 사라졌다. 초점이 문서 맨 앞으로 떨어지지 않는다.
     await expect(heading).toBeFocused();
     await expect(rows(page).locator('[aria-current="true"]')).toHaveText(school);
+    // 접어 둔 것이 없는 넓은 창이다. Tab은 고른 줄에만 선다.
+    await expect(rows(page).locator('[data-notice][tabindex="0"]')).toHaveText(school);
   });
 
 test('펼친 칸의 목록에서 방향키로 공고를 옮기면 칸은 그대로이고, 닫으면 그 공고가 첫 화면에 선다', async ({

@@ -1191,6 +1191,12 @@
     [data-slot='expand-board'][data-has-base] {
       grid-auto-rows: minmax(11.5rem, auto);
     }
+    /* 다른 칸이 화면을 덮으면 긴 목록이 접혀 문서가 한 화면으로 줄고, 브라우저가 스크롤을 맨 위로 당긴다. 닫았을 때 보던 자리에 있도록 덮여 있는 동안은 가장 긴
+       목록보다 길게 둔다. 문서의 스크롤은 이때 멈춰 있어 남는 높이가 보이지 않는다. */
+    [data-slot='expand-board'][data-has-base]:has([data-expanded]:not([data-base])) {
+      min-height: 100000px;
+      align-content: start;
+    }
     /* 접어 두지 않는 칸이다. 주소로 바로 열면 펼친 모습은 그대로 보인다. */
     [data-slot='board-cell'][data-phone='none']:not(:has([data-expanded])) {
       display: none;

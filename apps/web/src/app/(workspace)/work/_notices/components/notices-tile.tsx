@@ -8,7 +8,7 @@ import { useBoard } from '@/shared/ui/expand-board/expand-board';
 
 import { ReadFace } from '@/app/(workspace)/work/_components/read-face';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
-import { useViewedFirm } from '../hooks/use-viewed-firm';
+import { usePhoneRows } from '../hooks/use-phone-rows';
 import { NOTICES_TILE } from '../utils/tile';
 import { NoticeTools } from './notice-tools';
 import { NoticesFace } from './notices-face';
@@ -32,8 +32,8 @@ export function NoticesTile({
 }) {
   const summary = useNoticeSummary();
   const { openId } = useBoard();
-  // 펼친 내용은 다른 칸을 보는 동안 사라진다. 돌아왔을 때 남아 있어야 하는 두 가지를 여기서 갖는다.
-  const viewed = useViewedFirm();
+  // 펼친 내용은 다른 칸을 보는 동안 사라진다. 돌아왔을 때 남아 있어야 하는 것을 여기서 갖는다.
+  const phone = usePhoneRows();
   const [picked, pick] = useState<PickedBusiness | null>(null);
   if (replacedBy !== undefined && openId === replacedBy) return null;
   return (
@@ -44,7 +44,7 @@ export function NoticesTile({
           tools={<NoticeTools pickArea={pickArea} />}
           otherAreas={otherAreas}
           firmNames={firmNames}
-          viewed={viewed}
+          phone={phone}
           picked={picked}
           onPick={pick}
         />
