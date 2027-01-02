@@ -27,6 +27,8 @@ export function isMine(holder: Holder): boolean {
 
 /** 통화하기 전에 해야 할 일이다. `ready`는 번호가 있고 막는 사람이 없는 것이다. */
 export type NextStep =
+  /** 내가 통화 중이다. 창을 닫았거나 다른 화면을 보고 온 것이라 그 통화로 돌아간다. */
+  | { readonly kind: 'resume'; readonly callId: string }
   | { readonly kind: 'declined' }
   | { readonly kind: 'on-call'; readonly name: string }
   | { readonly kind: 'take-over'; readonly name: string }
@@ -59,8 +61,9 @@ export function holderOf(firm: Standing, { me, callers }: Viewer): Holder {
 /** 앞의 까닭이 뒤의 것을 막는다. 번호를 적어도 다른 사람이 맡은 업체면 넘겨받기가 먼저다. */
 export function nextStepOf(firm: Standing, viewer: Viewer): NextStep {
   const { me, callers } = viewer;
+  if (firm.openCall?.principalId === me) return { kind: 'resume', callId: firm.openCall.callId };
   if (firm.declined) return { kind: 'declined' };
-  if (firm.openCall !== null && firm.openCall.principalId !== me) {
+  if (firm.openCall !== null) {
     return { kind: 'on-call', name: callerName(callers, firm.openCall.principalId) };
   }
   if (firm.holder !== null && firm.holder.principalId !== me) {

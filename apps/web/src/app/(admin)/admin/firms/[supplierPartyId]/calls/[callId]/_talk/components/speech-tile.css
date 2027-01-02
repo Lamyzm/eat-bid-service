@@ -1,0 +1,12 @@
+/*
+ * 읽을 글이 칸보다 길면 아래 끝을 어둡게 해 더 있다는 것을 보인다(#1693). 글과 함께 움직이는 덮개(`local`)가 끝까지 내리면 그늘을 가린다.
+ */
+@layer components {
+  [data-slot='call-speech'] {
+    background:
+      linear-gradient(to top, var(--tile-ground) 40%, transparent) bottom / 100% 3rem no-repeat
+        local,
+      linear-gradient(to top, color-mix(in oklab, var(--tile-ground), black 45%), transparent)
+        bottom / 100% 1rem no-repeat scroll;
+  }
+}

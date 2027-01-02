@@ -2,17 +2,17 @@
  * @module 책임: 담은 업체 한 곳의 이름, 낙찰, 연락 상태, 맡은 사람을 한 줄에 그린다. 줄 어디를 눌러도 위 칸에 그 업체가 펼쳐지고, 맡기·빼기·옮기기 단추만 따로
  * 눌린다(#1689).
  */
-import { comparesToAverage } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import type { MouseEvent } from 'react';
 
+import type { Holder } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
+import { comparesToAverage } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import type { Holder } from '../utils/call-standing';
-import type { CallFirm } from '../utils/present-call-list';
 import type { Direction } from '../utils/reorder';
 import { HolderTag } from './holder-tag';
 
