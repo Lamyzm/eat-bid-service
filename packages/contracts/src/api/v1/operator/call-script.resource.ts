@@ -9,21 +9,24 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { operatorCallResultSchema } from "./firm-call.resource";
 
-const sentence = z.string().trim().min(1).max(600);
+/** 글을 고치는 화면이 더 적을 수 없는 자리를 미리 알리도록 길이와 수의 끝을 함께 내놓는다. */
+export const operatorCallScriptLimits = { steps: 6, replies: 24, title: 40, heard: 60, text: 600 } as const;
+
+const sentence = z.string().trim().min(1).max(operatorCallScriptLimits.text);
 
 /** 차례대로 하는 말이다. 배열의 차례가 곧 말하는 차례다. */
-const stepSchema = z.strictObject({ title: z.string().trim().min(1).max(40), text: sentence });
+const stepSchema = z.strictObject({ title: z.string().trim().min(1).max(operatorCallScriptLimits.title), text: sentence });
 
 /** 상대의 말과 그때 하는 답이다. `result`가 있으면 답한 뒤 그 결과로 바로 통화를 끝낼 수 있다. */
 const replySchema = z.strictObject({
-  heard: z.string().trim().min(1).max(60),
+  heard: z.string().trim().min(1).max(operatorCallScriptLimits.heard),
   text: sentence,
   result: operatorCallResultSchema.nullable(),
 });
 
 export const operatorCallScriptSchema = z.strictObject({
-  steps: z.array(stepSchema).min(1).max(6),
-  replies: z.array(replySchema).max(24),
+  steps: z.array(stepSchema).min(1).max(operatorCallScriptLimits.steps),
+  replies: z.array(replySchema).max(operatorCallScriptLimits.replies),
 }).meta({ id: "OperatorCallScript" });
 
 /** 지금 글이다. 누가 언제 바꿨는지를 함께 싣는다. */

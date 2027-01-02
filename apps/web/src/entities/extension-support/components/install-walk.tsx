@@ -90,7 +90,7 @@ function OpenPanelSlide({
         <p data-slot='open-promise'>{OPEN_PANEL_COPY.promise}</p>
       </section>
       <div data-slot='open-picture' role='img' aria-label={OPEN_PANEL_COPY.picture}>
-        <EatWindow ringed />
+        <EatWindow opened={false} />
       </div>
     </div>
   );
@@ -110,7 +110,7 @@ export function InstallWalk({
   readonly photosFirst?: boolean;
   /** 넓은 창의 첫 장에서 이전 자리에 둘 것이다. */
   readonly back?: ReactNode;
-  /** 좁은 창의 마지막 단계에서 다음 자리에 둘 것이다. */
+  /** 마지막 단계에서 다음 자리에 둘 것이다. */
   readonly done: ReactNode;
 }) {
   const edge = useIsEdge();
@@ -168,7 +168,7 @@ export function InstallWalk({
         <OpenPanelSlide step={open} on={state.at === LAST_STEP} edge={edge} />
       </div>
       <NarrowWalkBar state={state} move={move} done={done} />
-      <WideWalkBar state={state} move={move} back={back} />
+      <WideWalkBar state={state} move={move} back={back} done={done} />
       {/* 처음 연 화면은 제목이 이미 읽힌다. 옮긴 뒤에만 새 단계를 읽어 준다. */}
       <p role='status' className='sr-only'>
         {state.started

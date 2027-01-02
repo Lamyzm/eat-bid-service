@@ -14,7 +14,8 @@ import { constructMetadata } from '@/shell/site/metadata';
 export const metadata = constructMetadata({
   title: '확장 설치',
   description: 'eatbid 크롬 확장을 사진을 보면서 설치해요',
-  path: '/extension'
+  path: '/extension',
+  image: { url: '/share/extension.png', alt: 'eatbid 확장 설치' }
 });
 
 export default function ExtensionPage() {
@@ -24,8 +25,8 @@ export default function ExtensionPage() {
         titleId='extension-title'
         active
         done={
-          <Link href='/help' data-slot='guide-button' data-look='ink' className={buttonVariants()}>
-            도움말로
+          <Link href='/guide' data-slot='guide-button' data-look='ink' className={buttonVariants()}>
+            사용 설명서 보기
           </Link>
         }
       />

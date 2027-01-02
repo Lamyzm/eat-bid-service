@@ -238,7 +238,7 @@
       }
     }
 
-    /* 노트북에서 크롬 창을 띄우면 화면 높이가 이만큼만 남는다. 묶음 여섯이 내려 보지 않고 다 보이게 줄인다. */
+    /* 노트북에서 크롬 창을 띄우면 화면 높이가 이만큼만 남는다. 사용 설명서와 묶음 여섯이 내려 보지 않고 다 보이게 줄인다. */
     @media (max-height: 700px) {
       [data-slot='help-install'] {
         padding-top: calc(1.375 * var(--g));
@@ -267,7 +267,7 @@
         margin-top: calc(0.375 * var(--g));
       }
       [data-slot='help-row'] {
-        min-height: calc(4 * var(--g));
+        min-height: calc(3.75 * var(--g));
         padding-block: calc(0.25 * var(--g));
       }
     }

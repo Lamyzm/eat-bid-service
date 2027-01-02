@@ -1,8 +1,12 @@
 /** @module 책임: 전체 표의 열마다 머리글, 칸의 글, 맞춤을 정한다. 열의 이름이 곧 주소의 순서 이름이다(#1676). */
 import { createColumnHelper } from '@tanstack/react-table';
 
-import { belowFloorShare } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
+import {
+  belowFloorShare,
+  recommendablePercent
+} from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import type { FirmSortKey } from '@/app/(admin)/admin/firms/find/_utils/firm-list-search';
+import { cn } from '@/shared/lib/cn';
 import { dateText } from '@/shared/lib/kst-text';
 import { formatEokWon, groupDigits } from '@/shared/lib/number-format';
 
@@ -73,12 +77,15 @@ const dayText = (day: string | null) => (day === null ? UNKNOWN : dateText(day))
 export function firmColumns({
   periodName,
   showPlace,
-  showContact
+  showContact,
+  showRecommendable
 }: {
   readonly periodName: string;
   /** 한 곳만 볼 때는 머리에 적힌 이름이 줄마다 되풀이된다. */
   readonly showPlace: boolean;
   readonly showContact: boolean;
+  /** 추천이 나오는 공고를 아직 세지 않았으면 모든 줄이 빈 열이 된다. */
+  readonly showRecommendable: boolean;
 }) {
   return [
     column.accessor('name', {
@@ -87,7 +94,12 @@ export function firmColumns({
       header: '상호',
       cell: ({ row: { original } }) => (
         // 짧은 상호는 한 줄로 두고, 이 폭을 넘는 상호만 줄을 바꾼다.
-        <div className='w-max max-w-51 whitespace-normal @max-2xl/panel:max-w-44'>
+        <div
+          className={cn(
+            'w-max max-w-51 whitespace-normal @max-2xl/panel:max-w-44',
+            showPlace && '@max-7xl/panel:max-w-44'
+          )}
+        >
           <FirmLink id={original.firm.supplierPartyId} name={original.name} />
         </div>
       ),
@@ -102,6 +114,12 @@ export function firmColumns({
             id: 'place',
             sortDescFirst: false,
             header: '지역·품목',
+            // 노트북 폭에서는 지역과 품목 사이에서 두 줄로 접어 맨 끝의 담기 단추까지 한 화면에 둔다.
+            cell: ({ row: { original } }) => (
+              <div className='@max-7xl/panel:w-max @max-7xl/panel:max-w-28 @max-7xl/panel:break-keep @max-7xl/panel:whitespace-normal'>
+                {original.areaText} <span className='whitespace-nowrap'>{original.itemText}</span>
+              </div>
+            ),
             meta: TEXT
           })
         ]
@@ -139,6 +157,14 @@ export function firmColumns({
       const share = belowFloorShare(firm);
       return share === null ? UNKNOWN : `${groupDigits(Math.round(share * 100))}%`;
     }),
+    ...(showRecommendable
+      ? [
+          numberColumn('recommendable', ['추천이 나오는', '공고 비율'], ({ firm }) => {
+            const percent = recommendablePercent(firm);
+            return percent === null ? UNKNOWN : `${percent}%`;
+          })
+        ]
+      : []),
     numberColumn('amount', ['낙찰', '금액'], ({ firm }) =>
       firm.awardedAmount === null ? UNKNOWN : formatEokWon(firm.awardedAmount.amount)
     ),

@@ -16,7 +16,7 @@ export function CallListScreenSkeleton() {
 }
 
 /**
- * `순서 바꾸기`의 자리다. 순서를 바꾸기 시작하면 단추가 하나 는다. 그때 아래가 밀리거나 누른 단추가 옆으로 가지 않게, 두 단추의 폭을 늘 잡고 누른 단추를 바깥쪽
+ * `통화 대본`과 `순서 바꾸기`의 자리다. 순서를 바꾸는 동안에는 앞의 것이 `그대로 두기`로 바뀐다. 그때 아래가 밀리거나 누른 단추가 옆으로 가지 않게, 두 단추의 폭을 늘 잡고 누른 단추를 바깥쪽
  * 끝에 둔다. 좁으면 탭 아래 왼쪽이고, 넓으면 탭과 같은 줄의 오른쪽이다.
  */
 export const ORDER_BUTTONS =
@@ -25,6 +25,7 @@ export const ORDER_BUTTONS =
 function OrderButtonSkeleton() {
   return (
     <div className={ORDER_BUTTONS}>
+      <Skeleton aria-hidden className='h-11 w-20 rounded-control' />
       <Skeleton aria-hidden className='h-11 w-25 rounded-control' />
     </div>
   );

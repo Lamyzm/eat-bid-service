@@ -8,6 +8,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import {
+  operatorFirmPhoneSeenQuerySchema,
   operatorFirmSchema,
   setOperatorFirmDeclineCommandSchema,
   setOperatorFirmPhoneCommandSchema,
@@ -65,10 +66,10 @@ export const operatorFirmSalesV1Operations = {
     route: { resource: "operator", segments: ["firms", pathParameter("supplierPartyId"), "phone"] },
     operationId: "setOperatorFirmPhone",
     implementationOwner: "server",
-    summary: "운영자가 찾은 업체 전화번호를 적는다. 현재값만 두고 이력은 남기지 않는다.",
+    summary: "운영자가 찾은 업체 전화번호를 적는다. 현재값만 두고 이력은 남기지 않는다. 화면에 보이던 번호가 그사이 바뀌었으면 저장하지 않고 지금 판을 돌려준다.",
     tags,
     pathSchema: firmPathSchema,
-    querySchema: z.undefined(),
+    querySchema: operatorFirmPhoneSeenQuerySchema.default({}),
     bodySchema: setOperatorFirmPhoneCommandSchema,
     successResponses: firmResponse,
     problemResponses: { ...operatorProblems, 400: { description: "경로·본문 형식 오류", schema: problemDetailsSchema } },
@@ -79,10 +80,10 @@ export const operatorFirmSalesV1Operations = {
     route: { resource: "operator", segments: ["firms", pathParameter("supplierPartyId"), "phone"] },
     operationId: "clearOperatorFirmPhone",
     implementationOwner: "server",
-    summary: "운영자가 적은 업체 전화번호를 비운다(줄을 지운다).",
+    summary: "운영자가 적은 업체 전화번호를 비운다(줄을 지운다). 화면에 보이던 번호가 그사이 바뀌었으면 지우지 않고 지금 판을 돌려준다.",
     tags,
     pathSchema: firmPathSchema,
-    querySchema: z.undefined(),
+    querySchema: operatorFirmPhoneSeenQuerySchema.default({}),
     bodySchema: z.undefined(),
     successResponses: firmResponse,
     problemResponses: { ...operatorProblems, 400: { description: "경로 형식 오류", schema: problemDetailsSchema } },

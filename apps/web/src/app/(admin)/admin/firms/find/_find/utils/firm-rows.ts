@@ -19,6 +19,9 @@ export interface FirmRow {
   readonly places: readonly FirmPlace[];
   /** 업체 하나를 말할 때의 지역과 품목이다: `대전 김치류·곡류`. */
   readonly placeText: string;
+  /** `placeText`의 두 쪽이다. 좁은 칸은 그 사이에서 줄을 바꾼다. */
+  readonly areaText: string;
+  readonly itemText: string;
   /** 명단에서 상호를 읽지 못한 업체는 `이름 없는 업체`라고 부른다. */
   readonly name: string;
   readonly nameKey: string;
@@ -41,12 +44,14 @@ export function firmRows(
   const names = areaNames(response.areas);
   const least = Number(response.rule?.minimumAverageAwardCount ?? 0);
   return response.firms.map((firm) => {
-    const { places, text } = firmPlaces(firm, names);
+    const { places, area, items, text } = firmPlaces(firm, names);
     return {
       firm,
       contact: contacts?.get(firm.supplierPartyId) ?? null,
       places,
       placeText: text,
+      areaText: area,
+      itemText: items,
       name: firm.supplierLabel ?? UNNAMED_FIRM,
       nameKey: nameKeyOf(firm.supplierLabel ?? ''),
       percent:

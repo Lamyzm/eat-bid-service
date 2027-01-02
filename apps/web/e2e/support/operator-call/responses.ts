@@ -12,6 +12,8 @@ import {
 
 import { OTHER_CALLER_SESSION_COOKIE_VALUE } from '../operator-firm-list-fixture';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
+import { callResponse } from './calls';
+import { callScriptResponse } from './script';
 import {
   AREAS,
   ME,
@@ -77,10 +79,18 @@ function notFound(): Response {
   );
 }
 
+// 목록 요청에는 추천이 나오는 공고 수를 달라는 칸이 없어, 서버가 그 수를 빼고 보낸다.
+function callFirmOnListOf(id: string) {
+  const firm = callFirmOf(id);
+  if (firm.listed === null) return firm;
+  const { recommendableBids: _recommendableBids, ...listed } = firm.listed;
+  return { ...firm, listed };
+}
+
 export function callListOf(me: string) {
   return calls.getOperatorCallList.successResponses[200].schema.parse({
     ...sharedParts(me),
-    firms: currentOrder().map(callFirmOf),
+    firms: currentOrder().map(callFirmOnListOf),
     contactedFirms: contactedFirms()
   });
 }
@@ -88,25 +98,11 @@ export function callListOf(me: string) {
 function sheetOf(id: string, me: string) {
   const order = currentOrder();
   const at = order.indexOf(id) + 1;
-  const { lastContact } = factsOf(id);
   return calls.getOperatorCallSheet.successResponses[200].schema.parse({
     ...sharedParts(me),
     firm: callFirmOf(id),
     place: at === 0 ? null : { at, of: order.length },
-    calls:
-      lastContact?.kind === 'call'
-        ? [
-            {
-              callId: '8700',
-              principalId: lastContact.principalId,
-              startedAt: lastContact.at,
-              endedAt: lastContact.at,
-              result: lastContact.result,
-              difficulties: [],
-              noteId: null
-            }
-          ]
-        : [],
+    calls: factsOf(id).calls,
     closestNextRank:
       (listedOf(id)?.nextRankCount ?? 0) === 0
         ? null
@@ -220,6 +216,10 @@ async function firmPanelResponse(request: Request, pathname: string) {
   }
   const phoned = firmIn(pathname, sales.setOperatorFirmPhone);
   if (phoned !== null) {
+    // 서버처럼 화면이 보던 번호가 지금 번호가 아니면 쓰지 않고 지금 판을 돌려준다.
+    const seen = new URL(request.url).searchParams.get('seen');
+    if (seen !== null && seen !== (factsOf(phoned).phone?.updatedAt ?? 'none'))
+      return Response.json(panelOf(phoned));
     if (method === 'DELETE') change(phoned, { phone: null });
     else {
       const command = sales.setOperatorFirmPhone.bodySchema.parse(await request.json());
@@ -279,5 +279,10 @@ export async function operatorCallResponse(request: Request): Promise<Response |
   const sheet = firmIn(pathname, calls.getOperatorCallSheet);
   if (sheet !== null && method === 'GET')
     return isKnownFirm(sheet) ? Response.json(sheetOf(sheet, me)) : notFound();
-  return firmPanelResponse(request, pathname);
+  const started = method === 'POST' ? firmIn(pathname, calls.startOperatorCall) : null;
+  return (
+    (await callResponse(request, me, started)) ??
+    (await callScriptResponse(request, me)) ??
+    (await firmPanelResponse(request, pathname))
+  );
 }

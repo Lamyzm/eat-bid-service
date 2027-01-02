@@ -1,11 +1,12 @@
 /**
- * @module 책임: 운영자가 업체와의 통화를 기록하는 화면(#1689)의 fixture 상태 — 담은 차례, 맡은 사람, 번호, 표시, 연락 기록 — 를 한곳에 들고 바꾼다.
+ * @module 책임: 운영자가 업체와의 통화를 기록하는 화면(#1689)의 fixture 상태 — 담은 차례, 맡은 사람, 번호, 통화, 표시, 연락 기록 — 를 한곳에 들고 바꾼다.
  * 목록, 업체 한 곳, 연락 기록이 같은 상태를 읽어야 한 화면에서 바꾼 것이 다른 화면에 보인다. `/__reset`이 처음으로 되돌린다.
  *
  * 업체, 번호, 담당자는 모두 지어낸 것이다.
  */
 import type {
   OperatorCallFirm,
+  OperatorFirmCall,
   OperatorFirmDeclineChange,
   OperatorListedFirm,
   OperatorNote
@@ -37,6 +38,8 @@ interface FirmFacts {
   holder: OperatorCallFirm['holder'];
   openCall: OperatorCallFirm['openCall'];
   seatRecordFirms: OperatorCallFirm['seatRecordFirms'];
+  /** 끝난 통화다. 늦은 것이 먼저다. */
+  calls: OperatorFirmCall[];
   changes: OperatorFirmDeclineChange[];
   notes: OperatorNote[];
 }
@@ -99,6 +102,7 @@ function emptyFacts(): FirmFacts {
     holder: null,
     openCall: null,
     seatRecordFirms: [],
+    calls: [],
     changes: [],
     notes: []
   };
@@ -110,6 +114,23 @@ const phone = (tail: number, kind: 'procurement-registry' | 'naver-map') => ({
   confirmedOn: '2026-12-28',
   updatedAt: '2026-12-28T02:00:00Z'
 });
+
+/** 마지막 연락이 통화면 그 통화도 끝난 통화에 있다. */
+function callOfLastContact(contact: FirmFacts['lastContact'] | undefined): OperatorFirmCall[] {
+  if (contact?.kind !== 'call') return [];
+  const { principalId, at, result } = contact;
+  return [
+    {
+      callId: '8700',
+      principalId,
+      startedAt: at,
+      endedAt: at,
+      result,
+      difficulties: ['choosing-value', 'time'],
+      noteId: null
+    }
+  ];
+}
 
 /** 차례마다 다른 처지를 준다. 번호는 절반만 있다. */
 function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
@@ -149,7 +170,12 @@ function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
       }
     }
   ];
-  const facts = new Map(order.map((id, index) => [id, { ...emptyFacts(), ...given[index] }]));
+  const facts = new Map(
+    order.map((id, index) => [
+      id,
+      { ...emptyFacts(), ...given[index], calls: callOfLastContact(given[index]?.lastContact) }
+    ])
+  );
   for (const firm of LIST.firms)
     if (firm.setAside.includes('declined'))
       facts.set(firm.supplierPartyId, {
@@ -169,10 +195,33 @@ function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
 const FIRST_ORDER = firstOrder();
 let order: readonly string[] = FIRST_ORDER;
 let facts = firstFacts(FIRST_ORDER);
+let lastCallId = 8900;
 
 export function resetOperatorCalls(): void {
   order = FIRST_ORDER;
   facts = firstFacts(FIRST_ORDER);
+}
+
+/** 되돌려도 번호는 이어진다. 앞 시험이 연 통화의 주소가 새 통화를 가리키지 않는다. */
+export function takeCallId(): string {
+  lastCallId += 1;
+  return String(lastCallId);
+}
+
+/** 그 담당자가 끝내지 않은 통화다. */
+export function openCalls(principalId: string) {
+  return [...facts].flatMap(([id, { openCall }]) =>
+    openCall?.principalId === principalId ? [[id, openCall] as const] : []
+  );
+}
+
+/** 그 통화의 업체다. */
+export function callOwner(callId: string): string | null {
+  const owner = [...facts].find(
+    ([, { openCall, calls }]) =>
+      openCall?.callId === callId || calls.some((call) => call.callId === callId)
+  );
+  return owner?.[0] ?? null;
 }
 
 export function isKnownFirm(id: string): boolean {
@@ -214,7 +263,7 @@ export function setOrder(next: readonly string[]): void {
 }
 
 export function callFirmOf(id: string): OperatorCallFirm {
-  const { changes: _changes, notes: _notes, ...rest } = factsOf(id);
+  const { changes: _changes, notes: _notes, calls: _calls, ...rest } = factsOf(id);
   return {
     ...rest,
     supplierPartyId: id,

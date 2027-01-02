@@ -63,6 +63,8 @@ type MetadataInput = (
   readonly description?: string;
   /** 검색·공유에 실릴 공개 화면만 넘긴다. canonical과 공유 카드 주소가 같은 값에서 나온다. */
   readonly path?: `/${string}`;
+  /** 카카오톡 같은 곳에 주소를 보냈을 때 뜰 그림이다. 1200×630으로 그려 `public/share`에 둔다. 적지 않으면 사이트 그림(`SHARE_IMAGE`)이다. */
+  readonly image?: { readonly url: `/share/${string}`; readonly alt: string };
 };
 
 /**
@@ -74,7 +76,8 @@ export function constructMetadata({
   title,
   absoluteTitle,
   description,
-  path
+  path,
+  image
 }: MetadataInput): Metadata {
   const pageTitle: Metadata['title'] =
     absoluteTitle === undefined ? title : { absolute: absoluteTitle };
@@ -83,6 +86,7 @@ export function constructMetadata({
   const url = new URL(path, SITE_URL).toString();
   const shareTitle = absoluteTitle ?? siteTitle(title);
   const shareDescription = description ?? DESCRIPTION;
+  const shareImage = { ...SHARE_IMAGE, ...image };
   return {
     title: pageTitle,
     description: shareDescription,
@@ -94,13 +98,13 @@ export function constructMetadata({
       title: shareTitle,
       description: shareDescription,
       url,
-      images: [SHARE_IMAGE]
+      images: [shareImage]
     },
     twitter: {
       card: 'summary_large_image',
       title: shareTitle,
       description: shareDescription,
-      images: [SHARE_IMAGE.url]
+      images: [shareImage.url]
     }
   };
 }

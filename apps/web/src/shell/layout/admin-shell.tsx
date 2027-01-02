@@ -4,6 +4,7 @@
  */
 import CommandPalette from './command-palette/command-palette';
 import { AdminFrame } from './admin-frame';
+import { LeaveGuardProvider } from './leave-guard';
 import { adminNavGroups } from './nav-config';
 import './workspace-layout.css';
 
@@ -20,8 +21,10 @@ interface AdminShellProps {
  */
 export function AdminShell({ children, account }: AdminShellProps) {
   return (
-    <CommandPalette groups={adminNavGroups}>
-      <AdminFrame account={account}>{children}</AdminFrame>
-    </CommandPalette>
+    <LeaveGuardProvider>
+      <CommandPalette groups={adminNavGroups}>
+        <AdminFrame account={account}>{children}</AdminFrame>
+      </CommandPalette>
+    </LeaveGuardProvider>
   );
 }

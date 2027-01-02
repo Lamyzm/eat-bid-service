@@ -10,6 +10,7 @@ import { Suspense } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
+import { useGuardedLink } from './leave-guard';
 import { isCurrentNavItem, type NavGroup, type NavItem } from './nav-config';
 
 // 접힌 메뉴에서는 이름을 화면에서만 감추고(sr-only) 읽기 이름으로 남긴다. 초점 테두리는 안쪽에 그린다 — 좁은 메뉴 폭에서 잘리지 않게.
@@ -35,12 +36,14 @@ export function AdminNavLink({
   readonly onNavigate?: () => void;
 }) {
   const Icon = item.icon === undefined ? null : Icons[item.icon];
+  const holdLeaving = useGuardedLink(item.url);
   return (
     <Link
       href={item.url}
       aria-current={current ? 'page' : undefined}
       title={collapsed ? item.title : undefined}
       onClick={onNavigate}
+      onNavigate={holdLeaving}
       className={cn(ITEM, collapsed && 'justify-center px-0')}
     >
       {Icon === null ? null : <Icon aria-hidden className='size-5 shrink-0' />}

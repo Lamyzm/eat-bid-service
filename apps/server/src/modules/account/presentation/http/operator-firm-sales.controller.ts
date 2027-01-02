@@ -11,6 +11,7 @@ import {
   NotFoundException,
   Param,
   Put,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
@@ -18,10 +19,12 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   operatorFirmSalesV1Operations,
+  type OperatorFirmPhoneSeenQuery,
   type OperatorFirmV1Response,
   type SetOperatorFirmDeclineCommand,
   type SetOperatorFirmPhoneCommand,
 } from "@eatbid/contracts";
+import { Temporal } from "@eatbid/domain";
 import type { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
@@ -31,7 +34,7 @@ import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
-import { OperatorFirmNotFound, OperatorFirmSales, type OperatorFirmView } from "../../application/operator-firm-sales";
+import { OperatorFirmNotFound, OperatorFirmSales, type OperatorFirmView, type SeenFirmPhone } from "../../application/operator-firm-sales";
 import { toOperatorFirmResponse } from "./operator-firm-sales.presenter";
 
 const read = operatorFirmSalesV1Operations.getOperatorFirm;
@@ -46,6 +49,11 @@ function identifier(raw: string): bigint {
   } catch {
     throw new BadRequestException({ code: "VALIDATION_ERROR" });
   }
+}
+
+function seenOf({ seen }: OperatorFirmPhoneSeenQuery): SeenFirmPhone {
+  if (seen === undefined) return undefined;
+  return seen === "none" ? null : Temporal.Instant.from(seen);
 }
 
 function translate(error: unknown): never {
@@ -110,6 +118,7 @@ export class OperatorFirmSalesController {
   @ResponseSchema(setPhone.successResponses[200].schema)
   setPhone(
     @Param("supplierPartyId", new StandardSchemaPipe(setPhone.pathSchema.shape.supplierPartyId)) rawId: string,
+    @Query(new StandardSchemaPipe(setPhone.querySchema)) query: OperatorFirmPhoneSeenQuery,
     @Body(new StandardSchemaPipe(setPhone.bodySchema)) body: SetOperatorFirmPhoneCommand,
     @CurrentPrincipal() principal: ResolvedPrincipal,
   ): Promise<OperatorFirmV1Response> {
@@ -117,6 +126,7 @@ export class OperatorFirmSalesController {
       identifier(rawId),
       { phoneNumber: body.phoneNumber, source: body.source ?? null },
       principal.principalId,
+      seenOf(query),
     ));
   }
 
@@ -132,8 +142,9 @@ export class OperatorFirmSalesController {
   @ResponseSchema(clearPhone.successResponses[200].schema)
   clearPhone(
     @Param("supplierPartyId", new StandardSchemaPipe(clearPhone.pathSchema.shape.supplierPartyId)) rawId: string,
+    @Query(new StandardSchemaPipe(clearPhone.querySchema)) query: OperatorFirmPhoneSeenQuery,
   ): Promise<OperatorFirmV1Response> {
-    return this.respond(() => this.sales.clearPhone(identifier(rawId)));
+    return this.respond(() => this.sales.clearPhone(identifier(rawId), seenOf(query)));
   }
 
   private async respond(

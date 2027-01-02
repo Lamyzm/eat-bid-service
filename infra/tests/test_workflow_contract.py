@@ -1850,7 +1850,7 @@ def test_workflow_parameter는_mode_외에_backfill_창과_바닥만_추가로_�
     assert parameters == {
         "mode": "poll-open",
         "parser-version": "eat-v7",
-        "calc-version": "mart-r16",
+        "calc-version": "mart-r17",
         "start-date": "",
         "end-date": "",
         "release-name": "",

@@ -10,7 +10,13 @@ import {
 import { periodName } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import { areaNames } from '@/app/(admin)/admin/firms/_listed-firm/utils/place';
 
-import { countedText, groupNote, setAsideText, sharePercentText } from './rule-text';
+import {
+  countedText,
+  groupNote,
+  recommendableText,
+  setAsideText,
+  sharePercentText
+} from './rule-text';
 
 const names = areaNames(firmListResponse().areas);
 
@@ -56,10 +62,19 @@ describe('기준의 글', () => {
       show: '최근 45일 투찰이 없는 업체도 보기',
       mark: '최근 45일 투찰 없음'
     });
+    expect(setAsideText('few-recommendable', RULE, names)).toEqual({
+      hide: '추천이 나오는 공고가 27.5% 미만인 업체 빼기',
+      show: '추천이 나오는 공고가 27.5% 미만인 업체도 보기',
+      mark: '추천이 나오는 공고가 27.5% 미만'
+    });
   });
 });
 
 describe('세는 기간의 글', () => {
+  test('추천이 나오는 공고 비율이 어느 기간의 무엇 가운데인지 적는다', () => {
+    expect(recommendableText('2026년')).toStartWith('추천이 나오는 공고 비율은 2026년 투찰 가운데');
+  });
+
   test('한 해를 꽉 채우면 그해 이름을, 두 해에 걸치면 12달이라고 부른다', () => {
     expect(periodName({ fromKst: '2026-01-01', throughKst: '2026-12-31' })).toBe('2026년');
     expect(periodName({ fromKst: '2026-02-01', throughKst: '2027-01-31' })).toBe('12달');

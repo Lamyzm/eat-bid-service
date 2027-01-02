@@ -126,6 +126,107 @@ test('빼 둔 업체를 다시 보이면 수가 늘고 머리의 해제를 누�
   await expect(panel(page).getByRole('button', { name: '조건', exact: true })).toBeFocused();
 });
 
+test('추천이 나오는 공고가 적은 업체는 처음에 빠지고 다시 보이면 서랍에 적힌 수만큼 는다', async ({
+  page
+}) => {
+  await open(page, '?group=all&place=all&view=table&sort=recommendable.asc');
+  const before = countIn(await title(page).textContent());
+  const limit = Number(firmList().rule!.recommendableShareBelow!.value) * 100;
+  const headers = await panel(page).getByRole('columnheader').allTextContents();
+  const column = headers.findIndex((header) => header.includes('추천이 나오는'));
+  const shares = () =>
+    panel(page)
+      .getByRole('row')
+      .evaluateAll(
+        (rows, at) =>
+          rows
+            .slice(1)
+            .map((row) => Number.parseInt(row.querySelectorAll('td')[at]!.textContent, 10)),
+        column
+      );
+  const kept = await shares();
+  expect(kept).toEqual(kept.toSorted((left, right) => left - right));
+  expect(kept[0]).toBeGreaterThanOrEqual(limit);
+
+  await panel(page).getByRole('button', { name: '조건', exact: true }).click();
+  const few = page.getByRole('dialog').locator('label', { hasText: '추천이 나오는 공고가' });
+  const hidden = countIn(await few.textContent());
+  expect(hidden).toBeGreaterThan(0);
+  await few.getByRole('switch').click();
+  await page.getByRole('button', { name: /곳 보기$/u }).click();
+  await expect(title(page)).toHaveText(
+    new RegExp(`${(before + hidden).toLocaleString('ko-KR')}곳$`, 'u')
+  );
+  expect((await shares())[0]).toBeLessThan(limit);
+
+  // 업체 한 곳의 비율도 표와 같다.
+  const first = panel(page).getByRole('row').nth(1);
+  const share = (await first.locator('td').nth(column).textContent())!;
+  await first.getByRole('link').click();
+  await expect(
+    main(page).getByText(new RegExp(`^추천이 나오는 공고 [\\d,]+건 · ${share}$`, 'u'))
+  ).toBeVisible();
+});
+
+test('지역을 고르지 않은 첫 화면에서 조건을 켜고 꺼도 보던 지역이 그대로이고 적힌 수만큼 는다', async ({
+  page
+}) => {
+  await open(page, '?group=all');
+  const first = (await title(page).textContent())!;
+  await panel(page).getByRole('button', { name: '조건', exact: true }).click();
+  const few = page.getByRole('switch', { name: /추천이 나오는 공고가/u });
+  await expect(few).toHaveAccessibleDescription('오른쪽 숫자는 조건을 켜면 빠지는 업체 수예요');
+  const hidden = countIn(
+    await page
+      .getByRole('dialog')
+      .locator('label', { hasText: '추천이 나오는 공고가' })
+      .textContent()
+  );
+  expect(hidden).toBeGreaterThan(0);
+  await few.click();
+  await page.getByRole('button', { name: /곳 보기$/u }).click();
+  await expect(title(page)).toHaveText(
+    first.replace(/[\d,]+곳$/u, `${(countIn(first) + hidden).toLocaleString('ko-KR')}곳`)
+  );
+
+  await panel(page)
+    .getByRole('button', { name: /추천이 나오는 공고가/u })
+    .click();
+  await expect(title(page)).toHaveText(first);
+});
+
+test('추천이 나오는 공고의 기준을 정하기 전에는 비율만 보이고 세기 전에는 비율도 없다', async ({
+  page
+}) => {
+  const full = firmList();
+  const firms = full.firms.map((firm) => ({
+    ...firm,
+    setAside: firm.setAside.filter((reason) => reason !== 'few-recommendable')
+  }));
+  const share = page.getByRole('columnheader', { name: /추천이 나오는/u });
+  const few = page.getByRole('switch', { name: /추천이 나오는 공고가/u });
+  const openConditions = async () => {
+    await open(page, '?group=all&place=all&view=table');
+    await panel(page).getByRole('button', { name: '조건', exact: true }).click();
+    await expect(page.getByRole('switch', { name: '우리 고객 빼기' })).toBeVisible();
+  };
+
+  await answer(page, firmList({ rule: { ...full.rule!, recommendableShareBelow: null }, firms }));
+  await openConditions();
+  await expect(few).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeVisible();
+
+  await answer(
+    page,
+    firmList({ firms: firms.map((firm) => ({ ...firm, recommendableBids: null })) })
+  );
+  await openConditions();
+  await expect(few).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(share).toHaveCount(0);
+});
+
 test('상호로 찾으면 묶음과 지역에 상관없이 찾고 빼 둔 까닭을 줄에 적는다', async ({ page }) => {
   const customer = firmList().firms.find(({ setAside }) => setAside.includes('customer'))!;
   await open(page);
@@ -203,6 +304,16 @@ test('전체 표의 머리글을 누르면 그 열의 순서로 서고 주소에
     );
   expect(bids).toHaveLength(15);
   expect(bids).toEqual(bids.toSorted((left, right) => right - left));
+});
+
+test('1366px에서 모든 지역을 표로 보아도 담기 단추가 옆으로 밀려나지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await open(page, '?group=all&place=all&view=table');
+  const pick = panel(page)
+    .getByRole('row')
+    .nth(1)
+    .getByRole('button', { name: /담기|담김/u });
+  await expect(pick).toBeInViewport({ ratio: 1 });
 });
 
 test('업체 목록을 읽는 동안과 읽은 뒤에 화면이 밀리지 않는다', async ({ page }) => {
