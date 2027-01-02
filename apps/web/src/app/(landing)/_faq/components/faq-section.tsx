@@ -16,7 +16,7 @@ export function FaqSection() {
           groups={[
             {
               id: 'value',
-              name: 'AI 추천 값',
+              name: 'AI 추천값',
               panel: (
                 <>
                   <details open>
@@ -24,15 +24,17 @@ export function FaqSection() {
                     <p>공고마다, 사업장마다 기초금액의 몇 %로 넣을지 하나씩 알려드려요.</p>
                   </details>
                   <details>
-                    <summary>추천 값은 언제 나오나요?</summary>
+                    <summary>추천값은 언제 나오나요?</summary>
                     <p>공고가 올라오면 마감 전까지 사업장마다 준비돼요.</p>
                   </details>
                   <details>
                     <summary>처음 넣는 품목도 추천받을 수 있나요?</summary>
-                    <p>네. 입찰 이력이 없는 사업장과 품목도 첫 공고부터 추천받을 수 있어요.</p>
+                    <p>
+                      네. 계약한 지역과 품목이면 입찰 이력이 없어도 첫 공고부터 추천받을 수 있어요.
+                    </p>
                   </details>
                   <details>
-                    <summary>추천 값을 그대로 넣어야 하나요?</summary>
+                    <summary>추천값을 그대로 넣어야 하나요?</summary>
                     <p>
                       아니요. 원하는 대로 바꿔 넣어도 돼요. 최종 금액과 제출은 사장님이 직접 정해요.
                     </p>
@@ -48,7 +50,7 @@ export function FaqSection() {
                   <details open>
                     <summary>크롬 확장은 무엇인가요?</summary>
                     <p>
-                      크롬에 설치하는 eatbid 도우미예요. eaT 화면 옆에 AI 추천 값을 보여주고, 버튼을
+                      크롬에 설치하는 eatbid 도우미예요. eaT 화면 옆에 AI 추천값을 보여주고, 버튼을
                       누르면 입찰금액 칸을 채워요.
                     </p>
                   </details>
@@ -59,7 +61,7 @@ export function FaqSection() {
                   <details>
                     <summary>eaT 화면이 바뀌면 어떻게 되나요?</summary>
                     <p>
-                      새 화면에 맞게 확장을 업데이트해 드려요. 그동안에도 eatbid 웹에서 추천 값을 볼
+                      새 화면에 맞게 확장을 업데이트해 드려요. 그동안에도 eatbid 웹에서 추천값을 볼
                       수 있어요.
                     </p>
                   </details>
@@ -77,7 +79,7 @@ export function FaqSection() {
                   </details>
                   <details>
                     <summary>사업장마다 값이 다른가요?</summary>
-                    <p>네. 사업장마다 지역과 입찰 이력이 달라서 추천 값도 달라요.</p>
+                    <p>네. 사업장마다 지역과 입찰 이력이 달라서 추천값도 달라요.</p>
                   </details>
                 </>
               )

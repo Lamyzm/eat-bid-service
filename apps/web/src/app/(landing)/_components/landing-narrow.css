@@ -238,27 +238,33 @@
     animation-name: cur-narrow, l1-cursor;
   }
 
-  /* 업체 사례·결과 확인 */
-  [data-shell-width='landing'] .stories {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+  /* 지난 기록 비교·결과 확인 */
+  [data-shell-width='landing'] .compare {
     margin-top: 32px;
-  }
-  /* 한 단으로 쌓이면 옆으로 흩어진 카드가 화면 밖에 있으므로 아래에서만 올라온다. */
-  [data-shell-width='landing'] .story {
-    padding: 22px;
+    padding: 22px 18px 18px;
     border-radius: 22px;
-    transform: translateY(calc(var(--dy) * (1 - var(--p, 0))));
   }
-  [data-shell-width='landing'] .story .who {
-    min-height: 0;
+  [data-shell-width='landing'] .totals {
+    gap: 12px 32px;
   }
-  [data-shell-width='landing'] .story .tag2 {
-    white-space: nowrap;
+  [data-shell-width='landing'] .totals b {
+    font-size: 40px;
   }
-  [data-shell-width='landing'] .big {
-    margin-top: 4px;
-    font-size: 36px;
+  [data-shell-width='landing'] .chart {
+    margin-top: 20px;
+    padding: 0 44px 0 10px;
+    font-size: 12px;
+  }
+  [data-shell-width='landing'] .chart .plot {
+    height: 200px;
+  }
+  [data-shell-width='landing'] .chart .end {
+    left: calc(100% + 8px);
+    font-size: 15px;
+  }
+  /* 열두 달 이름은 좁은 폭에 다 서지 못한다. */
+  [data-shell-width='landing'] .chart .months span:not(:nth-child(3n + 1)) {
+    visibility: hidden;
   }
   [data-shell-width='landing'] .res {
     grid-template-columns: minmax(0, 1fr);
@@ -278,9 +284,6 @@
   /* 줄 끝에 낱말 하나만 남지 않게 줄 길이를 맞춘다. */
   [data-shell-width='landing'] :is(.fact, .ev, .ck, .fit, .way, .tip) {
     text-wrap: balance;
-  }
-  [data-shell-width='landing'] .src {
-    text-wrap: pretty;
   }
   [data-shell-width='landing'] .tl {
     padding-left: 28px;
@@ -412,7 +415,7 @@
     padding: 18px 20px;
   }
 
-  /* 바뀌는 아침: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
+  /* 입찰금액 확인: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
   /* 묶음은 판 가운데에서 44px 아래에 서고, 낮은 창에서는 제목이 끝나는 자리까지만 올라온다. 제목은 두 줄(글자 크기의 1.3배씩)이고 그 아래
      설명 한 줄과 틈이 60px이다. `--cluster-drop`은 묶음 가운데가 판 가운데에서 내려온 거리라 아래 식판 카드의 이동에도 쓴다. */
   [data-shell-width='landing'] .daily .pin {
@@ -434,11 +437,6 @@
   /* 설명은 가장 좁은 휴대폰에서도 한 줄이다. */
   [data-shell-width='landing'] .dh p.s {
     font-size: min(16px, 4.3vw);
-  }
-  /* 바뀌는 낱말은 늘 둘째 줄에 통째로 선다. */
-  [data-shell-width='landing'] .swap {
-    display: flex;
-    align-items: center;
   }
   [data-shell-width='landing'] .cluster {
     width: 320px;
@@ -688,7 +686,7 @@
 /* 반 창과 태블릿은 짧은 카드 묶음을 두 열로 둔다. */
 @variant max-nav {
   @variant sm {
-    [data-shell-width='landing'] :is(.stories, .fits, .check) {
+    [data-shell-width='landing'] :is(.fits, .check) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     /* 가로로 든 휴대폰이나 낮은 반 창은 글과 그림을 위아래로 둘 높이가 없어 나란히 둔다. */

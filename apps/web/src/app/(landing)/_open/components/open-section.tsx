@@ -20,20 +20,20 @@ export function OpenSection({ visitor }: { readonly visitor: LandingVisitor }) {
               학교급식 eaT 입찰
             </p>
             <h1 id='landing-title'>
-              공고마다 얼마에 넣을지
+              얼마에 넣을지 고민될 때
               <br />
               AI가 알려드려요
             </h1>
             <p>
               <span className='ln'>
-                전국 급식 공고 <b className='num'>{LEARNED_NOTICES_MAN}</b>만 건을 학습해
+                전국 급식 공고 <b className='num'>{LEARNED_NOTICES_MAN}</b>만 건을 학습한 AI가
               </span>
-              <span className='ln'>사업장마다 따로 알려드려요.</span>
+              <span className='ln'>우리 업체에 맞는 금액을 추천해 드려요.</span>
             </p>
             <div className='cta'>
               <LandingEntryLink visitor={visitor} className='btn p' />
               <a className='btn s w' href='#s-stories'>
-                업체 사례 보기
+                미리 보기
               </a>
             </div>
           </div>
