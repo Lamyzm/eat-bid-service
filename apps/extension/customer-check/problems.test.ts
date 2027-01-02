@@ -25,9 +25,9 @@ test('값이 나와야 하는 공고에 값이 없으면 까닭과 함께 적는
 });
 
 test('세 곳의 답이 다르거나 확장으로 확인하지 못한 공고를 적는다', () => {
-  const problems = only({ pairs: [{ label: '예시중학교, 예시푸드', same: false, answers: { list: '900원', detail: '900원', panel: 'value.not-yet' } }, { label: '예시고등학교, 예시푸드', skipped: '기초금액을 모릅니다' }] });
+  const problems = only({ pairs: [{ label: '예시중학교, 예시푸드', same: false, answers: { list: '3503135원', detail: '3503135원', panel: 'value.not-yet' } }, { label: '예시고등학교, 예시푸드', skipped: '기초금액을 모릅니다' }] });
   expect(problems.length).toBe(2);
-  expect(problems[0]).toMatch(/목록 900원, 상세 900원, 확장 value\.not-yet/u);
+  expect(problems[0]).toMatch(/목록 3,503,135원, 상세 3,503,135원, 확장 계산 전/u);
   expect(problems[1]).toMatch(/확인하지 못했습니다/u);
 });
 

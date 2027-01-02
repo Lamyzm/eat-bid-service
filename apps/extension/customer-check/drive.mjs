@@ -4,7 +4,7 @@
  */
 import { writeFile } from "node:fs/promises";
 
-import { driveArguments, playwrightCli, stopMarkIn } from "./hold-open.mjs";
+import { sendCommand, stopMarkIn } from "./hold-open.mjs";
 import { openDirectory } from "./result-directory.mjs";
 
 const ALLOWED = new Set([
@@ -23,8 +23,7 @@ async function drive(command) {
     return "점검 크롬을 닫습니다.";
   }
   if (!ALLOWED.has(name)) throw new Error(`쓸 수 있는 명령은 ${[...ALLOWED, "stop"].join(", ")}입니다: ${name ?? "없음"}`);
-  const { stdout } = await playwrightCli(directory, ...driveArguments(command));
-  return stdout;
+  return await sendCommand(directory, command);
 }
 
 await drive(process.argv.slice(2).filter((argument, index) => index > 0 || argument !== "--")).then(

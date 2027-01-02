@@ -14,9 +14,16 @@ export const REASON_NAMES = {
   "not-opened": "아직 열지 않음",
   "no-business": "사업장 없음",
   "no-answer": "답 없음",
+  "value.not-yet": "계산 전",
+  "value.not-offered": "값을 드리지 않음",
+  "value.pass-waiting": "이용권 없음",
+  "value.pass-ended": "이용권 만료",
 };
 /** 사업장마다 까닭이 다르면 `+`로 이어져 온다(`count.mjs`). */
 export const reasonName = (reason) => reason.split("+").map((part) => REASON_NAMES[part] ?? part).join(", ");
+
+/** 견준 답 하나를 읽을 글로 바꾼다. 금액은 천 단위로 끊는다. */
+export const answerText = (answer) => (/^\d+원$/u.test(answer) ? answer.replaceAll(/\B(?=(?:\d{3})+원)/gu, ",") : reasonName(answer));
 
 function listProblems({ first, seat, missingFromFirst, valuedOutsideSeat }) {
   const unexplained = seat.reasons.filter(([reason]) => reason !== "floor-rate-excluded");
@@ -31,7 +38,7 @@ function listProblems({ first, seat, missingFromFirst, valuedOutsideSeat }) {
 
 const pairProblems = (pairs) => pairs.flatMap(({ label, skipped, same, answers }) => {
   if (skipped !== undefined) return [`${label}: 확장으로 확인하지 못했습니다(${skipped}).`];
-  return same ? [] : [`${label}: 답이 다릅니다. 목록 ${answers.list}, 상세 ${answers.detail}, 확장 ${answers.panel}.`];
+  return same ? [] : [`${label}: 답이 다릅니다. 목록 ${answerText(answers.list)}, 상세 ${answerText(answers.detail)}, 확장 ${answerText(answers.panel)}.`];
 });
 
 function fillProblems(fill) {

@@ -1,6 +1,6 @@
 /** @module 책임: 점검 결과를 사람이 읽는 한 장으로 적는다. 업체 이름과 번호가 들어가므로 저장소 밖에만 쓴다. */
 import { gapText, percentText } from "./count.mjs";
-import { reasonName } from "./problems.mjs";
+import { answerText, reasonName } from "./problems.mjs";
 
 const share = (count, total) => (total === 0 ? "없음" : `${total}건 가운데 ${count}건(${Math.round((count / total) * 100)}%)`);
 const reasons = (entries) => (entries.length === 0 ? "없음" : entries.map(([reason, count]) => `${reasonName(reason)} ${count}건`).join(", "));
@@ -22,7 +22,7 @@ function valuesSection(values) {
 
 const pairsSection = (pairs) => (pairs.length === 0 ? "열어 본 공고가 없습니다." : table(
   ["공고와 사업장", "목록", "공고 상세", "확장", "같은가"],
-  pairs.map(({ label, skipped, same, answers }) => (skipped === undefined ? [label, answers.list, answers.detail, answers.panel, same ? "같음" : "다름"] : [label, "", "", "", `확인 못 함: ${skipped}`])),
+  pairs.map(({ label, skipped, same, answers }) => (skipped === undefined ? [label, ...[answers.list, answers.detail, answers.panel].map(answerText), same ? "같음" : "다름"] : [label, "", "", "", `확인 못 함: ${skipped}`])),
 ));
 
 const screensSection = (screens) => table(
