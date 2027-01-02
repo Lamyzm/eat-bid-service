@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-10
 - Supersedes: 없음
+- Superseded-in-part-by: [ADR 0160](0160-firm-phone-numbers-per-source.md) (2027-01-02) — 결정 3의 전화번호 항목. 번호는 출처마다 한 줄이고 `app.operator_firm_phone`은 더 쓰지 않는다.
 - 관련 작업: [#558](https://github.com/Lamyzm/eat-bid-service/issues/558) 어드민 정보 구조, 제품 범위 [PDR-0015](../product/decisions/0015-admin-scope-for-sales-start.md),
   화면 지도 [`docs/product/admin-ia/README.md`](../product/admin-ia/README.md)
 

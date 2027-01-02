@@ -43,7 +43,7 @@ export class EditCallList {
         if (state.declined) return { kind: "declined" };
         if (state.inList) return { kind: "added" };
         await this.store.lockList(transaction);
-        if ((await this.reader.listedFirmIds(transaction)).length >= this.limit) return { kind: "full" };
+        if ((await this.reader.listEntries(transaction)).length >= this.limit) return { kind: "full" };
         await this.store.addToList(transaction, { ...input, at: this.clock.now() });
         return { kind: "added" };
       });
@@ -76,7 +76,7 @@ export class EditCallList {
   order(supplierPartyIds: readonly bigint[]): Effect.Effect<OrderOutcome, FirmCallFailure> {
     return this.attempt(() => this.unitOfWork.run(async (transaction): Promise<OrderOutcome> => {
       await this.store.lockList(transaction);
-      const current = new Set(await this.reader.listedFirmIds(transaction));
+      const current = new Set((await this.reader.listEntries(transaction)).map((entry) => entry.supplierPartyId));
       const sent = new Set(supplierPartyIds);
       // 그사이 담긴 업체의 자리를 지어내거나 빠진 업체를 되살리지 않는다.
       if (sent.size !== supplierPartyIds.length || sent.size !== current.size || supplierPartyIds.some((id) => !current.has(id))) {

@@ -30,6 +30,8 @@ import { AccountModule } from "./modules/account/account.module";
 import { OperatorCallScriptModule } from "./modules/account/operator-call-script/operator-call-script.module";
 import { OperatorFirmCallModule } from "./modules/account/operator-firm-call/operator-firm-call.module";
 import { OperatorFirmListModule } from "./modules/account/operator-firm-list/operator-firm-list.module";
+import { OperatorFirmPhoneModule } from "./modules/account/operator-firm-phone/operator-firm-phone.module";
+import { OperatorTrialAccountModule } from "./modules/account/operator-trial-account/operator-trial-account.module";
 import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
@@ -111,7 +113,9 @@ export class AppModule {
         OperatorTaskModule,
         OperatorFirmListModule,
         OperatorFirmCallModule,
+        OperatorFirmPhoneModule,
         OperatorCallScriptModule,
+        OperatorTrialAccountModule,
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,

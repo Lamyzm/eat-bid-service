@@ -1,8 +1,14 @@
-/** @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권·칸 수·맡은 지역을 서버에서 읽고, 계정을 켠 적이 있는지로 화면을 고른다. */
+/**
+ * @module 책임: 고객 한 명 route에서 주소의 고객 번호로 고객 요약과 이용권·칸 수·맡은 지역, 그 번호가 체험 계정인지를 서버에서 읽고, 계정을 켠 적이 있는지로
+ * 화면을 고른다.
+ */
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { getOperatorCustomerFromServer } from '@/api/operator/server';
+import {
+  getOperatorCustomerFromServer,
+  getOperatorTrialAccountFromServer
+} from '@/api/operator/server';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { CustomerScreen } from './_components/customer-screen';
 import { CustomerScreenSkeleton } from './_components/customer-screen-skeleton';
@@ -19,7 +25,10 @@ const WORKSPACE_ID = /^[1-9]\d{0,18}$/u;
 async function CustomerLoader({ params }: Props) {
   const { workspaceId } = await params;
   if (!WORKSPACE_ID.test(workspaceId)) notFound();
-  const read = await getOperatorCustomerFromServer(workspaceId);
+  const [read, trialWorkspaceId] = await Promise.all([
+    getOperatorCustomerFromServer(workspaceId),
+    getOperatorTrialAccountFromServer()
+  ]);
   if (read.kind === 'not-found') notFound();
   if (read.kind === 'forbidden') {
     return (
@@ -29,15 +38,17 @@ async function CustomerLoader({ params }: Props) {
       </PageFrame>
     );
   }
-  const Screen = read.customer.pass.state === 'none' ? NewCustomerScreen : CustomerScreen;
-  return (
-    <Screen
-      customer={read.customer}
-      board={read.pass}
-      contact={read.contact}
-      slots={read.slots}
-      seats={read.seats}
-    />
+  const view = {
+    customer: read.customer,
+    board: read.pass,
+    contact: read.contact,
+    slots: read.slots,
+    seats: read.seats
+  };
+  return read.customer.pass.state === 'none' ? (
+    <NewCustomerScreen {...view} />
+  ) : (
+    <CustomerScreen {...view} isTrial={workspaceId === trialWorkspaceId} />
   );
 }
 

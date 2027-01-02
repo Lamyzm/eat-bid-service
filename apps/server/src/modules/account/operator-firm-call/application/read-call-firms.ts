@@ -9,7 +9,7 @@ import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
 import type { ClosestNextRankRecord, FirmPeriodReader } from "../../../procurement/shared/firm-period/application/firm-period-reader";
 import type { OperatorSharedCustomers } from "../../application/operator-shared-customers";
 import type { ListedFirm, ListedFirms, ListedFirmsView } from "../../shared/listed-firms/application/listed-firms";
-import { firmSeat, groupedBySeat, holderAt, liveCallAt, sharesSeat, type FirmHolder, type OpenCall } from "../domain/call-rules";
+import { callOrder, firmSeat, holderAt, liveCallAt, sharesSeat, type CallListEntry, type FirmHolder, type OpenCall } from "../domain/call-rules";
 import { FirmCallTargetNotFound, firmCallFailure, type FirmCallFailure } from "./firm-call-failures";
 import type { EndedFirmCall, FirmCallReader, FirmCallState } from "./firm-call-reader";
 import { workspacesInSeat, type SeatCustomer, type SeatCustomers } from "./seat-customers";
@@ -67,8 +67,8 @@ export class ReadCallFirms {
   list(): Effect.Effect<CallListView, FirmCallFailure> {
     return this.attempt(async (asOf, customerWorkspaceIds) => {
       const { drafts, ...view } = await this.snapshot.run(async (transaction) => {
-        const inList = await this.reader.listedFirmIds(transaction);
-        const read = await this.readFirms(transaction, inList, asOf, customerWorkspaceIds);
+        const entries = await this.reader.listEntries(transaction);
+        const read = await this.readFirms(transaction, entries, asOf, customerWorkspaceIds);
         return {
           ...read.shared,
           drafts: read.order.flatMap((id) => read.draftOf(id) ?? []),
@@ -82,8 +82,8 @@ export class ReadCallFirms {
   sheet(supplierPartyId: bigint): Effect.Effect<CallSheetView, FirmCallFailure> {
     return this.attempt(async (asOf, customerWorkspaceIds) => {
       const { draft, ...view } = await this.snapshot.run(async (transaction) => {
-        const inList = await this.reader.listedFirmIds(transaction);
-        const read = await this.readFirms(transaction, inList, asOf, customerWorkspaceIds, supplierPartyId);
+        const entries = await this.reader.listEntries(transaction);
+        const read = await this.readFirms(transaction, entries, asOf, customerWorkspaceIds, supplierPartyId);
         const draft = read.draftOf(supplierPartyId);
         if (draft === null) throw new FirmCallTargetNotFound();
         const at = read.order.indexOf(supplierPartyId);
@@ -109,11 +109,12 @@ export class ReadCallFirms {
    */
   private async readFirms(
     transaction: TransactionHandle,
-    inList: readonly bigint[],
+    entries: readonly CallListEntry[],
     asOf: Temporal.Instant,
     customerWorkspaceIds: readonly bigint[],
     viewed?: bigint,
   ) {
+    const inList = entries.map((entry) => entry.supplierPartyId);
     const shown = viewed === undefined ? inList : [viewed];
     const states = await this.reader.states(transaction, shown);
     const sent = await this.reader.recordSentFirms(transaction);
@@ -146,7 +147,7 @@ export class ReadCallFirms {
     const shownAreaIds = new Set(shown.flatMap((id) => listed.get(id)?.totals.mainArea?.codeValueId ?? []));
     return {
       draftOf,
-      order: groupedBySeat(inList, seatOf),
+      order: callOrder(entries, seatOf),
       shared: {
         asOf,
         today: kstDateOf(asOf),

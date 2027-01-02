@@ -5,7 +5,7 @@ import { callFirm, callListResponse } from '@/app/(admin)/admin/firms/__fixtures
 import { CHUNCHEON, firm } from '@/app/(admin)/admin/firms/__fixtures__/firms';
 import { recordFirmsText } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 
-import { blockRecordText, presentCallList, seatBlocks } from './present-call-list';
+import { blockRecordText, presentCallList, seatBlocks, splitByPhone } from './present-call-list';
 import { moved } from './reorder';
 
 const present = (...firms: OperatorCallFirm[]) => presentCallList(callListResponse({ firms }));
@@ -70,5 +70,30 @@ describe('지역·품목 묶음과 차례', () => {
     expect(ids(moved(firms, '3', 'up') ?? [])).toEqual(['3', '1', '2']);
     expect(moved(firms, '1', 'up')).toBeNull();
     expect(moved(firms, '3', 'down')).toBeNull();
+  });
+
+  test('번호부터 찾을 업체는 지역과 품목이 같아도 따로 묶고, 그 앞뒤로 옮기지 않는다', () => {
+    const without = (id: string) => callFirm(id, { phone: null });
+    const firms = present(callFirm('1'), callFirm('2'), without('3'), without('4'));
+    const blocks = seatBlocks(firms);
+    expect(blocks.map(({ from, firms }) => [from, ids(firms)])).toEqual([
+      [1, ['1', '2']],
+      [3, ['3', '4']]
+    ]);
+    const { toCall, toFind } = splitByPhone(blocks);
+    expect([toCall, toFind].map((part) => part.flatMap(({ firms }) => ids(firms)))).toEqual([
+      ['1', '2'],
+      ['3', '4']
+    ]);
+    expect(moved(firms, '2', 'down')).toBeNull();
+    expect(moved(firms, '3', 'up')).toBeNull();
+    expect(ids(moved(firms, '4', 'up') ?? [])).toEqual(['1', '2', '4', '3']);
+  });
+
+  test('보고 있는 사이 번호를 지운 업체는 목록을 다시 받을 때까지 그 자리에 둔다', () => {
+    const firms = present(callFirm('1', { phone: null }), callFirm('2'));
+    const { toCall, toFind } = splitByPhone(seatBlocks(firms));
+    expect(toCall).toHaveLength(2);
+    expect(toFind).toEqual([]);
   });
 });

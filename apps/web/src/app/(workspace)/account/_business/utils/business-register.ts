@@ -1,40 +1,10 @@
 /**
- * @module 책임: `사업장 추가` 칸의 판정 — 적는 동안의 표기, 보낼 번호, 오류 글, 확장이 주소 조각에 실어 보낸 번호 읽기, 등록 실패 글 — 을
- * 소유한다(#401·#417·#1250).
+ * @module 책임: `사업장 추가` 칸이 확장에서 받은 번호를 읽는 일과 등록 실패의 까닭을 가르는 일을 소유한다(#401·#417·#1250). 칸의 표기와 오류 글은
+ * `entities/business`가 갖는다.
  */
-import {
-  maxRegisteredBusinesses,
-  registerMyBusinessCommandSchema
-} from '@eatbid/contracts/api/v1/me';
+import { maxRegisteredBusinesses } from '@eatbid/contracts/api/v1/me';
 
 import { isRegisteredBusinessConflictError } from '@/api/account';
-
-const DIGITS = 10;
-
-/** 적는 동안 숫자만 남겨 `000-00-00000` 꼴로 끊는다. 열 자리를 넘는 글자는 버린다. */
-export function typedBusinessNumber(text: string): string {
-  const digits = text.replace(/\D/gu, '').slice(0, DIGITS);
-  return [digits.slice(0, 3), digits.slice(3, 5), digits.slice(5)]
-    .filter((part) => part !== '')
-    .join('-');
-}
-
-/**
- * 보낼 번호다. 꼴의 권위는 계약 command 하나다 — 화면이 자체 정규식을 만들면 서버가 받는 값과 화면이 통과시킨 값이 갈라진다. 이 검사는 오타를 거를 뿐
- * 실재하는 사업자인지는 말하지 않는다.
- */
-export function businessNumberOf(text: string): string | null {
-  const parsed = registerMyBusinessCommandSchema.safeParse({ businessNumber: text.trim() });
-  return parsed.success ? parsed.data.businessNumber : null;
-}
-
-/** 자릿수가 모자란 것과, 열 자리를 다 적었지만 검증 숫자가 맞지 않는 것(오타)은 할 일이 달라 글도 다르다. */
-export function businessNumberError(text: string): string | undefined {
-  if (businessNumberOf(text) !== null) return undefined;
-  return text.replace(/\D/gu, '').length < DIGITS
-    ? '숫자 10자리를 모두 적어 주세요'
-    : '사업자등록번호를 다시 확인해 주세요';
-}
 
 const BUSINESS_NUMBER_HASH = 'business-number';
 

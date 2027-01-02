@@ -61,11 +61,11 @@ export interface OperatorFirmSalesStore {
    */
   setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean>;
   /**
-   * 현재값 한 줄을 덮어쓴다. 얻은 곳을 모르면 비운다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. `seen`이 지금 번호와 다르면 쓰지 않는다. 다만
-   * 지금 번호가 저장하려는 번호와 같으면 덮을 것이 없어 그대로 쓴다. 업체가 없으면 false다.
+   * 그 출처의 칸에 적고 전화에 쓸 번호로 고른다(ADR 0160). 얻은 곳을 모르면 모른다고 적는다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. `seen`이 지금
+   * 고른 번호와 다르면 쓰지 않는다. 다만 고른 번호가 저장하려는 번호와 같으면 덮을 것이 없어 그대로 쓴다. 업체가 없으면 false다.
    */
   setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint, seen?: SeenFirmPhone): Promise<boolean>;
-  /** 줄을 지운다. 이미 없으면 그대로고, `seen`이 지금 번호와 다르면 지우지 않는다. 업체가 없으면 false다. */
+  /** 고른 번호를 지운다. 이미 없으면 그대로고, `seen`이 고른 번호와 다르면 지우지 않는다. 업체가 없으면 false다. */
   clearPhone(supplierPartyId: bigint, seen?: SeenFirmPhone): Promise<boolean>;
 }
 

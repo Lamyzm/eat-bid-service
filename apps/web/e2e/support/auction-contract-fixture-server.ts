@@ -42,6 +42,7 @@ import { operatorCallResponse } from './operator-call/responses';
 import { resetCallScript } from './operator-call/script';
 import { resetOperatorCalls } from './operator-call/state';
 import { operatorSeatsResponse } from './operator-seats-fixture';
+import { operatorTrialAccountResponse } from './operator-trial-account-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myHomeResponse, resetHomeSeen } from './my-home-fixture';
@@ -371,6 +372,10 @@ Bun.serve({
     // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
     const firm = firmResponse(request);
     if (firm) return firm;
+
+    // 고객 목록과 고객 한 명 화면이 함께 읽는 체험 계정의 번호다(#1698).
+    const operatorTrialAccount = operatorTrialAccountResponse(request);
+    if (operatorTrialAccount) return operatorTrialAccount;
 
     // 자리 화면(#1600)은 자기 세션 쿠키에만 답한다. 다른 운영자에게는 아래 끊김 응답기가 계속 503을 낸다.
     const operatorSeats = operatorSeatsResponse(request);

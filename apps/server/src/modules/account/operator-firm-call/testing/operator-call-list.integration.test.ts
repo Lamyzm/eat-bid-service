@@ -6,12 +6,12 @@ import { withAccountDatabase } from "../../../../../fixtures/account.fixture";
 import { FirmCallTargetNotFound } from "../application/firm-call-failures";
 import { kstDate } from "../../../procurement/domain/kst-day";
 import { toCallListResponse } from "../presentation/http/operator-firm-call.presenter";
-import { callDesk, failureOf, FOOD, GIMHAE, MEAT, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
+import { callDesk, failureOf, FOOD, GIMHAE, giveFirmPhone, MEAT, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
 
 const wire = operatorFirmCallV1Operations.getOperatorCallList.successResponses[200].schema;
 
 describe("연락할 업체 목록 PostgreSQL 경계", () => {
-  test("담은 차례를 지키되 지역과 품목이 같은 업체를 모으고, 그사이 목록이 바뀌었으면 차례를 저장하지 않는다", async () => {
+  test("담은 차례를 지키되 지역과 품목이 같은 업체를 모으고 번호가 없는 업체를 뒤에 두며, 그사이 목록이 바뀌었으면 차례를 저장하지 않는다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
       const me = await signUp(api, "call-list-me");
@@ -47,6 +47,11 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
         ["503", "보기유통", 10], ["502", "예시축산", 20], ["501", "예시푸드", 30], ["505", null, null],
       ]);
       expect(response.areas.map((area) => area.code)).toEqual(["15653", "15714"]);
+
+      // 예시푸드와 묶이던 예시축산은 번호가 없어 뒤에 남는다. 통화하는 화면의 몇 번째도 같은 차례를 쓴다.
+      for (const firm of [FOOD, 505n]) await giveFirmPhone(owner, me.principalId, firm);
+      expect(await shown()).toEqual([FOOD, 505n, TRADE, MEATS]);
+      expect((await run(desk.read.sheet(505n))).place).toEqual({ at: 2, of: 4 });
     });
   }, 120_000);
 
@@ -84,8 +89,7 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
       await seedFirms(owner);
       const me = await signUp(api, "call-hold-me");
       const colleague = await signUp(api, "call-hold-colleague");
-      await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, updated_by_principal_id, updated_at)
-        values (${FOOD}, '055-900-0000', ${me.principalId}, '2027-01-01T00:00:00Z')`);
+      await giveFirmPhone(owner, me.principalId, FOOD);
       const desk = callDesk(api);
       const mine = { supplierPartyId: FOOD, principalId: me.principalId };
       const theirs = { supplierPartyId: FOOD, principalId: colleague.principalId };
@@ -128,8 +132,7 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
       const me = await signUp(api, "call-list-contacted");
-      await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, confirmed_on, updated_by_principal_id, updated_at)
-        values (${FOOD}, '055-900-0000', 'website', '2027-01-01', ${me.principalId}, '2027-01-01T00:00:00Z')`);
+      await giveFirmPhone(owner, me.principalId, FOOD);
       const desk = callDesk(api);
       const note = (firm: bigint, channel: string, at: string) => owner.unsafe(`insert into app.operator_note
         (supplier_party_id, channel, body, written_by_principal_id, written_at, request_id) values (${firm}, '${channel}', '예시 메모', ${me.principalId}, '${at}', gen_random_uuid())`);

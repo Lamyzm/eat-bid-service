@@ -17,6 +17,8 @@ import { RunFirmCall } from "../src/modules/account/operator-firm-call/applicati
 import { SeatCustomers } from "../src/modules/account/operator-firm-call/application/seat-customers";
 import { DrizzleFirmCallReader } from "../src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-reader";
 import { DrizzleFirmCallStore } from "../src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-store";
+import { ManageFirmPhones } from "../src/modules/account/operator-firm-phone/application/manage-firm-phones";
+import { DrizzleFirmPhoneStore } from "../src/modules/account/operator-firm-phone/infrastructure/drizzle/drizzle-firm-phone-store";
 
 type Databases = Parameters<Parameters<typeof withAccountDatabase>[0]>[0];
 type Client = Databases["api"];
@@ -125,6 +127,14 @@ export async function seedFirms(owner: Databases["owner"]): Promise<void> {
     update mart.build set status = 'active', activated_at = '2026-12-31T16:01:00Z' where build_id = 901;`);
 }
 
+/** 전화에 쓸 번호 하나를 적어 둔 업체로 만든다. 통화를 시작하기 전에 적은 번호다. */
+export async function giveFirmPhone(owner: Databases["owner"], principalId: bigint, supplierPartyId: bigint): Promise<void> {
+  await owner.unsafe(`
+    insert into app.operator_firm_phone_source
+      (supplier_party_id, source, phone_number, confirmed_on, chosen_at, saved_by_principal_id, updated_at)
+    values (${supplierPartyId}, 'website', '055-900-0000', '2027-01-01', '2027-01-01T00:00:00Z', ${principalId}, '2027-01-01T00:00:00Z')`);
+}
+
 export async function signUp(api: Client, subject: string): Promise<{ readonly workspaceId: bigint; readonly principalId: bigint }> {
   const accounts = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
   const created = await accounts.initializeAccount({ subject, workspaceName: "내 워크스페이스" });
@@ -155,6 +165,7 @@ export function callDesk(api: Client, options: {
     at: (text: string) => { now = Temporal.Instant.from(text); },
     list: new EditCallList(readCommitted, reader, store, seats, clock, limit),
     calls: new RunFirmCall(readCommitted, reader, store, seats, clock, limit),
+    phones: new ManageFirmPhones(readCommitted, new DrizzleFirmPhoneStore(), clock),
     read: new ReadCallFirms(
       snapshot, reader, new ListedFirms(periods, new DrizzleListedFirmStore()), periods, { counted: async () => new Map() }, seats, clock,
     ),

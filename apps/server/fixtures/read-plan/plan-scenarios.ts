@@ -17,6 +17,7 @@ import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastruc
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleFirmCallReader } from "../../src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-reader";
+import { DrizzleTrialAccountReader } from "../../src/modules/account/operator-trial-account/infrastructure/drizzle/drizzle-trial-account-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { pastListsQuery, pastNoticesQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
 import {
@@ -1207,7 +1208,7 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "운영자 업체 통화(담은 업체, 업체 하나의 연락 상태와 지난 통화)",
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleFirmCallReader();
-      await reader.listedFirmIds(snapshot);
+      await reader.listEntries(snapshot);
       await reader.states(snapshot, [samples.supplierPartyId]);
       await reader.recordSentFirms(snapshot);
       await reader.contactedFirms(snapshot);
@@ -1215,6 +1216,11 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.operators(snapshot);
       await reader.endedCalls(snapshot, samples.supplierPartyId, 200);
     }),
+  },
+  {
+    reader: "apps/server/src/modules/account/operator-trial-account/infrastructure/drizzle/drizzle-trial-account-reader.ts",
+    name: "체험 계정 번호(종류 하나에 계정 하나)",
+    run: ({ unitOfWork }) => unitOfWork.run((snapshot) => new DrizzleTrialAccountReader().find(snapshot)),
   },
   {
     reader: procurement("drizzle-shared-customer-reader.ts"),
