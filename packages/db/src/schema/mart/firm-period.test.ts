@@ -45,7 +45,7 @@ describe("업체 12달 합계 mart 표 스키마", () => {
   });
 
   test("추천이 나오는 공고 수의 확인은 이미 있는 줄을 훑지 않고 더한다", () => {
-    const sql = migrationSql("20270101222609_firm_recommendable_bids");
+    const sql = migrationSql("20270102013436_firm_recommendable_bids");
 
     expect(sql).toContain('ADD CONSTRAINT "firm_period_summary_recommendable_whole"');
     // 생성된 문장에 손으로 더한 것이라 다시 만들면 사라진다. 빼면 잠금을 쥔 채 지난 build의 업체 줄 전체를 확인한다.

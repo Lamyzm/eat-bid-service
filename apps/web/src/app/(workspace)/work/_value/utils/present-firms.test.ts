@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { DayGroup } from '@/app/(workspace)/work/_utils/group-notices';
 import type { NoticeOwn, OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import type { NoticeLine } from '@/app/(workspace)/work/_utils/present-notices';
-import { firmTableGroups, isFloorExcluded } from './present-firm-table';
+import { firmTableGroups, firstLines, isFloorExcluded } from './present-firm-table';
 import { dayTallies, firmCounts } from './present-firms';
 
 const TODAY = '2026-12-30';
@@ -139,6 +139,22 @@ describe('사업장별 추천 표의 묶음', () => {
       [1, 0, 0],
       [1, 1, 0]
     ]);
+  });
+
+  test('앞의 공고만 그릴 때도 묶음은 그리지 않은 공고까지 센 수를 말한다', () => {
+    const drawn = (limit: number) =>
+      firstLines(groupsOf(DAYS), limit).map(({ title, entered: counts, lines }) => [
+        title,
+        counts,
+        lines.map(({ id }) => id)
+      ]);
+    expect(drawn(1)).toEqual([['10:00', [2, 1, 0], ['a']]]);
+    expect(drawn(2)).toEqual([['10:00', [2, 1, 0], ['a', 'b']]]);
+    expect(drawn(3)).toEqual([
+      ['10:00', [2, 1, 0], ['a', 'b']],
+      ['11:00', [0, 0, 0], ['gone']]
+    ]);
+    expect(firstLines(groupsOf(DAYS), 20)).toEqual(groupsOf(DAYS));
   });
 
   test('하한율 때문에 추천이 없는 공고를 알아본다', () => {

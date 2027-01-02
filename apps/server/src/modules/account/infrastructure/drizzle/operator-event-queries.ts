@@ -8,12 +8,13 @@
  * 왜 등록 거래 안인가: 거래 밖에서 쓰면 등록은 됐는데 사건이 빠지거나(새 고객이 알림 없이 묻힘) 등록이 되감겼는데 사건만 남는다(없는 고객 알림).
  * 서버는 보내지 않는다 — 텔레그램 토큰도 스케줄러도 갖지 않고(AGENTS 9), 15분 감시가 이 줄을 읽어 보낸다.
  * 사용자가 넣은 글·Google 이름·메일은 담지 않는다 — 텔레그램으로 나가는 줄이다.
+ * 고객이 아닌 계정(점검 계정과 체험 계정)의 일은 남기지 않는다. 운영자가 고객의 일로 읽는다(ADR 0159).
  */
 import { sql } from "drizzle-orm";
 
 import type { RegisteredBusinessRecord } from "../../application/account-repository";
 import { decidedBusinessSlots } from "../../../../platform/database/decided-business-slots";
-import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
+import { isCustomerWorkspace } from "../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { identifier, rows, type AccountDatabase } from "./account-sql";
 
@@ -39,7 +40,7 @@ export async function recordNewCustomerIfFirst(
      where business_number = ${business.businessNumber}
        and revoked_at is null
        and workspace_id <> ${workspaceId}
-       and ${notProbeWorkspace(sql`workspace_id`)}
+       and ${isCustomerWorkspace(sql`workspace_id`)}
      order by workspace_id
   `)).map((row) => identifier(row.workspace_id));
 
@@ -48,10 +49,9 @@ export async function recordNewCustomerIfFirst(
   await transaction.execute(sql`
     insert into app.operator_event
       (workspace_id, kind, occurred_at, business_number_prefix, eat_firm_name, same_number_workspace_ids)
-    values (
-      ${workspaceId}, 'customer_registered', now(), ${business.businessNumber.slice(0, 3)}, ${eatFirmName},
-      ${bigintArrayLiteral(others)}::bigint[]
-    )
+    select ${workspaceId}::bigint, 'customer_registered', now(), ${business.businessNumber.slice(0, 3)}, ${eatFirmName},
+           ${bigintArrayLiteral(others)}::bigint[]
+     where ${isCustomerWorkspace(sql`${workspaceId}::bigint`)}
     on conflict (workspace_id) where kind = 'customer_registered' do nothing
   `);
 }
@@ -71,7 +71,7 @@ export async function recordBusinessSlotsExceededIfOver(transaction: AccountData
               from app.registered_business
              where workspace_id = ${workspaceId}::bigint and revoked_at is null) registered
       cross join (select ${decidedBusinessSlots(sql`${workspaceId}::bigint`)} as slots) decided
-     where registered.active_count > decided.slots
+     where registered.active_count > decided.slots and ${isCustomerWorkspace(sql`${workspaceId}::bigint`)}
   `);
 }
 
@@ -89,8 +89,9 @@ export async function recordAccountPassChanged(
 ): Promise<void> {
   await transaction.execute(sql`
     insert into app.operator_event (workspace_id, kind, occurred_at, eat_firm_name, account_pass_ends_at)
-    select ${workspaceId}, 'account_pass_changed', now(), ${eatFirmName},
+    select ${workspaceId}::bigint, 'account_pass_changed', now(), ${eatFirmName},
            (select max(pass.ends_at) from app.account_pass pass
              where pass.workspace_id = ${workspaceId} and pass.canceled_at is null)
+     where ${isCustomerWorkspace(sql`${workspaceId}::bigint`)}
   `);
 }

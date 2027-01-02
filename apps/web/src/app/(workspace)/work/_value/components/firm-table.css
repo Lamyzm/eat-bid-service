@@ -31,6 +31,14 @@
       --head: 3rem;
       --row: 3.25rem;
     }
+    /* 표를 옆으로 밀어도 창 안에 남는다. 이 안의 표지가 다음 쪽을 부른다. */
+    > [data-slot='notice-more'] {
+      position: sticky;
+      right: 0;
+      left: 0;
+      width: fit-content;
+      margin-inline: auto;
+    }
   }
   [data-tile='value'] [data-slot='tile-sheet-scroll']:has([data-slot='firm-table']) {
     overflow: auto;

@@ -2,6 +2,7 @@
 import { AUCTION_ITEM_ATOMS, CODE_SCHEME_NAMES, type AuctionItemAtom } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
+import { isCustomerOrAskingTrial } from "../../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral } from "../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { CodeReferenceRecord } from "../../../../procurement/application/auction-reader";
@@ -55,17 +56,17 @@ const seatCodes = sql`
 const itemOrder = sql`array_position(array[${sql.join(AUCTION_ITEM_ATOMS.map((atom) => sql`${atom}`), sql`, `)}]::text[], item.code::text)`;
 
 export class DrizzleAccountSeatStore implements AccountSeatStore {
-  async customerExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
+  async accountExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
     return rows(await database(transaction).execute(sql`
-      select 1 from app.workspace where workspace_id = ${workspaceId}::bigint and kind = 'customer'
+      select 1 from app.workspace where workspace_id = ${workspaceId}::bigint and kind <> 'probe'
     `)).length > 0;
   }
 
-  async current(transaction: TransactionHandle): Promise<readonly AccountSeatRecord[]> {
+  async current(transaction: TransactionHandle, askedBy: bigint | null): Promise<readonly AccountSeatRecord[]> {
     return rows<SeatRow>(await database(transaction).execute(sql`
       select ${seatColumns}, ${utc(sql`seat.added_at`)} as at, seat.added_by_principal_id::text as principal_id
         from app.account_seat seat ${seatCodes}
-       where seat.removed_at is null
+       where seat.removed_at is null and ${isCustomerOrAskingTrial(sql`seat.workspace_id`, askedBy)}
        order by area.code, ${itemOrder}, seat.account_seat_id
     `)).map((row) => ({
       accountSeatId: BigInt(row.account_seat_id),

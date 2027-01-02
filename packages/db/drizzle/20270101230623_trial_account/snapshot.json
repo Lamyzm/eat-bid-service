@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "845e1fea-72af-405f-8a08-b4bf940e9c8a",
+  "id": "cd7fdc8c-94c3-4c36-926c-4fd5ca2047cf",
   "prevIds": [
     "1851f578-9a95-4135-8f4b-fd07728bf980"
   ],
@@ -8005,19 +8005,6 @@
       "table": "operator_firm_list_rule_change"
     },
     {
-      "type": "numeric(7,6)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recommendable_share_below",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_firm_list_rule_change"
-    },
-    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -13422,32 +13409,6 @@
       "table": "firm_period_summary"
     },
     {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recommendable_bid_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_period_summary"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "unknown_floor_bid_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_period_summary"
-    },
-    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -15627,6 +15588,27 @@
       "method": "btree",
       "concurrently": false,
       "name": "workspace_single_probe_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"kind\" = 'trial'",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "workspace_single_trial_key",
       "entityType": "indexes",
       "schema": "app",
       "table": "workspace"
@@ -22804,13 +22786,6 @@
       "table": "operator_firm_list_rule_change"
     },
     {
-      "value": "\"recommendable_share_below\" > 0 and \"recommendable_share_below\" <= 1",
-      "name": "operator_firm_list_rule_change_recommendable_share_between",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_firm_list_rule_change"
-    },
-    {
       "value": "\"high_bid_floor_multiplier\" > 1",
       "name": "operator_firm_list_rule_change_multiplier_above_floor",
       "entityType": "checks",
@@ -23021,7 +22996,7 @@
       "table": "workspace"
     },
     {
-      "value": "\"kind\" in ('customer', 'probe')",
+      "value": "\"kind\" in ('customer', 'probe', 'trial')",
       "name": "workspace_kind_known",
       "entityType": "checks",
       "schema": "app",
@@ -23625,13 +23600,6 @@
     {
       "value": "(\"high_bid_floor_multiplier\" is null and \"high_bid_count\" is null\n          and \"high_bid_awarded_count\" is null and \"high_bid_average_award_count\" is null)\n        or (\"high_bid_floor_multiplier\" is not null and \"high_bid_count\" is not null\n          and \"high_bid_awarded_count\" is not null and \"high_bid_average_award_count\" is not null\n          and \"high_bid_awarded_count\" <= \"high_bid_count\" and \"high_bid_count\" <= \"bid_count\")",
       "name": "firm_period_summary_high_bids_whole",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_period_summary"
-    },
-    {
-      "value": "(\"recommendable_bid_count\" is null and \"unknown_floor_bid_count\" is null)\n        or (\"recommendable_bid_count\" is not null and \"unknown_floor_bid_count\" is not null\n          and \"recommendable_bid_count\" >= 0 and \"unknown_floor_bid_count\" >= 0\n          and \"recommendable_bid_count\" + \"unknown_floor_bid_count\" <= \"bid_count\")",
-      "name": "firm_period_summary_recommendable_whole",
       "entityType": "checks",
       "schema": "mart",
       "table": "firm_period_summary"

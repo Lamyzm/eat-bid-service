@@ -184,11 +184,16 @@ describe("운영자 업체 목록 PostgreSQL 경계", () => {
       expect(JSON.stringify(notAsked)).not.toMatch(/recommendable/);
       expect(notAsked.firms[1]?.setAside).toEqual(["declined", "excluded-area"]);
 
+      // 체험 계정이 든 자리는 고객의 자리가 아니다(ADR 0159).
+      await owner.unsafe(`with trial as (insert into app.workspace (name, kind) values ('고객 화면 점검', 'trial') returning workspace_id)
+        insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
+        select workspace_id, ${GIMHAE}, ${MEAT}, '${FIRST}', ${operator.principalId} from trial`);
+      expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer"]);
       // 계정이 든 자리에만 넣는 업체는 지역을 빼지 않아도 까닭이 남는다. 뺀 자리는 세지 않는다.
       await owner.unsafe(`insert into app.account_seat (workspace_id, region_code_value_id, item_code_value_id, added_at, added_by_principal_id)
         values (${customer.workspaceId}, ${GIMHAE}, ${MEAT}, '${FIRST}', ${operator.principalId})`);
       expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer", "occupied-seat"]);
-      await owner.unsafe(`update app.account_seat set removed_at = '${LATER}', removed_by_principal_id = ${operator.principalId}`);
+      await owner.unsafe(`update app.account_seat set removed_at = '${LATER}', removed_by_principal_id = ${operator.principalId} where workspace_id = ${customer.workspaceId}`);
       expect((await run(later.list.read())).firms[0]?.placement.setAside).toEqual(["customer"]);
 
       // 시군구로 나누는 도의 전체는 자리가 아니다. 거절하면 앞 기준이 그대로 지금 값이다.

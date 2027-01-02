@@ -441,6 +441,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 **한 공고의 번호를 나눠 받을 사업장**은 서버 `procurement/shared/value-split/application/ticket-group.ts`가 정한다. 저장하지 않고 물을 때 정한다.
 
 - 공고가 자리에 열렸고 이용권이 살아 있는 고객 계정을 고른다. 자리는 `app.account_seat`, 공고의 지역은 최신 개정본의 참가제한지역이다. 속도 점검 계정은 뺀다.
+  체험 계정은 그 계정이 물을 때만 모든 고객 뒤에 세워 계산하고 저장하지 않는다(ADR 0159).
 - 그 계정들에 지금 등록된 사업자번호마다 사업장 하나다. 여러 계정이 등록한 번호는 그 가운데 가장 먼저 등록한 계정의 사업장으로 본다. 뺐다가 다시 등록하면 `app.registered_business`에 새 줄이
   생기고 앞 줄이 남으므로, 뺀 줄까지 읽어 처음 등록한 시각으로 견준다.
 - 묻는 계정이 누구인지는 쓰지 않는다. 필요한 사실은 `TicketStore.readOpenings`와 `readNumbers`가 계정 수와 상관없이 조회 한 번씩으로 읽는다.
@@ -748,6 +749,8 @@ API role은 이 application-owned 테이블만 읽고 쓸 수 있으며 schema �
 **계정의 종류는 `app.workspace.kind`다([ADR 0151](../adr/0151-speed-probe-account-with-read-only-session.md)).** 가입이 만드는 계정은 모두
 `customer`이고, `probe`는 배포마다 화면 속도를 재는 점검 계정 하나뿐이다(부분 unique). 고객을 세거나 고르는 조회와 번호의 주인을 정하는 조회는
 `customer`만 읽는다. 점검 계정에는 이용권 줄을 만들지 않고 이용권 판정에서 통과시키며, 점검 세션으로 연 화면은 `app`에 업무 자료를 저장하지 않는다.
+`trial`은 고객과 같은 값을 보며 점검하는 체험 계정 하나다([ADR 0159](../adr/0159-trial-account-for-customer-view-checks.md)). 이용권, 자리, 등록 사업자번호를
+고객과 같은 표에 두고 값 계산 대상에도 들지만, 고객을 세거나 고르는 조회와 저장하는 번호에는 들지 않는다.
 세션이 읽기 전용인지는 `app.auth_session."readOnly"`에 있고 서버만 정한다.
 
 JSON은 bigint를 직접 표현하지 못하므로 HTTP path/response에서는 내부 ID를 선행 0 없는 양의 10진 문자열로

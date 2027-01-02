@@ -5,7 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const port = Number.parseInt(process.env.EATBID_FAKE_EAT_PORT ?? "4611", 10);
-const outputRoot = fileURLToPath(new URL("../.output/chrome-mv3/", import.meta.url));
+// 크롬에 싣는 폴더와 같은 곳에서 내준다. 끝에 구분자를 붙여 이름이 비슷한 옆 폴더를 산출물로 보지 않는다.
+const outputRoot = path.join(path.resolve(process.env.EATBID_EXTENSION_DIR ?? fileURLToPath(new URL("../.output/chrome-mv3", import.meta.url))), path.sep);
 const CONTENT_TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
 /**
