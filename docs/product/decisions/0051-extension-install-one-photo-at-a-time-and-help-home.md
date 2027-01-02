@@ -3,7 +3,7 @@
 - Status: Active
 - Date: 2027-01-01
 - Supersedes: [PDR-0017](0017-onboarding-readiness-in-my-account.md) 결정 7 중 첫 화면의 모양(표지 카드를 모두 깔기, `시작하기` 순서, `기타`)만 대체한다. 표지는 찾기 칸과 묶음 안으로 옮긴다. 나머지는 그대로다.
-- Superseded-by: 없음
+- Superseded-by: [PDR-0054](0054-help-in-one-place-one-article-per-task.md)가 결정 1~3·6~9와 `문의 번호가 없을 때의 글`을 대체한다(2027-01-02). 엣지(결정 4)와 휴대폰(결정 5) 안내는 그대로다.
 - Issue: #1596, 먼저 한 일 #1595
 - 관계
   - 그대로 따른다: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md) 결정 3. 웹 표지, 확장 패널, 확장 첫 설치 탭이 쓰는 `/help#…` 주소 이름을 바꾸거나 없애지 않는다.

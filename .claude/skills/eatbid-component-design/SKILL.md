@@ -151,7 +151,9 @@ ADR 0075의 종류 폴더와 한 줄씩 맞는다. 원본은 뭇별(onnuri-atten
 </HelpSelection>
 ```
 
-실제 코드는 `apps/web/src/app/(public)/help/_guide/components/help-selection.tsx`와 그것을 조립하는 `help/page.tsx`다.
+위 도움말은 #1713에서 글마다 제 주소를 갖게 되면서 Provider를 없앴다. 주소가 주인이 되면 Provider는 필요 없다. 그때의 코드는
+`git show 47fe36970:'apps/web/src/app/(public)/help/_guide/components/help-selection.tsx'`로 본다. 지금 쓰는 본보기는 내 계정의
+`_hooks/use-account-scope.ts`와 그것을 감싸는 `_components/account-screen.tsx`다.
 
 만들 때 지킬 것:
 

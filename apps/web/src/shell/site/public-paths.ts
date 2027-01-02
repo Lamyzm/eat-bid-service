@@ -5,11 +5,18 @@
  * 로그인·설정은 열린 화면이지만 사람마다 다른 입구라 싣지 않는다. 첫 방문 랜딩(`/`, #478)은 처음 오는 사장님이 검색으로
  * 찾아오는 자리라 싣는다.
  */
+import {
+  HELP_ARTICLE_SLUGS,
+  HELP_PATH,
+  HELP_TROUBLE_PATH,
+  buildHelpArticleRoute
+} from '@/routing/help';
+
 export const INDEXABLE_SCREEN_PATHS = [
   '/',
   '/privacy',
   '/terms',
-  '/help',
-  '/guide',
-  '/extension'
+  HELP_PATH,
+  HELP_TROUBLE_PATH,
+  ...HELP_ARTICLE_SLUGS.map(buildHelpArticleRoute)
 ] as const;

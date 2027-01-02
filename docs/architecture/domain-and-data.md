@@ -1032,6 +1032,15 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 - **12달 합계(`mart.firm_period_summary`, [ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md))**는 위 줄에서 같은 build가 센다. 결과가 `awarded`·`above-floor`·`below-floor`인 공고만 세고, 지역은
   공고의 참가제한지역을 자리 지역(ADR 0152)으로 옮겨 센다. 전국 업체 목록과 업체 한 곳의 12달 합계는 이 줄 하나를 읽는다.
 
+**업체 값 비교 발행([ADR 0162](../adr/0162-firm-value-comparison-publication.md), #1736).** 밤 build가 아니라 저장소 밖에서 셈한 결과를 운영자가 한 번에
+넣는다([runbook](../operations/firm-value-comparison.md)). 세는 공고는 업체가 넣은 공고 가운데 추천값을 셈할 수 있었던 것뿐이라, 여기의 실제 낙찰 수는
+위 12달 합계의 낙찰 수가 아니고 둘을 섞지 않는다. 화면은 가장 나중에 넣은 발행 하나만 읽고 운영자에게만 보인다.
+
+| 표 | grain | 담는 것 |
+|---|---|---|
+| `mart.firm_value_comparison_build` | `comparison_build_id` — 발행 하나 | 기간의 첫 달과 끝 달, 모델 버전, 셈한 시각, 넣은 시각, 줄 수 |
+| `mart.firm_value_comparison` | `(comparison_build_id, supplier_party_id, opened_month_kst)` — 업체 하나의 개찰 달 하나 | 셈한 공고 수, 그 안의 실제 낙찰 수, 재생 낙찰 수, 기대 낙찰 수. 셈한 공고가 없는 달은 줄이 없다 |
+
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
 아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다
 ([ADR 0140](../adr/0140-round-summary-reads-fresh-collections.md) 결정 5). 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래 안에서 값을 정한다.

@@ -69,6 +69,7 @@ import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger
 import { operatorCallScriptV1OperationRegistry } from "./v1/operator/call-script.operations";
 import { operatorFirmCallV1OperationRegistry } from "./v1/operator/firm-call.operations";
 import { operatorFirmListV1OperationRegistry } from "./v1/operator/firm-list.operations";
+import { operatorFirmValueComparisonV1OperationRegistry } from "./v1/operator/firm-value-comparison.operations";
 import { operatorTrialAccountV1OperationRegistry } from "./v1/operator/trial-account.operations";
 import { operatorLearnedFirmDesignationV1OperationRegistry } from "./v1/operator/learned-firm-designation.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
@@ -202,6 +203,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorFirmSalesV1OperationRegistry,
   // 전국 업체를 12달 합계 한 줄씩으로 견주는 목록과 목록을 나누는 기준이다(ADR 0157).
   ...operatorFirmListV1OperationRegistry,
+  ...operatorFirmValueComparisonV1OperationRegistry,
   // 운영자가 업체와의 통화를 기록하는 목록, 맡기, 통화, 통화하면서 보는 글이다(ADR 0158).
   ...operatorFirmCallV1OperationRegistry,
   ...operatorCallScriptV1OperationRegistry,
