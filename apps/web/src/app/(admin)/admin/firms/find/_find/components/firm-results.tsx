@@ -89,6 +89,7 @@ function FirmLines({
             periodName={periodName}
             showPlace={view.mixed}
             showContact={showContact}
+            showRecommendable={view.recommendableCounted}
           />
         ) : (
           <FirmList

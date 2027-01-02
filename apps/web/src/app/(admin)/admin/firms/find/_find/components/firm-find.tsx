@@ -24,7 +24,7 @@ import {
   type ReasonText
 } from '../utils/conditions';
 import { rowNote } from '../utils/row-note';
-import { countedText, groupNote, setAsideText } from '../utils/rule-text';
+import { countedText, groupNote, recommendableText, setAsideText } from '../utils/rule-text';
 import { ConditionSheet } from './condition-sheet';
 import { FindHead } from './find-head';
 import { FirmPicks } from './firm-picks';
@@ -146,9 +146,12 @@ export function FirmFind({ response, period, occupied, calls, search, onSearch }
           </FirmPicks>
         </section>
       </div>
-      <p className='text-label text-ink-2 tabular-nums'>
-        {countedText(period, response.lineage.computedAt, response.asOf)}
-      </p>
+      <div className='text-label text-ink-2 tabular-nums'>
+        <p>{countedText(period, response.lineage.computedAt, response.asOf)}</p>
+        {view.recommendableCounted && shape === 'table' ? (
+          <p>{recommendableText(periodName(period))}</p>
+        ) : null}
+      </div>
     </div>
   );
 }

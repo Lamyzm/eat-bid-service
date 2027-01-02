@@ -18,6 +18,7 @@ const rule: FirmListRule = {
   highBidFloorMultiplier: canonicalDecimal("1.2000", 4),
   singleSeatShare: ratio(canonicalDecimal("0.800000", 6)),
   excludedAreaCodeValueIds: [71n],
+  recommendableShareBelow: null,
 };
 const firm: FirmPeriodTotals = {
   supplierPartyId: 42n,
@@ -30,6 +31,7 @@ const firm: FirmPeriodTotals = {
   awardedAmount: null,
   lastOpenedOn: kstDate("2026-12-30"),
   highBids: { bidCount: 0, awardedCount: 0, averageAwardCount: sum("0") },
+  recommendableBids: { bidCount: 20, unknownFloorBidCount: 0 },
   mainArea: { codeValueId: 72n, bidCount: 90 },
   singleItemBidCount: 50,
   severalItemBidCount: 0,
@@ -88,6 +90,18 @@ describe("처음에 목록에서 빼 두는 업체", () => {
     // 가장 많이 넣은 지역이 다르거나 그 지역을 모르면 지역 때문에 빼지 않는다.
     expect(place({ mainArea: { codeValueId: 72n, bidCount: 51 } }).setAside).toEqual([]);
     expect(place({ mainArea: null }).setAside).toEqual([]);
+  });
+
+  test("추천을 받을 수 있는 공고의 몫이 기준보다 적을 때만 빼고, 기준이 없거나 아직 세지 않았으면 빼지 않는다", () => {
+    const limited = { rule: { ...rule, recommendableShareBelow: ratio(canonicalDecimal("0.300000", 6)) } };
+    const reasons = (recommendableBids: FirmPeriodTotals["recommendableBids"]) => place({ recommendableBids }, limited).setAside;
+    expect(reasons({ bidCount: 29, unknownFloorBidCount: 0 })).toEqual(["few-recommendable"]);
+    // 기준 몫에 꼭 맞으면 적은 업체가 아니다. 하한율을 모르는 공고는 분모에서 빠진다.
+    expect(reasons({ bidCount: 30, unknownFloorBidCount: 0 })).toEqual([]);
+    expect(reasons({ bidCount: 29, unknownFloorBidCount: 4 })).toEqual([]);
+    expect(reasons({ bidCount: 0, unknownFloorBidCount: 100 })).toEqual([]);
+    expect(reasons(null)).toEqual([]);
+    expect(place({ recommendableBids: { bidCount: 0, unknownFloorBidCount: 0 } }).setAside).toEqual([]);
   });
 
   test("넣은 공고 대부분이 계정이 든 한 자리일 때만 고객이 있는 자리에만 넣는 업체다", () => {

@@ -21,19 +21,26 @@ export function toFirmListRuleResponse(rule: FirmListRuleRecord): OperatorFirmLi
     highBidFloorMultiplier: rule.highBidFloorMultiplier,
     singleSeatShare: { value: rule.singleSeatShare, unit: "ratio" },
     excludedAreaCodeValueIds: rule.excludedAreaCodeValueIds.map((id) => bigintText(id)),
+    recommendableShareBelow: rule.recommendableShareBelow === null ? null : { value: rule.recommendableShareBelow, unit: "ratio" },
     changedAt: instantText(rule.changedAt),
   };
 }
 
-export function toFirmListResponse(view: FirmListView): OperatorFirmListV1Response {
+/** 목록의 기준이다. 옛 화면은 모르는 key가 있으면 읽지 못하므로 묻지 않은 요청에는 새 기준을 싣지 않는다. */
+function listRuleWire(rule: FirmListRuleRecord, asked: { readonly recommendableBids: boolean }): OperatorFirmListRuleV1Response {
+  const { recommendableShareBelow, ...known } = toFirmListRuleResponse(rule);
+  return asked.recommendableBids ? { ...known, recommendableShareBelow } : known;
+}
+
+export function toFirmListResponse(view: FirmListView, asked: { readonly recommendableBids: boolean }): OperatorFirmListV1Response {
   const { build } = view;
   return {
     period: build === null ? null : { fromKst: build.fromKst, throughKst: build.throughKst },
     lineage: martBuildLineageWire(build?.lineage ?? null),
-    rule: view.rule === null ? null : toFirmListRuleResponse(view.rule),
+    rule: view.rule === null ? null : listRuleWire(view.rule, asked),
     countedHighBidFloorMultiplier: build?.highBidFloorMultiplier ?? null,
     areas: view.areas.map((area) => codeReferenceWire(area)),
-    firms: view.firms.map(listedFirmWire),
+    firms: view.firms.map((firm) => listedFirmWire(firm, asked)),
     asOf: instantText(view.asOf),
   };
 }
@@ -47,5 +54,6 @@ export function firmListRuleOf(command: OperatorFirmListRuleCommand): FirmListRu
     highBidFloorMultiplier: canonicalDecimal(command.highBidFloorMultiplier, 4),
     singleSeatShare: ratio(canonicalDecimal(command.singleSeatShare.value, 6)),
     excludedAreaCodeValueIds: command.excludedAreaCodeValueIds.map(BigInt),
+    recommendableShareBelow: command.recommendableShareBelow === null ? null : ratio(canonicalDecimal(command.recommendableShareBelow.value, 6)),
   };
 }

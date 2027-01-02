@@ -52,6 +52,7 @@ export const FIRM_RULE: OperatorFirmListRule = {
   highBidFloorMultiplier: '1.2000',
   singleSeatShare: { value: '0.600000', unit: 'ratio' },
   excludedAreaCodeValueIds: [AREAS[6]!.codeValueId],
+  recommendableShareBelow: { value: '0.350000', unit: 'ratio' },
   changedAt: '2026-12-18T01:00:00Z'
 };
 
@@ -78,6 +79,7 @@ function listedFirm(index: number): OperatorListedFirm {
   const second = AUCTION_ITEM_ATOMS[Math.floor(at(7) * AUCTION_ITEM_ATOMS.length)]!;
   const area = AREAS[Math.floor(at(8) ** 1.4 * AREAS.length)]!;
   const inactive = at(9) < 0.08;
+  const recommendable = Math.round(bidCount * at(14));
   const name = ['예시푸드', '예시축산', '보기유통'][index % 3]!;
   return {
     supplierPartyId: `${5_000 + index}`,
@@ -94,6 +96,7 @@ function listedFirm(index: number): OperatorListedFirm {
       index === 23 ? null : { amount: `${awardedCount * 1_234_567}.00`, currency: 'KRW' as const },
     lastOpenedOn: inactive ? '2026-09-14' : `2026-11-${10 + (index % 20)}`,
     highBids: { bidCount: highBidCount, awardedCount: 0 },
+    recommendableBids: { bidCount: recommendable, unknownFloorBidCount: 0 },
     mainAreaCodeValueId: index % 97 === 0 ? null : area.codeValueId,
     items:
       at(12) < 0.06
@@ -110,6 +113,7 @@ function listedFirm(index: number): OperatorListedFirm {
       ...(index % 41 === 0 ? (['customer'] as const) : []),
       ...(index % 53 === 0 ? (['declined'] as const) : []),
       ...(inactive ? (['inactive'] as const) : []),
+      ...(recommendable < bidCount * 0.35 ? (['few-recommendable'] as const) : []),
       ...(area === AREAS[6] ? (['excluded-area'] as const) : [])
     ]
   };

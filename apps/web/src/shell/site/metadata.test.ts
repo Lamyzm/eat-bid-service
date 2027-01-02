@@ -48,6 +48,18 @@ describe('메타데이터 함수', () => {
     expect(metadata.twitter?.images).toEqual([SHARE_IMAGE.url]);
   });
 
+  it('화면이 넘긴 그림은 공유 카드 두 곳에 함께 실리고 크기는 사이트 그림과 같다', () => {
+    const metadata = constructMetadata({
+      title: '사용 설명서',
+      path: '/guide',
+      image: { url: '/share/guide.png', alt: 'eatbid 사용 설명서' }
+    });
+    expect(metadata.openGraph?.images).toEqual([
+      { ...SHARE_IMAGE, url: '/share/guide.png', alt: 'eatbid 사용 설명서' }
+    ]);
+    expect(metadata.twitter?.images).toEqual(['/share/guide.png']);
+  });
+
   it('사이트 이름이 든 제목은 absolute로 내고 공유 카드에도 그대로 싣는다', () => {
     const metadata = constructMetadata({ absoluteTitle: 'eatbid — 첫 화면', path: '/' });
     expect(metadata.title).toEqual({ absolute: 'eatbid — 첫 화면' });

@@ -1,8 +1,10 @@
-/** @module 책임: 펼친 도움말 칸 — 왼쪽 주제 고르기와 문의 전화, 오른쪽 고른 주제의 답 — 을 잇는다. 고른 주제는 펼쳐 있는 동안만 산다. */
+/** @module 책임: 펼친 도움말 칸 — 왼쪽 주제 고르기와 사용 설명서로 가는 길, 문의 전화, 오른쪽 고른 주제의 답 — 을 잇는다. 고른 주제는 펼쳐 있는 동안만 산다. */
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
+import { buttonVariants } from '@/shared/ui/button';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group';
 
@@ -22,7 +24,7 @@ export default function HelpFull() {
           orientation='vertical'
           spacing={1.5}
           // 휴대폰은 왼쪽 자리가 낮다. 주제를 한 줄에 여럿 놓아 다섯이 스크롤 없이 다 보인다.
-          className='min-h-0 w-full overflow-y-auto max-sm:flex-row max-sm:flex-wrap'
+          className='min-h-0 w-full overflow-y-auto max-sm:flex-wrap max-sm:data-vertical:flex-row'
           value={[topic.id]}
           // 켜진 것을 다시 누르면 빈 배열이 온다. 답은 늘 하나라 무시한다.
           onValueChange={([id]) => {
@@ -40,7 +42,10 @@ export default function HelpFull() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <div className='mt-auto shrink-0'>
+        <div className='mt-auto grid shrink-0 gap-2.5'>
+          <Link href='/guide' className={buttonVariants({ variant: 'neutral' })}>
+            사용 설명서 보기
+          </Link>
           <ContactLine />
         </div>
       </TileSide>
