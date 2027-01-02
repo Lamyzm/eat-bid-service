@@ -55,7 +55,7 @@ export function PhonePanel({ supplierPartyId, name, initialPhones, links }: Phon
             focusableWhenDisabled
             onClick={other.toggle}
           >
-            {adding ? '그대로 두기' : '다른 곳에서 찾은 번호 적기'}
+            {adding ? '취소' : '다른 곳에서 찾은 번호 적기'}
           </Button>
         ) : null}
       </div>
@@ -77,9 +77,9 @@ export function PhonePanel({ supplierPartyId, name, initialPhones, links }: Phon
         <OtherPhoneForm
           sources={other.sources}
           numberRef={other.replacement}
-          saving={commands.sending?.action === 'save'}
+          saving={other.saving}
           blocked={commands.sending !== null}
-          failed={commands.failed !== null}
+          failed={other.failed}
           onSubmit={other.save}
         />
       )}

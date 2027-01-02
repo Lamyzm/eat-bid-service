@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
+import { customerStateCopy } from '@eatbid/state-words';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -20,6 +21,8 @@ const REGISTRY = savedPhone(
   { kind: 'procurement-registry' },
   { phoneNumber: '042-000-0007', chosen: true }
 );
+
+const NOT_SENT = customerStateCopy('cell.save-failed').title;
 
 let client: QueryClient;
 
@@ -124,6 +127,22 @@ describe('업체 전화번호 판', () => {
     await user.click(naver.getByRole('button', { name: '저장' }));
     expect(await naver.findByText('042-000-0002')).toBeTruthy();
     expect(naver.queryByRole('textbox')).toBeNull();
+  });
+
+  test('저장하지 못하면 적던 번호를 남기고 그 칸에서만 알린다', async () => {
+    const { screen, cell, user } = show([]);
+    await user.click(screen.getByRole('button', { name: '다른 곳에서 찾은 번호 적기' }));
+    const bizno = cell('비즈노');
+    const { promise, reject } = Promise.withResolvers<void>();
+    server.answerAfter(promise);
+    await user.type(inputOf(bizno), '0420000001');
+    await user.click(bizno.getByRole('button', { name: '저장' }));
+    const form = within(screen.getByRole('form', { name: '다른 곳에서 찾은 번호 저장' }));
+    expect(form.getByLabelText<HTMLInputElement>('전화번호').readOnly).toBe(false);
+    reject(new Error('연결이 끊겼다'));
+    expect((await bizno.findByRole('alert')).textContent).toBe(NOT_SENT);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(inputOf(bizno).value).toBe('0420000001');
   });
 
   test('먼저 저장된 번호를 쓰려면 그대로 두기를 누른다', async () => {

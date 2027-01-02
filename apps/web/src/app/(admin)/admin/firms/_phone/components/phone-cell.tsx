@@ -37,7 +37,7 @@ export function PhoneCellItem({ cell, commands, drafts, choosing }: PhoneCellIte
       tabIndex={emptied ? -1 : undefined}
       aria-label={cell.name}
       className={cn(
-        'flex min-w-0 flex-col gap-1.5 px-4 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+        '@container/cell flex min-w-0 flex-col gap-1.5 px-4 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
         saved?.chosen && 'bg-brand-weak'
       )}
     >

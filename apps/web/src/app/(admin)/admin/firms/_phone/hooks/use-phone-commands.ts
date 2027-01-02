@@ -48,7 +48,7 @@ const NOT_WRITTEN: Readonly<Record<PhoneCommand['action'], string>> = {
 const LEFT: Readonly<Record<PhoneCommand['action'], string>> = {
   save: '번호를 저장하지 못했어요',
   remove: '번호를 지우지 못했어요',
-  choose: '전화 걸 번호를 고르지 못했어요'
+  choose: '전화 걸 번호를 바꾸지 못했어요'
 };
 
 function send(supplierPartyId: string, command: PhoneCommand): Promise<OperatorFirmPhonesWrite> {

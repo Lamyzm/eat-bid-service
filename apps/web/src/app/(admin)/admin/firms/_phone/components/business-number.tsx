@@ -10,9 +10,9 @@ export function BusinessNumber({ supplierPartyId }: { readonly supplierPartyId: 
   const { about } = useFirmAbout(supplierPartyId);
   const number = about?.firm.businessNumber ?? null;
   // 읽는 동안에도 한 줄을 잡아 아래 글이 밀리지 않는다.
-  if (number === null) return <p className='h-6' />;
+  if (number === null) return <p className='mt-1 h-6' />;
   return (
-    <p className='flex h-6 items-center gap-1.5 text-control font-medium text-tile-sub tabular-nums'>
+    <p className='mt-1 flex h-6 items-center gap-1.5 text-control font-medium text-tile-sub tabular-nums'>
       사업자번호
       {/* 업체를 찾는 다른 사이트에 붙여 넣는 값이라 하이픈을 뺀다. */}
       <CopyValue

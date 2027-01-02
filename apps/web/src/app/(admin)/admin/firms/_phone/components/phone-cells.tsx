@@ -16,7 +16,7 @@ import { PhoneCellItem } from './phone-cell';
 const PHONE_CELLS =
   'grid auto-rows-fr overflow-hidden *:-ms-px *:-mt-px *:min-h-29 *:border-s *:border-t *:border-line @xl/phones:grid-cols-2';
 /** 늘 서는 칸보다 많아도 두 줄에 세워, 전화할 곳에서 판이 높아지지 않게 한다. */
-const MORE_CELLS = '@3xl/phones:grid-cols-3';
+const MORE_CELLS = '@2xl/phones:grid-cols-3 @2xl/phones:*:px-3 @3xl/phones:*:px-4';
 
 interface PhoneCellsProps {
   readonly cells: readonly PhoneCell[];

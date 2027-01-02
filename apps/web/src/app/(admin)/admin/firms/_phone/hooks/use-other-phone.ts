@@ -11,7 +11,7 @@ import { useReplacementFocus } from '@/app/(admin)/admin/firms/_hooks/use-replac
 
 import { freeSourcesOf, updatedAtOf } from '../utils/present-phones';
 import type { OtherPhone } from './use-other-phone-form';
-import type { PhoneCommands } from './use-phone-commands';
+import type { PhoneCommand, PhoneCommands } from './use-phone-commands';
 
 interface Opened {
   /** 열 때 고를 수 있던 곳이다. 고른 곳에 다른 담당자가 번호를 저장해도 고른 것이 사라지지 않는다. */
@@ -26,6 +26,8 @@ export function useOtherPhone(
   commands: PhoneCommands
 ) {
   const [opened, setOpened] = useState<Opened | null>(null);
+  /** 이 폼이 마지막에 보낸 명령이다. 번호 칸도 같은 길로 보내므로, 남의 실패를 제 것으로 알리지 않게 가린다. */
+  const [sent, setSent] = useState<PhoneCommand | null>(null);
   const { replacement, expectChange, forgetChange } = useReplacementFocus(String(opened !== null));
   const free = entries === null ? [] : freeSourcesOf(entries);
   return {
@@ -34,23 +36,25 @@ export function useOtherPhone(
     /** 닫혀 있는데 더 적을 곳이 없으면 여는 단추도 없다. */
     canToggle: opened !== null || free.length > 0,
     replacement,
+    saving: sent !== null && commands.sending === sent,
+    failed: sent !== null && commands.failed === sent,
     toggle: () => {
       expectChange();
+      setSent(null);
       setOpened(opened !== null || entries === null ? null : { sources: free, seen: entries });
     },
     save: ({ phoneNumber, source }: OtherPhone) => {
       if (opened === null) return;
       expectChange();
       const seenUpdatedAt = updatedAtOf(opened.seen, source.kind);
-      commands.run(
-        { action: 'save', source, phoneNumber, seenUpdatedAt },
-        {
-          onWritten: () => setOpened(null),
-          // 적던 글은 그대로 둔다. 위에 새로 선 칸의 번호를 보고 다시 누르면 그때 덮어쓴다.
-          onChanged: (seen) => setOpened((now) => (now === null ? null : { ...now, seen })),
-          onDone: forgetChange
-        }
-      );
+      const command: PhoneCommand = { action: 'save', source, phoneNumber, seenUpdatedAt };
+      setSent(command);
+      commands.run(command, {
+        onWritten: () => setOpened(null),
+        // 적던 글은 그대로 둔다. 위에 새로 선 칸의 번호를 보고 다시 누르면 그때 덮어쓴다.
+        onChanged: (seen) => setOpened((now) => (now === null ? null : { ...now, seen })),
+        onDone: forgetChange
+      });
     }
   };
 }

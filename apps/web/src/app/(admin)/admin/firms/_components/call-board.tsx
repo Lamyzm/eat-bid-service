@@ -17,7 +17,6 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { closeNotice, notifyUndo } from '@/shared/ui/notify';
 
-import { CallHero, GoneHero } from '../_call-list/components/call-hero';
 import { CallList } from '../_call-list/components/call-list';
 import { useCallOrder } from '../_call-list/hooks/use-call-order';
 import { useHoldFirm } from '../_call-list/hooks/use-hold-firm';
@@ -28,13 +27,10 @@ import { useRestoreFirm, type FirmToRestore } from '../_call-list/hooks/use-rest
 import { useShiftGuard } from '../_call-list/hooks/use-shift-guard';
 import { presentCallList, seatBlocks } from '../_call-list/utils/present-call-list';
 import type { Direction } from '../_call-list/utils/reorder';
-import { AwardTile } from '../_listed-firm/components/award-tile';
-import { NextRankTile } from '../_listed-firm/components/next-rank-tile';
 import { periodName } from '../_listed-firm/utils/listed-firm';
-import { BusinessNumber } from '../_phone/components/business-number';
-import { PhoneFinderTile } from '../_phone/components/phone-finder-tile';
 import { CALL_TILES, CallTilesSkeleton, ORDER_BUTTONS } from './call-list-skeleton';
 import { FirmsFrame } from './firms-frame';
+import { PickedFirmTiles } from './picked-firm-tiles';
 
 const REMOVED = 'operator-removed-call-firm';
 
@@ -202,48 +198,26 @@ export function CallBoard({
                 tabIndex={-1}
                 className={`${CALL_TILES} scroll-mt-19 outline-none`}
               >
-                {picked.kind === 'gone' ? (
-                  <GoneHero
-                    firm={picked.firm}
-                    onNext={() => {
-                      showFirm(picked.next.id);
-                      tiles.current?.focus({ preventScroll: true });
-                    }}
-                    className='@max-3xl/calls:col-span-2'
-                  />
-                ) : (
-                  <CallHero
-                    firm={picked.firm}
-                    at={picked.at}
-                    of={firms.length}
-                    holding={hold.sending.has(picked.firm.id)}
-                    onHold={() => void holdFirm(picked.firm.id, 'tile')}
-                    registration={
-                      picked.firm.firm.phone === null ? (
-                        <BusinessNumber supplierPartyId={picked.firm.id} />
-                      ) : null
-                    }
-                    className='@max-3xl/calls:col-span-2'
-                  />
-                )}
-                <PhoneFinderTile
+                <PickedFirmTiles
                   // 펼친 업체를 바꾸면 앞 업체에 적던 번호를 물려받지 않는다.
                   key={picked.firm.id}
-                  firm={picked.firm.firm}
-                  name={picked.firm.name}
-                  missing={picked.kind === 'shown' && picked.firm.firm.phone === null}
+                  picked={picked}
+                  of={firms.length}
                   areas={response.areas}
+                  periodName={name}
+                  holding={hold.sending.has(picked.firm.id)}
+                  onHold={() => void holdFirm(picked.firm.id, 'tile')}
+                  onNext={(id) => {
+                    showFirm(id);
+                    tiles.current?.focus({ preventScroll: true });
+                  }}
                   onFound={() => {
                     if (picked.kind === 'shown') setSaid(`${picked.firm.name} 전화번호를 정했어요`);
                     // 누른 단추가 번호 칸과 함께 사라졌을 때만 옮긴다.
                     if (document.activeElement !== document.body) return;
                     tiles.current?.focus({ preventScroll: true });
                   }}
-                  className='col-span-2'
-                >
-                  <AwardTile periodName={name} listed={picked.firm.firm.listed} />
-                  <NextRankTile periodName={name} listed={picked.firm.firm.listed} />
-                </PhoneFinderTile>
+                />
               </section>
             )}
             <CallList

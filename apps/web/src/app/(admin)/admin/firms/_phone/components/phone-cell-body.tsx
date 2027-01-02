@@ -1,5 +1,6 @@
 /** @module 책임: 번호 칸의 본문에 붙여넣는 칸, 번호가 없는 까닭, 적은 번호 가운데 하나를 같은 높이로 그린다(#1685). */
 import { customerStateCopy } from '@eatbid/state-words';
+import type { ReactNode } from 'react';
 
 import { Icons } from '@/shared/ui/icons';
 import { LoadingButton } from '@/shared/ui/loading-button';
@@ -9,6 +10,9 @@ import { phoneNumberError } from '../utils/phone-number';
 import type { PhoneCell } from '../utils/present-phones';
 
 const NOT_SENT = customerStateCopy('cell.save-failed').title;
+/** 번호 옆에 두 줄 높이로 선다. 좁은 칸에서는 번호가 한 줄을 다 쓰고 그 아래 줄로 간다. */
+const BESIDE_NUMBER =
+  'col-start-2 row-span-2 row-start-1 @max-3xs/cell:row-span-1 @max-3xs/cell:row-start-2';
 
 interface PhoneCellBodyProps {
   readonly cell: PhoneCell;
@@ -28,14 +32,20 @@ export function PhoneCellBody({ cell, control, choosing }: PhoneCellBodyProps) {
   );
 }
 
-function noteOf({ standing }: PhoneCell, { failed, theirs }: PhoneCellControl): string | undefined {
-  if (failed !== null) return NOT_SENT;
+function noteOf({ standing }: PhoneCell, { failed, theirs }: PhoneCellControl): ReactNode {
+  if (failed !== null) {
+    return (
+      <span role='alert' className='text-danger'>
+        {NOT_SENT}
+      </span>
+    );
+  }
   if (theirs !== null) return `다른 담당자가 저장한 번호 ${theirs}`;
   return standing.kind === 'cleared' ? standing.reason : undefined;
 }
 
 function Writing({ cell, control }: Pick<PhoneCellBodyProps, 'cell' | 'control'>) {
-  const { form, replacement, sending, blocked, leave } = control;
+  const { form, saved, replacement, sending, blocked, leave } = control;
   return (
     <form.AppForm>
       <form.FormFrame blocked={blocked} aria-label={`${cell.name} 번호 저장`}>
@@ -48,7 +58,7 @@ function Writing({ cell, control }: Pick<PhoneCellBodyProps, 'cell' | 'control'>
               ref={replacement}
               label={`${cell.name} 번호`}
               labelClassName='sr-only'
-              fieldClassName='gap-0.5'
+              fieldClassName='gap-0'
               description={field.state.meta.errors.length > 0 ? undefined : noteOf(cell, control)}
               // 저장을 누른 뒤 고친 글은 답이 오면 사라진다.
               readOnly={sending === 'save'}
@@ -56,11 +66,13 @@ function Writing({ cell, control }: Pick<PhoneCellBodyProps, 'cell' | 'control'>
               inputMode='tel'
               autoComplete='off'
               placeholder='번호 붙여넣기'
-              className='h-10 px-3 tabular-nums'
+              className='h-10 px-3 tabular-nums @max-3xs/cell:px-2'
               actions={
                 <form.SubmitButton
                   size='sm'
                   variant='outline'
+                  // 고른 칸의 옅은 파란 바탕에서는 단추의 회색이 묻힌다.
+                  className={saved?.chosen ? 'bg-panel' : undefined}
                   loading={sending === 'save'}
                   disabled={blocked}
                 >
@@ -84,25 +96,28 @@ function Saved({
 }) {
   const { replacement, sending, failed, blocked, choose } = control;
   return (
-    <div className='flex items-center gap-2'>
-      <div className='min-w-0 flex-1'>
-        <p className='text-body leading-snug font-extrabold tabular-nums'>{saved.phoneNumber}</p>
-        {failed === null ? (
-          <p className='text-label text-ink-2 tabular-nums'>{saved.confirmed}</p>
-        ) : (
-          <p role='alert' className='text-label text-danger'>
-            {NOT_SENT}
-          </p>
-        )}
-      </div>
+    <div className='grid grid-cols-[1fr_auto] items-center gap-x-2'>
+      <p className='text-body leading-tight font-extrabold tabular-nums @max-3xs/cell:col-span-2'>
+        {saved.phoneNumber}
+      </p>
+      {failed === null ? (
+        <p className='col-start-1 text-label text-ink-2 tabular-nums'>{saved.confirmed}</p>
+      ) : (
+        <p role='alert' className='col-start-1 text-label text-danger'>
+          {NOT_SENT}
+        </p>
+      )}
       {saved.chosen ? (
-        <p className='flex min-h-10 items-center gap-1 text-label font-bold text-brand-strong'>
+        <p
+          className={`${BESIDE_NUMBER} flex min-h-10 items-center gap-1 text-label font-bold text-brand-strong`}
+        >
           <Icons.check aria-hidden className='size-4' />
           전화 걸 번호
         </p>
       ) : (
         <LoadingButton
           ref={replacement}
+          className={BESIDE_NUMBER}
           size='sm'
           variant={choosing ? 'default' : 'outline'}
           loading={sending === 'choose'}

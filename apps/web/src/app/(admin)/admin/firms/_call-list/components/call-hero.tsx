@@ -30,7 +30,7 @@ interface CallHeroProps {
   readonly of: number;
   readonly onHold: () => void;
   readonly holding: boolean;
-  /** 번호를 찾는 동안 맞는 업체인지 견줄 사업자번호 줄이다. */
+  /** 번호를 찾는 동안 맞는 업체인지 견줄 사업자번호 줄이다. 번호가 없으면 번호 자리에 이것이 선다. */
   readonly registration: ReactNode;
   readonly className?: string;
 }
@@ -51,12 +51,12 @@ export function CallHero({
         {of}곳 중 {at}번째
       </p>
       <FirmName firm={firm} />
-      {registration}
       {firm.seatCustomers === null ? null : <Note>이 지역·품목 고객 · {firm.seatCustomers}</Note>}
       {records === null ? null : <Note>같은 지역·품목에서 이미 기록을 보낸 업체 · {records}</Note>}
-      <p className='mt-1 text-stat-name font-bold tabular-nums'>
-        {firm.firm.phone?.phoneNumber ?? '번호 없음'}
-      </p>
+      {registration}
+      {firm.firm.phone === null ? null : (
+        <p className='mt-1 text-stat-name font-bold tabular-nums'>{firm.firm.phone.phoneNumber}</p>
+      )}
       {/* 번호가 없으면 옆 칸에서 번호부터 찾는다. 그때는 업체 보기 하나만 둔다. */}
       <div className='mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2'>
         {firm.next.kind === 'add-phone' ? null : (

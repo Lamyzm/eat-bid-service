@@ -59,7 +59,12 @@ export function PhoneCellHead({ cell, control, onClear }: PhoneCellHeadProps) {
           href={href}
           target='_blank'
           rel='noopener noreferrer'
-          className={cn(buttonVariants(HEAD_BUTTON), headButton)}
+          className={cn(
+            buttonVariants(HEAD_BUTTON),
+            headButton,
+            // 좁은 칸에서 머리 단추 셋이 서면 이름이 잘린다. 고치기를 누르기 전에는 늘 있다.
+            saved !== null && writing && '@max-3xs/cell:hidden'
+          )}
         >
           <span className='sr-only'>{name}에서 이 업체 </span>열기
           <Icons.externalLink aria-hidden />
