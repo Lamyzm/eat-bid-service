@@ -6,20 +6,22 @@
 
 import type { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import type { OperatorSharedBusiness } from '@/api/operator';
+import { CounterpartLink } from '@/app/(admin)/admin/_shared-customers/components/counterpart-link';
 import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
+import {
+  counterpartFirms,
+  uncountableFirmText
+} from '@/app/(admin)/admin/_shared-customers/utils/counterpart-firms';
 import {
   basisNoun,
   NO_COUNTERPART_TEXT,
   UNCOUNTABLE_COUNTERPART_TEXT,
   UNCOUNTABLE_TARGET_TEXT,
-  uncountableText,
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
-import { buildCustomerRoute } from '@/routing/admin';
 import { formatCount } from '@/shared/lib/number-format';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
@@ -121,26 +123,26 @@ function Counterparts({
   business
 }: SharedCustomersProps & { readonly business: OperatorSharedBusiness }) {
   const [all, setAll] = useState(false);
-  const shown = all ? business.counterparts : business.counterparts.slice(0, FIRST_ROWS);
-  const folded = business.counterparts.length - shown.length;
+  const counterparts = counterpartFirms(business.counterparts);
+  const shown = all ? counterparts : counterparts.slice(0, FIRST_ROWS);
+  const folded = counterparts.length - shown.length;
   // 서버가 줄 수를 자른 나머지다. 펼쳐도 이름을 볼 수 없으므로 수만 말한다.
-  const beyond = business.counterpartCount - business.counterparts.length;
+  const beyond = business.counterpartCount - counterparts.length;
   return (
     <>
       <ul className='grid'>
-        {shown.map((counterpart) => {
-          const row = counterpartRowOf(counterpart);
+        {shown.map((same) => {
+          const [counterpart] = same;
+          const row = counterpartRowOf(counterpart, same.length);
           return (
             <li key={counterpart.registeredBusinessId} className={ROW}>
               {/* 한 줄로 두어 늦게 와도 아래 단추가 밀리지 않는다. 온 이름은 올리거나 낭독기로 읽는다. */}
-              <Link
-                href={buildCustomerRoute(row.workspaceId)}
-                title={row.name}
-                aria-label={row.name}
+              <CounterpartLink
+                firm={same}
+                name={row.name}
+                shown={row.shortName}
                 className={`truncate ${LINK}`}
-              >
-                {row.shortName}
-              </Link>
+              />
               <span aria-hidden className='h-2.5 overflow-hidden rounded-full bg-line-2'>
                 <span
                   className='block h-full bg-brand/60'
@@ -163,7 +165,7 @@ function Counterparts({
           );
         })}
       </ul>
-      {business.counterparts.length > FIRST_ROWS ? (
+      {counterparts.length > FIRST_ROWS ? (
         <Button
           variant='link'
           size='sm'
@@ -184,15 +186,14 @@ function Counterparts({
 /** 셀 수 없는 상대는 그 고객 화면에서 지역을 정해야 셀 수 있다. 이름이 곧 그 화면으로 가는 길이다. */
 function UncountableCounterparts({ business }: { readonly business: OperatorSharedBusiness }) {
   if (business.uncountableCount === 0) return null;
-  const hidden = business.uncountableCount - business.uncountableCounterparts.length;
+  const uncountable = counterpartFirms(business.uncountableCounterparts);
+  const hidden = business.uncountableCount - uncountable.length;
   return (
     <Fold label={`${UNCOUNTABLE_COUNTERPART_TEXT} ${business.uncountableCount}곳`}>
       <ul className='flex flex-wrap gap-x-2 gap-y-1'>
-        {business.uncountableCounterparts.map((other) => (
-          <li key={other.registeredBusinessId}>
-            <Link href={buildCustomerRoute(other.customer.workspaceId)} className={LINK}>
-              {uncountableText(other)}
-            </Link>
+        {uncountable.map((same) => (
+          <li key={same[0].registeredBusinessId}>
+            <CounterpartLink firm={same} name={uncountableFirmText(same)} className={LINK} />
           </li>
         ))}
         {hidden > 0 ? <li className='text-ink-3'>그 밖에 {hidden}곳</li> : null}

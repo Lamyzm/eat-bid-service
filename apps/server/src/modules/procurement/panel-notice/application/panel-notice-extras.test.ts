@@ -37,6 +37,7 @@ const PERIODS: MyResultPeriodsRecord = {
   daysOfMonth: null,
   reports: [],
   businesses: [{ registeredBusinessId: BUSINESS.registeredBusinessId, linked: true, months: MONTHS, years: [], total: TOTAL }],
+  comparedWon: null,
   nearMiss: null,
   points: null,
   roundSummaryBuildId: 601n,
@@ -184,10 +185,24 @@ describe("패널 공고 기록 — 최근 1년 낙찰", () => {
     });
   });
 
+  test("견준 공고의 내 낙찰은 물은 요청에만 싣고, 그때만 세어 달라고 한다", async () => {
+    const comparedWon = { total: 2, months: MONTHS.map(({ month }, index) => ({ month, won: index % 2 })) };
+    const periods = { ...PERIODS, comparedWon };
+    const asked = harness({ ...BEFORE_CLOSE, include: { ...recentYear, recentYearComparedWon: true }, periods });
+    const response = myPanelNoticeV1ResponseSchema.parse(toMyPanelNoticeResponse(await asked.run())) as Found;
+    expect(response.recentYear?.comparedWon).toEqual(comparedWon);
+    expect(asked.periodInputs).toMatchObject([{ include: { comparedWon: true } }]);
+
+    // 배포된 확장은 `recent-year`만 보낸다. 모르는 칸이 생기면 응답을 통째로 버린다.
+    const old = harness({ ...BEFORE_CLOSE, include: recentYear, periods });
+    expect((myPanelNoticeV1ResponseSchema.parse(toMyPanelNoticeResponse(await old.run())) as Found).recentYear).not.toHaveProperty("comparedWon");
+    expect(old.periodInputs).toMatchObject([{ include: { comparedWon: false } }]);
+  });
+
   test("이 사업장 하나를 이번 달까지 열두 달로 묻는다", async () => {
     const { run, periodInputs } = harness({ ...BEFORE_CLOSE, include: recentYear, periods: PERIODS });
     await run();
-    expect(periodInputs).toEqual([{ businessIds: [BUSINESS.registeredBusinessId], range: { fromMonth: "2025-12", throughMonth: "2026-11" } }]);
+    expect(periodInputs).toMatchObject([{ businessIds: [BUSINESS.registeredBusinessId], range: { fromMonth: "2025-12", throughMonth: "2026-11" } }]);
   });
 
   test("원본 업체로 이어지지 않은 사업장의 0건을 낙찰 없음으로 말하지 않는다", async () => {

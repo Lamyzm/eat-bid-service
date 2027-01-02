@@ -100,7 +100,7 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     // 덧붙이지 않고 다시 묻는다 — 지난 낙찰까지 잃지 않는다.
     panelNotice: async (businessId, bidNo, recentYear) => {
       const { getMyPanelNotice } = myPanelNoticeV1Operations;
-      const include: MyPanelNoticeInclude[] = ['without-pass', 'my-businesses', 'item-label', ...(recentYear ? ['recent-year' as const] : [])];
+      const include: MyPanelNoticeInclude[] = ['without-pass', 'my-businesses', 'item-label', ...(recentYear ? ['recent-year' as const, 'recent-year-compared-won' as const] : [])];
       const full = await send(getMyPanelNotice.buildPath({ path: { businessId }, query: { bidNo, include } }));
       return full.status === 400 ? send(getMyPanelNotice.buildPath({ path: { businessId }, query: { bidNo } })) : full;
     },

@@ -45,6 +45,37 @@ describe('접힌 그림의 열 이름', () => {
   });
 });
 
+describe('두 해가 선 접힌 그림의 열 이름', () => {
+  const columnOf = (auctionId: string, day: string) => ({
+    round: {
+      auctionId,
+      month: Number(day.slice(5, 7)),
+      openedAt: `${day}T02:00:00Z`
+    } as Round,
+    note: null
+  });
+
+  test('다른 해의 같은 달은 두 번으로 세지 않고, 해가 바뀌는 자리에 해를 적는다', () => {
+    const columns = [
+      columnOf('a', '2025-08-25'),
+      columnOf('b', '2025-11-03'),
+      columnOf('c', '2026-08-24'),
+      columnOf('d', '2026-09-01')
+    ];
+    expect(columnNames(columns, '')).toEqual(['25년 8월', '11월', '26년 8월', '9월']);
+  });
+
+  test('연 공고는 해가 바뀌는 자리를 세지 않고, 같은 해의 같은 달은 날짜로 부른다', () => {
+    const columns = [
+      columnOf('a', '2025-12-01'),
+      columnOf('b', '2026-01-05'),
+      columnOf('c', '2026-01-26'),
+      columnOf('open', '2026-02-02')
+    ];
+    expect(columnNames(columns, 'open')).toEqual(['25년 12월', '26.1.5', '1.26', '이 공고']);
+  });
+});
+
 describe('지난 낙찰의 머리', () => {
   test('해는 바뀌는 자리에만 적는다', () => {
     expect(headsOf('9').map((head) => head?.year)).toEqual(['25년', '26년', null]);

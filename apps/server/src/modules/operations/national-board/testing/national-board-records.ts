@@ -21,8 +21,8 @@ export const counts = (notices = 0, results = 0, openings = 0, opened = 0): Regi
 export const sigungu = (id: number, label: string, active = true): RegionCodeRecord =>
   ({ codeValueId: BigInt(id), code: String(id), scheme: CODE_SCHEME_NAMES.auctionLocationSigungu, label, active });
 
-export const sido = (id: number, label: string, shapeKey: string, sigungus: readonly RegionCodeRecord[], active = true): SidoCodeRecord =>
-  ({ codeValueId: BigInt(id), code: String(id), scheme: CODE_SCHEME_NAMES.auctionLocationSido, label, active, shapeKeys: [shapeKey], sigungus });
+export const sido = (id: number, label: string, shapeKey: string | readonly string[], sigungus: readonly RegionCodeRecord[], active = true): SidoCodeRecord =>
+  ({ codeValueId: BigInt(id), code: String(id), scheme: CODE_SCHEME_NAMES.auctionLocationSido, label, active, shapeKeys: typeof shapeKey === "string" ? [shapeKey] : shapeKey, sigungus });
 
 const base = (id: number) => ({
   auctionAttemptId: BigInt(id),

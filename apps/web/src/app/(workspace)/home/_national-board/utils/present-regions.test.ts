@@ -216,3 +216,25 @@ describe('하루 그림으로 가는 링크', () => {
     expect(dayPictureOf(board, pickSido(sejong))).toEqual({ day: null, area: sejong });
   });
 });
+
+describe('통합 전 코드를 합친 지역', () => {
+  const HOST = sidoId('15');
+  const withFolded = (openings: number) => ({
+    ...board,
+    sidos: board.sidos.map((entry) =>
+      entry.sido.codeValueId === HOST
+        ? { ...entry, foldedSidos: [{ sido: { ...entry.sido, codeValueId: '901' }, openings }] }
+        : entry
+    )
+  });
+
+  test('사업장 지역이 통합 전 코드면 그 건수를 받은 통합 코드를 먼저 보인다', () => {
+    expect(openingLook(withFolded(0), '901')).toBe(HOST);
+  });
+
+  test('통합 전 코드에 오늘 개찰이 있으면 하루 그림을 전국으로 열어 그 공고를 빠뜨리지 않는다', () => {
+    const { day } = board.meta;
+    expect(dayPictureOf(withFolded(1), pickSido(HOST))).toEqual({ day, area: 'all' });
+    expect(dayPictureOf(withFolded(0), pickSido(HOST))).toEqual({ day, area: HOST });
+  });
+});

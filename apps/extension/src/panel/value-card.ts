@@ -58,11 +58,12 @@ const ONE_LINE_NAME = 8;
 function sameMark(document: Document, amount: string): HTMLElement {
   const node = button(document, [
     icon(document, 'check', 18),
-    element(document, 'span', {}, [element(document, 'b', {}, ['eaT 금액 칸 ', element(document, 'span', { testId: 'panel-field' }, [`${formatWon(amount)}원`])]), '추천과 같아요']),
+    // 금액은 한 줄을 혼자 쓴다. 이름과 같은 줄에 두면 좁은 패널에서 끝자리가 잘린다(#1707).
+    element(document, 'span', {}, ['eaT 칸이 추천과 같아요', element(document, 'b', { testId: 'panel-field' }, [`${formatWon(amount)}원`])]),
   ], () => undefined, 'go ok', 'panel-fill');
   node.setAttribute('aria-disabled', 'true');
   // 두 줄로 나뉜 글이라 그대로 읽히면 붙는다. 읽는 이름에서는 쉼표로 가른다.
-  node.setAttribute('aria-label', `eaT 금액 칸 ${formatWon(amount)}원, 추천과 같아요`);
+  node.setAttribute('aria-label', `eaT 칸이 추천과 같아요, ${formatWon(amount)}원`);
   return node;
 }
 

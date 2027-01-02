@@ -63,11 +63,13 @@ const BUILD = { buildId: "7", sourceReleaseId: null, calcVersion: "fake-1", comp
 export function recentYear([mine, ours], linked = true) {
   const now = new Date();
   const month = (back) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)).toISOString().slice(0, 7);
-  const figures = (won, replay) => ({ entered: won * 6, won, aboveFloor: won * 5, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0, replay: { kind: "counted", compared: won * 5, won: replay, inSample: 0 } });
+  // `mine`은 견준 공고에서 센 내 낙찰이다. 넣은 공고 전체의 낙찰(`figures.won`)은 견줄 값이 없는 공고만큼 더 많다.
+  const figures = (won, replay) => ({ entered: won * 6 + 1, won: won + 1, aboveFloor: won * 5, belowFloor: 0, failed: 0, unknown: 0, rosterPending: 0, replay: { kind: "counted", compared: won * 5, won: replay, inSample: 0 } });
   const sum = (list) => list.reduce((total, value) => total + value, 0);
   return {
     linked,
     total: { fromMonth: month(11), throughMonth: month(0), figures: figures(sum(mine), sum(ours)) },
+    comparedWon: { total: sum(mine), months: mine.map((won, index) => ({ month: month(11 - index), won })) },
     months: mine.map((won, index) => ({ month: month(11 - index), figures: figures(won, ours[index]) })),
     meta: { asOf: instant(Date.now()), calculationVersion: "fake-1", roundSummaryBuildId: "7", replayBuildId: "7" },
   };

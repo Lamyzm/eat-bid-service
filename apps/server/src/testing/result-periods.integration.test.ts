@@ -221,7 +221,7 @@ describe("결과 기간 집계 PostgreSQL 읽기", () => {
       const extras = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(await Effect.runPromise(periods.execute({
         workspaceId: workspace.workspaceId,
         businessIds: null,
-        include: { wonAmount: true, nearMiss: true, points: true, pointMethods: true },
+        include: { wonAmount: true, nearMiss: true, points: true, pointMethods: true, comparedWon: false },
       }))));
       expect(extras.months).toHaveLength(response.months.length);
       expect(extras.points?.total).toBe(response.total.figures.entered);

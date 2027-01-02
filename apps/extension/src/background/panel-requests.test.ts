@@ -202,7 +202,7 @@ describe('Server 전송', () => {
     expect(await client.panelNotice('41', 'E261204-702470-0', false)).toEqual({ status: 200, body: { state: 'auction-not-found' } });
     const path = 'businesses/41/panel-notice?bidNo=E261204-702470-0';
     expect(seen).toEqual([
-      `${path}&include=without-pass&include=my-businesses&include=item-label&include=recent-year`,
+      `${path}&include=without-pass&include=my-businesses&include=item-label&include=recent-year&include=recent-year-compared-won`,
       'panel-today',
       `${path}&include=without-pass&include=my-businesses&include=item-label`,
       path,

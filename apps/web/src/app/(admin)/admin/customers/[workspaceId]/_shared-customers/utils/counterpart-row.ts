@@ -22,14 +22,18 @@ export interface CounterpartRow {
   readonly ownRatio: number;
   readonly ownPercent: string;
   readonly count: string;
-  /** `이용 중 · 투찰 60건 중 41건(68%)`. 겹쳤을 때 이득이 주는 쪽은 상대라 그 비율을 함께 쓴다. */
+  /** `이용 중 · 투찰 60건 중 41건(68%)`. 겹쳤을 때 이득이 주는 쪽은 상대라 그 비율을 함께 쓴다. 고객이 여럿인 곳이면 상태가 서로 달라 적지 않는다. */
   readonly theirs: string;
   readonly byArea: boolean;
 }
 
-export function counterpartRowOf(counterpart: OperatorSharedCounterpart): CounterpartRow {
+export function counterpartRowOf(
+  counterpart: OperatorSharedCounterpart,
+  customerCount = 1
+): CounterpartRow {
   const { sharedCount, ownAttemptCount, counterpartAttemptCount, counterpartBasis } = counterpart;
   const name = counterpartName(counterpart);
+  const share = shareCount(counterpartBasis, counterpartAttemptCount, sharedCount);
   return {
     workspaceId: counterpart.customer.workspaceId,
     name,
@@ -37,7 +41,8 @@ export function counterpartRowOf(counterpart: OperatorSharedCounterpart): Counte
     ownRatio: ownAttemptCount === 0 ? 0 : sharedCount / ownAttemptCount,
     ownPercent: ownAttemptCount === 0 ? '0%' : percentText(sharedCount, ownAttemptCount),
     count: formatCount(sharedCount),
-    theirs: `${STANDING_TEXT[counterpart.customer.standing]} · ${shareCount(counterpartBasis, counterpartAttemptCount, sharedCount)}`,
+    theirs:
+      customerCount === 1 ? `${STANDING_TEXT[counterpart.customer.standing]} · ${share}` : share,
     byArea: anyByArea(counterpart)
   };
 }

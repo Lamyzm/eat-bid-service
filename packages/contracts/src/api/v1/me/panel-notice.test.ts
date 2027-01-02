@@ -104,5 +104,12 @@ describe("확장 패널 공고 기록 operation 계약(#1389)", () => {
     expect(accepts({ ...opened, ...extras })).toBe(true);
     expect(accepts({ state: "open", ...found, recentYear: year(panelRecentYearMonths + 1) })).toBe(false);
     expect(accepts({ state: "no-pass", pass: "none" })).toBe(false);
+
+    // 견준 공고의 내 낙찰(#1707)은 따로 물은 요청에만 있고, 달은 최근 1년과 같이 열두 달까지다.
+    const comparedWon = (months: number) => ({ total: 1, months: Array.from({ length: months }, () => ({ month: "2026-12", won: 1 })) });
+    const withWon = (months: number) => ({ state: "open", ...found, recentYear: { ...year(12), comparedWon: comparedWon(months) } });
+    expect(accepts(withWon(panelRecentYearMonths))).toBe(true);
+    expect(accepts(withWon(panelRecentYearMonths + 1))).toBe(false);
+    expect(MY_PANEL_NOTICE_INCLUDES).toContain("recent-year-compared-won");
   });
 });
