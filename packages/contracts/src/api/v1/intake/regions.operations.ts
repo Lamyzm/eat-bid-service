@@ -15,7 +15,17 @@ export const intakeNationalIncludeSchema = z.preprocess(
   z.array(z.enum(INTAKE_NATIONAL_INCLUDES)).min(1).max(INTAKE_NATIONAL_INCLUDES.length),
 );
 
-export const intakeRegionsQuerySchema = z.strictObject({ include: intakeNationalIncludeSchema.optional() }).meta({ id: "IntakeRegionsQuery" });
+/**
+ * 지역 건수만 받는 덧붙임이다. 목록에는 없다.
+ * - `folded-sidos` 통합 코드에 더한 통합 전 시도(`sidos[].foldedSidos`, #1706).
+ */
+export const INTAKE_REGION_INCLUDES = [...INTAKE_NATIONAL_INCLUDES, "folded-sidos"] as const;
+const intakeRegionIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(INTAKE_REGION_INCLUDES)).min(1).max(INTAKE_REGION_INCLUDES.length),
+);
+
+export const intakeRegionsQuerySchema = z.strictObject({ include: intakeRegionIncludeSchema.optional() }).meta({ id: "IntakeRegionsQuery" });
 export type IntakeRegionsQuery = z.output<typeof intakeRegionsQuerySchema>;
 
 /**

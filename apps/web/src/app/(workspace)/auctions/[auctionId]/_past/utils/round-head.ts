@@ -22,16 +22,15 @@ export interface RoundHead {
 export const OPEN_NOTICE = '이 공고';
 
 /**
- * 접힌 그림의 열 이름이다. 달로 부르고, 같은 달이 두 번 서면 그 둘은 날짜로 부른다(`12.1`, `12.31`). 하한율 표지가 붙은 공고가 나란히 서면 `12.31 88%`가 이웃에 닿아
- * 달로 부른다.
+ * 접힌 그림의 열 이름이다. 달로 부르고, 같은 해의 같은 달이 두 번 서면 그 둘은 날짜로 부른다(`12.1`, `12.31`). 하한율 표지가 붙은 공고가 나란히 서면 `12.31 88%`가
+ * 이웃에 닿아 달로 부른다. 지난 공고가 두 해에 걸치면 펼친 표의 머리(`headOf`)처럼 해가 바뀌는 자리에만 해를 적는다(`26년 8월`, `26.1.5`).
  */
 export function columnNames(
   columns: readonly Pick<PastColumn, 'round' | 'note'>[],
   openId: string
 ): readonly string[] {
-  const months = columns
-    .filter(({ round }) => round.auctionId !== openId)
-    .map(({ round }) => round.month);
+  const past = columns.map(({ round }) => round).filter(({ auctionId }) => auctionId !== openId);
+  const multiYear = spansYears(past);
   /** `이 공고` 열에는 표지를 적지 않는다. */
   const isNoted = (index: number) => {
     const column = columns[index];
@@ -39,10 +38,17 @@ export function columnNames(
   };
   return columns.map(({ round, note }, index) => {
     if (round.auctionId === openId) return OPEN_NOTICE;
-    const isTwice = months.filter((month) => month === round.month).length > 1;
+    const year = yearOf(round);
+    const isTwice =
+      past.filter((other) => other.month === round.month && yearOf(other) === year).length > 1;
     const isTight = isNoted(index) && (isNoted(index - 1) || isNoted(index + 1));
-    const name = isTwice && !isTight ? dotDayOf(round.openedAt) : `${round.month}월`;
-    return note === null ? name : `${name} ${note}`;
+    const isDated = isTwice && !isTight;
+    const name = isDated ? dotDayOf(round.openedAt) : `${round.month}월`;
+    const before = past[past.findIndex(({ auctionId }) => auctionId === round.auctionId) - 1];
+    const startsYear = multiYear && (before === undefined || yearOf(before) !== year);
+    const short = year.slice(2);
+    const titled = !startsYear ? name : isDated ? `${short}.${name}` : `${short}년 ${name}`;
+    return note === null ? titled : `${titled} ${note}`;
   });
 }
 
