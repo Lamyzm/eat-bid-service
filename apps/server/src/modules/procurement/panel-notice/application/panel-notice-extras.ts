@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 import type { UnitOfWork } from "../../../../platform/database/unit-of-work";
 import type { RegisteredBusinessReader } from "../../../account/application/registered-business-reader";
-import type { GetMyResultPeriods, MyResultPeriodsFailure, MyResultPeriodsRecord } from "../../application/get-my-result-periods";
+import { NO_RESULT_PERIODS_INCLUDES, type GetMyResultPeriods, type MyResultPeriodsFailure, type MyResultPeriodsRecord } from "../../application/get-my-result-periods";
 import { selectMyLedgerBusinesses } from "../../application/my-auction-ledger";
 import { kstMonthOf, shiftKstMonth } from "../../domain/kst-month";
 
@@ -17,6 +17,8 @@ export interface PanelNoticeIncludes {
   readonly withoutPass: boolean;
   readonly myBusinesses: boolean;
   readonly recentYear: boolean;
+  /** `recentYear`를 물었을 때만 뜻이 있다. */
+  readonly recentYearComparedWon?: boolean;
   readonly itemLabel: boolean;
 }
 
@@ -50,6 +52,8 @@ export interface PanelRecentYear {
   readonly linked: boolean;
   readonly total: MyResultPeriodsRecord["total"];
   readonly months: MyResultPeriodsRecord["months"];
+  /** 묻지 않았으면 null이다. */
+  readonly comparedWon: MyResultPeriodsRecord["comparedWon"];
   readonly calculationVersion: string;
   readonly roundSummaryBuildId: bigint | null;
   readonly replayBuildId: bigint | null;
@@ -72,18 +76,20 @@ export async function myBusinessesOnNotice(
 /** 두 끝을 모두 적는다. 끝을 비우면 달이 바뀌는 순간에 두 시계가 다른 달을 읽어 열세 달이 될 수 있다. */
 export function recentYearOf(
   ports: PanelNoticeExtraPorts,
-  input: { readonly workspaceId: bigint; readonly registeredBusinessId: bigint },
+  input: { readonly workspaceId: bigint; readonly registeredBusinessId: bigint; readonly comparedWon: boolean },
 ): Effect.Effect<PanelRecentYear, MyResultPeriodsFailure> {
   const throughMonth = kstMonthOf(ports.clock.now());
   return ports.periods.execute({
     workspaceId: input.workspaceId,
     businessIds: [input.registeredBusinessId],
     range: { fromMonth: shiftKstMonth(throughMonth, 1 - panelRecentYearMonths), throughMonth },
+    include: { ...NO_RESULT_PERIODS_INCLUDES, comparedWon: input.comparedWon },
   }).pipe(Effect.map((periods) => ({
     asOf: periods.asOf,
     linked: periods.businesses.some((business) => business.linked),
     total: periods.total,
     months: periods.months,
+    comparedWon: input.comparedWon ? periods.comparedWon : null,
     calculationVersion: periods.calculationVersion,
     roundSummaryBuildId: periods.roundSummaryBuildId,
     replayBuildId: periods.replayBuild?.buildId ?? null,
