@@ -59,3 +59,16 @@ export function groupNotices(
     }))
   }));
 }
+
+/** 앞에서부터 공고 `limit`건까지만 남긴다. 날 줄의 수는 그리지 않은 공고까지 센 수다. */
+export function firstNotices(days: readonly DayGroup[], limit: number): readonly DayGroup[] {
+  let left = limit;
+  return days.flatMap((day) => {
+    const times = day.times.flatMap((time) => {
+      const lines = time.lines.slice(0, left);
+      left -= lines.length;
+      return lines.length === 0 ? [] : [{ ...time, lines }];
+    });
+    return times.length === 0 ? [] : [{ ...day, times }];
+  });
+}

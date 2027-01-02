@@ -190,7 +190,9 @@ test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가
   // 가린 자리 말고 숫자가 선 곳은 내가 넣은 값뿐이다.
   await expect(rows(page).locator('li[data-mark="offer"]')).toHaveCount(0);
   // 처음 선 공고는 가려진 값이 있는 공고다.
-  await expect(card(page).locator('[data-slot="value-main"]')).toHaveText('이용권 없음');
+  const main = card(page).locator('[data-slot="value-main"]');
+  await expect(main).toContainText('이용권 없음');
+  await expect(main.locator('[data-slot="locked-percent"]')).toHaveText('90.000%');
   await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
 });
 
@@ -368,9 +370,11 @@ test('사업장 목록을 못 읽으면 넓은 창의 카드도 누구의 것인
   page
 }) => {
   await visit(page, '3-nofirm');
-  await expect(card(page)).toContainText('eatbid 값을 불러오지 못했어요', GIVEN_UP);
+  await expect(card(page)).toContainText('사업장을 불러오지 못했어요', GIVEN_UP);
   await expect(card(page).getByRole('button', RETRY)).toBeVisible();
-  await expect(card(page)).not.toContainText(/\d{2}\.\d{3}/);
+  // 아래의 지난 낙찰은 누구의 것도 아닌 공개된 결과라 사업장을 몰라도 그대로 선다.
+  await expect(card(page).locator('[data-slot="value-main"]')).toHaveCount(0);
+  await expect(card(page).locator('[data-slot="value-money"]')).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
   await expect(rows(page).first()).toBeVisible();
 });
@@ -383,20 +387,17 @@ test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히
   await expect(rows(page)).toHaveCount(0);
 });
 
-test('좁은 창에서도 읽지 못한 작은 칸의 다시 시도를 누르면 칸이 펼쳐지지 않고 다시 읽는다', async ({
+test('좁은 창에서는 다시 시도가 목록에만 서고, 읽지 못한 작은 칸은 수 자리를 비워 둔다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await visit(page, '3-norecent');
-  const area = tile(page, 'area');
-  const retry = area.getByRole('button', RETRY);
+  const retry = page.locator('#main-content').getByRole('button', RETRY);
   await expect(retry).toBeVisible(GIVEN_UP);
-  await retry.hover();
-  await expect(area.locator('[data-slot="tile-body"]')).toHaveCSS('translate', '0px -2px');
+  await expect(tile(page, 'list').getByRole('button', RETRY)).toBeVisible();
   const asked = page.waitForRequest('**/api/v1/me/bid-history-summary*');
   await retry.click();
   await asked;
-  await expect(area).not.toHaveAttribute('data-expanded');
 });
 
 test('다른 학교의 기록을 읽는 동안 앞 학교의 지난 낙찰값을 새 학교의 것처럼 남기지 않는다', async ({

@@ -326,14 +326,17 @@
         --base: 9rem;
       }
     }
-    [data-slot='notice-name'] {
+    /* 첫 화면의 목록만 학교 옆에 품목을 늘어놓는다. 펼친 칸 옆의 목록은 좁아서 그렇게 세우면 품목이 잘린다. */
+    [data-slot='notices-full'] [data-slot='notice-name'] {
       display: grid;
       grid-template-columns: minmax(0, var(--names)) minmax(0, 1fr);
       align-items: center;
       gap: 1rem;
+      > [data-slot='notice-under'] {
+        font-size: 0.9375rem;
+      }
     }
     [data-slot='notice-under'] {
-      font-size: 0.9375rem;
       /* 이보다 좁으면 품목 이름이나 제목이 몇 글자만 남는다. */
       @media (width >= 2200px) {
         > [data-wide] {

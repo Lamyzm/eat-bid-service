@@ -26,6 +26,19 @@ const listedIds = (page: Page) =>
     .locator('[data-notice]')
     .evaluateAll((all) => all.map((node) => node.getAttribute('data-notice')));
 
+/** 옆 목록은 내리는 만큼 이어 그린다. 끝까지 내려 모두 그리게 한다. */
+async function drawAll(page: Page, count: number) {
+  await expect
+    .poll(
+      async () => {
+        await rows(page).last().scrollIntoViewIfNeeded();
+        return rows(page).count();
+      },
+      { intervals: [50] }
+    )
+    .toBe(count);
+}
+
 for (const id of BESIDE)
   test(`${id} 칸을 펼치면 오른쪽에 첫 화면과 같은 목록이 서고, 공고를 누르면 첫 화면에 그 공고의 값이 선다`, async ({
     page
@@ -35,6 +48,9 @@ for (const id of BESIDE)
     await tileToggle(page, id).click();
     await workReady(page);
     await expectTotal(page, RECENT);
+    // 칸을 펼치는 순간에는 앞의 공고만 그린다.
+    expect(await rows(page).count()).toBeLessThan(first.length);
+    await drawAll(page, first.length);
     expect(await listedIds(page)).toEqual(first);
 
     const opener = tile(page, id).locator('[data-notice]').nth(4);
@@ -63,6 +79,27 @@ test('펼친 칸의 목록에서 방향키로 공고를 옮기면 칸은 그대�
   await page.keyboard.press('Escape');
   await workReady(page);
   await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(school);
+});
+
+test('펼친 칸의 목록에서 방향키를 누르고 있으면 아직 그리지 않은 공고까지 끊기지 않고 내려간다', async ({
+  page
+}) => {
+  await openWork(page, { search: '?open=item' });
+  const openers = tile(page, 'item').locator('[data-notice]');
+  const before = await openers.count();
+  await openers.first().focus();
+  await expect
+    .poll(
+      async () => {
+        for (let moved = 0; moved < 10; moved += 1) await page.keyboard.press('ArrowDown');
+        return openers.evaluateAll((all) =>
+          all.findIndex((node) => node === document.activeElement)
+        );
+      },
+      { intervals: [50] }
+    )
+    .toBeGreaterThan(before + 20);
+  await expect(tile(page, 'item').locator('[data-notice][tabindex="0"]')).toBeFocused();
 });
 
 test('다른 칸에서 돌아온 뒤 카드에서 사업장을 바꿔도 내려 둔 목록이 움직이지 않는다', async ({

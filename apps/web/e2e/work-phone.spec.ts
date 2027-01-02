@@ -274,6 +274,23 @@ test('올라온 카드는 뒤로 가기로 닫히고, 닫기를 눌러도 방문
   expect(await visits()).toBe(before + 1);
 });
 
+for (const width of [320, 360])
+  test(`폭 ${width}에서도 카드의 금액과 복사가 화면 안에 다 선다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openWork(page);
+    await seen(page)
+      .nth(await firstOffer(page))
+      .locator('[data-notice]')
+      .click();
+    const copy = sheet(page)
+      .locator('[data-slot="card-top"]')
+      .getByRole('button', { name: /복사$/ });
+    await expect(copy).toBeVisible();
+    const box = (await copy.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await sheet(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  });
+
 test('펼친 칸을 내려도 목록의 머리가 닫기 단추를 덮지 않는다', async ({ page }) => {
   await openWork(page, { search: '?open=item' });
   const full = tile(page, 'item');
@@ -324,15 +341,17 @@ test('사업장 목록을 못 읽으면 누구의 것인지 모르는 금액을 
   // 줄을 눌러 여는 카드도 이름 없는 금액을 세우지 않는다.
   await rows(page).nth(2).locator('[data-notice]').click();
   const opened = page.getByRole('dialog');
-  await expect(opened).toContainText('eatbid 값을 불러오지 못했어요');
-  await expect(opened).not.toContainText(/\d{2}\.\d{3}/);
+  await expect(opened).toContainText('사업장을 불러오지 못했어요');
+  // 아래의 지난 낙찰은 누구의 것도 아닌 공개된 결과라 사업장을 몰라도 그대로 선다.
+  await expect(opened.locator('[data-slot="value-main"]')).toHaveCount(0);
+  await expect(opened.locator('[data-slot="value-money"]')).toHaveCount(0);
   await expect(opened.getByRole('button', { name: /복사$/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(opened).toBeHidden();
   isBack = true;
   await head(page).getByRole('button').click();
   await workReady(page);
-  await expect(head(page).getByRole('button')).toContainText('축산');
+  await expect(head(page).getByRole('button')).toContainText('해오름푸드');
   await expect(firmValue(page, await firstOffer(page))).toContainText(/\d+\.\d+/);
 });
 

@@ -4,6 +4,7 @@
 import type { ReactNode, RefObject } from 'react';
 
 import { ReadFailure } from '@/shared/ui/empty-state';
+import type { DrawnRows } from '@/shared/ui/expand-board/use-draw-limit';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
@@ -22,6 +23,8 @@ interface NoticeSheetProps {
   readonly firmNames: ReactNode;
   /** 좁은 창에서 줄마다 값을 보일 사업장이다. 첫 화면만 준다. */
   readonly viewed?: ViewedFirm;
+  /** 줄을 나눠 그릴 때 준다. */
+  readonly drawing?: DrawnRows;
   readonly onSelect: (id: string, opened: boolean, keyboard: boolean) => void;
   /** 줄이 스크롤하는 상자다. */
   readonly scroll?: RefObject<HTMLDivElement | null>;
@@ -42,6 +45,7 @@ function Rows({
   rows: { state, businesses, ownOf, countOn, shown },
   firmNames,
   viewed,
+  drawing,
   onSelect
 }: Omit<NoticeSheetProps, 'tools' | 'scroll'>) {
   switch (state.kind) {
@@ -62,6 +66,7 @@ function Rows({
             countOn={countOn}
             shownId={shown === null || shown === 'waiting' ? null : shown.auctionAttemptId}
             viewed={viewed}
+            drawing={drawing}
             onSelect={onSelect}
           />
         </Refreshing>

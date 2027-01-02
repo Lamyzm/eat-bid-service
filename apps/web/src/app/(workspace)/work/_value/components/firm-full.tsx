@@ -10,7 +10,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { useInnerStep } from '@/shared/ui/expand-board/expand-board';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
-import { useDrawLimit } from '@/shared/ui/expand-board/use-draw-limit';
+import { useDrawLimit, type DrawnRows } from '@/shared/ui/expand-board/use-draw-limit';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { CellFailure } from '@/app/(workspace)/work/_components/cell-failure';
@@ -52,7 +52,6 @@ interface FirmViewProps {
 /** 사업장 단추가 모인 곳에 단다. 표와 목록을 오갈 때 초점이 여기서 그 사업장을 찾는다. */
 type NamesRef = (element: HTMLElement | null) => void;
 type KeptScrollRef = ReturnType<typeof useKeptScroll>;
-type DrawnRows = ReturnType<typeof useDrawLimit>;
 
 export interface FirmFullProps extends FirmViewProps {
   readonly view: FirmView;

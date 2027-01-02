@@ -81,7 +81,7 @@ function DuePicker({
         )}
       </div>
       <h3 data-slot='due-hours-title'>
-        {date} {weekdayName(shownDay)} 마감 시각
+        {date} {weekdayName(shownDay)} 시각별 마감 건수
       </h3>
       {hours.length === 0 ? (
         <p data-slot='due-none'>

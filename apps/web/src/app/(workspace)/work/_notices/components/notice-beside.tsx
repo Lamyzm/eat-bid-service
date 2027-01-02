@@ -4,12 +4,16 @@
 import { useCallback, type ReactNode } from 'react';
 
 import { useBoard } from '@/shared/ui/expand-board/expand-board';
+import { useDrawLimit } from '@/shared/ui/expand-board/use-draw-limit';
 
 import { useNoticeRows } from '../hooks/use-notice-rows';
 import { useNoticeSelection } from '../hooks/use-notice-selection';
 import { NoticeSheet } from './notice-sheet';
 import { NoticeTools } from './notice-tools';
 import './notice-beside.css';
+
+/** 한 번에 그리는 공고 수다. 흔한 창(1366×768)의 한 화면을 채운다. 높은 창은 바로 이어 그린다. */
+const ROWS_AT_ONCE = 20;
 
 export function NoticeBeside({
   pickArea,
@@ -22,6 +26,10 @@ export function NoticeBeside({
   const { close } = useBoard();
   const { select, arrive } = useNoticeSelection();
   const rows = useNoticeRows();
+  const drawing = useDrawLimit(
+    ROWS_AT_ONCE,
+    rows.state.kind === 'ready' ? rows.state.value.condition : null
+  );
   const onSelect = useCallback(
     (id: string, opened: boolean) => {
       if (!opened) return select(id);
@@ -36,6 +44,7 @@ export function NoticeBeside({
         rows={rows}
         tools={<NoticeTools pickArea={pickArea} />}
         firmNames={firmNames}
+        drawing={drawing}
         onSelect={onSelect}
       />
     </div>

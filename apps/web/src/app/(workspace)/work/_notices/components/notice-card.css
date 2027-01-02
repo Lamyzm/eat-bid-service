@@ -496,6 +496,19 @@
         }
       }
     }
+    /* 금액과 `복사`가 반쪽에 다 들어가지 않는 폭이라 남은 시간 아래에 값을 세운다. */
+    @media (width < 360px) {
+      [data-slot='card-top'] {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0.75rem;
+        > :last-child:not(:first-child) {
+          border-top: 1px solid var(--tile-line);
+          border-left: 0;
+          padding-top: 0.75rem;
+          padding-left: 0;
+        }
+      }
+    }
     [data-slot='business-lines'],
     [data-slot='business-lines'][data-fixed] {
       flex: none;
