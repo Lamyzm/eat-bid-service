@@ -3,6 +3,7 @@ import { healthOperationRegistry } from "../operations/health";
 import { auctionV1OperationRegistry } from "./v1/auctions/operations";
 import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
+import { firmRecordV1OperationRegistry } from "./v1/firm-records/operations";
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
@@ -69,6 +70,7 @@ import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger
 import { operatorCallScriptV1OperationRegistry } from "./v1/operator/call-script.operations";
 import { operatorFirmCallV1OperationRegistry } from "./v1/operator/firm-call.operations";
 import { operatorFirmListV1OperationRegistry } from "./v1/operator/firm-list.operations";
+import { operatorFirmRecordLinkV1OperationRegistry } from "./v1/operator/firm-record-link.operations";
 import { operatorFirmValueComparisonV1OperationRegistry } from "./v1/operator/firm-value-comparison.operations";
 import { operatorTrialAccountV1OperationRegistry } from "./v1/operator/trial-account.operations";
 import { operatorLearnedFirmDesignationV1OperationRegistry } from "./v1/operator/learned-firm-designation.operations";
@@ -104,6 +106,8 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,
+  // 링크를 받은 사람이 로그인 없이 여는 투찰 기록이다(ADR 0163). 링크 값이 열쇠라 누구의 계정 상태도 아니다.
+  ...firmRecordV1OperationRegistry,
   // 수집 표지다. 계정과 무관한 공개 사실이라 `me`가 아니라 자기 resource에 산다(ADR 0121 결정 4).
   ...intakeV1OperationRegistry,
   // 오늘 수집이다(#927). 같은 `intake` resource의 공개 수집 사실이라 로그인만 묻는다.
@@ -200,6 +204,8 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorValueOrderV1OperationRegistry,
   // 업체 한 곳 운영 판(우리 고객·영업 안 함·운영자가 적은 전화번호)이다(ADR 0094 결정 2·3, #712).
   ...operatorFirmPhoneV1OperationRegistry,
+  // 업체마다 만들고 끄는 투찰 기록 링크다(ADR 0163).
+  ...operatorFirmRecordLinkV1OperationRegistry,
   ...operatorFirmSalesV1OperationRegistry,
   // 전국 업체를 12달 합계 한 줄씩으로 견주는 목록과 목록을 나누는 기준이다(ADR 0157).
   ...operatorFirmListV1OperationRegistry,

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 통화 화면을 조립한다. 왼쪽 칸에는 번호 출처 고르기, 대본, 통화 결과 가운데 지금 할 것 하나를, 오른쪽에는 그 업체의 기록과 지난 연락을
- * 놓는다(#1693).
+ * @module 책임: 통화 화면을 조립한다. 왼쪽 칸에는 번호 출처 고르기, 대본, 통화 결과 가운데 지금 할 것 하나를, 오른쪽에는 그 업체의 기록, 카톡으로 보낼 글, 지난
+ * 연락을 놓는다(#1693, #1737).
  */
 'use client';
 
@@ -18,6 +18,7 @@ import {
 } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import type { FirmToAdd } from '@/app/(admin)/admin/firms/_call-list/hooks/use-add-firm';
 import { useCallSheet } from '@/app/(admin)/admin/firms/[supplierPartyId]/_firm/hooks/use-call-sheet';
+import { KakaoPanel } from '@/app/(admin)/admin/firms/_kakao/components/kakao-panel';
 import { DiscardDialog } from '@/app/(admin)/admin/firms/_components/discard-dialog';
 import { useDropRepeatAfter } from '@/app/(admin)/admin/firms/_hooks/use-repeat-press';
 import { useUnloadWarning } from '@/app/(admin)/admin/firms/_hooks/use-unload-warning';
@@ -42,7 +43,7 @@ import { callStage, type CallSide } from '../_utils/call-stage';
 import { CallBar } from './call-bar';
 import { CallClosed } from './call-closed';
 import { FirmFacts } from './firm-facts';
-import { CallColumns, CallFrame } from './call-frame';
+import { CallColumns, CallFrame, CallPanels } from './call-frame';
 
 const TITLE_ID = 'call-title';
 
@@ -157,7 +158,14 @@ function OpenCall({
         facts={
           <>
             <FirmFacts firm={firm} period={sheet.period} />
-            <PastContactsPanel sheet={sheet} callId={callId} />
+            <CallPanels>
+              <KakaoPanel
+                supplierPartyId={supplierPartyId}
+                firmLabel={sheet.firm.supplierLabel}
+                className='shadow-panel'
+              />
+              <PastContactsPanel sheet={sheet} callId={callId} />
+            </CallPanels>
           </>
         }
       />

@@ -3,8 +3,8 @@ import { Module } from "@nestjs/common";
 
 import { READ_SNAPSHOT } from "../../../platform/database/database.tokens";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
+import { DrizzleFirmValueComparisonReader } from "../shared/firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader";
 import { ReadFirmValueComparison } from "./application/read-firm-value-comparison";
-import { DrizzleFirmValueComparisonReader } from "./infrastructure/drizzle/drizzle-firm-value-comparison-reader";
 import { OperatorFirmValueComparisonController } from "./presentation/http/operator-firm-value-comparison.controller";
 
 @Module({

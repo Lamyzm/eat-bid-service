@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 import { kstDateTextSchema } from "../../../atoms/calendar";
-import { nonNegativeCountSchema } from "../../../atoms/count";
+import { averageAwardCountTextSchema, nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionItemAtomSchema } from "../../../values/auction-item";
@@ -18,18 +18,6 @@ import { supplierFirmSchema } from "../../../values/supplier-firm";
 export const maxOperatorListedFirms = 30_000;
 /** 업체들의 주 지역과 기준이 빼는 지역을 합친 것이라 전국의 자리 지역 수보다 넉넉해야 한다. 지역 고르기의 상한을 쓰면 지역이 늘 때 목록 전체가 실패한다. */
 export const maxOperatorFirmListAreas = 1_000;
-
-/**
- * 참여 업체 평균처럼 소수 첫째 자리로 적는 낙찰 수다. 서버가 반올림하지 않은 합에서 한 번만 반올림한다. 화면이 다시 반올림하거나 이 글끼리 더하면 다른
- * 화면의 같은 수와 달라진다.
- */
-export const averageAwardCountTextSchema = z.string()
-  .max(9)
-  .regex(/^(?:0|[1-9][0-9]{0,6})\.[0-9]$/)
-  .meta({
-    id: "AverageAwardCountText",
-    description: "Expected award count rounded once by the server to exactly one fractional digit.",
-  });
 
 /** 하한율에 곱하는 배수다. 1이면 하한율 그대로라 1보다 커야 한다. */
 export const floorMultiplierTextSchema = z.string()

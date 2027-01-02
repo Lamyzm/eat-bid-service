@@ -27,6 +27,7 @@ import type { ResultSeenCursorReader, ResultSeenCursorStore } from "./modules/ac
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
+import { FirmRecordModule } from "./modules/account/firm-record/firm-record.module";
 import { OperatorCallScriptModule } from "./modules/account/operator-call-script/operator-call-script.module";
 import { OperatorFirmCallModule } from "./modules/account/operator-firm-call/operator-firm-call.module";
 import { OperatorFirmListModule } from "./modules/account/operator-firm-list/operator-firm-list.module";
@@ -116,6 +117,7 @@ export class AppModule {
         OperatorFirmCallModule,
         OperatorFirmPhoneModule,
         OperatorFirmValueComparisonModule,
+        FirmRecordModule,
         OperatorCallScriptModule,
         OperatorTrialAccountModule,
         EntitlementModule,

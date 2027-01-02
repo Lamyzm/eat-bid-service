@@ -17,7 +17,8 @@ import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastruc
 import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleFirmCallReader } from "../../src/modules/account/operator-firm-call/infrastructure/drizzle/drizzle-firm-call-reader";
-import { DrizzleFirmValueComparisonReader } from "../../src/modules/account/operator-firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader";
+import { DrizzleRecordHolderReader } from "../../src/modules/account/firm-record/infrastructure/drizzle/drizzle-record-holder-reader";
+import { DrizzleFirmValueComparisonReader } from "../../src/modules/account/shared/firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader";
 import { DrizzleTrialAccountReader } from "../../src/modules/account/operator-trial-account/infrastructure/drizzle/drizzle-trial-account-reader";
 import { DrizzleSplitWorkspaceReader } from "../../src/modules/procurement/past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { pastListsQuery, pastNoticesQuery } from "../../src/modules/procurement/shared/value-split/infrastructure/drizzle/drizzle-past-notice-reader";
@@ -115,6 +116,8 @@ import { closedNoticesQuery } from "../../src/modules/procurement/panel-notice/i
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { closestNextRankQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/closest-next-rank-query";
+import { monthCountsQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/month-counts-query";
+import { nextRanksQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/next-ranks-query";
 import { DrizzleFirmPeriodReader, firmPeriodQuery } from "../../src/modules/procurement/shared/firm-period/infrastructure/drizzle/drizzle-firm-period-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
@@ -1199,9 +1202,12 @@ export const planScenarios: readonly PlanScenario[] = [
       await unitOfWork.run((snapshot) => new DrizzleFirmPeriodReader().readBuild(snapshot));
       await database.execute(firmPeriodQuery(1n));
       const window = windowBefore(samples, 365);
-      await database.execute(closestNextRankQuery({
+      const scope = {
         buildId: 1n, supplierPartyId: samples.supplierPartyId, fromKst: kstDateOf(window.openedFrom), throughKst: kstDateOf(window.openedBefore),
-      }));
+      };
+      await database.execute(closestNextRankQuery(scope));
+      await database.execute(monthCountsQuery(scope));
+      await database.execute(nextRanksQuery(scope, 500));
     },
   },
   {
@@ -1219,12 +1225,19 @@ export const planScenarios: readonly PlanScenario[] = [
     }),
   },
   {
-    reader: "apps/server/src/modules/account/operator-firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader.ts",
+    reader: "apps/server/src/modules/account/shared/firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader.ts",
     name: "업체 값 비교(마지막 발행의 전국 업체 합계, 업체 하나의 달별 줄)",
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleFirmValueComparisonReader();
       await reader.list(snapshot);
       await reader.firm(snapshot, samples.supplierPartyId);
+    }),
+  },
+  {
+    reader: "apps/server/src/modules/account/firm-record/infrastructure/drizzle/drizzle-record-holder-reader.ts",
+    name: "투찰 기록의 주인(이름·사업자번호와 운영자 연락처)",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      await new DrizzleRecordHolderReader().holder(snapshot, samples.supplierPartyId);
     }),
   },
   {

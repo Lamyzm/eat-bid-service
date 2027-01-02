@@ -38,6 +38,7 @@ import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { operatorFirmListResponse } from './operator-firm-list-fixture';
+import { recordLinkResponse, resetRecordLinks } from './operator-call/record-link';
 import { operatorCallResponse } from './operator-call/responses';
 import { resetCallScript } from './operator-call/script';
 import { resetOperatorCalls } from './operator-call/state';
@@ -313,6 +314,7 @@ Bun.serve({
       resetNationalArrivals();
       resetAccounts();
       resetOperatorCalls();
+      resetRecordLinks();
       resetCallScript({ empty: searchParams.get('call-script') === 'none' });
       return new Response(null, { status: 204 });
     }
@@ -325,6 +327,8 @@ Bun.serve({
     if (operatorFirms) return operatorFirms;
 
     // 업체와의 통화 기록(#1689)은 담기·차례·맡기·번호를 쓰기로 보내므로 GET 문턱 앞에 둔다.
+    const recordLink = recordLinkResponse(request);
+    if (recordLink) return recordLink;
     const operatorCall = await operatorCallResponse(request);
     if (operatorCall) return operatorCall;
 

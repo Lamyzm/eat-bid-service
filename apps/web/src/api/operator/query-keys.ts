@@ -54,6 +54,9 @@ export const operatorQueryKeys = {
   // 출처마다 적은 전화번호다. 번호 칸의 쓰기는 응답으로 이 key를 바로 채운다(#1685).
   firmPhones: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'phones'] as const,
+  // 만들기와 끄기는 응답으로 이 key를 바로 채운다(#1737).
+  firmRecordLink: (supplierPartyId: string) =>
+    [...operatorQueryKeys.firmBoard(supplierPartyId), 'record-link'] as const,
   firmShared: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'shared'] as const,
   firmSharedAttempts: (supplierPartyId: string, counterpartWorkspaceId: string) =>

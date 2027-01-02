@@ -180,6 +180,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   // 세션·수집 표지·확장 호환
   getCurrentSession: tier("session"),
   getExtensionCompatibility: tier("session"),
+  // 링크를 받은 사람이 여는 투찰 기록이다. 업체 하나의 12달 줄과 바로 다음 순위였던 공고를 읽는다.
+  getFirmRecord: tier("detail"),
   getIntakeOpenings: tier("list"),
   getIntakeRegionCounts: tier("list"),
   getIntakeStatus: tier("session"),
@@ -281,6 +283,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listOperatorValueOrderNotices: tier("operator"),
   getOperatorFirm: tier("operator"),
   getOperatorFirmPhones: tier("operator"),
+  getOperatorFirmRecordLink: tier("operator"),
   listOperatorFirmPhoneHolders: tier("operator"),
   getOperatorFirmList: tier("operator"),
   getOperatorFirmValueComparisons: tier("operator"),
@@ -322,6 +325,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   saveOperatorFirmPhone: tier("write"),
   removeOperatorFirmPhone: tier("write"),
   chooseOperatorFirmPhone: tier("write"),
+  issueOperatorFirmRecordLink: tier("write"),
+  revokeOperatorFirmRecordLink: tier("write"),
   setOperatorFirmPhone: tier("write"),
   clearOperatorFirmPhone: tier("write"),
   addOperatorCallListFirm: tier("write"),

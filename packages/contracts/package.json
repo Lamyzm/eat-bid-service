@@ -82,6 +82,11 @@
       "import": "./src/api/v2/me/index.ts",
       "default": "./src/api/v2/me/index.ts"
     },
+    "./api/v1/firm-records": {
+      "types": "./src/api/v1/firm-records/index.ts",
+      "import": "./src/api/v1/firm-records/index.ts",
+      "default": "./src/api/v1/firm-records/index.ts"
+    },
     "./api/v1/firms": {
       "types": "./src/api/v1/firms/index.ts",
       "import": "./src/api/v1/firms/index.ts",

@@ -2,15 +2,15 @@
 import { canonicalDecimal } from "@eatbid/domain";
 import { sql } from "drizzle-orm";
 
-import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
-import { identifier, instantOf, rows, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
+import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
+import { identifier, instantOf, rows, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../../infrastructure/drizzle/account-sql";
 import type {
   ComparisonCounts,
   ComparisonPublication,
   FirmValueComparison,
   FirmValueComparisonList,
   FirmValueComparisonReader,
-} from "../../application/read-firm-value-comparison";
+} from "../../application/firm-value-comparison-reader";
 
 interface PublicationRow {
   readonly from_month: string;

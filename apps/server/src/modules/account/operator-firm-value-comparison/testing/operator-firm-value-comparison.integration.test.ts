@@ -8,8 +8,8 @@ import { operatorFirmValueComparisonV1Operations } from "@eatbid/contracts";
 
 import { connectTestSql, disposableDatabase, docker, expectDenied, repositoryRoot } from "../../../../../fixtures/disposable-database.fixture";
 import { createUnitOfWork } from "../../../../platform/database/unit-of-work";
+import { DrizzleFirmValueComparisonReader } from "../../shared/firm-value-comparison/infrastructure/drizzle/drizzle-firm-value-comparison-reader";
 import { ReadFirmValueComparison } from "../application/read-firm-value-comparison";
-import { DrizzleFirmValueComparisonReader } from "../infrastructure/drizzle/drizzle-firm-value-comparison-reader";
 import { toFirmValueComparisonListResponse, toFirmValueComparisonResponse } from "../presentation/http/operator-firm-value-comparison.presenter";
 
 const TASK = "firm-value-comparison";

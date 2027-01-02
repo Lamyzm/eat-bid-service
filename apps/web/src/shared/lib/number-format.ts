@@ -65,6 +65,23 @@ export function formatEokWon(amount: string): string {
   return `${parts.join(' ')} 원`;
 }
 
+/**
+ * 원 금액을 반올림하지 않고 `억`과 `만`으로 끊는다: "104049000" → "1억 404만 9,000원". 업체가 자기 장부와 맞춰 보는 합계처럼 원 단위까지 맞아야
+ * 하는 자리에 쓴다.
+ */
+export function formatExactEokWon(amount: string): string {
+  const [whole = '0'] = amount.split('.');
+  const won = BigInt(whole);
+  const parts = [
+    { count: won / (TEN_THOUSAND * TEN_THOUSAND), unit: '억' },
+    { count: (won / TEN_THOUSAND) % TEN_THOUSAND, unit: '만' },
+    { count: won % TEN_THOUSAND, unit: '' }
+  ].filter(({ count }) => count > BigInt(0));
+  return parts.length === 0
+    ? formatWon(won)
+    : `${parts.map(({ count, unit }) => `${groupDigits(count)}${unit}`).join(' ')}원`;
+}
+
 /** 비율: "89.685" → "89.685%". 자릿수는 계약이 정한 그대로 둔다. */
 export function formatPercent(value: string): string {
   return `${value}%`;

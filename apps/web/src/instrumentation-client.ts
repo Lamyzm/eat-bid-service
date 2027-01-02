@@ -11,6 +11,8 @@ import '@/shared/lib/browser-floor-polyfills';
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 import * as Sentry from '@sentry/nextjs';
 
+import { withoutRecordLinks } from '@/shared/lib/record-link-mask';
+
 if (!process.env.NEXT_PUBLIC_SENTRY_DISABLED) {
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -20,6 +22,11 @@ if (!process.env.NEXT_PUBLIC_SENTRY_DISABLED) {
 
     // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
     tracesSampleRate: 1,
+
+    // 기록 링크의 값은 로그인 없이 여는 열쇠라 보고에 싣지 않는다(ADR 0163).
+    beforeSend: (event) => withoutRecordLinks(event),
+    beforeSendTransaction: (event) => withoutRecordLinks(event),
+    beforeSendSpan: (span) => withoutRecordLinks(span),
 
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false

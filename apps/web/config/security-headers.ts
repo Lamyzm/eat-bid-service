@@ -13,6 +13,11 @@ export interface SecurityHeader {
   readonly value: string;
 }
 
+/** 주소를 아는 사람이 로그인 없이 여는 화면(`/r/<값>`)에만 덧붙인다. 공통 값은 다른 사이트에 도메인까지 넘기는데 여기서는 그것도 넘기지 않는다. */
+export const RECORD_LINK_HEADERS: readonly SecurityHeader[] = [
+  { key: 'Referrer-Policy', value: 'no-referrer' }
+];
+
 export interface SecurityHeaderOptions {
   readonly nodeEnv: string | undefined;
 }

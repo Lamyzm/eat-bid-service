@@ -191,6 +191,12 @@ async function sampleContext(database: DisposableDatabase, account: Awaited<Retu
       from core.supplier_party s join core.code_value v on v.code_value_id = s.business_number_code_value_id
      where s.supplier_party_id = ${samples.supplierPartyId.toString()}::bigint
     returning value_check_target_id::text as id`;
+  // 공개 기록은 열려 있는 링크가 있어야 본문까지 읽는다. 없는 값으로 재면 404만 재게 된다.
+  const firmRecordToken = "a".repeat(26);
+  await owner`
+    insert into app.firm_record_link (supplier_party_id, token, expires_at, created_at, created_by_principal_id)
+    values (${samples.supplierPartyId.toString()}::bigint, ${firmRecordToken}, ${now.toString()}::timestamptz + interval '90 days',
+            ${now.toString()}::timestamptz, ${account.principalId.toString()}::bigint)`;
   // 학교 판이 한 번에 보내는 회차 묶음이다. 활성 회차 요약 build에 든 이 기관 회차 중 최근 20개를 쓴다.
   const observed = await owner<{ attempt: string; revision: string }[]>`
     select summary.auction_attempt_id::text as attempt, summary.auction_revision_id::text as revision
@@ -218,6 +224,7 @@ async function sampleContext(database: DisposableDatabase, account: Awaited<Retu
     monthYearAgo: kst.toPlainYearMonth().subtract({ months: 11 }).toString(),
     valueCheckTargetId: BigInt(valueCheck[0]?.id ?? "1"),
     collectionSourceId: BigInt(source?.id ?? "1"),
+    firmRecordToken,
   };
 }
 

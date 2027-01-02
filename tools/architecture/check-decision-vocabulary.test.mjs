@@ -95,6 +95,23 @@ test("사장님 정본 문구 '이 값을 넣었다면 낙찰'만 빼고 다른 
   }
 });
 
+test("투찰 기록의 확정 제목 'eatbid 값으로 넣었다면'은 빼고, 다른 값으로 넣었다면은 그대로 잡는다", () => {
+  const { root, report } = inspect({
+    "apps/web/src/record.tsx": [
+      "export const title = 'eatbid 값으로 넣었다면';",
+      "export const mine = '내 값으로 넣었다면';",
+    ].join("\n"),
+  });
+  try {
+    assert.deepEqual(
+      report.findings.map((item) => [item.line, item.rule, item.phrase]),
+      [[2, "counterfactual-subject", "넣었다면"]],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("확정 문구 '같은 공고에 지금의 eatbid 값을 넣었다면'은 빼고, 내 값이 주어인 넣었다면은 그대로 잡는다", () => {
   const { root, report } = inspect({
     "apps/web/src/home.tsx": [

@@ -93,6 +93,7 @@ try {
 
   const kst = now.toZonedDateTimeISO("Asia/Seoul").toPlainDate();
   const accounts: unknown[] = [];
+  const firmRecordToken = "a".repeat(26);
   for (let index = 0; index < accountCount; index += 1) {
     const userId = `load-user-${index}`;
     const token = randomBytes(24).toString("base64url");
@@ -106,6 +107,12 @@ try {
     await sql`insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
               values (${account.workspace}::bigint, ${nowText}::timestamptz - interval '30 days', ${nowText}::timestamptz + interval '300 days',
                       'payment', ${account.principal}::bigint, ${nowText}::timestamptz - interval '30 days')`;
+    // 투찰 기록 링크는 로그인 없이 모두가 같은 주소를 연다. 만든 사람이 있어야 해서 첫 계정이 하나를 만든다.
+    if (index === 0) {
+      await sql`insert into app.firm_record_link (supplier_party_id, token, expires_at, created_at, created_by_principal_id)
+                values (${samples.supplierPartyId.toString()}::bigint, ${firmRecordToken}, ${nowText}::timestamptz + interval '90 days',
+                        ${nowText}::timestamptz, ${account.principal}::bigint)`;
+    }
     const myAreas = [0, 1, 2, 3, 4].map((offset) => areas[(index + offset) % areas.length]!.id);
     await sql`insert into app.workspace_region_preference (workspace_id, confirmed_by_principal_id) values (${account.workspace}::bigint, ${account.principal}::bigint)`;
     for (const area of myAreas) {
@@ -145,6 +152,7 @@ try {
       monthYearAgo: kst.toPlainYearMonth().subtract({ months: 11 }).toString(),
       valueCheckTargetId: 1n,
       collectionSourceId: 1n,
+      firmRecordToken,
     };
     const requests: Record<string, { method: string; path: string; body?: unknown }> = {};
     for (const operation of publicHttpOperationRegistry) {

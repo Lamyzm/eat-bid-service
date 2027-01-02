@@ -1,17 +1,24 @@
-/** @module 책임: 업체 12달 합계 port를 활성 `firm_round_entry` build의 `mart.firm_period_summary` 줄로 구현한다(ADR 0157). */
+/** @module 책임: 업체 12달 합계 port를 활성 `firm_round_entry` build의 `mart.firm_period_summary` 줄과 그 build의 업체 줄로 구현한다(ADR 0157·0163). */
 import { auctionItemAtomSchema, CODE_SCHEME_NAMES } from "@eatbid/contracts";
-import { canonicalDecimal, krw } from "@eatbid/domain";
+import { baseRelativeBidRate, canonicalDecimal, krw } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral, firstRow } from "../../../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../../../platform/database/unit-of-work";
 import { kstDate } from "../../../../domain/kst-day";
+import { kstMonth } from "../../../../domain/kst-month";
 import type { AuctionReadDatabase } from "../../../../infrastructure/drizzle/drizzle-auction-reader";
 import { readActiveMartBuildLineage } from "../../../../infrastructure/drizzle/drizzle-mart-build-reader";
 import { bigintValue } from "../../../../infrastructure/drizzle/postgres-row-values";
-import type { ClosestNextRankRecord, FirmPeriodBuildRecord, FirmPeriodReader } from "../../application/firm-period-reader";
+import type {
+  ClosestNextRankRecord, FirmPeriodBuildRecord, FirmPeriodBuildScope, FirmPeriodReader, NextRankRecord,
+} from "../../application/firm-period-reader";
+import type { FirmMonthCounts } from "../../domain/firm-month-counts";
 import { AVERAGE_SCALE, type FirmPeriodTotals } from "../../domain/firm-period-totals";
 import { closestNextRankQuery, type ClosestNextRankRow } from "./closest-next-rank-query";
+import { monthCountsQuery, type MonthCountsRow } from "./month-counts-query";
+import type { NextRankScope } from "./next-rank-sql";
+import { nextRanksQuery, type NextRankRow } from "./next-ranks-query";
 
 /** 업체마다 센 합계는 이 mart의 build가 함께 채운다(ADR 0157 결정 1). */
 const FIRM_ROUND_MART = "firm_round_entry";
@@ -98,6 +105,20 @@ export const firmPeriodQuery = (buildId: bigint, supplierPartyIds?: readonly big
      order by firm.bid_count desc, firm.supplier_party_id
   `;
 
+const scopeOf = (supplierPartyId: bigint, build: FirmPeriodBuildScope): NextRankScope => ({
+  buildId: build.lineage.buildId, supplierPartyId, fromKst: build.fromKst, throughKst: build.throughKst,
+});
+
+const money = (amount: string) => krw(canonicalDecimal(amount, 2));
+const rate = (value: string) => baseRelativeBidRate(canonicalDecimal(value, 4));
+
+function amountsOf(row: NextRankRow): NextRankRecord["amounts"] {
+  if (row.own_amount === null || row.awarded_amount === null || row.gap_amount === null) return null;
+  // 비율로 고른 공고라 관측 금액의 앞뒤가 반올림만큼 뒤집힐 수 있다. 낙찰값보다 낮은 값을 바로 다음 순위라고 적지 않는다.
+  if (row.gap_amount.startsWith("-")) return null;
+  return { own: money(row.own_amount), awarded: money(row.awarded_amount), gap: money(row.gap_amount) };
+}
+
 export class DrizzleFirmPeriodReader implements FirmPeriodReader {
   async readBuild(transaction: TransactionHandle, supplierPartyIds?: readonly bigint[]): Promise<FirmPeriodBuildRecord | null> {
     const database = transactionDatabase(transaction) as AuctionReadDatabase;
@@ -119,19 +140,47 @@ export class DrizzleFirmPeriodReader implements FirmPeriodReader {
   async closestNextRank(
     transaction: TransactionHandle,
     supplierPartyId: bigint,
-    build: Pick<FirmPeriodBuildRecord, "lineage" | "fromKst" | "throughKst">,
+    build: FirmPeriodBuildScope,
   ): Promise<ClosestNextRankRecord | null> {
-    const row = await firstRow<ClosestNextRankRow>(transactionDatabase(transaction) as AuctionReadDatabase, closestNextRankQuery({
-      buildId: build.lineage.buildId,
-      supplierPartyId,
-      fromKst: build.fromKst,
-      throughKst: build.throughKst,
-    }));
+    const row = await firstRow<ClosestNextRankRow>(
+      transactionDatabase(transaction) as AuctionReadDatabase, closestNextRankQuery(scopeOf(supplierPartyId, build)),
+    );
     return row === undefined ? null : {
       auctionAttemptId: bigintValue(row.auction_attempt_id),
       openedOn: kstDate(row.opened_on),
       organizationLabel: row.organization_label,
       gapAmount: krw(canonicalDecimal(row.gap_amount, 2)),
     };
+  }
+
+  async monthCounts(transaction: TransactionHandle, supplierPartyId: bigint, build: FirmPeriodBuildScope): Promise<readonly FirmMonthCounts[]> {
+    const database = transactionDatabase(transaction) as AuctionReadDatabase;
+    const result = await database.execute(monthCountsQuery(scopeOf(supplierPartyId, build)));
+    return (result as unknown as ReadonlyArray<MonthCountsRow>).map((row) => ({
+      month: kstMonth(row.month),
+      bidCount: row.bid_count,
+      awardedCount: row.awarded_count,
+      belowFloorCount: row.below_floor_count,
+      averageAwardCount: canonicalDecimal(row.average_award_count, AVERAGE_SCALE),
+    }));
+  }
+
+  async nextRanks(
+    transaction: TransactionHandle,
+    supplierPartyId: bigint,
+    build: FirmPeriodBuildScope,
+    limit: number,
+  ): Promise<readonly NextRankRecord[]> {
+    const database = transactionDatabase(transaction) as AuctionReadDatabase;
+    const result = await database.execute(nextRanksQuery(scopeOf(supplierPartyId, build), limit));
+    return (result as unknown as ReadonlyArray<NextRankRow>).map((row) => ({
+      openedOn: kstDate(row.opened_on),
+      organizationLabel: row.organization_label,
+      title: row.title,
+      rosterSize: row.roster_size,
+      amounts: amountsOf(row),
+      ownRate: rate(row.bid_base_rate),
+      awardedRate: rate(row.awarded_bid_rate),
+    }));
   }
 }

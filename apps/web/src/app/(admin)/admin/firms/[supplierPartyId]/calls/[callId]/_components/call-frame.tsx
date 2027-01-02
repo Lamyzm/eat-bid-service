@@ -59,7 +59,19 @@ export function CallColumns({
       <div ref={talkRef} className='min-w-0 rounded-panel bg-panel shadow-panel lg:overflow-y-auto'>
         {talk}
       </div>
-      <div className='flex min-w-0 flex-col gap-3 lg:min-h-0'>{facts}</div>
+      {/* 넘치면 이 칸이 스크롤되므로, 안쪽 판의 테두리가 잘리지 않게 칸을 판보다 조금 넓힌다. */}
+      <div className='@container/facts flex min-w-0 flex-col gap-3 lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:p-1'>
+        {facts}
+      </div>
+    </div>
+  );
+}
+
+/** 색 칸 아래에 카톡으로 보낼 글과 지난 연락이 설 자리다. 칸이 좁으면 위아래로 쌓는다. */
+export function CallPanels({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className='grid gap-3 @xl/facts:min-h-0 @xl/facts:flex-1 @xl/facts:grid-cols-2'>
+      {children}
     </div>
   );
 }

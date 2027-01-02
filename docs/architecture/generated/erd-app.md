@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102091041_firm_value_comparison/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102110848_firm_record_link/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20270102091041_firm_value_comparison`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 52개.
+Drizzle 마이그레이션 `20270102110848_firm_record_link`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 53개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -154,6 +154,16 @@ erDiagram
         text cause
         timestamptz cancelled_at
         bigint cancelled_by_principal_id FK
+    }
+    firm_record_link {
+        bigint firm_record_link_id PK
+        bigint supplier_party_id
+        text token UK
+        timestamptz expires_at
+        timestamptz created_at
+        bigint created_by_principal_id FK
+        timestamptz revoked_at
+        bigint revoked_by_principal_id FK
     }
     firm_search_usage {
         bigint principal_id PK, FK
@@ -503,6 +513,8 @@ erDiagram
     principal ||--o{ auction_amount_assignment : "actor_principal_id"
     principal ||--o{ business_number_link : "cancelled_by_principal_id"
     principal ||--o{ business_number_link : "decided_by_principal_id"
+    principal ||--o{ firm_record_link : "created_by_principal_id"
+    principal ||--o{ firm_record_link : "revoked_by_principal_id"
     principal ||--o{ firm_search_usage : "principal_id"
     principal ||--o{ identity_subject : "principal_id"
     principal ||--o{ learned_pick_designation : "designated_by_principal_id"

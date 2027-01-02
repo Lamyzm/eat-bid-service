@@ -64,6 +64,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/eligibility-areas/coverage",
       // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 로그인 없이 부르는 판정이라 `me` 밖이다.
       "/api/v1/extension/compatibility",
+      // 링크를 받은 사람이 로그인 없이 여는 업체 한 곳의 투찰 기록이다(ADR 0163).
+      "/api/v1/firm-records/{token}",
       // 업체 찾기·업체 상세다(#936). 이용권 있는 계정만 열고 검색은 하루 횟수 한도가 있다.
       "/api/v1/firms",
       "/api/v1/firms/{supplierPartyId}",
@@ -223,6 +225,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/firms/{supplierPartyId}/phone",
       "/api/v1/operator/firms/{supplierPartyId}/phones",
       "/api/v1/operator/firms/{supplierPartyId}/phones/{source}",
+      // 업체의 투찰 기록 링크를 만들고 끄는 운영자 조작이다(ADR 0163).
+      "/api/v1/operator/firms/{supplierPartyId}/record-link",
       "/api/v1/operator/firms/{supplierPartyId}/shared-attempts",
       "/api/v1/operator/firms/{supplierPartyId}/shared-customers",
       "/api/v1/operator/firms/{supplierPartyId}/value-comparison",
@@ -307,6 +311,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getCurrentSession",
         "getExtensionCompatibility",
         "getFirmProfile",
+        "getFirmRecord",
         "getIntakeOpenings",
         "getIntakeRegionCounts",
         "getIntakeStatus",
@@ -349,6 +354,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorFirmLedger",
         "getOperatorFirmList",
         "getOperatorFirmPhones",
+        "getOperatorFirmRecordLink",
         "getOperatorFirmValueComparison",
         "getOperatorFirmValueComparisons",
         "getOperatorTrialAccount",
@@ -362,6 +368,7 @@ describe("canonical OpenAPI 산출물", () => {
         "healthReady",
         "holdOperatorFirm",
         "initializeCurrentAccount",
+        "issueOperatorFirmRecordLink",
         "leaveOperatorCall",
         "listAreaAwardPoints",
         "listAreaOrganizations",
@@ -426,6 +433,7 @@ describe("canonical OpenAPI 산출물", () => {
         "revokeMarketSeat",
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",
+        "revokeOperatorFirmRecordLink",
         "saveMyFilterCombination",
         "saveOperatorFirmPhone",
         "search",
