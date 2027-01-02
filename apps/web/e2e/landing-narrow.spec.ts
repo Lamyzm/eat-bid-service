@@ -31,9 +31,9 @@ const LOW_WINDOWS = [
  * 잘리면 뜻이 사라지는 칸이다.
  */
 const RESTING_PLACES = [
-  { name: '여는 칸', section: '.open', at: 0, reads: '공고마다 얼마에 넣을지' },
+  { name: '여는 칸', section: '.open', at: 0, reads: '얼마에 넣을지 고민될 때' },
   { name: '세 단계의 첫째', section: '.stage', at: 0.12, reads: '오늘 넣을 공고만' },
-  { name: '세 단계의 둘째', section: '.stage', at: 0.5, reads: '사업장마다 다른' },
+  { name: '세 단계의 둘째', section: '.stage', at: 0.5, reads: '우리 업체에 맞춘' },
   {
     name: '세 단계의 셋째',
     section: '.stage',
@@ -42,8 +42,8 @@ const RESTING_PLACES = [
     draws: ['.live .amt span', '.live .fillbtn']
   },
   { name: '여러 사업장', section: '.seats', at: 0.95, reads: '이용권은 하나' },
-  { name: '바뀌는 아침', section: '.daily', at: 0.43, reads: '확인만 하세요' },
-  { name: '끝 구역', section: '.daily', at: 1, reads: 'AI 추천 값으로 넣어 보세요' }
+  { name: '입찰금액 확인', section: '.daily', at: 0.43, reads: '확인만 하세요' },
+  { name: '끝 구역', section: '.daily', at: 1, reads: 'AI 추천값으로 넣어 보세요' }
 ] satisfies ReadonlyArray<{
   name: string;
   section: string;

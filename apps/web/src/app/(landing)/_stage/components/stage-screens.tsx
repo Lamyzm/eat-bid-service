@@ -1,5 +1,5 @@
 /**
- * @module 책임: 세 단계 무대의 브라우저 틀 안 화면 셋(넣을 공고 목록 · 오늘의 AI 추천 값 · eaT 입찰서와 eatbid 도우미)을 그린다(확정 시안 L1 ②).
+ * @module 책임: 세 단계 무대의 브라우저 틀 안 화면 셋(넣을 공고 목록 · 오늘의 AI 추천값 · eaT 입찰서와 eatbid 도우미)을 그린다(확정 시안 L1 ②).
  * 어느 화면이 보일지는 `landing.css`의 스크롤 타임라인이 정하고, 셋째 화면의 금액 칸 채우기는 6초 되풀이다. 이름·금액은 예시다.
  */
 export function StageScreens() {
@@ -68,7 +68,7 @@ export function StageScreens() {
       <div className='scr' data-steps='1'>
         <div className='app'>
           <div className='ah'>
-            <b>오늘의 AI 추천 값</b>
+            <b>오늘의 AI 추천값</b>
             <span className='sp'></span>
             <span className='mut'>사업장별</span>
           </div>
@@ -135,7 +135,7 @@ export function StageScreens() {
               <em>경기 ○○시</em>
             </div>
             <div className='val'>
-              <small>AI 추천 값 · 기초금액 대비</small>
+              <small>AI 추천값 · 기초금액 대비</small>
               <div className='num'>90.111%</div>
             </div>
             <div className='fillbtn'>입찰금액 채우기</div>

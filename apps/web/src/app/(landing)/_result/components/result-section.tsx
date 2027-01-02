@@ -10,12 +10,12 @@ export function ResultSection() {
         <div>
           <p className='eyebrow'>결과 확인</p>
           <h2 className='t'>
-            명단이 뜨면 바로 보는
+            우리 업체의 입찰 결과와
             <br />
-            우리 사업장 순위
+            지난 기록을 볼 수 있어요
           </h2>
           <p className='s'>
-            <span className='ln'>누가 얼마에 넣었는지, 우리 사업장은 몇 위인지</span>
+            <span className='ln'>누가 얼마에 넣었는지, 우리 업체는 몇 위인지</span>
             <span className='ln'>한 화면에서 확인하세요.</span>
           </p>
           <div className='fact'>
@@ -121,7 +121,7 @@ export function ResultSection() {
             <div>
               <time>10:22</time>
               <b>사업장 1 · 1위</b>
-              <small>AI 추천 값 그대로 입찰</small>
+              <small>AI 추천값 그대로 입찰</small>
             </div>
             <div className='rk'>
               <strong className='num'>90.111%</strong>
@@ -171,7 +171,7 @@ export function ResultSection() {
             <div>
               <time>10:23</time>
               <b>다음 공고 준비</b>
-              <small>11:00 마감 3건 · AI 추천 값이 준비됐어요</small>
+              <small>11:00 마감 3건 · AI 추천값이 준비됐어요</small>
             </div>
           </div>
         </div>

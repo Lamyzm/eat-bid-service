@@ -1,5 +1,5 @@
 /**
- * @module 책임: 랜딩 세 단계 무대 — 넣을 공고 → 사업장마다 다른 AI 추천 값 → eaT 옆에서 입찰금액 채우기를 글 판 셋과 화면 셋으로 겹쳐 두고, 떠 있는 칩 셋(오늘 마감·내 사업장·다음 개찰)을 둔다(확정 시안 L1 ②). 단계 바꿈은 스크롤 타임라인이 맡고 화면 그림은 낭독기에서 뺀다(글 판이 같은 말을 한다).
+ * @module 책임: 랜딩 세 단계 무대 — 넣을 공고 → 우리 업체에 맞춘 AI 추천값 → eaT 옆에서 입찰금액 채우기를 글 판 셋과 화면 셋으로 겹쳐 두고, 떠 있는 칩 셋(오늘 마감·내 사업장·다음 개찰)을 둔다(확정 시안 L1 ②). 단계 바꿈은 스크롤 타임라인이 맡고 화면 그림은 낭독기에서 뺀다(글 판이 같은 말을 한다).
  */
 import { StageScreens } from './stage-screens';
 
@@ -10,7 +10,7 @@ export function StageSection() {
         <div className='glow' aria-hidden='true'></div>
         <div className='glow b' aria-hidden='true'></div>
         <div className='wrap grid'>
-          <h2 className='sr-only'>AI 추천 값 쓰는 세 단계</h2>
+          <h2 className='sr-only'>AI 추천값 쓰는 세 단계</h2>
           <div className='panes'>
             <div className='pane' data-step='0'>
               <div className='steps'>
@@ -18,7 +18,7 @@ export function StageSection() {
                   <i></i>01 넣을 공고
                 </span>
                 <span>
-                  <i></i>02 AI 추천 값
+                  <i></i>02 AI 추천값
                 </span>
                 <span>
                   <i></i>03 eaT 옆에서
@@ -29,7 +29,7 @@ export function StageSection() {
                 <br />
                 마감 순서대로
               </h3>
-              <p className='s'>사업장마다 참가할 수 있는 공고만 골라 드려요.</p>
+              <p className='s'>우리 업체가 넣을 수 있는 공고만 모아 보여드려요.</p>
             </div>
             <div className='pane' data-step='1'>
               <div className='steps'>
@@ -37,16 +37,16 @@ export function StageSection() {
                   <i></i>01 넣을 공고
                 </span>
                 <span className='on'>
-                  <i></i>02 AI 추천 값
+                  <i></i>02 AI 추천값
                 </span>
                 <span>
                   <i></i>03 eaT 옆에서
                 </span>
               </div>
               <h3>
-                사업장마다 다른
+                우리 업체에 맞춘
                 <br />
-                AI 추천 값
+                AI 추천값
               </h3>
               <p className='s'>
                 <span className='ln'>기초금액의 몇 %로 넣을지</span>
@@ -59,7 +59,7 @@ export function StageSection() {
                   <i></i>01 넣을 공고
                 </span>
                 <span>
-                  <i></i>02 AI 추천 값
+                  <i></i>02 AI 추천값
                 </span>
                 <span className='on'>
                   <i></i>03 eaT 옆에서
