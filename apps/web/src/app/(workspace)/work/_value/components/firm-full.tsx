@@ -10,6 +10,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { useInnerStep } from '@/shared/ui/expand-board/expand-board';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
+import { useDrawLimit } from '@/shared/ui/expand-board/use-draw-limit';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import { CellFailure } from '@/app/(workspace)/work/_components/cell-failure';
@@ -35,6 +36,9 @@ const LEGEND = [
   ['offer', RECOMMENDED_NAME]
 ] as const;
 
+/** 표에서 한 번에 그리는 공고 수다. 흔한 창(1366×768)의 한 화면을 채운다. 높은 창은 바로 이어 그린다. */
+const ROWS_AT_ONCE = 20;
+
 interface FirmViewProps {
   readonly firms: readonly NoticeBusiness[];
   readonly state: ReadState<FirmBoard>;
@@ -48,6 +52,7 @@ interface FirmViewProps {
 /** 사업장 단추가 모인 곳에 단다. 표와 목록을 오갈 때 초점이 여기서 그 사업장을 찾는다. */
 type NamesRef = (element: HTMLElement | null) => void;
 type KeptScrollRef = ReturnType<typeof useKeptScroll>;
+type DrawnRows = ReturnType<typeof useDrawLimit>;
 
 export interface FirmFullProps extends FirmViewProps {
   readonly view: FirmView;
@@ -61,12 +66,15 @@ export interface FirmFullProps extends FirmViewProps {
 export default function FirmFull({ view, picked, conditions, onBack, ...shared }: FirmFullProps) {
   const names = useFirmFocus(view);
   const { state } = shared;
-  const keepScroll = useKeptScroll(state.kind === 'ready' ? state.value.list.condition : null);
+  const condition = state.kind === 'ready' ? state.value.list.condition : null;
+  const keepScroll = useKeptScroll(condition);
+  // 목록에 다녀와도 그려 둔 줄이 그대로라 보던 자리로 돌아갈 수 있다.
+  const rows = useDrawLimit(ROWS_AT_ONCE, condition);
   useInnerStep(view.kind === 'firm' && view.back === 'table', onBack);
   return (
     <TileFull>
       {view.kind === 'table' ? (
-        <TableSheet names={names} keepScroll={keepScroll} picked={picked} {...shared} />
+        <TableSheet names={names} keepScroll={keepScroll} rows={rows} picked={picked} {...shared} />
       ) : (
         <FirmPanes
           names={names}
@@ -84,6 +92,7 @@ export default function FirmFull({ view, picked, conditions, onBack, ...shared }
 function TableSheet({
   names,
   keepScroll,
+  rows,
   firms,
   picked,
   state,
@@ -94,6 +103,7 @@ function TableSheet({
   Pick<FirmFullProps, 'picked'> & {
     readonly names: NamesRef;
     readonly keepScroll: KeptScrollRef;
+    readonly rows: DrawnRows;
   }) {
   return (
     <TileSheet
@@ -111,7 +121,14 @@ function TableSheet({
       <FirmRows state={state} empty={empty}>
         {(board) => (
           <div ref={keepScroll}>
-            <FirmTable board={board} firms={firms} picked={picked} names={names} onPick={onPick} />
+            <FirmTable
+              board={board}
+              firms={firms}
+              picked={picked}
+              names={names}
+              rows={rows}
+              onPick={onPick}
+            />
           </div>
         )}
       </FirmRows>

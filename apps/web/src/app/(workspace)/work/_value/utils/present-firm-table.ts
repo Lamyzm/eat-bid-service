@@ -50,6 +50,19 @@ export function firmTableGroups(
   );
 }
 
+/** 앞에서부터 공고 `limit`건까지만 남긴다. 묶음 줄의 `넣음`은 그리지 않은 공고까지 센 수다. */
+export function firstLines(
+  groups: readonly FirmTableGroup[],
+  limit: number
+): readonly FirmTableGroup[] {
+  let left = limit;
+  return groups.flatMap((group) => {
+    const lines = group.lines.slice(0, left);
+    left -= lines.length;
+    return lines.length === 0 ? [] : [{ ...group, lines }];
+  });
+}
+
 /** 하한율 때문에 추천이 없는 공고다. 줄에 빈칸이 이어지는 까닭을 품목 자리에서 말한다. */
 export function isFloorExcluded(lines: readonly OwnLine[]): boolean {
   return lines.some(({ own: { offer } }) => offer.kind === 'none' && offer.byFloorRate);
