@@ -1,0 +1,44 @@
+/* 화면에 뜬 글 한 행이다(#1713). */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-rows'] {
+  margin-top: 0.75rem;
+  a {
+    display: flex;
+    min-height: 4.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    border-bottom: 1px solid var(--eb-line);
+    @variant hover {
+      b {
+        color: var(--eb-brand-strong);
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 6px;
+      }
+    }
+    @variant max-md {
+      min-height: 5.25rem;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.125rem;
+    }
+  }
+  b {
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.35;
+    @variant max-md {
+      font-size: 1.3125rem;
+    }
+  }
+  span {
+    flex: none;
+    color: var(--eb-ink-2);
+    font-size: 1.1875rem;
+  }
+}

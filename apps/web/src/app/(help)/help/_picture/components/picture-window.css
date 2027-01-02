@@ -1,0 +1,202 @@
+/* 크롬 창 그림의 틀이다(#1713, 비공개 시안 2027-01). 휴대폰에서는 그림을 줄이지 않고 창을 좁혀 글자를 읽을 수 있게 한다. 본뜬 화면이 늘 밝아 어둡게를 따르지 않는
+   `--figure-*`만 쓴다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-picture'] {
+  container: help-picture / inline-size;
+  --e: 24px;
+  --side: 322px;
+  @variant max-md {
+    --side: 190px;
+  }
+}
+[data-slot='picture-window'] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--figure-paper);
+  color: var(--figure-ink);
+  font-size: 18px;
+  line-height: 1.4;
+  user-select: none;
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1.5px var(--figure-line);
+    pointer-events: none;
+  }
+  i {
+    font-style: normal;
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+[data-slot='picture-tabs'] {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px 0 12px;
+  background: var(--figure-tabs);
+  > span {
+    display: flex;
+    height: 31px;
+    min-width: 170px;
+    align-items: center;
+    align-self: end;
+    margin-right: auto;
+    padding: 0 16px;
+    border-radius: 10px 10px 0 0;
+    background: var(--figure-paper);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+}
+[data-slot='picture-tabs'] > svg,
+[data-slot='picture-bar'] svg:not([data-slot='hit-cursor'], [data-slot='picture-e'] svg) {
+  display: block;
+  width: 21px;
+  height: 21px;
+  flex: none;
+  color: var(--figure-ink-2);
+}
+[data-slot='picture-bar'] {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--figure-bar);
+}
+[data-slot='picture-address'] {
+  height: 34px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 0 18px;
+  border-radius: 17px;
+  background: var(--figure-address);
+  font-size: 16px;
+  line-height: 34px;
+  white-space: nowrap;
+}
+[data-slot='picture-body'] {
+  position: relative;
+  display: flex;
+  height: 392px;
+}
+[data-slot='picture-page'] {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+[data-slot='picture-layer'] {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-slot='picture-line'] {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--figure-bar);
+  &[data-wide='short'] {
+    width: 14%;
+  }
+  &[data-wide='middle'] {
+    width: 36%;
+  }
+  &[data-wide='long'] {
+    width: 54%;
+  }
+}
+
+/* 누를 곳 */
+[data-slot='picture-hit'] {
+  position: relative;
+  display: block;
+  --hit-radius: 12px;
+  --hit-x: 72%;
+}
+[data-slot='hit-ring'] {
+  position: absolute;
+  z-index: 3;
+  inset: -5px;
+  border-radius: calc(var(--hit-radius) + 5px);
+  box-shadow: 0 0 0 5px var(--figure-point);
+  pointer-events: none;
+}
+[data-slot='hit-cursor'] {
+  position: absolute;
+  z-index: 3;
+  top: calc(72% - 3px);
+  left: calc(var(--hit-x) - 4px);
+  width: 36px;
+  height: 45px;
+  filter: drop-shadow(0 2px 3px var(--figure-shadow));
+  path {
+    fill: var(--figure-ink);
+    stroke: var(--figure-paper);
+    stroke-width: 1.8;
+  }
+}
+[data-slot='hit-press'] {
+  position: absolute;
+  z-index: 3;
+  top: calc(72% - 44px);
+  left: calc(var(--hit-x) - 44px);
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--figure-point) 28%, transparent);
+  box-shadow: inset 0 0 0 5px var(--figure-point);
+}
+
+[data-slot='picture-hold'] {
+  display: flex;
+  height: 3.25rem;
+  margin: 0.875rem 0 0 auto;
+  padding: 0 1.25rem;
+  border-radius: 0.8125rem;
+  background: var(--eb-press);
+  color: var(--eb-ink-1);
+  font-size: 1.1875rem;
+  @variant hover {
+    background: var(--eb-line);
+  }
+}
+
+@container help-picture (max-width: 560px) {
+  [data-slot='picture-tabs'] {
+    height: 32px;
+    > span {
+      height: 27px;
+      min-width: 96px;
+    }
+  }
+  [data-slot='picture-bar'] {
+    height: 44px;
+    gap: 10px;
+    padding: 0 12px;
+    > svg:first-child {
+      display: none;
+    }
+  }
+  [data-slot='picture-address'] {
+    padding: 0 14px;
+  }
+  [data-slot='picture-body'] {
+    height: 336px;
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 랜딩 이용 방법 — 신청·승인·확장 설치·사용 네 걸음과 차오르는 선, 써 볼 때의 팁을 둔다(확정 시안 L1 ⑨, #1630). 확장이 중심 기능이라
- * 설치 걸음에는 `/extension`으로 가는 단추를 둔다. 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
+ * 설치 걸음에는 `/help/install`으로 가는 단추를 둔다. 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
  */
 import Link from 'next/link';
 
@@ -37,7 +37,7 @@ export function StartSection() {
             </div>
             <b>확장 설치</b>
             <span>PC 크롬에 eatbid 확장 프로그램을 설치해요</span>
-            <Link href='/extension' className='btn sm s'>
+            <Link href='/help/install' className='btn sm s'>
               확장 설치하기
             </Link>
           </div>

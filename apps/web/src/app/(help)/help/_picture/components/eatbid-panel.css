@@ -1,0 +1,214 @@
+/* 그림 속 eatbid 확장 패널이다(#1713). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='eatbid-panel'] {
+  width: var(--side);
+  flex: none;
+  > div {
+    width: var(--side);
+    height: 100%;
+    padding: 0 12px;
+    border-left: 1px solid var(--figure-bar);
+    background: var(--figure-paper);
+  }
+  &[data-opens] {
+    width: 0;
+    overflow: hidden;
+  }
+}
+[data-slot='panel-bar'] {
+  --e: 22px;
+  display: flex;
+  height: 46px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -12px 8px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--figure-bar);
+  font-size: 17px;
+  > svg {
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+  }
+}
+[data-slot='panel-notice'] {
+  padding: 0 4px 10px;
+  font-size: 16px;
+  white-space: nowrap;
+  b {
+    display: block;
+    font-size: 21px;
+  }
+  span {
+    color: var(--figure-ink-2);
+  }
+}
+[data-slot='panel-slab'] {
+  padding: 14px 16px 16px;
+  border-radius: 20px;
+  background: var(--figure-grey);
+  font-size: 17px;
+  &[data-tone='blue'] {
+    background: var(--figure-blue);
+    color: var(--figure-blue-sub);
+  }
+}
+[data-slot='panel-firm'] {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  white-space: nowrap;
+  b {
+    color: var(--figure-paper);
+    font-size: 19px;
+  }
+  span {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 7px;
+    background: var(--figure-chip);
+    color: var(--figure-paper);
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+[data-slot='panel-value'] {
+  color: var(--figure-offer);
+  font-size: 60px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+[data-slot='panel-word'] {
+  color: var(--figure-paper);
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 69px;
+  white-space: nowrap;
+}
+[data-slot='panel-won'] {
+  margin-bottom: 12px;
+  color: var(--figure-paper);
+  font-size: 21px;
+  font-weight: 700;
+}
+[data-slot='panel-word'] + [data-slot='panel-won'] {
+  font-size: 18px;
+}
+[data-slot='panel-state'] {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+[data-slot='panel-actions'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  > [data-slot='picture-hit'] {
+    flex: 1;
+  }
+}
+[data-slot='panel-button'] {
+  display: grid;
+  height: 50px;
+  place-items: center;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  &[data-look='fill'] {
+    background: var(--figure-paper);
+    color: var(--figure-blue);
+    font-size: 19px;
+    b {
+      font-weight: inherit;
+    }
+  }
+  &[data-look='line'] {
+    box-shadow: inset 0 0 0 1px var(--figure-blue-line);
+    color: var(--figure-paper);
+  }
+  &[data-look='ink'] {
+    background: var(--figure-ink);
+    color: var(--figure-paper);
+  }
+  &[data-look='paper'] {
+    background: var(--figure-paper);
+    box-shadow: inset 0 0 0 1px var(--figure-line);
+  }
+}
+
+@container help-picture (max-width: 560px) {
+  [data-slot='eatbid-panel'] > div {
+    padding: 0 8px;
+  }
+  [data-slot='panel-bar'] {
+    height: 40px;
+    margin: 0 -8px 6px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  [data-slot='panel-notice'] {
+    padding-bottom: 8px;
+    line-height: 1.35;
+    white-space: normal;
+    b {
+      font-size: 19px;
+    }
+  }
+  [data-slot='panel-slab'] {
+    padding: 12px 10px;
+    border-radius: 16px;
+    font-size: 15px;
+    letter-spacing: -0.03em;
+  }
+  [data-slot='panel-firm'] {
+    flex-wrap: wrap;
+    b {
+      font-size: 17px;
+    }
+    span {
+      margin-left: 0;
+    }
+  }
+  [data-slot='panel-value'] {
+    font-size: 36px;
+  }
+  [data-slot='panel-word'] {
+    font-size: 30px;
+    line-height: 44px;
+  }
+  [data-slot='panel-won'] {
+    margin-bottom: 8px;
+    font-size: 19px;
+  }
+  [data-slot='panel-word'] + [data-slot='panel-won'] {
+    font-size: 15px;
+  }
+  [data-slot='panel-state'] {
+    font-size: 19px;
+  }
+  [data-slot='panel-button'] {
+    &[data-look='fill'] {
+      height: 62px;
+      font-size: 17px;
+      line-height: 1.3;
+      b {
+        display: block;
+      }
+    }
+    &[data-look='ink'] {
+      height: auto;
+      min-height: 48px;
+      padding: 6px 8px;
+      line-height: 1.3;
+      white-space: normal;
+    }
+  }
+}

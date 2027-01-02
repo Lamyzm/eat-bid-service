@@ -1,4 +1,4 @@
-/** @module 책임: 펼친 도움말 칸 — 왼쪽 주제 고르기와 사용 설명서로 가는 길, 문의 전화, 오른쪽 고른 주제의 답 — 을 잇는다. 고른 주제는 펼쳐 있는 동안만 산다. */
+/** @module 책임: 펼친 도움말 칸 — 왼쪽 주제 고르기와 도움말 첫 화면으로 가는 길, 문의 전화, 오른쪽 고른 주제의 답 — 을 잇는다. 고른 주제는 펼쳐 있는 동안만 산다. */
 'use client';
 
 import Link from 'next/link';
@@ -43,8 +43,8 @@ export default function HelpFull() {
           ))}
         </ToggleGroup>
         <div className='mt-auto grid shrink-0 gap-2.5'>
-          <Link href='/guide' className={buttonVariants({ variant: 'neutral' })}>
-            사용 설명서 보기
+          <Link href='/help' className={buttonVariants({ variant: 'neutral' })}>
+            도움말 모두 보기
           </Link>
           <ContactLine />
         </div>

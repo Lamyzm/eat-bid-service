@@ -1,6 +1,6 @@
 /**
- * 사용 설명서의 인수 기준을 브라우저로 본다(#1633): 로그인 없이 열리고, 번호를 누르면 그 그림으로 가고, 움직이는 그림은 한 번에 하나만 단추를 정확히
- * 누르며, 사진은 크게 볼 수 있다.
+ * 사용 설명서에 아직 남은 8~13번의 인수 기준을 브라우저로 본다(#1633): 로그인 없이 열리고, 번호를 누르면 그 그림으로 가고, 사진은 크게 볼 수 있다. 1~7번은 새 도움말로
+ * 이어진다(#1713, `help-screen.spec.ts`). 화면 보는 법 글이 새 도움말에 생기면 이 파일도 지운다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -23,26 +23,30 @@ const movingNumbers = (page: Page) =>
 async function openGuide(
   page: Page,
   size: { readonly width: number; readonly height: number },
-  hash = ''
+  hash = '#8'
 ) {
   await page.setViewportSize(size);
   await page.goto(`/guide${hash}`);
   await page.waitForLoadState('networkidle');
 }
 
-test('로그인 없이 열리고 번호 열셋이 저마다 그 그림으로 간다', async ({ page }) => {
+test('로그인 없이 열리고 번호를 누르면 그 그림으로, 새 도움말로 옮긴 번호면 그 글로 간다', async ({
+  page
+}) => {
   await openGuide(page, LAPTOP);
   await expect(page.getByRole('heading', { level: 1, name: '사용 설명서' })).toBeVisible();
   const numbers = page
     .getByRole('navigation', { name: '사진 번호' })
     .getByRole('link', { name: /^\d+번$/ });
   await expect(numbers).toHaveCount(STEP_COUNT);
-  for (const no of [STEP_COUNT, 5, 9]) {
+  for (const no of [STEP_COUNT, 11, 9]) {
     const link = numbers.nth(no - 1);
     await link.click();
     await expect(link).toHaveAttribute('aria-current', 'true');
     await expect(stepOf(page, no).getByRole('heading', { level: 4 })).toBeInViewport({ ratio: 1 });
   }
+  await numbers.nth(4).click();
+  await expect(page).toHaveURL(/\/help\/fill-amount$/);
 });
 
 for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
@@ -92,13 +96,12 @@ for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
   });
 }
 
-test('번호가 붙은 주소로 열면 그 번호가 켜지고 그 그림이 먼저 움직인다', async ({ page }) => {
-  for (const no of [4, STEP_COUNT]) {
+test('번호가 붙은 주소로 열면 그 번호가 켜진다', async ({ page }) => {
+  for (const no of [8, STEP_COUNT]) {
     await openGuide(page, LAPTOP, `#${no}`);
     await expect(
       page.getByRole('navigation', { name: '사진 번호' }).locator('[aria-current="true"]')
     ).toHaveText(`${no}`);
-    await expect.poll(() => movingNumbers(page)).toEqual(no === 4 ? ['4'] : []);
     await page.goto('about:blank');
   }
 });
@@ -170,7 +173,8 @@ test('휴대폰에서 웹 스토어와 확인 창의 누를 단추 글자가 16p
 test('멈춤을 누르면 그대로 서 있고 다른 그림으로 내려가도 재생을 누르기 전에는 움직이지 않는다', async ({
   page
 }) => {
-  await openGuide(page, PHONE, '#3');
+  await openGuide(page, PHONE);
+  await sceneOf(page, 3).evaluate((scene) => scene.scrollIntoView({ block: 'center' }));
   await page.getByRole('button', { name: '3번 그림 멈춤' }).click();
   await expect(page.getByRole('button', { name: '3번 그림 재생' })).toHaveText('재생');
   expect(await movingNumbers(page)).toEqual([]);
@@ -182,30 +186,30 @@ test('멈춤을 누르면 그대로 서 있고 다른 그림으로 내려가도 
 });
 
 test('휴대폰에서는 떠 있는 사진 번호로 어디서든 다른 그림으로 간다', async ({ page }) => {
-  await openGuide(page, PHONE, '#5');
-  const fifth = stepOf(page, 5).getByRole('heading', { level: 4 });
-  await expect(fifth).toBeInViewport({ ratio: 1 });
+  await openGuide(page, PHONE, '#9');
+  const ninth = stepOf(page, 9).getByRole('heading', { level: 4 });
+  await expect(ninth).toBeInViewport({ ratio: 1 });
   const sheet = page.getByRole('dialog', { name: '사진 번호' });
-  await page.getByRole('button', { name: '사진 번호 5' }).click();
+  await page.getByRole('button', { name: '사진 번호 9' }).click();
   await expect(sheet).toBeVisible();
   await page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/guide#5$/);
-  await expect(fifth).toBeInViewport({ ratio: 1 });
-  await page.getByRole('button', { name: '사진 번호 5' }).click();
+  await expect(page).toHaveURL(/\/guide#9$/);
+  await expect(ninth).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: '사진 번호 9' }).click();
   await sheet.getByRole('link', { name: '12번' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(stepOf(page, 12).getByRole('heading', { level: 4 })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '사진 번호 12' })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/guide#5$/);
-  await expect(fifth).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveURL(/\/guide#9$/);
+  await expect(ninth).toBeInViewport({ ratio: 1 });
 });
 
-test('5번 주소로 열고 아래로 내려가 사진을 보다가 닫아도 5번으로 돌아가지 않는다', async ({
+test('9번 주소로 열고 아래로 내려가 사진을 보다가 닫아도 9번으로 돌아가지 않는다', async ({
   page
 }) => {
-  await openGuide(page, PHONE, '#5');
+  await openGuide(page, PHONE, '#9');
   const opener = page.getByRole('button', { name: '11번 사진 크게 보기' });
   const viewer = page.getByRole('dialog');
   for (const close of [
@@ -263,22 +267,10 @@ for (const size of [PHONE, LAPTOP]) {
   });
 }
 
-test('확장 설치의 마지막 단계에서 사용 설명서로 간다', async ({ page }) => {
-  await page.setViewportSize(LAPTOP);
-  await page.goto('/extension');
-  await page.waitForLoadState('networkidle');
-  await page
-    .getByRole('navigation', { name: '설치 단계' })
-    .getByRole('button', { name: '6번' })
-    .click();
-  await page.getByRole('link', { name: '사용 설명서 보기' }).filter({ visible: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '사용 설명서' })).toBeVisible();
-});
-
 test('주소를 보내면 뜨는 그림과 글이 그 화면 것이고 그림은 1200×630이다', async ({ page }) => {
   for (const [path, title, image] of [
-    ['/guide', '사용 설명서 | eatbid', '/share/guide.png'],
-    ['/extension', '확장 설치 | eatbid', '/share/extension.png']
+    ['/guide#8', '사용 설명서 | eatbid', '/share/guide.png'],
+    ['/help/install', '크롬에 확장 설치하기 | eatbid', '/share/extension.png']
   ] as const) {
     await page.goto(path);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title);

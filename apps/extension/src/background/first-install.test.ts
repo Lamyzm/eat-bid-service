@@ -20,7 +20,7 @@ describe('첫 설치 안내 탭', () => {
     const fake = fakeHost();
     expect(fake.opened).toEqual([]);
     fake.signal('install');
-    expect(fake.opened).toEqual(['https://site.test/help#open-panel']);
+    expect(fake.opened).toEqual(['https://site.test/help/open-panel']);
   });
 
   test('확장이나 크롬이 갱신됐을 때는 탭을 열지 않는다', () => {

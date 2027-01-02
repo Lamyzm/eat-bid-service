@@ -9,7 +9,7 @@ import { launchExtension, updateExtension } from './extension';
 test('처음 설치하면 안내 탭이 하나 열리고 확장이 갱신되면 열리지 않는다', async ({}, testInfo) => {
   const siteOrigin = String(testInfo.config.metadata.siteOrigin);
   const browser = await launchExtension();
-  expect(browser.installTabs).toEqual([`${siteOrigin}/help#open-panel`]);
+  expect(browser.installTabs).toEqual([`${siteOrigin}/help/open-panel`]);
   await updateExtension(browser);
   await browser.context.pages()[0]?.waitForTimeout(1000);
   expect(browser.context.pages().map((page) => page.url()).filter((url) => url.startsWith(siteOrigin))).toEqual([]);

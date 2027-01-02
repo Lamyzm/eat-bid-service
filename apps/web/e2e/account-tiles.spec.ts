@@ -423,15 +423,15 @@ test('도움말은 주제를 고르면 답이 그 자리에서 바뀐다', async
   }
 });
 
-test('휴대폰에서도 도움말 주제 다섯과 사용 설명서로 가는 길이 잘리지 않는다', async ({ page }) => {
+test('휴대폰에서도 도움말 주제 다섯과 전체 도움말로 가는 길이 잘리지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAccount(page, { search: '?open=help' });
   const topics = page.getByRole('group', { name: '도움말 주제' }).getByRole('button');
   await expect(topics).toHaveCount(5);
   for (const topic of await topics.all()) await expect(topic).toBeInViewport({ ratio: 1 });
-  const guide = tile(page, 'help').getByRole('link', { name: '사용 설명서 보기' });
-  await expect(guide).toBeInViewport({ ratio: 1 });
-  await expect(guide).toHaveAttribute('href', '/guide');
+  const all = tile(page, 'help').getByRole('link', { name: '도움말 모두 보기' });
+  await expect(all).toBeInViewport({ ratio: 1 });
+  await expect(all).toHaveAttribute('href', '/help');
 });
 
 test('읽지 못한 칸만 다시 시도를 내고 로그인과 도움말은 그대로 쓴다', async ({ page }) => {

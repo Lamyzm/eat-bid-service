@@ -101,8 +101,8 @@ describe('패널 요청 경계', () => {
     await fake.send({ type: 'eatbid:open-help', anchor: 'value-pass-waiting' }, from);
     await fake.send({ type: 'eatbid:open-help', anchor: 'x/../../evil' }, from);
     await fake.send({ type: 'eatbid:open-help', anchor: 'value-pass-waiting' }, 'https://ns.eat.co.kr/ep/detail');
-    expect(fake.opened).toEqual(['https://eatbid.net/help#value-pass-waiting']);
-    expect(helpPageUrl(SITE, 'eat-open-detail')).toBe('https://eatbid.net/help#eat-open-detail');
+    expect(fake.opened).toEqual(['https://eatbid.net/help/value-pass-waiting']);
+    expect(helpPageUrl(SITE, 'eat-open-detail')).toBe('https://eatbid.net/help/eat-open-detail');
   });
 
   test('이용권 기간은 패널 요청으로만 묻는다', async () => {

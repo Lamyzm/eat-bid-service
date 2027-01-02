@@ -1,0 +1,301 @@
+/* 그림 속 eatbid 사이트와 크롬 웹 스토어 화면, 크롬이 띄우는 창이다(#1713). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='site-page'] {
+  height: 100%;
+}
+[data-slot='site-brand'] {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--figure-bar);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* 창 그림의 선 아이콘 규칙이 칠로 그린 로고에 테두리를 두르지 않게 한다. */
+:is([data-slot='site-brand'], [data-slot='site-google']) svg {
+  stroke: none;
+}
+[data-slot='site-content'] {
+  display: grid;
+  width: min(380px, 100% - 48px);
+  gap: 12px;
+  margin: 0 auto;
+  padding-top: 30px;
+}
+[data-slot='site-title'] {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+[data-slot='site-swap'] {
+  display: grid;
+}
+[data-slot='picture-hit'][data-place='site-button'] {
+  --hit-radius: 14px;
+  --hit-x: 66%;
+}
+[data-slot='site-button'] {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 700;
+  &[data-look='blue'] {
+    background: var(--eb-brand);
+    color: var(--figure-paper);
+  }
+  &[data-look='sky'] {
+    background: var(--figure-blue-sub);
+    color: var(--figure-blue);
+  }
+  &[data-look='ink'] {
+    background: var(--figure-ink);
+    color: var(--figure-paper);
+  }
+}
+[data-slot='site-google'] {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--figure-paper);
+  svg {
+    width: 20px;
+  }
+}
+[data-slot='site-card'] {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--figure-grey);
+  > b {
+    font-size: 21px;
+  }
+}
+[data-slot='site-field'] {
+  display: flex;
+  height: 50px;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--figure-paper);
+  box-shadow: inset 0 0 0 1.5px var(--figure-line);
+  font-size: 20px;
+  font-weight: 700;
+  &[data-empty] {
+    color: var(--figure-ink-2);
+    font-weight: 500;
+  }
+}
+[data-slot='site-business'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 19px;
+  span {
+    color: var(--figure-ink-2);
+  }
+}
+[data-slot='site-tiles'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+[data-slot='site-tile'] {
+  display: grid;
+  min-height: 92px;
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--figure-grey);
+  b {
+    font-size: 18px;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* 크롬 웹 스토어 */
+[data-slot='store-page'] {
+  padding: 24px 32px;
+}
+[data-slot='store-name'] {
+  color: var(--figure-ink-2);
+  font-size: 20px;
+}
+[data-slot='store-item'] {
+  --e: 64px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 44px 0 40px;
+  > b {
+    flex: 1;
+    font-size: 32px;
+    letter-spacing: -0.03em;
+  }
+}
+[data-slot='store-button'] {
+  display: grid;
+  height: 48px;
+  place-items: center;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--figure-blue);
+  color: var(--figure-paper);
+  font-weight: 700;
+  white-space: nowrap;
+  &[data-look='sky'] {
+    background: var(--figure-tabs);
+    color: var(--figure-ink);
+  }
+}
+[data-slot='picture-hit']:is([data-place='store'], [data-place='confirm']) {
+  --hit-radius: 24px;
+}
+[data-slot='store-page'] > [data-slot='picture-line'] {
+  margin-top: 16px;
+}
+/* 크롬이 화면 위에 띄우는 창이다. */
+[data-slot='chrome-pop'] {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 16px;
+  border-radius: 14px;
+  background: var(--figure-paper);
+  box-shadow:
+    0 0 0 1px var(--figure-bar),
+    0 12px 36px var(--figure-shadow);
+  &[data-kind='confirm'] {
+    --e: 40px;
+    display: grid;
+    width: min(480px, 100% - 32px);
+    gap: 16px;
+    padding: 24px;
+  }
+  &[data-kind='list'] {
+    width: min(360px, 100% - 24px);
+    padding: 16px 0 8px;
+  }
+}
+[data-slot='confirm-title'] {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 21px;
+  font-weight: 600;
+}
+[data-slot='confirm-actions'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 4px;
+}
+[data-slot='list-title'] {
+  padding: 0 20px 8px;
+  font-size: 20px;
+}
+[data-slot='list-row'] {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  > span:not([data-slot]) {
+    flex: 1;
+  }
+  svg:not([data-slot='hit-cursor']) {
+    width: 24px;
+    height: 24px;
+    color: var(--figure-ink-2);
+  }
+  [data-slot='picture-e'] svg {
+    width: 78%;
+    color: var(--figure-paper);
+  }
+  & + & {
+    border-top: 1px solid var(--figure-bar);
+    color: var(--figure-ink-2);
+  }
+}
+[data-slot='picture-hit']:is([data-place='puzzle'], [data-place='mark'], [data-place='pin']) {
+  --hit-radius: 8px;
+}
+[data-slot='list-pin'] {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  [data-slot='picture-layer'] svg {
+    display: block;
+  }
+  [data-from] svg {
+    color: var(--figure-blue);
+    fill: var(--figure-blue);
+  }
+}
+
+@container help-picture (max-width: 560px) {
+  [data-slot='site-brand'] {
+    height: 42px;
+    padding: 0 16px;
+  }
+  [data-slot='site-content'] {
+    width: calc(100% - 32px);
+    gap: 10px;
+    padding-top: 18px;
+  }
+  [data-slot='site-title'] {
+    font-size: 25px;
+  }
+  [data-slot='site-card'] {
+    gap: 10px;
+    padding: 16px;
+  }
+  [data-slot='store-page'] {
+    padding: 18px 16px;
+  }
+  [data-slot='store-item'] {
+    --e: 44px;
+    gap: 10px;
+    margin: 32px 0;
+    > b {
+      font-size: 23px;
+    }
+  }
+  [data-slot='store-button'] {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  [data-slot='chrome-pop'] {
+    right: 12px;
+    &[data-kind='confirm'] {
+      width: calc(100% - 24px);
+      gap: 12px;
+      padding: 16px;
+      font-size: 16px;
+    }
+  }
+  [data-slot='confirm-title'] {
+    gap: 10px;
+    font-size: 18px;
+  }
+  [data-slot='confirm-actions'] {
+    gap: 12px;
+  }
+}
