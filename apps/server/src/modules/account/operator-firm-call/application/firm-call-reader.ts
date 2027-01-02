@@ -10,9 +10,10 @@ export type FirmLastContact =
   | { readonly kind: "call"; readonly result: OperatorCallResult; readonly at: Temporal.Instant; readonly principalId: bigint }
   | { readonly kind: "note"; readonly channel: "phone" | "message"; readonly at: Temporal.Instant; readonly principalId: bigint };
 
+/** 전화에 쓰려고 고른 번호다. */
 export interface FirmPhone {
   readonly phoneNumber: string;
-  readonly source: OperatorFirmPhoneSource | null;
+  readonly source: OperatorFirmPhoneSource;
   readonly confirmedOn: KstDate | null;
   readonly updatedAt: Temporal.Instant;
 }

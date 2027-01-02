@@ -1,5 +1,5 @@
 /** @module 책임: 업체 통화의 지금 상태를 `app`의 목록·통화·연락 기록과 `core` 업체에서 읽는다(ADR 0158). */
-import { auctionItemAtomSchema, operatorCallDifficultySchema, operatorCallResultSchema, operatorFirmPhoneSourceSchema } from "@eatbid/contracts";
+import { auctionItemAtomSchema, operatorCallDifficultySchema, operatorCallResultSchema } from "@eatbid/contracts";
 import { sql } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../../platform/auth/auth-identity";
@@ -9,6 +9,7 @@ import { transactionDatabase, type TransactionHandle } from "../../../../../plat
 import { kstDate } from "../../../../procurement/domain/kst-day";
 import { identifier, instantOf, rows, textArray, UTC_INSTANT_FORMAT, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
 import { contactCall, contactNote, latestFirmContactSql } from "../../../shared/firm-contacts/infrastructure/drizzle/latest-firm-contact-sql";
+import { firmPhoneSourceOf, joinChosenFirmPhone } from "../../../shared/firm-phones/infrastructure/drizzle/firm-phone-sql";
 import type { EndedFirmCall, FirmCallReader, FirmCallState, FirmLastContact } from "../../application/firm-call-reader";
 
 interface StateRow {
@@ -52,11 +53,9 @@ function stateOf(row: StateRow): FirmCallState {
     supplierLabel: row.supplier_label,
     inList: row.in_list,
     declined: row.declined,
-    phone: row.phone_number === null || row.phone_updated_at === null ? null : {
+    phone: row.phone_number === null || row.phone_source === null || row.phone_updated_at === null ? null : {
       phoneNumber: row.phone_number,
-      source: row.phone_source === null
-        ? null
-        : operatorFirmPhoneSourceSchema.parse({ kind: row.phone_source, ...row.phone_source_text === null ? {} : { text: row.phone_source_text } }),
+      source: firmPhoneSourceOf(row.phone_source, row.phone_source_text),
       confirmedOn: row.phone_confirmed_on === null ? null : kstDate(row.phone_confirmed_on),
       updatedAt: instantOf(row.phone_updated_at),
     },
@@ -108,7 +107,7 @@ export class DrizzleFirmCallReader implements FirmCallReader {
              ${utc(sql`open_call.started_at`)} as open_call_started_at
         from core.supplier_party party
         left join app.operator_call_list_entry entry on entry.supplier_party_id = party.supplier_party_id
-        left join app.operator_firm_phone phone on phone.supplier_party_id = party.supplier_party_id
+        ${joinChosenFirmPhone(sql`party.supplier_party_id`)}
         left join app.operator_firm_hold hold on hold.supplier_party_id = party.supplier_party_id
         left join app.operator_call open_call on open_call.supplier_party_id = party.supplier_party_id and open_call.ended_at is null
         left join lateral (

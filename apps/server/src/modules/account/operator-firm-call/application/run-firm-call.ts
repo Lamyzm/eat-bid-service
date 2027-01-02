@@ -87,7 +87,7 @@ export class RunFirmCall {
         await this.store.closeOpenCalls(transaction, write);
         if (!state.inList) await this.store.addToList(transaction, write);
         await this.store.hold(transaction, write);
-        return { kind: "started", callId: await this.store.startCall(transaction, write) };
+        return { kind: "started", callId: await this.store.startCall(transaction, { ...write, phoneSource: state.phone.source.kind }) };
       });
     });
   }
@@ -105,7 +105,7 @@ export class RunFirmCall {
       return this.unitOfWork.run(async (transaction): Promise<RecordOutcome> => {
         const found = await this.store.ownCall(transaction, input.callId, input.principalId);
         if (found === null) throw new FirmCallTargetNotFound();
-        const { supplierPartyId, startedAt } = found;
+        const { supplierPartyId, startedAt, phoneSource } = found;
         await this.store.lockFirm(transaction, supplierPartyId);
         // 잠금을 기다리는 사이 같은 결과가 먼저 들어왔을 수 있어 잠근 뒤에 다시 읽는다.
         const call = await this.store.ownCall(transaction, input.callId, input.principalId);
@@ -132,8 +132,8 @@ export class RunFirmCall {
           await this.store.removeFromList(transaction, supplierPartyId);
           await this.store.releaseHold(transaction, supplierPartyId);
         }
-        if (effects.clearsPhone === "any") await this.store.clearPhone(transaction, supplierPartyId);
-        if (effects.clearsPhone === "dialled") await this.store.clearPhone(transaction, supplierPartyId, startedAt);
+        if (effects.clearsPhone === "any") await this.store.clearRefusedPhones(transaction, write);
+        if (effects.clearsPhone === "dialled") await this.store.clearWrongPhone(transaction, { ...write, phoneSource, startedAt });
         return { kind: "recorded" };
       });
     });

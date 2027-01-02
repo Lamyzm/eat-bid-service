@@ -18,6 +18,8 @@ export * from "./call-script.operations";
 export * from "./call-script.resource";
 export * from "./firm-call.operations";
 export * from "./firm-call.resource";
+export * from "./firm-phone.operations";
+export * from "./firm-phone.resource";
 export * from "./firm-sales.operations";
 export * from "./firm-sales.resource";
 export * from "./business-area.operations";
