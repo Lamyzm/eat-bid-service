@@ -5,8 +5,8 @@ import { HelpLink } from '@/app/(help)/help/_components/help-link';
 export function HelpTabs({ current }: { readonly current: string | null }) {
   return (
     <nav aria-label='도움말 묶음' data-slot='help-tabs'>
-      {HELP_TABS.map(({ id, name, href, old }) => (
-        <HelpLink key={id} href={href} old={old} aria-current={id === current ? 'true' : undefined}>
+      {HELP_TABS.map(({ id, name, href }) => (
+        <HelpLink key={id} href={href} aria-current={id === current ? 'true' : undefined}>
           {name}
         </HelpLink>
       ))}

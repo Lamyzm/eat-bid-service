@@ -1,4 +1,5 @@
-/* 옛 주소로 온 사람에게 첫 화면 대신 새 글로 가는 링크 하나를 보인다(#1713). 링크는 새 글의 제목이 설 자리에 둔다. */
+/* 옛 주소로 온 사람에게 첫 화면 대신 새 글로 가는 링크 하나를 보인다(#1713). 링크는 새 글의 제목이 설 자리에 둔다. 어느 링크인지는 표지
+   (`data-named`, `shared/lib/named-view.ts`)가 말한다. `:target`은 HTML을 다 읽은 뒤에야 맞고, 새 글에서 첫 화면으로 돌아와도 남아 있어 쓰지 않는다. */
 @reference '../../../../../styles/tokens/breakpoints.css';
 @layer theme, base, components, utilities;
 
@@ -10,10 +11,10 @@
   max-width: 47.5rem;
   margin-inline: auto;
   padding: 2.75rem var(--shell-gutter);
-  &:has(:target) {
+  &:has([data-named]) {
     display: block;
   }
-  &:has(:target) + [data-slot='moved-rest'] {
+  &:has([data-named]) + [data-slot='moved-rest'] {
     display: none;
   }
   > a {
@@ -27,7 +28,7 @@
     @variant max-md {
       font-size: 2.25rem;
     }
-    &:target {
+    &[data-named] {
       display: block;
     }
   }

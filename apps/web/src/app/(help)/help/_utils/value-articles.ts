@@ -1,7 +1,12 @@
 /**
  * @module 책임: `값 넣기` 묶음의 글을 소유한다(#1713). 값은 eaT 입찰금액 칸에 들어가는 데까지만 안내하고, 제출은 사용자가 eaT에서 직접 한다(AGENTS 8).
  */
+import { buildHelpArticleRoute, type HelpArticleSlug } from '@/routing/help';
+
 import type { HelpArticle } from './help-article';
+import { helpSign, signRow } from './help-signs';
+
+const NO_VALUE: readonly HelpArticleSlug[] = ['value-not-yet', 'value-not-offered'];
 
 export const VALUE_ARTICLES: readonly HelpArticle[] = [
   {
@@ -35,7 +40,22 @@ export const VALUE_ARTICLES: readonly HelpArticle[] = [
         text: '입찰금액 칸의 금액이 맞으면 eaT의 입찰 단추를 직접 눌러요.',
         picture: 'eat-amount'
       }
-    ]
+    ],
+    extra: {
+      id: 'stuck',
+      title: '단추나 값이 안 보일 때',
+      rows: [
+        {
+          title: 'eatbid 열기 단추가 없어요',
+          note: '확장 열기',
+          href: buildHelpArticleRoute('open-panel')
+        },
+        ...NO_VALUE.flatMap((slug) => {
+          const sign = helpSign(slug);
+          return sign === undefined ? [] : [{ ...signRow(sign), note: '문제 해결' }];
+        })
+      ]
+    }
   },
   {
     slug: 'open-panel',
@@ -58,7 +78,7 @@ export const VALUE_ARTICLES: readonly HelpArticle[] = [
       {
         id: 'open-pin',
         title: '파란 e도 없으면 압정을 눌러요',
-        text: '퍼즐 모양 단추를 누르면 eatbid 옆에 있어요. 거기에 eatbid가 없으면 [크롬에 확장 설치하기](install)부터 해요.',
+        text: '퍼즐 모양 단추를 누르면 eatbid 옆에 압정이 있어요. 거기에 eatbid가 없으면 [크롬에 확장 설치하기](install)부터 해요.',
         picture: 'pin'
       },
       {

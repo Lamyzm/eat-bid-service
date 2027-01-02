@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { HelpText } from '@/app/(help)/help/_components/help-text';
 import { HelpPicture } from '@/app/(help)/help/_picture/components/help-picture';
 import type { HelpStep } from '@/app/(help)/help/_utils/help-article';
+import './help-steps.css';
 
 export function HelpSteps({
   steps,
@@ -54,7 +55,9 @@ export function HelpFacts({ lines }: { readonly lines: readonly string[] }) {
     <ul data-slot='help-facts'>
       {lines.map((line) => (
         <li key={line}>
-          <HelpText text={line} />
+          <p>
+            <HelpText text={line} />
+          </p>
         </li>
       ))}
     </ul>

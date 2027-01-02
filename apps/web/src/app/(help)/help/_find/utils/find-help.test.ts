@@ -57,6 +57,11 @@ describe('도움말 찾기', () => {
     expect(first('금액 칸에 넣기')).toBe('/help/fill-amount');
   });
 
+  test('글 끝에만 적힌 말로도 찾는다', () => {
+    expect(first('엣지')).toBe('/help/install');
+    expect(findHelp('열기 단추가 없어요').map(({ href }) => href)).toContain('/help/open-panel');
+  });
+
   test('낱말의 차례가 글과 달라도 모두 든 글을 찾는다', () => {
     expect(first('업체 추가')).toBe('/help/sign-in-and-register');
     expect(first('크롬 압정')).toBe('/help/install');
@@ -64,7 +69,7 @@ describe('도움말 찾기', () => {
   });
 
   test('아직 옮기지 않은 화면 글은 옛 설명서의 그 자리로 간다', () => {
-    expect(findHelp('홈')[0]).toMatchObject({ href: '/guide#8', old: true });
+    expect(first('홈')).toBe('/guide#8');
   });
 
   test('맞는 글이 없거나 빈 칸이면 아무것도 내지 않는다', () => {

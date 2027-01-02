@@ -40,11 +40,9 @@ export function HelpHome() {
             <section key={id}>
               <h3>{name}</h3>
               <ul>
-                {items.map(({ title, href, slug }) => (
+                {items.map(({ title, href }) => (
                   <li key={href}>
-                    <HelpLink href={href} old={slug === null}>
-                      {title}
-                    </HelpLink>
+                    <HelpLink href={href}>{title}</HelpLink>
                   </li>
                 ))}
               </ul>

@@ -4,14 +4,13 @@
  */
 import { buildHelpArticleRoute, type HelpLinkRoute } from '@/routing/help';
 
+import { articleTexts } from '@/app/(help)/help/_utils/help-article';
 import { HELP_ARTICLES, HELP_SHELVES } from '@/app/(help)/help/_utils/help-shelves';
 import { helpSign } from '@/app/(help)/help/_utils/help-signs';
 
 export interface FoundHelp {
   readonly title: string;
   readonly href: HelpLinkRoute;
-  /** 옛 사용 설명서에 있는 글이다. */
-  readonly old: boolean;
 }
 
 interface FindText extends FoundHelp {
@@ -33,29 +32,17 @@ function flat(text: string): string {
 const TEXTS: readonly FindText[] = [
   ...HELP_ARTICLES.map((article): FindText => {
     const sign = helpSign(article.slug);
-    const steps = (article.steps ?? []).flatMap(({ title, text }) => [title, text]);
     return {
       title: article.title,
       href: buildHelpArticleRoute(article.slug),
-      old: false,
       names: [article.title, ...(sign === undefined ? [] : [sign.title, ...sign.also])].map(flat),
       words: flat(article.words ?? ''),
-      body: flat(
-        [
-          article.lead,
-          ...steps,
-          ...(article.todo ?? []),
-          ...(article.facts ?? []),
-          ...(article.extra?.lines ?? [])
-        ].join(' ')
-      )
+      body: flat(articleTexts(article).join(' '))
     };
   }),
   ...HELP_SHELVES.flatMap(({ name, items }) =>
     items.flatMap(({ title, href, slug }): FindText[] =>
-      slug === null
-        ? [{ title, href, old: true, names: [flat(title)], words: flat(name), body: '' }]
-        : []
+      slug === null ? [{ title, href, names: [flat(title)], words: flat(name), body: '' }] : []
     )
   )
 ];

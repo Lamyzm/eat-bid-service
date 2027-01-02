@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { Icons } from '@/shared/ui/icons';
 
+import { EXAMPLE } from '../utils/example-notice';
 import { ExtensionIcon, Hit } from './picture-parts';
 import './eatbid-panel.css';
 
@@ -33,8 +34,10 @@ export function EatbidPanel({
 export function PanelNotice() {
   return (
     <p data-slot='panel-notice'>
-      <b>예시중학교</b>
-      <span>육류, 기초금액 3,960,000원</span>
+      <b>{EXAMPLE.school}</b>
+      <span>
+        {EXAMPLE.item}, 기초금액 {EXAMPLE.baseAmount}원
+      </span>
     </p>
   );
 }
@@ -49,7 +52,7 @@ function RecommendationSlab({
   return (
     <div data-slot='panel-slab' data-tone='blue'>
       <p data-slot='panel-firm'>
-        <b>예시푸드</b> eatbid 추천
+        <b>{EXAMPLE.firm}</b> eatbid 추천
         {chip === undefined ? null : <span>{chip}</span>}
       </p>
       {children}
@@ -60,7 +63,7 @@ function RecommendationSlab({
 const FillButton = () => (
   <span data-slot='panel-button' data-look='fill'>
     <span>
-      <b>예시푸드</b> <b>금액 칸에 넣기</b>
+      <b>{EXAMPLE.firm}</b> <b>금액 칸에 넣기</b>
     </span>
   </span>
 );
@@ -77,8 +80,8 @@ export function ValuePanel({
     <>
       <PanelNotice />
       <RecommendationSlab chip={chip}>
-        <p data-slot='panel-value'>88.463%</p>
-        <p data-slot='panel-won'>3,503,135원</p>
+        <p data-slot='panel-value'>{EXAMPLE.rate}</p>
+        <p data-slot='panel-won'>{EXAMPLE.amount}원</p>
         {hit ? (
           <Hit place='fill'>
             <FillButton />

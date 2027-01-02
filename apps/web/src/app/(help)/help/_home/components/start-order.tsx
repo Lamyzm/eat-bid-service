@@ -8,6 +8,7 @@ import { GoogleMark } from '@/shell/auth/google-mark';
 
 import { HelpLink } from '@/app/(help)/help/_components/help-link';
 import { ExtensionIcon } from '@/app/(help)/help/_picture/components/picture-parts';
+import { EXAMPLE } from '@/app/(help)/help/_picture/utils/example-notice';
 import { START_ORDER } from '@/app/(help)/help/_utils/help-shelves';
 import './start-order.css';
 
@@ -35,7 +36,7 @@ const MINIS: Partial<Record<HelpArticleSlug, ReactNode>> = {
   ),
   'fill-amount': (
     <span data-slot='mini-value'>
-      <b>88.463%</b>
+      <b>{EXAMPLE.rate}</b>
       <span>금액 칸에 넣기</span>
     </span>
   )
@@ -46,7 +47,7 @@ export function StartOrder() {
     <ol data-slot='start-order'>
       {START_ORDER.map(({ title, href, slug }) => (
         <li key={href}>
-          <HelpLink href={href} old={slug === null}>
+          <HelpLink href={href}>
             <span>{title}</span>
             <span data-slot='start-mini' data-of={slug} aria-hidden='true'>
               {slug === null ? null : MINIS[slug]}

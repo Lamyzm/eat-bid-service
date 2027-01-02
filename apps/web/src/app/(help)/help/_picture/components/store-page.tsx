@@ -4,7 +4,7 @@
 import { Icons } from '@/shared/ui/icons';
 
 import { ExtensionIcon, From, Hit, Line, Until } from './picture-parts';
-import './site-page.css';
+import './store-page.css';
 
 /** 스토어의 확장 소개 화면이다. 추가한 뒤에는 단추가 바뀐다. */
 export function StorePage({ step }: { readonly step: 'add' | 'adding' }) {
@@ -18,7 +18,7 @@ export function StorePage({ step }: { readonly step: 'add' | 'adding' }) {
         {step === 'add' ? (
           <Hit place='store'>{add}</Hit>
         ) : (
-          <div data-slot='site-swap'>
+          <div data-slot='picture-swap'>
             <Until>{add}</Until>
             <From>
               <span data-slot='store-button' data-look='sky'>

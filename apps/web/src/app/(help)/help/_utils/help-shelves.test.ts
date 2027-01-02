@@ -2,16 +2,19 @@ import { describe, expect, test } from 'bun:test';
 
 import { HELP_ARTICLE_SLUGS, isHelpArticleSlug } from '@/routing/help';
 
-import { HELP_ARTICLES, HELP_SHELVES, HELP_TABS, START_ORDER, nextItem } from './help-shelves';
+import { articleTexts } from './help-article';
+import {
+  ALL_SHELVES,
+  HELP_ARTICLES,
+  HELP_SHELVES,
+  HELP_TABS,
+  START_ORDER,
+  nextItem,
+  shelfOfPath,
+  siblingsOf
+} from './help-shelves';
 
-const textsOf = (article: (typeof HELP_ARTICLES)[number]) => [
-  article.lead,
-  article.before ?? '',
-  ...(article.steps ?? []).flatMap(({ title, text }) => [title, text]),
-  ...(article.todo ?? []),
-  ...(article.facts ?? []),
-  ...(article.extra?.lines ?? [])
-];
+const nameOf = (pathname: string | null) => shelfOfPath(pathname)?.name ?? null;
 
 describe('도움말 글 묶음', () => {
   test('주소마다 글이 하나씩 있다', () => {
@@ -19,7 +22,7 @@ describe('도움말 글 묶음', () => {
   });
 
   test('글 속의 링크는 모두 있는 글을 가리킨다', () => {
-    const linked = HELP_ARTICLES.flatMap(textsOf).flatMap((text) =>
+    const linked = HELP_ARTICLES.flatMap(articleTexts).flatMap((text) =>
       [...text.matchAll(/\]\(([^)]+)\)/g)].map(([, slug]) => slug ?? '')
     );
     expect(linked.length).toBeGreaterThan(0);
@@ -32,6 +35,26 @@ describe('도움말 글 묶음', () => {
       ...(extra === undefined ? [] : [extra.id])
     ]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('모든 글은 묶음 하나에만 들어 있다', () => {
+    const shelved = ALL_SHELVES.flatMap(({ items }) => items.flatMap(({ slug }) => slug ?? []));
+    expect(shelved.toSorted()).toEqual(HELP_ARTICLES.map(({ slug }) => slug).toSorted());
+  });
+
+  test('지금 묶음은 글과 문제 해결 화면에서만 정해진다', () => {
+    expect(nameOf('/help/install')).toBe('처음 시작하기');
+    expect(nameOf('/help/value-not-yet')).toBe('문제 해결');
+    expect(nameOf('/help/trouble')).toBe('문제 해결');
+    expect([nameOf('/help'), nameOf('/help/zzzz'), nameOf(null)]).toEqual([null, null, null]);
+  });
+
+  test('문제 해결 글 옆에는 같은 갈래만 서고 나머지는 모아 둔 화면으로 잇는다', () => {
+    const { name, items, more } = siblingsOf('value-not-yet');
+    expect(name).toBe('값이 안 나올 때');
+    expect(items.map(({ slug }) => slug)).toEqual(['value-not-yet', 'value-not-offered']);
+    expect(more).toBe('/help/trouble');
+    expect(siblingsOf('value-pass-waiting')).toMatchObject({ name: '처음 시작하기', more: null });
   });
 
   test('탭은 다섯이고 빈 묶음이 없다', () => {
@@ -47,7 +70,9 @@ describe('도움말 글 묶음', () => {
 
   test('처음 쓰는 차례는 로그인에서 값 넣기까지 이어진다', () => {
     const walked = [START_ORDER[0]?.title ?? ''];
-    for (const { slug } of START_ORDER.slice(0, -1)) walked.push(nextItem(slug ?? '')?.title ?? '');
+    for (const { slug } of START_ORDER.slice(0, -1)) {
+      walked.push(slug === null ? '' : (nextItem(slug)?.title ?? ''));
+    }
     expect(walked).toEqual(START_ORDER.map(({ title }) => title));
     expect(walked.at(-1)).toBe('eaT에서 값 넣기');
   });

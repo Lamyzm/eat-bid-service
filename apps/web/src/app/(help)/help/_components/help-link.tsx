@@ -4,15 +4,14 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
-import type { HelpLinkRoute } from '@/routing/help';
+import { isOldGuideRoute, type HelpLinkRoute } from '@/routing/help';
 
 export function HelpLink({
   href,
-  old,
   children,
   ...props
-}: Omit<ComponentProps<'a'>, 'href'> & { readonly href: HelpLinkRoute; readonly old: boolean }) {
-  return old ? (
+}: Omit<ComponentProps<'a'>, 'href'> & { readonly href: HelpLinkRoute }) {
+  return isOldGuideRoute(href) ? (
     <a href={href} {...props}>
       {children}
     </a>

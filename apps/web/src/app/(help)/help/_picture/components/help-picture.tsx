@@ -5,6 +5,8 @@ import { CUSTOMER_STATES, customerStateCopy } from '@eatbid/state-words';
 import type { ReactNode } from 'react';
 
 import type { HelpPictureName } from '@/app/(help)/help/_utils/help-article';
+import { EXAMPLE } from '../utils/example-notice';
+import { EAT_WINDOW, SITE_WINDOW, STORE_WINDOW } from '../utils/window-places';
 import { Door, EatDetail, EatList } from './eat-page';
 import { EatbidPanel, StateSlab, ValuePanel } from './eatbid-panel';
 import { ExtensionIcon, From, Hit, Until } from './picture-parts';
@@ -12,10 +14,6 @@ import { PicturePlayer } from './picture-player';
 import { PictureWindow, PuzzleIcon } from './picture-window';
 import { BeginPage, LoginPage, RegisterPage } from './site-page';
 import { ConfirmPop, ExtensionListPop, StorePage } from './store-page';
-
-const EAT = { tab: 'eaT', address: 'ns.eat.co.kr' } as const;
-const SITE = { tab: 'eatbid', address: 'eatbid.net' } as const;
-const STORE = { tab: 'eatbid', address: 'chromewebstore.google.com' } as const;
 
 const SIGN_IN = {
   title: customerStateCopy('eatbid.sign-in').title,
@@ -40,7 +38,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     label: 'eatbid 로그인 화면에서 Google로 로그인을 누르면 Google로 넘어가는 모습',
     moves: true,
     picture: (
-      <PictureWindow {...SITE} mark={null}>
+      <PictureWindow {...SITE_WINDOW} mark={null}>
         <LoginPage />
       </PictureWindow>
     )
@@ -49,16 +47,16 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     label: '처음 로그인한 화면에서 시작하기를 누르면 내 계정이 열리는 모습',
     moves: true,
     picture: (
-      <PictureWindow {...SITE} mark={null}>
+      <PictureWindow {...SITE_WINDOW} mark={null}>
         <BeginPage />
       </PictureWindow>
     )
   },
   register: {
-    label: '사업자등록번호를 적고 사업장 추가를 누르면 예시푸드가 등록되는 모습',
+    label: `사업자등록번호를 적고 사업장 추가를 누르면 ${EXAMPLE.firm}가 등록되는 모습`,
     moves: true,
     picture: (
-      <PictureWindow {...SITE} mark={null}>
+      <PictureWindow {...SITE_WINDOW} mark={null}>
         <RegisterPage />
       </PictureWindow>
     )
@@ -67,7 +65,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     label: '크롬 웹 스토어에서 Chrome에 추가를 누르면 확인 창이 뜨는 모습',
     moves: true,
     picture: (
-      <PictureWindow {...STORE} mark={null} over={<ConfirmPop hit={false} />}>
+      <PictureWindow {...STORE_WINDOW} mark={null} over={<ConfirmPop hit={false} />}>
         <StorePage step='add' />
       </PictureWindow>
     )
@@ -76,7 +74,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     label: '확인 창에서 취소 왼쪽의 확장 프로그램 추가를 누르면 설치되는 모습',
     moves: true,
     picture: (
-      <PictureWindow {...STORE} mark={null} over={<ConfirmPop hit />}>
+      <PictureWindow {...STORE_WINDOW} mark={null} over={<ConfirmPop hit />}>
         <StorePage step='adding' />
       </PictureWindow>
     )
@@ -86,7 +84,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     moves: true,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         mark={null}
         puzzle={
           <Hit place='puzzle'>
@@ -104,7 +102,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     moves: true,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         mark={
           <span data-from=''>
             <ExtensionIcon />
@@ -120,7 +118,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     label: '주소창 오른쪽에 파란 e 단추가 보이는 모습',
     moves: false,
     picture: (
-      <PictureWindow {...EAT} mark={markHit(true)}>
+      <PictureWindow {...EAT_WINDOW} mark={markHit(true)}>
         <EatList still />
       </PictureWindow>
     )
@@ -130,7 +128,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     moves: true,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         mark={markHit(false)}
         panel={
           <EatbidPanel opens>
@@ -143,10 +141,10 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     )
   },
   'eat-list': {
-    label: 'eaT 공고 목록에서 예시중학교 공고를 누르면 공고 상세 화면이 열리는 모습',
+    label: `eaT 공고 목록에서 ${EXAMPLE.school} 공고를 누르면 공고 상세 화면이 열리는 모습`,
     moves: true,
     picture: (
-      <PictureWindow {...EAT}>
+      <PictureWindow {...EAT_WINDOW}>
         <Until>
           <EatList />
         </Until>
@@ -158,12 +156,11 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     )
   },
   'eat-door': {
-    label:
-      'eaT 공고 상세 화면 오른쪽의 eatbid 열기를 누르면 옆에 예시푸드의 eatbid 추천이 나오는 모습',
+    label: `eaT 공고 상세 화면 오른쪽의 eatbid 열기를 누르면 옆에 ${EXAMPLE.firm}의 eatbid 추천이 나오는 모습`,
     moves: true,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         panel={
           <EatbidPanel opens>
             <ValuePanel />
@@ -178,11 +175,11 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     )
   },
   'eat-fill': {
-    label: '금액 칸에 넣기를 누르면 왼쪽 eaT 입찰금액 칸에 3,503,135원이 들어가는 모습',
+    label: `금액 칸에 넣기를 누르면 왼쪽 eaT 입찰금액 칸에 ${EXAMPLE.amount}원이 들어가는 모습`,
     moves: true,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         panel={
           <EatbidPanel>
             <ValuePanel hit />
@@ -194,11 +191,11 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     )
   },
   'eat-amount': {
-    label: 'eaT 입찰금액 칸에 3,503,135원이 들어가 있는 모습',
+    label: `eaT 입찰금액 칸에 ${EXAMPLE.amount}원이 들어가 있는 모습`,
     moves: false,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         panel={
           <EatbidPanel>
             <ValuePanel />
@@ -214,7 +211,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
     moves: false,
     picture: (
       <PictureWindow
-        {...EAT}
+        {...EAT_WINDOW}
         panel={
           <EatbidPanel>
             <StateSlab title={SIGN_IN.title} note={null} action={SIGN_IN.action} help />

@@ -1,0 +1,71 @@
+/* 글의 차례 세 꼴 — 그림이 붙는 단계, 번호 목록, 사실 — 이다(#1713). 제목 크기는 글(`help-article.css`)이 정한다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-steps'] > li {
+  padding-top: 3.75rem;
+  @variant max-md {
+    padding-top: 3rem;
+  }
+  > h2 {
+    display: flex;
+    gap: 0.875rem;
+    @variant max-md {
+      gap: 0.625rem;
+    }
+    > span {
+      flex: none;
+      color: var(--eb-brand-strong);
+    }
+    > b {
+      font-weight: inherit;
+    }
+  }
+  > p {
+    margin: 0.625rem 0 1.375rem;
+    font-size: 1.3125rem;
+    text-wrap: pretty;
+    @variant max-md {
+      font-size: 1.25rem;
+    }
+  }
+}
+[data-slot='help-steps'] mark {
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--eb-line-2);
+  color: inherit;
+}
+[data-slot='help-todo'] {
+  margin-top: 1.75rem;
+  > li {
+    display: flex;
+    gap: 0.875rem;
+    padding: 1.125rem 0;
+    border-bottom: 1px solid var(--eb-line);
+    font-size: 1.3125rem;
+    line-height: 1.5;
+    > span {
+      flex: none;
+      width: 1.5rem;
+      color: var(--eb-brand-strong);
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.3125;
+    }
+  }
+}
+[data-slot='help-facts'] {
+  margin-top: 1.75rem;
+  > li {
+    padding: 1.125rem 0;
+    border-bottom: 1px solid var(--eb-line);
+    font-size: 1.3125rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+}
+[data-slot='help-todo'] + [data-slot='help-facts'] {
+  margin-top: 0;
+}

@@ -1,7 +1,7 @@
 /**
  * @module 책임: 도움말 글 한 장의 꼴을 정한다(#1713). 글 속의 표시는 둘이다. `**이름**`은 화면에 보이는 단추 이름이고, `[글](이름)`은 다른 도움말 글로 가는 링크다.
  */
-import type { HelpArticleSlug } from '@/routing/help';
+import type { HelpArticleRoute, HelpArticleSlug } from '@/routing/help';
 
 /** 움직이거나 서 있는 그림의 이름이다. 모습은 `_picture`가 갖는다. */
 export type HelpPictureName =
@@ -28,12 +28,18 @@ export interface HelpStep {
   readonly picture?: HelpPictureName;
 }
 
-/** 단계가 아닌 덧붙임이다. 엣지처럼 일부 사람에게만 필요한 것을 글 끝에 둔다. */
-export interface HelpExtra {
-  readonly id: string;
+/** 다른 글로 가는 행 하나다. `note`는 그 글이 어느 자리의 일인지 말한다. */
+export interface HelpRow {
   readonly title: string;
-  readonly lines: readonly string[];
+  readonly note: string;
+  readonly href: HelpArticleRoute;
 }
+
+/** 단계가 아닌 덧붙임이다. 엣지처럼 일부 사람에게만 필요한 차례(`lines`)나, 막힌 사람이 갈 글(`rows`)을 글 끝에 둔다. */
+export type HelpExtra = { readonly id: string; readonly title: string } & (
+  | { readonly lines: readonly string[] }
+  | { readonly rows: readonly HelpRow[] }
+);
 
 export interface HelpArticle {
   readonly slug: HelpArticleSlug;
@@ -50,4 +56,27 @@ export interface HelpArticle {
   readonly extra?: HelpExtra;
   /** 찾기에서 이 글로 이어 줄 낱말이다. 제목과 본문에 없는 것만 적는다. */
   readonly words?: string;
+}
+
+/** 제목을 뺀, 글에 적힌 모든 글이다. 찾기와 링크 검사가 함께 읽는다. 글에 자리를 더하면 여기에도 더해야 찾을 수 있다. */
+export function articleTexts({
+  lead,
+  before,
+  steps = [],
+  todo = [],
+  facts = [],
+  extra
+}: HelpArticle): readonly string[] {
+  return [
+    lead,
+    ...(before === undefined ? [] : [before]),
+    ...steps.flatMap(({ title, text }) => [title, text]),
+    ...todo,
+    ...facts,
+    ...(extra === undefined ? [] : [extra.title, ...extraTexts(extra)])
+  ];
+}
+
+function extraTexts(extra: HelpExtra): readonly string[] {
+  return 'lines' in extra ? extra.lines : extra.rows.map(({ title }) => title);
 }

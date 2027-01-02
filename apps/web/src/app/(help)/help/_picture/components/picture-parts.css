@@ -20,3 +20,7 @@
     stroke-linecap: round;
   }
 }
+/* 누르기 전과 뒤의 모습을 한 자리에 겹친다. */
+[data-slot='picture-swap'] {
+  display: grid;
+}

@@ -16,18 +16,13 @@
   }
 }
 [data-slot='install-get'] {
-  display: inline-flex;
   height: 4rem;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   padding: 0 2rem;
   border-radius: 1.125rem;
   background: var(--eb-tile-blue);
   color: var(--eb-tile-blue-ink);
   font-size: 1.375rem;
   font-weight: 800;
-  white-space: nowrap;
   @variant hover {
     background: var(--eb-tile-blue-action);
   }

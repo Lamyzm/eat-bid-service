@@ -7,6 +7,8 @@
   display: grid;
   width: 100%;
   max-width: var(--container-landing);
+  /* 짧은 글도 화면 한 장을 채운다. 옛 링크에서 넘어올 때 바닥글이 화면 안으로 올라오며 밀리지 않는다. */
+  min-height: 100dvh;
   grid-template-columns: 14rem minmax(0, 46.5rem) 13rem;
   align-items: start;
   justify-content: space-between;
@@ -35,8 +37,8 @@
   outline-offset: 2px;
 }
 
-[data-slot='help-siblings'],
-[data-slot='help-contents'] {
+/* 왼쪽 글 목록과 오른쪽 차례(`_steps`)는 같은 높이에 붙는다. */
+[data-slot='help-page'] > nav {
   position: sticky;
   top: calc(var(--workspace-header-height) + 2.75rem);
   line-height: 1.4;
@@ -71,38 +73,6 @@
     }
   }
 }
-[data-slot='help-contents'] {
-  @variant max-xl {
-    display: none;
-  }
-  ol {
-    margin-top: 0.625rem;
-    counter-reset: place;
-  }
-  a {
-    display: flex;
-    gap: 0.625rem;
-    padding: 0.5625rem 0;
-    color: var(--eb-ink-2);
-    font-size: 1.125rem;
-    @variant hover {
-      color: var(--eb-ink-1);
-    }
-    &[aria-current] {
-      color: var(--eb-brand-strong);
-      font-weight: 800;
-    }
-  }
-  li a {
-    counter-increment: place;
-    &::before {
-      content: counter(place);
-      flex: none;
-      width: 0.75rem;
-      font-weight: 800;
-    }
-  }
-}
 
 [data-slot='help-where'] {
   display: none;
@@ -122,6 +92,15 @@
     line-height: 1.2;
     @variant max-md {
       font-size: 2.25rem;
+    }
+  }
+  h2 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.3;
+    @variant max-md {
+      font-size: 1.625rem;
     }
   }
   p > a {
@@ -152,82 +131,6 @@
   font-size: 1.25rem;
 }
 
-[data-slot='help-steps'] > li {
-  padding-top: 3.75rem;
-  @variant max-md {
-    padding-top: 3rem;
-  }
-  > h2 {
-    display: flex;
-    gap: 0.875rem;
-    @variant max-md {
-      gap: 0.625rem;
-    }
-    > span {
-      flex: none;
-      color: var(--eb-brand-strong);
-    }
-    > b {
-      font-weight: inherit;
-    }
-  }
-  > p {
-    margin: 0.625rem 0 1.375rem;
-    font-size: 1.3125rem;
-    text-wrap: pretty;
-    @variant max-md {
-      font-size: 1.25rem;
-    }
-  }
-}
-:is([data-slot='help-steps'] > li, [data-slot='help-tail']) > h2 {
-  font-size: 1.875rem;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.3;
-  @variant max-md {
-    font-size: 1.625rem;
-  }
-}
-[data-slot='help-steps'] mark {
-  padding: 0 0.3em;
-  border-radius: 0.3em;
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--eb-line-2);
-  color: inherit;
-}
-[data-slot='help-todo'] {
-  margin-top: 1.75rem;
-  > li {
-    display: flex;
-    gap: 0.875rem;
-    padding: 1.125rem 0;
-    border-bottom: 1px solid var(--eb-line);
-    font-size: 1.3125rem;
-    line-height: 1.5;
-    > span {
-      flex: none;
-      width: 1.5rem;
-      color: var(--eb-brand-strong);
-      font-size: 1.5rem;
-      font-weight: 800;
-      line-height: 1.3125;
-    }
-  }
-}
-[data-slot='help-facts'] {
-  margin-top: 1.75rem;
-  > li {
-    padding: 1.125rem 0;
-    border-bottom: 1px solid var(--eb-line);
-    font-size: 1.3125rem;
-    line-height: 1.5;
-    text-wrap: pretty;
-  }
-}
-[data-slot='help-todo'] + [data-slot='help-facts'] {
-  margin-top: 0;
-}
 [data-slot='help-tail'] {
   margin-top: 5.25rem;
   @variant max-md {

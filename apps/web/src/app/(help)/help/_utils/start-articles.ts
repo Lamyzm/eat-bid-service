@@ -17,19 +17,19 @@ export const INSTALL_ARTICLE: HelpArticle = {
     {
       id: 'confirm',
       title: '**확장 프로그램 추가**를 눌러요',
-      text: '진한 파란색 단추는 **취소**예요. 그 왼쪽 단추를 눌러요.',
+      text: '왼쪽 단추예요. 진한 파란색 단추는 **취소**라서 누르지 않아요.',
       picture: 'confirm'
     },
     {
       id: 'puzzle',
       title: '퍼즐 모양 단추를 눌러요',
-      text: '주소창 오른쪽에 있어요. 누르면 설치한 확장이 나와요.',
+      text: '주소창 오른쪽에 있어요. 누르면 설치한 확장 목록이 나와요.',
       picture: 'puzzle'
     },
     {
       id: 'pin',
       title: 'eatbid 옆 압정을 눌러요',
-      text: '압정이 없으면 점 세 개를 누르고 **툴바에 고정**을 눌러요.',
+      text: '압정이 없으면 eatbid 옆 점 세 개를 누르고 **툴바에 고정**을 눌러요.',
       picture: 'pin'
     },
     {
@@ -72,7 +72,7 @@ export const START_ARTICLES: readonly HelpArticle[] = [
       {
         id: 'register',
         title: '**사업장 추가**를 눌러요',
-        text: '사업자번호 숫자 10자리를 적고 눌러요. 사업장이 여럿이면 하나씩 더 추가해요.',
+        text: '사업자번호 숫자 10자리를 적고 이 단추를 눌러요. 사업장이 여럿이면 하나씩 더 추가해요.',
         picture: 'register'
       }
     ]

@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 
 import { HelpLink } from '@/app/(help)/help/_components/help-link';
-import { HELP_SHELVES, TROUBLE_SHELF } from '@/app/(help)/help/_utils/help-shelves';
+import { ALL_SHELVES } from '@/app/(help)/help/_utils/help-shelves';
 
 export function HelpSheet({ pathname }: { readonly pathname: string | null }) {
   // 연 화면의 주소를 든다. 다른 글로 옮기면 주소가 달라져 저절로 닫힌다.
@@ -42,15 +42,14 @@ export function HelpSheet({ pathname }: { readonly pathname: string | null }) {
         {open ? '닫기' : '목록'}
       </CollapsibleTrigger>
       <CollapsibleContent data-slot='help-sheet-list' render={<nav aria-label='전체 도움말' />}>
-        {[...HELP_SHELVES, TROUBLE_SHELF].map(({ id, name, items }) => (
+        {ALL_SHELVES.map(({ id, name, items }) => (
           <section key={id}>
             <h2>{name}</h2>
             <ul>
-              {items.map(({ title, href, slug }) => (
+              {items.map(({ title, href }) => (
                 <li key={href}>
                   <HelpLink
                     href={href}
-                    old={slug === null}
                     aria-current={href === pathname ? 'page' : undefined}
                     onClick={close}
                   >

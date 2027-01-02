@@ -12,7 +12,7 @@ import {
 } from '@/routing/help';
 
 import type { HelpArticle } from './help-article';
-import { SIGN_ARTICLES } from './help-signs';
+import { HELP_SIGN_GROUPS, SIGN_ARTICLES } from './help-signs';
 import { PASS_ARTICLES } from './pass-articles';
 import { START_ARTICLES } from './start-articles';
 import { VALUE_ARTICLES } from './value-articles';
@@ -20,7 +20,7 @@ import { VALUE_ARTICLES } from './value-articles';
 export interface ShelfItem {
   readonly title: string;
   readonly href: HelpLinkRoute;
-  /** 옛 사용 설명서에 있는 글이면 null이다. 주소의 `#`을 브라우저가 읽어야 해서 화면 안에서 넘기지 않고 새로 연다. */
+  /** 옛 사용 설명서에 있는 글이면 null이다. */
   readonly slug: HelpArticleSlug | null;
 }
 
@@ -84,32 +84,60 @@ export const TROUBLE_SHELF: Shelf = {
   items: SIGN_ARTICLES.map(here)
 };
 
+export const ALL_SHELVES: readonly Shelf[] = [...HELP_SHELVES, TROUBLE_SHELF];
+
 export interface HelpTab {
   readonly id: string;
   readonly name: string;
   readonly href: HelpLinkRoute;
-  /** 첫 글이 옛 설명서에 있는 묶음이다. */
-  readonly old: boolean;
 }
 
 /** 탭을 누르면 그 묶음의 첫 글이 열린다. `문제 해결`만 뜬 글을 모두 모은 화면이 있다. */
 export const HELP_TABS: readonly HelpTab[] = [
   ...HELP_SHELVES.flatMap(({ id, name, items: [first] }) =>
-    first === undefined ? [] : [{ id, name, href: first.href, old: first.slug === null }]
+    first === undefined ? [] : [{ id, name, href: first.href }]
   ),
-  { id: TROUBLE_SHELF.id, name: TROUBLE_SHELF.name, href: HELP_TROUBLE_PATH, old: false }
+  { id: TROUBLE_SHELF.id, name: TROUBLE_SHELF.name, href: HELP_TROUBLE_PATH }
 ];
 
-export function shelfOf(slug: string): Shelf {
-  return (
-    HELP_SHELVES.find(({ items }) => items.some((item) => item.slug === slug)) ?? TROUBLE_SHELF
-  );
+const has =
+  (slug: string) =>
+  ({ items }: Shelf) =>
+    items.some((item) => item.slug === slug);
+
+/** 글이 든 묶음이다. 모든 글은 묶음 하나에 들어 있다(시험이 지킨다). */
+export function shelfOf(slug: HelpArticleSlug): Shelf {
+  const shelf = ALL_SHELVES.find(has(slug));
+  if (shelf === undefined) throw new Error(`도움말 글 ${slug}이 어느 묶음에도 없다`);
+  return shelf;
 }
 
-/** 지금 주소의 묶음이다. 첫 화면과 아직 모르는 주소면 null이다. */
+/** 지금 주소의 묶음이다. 첫 화면, 없는 글, 아직 모르는 주소면 null이다. */
 export function shelfOfPath(pathname: string | null): Shelf | null {
+  if (pathname === HELP_TROUBLE_PATH) return TROUBLE_SHELF;
   const slug = pathname?.startsWith(`${HELP_PATH}/`) ? pathname.slice(HELP_PATH.length + 1) : null;
-  return slug === null ? null : shelfOf(slug);
+  return slug === null ? null : (ALL_SHELVES.find(has(slug)) ?? null);
+}
+
+export interface Siblings {
+  readonly name: string;
+  readonly items: readonly ShelfItem[];
+  /** 여기 없는 같은 묶음의 글을 모은 화면이다. */
+  readonly more: typeof HELP_TROUBLE_PATH | null;
+}
+
+/** 글 옆에 세울 글 목록이다. `문제 해결`은 글이 많아 같은 갈래만 세우고, 나머지는 모아 둔 화면으로 잇는다. */
+export function siblingsOf(slug: HelpArticleSlug): Siblings {
+  const shelf = shelfOf(slug);
+  const { name, items } = shelf;
+  const group = HELP_SIGN_GROUPS.find(({ signs }) => signs.some((sign) => sign.slug === slug));
+  // 이용권을 처음 받는 글은 뜬 글의 답이면서 `처음 시작하기`의 글이다. 묶음이 먼저다.
+  if (group === undefined || shelf !== TROUBLE_SHELF) return { name, items, more: null };
+  return {
+    name: group.title,
+    items: items.filter((item) => group.signs.some((sign) => sign.slug === item.slug)),
+    more: HELP_TROUBLE_PATH
+  };
 }
 
 /** 처음 쓰는 차례 네 단계다. 마지막은 `값 넣기` 묶음의 첫 글이다. */
@@ -119,7 +147,7 @@ export const START_ORDER: readonly ShelfItem[] = [
 ].map(here);
 
 /** 글 끝에서 이어 볼 글이다. 처음 쓰는 차례가 먼저이고, 그 밖에는 같은 묶음의 다음 글이다. 문제 해결 글은 하나로 끝난다. */
-export function nextItem(slug: string): ShelfItem | null {
+export function nextItem(slug: HelpArticleSlug): ShelfItem | null {
   const shelf = shelfOf(slug);
   if (shelf === TROUBLE_SHELF) return null;
   for (const items of [START_ORDER, shelf.items]) {

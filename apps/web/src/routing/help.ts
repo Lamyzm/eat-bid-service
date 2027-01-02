@@ -68,15 +68,21 @@ export const OLD_GUIDE_STEPS = {
 } as const;
 type OldGuideStep = (typeof OLD_GUIDE_STEPS)[keyof typeof OLD_GUIDE_STEPS];
 
-type OldGuideRoute = `/guide#${OldGuideStep}`;
+const OLD_GUIDE = '/guide#';
+type OldGuideRoute = `${typeof OLD_GUIDE}${OldGuideStep}`;
 
 export function buildOldGuideRoute(step: OldGuideStep): OldGuideRoute {
-  return `/guide#${step}`;
+  return `${OLD_GUIDE}${step}`;
 }
 
 type HelpRoute = typeof HELP_PATH | typeof HELP_TROUBLE_PATH | HelpArticleRoute;
 /** 도움말 안의 링크가 가는 모든 주소다. */
 export type HelpLinkRoute = HelpRoute | OldGuideRoute;
+
+/** 옛 사용 설명서에 남은 글의 주소인지 답한다. */
+export function isOldGuideRoute(route: HelpLinkRoute): route is OldGuideRoute {
+  return route.startsWith(OLD_GUIDE);
+}
 
 /** 옛 도움말이 묶음마다 쓰던 이름이다. 네 묶음은 모두 화면에 뜬 글의 답이었다. */
 const OLD_GROUPS = ['values', 'accounts', 'businesses', 'passes'] as const;

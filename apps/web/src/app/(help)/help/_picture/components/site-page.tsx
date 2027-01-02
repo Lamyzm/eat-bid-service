@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { GoogleMark } from '@/shell/auth/google-mark';
 import { BrandMark } from '@/shell/layout/brand-mark';
 
+import { EXAMPLE } from '../utils/example-notice';
 import { From, Hit, Line, Until } from './picture-parts';
 import './site-page.css';
 
@@ -46,7 +47,7 @@ export function LoginPage() {
   return (
     <SitePage title='로그인 · 가입'>
       <p>가입도 Google 계정으로 해요.</p>
-      <div data-slot='site-swap'>
+      <div data-slot='picture-swap'>
         <Until>
           <Hit place='site-button'>
             <SiteButton look='blue'>
@@ -101,16 +102,14 @@ export function BeginPage() {
   );
 }
 
-const BUSINESS_NUMBER = '900-00-10023';
-
 export function RegisterPage() {
   return (
     <SitePage title='사업장'>
       <div data-slot='site-card'>
         <span>사업자등록번호</span>
-        <div data-slot='site-swap'>
+        <div data-slot='picture-swap'>
           <Until>
-            <span data-slot='site-field'>{BUSINESS_NUMBER}</span>
+            <span data-slot='site-field'>{EXAMPLE.businessNumber}</span>
           </Until>
           <From>
             <span data-slot='site-field' data-empty=''>
@@ -123,8 +122,8 @@ export function RegisterPage() {
         </Hit>
       </div>
       <p data-slot='site-business' data-from=''>
-        <b>예시푸드</b>
-        <span>{BUSINESS_NUMBER}</span>
+        <b>{EXAMPLE.firm}</b>
+        <span>{EXAMPLE.businessNumber}</span>
       </p>
     </SitePage>
   );

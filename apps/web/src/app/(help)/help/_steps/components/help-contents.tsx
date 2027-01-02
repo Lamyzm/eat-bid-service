@@ -2,6 +2,7 @@
 'use client';
 
 import { useReadingPlace } from '../hooks/use-reading-place';
+import './help-contents.css';
 
 export interface HelpPlace {
   readonly id: string;

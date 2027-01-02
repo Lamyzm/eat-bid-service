@@ -2,6 +2,7 @@
  * @module 책임: 그림 속 eaT 공고 목록과 공고 상세, 그 옆에 확장이 그리는 `eatbid 열기` 단추를 그린다(#1713). eaT 화면은 실제와 똑같지 않은 예시라 그림 안에 `예시 화면`이라고
  * 적고, 입찰 단추는 그리지 않는다.
  */
+import { EXAMPLE } from '../utils/example-notice';
 import { Hit, Line } from './picture-parts';
 import './eat-page.css';
 
@@ -27,8 +28,8 @@ function OtherNotice({ wide }: { readonly wide: 'middle' | 'long' }) {
 export function EatList({ still = false }: { readonly still?: boolean }) {
   const mine = (
     <div data-slot='eat-row'>
-      <b>예시중학교</b>
-      <span>육류</span>
+      <b>{EXAMPLE.school}</b>
+      <span>{EXAMPLE.item}</span>
     </div>
   );
   return (
@@ -50,7 +51,7 @@ function AmountField({ amount }: { readonly amount: Amount }) {
   const field = (
     <span data-slot='eat-field'>
       {amount === 'empty' ? null : (
-        <b data-from={amount === 'filling' ? '' : undefined}>3,503,135</b>
+        <b data-from={amount === 'filling' ? '' : undefined}>{EXAMPLE.amount}</b>
       )}
       {amount === 'filling' ? <i data-slot='eat-field-done' data-from='' /> : null}
     </span>
@@ -71,11 +72,11 @@ export function EatDetail({ amount = 'empty' }: { readonly amount?: Amount }) {
       <dl>
         <div>
           <dt>기관</dt>
-          <dd>예시중학교</dd>
+          <dd>{EXAMPLE.school}</dd>
         </div>
         <div>
           <dt>기초금액</dt>
-          <dd>3,960,000원</dd>
+          <dd>{EXAMPLE.baseAmount}원</dd>
         </div>
         <div>
           <dt>입찰금액</dt>

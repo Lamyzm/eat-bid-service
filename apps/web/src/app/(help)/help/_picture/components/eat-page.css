@@ -149,6 +149,11 @@
   [data-slot='eat-row'] {
     padding: 0 6px;
   }
+  /* 칸 옆의 `원`을 덮지 않게 테를 가늘게 두른다. */
+  [data-slot='picture-hit'][data-place='field'] > [data-slot='hit-ring'] {
+    inset: -3px;
+    box-shadow: 0 0 0 4px var(--figure-point);
+  }
   [data-slot='eat-field'] {
     width: 100px;
     height: 40px;

@@ -17,7 +17,7 @@ import { findHelp } from '../utils/find-help';
 import './help-find.css';
 
 const SHOWN = 6;
-const NONE = '맞는 글이 없어요. 짧은 낱말로 다시 찾아 보세요.';
+const NONE = '맞는 글이 없어요. 짧은 단어로 다시 찾아보세요.';
 
 // 한글을 조합하는 중의 엔터와 Esc는 글자를 정하는 글쇠다.
 const pressed = (event: KeyboardEvent, key: string) =>
@@ -94,12 +94,11 @@ export function HelpFind({ size }: { readonly size: 'big' | 'small' }) {
               <p>{NONE}</p>
             ) : (
               <ul>
-                {found.map(({ title, href, old }) => (
+                {found.map(({ title, href }) => (
                   <li key={href}>
                     {/* 누르는 순간 초점이 칸을 떠나면 목록이 먼저 닫혀 누른 링크가 사라진다. */}
                     <HelpLink
                       href={href}
-                      old={old}
                       onKeyDown={closeOnEscape}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={picked}

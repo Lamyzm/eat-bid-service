@@ -10,12 +10,19 @@ import { SidePanelTooOld } from '@/entities/extension-support/components/side-pa
 import { useAddPlace } from '@/entities/extension-support/hooks/use-add-place';
 import { useIsEdge } from '@/entities/extension-support/hooks/use-browser-kind';
 import { CHROME_DOWNLOAD_URL, EXTENSION_STORE_URL } from '@/shared/lib/external-urls';
+import { buttonVariants } from '@/shared/ui/button';
 
 import './store-button.css';
 
 function BigLink({ href, children }: { readonly href: string; readonly children: ReactNode }) {
   return (
-    <a data-slot='install-get' href={href} target='_blank' rel='noopener noreferrer'>
+    <a
+      data-slot='install-get'
+      className={buttonVariants()}
+      href={href}
+      target='_blank'
+      rel='noopener noreferrer'
+    >
       {children}
       <span className='sr-only'> (새 탭)</span>
     </a>
@@ -44,8 +51,7 @@ function Act() {
         <>
           <BigLink href={EXTENSION_STORE_URL}>{edge ? '엣지에 추가' : '크롬에 추가'}</BigLink>
           <p>
-            크롬 웹 스토어가 새 탭에 열려요.{' '}
-            <strong>1번과 2번대로 하고 이 화면으로 돌아와요.</strong>
+            크롬 웹 스토어가 새 탭에 열려요. <strong>1번과 2번을 하고 이 화면으로 돌아와요.</strong>
           </p>
         </>
       );
