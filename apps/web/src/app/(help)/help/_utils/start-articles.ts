@@ -17,7 +17,7 @@ export const INSTALL_ARTICLE: HelpArticle = {
     {
       id: 'confirm',
       title: '**확장 프로그램 추가**를 눌러요',
-      text: '왼쪽 단추예요. 진한 파란색 단추는 **취소**라서 누르지 않아요.',
+      text: '왼쪽 단추예요. 진한 파란색 단추를 누르면 설치가 취소돼요.',
       picture: 'confirm'
     },
     {

@@ -9,7 +9,7 @@ export function HelpTrouble() {
   return (
     <section data-slot='help-trouble' aria-labelledby={TITLE_ID}>
       <h1 id={TITLE_ID}>문제 해결</h1>
-      <p>화면에 뜬 글을 누르면 할 일이 나와요.</p>
+      <p>화면에 뜬 것과 같은 글을 누르면 할 일이 나와요.</p>
       <div>
         {HELP_SIGN_GROUPS.map(({ id, title, signs }) => (
           <section key={id}>

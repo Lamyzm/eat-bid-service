@@ -78,7 +78,7 @@ export const VALUE_ARTICLES: readonly HelpArticle[] = [
       {
         id: 'open-pin',
         title: '파란 e도 없으면 압정을 눌러요',
-        text: '퍼즐 모양 단추를 누르면 eatbid 옆에 압정이 있어요. 거기에 eatbid가 없으면 [크롬에 확장 설치하기](install)부터 해요.',
+        text: '퍼즐 모양 단추를 먼저 눌러요. 나온 목록의 eatbid 옆에 압정이 있어요. 목록에 eatbid가 없으면 [크롬에 확장 설치하기](install)부터 해요.',
         picture: 'pin'
       },
       {
