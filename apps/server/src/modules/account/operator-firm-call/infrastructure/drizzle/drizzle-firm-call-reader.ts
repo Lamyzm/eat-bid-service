@@ -74,10 +74,13 @@ function stateOf(row: StateRow): FirmCallState {
 }
 
 export class DrizzleFirmCallReader implements FirmCallReader {
-  async listedFirmIds(transaction: TransactionHandle): Promise<readonly bigint[]> {
-    return rows<{ supplier_party_id: string }>(await database(transaction).execute(sql`
-      select supplier_party_id::text from app.operator_call_list_entry order by position, added_at, supplier_party_id
-    `)).map((row) => identifier(row.supplier_party_id));
+  async listEntries(transaction: TransactionHandle): ReturnType<FirmCallReader["listEntries"]> {
+    return rows<{ supplier_party_id: string; has_phone: boolean }>(await database(transaction).execute(sql`
+      select entry.supplier_party_id::text, phone.supplier_party_id is not null as has_phone
+        from app.operator_call_list_entry entry
+        ${joinChosenFirmPhone(sql`entry.supplier_party_id`)}
+       order by entry.position, entry.added_at, entry.supplier_party_id
+    `)).map((row) => ({ supplierPartyId: identifier(row.supplier_party_id), hasPhone: row.has_phone }));
   }
 
   async states(transaction: TransactionHandle, supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, FirmCallState>> {

@@ -1,4 +1,4 @@
-/** @module 책임: 업체 전화번호를 지우기 전에 어느 번호인지 보이고 한 번 더 묻는 창을 그린다. 번호는 이력이 없어 지우면 다시 찾아 적어야 한다(#1689). */
+/** @module 책임: 칸의 번호를 지우기 전에 어느 번호인지 보이고 한 번 더 묻는 창을 그린다. 번호는 이력이 없어 지우면 다시 찾아 적어야 한다(#1689·#1685). */
 'use client';
 
 import { useEffect } from 'react';
@@ -16,12 +16,23 @@ import { Button } from '@/shared/ui/button';
 
 interface PhoneClearConfirmProps {
   readonly open: boolean;
+  /** 번호를 얻은 곳이다. */
+  readonly name: string;
   readonly phoneNumber: string;
+  /** 전화에 쓰는 번호다. 지우면 다른 번호를 골라야 전화한다. */
+  readonly chosen: boolean;
   readonly onClear: () => void;
   readonly onClose: () => void;
 }
 
-export function PhoneClearConfirm({ open, phoneNumber, onClear, onClose }: PhoneClearConfirmProps) {
+export function PhoneClearConfirm({
+  open,
+  name,
+  phoneNumber,
+  chosen,
+  onClear,
+  onClose
+}: PhoneClearConfirmProps) {
   const guard = useClickGuard();
   useEffect(() => {
     if (open) guard.start();
@@ -39,8 +50,14 @@ export function PhoneClearConfirm({ open, phoneNumber, onClear, onClose }: Phone
         <AppDialogHeader>
           <AppDialogTitle>번호 지우기</AppDialogTitle>
           <AppDialogDescription>
-            <span className='block tabular-nums'>{phoneNumber}</span>
-            <span className='mt-3 block text-ink-1'>번호와 번호 출처를 함께 지워요.</span>
+            <span className='block tabular-nums'>
+              {name} {phoneNumber}
+            </span>
+            {chosen ? (
+              <span className='mt-3 block text-ink-1'>
+                전화 걸 번호예요. 지우면 다른 번호를 골라야 전화할 수 있어요.
+              </span>
+            ) : null}
           </AppDialogDescription>
         </AppDialogHeader>
         <AppDialogFooter>

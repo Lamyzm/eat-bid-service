@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { OperatorCallResult } from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 
-import { CALL_RESULT_EFFECTS, firmSeat, groupedBySeat, holderAt, liveCallAt, sharesSeat, type FirmSeat } from "./call-rules";
+import { callOrder, CALL_RESULT_EFFECTS, firmSeat, groupedBySeat, holderAt, liveCallAt, sharesSeat, type FirmSeat } from "./call-rules";
 
 const instant = (text: string) => Temporal.Instant.from(text);
 
@@ -52,5 +52,12 @@ describe("업체 통화 규칙", () => {
     ]);
     expect(groupedBySeat([1n, 2n, 3n, 4n, 5n, 6n], (id) => seats.get(id) ?? null)).toEqual([1n, 5n, 2n, 3n, 4n, 6n]);
     expect(groupedBySeat([], () => null)).toEqual([]);
+  });
+
+  test("번호가 없는 업체는 지역과 품목이 같아도 번호가 있는 업체 뒤로 모으고, 그 안에서도 담은 차례와 묶음을 지킨다", () => {
+    const meat: FirmSeat = { areaCodeValueId: 900n, items: ["육류"] };
+    const seats = new Map([[1n, meat], [3n, meat], [4n, meat], [6n, meat]]);
+    const entries = [1n, 2n, 3n, 4n, 5n, 6n].map((supplierPartyId) => ({ supplierPartyId, hasPhone: [2n, 3n, 4n].includes(supplierPartyId) }));
+    expect(callOrder(entries, (id) => seats.get(id) ?? null)).toEqual([2n, 3n, 4n, 1n, 6n, 5n]);
   });
 });

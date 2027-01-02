@@ -20,6 +20,14 @@ export const firmLine = (page: Page, id: string) =>
   main(page).locator(`li[data-firm="${id}"]`).filter({ visible: true });
 export const lines = (page: Page) => main(page).locator('li[data-firm]');
 export const tiles = (page: Page) => main(page).getByRole('region', { name: '고른 업체' });
+/** 업체 한 곳 화면의 전화번호 판이다. */
+export const phonePanel = (page: Page) =>
+  main(page).getByRole('region', { name: '전화번호', exact: true });
+/** 전화할 곳에서 번호가 없는 업체를 고르면 서는 번호 칸이다. */
+export const phoneFinder = (page: Page) =>
+  tiles(page).getByRole('region', { name: '전화번호 찾기' });
+export const phoneCell = (inside: Locator, name: string) =>
+  inside.getByRole('listitem', { name, exact: true });
 export const callTab = (page: Page) =>
   main(page)
     .getByRole('navigation', { name: '업체 화면' })

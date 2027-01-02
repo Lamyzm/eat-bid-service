@@ -21,6 +21,7 @@ import { CALL_LIST_ROUTE } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { BackButton } from '@/shared/ui/back-button';
 import { buttonVariants } from '@/shared/ui/button';
+import { CopyValue } from '@/shared/ui/copy-value';
 import { Icons } from '@/shared/ui/icons';
 
 import { useCallSheet } from '../hooks/use-call-sheet';
@@ -50,10 +51,7 @@ export function FirmHead({ titleId, initialFirm, initialSheet }: FirmHeadProps) 
   const records = recordFirmsText(sheet.firm.seatRecordFirms);
   const toCall = { supplierPartyId: call.id, name, placeText: call.placeText };
   // 상호가 없으면 제목이 이미 사업자번호다.
-  const businessNumber =
-    firm.supplierLabel !== null && firm.businessNumber !== null
-      ? businessNumberText(firm.businessNumber)
-      : null;
+  const businessNumber = firm.supplierLabel === null ? null : firm.businessNumber;
   return (
     <header data-slot='firm-head' className='flex flex-wrap items-center gap-x-4 gap-y-2'>
       <BackButton
@@ -81,7 +79,20 @@ export function FirmHead({ titleId, initialFirm, initialSheet }: FirmHeadProps) 
         </div>
         <p className='flex flex-wrap gap-x-3 text-control text-ink-2 tabular-nums'>
           <span>{call.placeText}</span>
-          {businessNumber === null ? null : <span>사업자번호 {businessNumber}</span>}
+          {businessNumber === null ? null : (
+            <span>
+              사업자번호{' '}
+              {/* 업체를 찾는 다른 사이트에 붙여 넣는 값이라 하이픈을 뺀다. 열 자리만 받는 칸이 있다. */}
+              <CopyValue
+                chip
+                value={businessNumber}
+                label='사업자번호'
+                className='relative inline-flex items-baseline gap-2 rounded-focus after:absolute after:-inset-x-1 after:-inset-y-2'
+              >
+                {businessNumberText(businessNumber)}
+              </CopyValue>
+            </span>
+          )}
         </p>
       </div>
       {call.seatCustomers === null && records === null ? null : (

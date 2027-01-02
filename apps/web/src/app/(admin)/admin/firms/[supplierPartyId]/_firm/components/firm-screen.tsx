@@ -5,11 +5,18 @@
 import { Temporal } from '@eatbid/domain';
 import type { ReactNode } from 'react';
 
-import type { OperatorFirmLedgerRead, OperatorFirmV1Response } from '@/api/operator';
+import type {
+  OperatorFirmLedgerRead,
+  OperatorFirmPhonesV1Response,
+  OperatorFirmV1Response
+} from '@/api/operator';
 import type { OperatorCallSheetV1Response } from '@/api/operator-calls';
 import { AwardTile } from '@/app/(admin)/admin/firms/_listed-firm/components/award-tile';
 import { NextRankTile } from '@/app/(admin)/admin/firms/_listed-firm/components/next-rank-tile';
 import { periodName } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
+import { PhonePanel } from '@/app/(admin)/admin/firms/_phone/components/phone-panel';
+import { phoneLinksOf } from '@/app/(admin)/admin/firms/_phone/utils/phone-links';
+import { firmName } from '@/capabilities/operator-firm-browse';
 import { PageFrame } from '@/shared/ui/page-frame';
 
 import { FirmColumns } from '@/app/(admin)/admin/firms/[supplierPartyId]/_components/firm-columns';
@@ -22,12 +29,14 @@ const TITLE_ID = 'firm-title';
 interface FirmScreenProps {
   readonly firm: OperatorFirmV1Response;
   readonly sheet: OperatorCallSheetV1Response;
+  /** 읽지 못했으면 null이고 번호 판이 다시 읽는다. */
+  readonly phones: OperatorFirmPhonesV1Response | null;
   readonly ledger: OperatorFirmLedgerRead | null;
   /** 다른 업체를 찾는 막대다. */
   readonly tools: ReactNode;
 }
 
-export function FirmScreen({ firm, sheet, ledger, tools }: FirmScreenProps) {
+export function FirmScreen({ firm, sheet, phones, ledger, tools }: FirmScreenProps) {
   const today = Temporal.PlainDate.from(sheet.today);
   const counted = {
     periodName: sheet.period === null ? null : periodName(sheet.period),
@@ -43,7 +52,20 @@ export function FirmScreen({ firm, sheet, ledger, tools }: FirmScreenProps) {
             <NextRankTile {...counted} />
           </>
         }
-        operations={<FirmOperations initialFirm={firm} initialSheet={sheet} />}
+        operations={
+          <FirmOperations
+            initialFirm={firm}
+            initialSheet={sheet}
+            phones={
+              <PhonePanel
+                supplierPartyId={firm.firm.supplierPartyId}
+                name={firmName(firm.firm)}
+                initialPhones={phones}
+                links={phoneLinksOf(firm, sheet.firm, sheet.areas)}
+              />
+            }
+          />
+        }
         ledger={
           <LedgerTable supplierPartyId={firm.firm.supplierPartyId} ledger={ledger} today={today} />
         }

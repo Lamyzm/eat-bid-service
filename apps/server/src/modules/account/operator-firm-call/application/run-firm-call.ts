@@ -82,7 +82,7 @@ export class RunFirmCall {
         if (!state.inList) {
           await this.store.lockList(transaction);
           // 시작하지 못할 통화 때문에 내가 하던 통화를 닫지 않게, 닫기 전에 센다.
-          if ((await this.reader.listedFirmIds(transaction)).length >= this.listLimit) return { kind: "full" };
+          if ((await this.reader.listEntries(transaction)).length >= this.listLimit) return { kind: "full" };
         }
         await this.store.closeOpenCalls(transaction, write);
         if (!state.inList) await this.store.addToList(transaction, write);

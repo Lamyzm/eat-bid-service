@@ -4,7 +4,7 @@ import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { KstDate } from "../../../procurement/domain/kst-day";
-import type { FirmHold, OpenCall } from "../domain/call-rules";
+import type { CallListEntry, FirmHold, OpenCall } from "../domain/call-rules";
 
 export type FirmLastContact =
   | { readonly kind: "call"; readonly result: OperatorCallResult; readonly at: Temporal.Instant; readonly principalId: bigint }
@@ -44,8 +44,8 @@ export interface EndedFirmCall {
 }
 
 export interface FirmCallReader {
-  /** 저장한 차례다. */
-  listedFirmIds(transaction: TransactionHandle): Promise<readonly bigint[]>;
+  /** 담은 업체다. 저장한 차례다. */
+  listEntries(transaction: TransactionHandle): Promise<readonly CallListEntry[]>;
   /** 없는 업체는 빠진다. */
   states(transaction: TransactionHandle, supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, FirmCallState>>;
   /** 기록을 보낸 통화가 있는 업체다. 최근에 보낸 순이다. */
