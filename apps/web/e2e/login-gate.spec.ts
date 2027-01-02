@@ -58,7 +58,7 @@ test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루
   page
 }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('eatbid — 공고마다 얼마에 넣을지 AI가 알려드려요');
+  await expect(page).toHaveTitle('eatbid — 얼마에 넣을지 고민될 때 AI가 알려드려요');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     // Next가 루트 canonical의 끝 빗금을 떼어 낸다.

@@ -42,7 +42,7 @@ const RESTING_PLACES = [
     draws: ['.live .amt span', '.live .fillbtn']
   },
   { name: '여러 사업장', section: '.seats', at: 0.95, reads: '이용권은 하나' },
-  { name: '바뀌는 아침', section: '.daily', at: 0.43, reads: '확인만 하세요' },
+  { name: '입찰금액 확인', section: '.daily', at: 0.43, reads: '확인만 하세요' },
   { name: '끝 구역', section: '.daily', at: 1, reads: 'AI 추천값으로 넣어 보세요' }
 ] satisfies ReadonlyArray<{
   name: string;

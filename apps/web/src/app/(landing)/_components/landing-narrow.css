@@ -415,7 +415,7 @@
     padding: 18px 20px;
   }
 
-  /* 바뀌는 아침: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
+  /* 입찰금액 확인: 흩어진 카드를 두 열 묶음(320×348)으로 모은다. 자리는 카드마다 `--nx`·`--ny`가 갖는다. */
   /* 묶음은 판 가운데에서 44px 아래에 서고, 낮은 창에서는 제목이 끝나는 자리까지만 올라온다. 제목은 두 줄(글자 크기의 1.3배씩)이고 그 아래
      설명 한 줄과 틈이 60px이다. `--cluster-drop`은 묶음 가운데가 판 가운데에서 내려온 거리라 아래 식판 카드의 이동에도 쓴다. */
   [data-shell-width='landing'] .daily .pin {
@@ -437,11 +437,6 @@
   /* 설명은 가장 좁은 휴대폰에서도 한 줄이다. */
   [data-shell-width='landing'] .dh p.s {
     font-size: min(16px, 4.3vw);
-  }
-  /* 바뀌는 낱말은 늘 둘째 줄에 통째로 선다. */
-  [data-shell-width='landing'] .swap {
-    display: flex;
-    align-items: center;
   }
   [data-shell-width='landing'] .cluster {
     width: 320px;
