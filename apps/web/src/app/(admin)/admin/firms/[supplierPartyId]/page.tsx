@@ -1,4 +1,4 @@
-/** @module 책임: 업체 한 곳 route에서 주소의 업체 번호로 운영 판·통화 재료·전화번호·12달 최근 본 업체를 서버에서 함께 읽어 화면을 먼저 그리고, 느린 장부는 장부 판의 Suspense에서 따로 기다린다(#712·#1176·#1735). */
+/** @module 책임: 업체 한 곳 route에서 주소의 업체 번호로 운영 판·통화 재료·전화번호·최근 본 업체를 서버에서 함께 읽어 화면을 먼저 그리고, 느린 장부는 장부 판의 Suspense에서 따로 기다린다(#712·#1176·#1735). */
 import { systemClock, Temporal } from '@eatbid/domain';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
