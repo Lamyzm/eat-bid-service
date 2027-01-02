@@ -156,6 +156,7 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
   남는다. 사이트의 방문 집계(`static.cloudflareinsights.com`)도 막혀 점검이 방문 수에 들지 않는다.
 - 쿠키는 부르는 쪽이 `requestCookies`로 넘기며 메모리에만 둔다. 파일로 받거나 내보내지 않고, 크롬 프로필에도 남지 않는다. 체험 세션은 10분짜리라 시험대가 8분마다 새로 받는다.
 - 체험 세션은 읽기 전용이라 eaT 관측 남기기를 서버가 거절한다. 점검하며 넣어 본 금액은 투찰 기록이 되지 않는다.
+- 시험대로 고객 화면 전체를 점검하는 명령은 `customer-check/`에 있다. 쓰는 순서는 [점검 스킬](../../.agents/skills/eatbid-customer-check/SKILL.md)이 소유한다.
 
 ## 금액 넣기·복사(#271)
 

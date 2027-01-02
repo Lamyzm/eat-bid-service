@@ -67,6 +67,8 @@ select membership.workspace_id, line.business_number, membership.principal_id
 
 고객이 등록한 번호를 넣으면 그 고객과 같은 금액이 보인다.
 
+바꾼 뒤의 점검은 `pnpm check:customer` 하나로 한다. 세션도 그 명령이 받는다. 순서는 [점검 스킬](../../.agents/skills/eatbid-customer-check/SKILL.md)에 있다.
+
 ## 3. 세션 받기
 
 쿠키는 표준 출력으로만 나온다. 부르는 쪽은 메모리에만 두고 파일, 로그, 화면에 남기지 않는다. 세션은 10분 뒤에 끝난다. 새로 받으면 앞의
