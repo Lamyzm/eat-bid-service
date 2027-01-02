@@ -87,10 +87,13 @@ export function CheckAnswers({ move }: Pick<WalkMoveProps, 'move'>) {
 export function WideWalkBar({
   state,
   move,
-  back
+  back,
+  done
 }: WalkMoveProps & {
   /** 첫 장에서 이전 자리에 둘 것이다. */
   readonly back?: ReactNode;
+  /** 마지막 단계에서 다음 자리에 둘 것이다. */
+  readonly done: ReactNode;
 }) {
   const previous = previousWalk(state, 'wide');
   const next = state.at === CHECK_STEP ? null : nextWalk(state, 'wide');
@@ -108,6 +111,7 @@ export function WideWalkBar({
       </div>
       <StopList stops={WIDE_STOPS} current={state.at < CHECK_STEP ? 0 : state.at} move={move} />
       <div>
+        {state.at === LAST_STEP ? done : null}
         {next === null ? null : (
           <Button data-slot='guide-button' data-look='ink' onClick={() => move(next)}>
             다음
