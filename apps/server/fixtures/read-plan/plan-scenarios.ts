@@ -1207,7 +1207,7 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "운영자 업체 통화(담은 업체, 업체 하나의 연락 상태와 지난 통화)",
     run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
       const reader = new DrizzleFirmCallReader();
-      await reader.listedFirmIds(snapshot);
+      await reader.listEntries(snapshot);
       await reader.states(snapshot, [samples.supplierPartyId]);
       await reader.recordSentFirms(snapshot);
       await reader.contactedFirms(snapshot);

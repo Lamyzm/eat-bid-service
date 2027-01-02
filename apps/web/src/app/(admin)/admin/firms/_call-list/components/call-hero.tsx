@@ -9,7 +9,7 @@ import {
   type CallFirm
 } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { FirmTile } from '@/app/(admin)/admin/firms/_listed-firm/components/firm-tile';
-import { buildFirmPhoneRoute, buildFirmRoute } from '@/routing/admin';
+import { buildFirmRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
@@ -30,10 +30,20 @@ interface CallHeroProps {
   readonly of: number;
   readonly onHold: () => void;
   readonly holding: boolean;
+  /** 번호를 찾는 동안 맞는 업체인지 견줄 사업자번호 줄이다. */
+  readonly registration: ReactNode;
   readonly className?: string;
 }
 
-export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroProps) {
+export function CallHero({
+  firm,
+  at,
+  of,
+  onHold,
+  holding,
+  registration,
+  className
+}: CallHeroProps) {
   const records = recordFirmsText(firm.firm.seatRecordFirms);
   return (
     <FirmTile tone='blue' className={className}>
@@ -41,14 +51,21 @@ export function CallHero({ firm, at, of, onHold, holding, className }: CallHeroP
         {of}곳 중 {at}번째
       </p>
       <FirmName firm={firm} />
+      {registration}
       {firm.seatCustomers === null ? null : <Note>이 지역·품목 고객 · {firm.seatCustomers}</Note>}
       {records === null ? null : <Note>같은 지역·품목에서 이미 기록을 보낸 업체 · {records}</Note>}
       <p className='mt-1 text-stat-name font-bold tabular-nums'>
         {firm.firm.phone?.phoneNumber ?? '번호 없음'}
       </p>
+      {/* 번호가 없으면 옆 칸에서 번호부터 찾는다. 그때는 업체 보기 하나만 둔다. */}
       <div className='mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2'>
-        <MainAction firm={firm} onHold={onHold} holding={holding} />
-        <Link href={buildFirmRoute(firm.id)} className={cn(buttonVariants(), SIDE)}>
+        {firm.next.kind === 'add-phone' ? null : (
+          <MainAction firm={firm} next={firm.next} onHold={onHold} holding={holding} />
+        )}
+        <Link
+          href={buildFirmRoute(firm.id)}
+          className={cn(buttonVariants(), SIDE, firm.next.kind === 'add-phone' && 'col-span-full')}
+        >
           업체 보기
         </Link>
       </div>
@@ -100,8 +117,12 @@ function Note({ children }: { readonly children: ReactNode }) {
   );
 }
 
-function MainAction({ firm, onHold, holding }: Pick<CallHeroProps, 'firm' | 'onHold' | 'holding'>) {
-  const { id, next } = firm;
+interface MainActionProps extends Pick<CallHeroProps, 'firm' | 'onHold' | 'holding'> {
+  readonly next: Exclude<CallFirm['next'], { readonly kind: 'add-phone' }>;
+}
+
+function MainAction({ firm, next, onHold, holding }: MainActionProps) {
+  const { id } = firm;
   switch (next.kind) {
     case 'declined':
       return <Blocked>전화하지 않을 업체</Blocked>;
@@ -112,12 +133,6 @@ function MainAction({ firm, onHold, holding }: Pick<CallHeroProps, 'firm' | 'onH
         <LoadingButton loading={holding} onClick={onHold} className={MAIN}>
           {next.name}에게서 넘겨받기
         </LoadingButton>
-      );
-    case 'add-phone':
-      return (
-        <Link href={buildFirmPhoneRoute(id)} className={cn(buttonVariants(), MAIN)}>
-          번호 적기
-        </Link>
       );
     case 'ready':
     case 'resume':

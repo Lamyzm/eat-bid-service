@@ -11,7 +11,7 @@ import { callDesk, failureOf, FOOD, GIMHAE, giveFirmPhone, MEAT, MEATS, QUIET, r
 const wire = operatorFirmCallV1Operations.getOperatorCallList.successResponses[200].schema;
 
 describe("연락할 업체 목록 PostgreSQL 경계", () => {
-  test("담은 차례를 지키되 지역과 품목이 같은 업체를 모으고, 그사이 목록이 바뀌었으면 차례를 저장하지 않는다", async () => {
+  test("담은 차례를 지키되 지역과 품목이 같은 업체를 모으고 번호가 없는 업체를 뒤에 두며, 그사이 목록이 바뀌었으면 차례를 저장하지 않는다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
       const me = await signUp(api, "call-list-me");
@@ -47,6 +47,11 @@ describe("연락할 업체 목록 PostgreSQL 경계", () => {
         ["503", "보기유통", 10], ["502", "예시축산", 20], ["501", "예시푸드", 30], ["505", null, null],
       ]);
       expect(response.areas.map((area) => area.code)).toEqual(["15653", "15714"]);
+
+      // 예시푸드와 묶이던 예시축산은 번호가 없어 뒤에 남는다. 통화하는 화면의 몇 번째도 같은 차례를 쓴다.
+      for (const firm of [FOOD, 505n]) await giveFirmPhone(owner, me.principalId, firm);
+      expect(await shown()).toEqual([FOOD, 505n, TRADE, MEATS]);
+      expect((await run(desk.read.sheet(505n))).place).toEqual({ at: 2, of: 4 });
     });
   }, 120_000);
 

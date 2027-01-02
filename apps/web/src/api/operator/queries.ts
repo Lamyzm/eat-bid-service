@@ -9,7 +9,7 @@ import {
   queryOptions
 } from '@tanstack/react-query';
 
-import { queryFreshness } from '@/shared/lib/time-policy';
+import { operatorCallPoll, queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
 import { getOperatorAccountSeatsWith, listOperatorSeatsWith } from './account-seats';
 import { getOperatorBusinessAreasWith } from './business-areas';
@@ -22,6 +22,7 @@ import {
   type OperatorCustomerListInput
 } from './customers';
 import { getOperatorFirmListWith } from './firm-list';
+import { getOperatorFirmPhonesWith } from './firm-phones';
 import { getOperatorFirmWith } from './firm-sales';
 import { searchOperatorFirmsWith } from './firms';
 import {
@@ -90,6 +91,9 @@ export const operatorQueryKeys = {
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'board'] as const,
   firmNotes: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'notes'] as const,
+  // 출처마다 적은 전화번호다. 번호 칸의 쓰기는 응답으로 이 key를 바로 채운다(#1685).
+  firmPhones: (supplierPartyId: string) =>
+    [...operatorQueryKeys.firmBoard(supplierPartyId), 'phones'] as const,
   firmShared: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'shared'] as const,
   firmSharedAttempts: (supplierPartyId: string, counterpartWorkspaceId: string) =>
@@ -172,6 +176,15 @@ export function createOperatorQueries(request: ContractRequest) {
         queryKey: operatorQueryKeys.firm(supplierPartyId),
         queryFn: ({ signal }) => getOperatorFirmWith(request, { supplierPartyId, signal }),
         staleTime: queryFreshness.operatorFirm
+      });
+    },
+    firmPhones(supplierPartyId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.firmPhones(supplierPartyId),
+        queryFn: ({ signal }) => getOperatorFirmPhonesWith(request, { supplierPartyId, signal }),
+        staleTime: queryFreshness.operatorFirm,
+        // 다른 운영자가 지우거나 바꾼 번호로 전화하지 않게 통화 목록과 같은 주기로 다시 읽는다.
+        refetchInterval: operatorCallPoll.interval
       });
     },
     firmShared(supplierPartyId: string) {

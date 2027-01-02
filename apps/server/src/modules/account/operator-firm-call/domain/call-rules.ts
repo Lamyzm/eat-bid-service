@@ -80,6 +80,19 @@ export function firmSeat(firm: Pick<FirmPeriodTotals, "mainArea" | "topItems" | 
 export const sharesSeat = (left: FirmSeat, right: FirmSeat): boolean =>
   left.areaCodeValueId === right.areaCodeValueId && left.items.some((item) => right.items.includes(item));
 
+export interface CallListEntry {
+  readonly supplierPartyId: bigint;
+  /** 전화에 쓸 번호를 골랐다. */
+  readonly hasPhone: boolean;
+}
+
+/** 목록의 차례다. 번호부터 찾아야 하는 업체는 맨 끝에 모은다. 앞에서부터 이어 전화하는데 사이에 끼면 그때마다 멈춘다. */
+export function callOrder(entries: readonly CallListEntry[], seatOf: (supplierPartyId: bigint) => FirmSeat | null): readonly bigint[] {
+  const grouped = (hasPhone: boolean) =>
+    groupedBySeat(entries.flatMap((entry) => (entry.hasPhone === hasPhone ? [entry.supplierPartyId] : [])), seatOf);
+  return [...grouped(true), ...grouped(false)];
+}
+
 /** 저장한 차례를 지키되, 지역과 첫 품목이 같은 업체는 먼저 나온 업체 뒤에 모은다. 지역이나 품목을 모르는 업체는 혼자 선다. */
 export function groupedBySeat(supplierPartyIds: readonly bigint[], seatOf: (supplierPartyId: bigint) => FirmSeat | null): readonly bigint[] {
   const groups = new Map<string, bigint[]>();

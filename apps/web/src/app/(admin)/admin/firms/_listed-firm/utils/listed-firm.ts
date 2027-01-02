@@ -1,6 +1,5 @@
 /**
- * @module 책임: 업체 한 곳의 12달 합계를 화면의 글과 견줌으로 바꾼다. 세는 기간의 이름, 평균과 나란히 그려도 되는지, 하한미달의 몫과 추천이 나오는 공고의 비율이
- * 전화할 곳, 업체 찾기, 업체 한 곳에서 어긋나지 않게 한다(#1689·#1696).
+ * @module 책임: 업체 한 곳의 12달 합계를 화면의 글과 견줌으로 바꾼다. 세는 기간의 이름, 평균과 나란히 그려도 되는지, 추천이 나오는 공고의 비율이 전화할 곳, 업체 찾기, 업체 한 곳에서 어긋나지 않게 한다(#1689·#1696).
  */
 import type { OperatorFirmListV1Response, OperatorListedFirm } from '@/api/operator';
 
@@ -23,11 +22,6 @@ export function periodName(period: CountedPeriod): string {
  */
 export function comparesToAverage(firm: OperatorListedFirm): boolean {
   return firm.standing === null || firm.standing.awardedPercentOfAverage !== null;
-}
-
-/** 넣은 공고 가운데 하한 미달인 몫이다. 넣은 공고가 없으면 null이다. */
-export function belowFloorShare(firm: OperatorListedFirm): number | null {
-  return firm.bidCount === 0 ? null : firm.belowFloorCount / firm.bidCount;
 }
 
 /**

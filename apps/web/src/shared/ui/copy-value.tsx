@@ -5,12 +5,15 @@
  */
 import { useState, type ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 export function CopyValue({
   value,
   label,
   children,
   className,
-  chip = false
+  chip = false,
+  chipClassName
 }: {
   /** 클립보드에 들어갈 값이다. 금액이면 쉼표·단위 없는 숫자다 — 보이는 글자(`children`)와 다를 수 있다. */
   readonly value: string;
@@ -23,6 +26,8 @@ export function CopyValue({
    * 켠다. 표시는 눈을 위한 것이라 낭독기에는 숨기고, 복사 결과는 아래 status가 그대로 알린다.
    */
   readonly chip?: boolean;
+  /** 흰 바탕이 아닌 곳에 둘 때 복사 표시의 색이다. */
+  readonly chipClassName?: string;
 }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -52,7 +57,10 @@ export function CopyValue({
         <span
           data-slot='copy-chip'
           aria-hidden='true'
-          className='self-center rounded bg-primary/10 px-1.5 py-1 text-[11px] leading-none font-bold tracking-normal text-primary sm:py-px sm:leading-normal'
+          className={cn(
+            'self-center rounded bg-primary/10 px-1.5 py-1 text-[11px] leading-none font-bold tracking-normal text-primary sm:py-px sm:leading-normal',
+            chipClassName
+          )}
         >
           {copied ? '복사됨' : '복사'}
         </span>

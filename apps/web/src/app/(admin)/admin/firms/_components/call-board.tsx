@@ -31,6 +31,8 @@ import type { Direction } from '../_call-list/utils/reorder';
 import { AwardTile } from '../_listed-firm/components/award-tile';
 import { NextRankTile } from '../_listed-firm/components/next-rank-tile';
 import { periodName } from '../_listed-firm/utils/listed-firm';
+import { BusinessNumber } from '../_phone/components/business-number';
+import { PhoneFinderTile } from '../_phone/components/phone-finder-tile';
 import { CALL_TILES, CallTilesSkeleton, ORDER_BUTTONS } from './call-list-skeleton';
 import { FirmsFrame } from './firms-frame';
 
@@ -216,11 +218,32 @@ export function CallBoard({
                     of={firms.length}
                     holding={hold.sending.has(picked.firm.id)}
                     onHold={() => void holdFirm(picked.firm.id, 'tile')}
+                    registration={
+                      picked.firm.firm.phone === null ? (
+                        <BusinessNumber supplierPartyId={picked.firm.id} />
+                      ) : null
+                    }
                     className='@max-3xl/calls:col-span-2'
                   />
                 )}
-                <AwardTile periodName={name} listed={picked.firm.firm.listed} />
-                <NextRankTile periodName={name} listed={picked.firm.firm.listed} />
+                <PhoneFinderTile
+                  // 펼친 업체를 바꾸면 앞 업체에 적던 번호를 물려받지 않는다.
+                  key={picked.firm.id}
+                  firm={picked.firm.firm}
+                  name={picked.firm.name}
+                  missing={picked.kind === 'shown' && picked.firm.firm.phone === null}
+                  areas={response.areas}
+                  onFound={() => {
+                    if (picked.kind === 'shown') setSaid(`${picked.firm.name} 전화번호를 정했어요`);
+                    // 누른 단추가 번호 칸과 함께 사라졌을 때만 옮긴다.
+                    if (document.activeElement !== document.body) return;
+                    tiles.current?.focus({ preventScroll: true });
+                  }}
+                  className='col-span-2'
+                >
+                  <AwardTile periodName={name} listed={picked.firm.firm.listed} />
+                  <NextRankTile periodName={name} listed={picked.firm.firm.listed} />
+                </PhoneFinderTile>
               </section>
             )}
             <CallList
