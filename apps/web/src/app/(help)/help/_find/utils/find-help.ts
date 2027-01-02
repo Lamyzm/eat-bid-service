@@ -81,7 +81,7 @@ const ENDING = /(?<=..|^값)(?:이|가|을|를|은|는|의|도|에|에서|로|�
 /** 무엇을 묻는지 말하는 낱말이다. 한 글자는 어느 글에나 있고, `안 보여요` 같은 증상은 묻는 일이 달라도 같다. */
 const isTopic = (stem: string) => (stem.length > 1 || stem === '값') && !stem.endsWith('요');
 
-/** 조사와 말끝을 떼고 낱말마다 찾는다. 본문의 증상은 묻는 낱말과 한 조각에 있을 때만 맞는 것으로 본다. 모두 든 글이 없으면 묻는 낱말이 하나라도 제목이나 부르는 말에 든 글을 낸다. */
+/** 조사와 말끝을 떼고 낱말마다 찾는다. 본문의 증상은 묻는 낱말과 한 조각에 있을 때만 맞는 것으로 본다. 모두 든 글이 본문에서만 맞았고 묻는 낱말이 제목이나 부르는 말에 든 글이 따로 있으면 그 글을 낸다. 그러지 않으면 `사업장 등록이 안 돼요`에 로그인 글 하나만 나온다. 이도 저도 없으면 묻는 낱말이 하나라도 제목이나 부르는 말에 든 글을 낸다. */
 function matchWords(typed: string): readonly FindText[] {
   const stems = wordsOf(typed).map((word) => word.replace(ENDING, ''));
   if (stems.length === 0) return [];
@@ -94,7 +94,12 @@ function matchWords(typed: string): readonly FindText[] {
   const every = TEXTS.filter((text) =>
     stems.every((stem) => isAbout(text, stem) || inBody(text, stem))
   );
-  if (every.length > 0) return closestFirst(every, stems);
+  const asked =
+    topics.length === 0
+      ? []
+      : TEXTS.filter((text) => topics.every((topic) => isAbout(text, topic)));
+  const found = asked.length === 0 || every.some((text) => asked.includes(text)) ? every : asked;
+  if (found.length > 0) return closestFirst(found, stems);
   const some = TEXTS.filter((text) => topics.some((topic) => isAbout(text, topic)));
   return closestFirst(some, stems);
 }

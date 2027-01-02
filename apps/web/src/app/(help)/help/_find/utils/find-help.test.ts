@@ -134,6 +134,16 @@ describe('도움말 찾기', () => {
     }
   );
 
+  test.each([
+    ['사업장 등록이 안 돼요', ['business-unregistered', 'sign-in-and-register']],
+    ['사업장 등록 안 됨', ['business-unregistered', 'sign-in-and-register']],
+    ['로그인 안보임', ['sign-in-and-register', 'eatbid-sign-in', 'eat-sign-in']],
+    ['단추가 안 돼요', ['open-panel']],
+    ['버튼이 안 돼요', ['open-panel']]
+  ])('증상이 다른 글의 본문에만 있는 `%s`에는 묻는 일의 글이 나온다', (typed, answers) => {
+    expect(slugs(typed)).toEqual(answers);
+  });
+
   test('사업장이 안 나온다고 적으면 사업장 글만 나온다', () => {
     const found = slugs('사업장이 안 나와요');
     expect(found).toContain('business-unregistered');
