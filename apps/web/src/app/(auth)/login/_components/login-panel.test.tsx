@@ -104,7 +104,7 @@ describe('로그인 칸의 상태', () => {
     const screen = show();
     const install = screen.getByRole('link', { name: '확장 설치' });
 
-    expect(install.getAttribute('href')).toBe('/extension');
+    expect(install.getAttribute('href')).toBe('/help/install');
     expect(
       google(screen).compareDocumentPosition(install) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();

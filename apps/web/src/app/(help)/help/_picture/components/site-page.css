@@ -1,0 +1,148 @@
+/* 그림 속 eatbid 사이트 화면이다(#1713). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='site-page'] {
+  height: 100%;
+}
+[data-slot='site-brand'] {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--figure-bar);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* 창 그림의 선 아이콘 규칙이 칠로 그린 로고에 테두리를 두르지 않게 한다. */
+:is([data-slot='site-brand'], [data-slot='site-google']) svg {
+  stroke: none;
+}
+[data-slot='site-content'] {
+  display: grid;
+  width: min(380px, 100% - 48px);
+  gap: 12px;
+  margin: 0 auto;
+  padding-top: 30px;
+}
+/* 확장에서는 판 모서리만큼 들여 쓰지만, 사이트에서는 제목과 왼쪽 끝을 맞춘다. */
+[data-slot='site-content'] [data-slot='panel-notice'] {
+  padding-inline: 0;
+}
+[data-slot='site-title'] {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+[data-slot='picture-hit'][data-place='site-button'] {
+  --hit-radius: 14px;
+  --hit-x: 66%;
+}
+[data-slot='site-button'] {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 700;
+  &[data-look='blue'] {
+    background: var(--eb-brand);
+    color: var(--figure-paper);
+  }
+  &[data-look='sky'] {
+    background: var(--figure-blue-sub);
+    color: var(--figure-blue);
+  }
+  &[data-look='ink'] {
+    background: var(--figure-ink);
+    color: var(--figure-paper);
+  }
+}
+[data-slot='site-google'] {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--figure-paper);
+  svg {
+    width: 20px;
+  }
+}
+[data-slot='site-card'] {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--figure-grey);
+  > b {
+    font-size: 21px;
+  }
+}
+[data-slot='site-field'] {
+  display: flex;
+  height: 50px;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--figure-paper);
+  box-shadow: inset 0 0 0 1.5px var(--figure-line);
+  font-size: 20px;
+  font-weight: 700;
+  &[data-empty] {
+    color: var(--figure-ink-2);
+    font-weight: 500;
+  }
+}
+[data-slot='site-business'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 19px;
+  span {
+    color: var(--figure-ink-2);
+  }
+}
+[data-slot='site-tiles'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+[data-slot='site-tile'] {
+  display: grid;
+  min-height: 92px;
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--figure-grey);
+  b {
+    font-size: 18px;
+    letter-spacing: -0.03em;
+  }
+}
+
+@container help-picture (max-width: 560px) {
+  [data-slot='site-brand'] {
+    height: 42px;
+    padding: 0 16px;
+  }
+  [data-slot='site-content'] {
+    width: calc(100% - 32px);
+    gap: 10px;
+    padding-top: 18px;
+  }
+  [data-slot='site-title'] {
+    font-size: 25px;
+  }
+  [data-slot='site-card'] {
+    gap: 10px;
+    padding: 16px;
+  }
+}

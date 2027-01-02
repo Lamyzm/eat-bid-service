@@ -1,0 +1,36 @@
+/* 글 오른쪽의 `이 글의 차례`다(#1713). 세 칸이 들어가지 않는 폭에서는 감춘다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-contents'] {
+  @variant max-xl {
+    display: none;
+  }
+  ol {
+    margin-top: 0.625rem;
+    counter-reset: place;
+  }
+  a {
+    display: flex;
+    gap: 0.625rem;
+    padding: 0.5625rem 0;
+    color: var(--eb-ink-2);
+    font-size: 1.125rem;
+    @variant hover {
+      color: var(--eb-ink-1);
+    }
+    &[aria-current] {
+      color: var(--eb-brand-strong);
+      font-weight: 800;
+    }
+  }
+  li a {
+    counter-increment: place;
+    &::before {
+      content: counter(place);
+      flex: none;
+      width: 0.75rem;
+      font-weight: 800;
+    }
+  }
+}

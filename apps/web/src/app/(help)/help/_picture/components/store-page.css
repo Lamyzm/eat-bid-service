@@ -1,0 +1,159 @@
+/* 그림 속 크롬 웹 스토어와 크롬이 띄우는 창이다(#1713). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='store-page'] {
+  padding: 24px 32px;
+}
+[data-slot='store-name'] {
+  color: var(--figure-ink-2);
+  font-size: 20px;
+}
+[data-slot='store-item'] {
+  --e: 64px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 44px 0 40px;
+  > b {
+    flex: 1;
+    font-size: 32px;
+    letter-spacing: -0.03em;
+  }
+}
+[data-slot='store-button'] {
+  display: grid;
+  height: 48px;
+  place-items: center;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--figure-blue);
+  color: var(--figure-paper);
+  font-weight: 700;
+  white-space: nowrap;
+  &[data-look='sky'] {
+    background: var(--figure-tabs);
+    color: var(--figure-ink);
+  }
+}
+[data-slot='picture-hit']:is([data-place='store'], [data-place='confirm']) {
+  --hit-radius: 24px;
+}
+[data-slot='store-page'] > [data-slot='picture-line'] {
+  margin-top: 16px;
+}
+/* 크롬이 화면 위에 띄우는 창이다. */
+[data-slot='chrome-pop'] {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 16px;
+  border-radius: 14px;
+  background: var(--figure-paper);
+  box-shadow:
+    0 0 0 1px var(--figure-bar),
+    0 12px 36px var(--figure-shadow);
+  &[data-kind='confirm'] {
+    --e: 40px;
+    display: grid;
+    width: min(480px, 100% - 32px);
+    gap: 16px;
+    padding: 24px;
+  }
+  &[data-kind='list'] {
+    width: min(360px, 100% - 24px);
+    padding: 16px 0 8px;
+  }
+}
+[data-slot='confirm-title'] {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 21px;
+  font-weight: 600;
+}
+[data-slot='confirm-actions'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 4px;
+}
+[data-slot='list-title'] {
+  padding: 0 20px 8px;
+  font-size: 20px;
+}
+[data-slot='list-row'] {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  > span:not([data-slot]) {
+    flex: 1;
+  }
+  svg:not([data-slot='hit-cursor']) {
+    width: 24px;
+    height: 24px;
+    color: var(--figure-ink-2);
+  }
+  [data-slot='picture-e'] svg {
+    width: 78%;
+    color: var(--figure-paper);
+  }
+  & + & {
+    border-top: 1px solid var(--figure-bar);
+    color: var(--figure-ink-2);
+  }
+}
+[data-slot='picture-hit']:is([data-place='puzzle'], [data-place='mark'], [data-place='pin']) {
+  --hit-radius: 8px;
+}
+[data-slot='list-pin'] {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  [data-slot='picture-layer'] svg {
+    display: block;
+  }
+  [data-from] svg {
+    color: var(--figure-blue);
+    fill: var(--figure-blue);
+  }
+}
+
+@container help-picture (max-width: 560px) {
+  [data-slot='store-page'] {
+    padding: 18px 16px;
+  }
+  [data-slot='store-item'] {
+    --e: 44px;
+    gap: 10px;
+    margin: 32px 0;
+    > b {
+      font-size: 23px;
+    }
+  }
+  [data-slot='store-button'] {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  [data-slot='chrome-pop'] {
+    right: 12px;
+    &[data-kind='confirm'] {
+      width: calc(100% - 24px);
+      gap: 12px;
+      padding: 16px;
+      font-size: 16px;
+    }
+  }
+  [data-slot='confirm-title'] {
+    gap: 10px;
+    font-size: 18px;
+  }
+  [data-slot='confirm-actions'] {
+    gap: 12px;
+  }
+}
