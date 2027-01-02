@@ -27,6 +27,10 @@
   margin: 0 auto;
   padding-top: 30px;
 }
+/* 확장에서는 판 모서리만큼 들여 쓰지만, 사이트에서는 제목과 왼쪽 끝을 맞춘다. */
+[data-slot='site-content'] [data-slot='panel-notice'] {
+  padding-inline: 0;
+}
 [data-slot='site-title'] {
   font-size: 30px;
   font-weight: 800;

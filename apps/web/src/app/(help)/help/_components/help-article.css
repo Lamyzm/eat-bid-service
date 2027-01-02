@@ -31,11 +31,6 @@
     padding-block: 1.75rem 4.5rem;
   }
 }
-:is([data-slot='help-page'], [data-slot='help-trouble'], [data-slot='help-home']) a:focus-visible {
-  border-radius: 0.5rem;
-  outline: 3px solid var(--eb-ink-1);
-  outline-offset: 2px;
-}
 
 /* 왼쪽 글 목록과 오른쪽 차례(`_steps`)는 같은 높이에 붙는다. */
 [data-slot='help-page'] > nav {

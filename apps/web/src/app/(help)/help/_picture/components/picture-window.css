@@ -62,7 +62,7 @@
   }
 }
 [data-slot='picture-tabs'] > svg,
-[data-slot='picture-bar'] svg:not([data-slot='hit-cursor'], [data-slot='picture-e'] svg) {
+[data-slot='picture-bar'] svg:not(:where([data-slot='hit-cursor'], [data-slot='picture-e'] svg)) {
   display: block;
   width: 21px;
   height: 21px;

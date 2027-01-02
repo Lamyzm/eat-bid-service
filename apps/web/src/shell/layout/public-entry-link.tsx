@@ -9,7 +9,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ComponentProps } from 'react';
 
 import { DASHBOARD_HOME_PATH } from '@/routing/dashboard';
 import { useProviderSubject } from '@/shell/auth/auth-client';
@@ -19,18 +19,22 @@ const never = () => () => {};
 const inBrowser = () => true;
 const onServer = () => false;
 
-export function PublicEntryLink({ className }: { readonly className: string }) {
+type Look = Omit<ComponentProps<typeof Link>, 'href' | 'children'> & {
+  readonly 'data-slot'?: string;
+};
+
+export function PublicEntryLink({ className, ...look }: Look) {
   const hydrated = useSyncExternalStore(never, inBrowser, onServer);
   const subject = useProviderSubject();
   const signedIn = hydrated && typeof subject === 'string';
   if (!signedIn)
     return (
-      <Link href='/login' className={className}>
+      <Link {...look} href='/login' className={className}>
         로그인
       </Link>
     );
   return (
-    <Link href={DASHBOARD_HOME_PATH} className={cn(className, 'relative')}>
+    <Link {...look} href={DASHBOARD_HOME_PATH} className={cn(className, 'relative')}>
       <span aria-hidden className='invisible'>
         로그인
       </span>

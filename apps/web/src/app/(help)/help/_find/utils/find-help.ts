@@ -22,12 +22,22 @@ interface FindText extends FoundHelp {
   readonly body: readonly string[];
 }
 
+/** 도움말이 쓰는 말과 뜻이 같은데 다르게 적는 말이다. 글과 적은 말을 모두 같은 말로 바꿔 견준다. */
+const SAME: readonly (readonly [said: RegExp, ours: string])[] = [
+  [/핸드폰|스마트폰/g, '휴대폰'],
+  [/버튼/g, '단추'],
+  [/보임/g, '보여요'],
+  [/나옴/g, '나와요'],
+  [/들어감/g, '들어가요'],
+  [/(?<=^|안)됨|되요/g, '돼요']
+];
+
 function flat(text: string): string {
-  return text
+  const plain = text
     .replace(/\]\([a-z-]+\)/g, '')
     .replace(/[\s.,?!·*[\]\u00a0]/g, '')
-    .replaceAll('되요', '돼요')
     .toLowerCase();
+  return SAME.reduce((kept, [said, ours]) => kept.replace(said, ours), plain);
 }
 
 const TEXTS: readonly FindText[] = [

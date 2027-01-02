@@ -1,23 +1,28 @@
 /**
- * @module 책임: 탭이 들어가지 않는 좁은 창에서 `목록` 단추로 도움말 글을 모두 펼친다. 머리는 남고 그 아래를 목록이 덮는다. 글을 고르거나, 다른 화면으로 가거나, Esc를 누르면
+ * @module 책임: 탭이 들어가지 않는 좁은 창에서 `목록` 단추로 로그인과 도움말 글을 모두 펼친다. 머리는 남고 그 아래를 목록이 덮는다. 글을 고르거나, 다른 화면으로 가거나, Esc를 누르면
  * 닫힌다.
  */
 'use client';
 
 import { useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 
-import { Button } from '@/shared/ui/button';
+import { PublicEntryLink } from '@/shell/layout/public-entry-link';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 
 import { HelpLink } from '@/app/(help)/help/_components/help-link';
 import { ALL_SHELVES } from '@/app/(help)/help/_utils/help-shelves';
 
 export function HelpSheet({ pathname }: { readonly pathname: string | null }) {
-  // 연 화면의 주소를 든다. 다른 글로 옮기면 주소가 달라져 저절로 닫힌다.
-  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [shownAt, setShownAt] = useState(pathname);
   const trigger = useRef<HTMLButtonElement>(null);
-  const open = openedAt !== null && openedAt === pathname;
-  const close = () => setOpenedAt(null);
+  const close = () => setOpen(false);
+  // 뒤로 가기로 떠난 화면에 다시 와도 목록은 닫혀 있다.
+  if (shownAt !== pathname) {
+    setShownAt(pathname);
+    setOpen(false);
+  }
 
   function closeOnEscape(event: KeyboardEvent) {
     if (!open || event.key !== 'Escape') return;
@@ -34,7 +39,7 @@ export function HelpSheet({ pathname }: { readonly pathname: string | null }) {
     <Collapsible
       data-slot='help-sheet'
       open={open}
-      onOpenChange={(opens) => setOpenedAt(opens ? pathname : null)}
+      onOpenChange={setOpen}
       onKeyDown={closeOnEscape}
       onBlur={closeWhenLeft}
     >
@@ -42,6 +47,11 @@ export function HelpSheet({ pathname }: { readonly pathname: string | null }) {
         {open ? '닫기' : '목록'}
       </CollapsibleTrigger>
       <CollapsibleContent data-slot='help-sheet-list' render={<nav aria-label='전체 도움말' />}>
+        <PublicEntryLink
+          data-slot='help-sheet-login'
+          className={buttonVariants({ variant: 'ghost' })}
+          onClick={close}
+        />
         {ALL_SHELVES.map(({ id, name, items }) => (
           <section key={id}>
             <h2>{name}</h2>

@@ -35,6 +35,10 @@ export function HelpFind({ size }: { readonly size: 'big' | 'small' }) {
   const big = size === 'big';
 
   function goToFirst() {
+    if (!asked) {
+      input.current?.focus();
+      return;
+    }
     // Esc로 닫아 둔 목록이면 먼저 펼쳐야 초점을 받는다.
     flushSync(() => setOpen(true));
     list.current?.querySelector('a')?.focus();

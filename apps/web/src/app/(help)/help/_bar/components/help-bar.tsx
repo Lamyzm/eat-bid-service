@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { HELP_PATH } from '@/routing/help';
+import { PublicEntryLink } from '@/shell/layout/public-entry-link';
 import { buttonVariants } from '@/shared/ui/button';
 
 import { HelpFind } from '@/app/(help)/help/_find/components/help-find';
@@ -25,9 +26,7 @@ function Bar({ pathname }: { readonly pathname: string | null }) {
       </Link>
       <HelpTabs current={shelf?.id ?? null} />
       <HelpFind size='small' />
-      <Link href='/login' data-slot='help-login' className={buttonVariants({ variant: 'ghost' })}>
-        로그인
-      </Link>
+      <PublicEntryLink data-slot='help-login' className={buttonVariants({ variant: 'ghost' })} />
       <HelpSheet pathname={pathname} />
     </div>
   );

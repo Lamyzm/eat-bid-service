@@ -104,9 +104,27 @@ describe('도움말 찾기', () => {
     ['엣지에서 안 돼요', ['install']],
     ['eaT 로그인', ['eat-sign-in']],
     ['퍼즐이 없어요', ['open-panel']],
-    ['입금했는데 안 나와요', ['value-pass-waiting', 'value-pass-ended']]
+    ['입금했는데 안 나와요', ['value-pass-waiting', 'value-pass-ended']],
+    ['추천값이 안 나와요', ['value-not-yet', 'value-not-offered']],
+    ['추천값이 안 보여요', ['value-not-yet', 'value-not-offered']],
+    ['추천값이 없어요', ['value-not-offered', 'value-not-yet']],
+    ['eatbid 추천이 안 나와요', ['value-not-yet', 'value-not-offered', 'value-notices']]
   ])('조사와 말끝이 붙은 `%s`에도 그 답만 나온다', (typed, answers) => {
     expect(slugs(typed)).toEqual(answers);
+  });
+
+  test.each([
+    ['핸드폰', '휴대폰'],
+    ['스마트폰으로 되나요', '휴대폰으로 되나요'],
+    ['열기 버튼이 없어요', '열기 단추가 없어요'],
+    ['e 버튼이 없어요', 'e 단추가 없어요'],
+    ['안보임', '안 보여요'],
+    ['값이 안 나옴', '값이 안 나와요'],
+    ['로그인 안 됨', '로그인 안 돼요'],
+    ['금액 안들어감', '금액 안 들어가요']
+  ])('`%s`로 적어도 `%s`와 같은 글이 나온다', (typed, ours) => {
+    expect(slugs(ours)).not.toEqual([]);
+    expect(slugs(typed)).toEqual(slugs(ours));
   });
 
   test.each([['값을 어떻게 넣나요'], ['값을 넣고 싶어요'], ['값을 넣으려면']])(

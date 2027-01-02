@@ -174,7 +174,7 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
       '계산한 뒤에 값을 드리지 않는 공고로 바뀔 수도 있어요.',
       '마감이 지난 공고에는 값이 나오지 않아요.'
     ],
-    words: '값이 안 나와요 안 보여요 안 떠요 없어요'
+    words: 'eatbid 추천값이 안 나와요 안 보여요 안 떠요 없어요'
   },
   'value-not-offered': {
     lead: '계약한 지역의 공고가 아니거나, 값을 드리지 않는 조건의 공고예요.',
@@ -184,7 +184,7 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
       '참여할 업체가 적어 보이는 공고에도 값이 없을 수 있어요.',
       '넣으려면 eaT에서 금액을 직접 적어요.'
     ],
-    words: '값이 안 나와요 안 보여요 안 떠요 없어요'
+    words: 'eatbid 추천값이 안 나와요 안 보여요 안 떠요 없어요'
   },
   'eatbid-sign-in': {
     lead: 'eaT 공고 옆에서 eatbid를 처음 열면 나와요.',
