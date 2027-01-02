@@ -6,7 +6,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import { maxRegisteredBusinesses } from "@eatbid/contracts";
-import { notProbeWorkspace } from "../../../../platform/database/not-probe-workspace";
+import { isCustomerWorkspace } from "../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../platform/database/supplier-party-of-number";
 import type {
@@ -111,7 +111,7 @@ export interface WorkspaceBusinessRecord extends RegisteredBusinessRecord {
 export async function readActiveBusinessesOfAllWorkspaces(
   database: AccountDatabase,
 ): Promise<readonly WorkspaceBusinessRecord[]> {
-  const found = await selectBusinesses(database, notProbeWorkspace(sql`registration.workspace_id`));
+  const found = await selectBusinesses(database, isCustomerWorkspace(sql`registration.workspace_id`));
   return found.map((row) => ({ ...toBusiness(row), workspaceId: identifier(row.workspace_id) }));
 }
 

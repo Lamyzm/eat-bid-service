@@ -45,6 +45,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 운영자 권한을 누구에게 어떻게 주고 거두는가? | [`operations/operator-grant.md`](operations/operator-grant.md) |
 | 계정의 자리 지역으로 값을 주는 서버를 어떻게 배포하고 확인하고 되돌리는가? | [`operations/seat-region-values.md`](operations/seat-region-values.md) |
 | 배포마다 화면 속도를 재는 점검 계정을 어떻게 만들고 끄는가? | [`operations/speed-probe.md`](operations/speed-probe.md) |
+| 고객과 같은 화면과 값을 점검하는 체험 계정을 어떻게 만들고 바꾸는가? | [`operations/trial-account.md`](operations/trial-account.md) |
 | 로컬에서 어느 개발 환경을 고르고 개발 DB를 어떻게 다시 만드는가? | [`operations/local-dev-environments.md`](operations/local-dev-environments.md) |
 | 분석 우선 제품기획은 어떤 증거와 반증을 거쳤는가? | [`evidence/product-direction/2026-08-31-analysis-first-planning-audit.md`](evidence/product-direction/2026-08-31-analysis-first-planning-audit.md) |
 
