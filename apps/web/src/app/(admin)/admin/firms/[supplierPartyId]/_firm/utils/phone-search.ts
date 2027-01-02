@@ -28,6 +28,16 @@ function regionText(region: string): string {
   return seatAreaText({ code: region, label: region }).replace(/\s*전체$/u, '');
 }
 
+/** 상호에서 회사의 꼴을 나타내는 말이다. 지도에는 이 말 없이 올린 가게가 많다. */
+const COMPANY_FORMS =
+  /주식회사|유한책임회사|유한회사|합자회사|합명회사|(?:농업|어업)회사법인|(?:영농|영어)조합법인|농업법인|[(（](?:주|유|합|농|영)[)）]|㈜/gu;
+
+/** 지도에서 찾을 상호다. 회사 꼴을 빼고 남는 것이 없으면 적힌 상호로 찾는다. */
+function searchName(label: string): string {
+  const name = label.replace(COMPANY_FORMS, ' ').replace(/\s+/gu, ' ').trim();
+  return name === '' ? label : name;
+}
+
 /**
  * 지역은 지금 가장 많이 넣는 곳이 먼저다. 시도를 함께 넣어야 `중구`처럼 여러 시에 있는 이름이 다른 시로 가지 않는다.
  */
@@ -39,7 +49,6 @@ export function phoneSearchOf(
   const names = areaNames(sheet.areas);
   const last = region === null ? null : regionText(region);
   const area = (listed?.mainAreaCodeValueId && names.get(listed.mainAreaCodeValueId)) || last;
-  const words = [area, firm.supplierLabel].filter((word) => word !== null).join(' ');
   return {
     name: firm.supplierLabel,
     businessNumber: firm.businessNumber,
@@ -47,6 +56,9 @@ export function phoneSearchOf(
     maps:
       firm.supplierLabel === null
         ? []
-        : MAPS.map(({ name, base }) => ({ name, href: `${base}${encodeURIComponent(words)}` }))
+        : mapLinks([area, searchName(firm.supplierLabel)].filter((word) => word !== null).join(' '))
   };
 }
+
+const mapLinks = (words: string) =>
+  MAPS.map(({ name, base }) => ({ name, href: `${base}${encodeURIComponent(words)}` }));

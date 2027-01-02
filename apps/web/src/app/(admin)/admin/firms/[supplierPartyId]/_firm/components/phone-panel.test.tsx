@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { OperatorFirmV1Response } from '@/api/operator';
+import type { OperatorFirmPhoneWrite } from '@/api/operator';
 import { operatorCallQueryKeys, type OperatorCallFirm } from '@/api/operator-calls';
 import { doubleClickMs } from '@/shared/lib/use-click-guard';
 
@@ -14,17 +14,26 @@ type Command = Pick<Phone, 'phoneNumber' | 'source'>;
 const real = await import('@/api/operator');
 let stored: Phone | null = null;
 let saved: Command[] = [];
+
+/** 서버처럼 화면이 보던 번호가 지금 번호가 아니면 쓰지 않는다. */
+function write(seenUpdatedAt: string | null, next: Phone | null): OperatorFirmPhoneWrite {
+  const seen = seenUpdatedAt === (stored?.updatedAt ?? null);
+  if (seen) stored = next;
+  return {
+    kind: seen ? 'written' : 'changed-meanwhile',
+    response: {} as OperatorFirmPhoneWrite['response']
+  };
+}
+
 mock.module('@/api/operator', () => ({
   ...real,
-  setOperatorFirmPhone: async (_id: string, command: Command) => {
+  setOperatorFirmPhone: async (_id: string, command: Command, seenUpdatedAt: string | null) => {
     saved.push(command);
-    stored = { ...command, confirmedOn: '2027-01-05', updatedAt: '2027-01-05T01:00:00Z' };
-    return {} as OperatorFirmV1Response;
+    const next = { ...command, confirmedOn: '2027-01-05', updatedAt: '2027-01-05T01:00:00Z' };
+    return write(seenUpdatedAt, next);
   },
-  clearOperatorFirmPhone: async () => {
-    stored = null;
-    return {} as OperatorFirmV1Response;
-  }
+  clearOperatorFirmPhone: async (_id: string, seenUpdatedAt: string | null) =>
+    write(seenUpdatedAt, null)
 }));
 
 const { PhonePanel } = await import('./phone-panel');
@@ -178,6 +187,30 @@ describe('업체 전화번호 판', () => {
 
     await user.click(other.getByRole('button', { name: '그대로 두기' }));
     expect((other.getByLabelText('업체 전화번호') as HTMLInputElement).value).toBe('');
+  });
+
+  test('화면이 다시 읽기 전에 다른 담당자가 저장한 번호는 덮지 않고, 알린 뒤 다시 누르면 저장한다', async () => {
+    const user = userEvent.setup();
+    const screen = show(null);
+    const input = () => screen.getByLabelText('업체 전화번호') as HTMLInputElement;
+    await user.type(input(), '0420000002');
+    await user.click(screen.getByRole('combobox', { name: '번호 출처' }));
+    await user.click(await screen.findByRole('option', { name: '카카오맵' }));
+    stored = PHONE;
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+
+    const elsewhere = await screen.findByText(/^다른 곳에서 먼저 저장한 번호/u);
+    expect(elsewhere.textContent).toContain(PHONE.phoneNumber);
+    expect(stored).toEqual(PHONE);
+    expect(input().value).toBe('0420000002');
+
+    // 알림이 뜨자마자 이어 누른 것은 그 번호를 보고 누른 것이 아니다.
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+    expect(stored).toEqual(PHONE);
+    await new Promise((resolve) => setTimeout(resolve, doubleClickMs));
+    await user.click(screen.getByRole('button', { name: '번호 저장' }));
+    await screen.findByRole('button', { name: '번호 고치기' });
+    expect(stored?.phoneNumber).toBe('042-000-0002');
   });
 
   test('번호를 지우면 빈 칸이 서고 초점이 번호 칸으로 간다', async () => {

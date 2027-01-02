@@ -970,7 +970,7 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       const auctionAttemptIds = samples.recentOrganizationAttemptIds;
       const supplierPartyIds = Array.from({ length: 10 }, (_, index) => samples.supplierPartyId + BigInt(index));
-      await database.execute(ticketOpeningsQuery({ auctionAttemptIds, at: samples.anchor }));
+      await database.execute(ticketOpeningsQuery({ workspaceId: samples.workspaceId, auctionAttemptIds, at: samples.anchor }));
       await database.execute(numberProfilesQuery([samples.workspaceId]));
       await database.execute(ticketStateQuery({ auctionAttemptIds }));
       await database.execute(ticketListsQuery({ auctionAttemptIds, supplierPartyIds }));

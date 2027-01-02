@@ -42,7 +42,8 @@ background에 부탁한다. background는 `GET /api/auth/get-session`의 답이 
 보고 버린다. 연장이 실패해도 패널은 알리지 않는다. 인증 provider가 확장의 origin을 받는 요청은 이것 하나다(ADR 0032 §9).
 
 사이트 주소는 빌드 때 정한다. 배포 zip은 `https://eatbid.net`이고, 바꾸려면 `EATBID_EXTENSION_SITE_ORIGIN`을 주고 빌드한다.
-e2e 빌드(`scripts/build-for-e2e.mjs`)만 127.0.0.1의 가짜 Server와 가짜 eaT 주소를 넣는다.
+시험 빌드(`scripts/fake-eat-build.mjs`)만 127.0.0.1의 가짜 eaT 주소를 넣는다. e2e는 사이트도 127.0.0.1의 가짜 Server이고, 체험 계정 시험대는
+운영 사이트에 붙인다. 시험대의 산출 폴더는 `.output/chrome-mv3-trial`로 따로 둔다.
 
 ### eaT에서 읽는 곳(#280)
 
@@ -145,6 +146,16 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 
 1. `pnpm --filter @eatbid/extension dev:fake`를 켠다. 가짜 Server와 가짜 eaT에 이어, 확장을 실은 Chromium이 상태 목록을 띄운다.
 2. 목록에서 상태를 누르면 왼쪽에 가짜 eaT, 오른쪽에 패널이 열린다. 사업장 수가 1·3·10·14곳인 계정은 가짜 Server의 `/__firms?count=N`이 바꾼다.
+
+### 체험 계정으로 운영 사이트에 붙이기(#1698)
+
+`e2e/trial-bench.mjs`는 고객이 보는 답을 eaT 로그인 없이 읽는 자리다. 운영 사이트에 붙인 확장을 실은 크롬 하나를 열고, 체험 계정의 세션 쿠키로 로그인하고, 가짜 eaT에
+공고번호와 사업자번호를 띄워 패널이 보인 답을 읽는다. 사이트 화면도 같은 크롬에서 함께 본다.
+
+- 크롬은 `eatbid.net`과 127.0.0.1 말고는 이름을 풀지 못한다(`e2e/walled-browser.mjs`). 진짜 eaT로는 요청이 나가지 않고, 막힌 요청의 주소는 `outsideRequests`에
+  남는다. 사이트의 방문 집계(`static.cloudflareinsights.com`)도 막혀 점검이 방문 수에 들지 않는다.
+- 쿠키는 부르는 쪽이 `requestCookies`로 넘기며 메모리에만 둔다. 파일로 받거나 내보내지 않고, 크롬 프로필에도 남지 않는다. 체험 세션은 10분짜리라 시험대가 8분마다 새로 받는다.
+- 체험 세션은 읽기 전용이라 eaT 관측 남기기를 서버가 거절한다. 점검하며 넣어 본 금액은 투찰 기록이 되지 않는다.
 
 ## 금액 넣기·복사(#271)
 

@@ -23,10 +23,13 @@ export interface AccountSeatChangeRecord {
 }
 
 export interface AccountSeatStore {
-  /** 고객 계정이 있는지 답한다. 속도 점검 계정(ADR 0151)은 고객이 아니라 거짓이다. */
-  customerExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
-  /** 모든 계정이 지금 든 자리다. 지역 코드, 품목, 넣은 차례 순이다. 겹침을 찾으려면 어차피 모두 봐야 해 계정마다 나눠 읽지 않는다. */
-  current(transaction: TransactionHandle): Promise<readonly AccountSeatRecord[]>;
+  /** 자리에 넣을 수 있는 계정이 있는지 답한다. 고객과 체험 계정(ADR 0159)이다. 속도 점검 계정(ADR 0151)은 자리에 넣지 않아 거짓이다. */
+  accountExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
+  /**
+   * 모든 고객 계정이 지금 든 자리다. 지역 코드, 품목, 넣은 차례 순이다. 겹침을 찾으려면 어차피 모두 봐야 해 계정마다 나눠 읽지 않는다. 체험 계정의 자리는
+   * 그 계정을 물었을 때(`askedBy`)만 든다.
+   */
+  current(transaction: TransactionHandle, askedBy: bigint | null): Promise<readonly AccountSeatRecord[]>;
   /** 계정 하나의 자리를 넣고 뺀 일이다. 새것부터 `limit`줄이다. */
   changes(transaction: TransactionHandle, workspaceId: bigint, limit: number): Promise<readonly AccountSeatChangeRecord[]>;
   /** 지역과 품목의 모든 짝에 넣는다. 이미 든 자리는 건너뛴다. */

@@ -2,9 +2,9 @@
 'use client';
 
 import { addOperatorCallListFirm, holdOperatorFirm } from '@/api/operator-calls';
+import { isMine, type Holder } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
 import { notifyFailure } from '@/shared/ui/notify';
 
-import { isMine, type Holder } from '../utils/call-standing';
 import { putBack } from '../utils/reorder';
 import { useCallRefresh } from './use-call-refresh';
 import { useFirmCommand } from './use-firm-command';

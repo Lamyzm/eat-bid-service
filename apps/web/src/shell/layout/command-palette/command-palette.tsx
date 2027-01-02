@@ -2,7 +2,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { useTheme } from 'next-themes';
 import {
@@ -15,6 +14,7 @@ import {
   CommandList,
   CommandShortcut
 } from '@/shared/ui/command';
+import { useGuardedPush } from '../leave-guard';
 import { adminNavGroups, type NavGroup } from '../nav-config';
 import {
   CommandPaletteContext,
@@ -68,10 +68,13 @@ export function CommandPaletteRoot({
     setOpen(true);
   }, []);
 
-  const closePalette = useCallback(() => {
+  const closePalette = useCallback((after?: () => void) => {
     setOpen(false);
     const returnTarget = returnFocusRef.current;
-    queueMicrotask(() => returnTarget?.focus());
+    queueMicrotask(() => {
+      returnTarget?.focus();
+      after?.();
+    });
   }, []);
 
   const handleOpenChange = useCallback(
@@ -116,10 +119,8 @@ export function CommandPaletteRoot({
                     key={action.id}
                     value={action.label}
                     keywords={action.keywords}
-                    onSelect={() => {
-                      action.onSelect();
-                      closePalette();
-                    }}
+                    // 고른 일이 창을 열면 그 창은 지금 초점을 기억했다 돌려준다. 사라질 검색 칸이 아니라 적던 칸을 기억하게 한다.
+                    onSelect={() => closePalette(action.onSelect)}
                   >
                     <span className='flex min-w-0 flex-col'>
                       <span>{action.label}</span>
@@ -151,14 +152,11 @@ export default function CommandPalette({
   children: React.ReactNode;
   groups?: readonly NavGroup[];
 }) {
-  const router = useRouter();
+  const push = useGuardedPush();
   const { theme, setTheme } = useTheme();
   const actions = useMemo(
-    () => [
-      ...createNavigationActions(groups, (url) => router.push(url)),
-      ...createThemeActions({ theme, setTheme })
-    ],
-    [groups, router, setTheme, theme]
+    () => [...createNavigationActions(groups, push), ...createThemeActions({ theme, setTheme })],
+    [groups, push, setTheme, theme]
   );
 
   return <CommandPaletteRoot actions={actions}>{children}</CommandPaletteRoot>;

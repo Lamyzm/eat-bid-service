@@ -7,10 +7,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { operatorCallQueryKeys } from '@/api/operator-calls';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { useSingleMutation } from '@/shared/lib/use-single-mutation';
 import { closeNotice, notifyFailure } from '@/shared/ui/notify';
 
-import type { CallFirm } from '../utils/present-call-list';
 import { moved, onLatest, type Direction } from '../utils/reorder';
 import { useSaveOrder } from './use-save-order';
 

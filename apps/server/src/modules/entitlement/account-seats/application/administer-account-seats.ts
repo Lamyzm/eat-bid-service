@@ -164,7 +164,7 @@ export class AdministerAccountSeats {
   get(workspaceId: bigint): Effect.Effect<AccountSeatsView, AccountSeatsUnavailable | AccountSeatNotFound> {
     return this.found(async () => {
       const stored = await this.snapshot.run(async (transaction) =>
-        await this.store.customerExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null);
+        await this.store.accountExists(transaction, workspaceId) ? await this.stored(transaction, workspaceId) : null);
       return stored === null ? null : await this.view(workspaceId, stored);
     });
   }
@@ -200,7 +200,7 @@ export class AdministerAccountSeats {
       const [seatAreas, yearCounts, current] = await Promise.all([
         this.seatAreas(),
         this.areas.yearCounts(),
-        this.snapshot.run((transaction) => this.store.current(transaction)),
+        this.snapshot.run((transaction) => this.store.current(transaction, null)),
       ]);
       const asOf = this.clock.now();
       const accountOf = await this.describe(current, asOf);
@@ -232,7 +232,7 @@ export class AdministerAccountSeats {
   private changed(workspaceId: bigint, change: (transaction: TransactionHandle) => Promise<boolean>) {
     return this.found(async () => {
       const changed = await this.unitOfWork.run(async (transaction) =>
-        await this.store.customerExists(transaction, workspaceId) && await change(transaction));
+        await this.store.accountExists(transaction, workspaceId) && await change(transaction));
       if (!changed) return null;
       return await this.view(workspaceId, await this.snapshot.run((transaction) => this.stored(transaction, workspaceId)));
     });
@@ -240,7 +240,7 @@ export class AdministerAccountSeats {
 
   private async stored(transaction: TransactionHandle, workspaceId: bigint): Promise<StoredSeats> {
     return {
-      current: await this.store.current(transaction),
+      current: await this.store.current(transaction, workspaceId),
       // 하나 더 읽어 잘렸는지를 안다.
       changes: await this.store.changes(transaction, workspaceId, maxAccountSeatChanges + 1),
     };

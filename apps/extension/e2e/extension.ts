@@ -1,14 +1,18 @@
 /**
- * @module 책임: 확장 e2e가 공유하는 브라우저 준비(확장을 실은 Chromium, 127.0.0.1 밖 요청 막기·기록)와 가짜 eaT·가짜 Server를 다루는
- * 도우미를 소유한다.
+ * @module 책임: 확장 e2e가 공유하는 브라우저 준비(가짜 Server에만 붙는 확장을 실은 Chromium)와 확장의 service worker·가짜 Server를 다루는 도우미를 소유한다.
+ * 요청을 막고 패널을 여는 일은 `walled-browser.mjs`가 맡는다.
  */
-import { chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { E2E_SITE_ORIGIN } from './ports.mjs';
+import { launchWalledExtension } from './walled-browser.mjs';
+
+export { frontTabId, openPanelFor, tabIdOf } from './walled-browser.mjs';
+
 // 기본은 빌드 산출물 폴더다. 배포 zip을 푼 폴더로 같은 시험을 돌릴 때만 환경 값으로 바꾼다.
 const EXTENSION_DIRECTORY = process.env.EATBID_EXTENSION_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.output/chrome-mv3');
-const LOCAL_ORIGIN = /^(?:http:\/\/127\.0\.0\.1:\d+|chrome-extension:\/\/[a-p]{32}|data:|about:|chrome:)/u;
 
 export interface ExtensionBrowser {
   readonly context: BrowserContext;
@@ -20,43 +24,13 @@ export interface ExtensionBrowser {
   readonly installTabs: readonly string[];
 }
 
-/**
- * 첫 설치 안내 탭이 열리기를 기다렸다가 닫는다. 시험이 탭을 고르는 사이에 앞으로 나오면 엉뚱한 탭을 eaT 탭으로 읽는다.
- */
-async function closeInstallTab(context: BrowserContext): Promise<readonly string[]> {
-  const guides = () => context.pages().filter((page) => /^http[^?#]*\/help(?:[?#]|$)/u.test(page.url()));
-  await expect.poll(() => guides().length, { message: '첫 설치 안내 탭을 기다린다', timeout: 20_000 }).toBeGreaterThan(0);
-  const opened = guides();
-  const urls = opened.map((page) => page.url());
-  for (const page of opened) await page.close();
-  return urls;
-}
-
 export async function launchExtension(): Promise<ExtensionBrowser> {
-  const context = await chromium.launchPersistentContext('', {
-    // 확장은 새 headless 모드의 Chromium에서만 실린다.
-    channel: 'chromium',
-    args: [
-      `--disable-extensions-except=${EXTENSION_DIRECTORY}`,
-      `--load-extension=${EXTENSION_DIRECTORY}`,
-      // `updateExtension`이 확장을 다시 실을 때 쓴다.
-      '--enable-unsafe-extension-debugging',
-      // 진짜 eaT를 포함해 127.0.0.1 밖의 이름은 브라우저가 아예 풀지 못하게 한다. service worker 요청도 덮는다.
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-    ],
+  return launchWalledExtension({
+    extensionDirectory: EXTENSION_DIRECTORY,
+    siteOrigin: E2E_SITE_ORIGIN,
+    // `updateExtension`이 확장을 다시 실을 때 쓴다.
+    args: ['--enable-unsafe-extension-debugging'],
   });
-  const outsideRequests: string[] = [];
-  context.on('request', (request) => {
-    if (!LOCAL_ORIGIN.test(request.url())) outsideRequests.push(request.url());
-  });
-  await context.route('**/*', async (route) => {
-    if (LOCAL_ORIGIN.test(route.request().url())) return route.continue();
-    outsideRequests.push(route.request().url());
-    return route.abort('blockedbyclient');
-  });
-  const serviceWorker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-  const installTabs = await closeInstallTab(context);
-  return { context, serviceWorker, outsideRequests, extensionId: new URL(serviceWorker.url()).host, installTabs };
 }
 
 /**
@@ -93,28 +67,6 @@ export async function updateExtension(browser: ExtensionBrowser): Promise<void> 
   const { chromium } = await extensionTargets(browser);
   await chromium.send('Extensions.loadUnpacked', { path: EXTENSION_DIRECTORY });
   await expect.poll(async () => (await serviceWorkerIds(browser)).some((id) => !old.includes(id)), { message: '갱신된 service worker를 기다린다' }).toBe(true);
-}
-
-/** 지금 앞에 나와 있는 탭의 id다. Playwright는 모든 페이지에 보이고 초점이 있다고 흉내 내므로 페이지에 묻지 않고 크롬에 묻는다. */
-export const frontTabId = async (browser: ExtensionBrowser): Promise<number | undefined> =>
-  browser.serviceWorker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id);
-
-/**
- * Chromium 탭 id다. 패널을 보통 탭으로 열 때 읽을 탭으로 넘긴다. 확장은 eaT에 host 권한이 없어 탭 주소를 볼 수 없으므로(그래서
- * 주소로 찾지 않는다) 그 페이지를 앞으로 꺼낸 뒤 지금 탭을 고른다.
- */
-export async function tabIdOf(browser: ExtensionBrowser, page: Page): Promise<number> {
-  await page.bringToFront();
-  const id = await frontTabId(browser);
-  if (id === undefined) throw new Error(`탭을 찾지 못했습니다: ${page.url()}`);
-  return id;
-}
-
-/** 사이드 패널을 보통 탭으로 연다. Playwright는 툴바의 확장 단추를 누를 수 없어서다. */
-export async function openPanelFor(browser: ExtensionBrowser, eatPage: Page): Promise<Page> {
-  const panel = await browser.context.newPage();
-  await panel.goto(`chrome-extension://${browser.extensionId}/sidepanel.html?tab=${await tabIdOf(browser, eatPage)}`);
-  return panel;
 }
 
 /**

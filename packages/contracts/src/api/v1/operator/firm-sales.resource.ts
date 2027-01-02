@@ -101,6 +101,16 @@ export const setOperatorFirmPhoneCommandSchema = z.strictObject({
   source: operatorFirmPhoneSourceSchema.optional(),
 }).meta({ id: "SetOperatorFirmPhoneCommand" });
 
+/**
+ * 화면에 보이던 번호를 적은 시각이다. 번호가 없던 화면은 `none`을 보낸다. 지금 번호와 다르면 바꾸지 않고 지금 판을 돌려주므로, 뒤늦게 저장한 사람이
+ * 먼저 저장한 번호를 모르고 덮지 않는다. 본문이 아니라 query에 둔다. 배포가 겹치는 동안의 옛 서버는 이 경로의 query를 읽지 않아 400 없이 예전처럼
+ * 저장한다. 번호 자체는 주소에 싣지 않는다.
+ */
+export const operatorFirmPhoneSeenQuerySchema = z.strictObject({
+  seen: z.union([instantTextSchema, z.literal("none")]).optional(),
+}).meta({ id: "OperatorFirmPhoneSeenQuery" });
+
+export type OperatorFirmPhoneSeenQuery = z.infer<typeof operatorFirmPhoneSeenQuerySchema>;
 export type OperatorFirm = z.infer<typeof operatorFirmSchema>;
 export type OperatorFirmCustomer = z.infer<typeof operatorFirmCustomerSchema>;
 export type OperatorFirmDeclineChange = z.infer<typeof operatorFirmDeclineChangeSchema>;

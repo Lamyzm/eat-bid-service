@@ -842,6 +842,8 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 - 화면 속도를 재는 점검 세션은 `POST /internal/speed-probe/session`이 클러스터 안의 호출자에게만 내준다(ADR 0151). Ingress가 server로 보내는
   경로는 `/api`뿐이고 호출자는 `EATBID_SPEED_PROBE_TOKEN`을 보내야 한다. 이 값은 다른 인증 비밀값과 달리 없어도 되며, 없으면 이 경로가 없다.
   세션은 만든 지 10분이 지나면 끝나고 읽기만 한다. 만들고 끄는 순서는 [점검 계정 절차](../operations/speed-probe.md)가 소유한다.
+- 고객과 같은 화면을 보는 체험 세션은 HTTP 경로가 없다. server 파드 안에서 `dist/platform/auth/trial-session.js`를 실행하면 같은 읽기 전용 10분 세션의 쿠키가
+  표준 출력으로 나온다(ADR 0159, [체험 계정 절차](../operations/trial-account.md)).
 - 인증·권한 기능의 인수 검증은 운영 PostgreSQL과 `eatbid_api` 역할이 아니라 격리된 일회용
   PostgreSQL에서 한다. 운영 DB에 대고 검증하면 새 migration·역할·권한이 검증 대상이 아니라 사고가 된다.
   fixture는 커밋된 migration과 배포되는 `infra/base/db-provisioning.sql`을 그대로 실행하는
