@@ -10,11 +10,11 @@ import type { Money } from "@eatbid/domain";
 import type { LongComputation } from "../../../platform/event-loop/long-computation";
 import { sumKrw } from "../domain/krw-sum";
 import type { KstDate } from "../domain/kst-day";
-import type { KstMonth } from "../domain/kst-month";
+import { kstMonthsBetween, type KstMonth } from "../domain/kst-month";
 import type { SelectableValueModel } from "../domain/value-model-selection";
 import { REPLAY_NOT_COMPUTED, type LedgerReplay } from "./auction-ledger-replay";
 import type { LedgerValue } from "./auction-ledger-row";
-import type { ResultTallyAuction, ResultTallyEntry } from "./result-period-tally";
+import type { ResultSpan, ResultTallies, ResultTallyAuction, ResultTallyEntry } from "./result-period-tally";
 
 /** 견준 공고(다시 계산한 값이 있는 공고)에서 센 실제 낙찰과 eatbid 값이었다면의 낙찰이다. 공개 계약 `MyHomeReplayFigures`와 같은 뜻이다. */
 export interface ResultReplayComparison {
@@ -143,6 +143,16 @@ export async function replayComparisonOf(work: LongComputation, auctions: Iterab
     missed: compared - won,
     replayWonMissed,
     replayAmountMissed: sumKrw(missedAmounts),
+  };
+}
+
+/** 견준 공고에서 센 실제 낙찰 수다. 홈과 공고 상세의 `내 낙찰`(`selected`)과 같은 셈이고, 달은 구간의 달을 0건도 빠짐없이 싣는다. */
+export async function comparedWonOf(work: LongComputation, tallies: Pick<ResultTallies, "auctions">, span: ResultSpan) {
+  const wonIn = async (period: ResultSpan) => (await replayComparisonOf(work, tallies.auctions(period), "selected"))?.won ?? 0;
+  return {
+    total: await wonIn(span),
+    months: await work.map(kstMonthsBetween(span.fromMonth, span.throughMonth), async (month) =>
+      ({ month, won: await wonIn({ fromMonth: month, throughMonth: month }) })),
   };
 }
 

@@ -168,6 +168,8 @@ test('최근 1년은 지금 로그인한 사업장의 두 건수이고 기록을
   const { panel, eat, close } = await openAccount(10);
   await expect(panel.getByTestId('panel-year-mine')).toHaveText('11건');
   await expect(panel.getByTestId('panel-year-ours')).toHaveText('16건');
+  // 두 수가 어디서 센 것인지는 사이트와 같은 글로 적는다(#1707).
+  await expect(panel.getByTestId('panel-year-basis')).toHaveText('비교한 공고 55건 기준');
   await panel.getByTestId('panel-open-year').click();
   await expect(panel.getByTestId('panel-year')).toContainText('바로유통 최근 1년');
   await expect(panel.getByTestId('panel-year').locator('li')).toHaveCount(12);

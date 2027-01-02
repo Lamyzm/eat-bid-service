@@ -10,7 +10,7 @@ let fakeEatOrigin: string;
 let siteOrigin: string;
 
 const HAEDEUL = { firm: '해들푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
-const SAME = 'eaT 금액 칸 3,503,135원, 추천과 같아요';
+const SAME = 'eaT 칸이 추천과 같아요, 3,503,135원';
 const VALUE_PATH = /\/bid-value$/u;
 
 test.beforeAll(async ({}, testInfo) => {
@@ -150,6 +150,26 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   await expect(panel.getByTestId('panel-fill')).toHaveText('해들푸드 금액 칸에 넣기');
   await expect(panel.getByTestId('panel-fill')).not.toHaveAttribute('aria-disabled');
   expect(await valueRequests()).toBe(asked);
+  await panel.close();
+  await eat.close();
+});
+
+test('넣은 뒤 확인 글의 금액은 폭 360에서 10자리까지 잘리지 않고 단추 높이가 같다', async () => {
+  const eat = await openEat(HAEDEUL);
+  const panel = await openPanelFor(browser, eat);
+  await panel.setViewportSize({ width: 360, height: 593 });
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-fill')).toContainText('추천과 같아요');
+  await panel.evaluate(() => document.fonts.ready);
+
+  for (const amount of ['19,039,733원', '1,903,973,300원']) {
+    await panel.getByTestId('panel-field').evaluate((node, text) => { node.textContent = text; }, amount);
+    const cut = await panel.getByTestId('panel-fill').evaluate((button) => [...button.querySelectorAll('*')]
+      .filter((node) => node instanceof HTMLElement && node.scrollWidth > node.clientWidth)
+      .map((node) => node.textContent));
+    expect(cut, amount).toEqual([]);
+    expect((await panel.getByTestId('panel-fill').boundingBox())?.height, amount).toBe(48);
+  }
   await panel.close();
   await eat.close();
 });
