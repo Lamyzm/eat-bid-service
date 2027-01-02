@@ -94,6 +94,22 @@ describe("업체와 함께 넣은 고객", () => {
     expect(board?.window).toMatchObject({ fromMonth: "2026-01", throughMonth: "2026-12" });
   });
 
+  test("한 사업자번호를 고객 둘이 등록했으면 한 곳으로 세고 두 고객을 이어서 낸다", async () => {
+    const same = { businessNumber: "9000010023" };
+    const { firms } = setup({
+      attemptCount: 300,
+      businesses: [business(51n, 5n, same), business(41n, 4n), business(71n, 7n, same)],
+      pairs: [
+        { counterpartBusinessId: 51n, sharedCount: 41, lastSharedAt: at("2026-12-08") },
+        { counterpartBusinessId: 41n, sharedCount: 30, lastSharedAt: at("2026-11-02") },
+        { counterpartBusinessId: 71n, sharedCount: 20, lastSharedAt: at("2026-12-08") },
+      ],
+    });
+    const board = await Effect.runPromise(firms.board(FIRM));
+    expect(board?.counterparts.map((row) => row.workspaceId)).toEqual([5n, 7n, 4n]);
+    expect(board?.counterpartCount).toBe(2);
+  });
+
   test("업체 쪽 투찰이 없으면 셀 수 없는 상대를 늘어놓지 않는다", async () => {
     const { firms } = setup({ attemptCount: 0, businesses: [business(71n, 7n, { basis: null, attemptCount: 0 })], pairs: [] });
     const board = await Effect.runPromise(firms.board(FIRM));

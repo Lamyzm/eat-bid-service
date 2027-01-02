@@ -8,18 +8,20 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import type { Temporal } from '@eatbid/domain';
-import Link from 'next/link';
 
 import type { OperatorFirmSharedCustomersV1Response } from '@/api/operator';
-import { buildCustomerRoute } from '@/routing/admin';
 import { FactLine } from '@/shared/ui/fact-line';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { CounterpartLink } from '@/app/(admin)/admin/_shared-customers/components/counterpart-link';
 import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
+import {
+  counterpartFirms,
+  uncountableFirmText
+} from '@/app/(admin)/admin/_shared-customers/utils/counterpart-firms';
 import {
   counterpartLine,
   UNCOUNTABLE_COUNTERPART_TEXT,
-  uncountableText,
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import { useFirmShared, type FirmSharedState } from '../hooks/use-firm-shared';
@@ -50,26 +52,24 @@ function Lines({
   readonly today: Temporal.PlainDate;
 }) {
   if (firm.attemptCount === 0) return <p className='text-ink-3'>이 기간에 투찰한 공고가 없어요</p>;
-  const hidden = firm.counterpartCount - firm.counterparts.length;
-  const hiddenUncountable = firm.uncountableCount - firm.uncountableCounterparts.length;
+  const counterparts = counterpartFirms(firm.counterparts);
+  const uncountable = counterpartFirms(firm.uncountableCounterparts);
+  const hidden = firm.counterpartCount - counterparts.length;
+  const hiddenUncountable = firm.uncountableCount - uncountable.length;
   return (
     <>
-      {firm.counterparts.length === 0 ? (
+      {counterparts.length === 0 ? (
         <p className='text-ink-3'>같은 공고에 넣은 고객이 없어요</p>
       ) : (
         <ul className='grid gap-2'>
-          {firm.counterparts.map((counterpart) => {
+          {counterparts.map((same) => {
+            const [counterpart] = same;
             const line = counterpartLine(counterpart, firmName, today.year);
             return (
               <li key={counterpart.registeredBusinessId} className='grid gap-0.5'>
                 <span className='flex flex-wrap items-center gap-x-2'>
-                  <Link
-                    href={buildCustomerRoute(counterpart.customer.workspaceId)}
-                    className={LINK}
-                  >
-                    {line.name}
-                  </Link>
-                  <span className='text-ink-3'>{line.standing}</span>
+                  <CounterpartLink firm={same} name={line.name} className={LINK} />
+                  {same.length === 1 ? <span className='text-ink-3'>{line.standing}</span> : null}
                   <SharedAttemptsDialog
                     source={{ kind: 'firm', supplierPartyId }}
                     counterpartWorkspaceId={counterpart.customer.workspaceId}
@@ -96,14 +96,13 @@ function Lines({
           <span>
             {UNCOUNTABLE_COUNTERPART_TEXT} {firm.uncountableCount}곳 ·
           </span>
-          {firm.uncountableCounterparts.map((other) => (
-            <Link
-              key={other.registeredBusinessId}
-              href={buildCustomerRoute(other.customer.workspaceId)}
+          {uncountable.map((same) => (
+            <CounterpartLink
+              key={same[0].registeredBusinessId}
+              firm={same}
+              name={uncountableFirmText(same)}
               className={LINK}
-            >
-              {uncountableText(other)}
-            </Link>
+            />
           ))}
           {hiddenUncountable > 0 ? <span>그 밖에 {hiddenUncountable}곳</span> : null}
         </p>

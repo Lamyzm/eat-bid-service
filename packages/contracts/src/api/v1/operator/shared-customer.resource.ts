@@ -81,7 +81,7 @@ export const operatorSharedBusinessSchema = z.strictObject({
   basis: operatorSharedBasisSchema.nullable(),
   attemptCount: nonNegativeCountSchema,
   counterparts: z.array(operatorSharedCounterpartSchema).max(maxOperatorSharedCounterparts),
-  // 상대 줄 상한과 무관한 함께 넣은 상대 사업장 전체 수다.
+  // 상대 줄 상한과 무관한 수이고, 사업자번호마다 한 곳으로 센다. 한 번호를 고객 여럿이 등록했으면 `counterparts`에 이어서 온다.
   counterpartCount: nonNegativeCountSchema,
   uncountableCounterparts: z.array(operatorSharedUncountableSchema).max(maxOperatorSharedCounterparts),
   uncountableCount: nonNegativeCountSchema,

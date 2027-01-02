@@ -117,6 +117,51 @@ export function sameFirm(left: SharedBusinessRecord, right: SharedBusinessRecord
     || (left.supplierPartyId !== null && left.supplierPartyId === right.supplierPartyId);
 }
 
+interface WithBusinessNumber {
+  readonly businessNumber: string;
+}
+
+/** `rows`는 계정마다 한 줄이고 `count`는 서로 다른 사업자번호의 수다. */
+interface Firms<Row> {
+  readonly rows: readonly Row[];
+  readonly count: number;
+}
+
+/**
+ * 사업자번호마다 한 곳으로 센다(#1709). 한 번호를 계정 여럿이 등록했으면 처음 나온 줄에 이어 놓아 화면이 한 곳으로 묶는다. 상한을 넘는 곳은 계정을 나누지
+ * 않고 통째로 뺀다. 계정 하나만 남으면 나머지가 없는 것으로 읽힌다.
+ */
+export function perBusinessNumber<Row extends WithBusinessNumber>(rows: readonly Row[], limit: number): Firms<Row> {
+  const firms = new Map<string, Row[]>();
+  for (const row of rows) {
+    const firm = firms.get(row.businessNumber);
+    if (firm === undefined) firms.set(row.businessNumber, [row]);
+    else firm.push(row);
+  }
+  const shown: Row[] = [];
+  for (const firm of firms.values()) {
+    if (shown.length + firm.length > limit) break;
+    shown.push(...firm);
+  }
+  return { rows: shown, count: firms.size };
+}
+
+/**
+ * 센 상대와 셀 수 없는 상대를 곳마다 묶는다. 같은 번호의 계정이라도 넣을 지역은 계정마다 정하므로, 한 계정은 세고 다른 계정은 셀 수 없을 때가 있다.
+ * 이미 센 곳을 셀 수 없는 쪽에 또 적지 않는다.
+ */
+export function counterpartFirms<Counted extends WithBusinessNumber, Uncountable extends WithBusinessNumber>(
+  counted: readonly Counted[],
+  uncountable: readonly Uncountable[],
+  limit: number,
+): { readonly counted: Firms<Counted>; readonly uncountable: Firms<Uncountable> } {
+  const countedNumbers = new Set(counted.map((row) => row.businessNumber));
+  return {
+    counted: perBusinessNumber(counted, limit),
+    uncountable: perBusinessNumber(uncountable.filter((row) => !countedNumbers.has(row.businessNumber)), limit),
+  };
+}
+
 /** 요약의 `외 N곳`과 셀 수 없음은 고객 수다 — 같은 줄의 같은 사업자번호 고객 수와 단위를 맞춘다. */
 function customerCount(workspaceIds: readonly bigint[]): number {
   return new Set(workspaceIds).size;
@@ -194,20 +239,21 @@ export class OperatorSharedCustomers {
               .sort(byWeight);
             // 대상이 셀 수 없으면 상대도 셀 수 없음으로 늘어놓지 않는다 — 먼저 할 일은 이 사업장의 지역을 정하는 것이다.
             const uncountable = business.basis === null ? [] : uncountableCounterparts(comparison.businesses, [business], counted);
+            const firms = counterpartFirms(ranked, uncountable, this.counterpartLimit);
             return {
               registeredBusinessId: business.registeredBusinessId,
               basis: business.basis,
               attemptCount: business.attemptCount,
-              counterparts: ranked.slice(0, this.counterpartLimit),
-              counterpartCount: ranked.length,
-              uncountableCounterparts: uncountable.slice(0, this.counterpartLimit).map((other) => ({
+              counterparts: firms.counted.rows,
+              counterpartCount: firms.counted.count,
+              uncountableCounterparts: firms.uncountable.rows.map((other) => ({
                 workspaceId: other.workspaceId,
                 name: names(other.workspaceId),
                 standing: counted.get(other.workspaceId) ?? "new",
                 registeredBusinessId: other.registeredBusinessId,
                 businessNumber: other.businessNumber,
               })),
-              uncountableCount: uncountable.length,
+              uncountableCount: firms.uncountable.count,
             };
           }),
         };
