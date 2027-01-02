@@ -1,7 +1,7 @@
 /** @module 책임: 값을 나누는 계정 목록 port를 등록 사업장과 화면 값 기록으로 구현한다(ADR 0142 결정 12, #1416). */
 import { sql, type SQL } from "drizzle-orm";
 
-import { notProbeWorkspace } from "../../../../../platform/database/not-probe-workspace";
+import { isCustomerWorkspace } from "../../../../../platform/database/customer-workspace";
 import { transactionDatabase, type TransactionHandle } from "../../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "../../../infrastructure/drizzle/drizzle-auction-reader";
 import { bigintValue } from "../../../infrastructure/drizzle/postgres-row-values";
@@ -20,7 +20,7 @@ export function splitWorkspacesQuery(): SQL {
     select business.workspace_id::text as workspace_id
       from app.registered_business business
      where business.revoked_at is null
-       and ${notProbeWorkspace(sql`business.workspace_id`)}
+       and ${isCustomerWorkspace(sql`business.workspace_id`)}
      group by business.workspace_id
     having count(*) > 1
      order by (select max(shown.first_served_at) from app.bid_display_record shown where shown.workspace_id = business.workspace_id) desc nulls last,

@@ -140,6 +140,7 @@ function noticeOf(row: TicketNoticeRow): [bigint, TicketNotice] {
 function seatAccountOf(row: SeatAccountRow): SeatAccount {
   return {
     workspaceId: bigintValue(row.workspace_id),
+    trial: row.trial,
     areaCodes: row.area_codes,
     passes: row.passes.map((period) => ({ startsAt: Temporal.Instant.from(period.starts_at), endsAt: Temporal.Instant.from(period.ends_at) })),
   };

@@ -3,13 +3,17 @@ import { bigint, check, foreignKey, primaryKey, text, timestamp, uniqueIndex, va
 import { appSchema } from "../namespaces.js";
 import { principal } from "./principals.js";
 
-/** `probe`는 배포마다 화면 속도를 재는 점검 계정이다. 사람이 쓰지 않고, 고객을 세거나 고르는 조회에서 빠진다(ADR 0151). */
-export const workspaceKinds = ["customer", "probe"] as const;
+/**
+ * 고객이 아닌 두 종류는 사람이 쓰지 않고, 고객을 세거나 고르는 조회에서 빠진다.
+ * - `probe`: 배포마다 화면 속도를 재는 점검 계정이다. 이용권이 없어 값을 받지 않는다(ADR 0151).
+ * - `trial`: 고객과 같은 화면과 값을 보며 점검하는 체험 계정이다. 이용권, 자리, 사업장을 고객처럼 갖고 번호는 저장하지 않는다(ADR 0159).
+ */
+export const workspaceKinds = ["customer", "probe", "trial"] as const;
 
 export const workspace = appSchema.table("workspace", {
   workspaceId: bigint("workspace_id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
   name: text("name").notNull(),
-  // 가입이 만드는 계정은 모두 고객이다. 점검 계정은 운영 절차가 SQL로 만들고, 만든 뒤 종류를 바꾸지 않는다.
+  // 가입이 만드는 계정은 모두 고객이다. 점검 계정과 체험 계정은 운영 절차가 SQL로 만들고, 만든 뒤 종류를 바꾸지 않는다.
   kind: varchar("kind", { length: 16, enum: workspaceKinds }).notNull().default("customer"),
   // 운영자가 붙인 고객 이름이다(admin-area §3.1). 비어 있으면 대표 사업장 eaT 상호를 읽을 때 만든다. `name`의 기본값
   // `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 둔다 — 문자열을 상태 표지로 쓰지 않는다(AGENTS 2).
@@ -32,9 +36,10 @@ export const workspace = appSchema.table("workspace", {
     "workspace_new_customer_dismissal_pair",
     sql`(${table.newCustomerDismissedAt} is null) = (${table.newCustomerDismissedByPrincipalId} is null)`,
   ),
-  check("workspace_kind_known", sql`${table.kind} in ('customer', 'probe')`),
-  // 점검 계정은 하나다. 둘이면 서버가 어느 계정의 세션을 내줄지 정하지 못한다.
+  check("workspace_kind_known", sql`${table.kind} in ('customer', 'probe', 'trial')`),
+  // 점검 계정과 체험 계정은 하나씩이다. 둘이면 서버가 어느 계정의 세션을 내줄지 정하지 못한다.
   uniqueIndex("workspace_single_probe_key").on(table.kind).where(sql`${table.kind} = 'probe'`),
+  uniqueIndex("workspace_single_trial_key").on(table.kind).where(sql`${table.kind} = 'trial'`),
 ]);
 
 // membership의 grain은 workspace와 principal의 한 쌍이며 role은 그 관계의 속성이다.

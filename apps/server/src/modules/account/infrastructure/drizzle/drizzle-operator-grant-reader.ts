@@ -9,7 +9,8 @@ export class DrizzleOperatorGrantReader implements OperatorGrantReader {
 
   async hasActiveGrant(principalId: bigint): Promise<boolean> {
     // 부여 시각이 미래인 행은 만들 수 없고(기본값 now), 회수는 행을 지우지 않고 시각을 채운다.
-    // 점검 계정에 들어 있는 사람은 권한 줄이 있어도 운영자가 아니다. 권한을 묻는 모든 자리가 이 조회를 지나므로 여기서 한 번만 막는다(ADR 0151).
+    // 점검 계정이나 체험 계정에 들어 있는 사람은 권한 줄이 있어도 운영자가 아니다. 권한을 묻는 모든 자리가 이 조회를 지나므로 여기서 한 번만 막는다
+    // (ADR 0151·0159).
     const result = await this.database.execute(sql`
       select 1 as present
       from app.operator_grant granted
@@ -18,7 +19,7 @@ export class DrizzleOperatorGrantReader implements OperatorGrantReader {
         and not exists (
           select 1 from app.workspace_membership membership
             join app.workspace workspace on workspace.workspace_id = membership.workspace_id
-           where membership.principal_id = granted.principal_id and workspace.kind = 'probe'
+           where membership.principal_id = granted.principal_id and workspace.kind <> 'customer'
         )
       limit 1
     `);

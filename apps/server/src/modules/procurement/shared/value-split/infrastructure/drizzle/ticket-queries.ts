@@ -6,7 +6,7 @@ import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { hasActivePass } from "../../../../../../platform/database/active-pass";
-import { notProbeWorkspace } from "../../../../../../platform/database/not-probe-workspace";
+import { isCustomerOrAskingTrial, isCustomerWorkspace, isTrialWorkspace } from "../../../../../../platform/database/customer-workspace";
 import { bigintArrayLiteral, textArrayLiteral } from "../../../../../../platform/database/sql-values";
 import { supplierPartyOf } from "../../../../../../platform/database/supplier-party-of-number";
 import { latestRevisionCte } from "../../../../infrastructure/drizzle/learned-pick-queries";
@@ -18,17 +18,20 @@ export const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 
 export type SeatAccountRow = Readonly<{
   workspace_id: string;
+  trial: boolean;
   area_codes: readonly string[];
   passes: readonly { readonly starts_at: string; readonly ends_at: string }[];
 }>;
 
 /**
- * 지금 이용권이 있고 자리에 든 고객 계정이다. 값 판정이 이용권 없이 통과시키는 점검 계정은 고객이 아니라서 뺀다(ADR 0151). 이용권 기간은 끝난 것까지 모두
- * 낸다. 연장은 새 줄이라 지금 이용권만 보면 오래된 고객이 새로 들어온 것으로 보인다.
+ * 지금 이용권이 있고 자리에 든 고객 계정이다. 값 판정이 이용권 없이 통과시키는 점검 계정은 고객이 아니라서 뺀다(ADR 0151). 체험 계정은 그 계정이 물을
+ * 때(`askedBy`)만 낸다. 고객이 물을 때 내면 고객의 번호가 체험 계정 때문에 달라진다(ADR 0159). 이용권 기간은 끝난 것까지 모두 낸다. 연장은 새 줄이라
+ * 지금 이용권만 보면 오래된 고객이 새로 들어온 것으로 보인다.
  */
-export function seatAccountsQuery(at: Temporal.Instant): SQL {
+export function seatAccountsQuery(at: Temporal.Instant, askedBy: bigint | null = null): SQL {
   return sql`
     select seat.workspace_id::text as workspace_id,
+           ${isTrialWorkspace(sql`seat.workspace_id`)} as trial,
            json_agg(distinct area.code) as area_codes,
            (select json_agg(json_build_object(
                      'starts_at', to_char(period.starts_at at time zone 'utc', ${UTC_INSTANT_FORMAT}),
@@ -38,7 +41,7 @@ export function seatAccountsQuery(at: Temporal.Instant): SQL {
       from app.account_seat seat
       join core.code_value area on area.code_value_id = seat.region_code_value_id
      where seat.removed_at is null
-       and ${notProbeWorkspace(sql`seat.workspace_id`)}
+       and ${isCustomerOrAskingTrial(sql`seat.workspace_id`, askedBy)}
        and ${hasActivePass(sql`seat.workspace_id`, at)}
      group by seat.workspace_id
      order by seat.workspace_id`;
@@ -57,7 +60,8 @@ export type NumberProfileRow = Readonly<{
 
 /**
  * 이 계정들이 지금 등록해 둔 번호마다 한 줄이다. 등록 기록은 물은 계정뿐 아니라 그 번호를 등록한 적이 있는 모든 계정의 것을 낸다. 뺀 등록(`revoked_at`)도
- * 읽는다. 다시 등록하면 새 줄이 생기므로 처음 등록한 시각은 뺀 줄에만 남아 있다. 점검 계정의 등록은 읽지 않는다.
+ * 읽는다. 다시 등록하면 새 줄이 생기므로 처음 등록한 시각은 뺀 줄에만 남아 있다. 고객이 아닌
+ * 계정의 등록은 읽지 않는다. 체험 계정은 그 계정을 물었을 때만 읽는다.
  */
 export function numberProfilesQuery(workspaceIds: readonly bigint[]): SQL {
   return sql`
@@ -75,7 +79,9 @@ export function numberProfilesQuery(workspaceIds: readonly bigint[]): SQL {
                      'registered_at', to_char(registration.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}),
                      'active', registration.revoked_at is null) order by registration.registered_at, registration.registered_business_id), '[]'::json)
               from app.registered_business registration
-             where registration.business_number = known.business_number and ${notProbeWorkspace(sql`registration.workspace_id`)}) as registrations
+             where registration.business_number = known.business_number
+               and (${isCustomerWorkspace(sql`registration.workspace_id`)}
+                 or registration.workspace_id = any(${bigintArrayLiteral(workspaceIds)}::bigint[]))) as registrations
       from known
      order by known.business_number`;
 }
@@ -159,7 +165,8 @@ export type ShownValueRow = Readonly<{
 
 /**
  * 이 공고들에서 고객 화면이 보인 업체 값 전부이고, 나중에 보인 것이 앞이다. 이용권이 끝났거나 자리에 들지 않은 고객이 본 값도 든다. 그 금액으로 이미 넣었을 수
- * 있어 새 번호가 비켜 가야 한다(ADR 0156 결정 6). 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않고, 점검 계정이 본 값도 세지 않는다.
+ * 있어 새 번호가 비켜 가야 한다(ADR 0156 결정 6). 계정 줄(전국 규칙·아침 갱신)은 업체의 값이 아니라 세지 않고, 고객이 아닌 계정이 본 값도
+ * 세지 않는다.
  *
  * 값은 이용권이 있을 때만 보이므로 이용권을 가진 적이 있는 계정이 고객 전부다. 계정을 함께 거는 까닭은 장부 색인의 앞 열이 계정이라 공고만으로는 장부를
  * 통째로 훑기 때문이다.
@@ -178,7 +185,7 @@ export function shownValuesQuery(query: TicketStateQuery): SQL {
            record.basis_count
       from app.bid_display_record record
      where record.workspace_id = any(array(
-             select distinct period.workspace_id from app.account_pass period where ${notProbeWorkspace(sql`period.workspace_id`)}))
+             select distinct period.workspace_id from app.account_pass period where ${isCustomerWorkspace(sql`period.workspace_id`)}))
        and record.auction_attempt_id = any(${bigintArrayLiteral(query.auctionAttemptIds)}::bigint[])
        and record.supplier_party_id is not null
        and record.method in ('learned', 'segment-pick', 'market-pick')

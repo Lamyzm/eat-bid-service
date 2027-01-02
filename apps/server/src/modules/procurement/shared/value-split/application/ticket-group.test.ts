@@ -76,4 +76,11 @@ describe("번호를 나눠 받을 사업장", () => {
     const late = seatAccountOf(A, { passes: [{ startsAt, endsAt: Temporal.Instant.from("2027-06-01T00:00:00Z") }] });
     expect(membersOf([late], profiles)[0]!.enteredAt(POSTED)?.toString()).toBe(startsAt.toString());
   });
+
+  test("체험 계정이 고객의 번호를 먼저 등록했어도 그 번호는 고객의 것이다", () => {
+    const shared = [numberOf(GANA, [registered(1, B, 1), registered(2, A, 9)])];
+    const members = membersOf([seatAccountOf(A), seatAccountOf(B, { trial: true })], shared);
+    expect(members.map(({ workspaceId, registeredBusinessId, accountIds }) => [workspaceId, registeredBusinessId, accountIds])).toEqual([[A, 22n, [A, B]]]);
+    expect(members[0]!.enteredAt(POSTED)?.toString()).toBe("2026-10-09T00:00:00Z");
+  });
 });
