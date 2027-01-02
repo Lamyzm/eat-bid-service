@@ -11,7 +11,7 @@ import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
 import type { IntakeTodayCodeRecord } from "../../application/intake-today-reader";
 import { INTAKE_OPENINGS_LOOKAHEAD_DAYS } from "../../application/intake-openings";
 import type { NationalBoardReader, RegionCodeRecord, RegionCountRecord, RegionCounts, SidoCodeRecord } from "./national-board-reader";
-import { foldedSidos } from "./folded-sidos";
+import { foldedSidoHosts } from "./folded-sidos";
 import { nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable } from "./national-day";
 
 export interface SigunguCounts {
@@ -85,7 +85,7 @@ function sidoCounts(code: SidoCodeRecord, folded: readonly SidoCodeRecord[], row
 
 export function regionCountTable(codes: readonly SidoCodeRecord[], rows: readonly RegionCountRecord[]): RegionCountTable {
   const known = new Set<bigint | null>(codes.map((code) => code.codeValueId));
-  const folded = foldedSidos(codes);
+  const folded = foldedSidoHosts(codes);
   const hostOf = (id: bigint | null) => id === null ? null : folded.get(id) ?? id;
   return {
     totals: sum(rows.map((row) => row.counts)),

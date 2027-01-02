@@ -10,7 +10,7 @@ import type { IntakeTodayWindow } from "../../application/intake-today-reader";
 import type { NationalBuilds } from "./national-board-reader";
 
 /** 오늘 줄을 고르고(오늘 수집과 같은 줄) 지역으로 나누고 받은 시각으로 묶는 규칙의 버전이다(AGENTS 7). */
-export const INTAKE_NATIONAL_CALCULATION_VERSION = "intake-national-2";
+export const INTAKE_NATIONAL_CALCULATION_VERSION = "intake-national-3";
 
 export interface NationalDay {
   readonly day: KstDate;

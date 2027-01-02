@@ -8,7 +8,7 @@
 import type { SidoCodeRecord } from "./national-board-reader";
 
 /** 활성 코드의 도형이 `code`의 도형을 모두 품고 더 많으면 그 코드가 받는다. 반환은 통합 전 코드 id → 받는 코드 id다. */
-export function foldedSidos(codes: readonly SidoCodeRecord[]): ReadonlyMap<bigint, bigint> {
+export function foldedSidoHosts(codes: readonly SidoCodeRecord[]): ReadonlyMap<bigint, bigint> {
   const hosts = codes
     .filter((code) => code.active)
     .toSorted((left, right) => right.shapeKeys.length - left.shapeKeys.length || Number(left.codeValueId - right.codeValueId));

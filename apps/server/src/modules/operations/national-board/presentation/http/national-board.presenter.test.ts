@@ -27,7 +27,7 @@ describe("전국 현황판 공개 응답", () => {
       sigungus: [{ sigungu: { codeValueId: "2001", code: "2001", scheme: "eat:auction-location-sigungu", label: "김해시" }, counts: counts(1, 2, 3, 2) }],
       unknownSigungu: counts(),
     });
-    expect(wire.meta).toMatchObject({ day: "2026-12-24", calculationVersion: "intake-national-2" });
+    expect(wire.meta).toMatchObject({ day: "2026-12-24", calculationVersion: "intake-national-3" });
     expect(wire.meta.lineage.notices.buildId).toBeNull();
   });
 

@@ -7,7 +7,7 @@ import type { Effect } from "effect";
 
 import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
 
-import { foldedSidos } from "./folded-sidos";
+import { foldedSidoHosts } from "./folded-sidos";
 import type { FeedFilter, FeedGroupPick, FeedPagePick, FeedRecord, NationalBoardReader, NationalBoardSnapshot } from "./national-board-reader";
 import { dayWindow, nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable, type NationalDay } from "./national-day";
 
