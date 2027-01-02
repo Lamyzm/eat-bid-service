@@ -46,6 +46,37 @@ describe("전국 현황판 지역 건수 표", () => {
   });
 });
 
+/** eaT는 통합 전 코드(광주·전남)와 통합 코드(전남광주)를 함께 쓴다. 통합 코드의 도형은 두 도형에 걸친다. */
+const MERGED = [
+  sido(5, "광주", "gwangju", [sigungu(5001, "북구"), sigungu(5002, "남구")]),
+  sido(13, "전남", "south-jeolla", [sigungu(13001, "목포시")]),
+  sido(18, "전남광주", ["gwangju", "south-jeolla"], [sigungu(18001, "여수시")]),
+];
+
+describe("전국 현황판의 통합 전 지역 코드", () => {
+  test("통합 전 코드와 통합 코드가 함께 오면 지도에는 통합 코드 하나만 서고, 통합 전 코드의 건수는 그 수에 더해져 전국 합이 맞는다", () => {
+    const table = regionCountTable(MERGED, [
+      row(5, 5001, counts(1, 1, 1, 1)),
+      row(13, null, counts(2)),
+      row(13, 13001, counts(3)),
+      row(18, 18001, counts(4)),
+    ]);
+
+    expect(table.sidos.map((entry) => [entry.sido.label, entry.counts])).toEqual([["전남광주", counts(10, 1, 1, 1)]]);
+    expect(table.totals).toEqual(counts(10, 1, 1, 1));
+    expect(table.unknownRegion).toEqual(counts());
+    // 통합 전 시군구는 오늘 소식이 있는 것만 타일로 남는다.
+    expect(labels(table)).toEqual([["전남광주", ["여수시 4", "북구 1", "목포시 3"]]]);
+    expect(table.sidos[0]?.unknownSigungu).toEqual(counts(2));
+  });
+
+  test("통합 코드를 eaT가 그만 쓰면 통합 전 코드를 그대로 따로 세운다", () => {
+    const stopped = [MERGED[0]!, MERGED[1]!, sido(18, "전남광주", ["gwangju", "south-jeolla"], [], false)];
+
+    expect(regionCountTable(stopped, []).sidos.map((entry) => entry.sido.label)).toEqual(["광주", "전남"]);
+  });
+});
+
 describe("전국 현황판 지역 건수 읽기", () => {
   const execute = (rows: readonly RegionCountRecord[], nextOpening?: NationalBoardSnapshot["nextOpening"]) =>
     Effect.runPromise(new ReadNationalRegionCounts(readerOf({

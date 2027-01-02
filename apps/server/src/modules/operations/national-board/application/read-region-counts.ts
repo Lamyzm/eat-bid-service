@@ -11,6 +11,7 @@ import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
 import type { IntakeTodayCodeRecord } from "../../application/intake-today-reader";
 import { INTAKE_OPENINGS_LOOKAHEAD_DAYS } from "../../application/intake-openings";
 import type { NationalBoardReader, RegionCodeRecord, RegionCountRecord, RegionCounts, SidoCodeRecord } from "./national-board-reader";
+import { foldedSidos } from "./folded-sidos";
 import { nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable } from "./national-day";
 
 export interface SigunguCounts {
@@ -56,14 +57,20 @@ function shownCodes<Code extends RegionCodeRecord>(codes: readonly Code[], count
   return codes.filter((code) => code.active || counted.has(code.codeValueId));
 }
 
-function sidoCounts(code: SidoCodeRecord, rows: readonly RegionCountRecord[]): SidoCounts {
-  const bySigungu = new Map(rows.map((row) => [row.sigunguId, row.counts]));
-  const known = new Set<bigint | null>(code.sigungus.map((sigungu) => sigungu.codeValueId));
+/** 통합 전 코드의 시군구는 오늘 소식이 있는 것만 받는 쪽 타일로 옮긴다. 0건인 옛 코드를 모두 옮기면 같은 구 이름의 타일이 둘씩 선다. */
+function sidoCounts(code: SidoCodeRecord, folded: readonly SidoCodeRecord[], rows: readonly RegionCountRecord[]): SidoCounts {
+  const bySigungu = new Map<bigint | null, RegionCounts>();
+  for (const row of rows) bySigungu.set(row.sigunguId, sum([bySigungu.get(row.sigunguId) ?? NOTHING, row.counts]));
+  const sigungus = [
+    ...shownCodes(code.sigungus, rows.map((row) => row.sigunguId)),
+    ...folded.flatMap((from) => from.sigungus).filter((sigungu) => bySigungu.has(sigungu.codeValueId)),
+  ];
+  const known = new Set<bigint | null>(sigungus.map((sigungu) => sigungu.codeValueId));
   return {
     sido: code,
     shapeKeys: code.shapeKeys,
     counts: sum(rows.map((row) => row.counts)),
-    sigungus: shownCodes(code.sigungus, rows.map((row) => row.sigunguId))
+    sigungus: sigungus
       .map((sigungu) => ({ sigungu, counts: bySigungu.get(sigungu.codeValueId) ?? NOTHING })),
     // 시군구를 모르는 줄과, 원천의 부모 관계로는 이 시도에 속하지 않는 시군구의 줄이다. 둘 다 타일이 없다.
     unknownSigungu: sum(rows.filter((row) => !known.has(row.sigunguId)).map((row) => row.counts)),
@@ -72,10 +79,16 @@ function sidoCounts(code: SidoCodeRecord, rows: readonly RegionCountRecord[]): S
 
 export function regionCountTable(codes: readonly SidoCodeRecord[], rows: readonly RegionCountRecord[]): RegionCountTable {
   const known = new Set<bigint | null>(codes.map((code) => code.codeValueId));
+  const folded = foldedSidos(codes);
+  const hostOf = (id: bigint | null) => id === null ? null : folded.get(id) ?? id;
   return {
     totals: sum(rows.map((row) => row.counts)),
-    sidos: shownCodes(codes, rows.map((row) => row.sidoId))
-      .map((code) => sidoCounts(code, rows.filter((row) => row.sidoId === code.codeValueId))),
+    sidos: shownCodes(codes.filter((code) => !folded.has(code.codeValueId)), rows.map((row) => hostOf(row.sidoId)))
+      .map((code) => sidoCounts(
+        code,
+        codes.filter((from) => folded.get(from.codeValueId) === code.codeValueId),
+        rows.filter((row) => hostOf(row.sidoId) === code.codeValueId),
+      )),
     unknownRegion: sum(rows.filter((row) => !known.has(row.sidoId)).map((row) => row.counts)),
   };
 }

@@ -7,6 +7,7 @@ import type { Effect } from "effect";
 
 import { kstDateOf, type KstDate } from "../../../procurement/domain/kst-day";
 
+import { foldedSidos } from "./folded-sidos";
 import type { FeedFilter, FeedGroupPick, FeedPagePick, FeedRecord, NationalBoardReader, NationalBoardSnapshot } from "./national-board-reader";
 import { dayWindow, nationalDay, readNational, type NationalBasis, type NationalBoardUnavailable, type NationalDay } from "./national-day";
 
@@ -58,9 +59,10 @@ export class ReadNationalFeed {
     return readNational(() => this.reader.inSnapshot(async (snapshot) => {
       const listedDay = await this.listedDay(snapshot, { day, window }, continuedFrom(pick));
       const listed = dayWindow(listedDay, window.asOf);
+      const widened = await this.widened(snapshot, filter, window.asOf);
       const feed = pick.kind === "page"
-        ? await snapshot.feedPage(listed, filter, { before: pick.before, instants, rowsPerGroup })
-        : await snapshot.feedGroup(listed, filter, { ...pick.group, rows: groupRows });
+        ? await snapshot.feedPage(listed, widened, { before: pick.before, instants, rowsPerGroup })
+        : await snapshot.feedGroup(listed, widened, { ...pick.group, rows: groupRows });
       return {
         day,
         window,
@@ -72,6 +74,13 @@ export class ReadNationalFeed {
         before: feed.hasMore ? feed.groups.at(-1)?.arrivedAt ?? null : null,
       };
     }));
+  }
+
+  /** 지도에 선 시도를 고르면 그 수에 든 통합 전 시도의 줄도 함께 거른다. */
+  private async widened(snapshot: NationalBoardSnapshot, filter: FeedFilter, asOf: Temporal.Instant): Promise<FeedFilter> {
+    if (filter.sidoId === null) return filter;
+    const folded = [...foldedSidos(await snapshot.regionCodes(asOf))].flatMap(([from, host]) => host === filter.sidoId ? [from] : []);
+    return folded.length === 0 ? filter : { ...filter, foldedSidoIds: folded };
   }
 
   /**
