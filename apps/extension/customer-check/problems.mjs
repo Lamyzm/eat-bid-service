@@ -22,9 +22,9 @@ function listProblems({ first, seat, missingFromFirst, valuedOutsideSeat }) {
   const unexplained = seat.reasons.filter(([reason]) => reason !== "floor-rate-excluded");
   return [
     ...(first.total === 0 ? ["처음 목록이 비어 있습니다."] : []),
-    ...(seat.total === 0 ? ["이 자리에 마감 전 공고가 없어 값을 셀 수 없습니다."] : []),
-    ...unexplained.map(([reason, count]) => `자리 안의 공고 ${count}건에 값이 없습니다(${reasonName(reason)}).`),
-    ...(missingFromFirst.length === 0 ? [] : [`자리 안의 공고 ${missingFromFirst.length}건이 처음 목록에서 빠졌습니다.`]),
+    ...(seat.total === 0 ? ["이 지역에 마감 전 공고가 없어 값을 셀 수 없습니다."] : []),
+    ...unexplained.map(([reason, count]) => `자리 지역의 공고 ${count}건에 값이 없습니다(${reasonName(reason)}).`),
+    ...(missingFromFirst.length === 0 ? [] : [`지역과 품목이 맞는 공고 ${missingFromFirst.length}건이 처음 목록에서 빠졌습니다.`]),
     ...(valuedOutsideSeat.length === 0 ? [] : [`자리 밖의 공고 ${valuedOutsideSeat.length}건에 값이 보입니다.`]),
   ];
 }
@@ -43,16 +43,21 @@ function fillProblems(fill) {
   ];
 }
 
-function screenProblems({ name, address, status, landedOn, models, paint, overflow, failures, pageErrors }) {
+function screenProblems({ name, address, status, landedOn, models, paint, overflow }) {
   return [
     ...(status === null || status >= 400 ? [`${name}: ${status ?? "응답 없음"}으로 열렸습니다.`] : []),
     ...(landedOn === address ? [] : [`${name}: ${address}를 열었는데 ${landedOn}로 옮겨졌습니다.`]),
     ...(models.length === 0 ? [] : [`${name}: 값 방식의 이름이 보입니다(${models.join(", ")}).`]),
     ...(paint > SLOW_PAINT_MILLISECONDS ? [`${name}: 가장 큰 내용이 보이기까지 ${(paint / 1000).toFixed(1)}초 걸렸습니다.`] : []),
     ...(overflow > 0 ? [`${name}: 화면이 가로로 ${overflow}px 넘칩니다.`] : []),
-    ...failures.map((failure) => `${name}: 요청이 실패했습니다(${failure}).`),
-    ...[...new Set(pageErrors)].map((error) => `${name}: 화면 오류가 났습니다(${error}).`),
   ];
+}
+
+/** 여러 화면에서 되풀이된 것을 한 번만 적고 화면 이름을 모은다. */
+function repeatedIn(screens, kind) {
+  const names = new Map();
+  for (const screen of screens) for (const text of new Set(screen[kind])) names.set(text, [...(names.get(text) ?? []), screen.name]);
+  return [...names].map(([text, where]) => `${text} (${where.join(", ")})`);
 }
 
 /** 확인할 것의 목록이다. 비어 있으면 셀 수 있는 것에서는 이상을 찾지 못한 것이다. */
@@ -64,6 +69,8 @@ export function findProblems({ lists, values, pairs, fill, screens, outsideReque
     ...pairProblems(pairs),
     ...fillProblems(fill),
     ...screens.flatMap(screenProblems),
+    ...repeatedIn(screens, "failures").map((failure) => `요청이 실패했습니다: ${failure}`),
+    ...repeatedIn(screens, "pageErrors").map((error) => `화면 오류가 났습니다: ${error}`),
     ...(hosts.length === 0 ? [] : [`eatbid가 아닌 곳으로 보내려던 요청을 막았습니다(${hosts.join(", ")}).`]),
   ];
 }

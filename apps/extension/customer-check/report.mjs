@@ -48,9 +48,9 @@ ${table(["셀 것", "결과"], [
     ["값이 없는 까닭", reasons(first.reasons)],
     ["주로 넣는 품목의 공고", share(mainItem, first.total)],
     ["품목마다의 공고", items.map(([item, count]) => `${item} ${count}건`).join(", ") || "없음"],
-    ["자리 안의 공고 가운데 값이 나온 공고", share(seat.valued, seat.total)],
-    ["자리 안에서 값이 없는 까닭", reasons(seat.reasons)],
-    ["자리 안인데 처음 목록에서 빠진 공고", `${missingFromFirst.length}건. 마감이 늦어 목록을 더 내려야 나오는 공고는 ${afterFirst}건`],
+    ["자리 지역의 공고 가운데 값이 나온 공고", share(seat.valued, seat.total)],
+    ["자리 지역에서 값이 없는 까닭", reasons(seat.reasons)],
+    ["지역과 품목이 맞는데 처음 목록에서 빠진 공고", `${missingFromFirst.length}건. 마감이 늦어 목록을 더 내려야 나오는 공고는 ${afterFirst}건`],
   ])}
 
 ## 값

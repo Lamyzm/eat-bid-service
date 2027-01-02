@@ -1,5 +1,6 @@
 /** @module 책임: 점검에 쓸 사실을 공개 API에서 모은다. 체험 계정이 준 사업자번호와 자리로 맞춰져 있는지 먼저 확인하고, 열린 공고와 사업장마다의 값을 읽는다. */
 import { AUCTION_ITEM_ATOMS, auctionV1Operations, maxNoticeValueIds, meV1Operations, myAuctionV1Operations, myNoticeValuesV1Operations, myReadinessV1Operations, sessionV1Operations } from "@eatbid/contracts";
+import { seatAreaCodeOf } from "@eatbid/domain";
 
 const LIST_PAGE = 200;
 const digitsOf = (text) => text.replaceAll(/\D/gu, "");
@@ -27,7 +28,7 @@ export async function readOpenNotices(read) {
   const notices = new Map();
   let cursor;
   do {
-    const page = await read(auctionV1Operations.listOpen, { query: { state: "open", limit: LIST_PAGE, ...(cursor === undefined ? {} : { cursor }) } });
+    const page = await read(auctionV1Operations.listOpen, { path: {}, query: { state: "open", limit: LIST_PAGE, ...(cursor === undefined ? {} : { cursor }) } });
     for (const row of page.auctions) {
       notices.set(row.auctionAttemptId, {
         id: row.auctionAttemptId,
@@ -45,18 +46,22 @@ export async function readOpenNotices(read) {
   return notices;
 }
 
-/** 사람이 적은 지역과 품목을 지금 열린 공고의 코드로 바꾼다. 이름 하나가 지역 하나로 정해지지 않으면 멈춘다. */
+/** 사람이 적은 지역과 품목을 자리의 지역 코드로 바꾼다. 이름 하나가 자리 지역 하나로 정해지지 않으면 멈춘다. */
 export function resolveSeat(notices, { areas, items }) {
   const unknownItem = items.find((item) => !AUCTION_ITEM_ATOMS.includes(item));
   if (unknownItem !== undefined) throw new Error(`품목은 ${AUCTION_ITEM_ATOMS.join(", ")} 가운데 하나입니다: ${unknownItem}`);
-  const known = new Map([...notices.values()].flatMap(({ eligibilityAreas }) => eligibilityAreas ?? []).map((area) => [area.codeValueId, area.label ?? ""]));
-  const areaIds = areas.map((wanted) => {
+  const known = new Map([...notices.values()].flatMap(({ eligibilityAreas }) => eligibilityAreas ?? []).map(({ code, label }) => [code, label ?? ""]));
+  const areaCodes = areas.map((wanted) => {
     const same = [...known].filter(([, label]) => label === wanted);
     const found = same.length > 0 ? same : [...known].filter(([, label]) => label.split(/[\s/]/u).at(-1) === wanted);
-    if (found.length === 1) return found[0][0];
+    if (found.length === 1) {
+      const seat = seatAreaCodeOf(found[0][0]);
+      if (seat === null) throw new Error(`도 전체는 자리가 아닙니다. 시나 군으로 적으세요: ${wanted}`);
+      return seat;
+    }
     throw new Error(found.length === 0 ? `열린 공고에 이 지역이 없습니다: ${wanted}` : `지역이 하나로 정해지지 않습니다. 전체 이름으로 적으세요: ${found.map(([, label]) => label).join(", ")}`);
   });
-  return { areaIds: new Set(areaIds), items: new Set(items) };
+  return { areaCodes: [...new Set(areaCodes)], items: new Set(items) };
 }
 
 /** 공고마다 사업장들의 값 칸이다. 넣을 공고 화면이 부르는 조회와 같다. */
@@ -69,8 +74,8 @@ export async function readValues(read, ids) {
   return values;
 }
 
-/** 공고 상세 화면이 부르는 조회의 값 칸이다. 그 사이 마감했거나 칸이 없으면 undefined다. */
+/** 공고 상세 화면이 부르는 조회의 값 칸이다. 그 사이 개찰했거나 칸이 없으면 undefined다. */
 export async function readDetailCell(read, { auctionId, businessId }) {
-  const answer = await read(myAuctionV1Operations.getMyAuctionBidValues, { path: { auctionId } });
-  return answer.state === "open" ? answer.cells.find(({ registeredBusinessId }) => registeredBusinessId === businessId)?.cell : undefined;
+  const answer = await read(myAuctionV1Operations.getMyAuctionOutcome, { path: { auctionId }, query: { include: ["before-opening"] } });
+  return answer.state === "opened" ? undefined : answer.beforeOpening?.rows.find((row) => row.businessId === businessId)?.eatbid;
 }

@@ -2,19 +2,18 @@ import { expect, test } from 'bun:test';
 
 import { choosePairs, compareAnswers, countLists, gapText, measureValues, modelNamesIn, percentText, rateUnits } from './count.mjs';
 
-const notice = (id: string, { items = ['농산물'], area = '1' as string | null, closesAt = '2027-01-05T01:00:00Z' } = {}): [string, object] => [
-  id, { id, items, closesAt, eligibilityAreas: area === null ? null : [{ codeValueId: area, label: '가상도 예시시' }] },
+const notice = (id: string, { items = ['농산물'], area = '15004' as string | null, closesAt = '2027-01-05T01:00:00Z' } = {}): [string, object] => [
+  id, { id, items, closesAt, eligibilityAreas: area === null ? null : [{ code: area, label: '가상도/예시시' }] },
 ];
 const value = (won: string, rate: string, method = '가') => ({ state: 'value', method, position: { amount: { currency: 'KRW', amount: `${won}.00` }, baseRelativeRate: { value: rate, unit: 'percentage-point' } } });
 const row = (auctionId: string, ...cells: readonly { state: string }[]): [string, object] => [auctionId, { auctionId, businesses: cells.map((cell, index) => ({ businessId: String(index + 1), cell })) }];
-const seat = { areaIds: new Set(['1']), items: new Set(['농산물']) };
+const seat = { areaCodes: ['15004'], items: new Set(['농산물']) };
 
 test('처음 목록에서 값이 나온 공고와 값이 없는 까닭을 센다', () => {
   const notices = new Map([notice('11'), notice('12'), notice('13', { items: ['축산물'] })]);
   const values = new Map([row('11', value('900', '90.0000')), row('12', { state: 'floor-rate-excluded' }), row('13', { state: 'not-offered' })]);
-  const { first, seat: inSeat, mainItem, items } = countLists({ shownIds: ['11', '12', '13'], notices, values, seat });
+  const { first, mainItem, items } = countLists({ shownIds: ['11', '12', '13'], notices, values, seat });
   expect(first).toEqual({ total: 3, valued: 1, reasons: [['floor-rate-excluded', 1], ['not-offered', 1]] });
-  expect(inSeat).toEqual({ total: 2, valued: 1, reasons: [['floor-rate-excluded', 1]] });
   expect(mainItem).toBe(2);
   expect(items).toEqual([['농산물', 2], ['축산물', 1]]);
 });
@@ -26,8 +25,17 @@ test('목록의 마지막 공고보다 먼저 마감하는데 없는 공고만 �
   expect(afterFirst).toBe(1);
 });
 
+test('자리의 값은 지역으로만 센다. 다른 품목과 도 전체 공고도 자리 안이다', () => {
+  const notices = new Map([notice('11'), notice('12', { items: ['축산물'] }), notice('13', { area: '15000' })]);
+  const values = new Map([row('11', value('900', '90.0000')), row('12', value('901', '90.1000')), row('13', { state: 'not-computed' })]);
+  const { seat: inSeat, valuedOutsideSeat, missingFromFirst } = countLists({ shownIds: ['11', '13'], notices, values, seat });
+  expect(inSeat).toEqual({ total: 3, valued: 2, reasons: [['not-computed', 1]] });
+  expect(valuedOutsideSeat).toEqual([]);
+  expect(missingFromFirst).toEqual([]);
+});
+
 test('참가 지역을 모르는 공고는 자리 안으로 세지 않고, 자리 밖의 값은 따로 적는다', () => {
-  const notices = new Map([notice('11', { area: null }), notice('12', { area: '2' })]);
+  const notices = new Map([notice('11', { area: null }), notice('12', { area: '15005' })]);
   const { seat: inSeat, valuedOutsideSeat } = countLists({ shownIds: ['11', '12'], notices, values: new Map([row('12', value('900', '90.0000'))]), seat });
   expect(inSeat.total).toBe(0);
   expect(valuedOutsideSeat).toEqual(['12']);

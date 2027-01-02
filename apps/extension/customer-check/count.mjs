@@ -1,4 +1,5 @@
 /** @module 책임: 체험 계정으로 읽은 공고와 값에서 고객이 무엇을 보는지 센다. 처음 목록의 값 비율, 자리 안의 빈칸, 값의 범위와 겹침, 사이트와 확장의 차이가 여기서 정해진다. */
+import { opensInSeatAreas } from "@eatbid/domain";
 
 /** 기초금액 대비 %를 정수(0.0001%p 단위)로 읽는다. 서버는 늘 소수 넷째 자리까지 준다. */
 export function rateUnits(text) {
@@ -18,9 +19,8 @@ const tally = (keys) => {
   return [...counts].sort((left, right) => right[1] - left[1]);
 };
 
-/** 자리(지역과 품목) 안의 열린 공고다. 참가 지역을 모르는 공고는 넣지 않는다. */
-export const noticesInSeat = (notices, { areaIds, items }) =>
-  [...notices.values()].filter((notice) => notice.eligibilityAreas?.some(({ codeValueId }) => areaIds.has(codeValueId)) && notice.items.some((item) => items.has(item)));
+/** 자리의 지역에 열린 공고다. 값을 주는 공고는 지역으로만 정하고 품목은 보지 않는다(ADR 0156 결정 1). */
+export const noticesInSeat = (notices, { areaCodes }) => [...notices.values()].filter(({ eligibilityAreas }) => opensInSeatAreas((eligibilityAreas ?? []).map(({ code }) => code), areaCodes));
 
 const isValued = (row) => row !== undefined && row.businesses.some(({ cell }) => cell.state === "value");
 
@@ -42,17 +42,17 @@ function countValued(ids, values) {
 }
 
 /**
- * 처음 목록과 자리다. 목록은 마감이 가까운 것부터 한 번에 100건을 그린다. `missingFromFirst`는 그 마지막 공고보다 먼저 마감하는데도 빠진 공고이고,
- * `afterFirst`는 그보다 늦게 마감해 목록을 더 내려야 나오는 공고다.
+ * 처음 목록과 자리다. 목록은 마감이 가까운 것부터 한 번에 100건을 그린다. 자리의 지역과 품목에 맞는 공고 가운데 `missingFromFirst`는 그 마지막 공고보다 먼저
+ * 마감하는데도 빠진 공고이고, `afterFirst`는 그보다 늦게 마감해 목록을 더 내려야 나오는 공고다.
  *
- * @param {{ shownIds: readonly string[], notices: ReadonlyMap<string, object>, values: ReadonlyMap<string, object>, seat: { areaIds: ReadonlySet<string>, items: ReadonlySet<string> } }} input
+ * @param {{ shownIds: readonly string[], notices: ReadonlyMap<string, object>, values: ReadonlyMap<string, object>, seat: { areaCodes: readonly string[], items: ReadonlySet<string> } }} input
  */
 export function countLists({ shownIds, notices, values, seat }) {
   const shown = new Set(shownIds);
   const inSeat = noticesInSeat(notices, seat);
   const seatIds = new Set(inSeat.map(({ id }) => id));
   const lastClosesAt = shownIds.map((id) => notices.get(id)?.closesAt ?? "").toSorted().at(-1) ?? "";
-  const hidden = inSeat.filter(({ id }) => !shown.has(id));
+  const hidden = inSeat.filter(({ id, items }) => !shown.has(id) && items.some((item) => seat.items.has(item)));
   const shownItems = shownIds.map((id) => notices.get(id)?.items ?? []);
   return {
     first: countValued(shownIds, values),

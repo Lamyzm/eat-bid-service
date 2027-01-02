@@ -6,6 +6,8 @@ const OPEN_DEADLINE_MILLISECONDS = 30_000;
 const SETTLE_MILLISECONDS = 8_000;
 const SLOW_REQUESTS = 3;
 
+/** 화면의 묶음 파일이다. 배포마다 한 번 받고 브라우저에 남아, 느린 요청을 찾을 때는 자리만 차지한다. */
+const isBundle = (url) => new URL(url).pathname.startsWith("/_next/static/");
 const withoutIds = (url) => new URL(url).pathname.replaceAll(/\/\d+(?=\/|$)/gu, "/{id}");
 
 /**
@@ -21,7 +23,7 @@ export async function lookAtScreen(context, { siteOrigin, name, path: address, f
   const pageErrors = [];
   const isSite = (url) => new URL(url).origin === siteOrigin;
   page.on("requestfinished", (request) => {
-    if (isSite(request.url())) requests.push({ path: withoutIds(request.url()), milliseconds: Math.round(request.timing().responseEnd) });
+    if (isSite(request.url()) && !isBundle(request.url())) requests.push({ path: withoutIds(request.url()), milliseconds: Math.round(request.timing().responseEnd) });
   });
   page.on("requestfailed", (request) => {
     // 화면을 옮기면 미리 받던 요청이 끊긴다. 고객에게는 오류가 아니다.
