@@ -1,4 +1,4 @@
-/** @module 책임: 담으려는 업체의 지역·품목에 이미 고객이 있을 때, 누구인지 보이고 담을지 묻는 창을 그린다(#1689). */
+/** @module 책임: 업체의 지역·품목에 이미 고객이 있을 때, 누구인지 보이고 그래도 담거나 전화할지 묻는 창을 그린다(#1689·#1693). */
 'use client';
 
 import { useRef, useState } from 'react';
@@ -16,15 +16,28 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { SeatTaken } from '../hooks/use-add-firm';
 
+const WORDS = {
+  add: { dismiss: '담지 않기', confirm: '전화할 곳에 담기' },
+  call: { dismiss: '전화하지 않기', confirm: '전화하기' }
+} as const;
+
 interface SeatTakenDialogProps {
+  readonly purpose: keyof typeof WORDS;
   /** null이면 닫혀 있다. */
   readonly taken: SeatTaken | null;
-  readonly adding: boolean;
-  readonly onAddAnyway: () => void;
+  readonly sending: boolean;
+  readonly onConfirm: () => void;
   readonly onDismiss: () => void;
 }
 
-export function SeatTakenDialog({ taken, adding, onAddAnyway, onDismiss }: SeatTakenDialogProps) {
+export function SeatTakenDialog({
+  purpose,
+  taken,
+  sending,
+  onConfirm,
+  onDismiss
+}: SeatTakenDialogProps) {
+  const words = WORDS[purpose];
   const keepOut = useRef<HTMLButtonElement>(null);
   // 닫히는 움직임이 도는 동안에도 마지막에 물은 업체를 그대로 둔다. 비우면 창이 쪼그라들며 사라진다.
   const [shown, setShown] = useState(taken);
@@ -34,9 +47,9 @@ export function SeatTakenDialog({ taken, adding, onAddAnyway, onDismiss }: SeatT
       variant='confirm'
       open={taken !== null}
       onOpenChange={(open) => {
-        if (!open && !adding) onDismiss();
+        if (!open && !sending) onDismiss();
       }}
-      // 이어 누른 Enter가 바로 담지 않게 담지 않는 쪽에서 시작한다.
+      // 이어 누른 Enter가 바로 담거나 전화하지 않게, 하지 않는 쪽에서 시작한다.
       initialFocus={() => keepOut.current}
     >
       <AppDialogHeader>
@@ -58,11 +71,11 @@ export function SeatTakenDialog({ taken, adding, onAddAnyway, onDismiss }: SeatT
         )}
       </AppDialogBody>
       <AppDialogFooter>
-        <Button ref={keepOut} variant='outline' disabled={adding} onClick={onDismiss}>
-          담지 않기
+        <Button ref={keepOut} variant='outline' disabled={sending} onClick={onDismiss}>
+          {words.dismiss}
         </Button>
-        <LoadingButton loading={adding} onClick={onAddAnyway}>
-          전화할 곳에 담기
+        <LoadingButton loading={sending} onClick={onConfirm}>
+          {words.confirm}
         </LoadingButton>
       </AppDialogFooter>
     </AppDialog>

@@ -45,6 +45,10 @@ export const firmPeriodSummary = martSchema.table(
     highBidCount: integer("high_bid_count"),
     highBidAwardedCount: integer("high_bid_awarded_count"),
     highBidAverageAwardCount: averageAwards("high_bid_average_award_count"),
+    // eatbid가 값을 내는 하한율의 공고에 넣은 투찰 수다. 하한율을 모르는 공고는 어느 쪽인지 말할 수 없어 따로 센다. 이 열이 생기기 전의 build는 둘 다
+    // null이고 0건이 아니다.
+    recommendableBidCount: integer("recommendable_bid_count"),
+    unknownFloorBidCount: integer("unknown_floor_bid_count"),
     // 넣은 공고가 열리는 자리 지역이다(ADR 0152 결정 4, 체계 `eat:eligibility-area`). 도 `전체`로만 열린 공고는 자리 하나가 아니라서 들지 않는다.
     seatAreaCodeValueIds: bigint("seat_area_code_value_ids", { mode: "bigint" }).array().notNull(),
     // 그 가운데 가장 많이 넣은 지역과 그 수다. 같으면 코드가 앞선 지역이다.
@@ -82,6 +86,13 @@ export const firmPeriodSummary = martSchema.table(
         or (${table.highBidFloorMultiplier} is not null and ${table.highBidCount} is not null
           and ${table.highBidAwardedCount} is not null and ${table.highBidAverageAwardCount} is not null
           and ${table.highBidAwardedCount} <= ${table.highBidCount} and ${table.highBidCount} <= ${table.bidCount})`,
+    ),
+    check(
+      "firm_period_summary_recommendable_whole",
+      sql`(${table.recommendableBidCount} is null and ${table.unknownFloorBidCount} is null)
+        or (${table.recommendableBidCount} is not null and ${table.unknownFloorBidCount} is not null
+          and ${table.recommendableBidCount} >= 0 and ${table.unknownFloorBidCount} >= 0
+          and ${table.recommendableBidCount} + ${table.unknownFloorBidCount} <= ${table.bidCount})`,
     ),
     check(
       "firm_period_summary_main_area_whole",

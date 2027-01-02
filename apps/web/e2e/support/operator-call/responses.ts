@@ -12,6 +12,8 @@ import {
 
 import { OTHER_CALLER_SESSION_COOKIE_VALUE } from '../operator-firm-list-fixture';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
+import { callResponse } from './calls';
+import { callScriptResponse } from './script';
 import {
   AREAS,
   ME,
@@ -77,10 +79,18 @@ function notFound(): Response {
   );
 }
 
+// 목록 요청에는 추천이 나오는 공고 수를 달라는 칸이 없어, 서버가 그 수를 빼고 보낸다.
+function callFirmOnListOf(id: string) {
+  const firm = callFirmOf(id);
+  if (firm.listed === null) return firm;
+  const { recommendableBids: _recommendableBids, ...listed } = firm.listed;
+  return { ...firm, listed };
+}
+
 export function callListOf(me: string) {
   return calls.getOperatorCallList.successResponses[200].schema.parse({
     ...sharedParts(me),
-    firms: currentOrder().map(callFirmOf),
+    firms: currentOrder().map(callFirmOnListOf),
     contactedFirms: contactedFirms()
   });
 }
@@ -88,25 +98,11 @@ export function callListOf(me: string) {
 function sheetOf(id: string, me: string) {
   const order = currentOrder();
   const at = order.indexOf(id) + 1;
-  const { lastContact } = factsOf(id);
   return calls.getOperatorCallSheet.successResponses[200].schema.parse({
     ...sharedParts(me),
     firm: callFirmOf(id),
     place: at === 0 ? null : { at, of: order.length },
-    calls:
-      lastContact?.kind === 'call'
-        ? [
-            {
-              callId: '8700',
-              principalId: lastContact.principalId,
-              startedAt: lastContact.at,
-              endedAt: lastContact.at,
-              result: lastContact.result,
-              difficulties: [],
-              noteId: null
-            }
-          ]
-        : [],
+    calls: factsOf(id).calls,
     closestNextRank:
       (listedOf(id)?.nextRankCount ?? 0) === 0
         ? null
@@ -155,6 +151,46 @@ const notesOf = (id: string) =>
     asOf: NOW
   });
 
+/** 같은 공고에 넣은 고객이 있는 업체다. */
+const SHARED_FIRM = '5503';
+
+/** 첫 두 고객은 같은 사업자번호를 등록했다. 화면은 한 곳으로 보인다. */
+const counterpartsOf = (id: string, ownAttemptCount: number) =>
+  id !== SHARED_FIRM
+    ? []
+    : [
+        {
+          workspaceId: '61',
+          number: '9000010061',
+          label: '보기유통',
+          standing: 'active',
+          shared: 41
+        },
+        { workspaceId: '62', number: '9000010061', label: '보기유통', standing: 'new', shared: 41 },
+        {
+          workspaceId: '63',
+          number: '9000010076',
+          label: '예시푸드',
+          standing: 'ended',
+          shared: 12
+        }
+      ].map(({ workspaceId, number, label, standing, shared }) => ({
+        customer: {
+          workspaceId,
+          name: { kind: 'business', label, otherBusinessCount: 0 },
+          standing
+        },
+        registeredBusinessId: `${workspaceId}1`,
+        businessNumber: number,
+        label,
+        sharedCount: shared,
+        ownAttemptCount,
+        counterpartAttemptCount: 60,
+        ownBasis: 'bids',
+        counterpartBasis: 'bids',
+        lastSharedOn: '2026-12-08'
+      }));
+
 const sharedOf = (id: string) => ({
   asOf: NOW,
   window: { fromMonth: '2026-01', throughMonth: '2026-12' },
@@ -162,8 +198,8 @@ const sharedOf = (id: string) => ({
     supplierPartyId: id,
     basis: 'bids',
     attemptCount: listedOf(id)?.bidCount ?? 0,
-    counterparts: [],
-    counterpartCount: 0,
+    counterparts: counterpartsOf(id, listedOf(id)?.bidCount ?? 0),
+    counterpartCount: id === SHARED_FIRM ? 2 : 0,
     uncountableCounterparts: [],
     uncountableCount: 0
   }
@@ -220,6 +256,10 @@ async function firmPanelResponse(request: Request, pathname: string) {
   }
   const phoned = firmIn(pathname, sales.setOperatorFirmPhone);
   if (phoned !== null) {
+    // 서버처럼 화면이 보던 번호가 지금 번호가 아니면 쓰지 않고 지금 판을 돌려준다.
+    const seen = new URL(request.url).searchParams.get('seen');
+    if (seen !== null && seen !== (factsOf(phoned).phone?.updatedAt ?? 'none'))
+      return Response.json(panelOf(phoned));
     if (method === 'DELETE') change(phoned, { phone: null });
     else {
       const command = sales.setOperatorFirmPhone.bodySchema.parse(await request.json());
@@ -279,5 +319,10 @@ export async function operatorCallResponse(request: Request): Promise<Response |
   const sheet = firmIn(pathname, calls.getOperatorCallSheet);
   if (sheet !== null && method === 'GET')
     return isKnownFirm(sheet) ? Response.json(sheetOf(sheet, me)) : notFound();
-  return firmPanelResponse(request, pathname);
+  const started = method === 'POST' ? firmIn(pathname, calls.startOperatorCall) : null;
+  return (
+    (await callResponse(request, me, started)) ??
+    (await callScriptResponse(request, me)) ??
+    (await firmPanelResponse(request, pathname))
+  );
 }

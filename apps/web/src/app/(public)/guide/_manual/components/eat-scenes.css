@@ -1,0 +1,116 @@
+/* eaT 장면 둘의 모습이다(#1633). 그림 단위 `--u`는 그림 폭의 1/360이고, 설치 안내의 그림 부품(`figures.css`)을 그 단위로 줄인 뒤 휴대폰에서도 글자가
+   16px보다 작아지지 않게 글자만 키웠다. 본뜬 화면이 늘 밝아 색도 `--figure-*`만 쓴다. */
+@layer theme, base, components, utilities;
+
+/* 두 화면을 나란히 이어 옆으로 민다. 부품의 크기를 이겨야 해서 층 밖에 둔다. */
+[data-slot='scene-world'] {
+  --u: calc(100cqw / 360);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 200%;
+  background: var(--figure-paper);
+  color: var(--figure-ink);
+  font-size: calc(17 * var(--u));
+  line-height: 1.45;
+  &[data-from='panel'] {
+    transform: translateX(-50%);
+  }
+  > div {
+    position: relative;
+    overflow: hidden;
+  }
+  [data-slot='figure-detail'] {
+    height: 100%;
+    margin: 0;
+    padding: calc(22 * var(--u)) calc(20 * var(--u));
+    border: 0;
+    border-radius: 0;
+  }
+  [data-slot='figure-heading'] {
+    font-size: calc(22 * var(--u));
+    > small {
+      font-size: calc(17 * var(--u));
+    }
+  }
+  [data-slot='figure-rows'] {
+    grid-template-columns: calc(86 * var(--u)) minmax(0, 1fr);
+    margin-bottom: calc(6 * var(--u));
+    font-size: calc(18 * var(--u));
+    > span {
+      height: calc(56 * var(--u));
+      padding: 0;
+      white-space: nowrap;
+    }
+  }
+  [data-slot='figure-field'] {
+    display: flex;
+    width: calc(128 * var(--u));
+    height: calc(42 * var(--u));
+    align-items: center;
+    justify-content: flex-end;
+    margin: 0 calc(5 * var(--u)) 0 0;
+    padding: 0 calc(10 * var(--u));
+    font-size: calc(21 * var(--u));
+    > b {
+      font-weight: 700;
+      opacity: 0;
+    }
+  }
+  [data-slot='figure-side'] {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-left: 1px solid var(--figure-bar);
+  }
+  [data-slot='figure-side'] > [data-slot='figure-bar'] {
+    --e: 20;
+    height: calc(44 * var(--u));
+    font-size: calc(17 * var(--u));
+  }
+  [data-slot='figure-notice'] {
+    padding: 0 calc(4 * var(--u)) calc(8 * var(--u));
+    > b {
+      font-size: calc(22 * var(--u));
+    }
+    > span {
+      font-size: calc(17 * var(--u));
+    }
+  }
+  [data-slot='figure-slab'] {
+    min-height: calc(222 * var(--u));
+    padding: calc(14 * var(--u));
+  }
+  [data-slot='figure-firm'] {
+    font-size: calc(17 * var(--u));
+    > b {
+      font-size: calc(18 * var(--u));
+    }
+  }
+  [data-slot='figure-won'] {
+    font-size: calc(19 * var(--u));
+  }
+  [data-slot='figure-value'] {
+    font-size: calc(68 * var(--u));
+  }
+  [data-slot='figure-actions'] {
+    padding-top: calc(10 * var(--u));
+  }
+  [data-slot='figure-button'] {
+    height: calc(50 * var(--u));
+    padding: 0 calc(10 * var(--u));
+    font-size: calc(17 * var(--u));
+  }
+}
+
+[data-slot='scene-door'] {
+  position: absolute;
+}
+/* 금액이 들어간 칸에 두르는 파란 테다. */
+[data-slot='scene-done'] {
+  position: absolute;
+  border-radius: calc(10 * var(--u));
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--figure-blue);
+  opacity: 0;
+}

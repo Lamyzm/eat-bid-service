@@ -96,6 +96,25 @@ describe('운영 변경 확인', () => {
     for (const command of [`grep -n "heavy " AGENTS.md; ${write}; echo "a b"`, `pnpm heavy -- "echo it's" && ${write} && echo "it's"`]) assert.match(opsConfirmReason(command, null), /delete/, command);
   });
 
+  // 점검 명령은 안에서 정해진 `kubectl exec` 하나로 체험 계정의 읽기 전용 10분 세션만 만든다(ADR 0159, #1698). 그래서 이름만 보고 지나가게 두되,
+  // 같은 일을 직접 치거나 다른 운영 명령을 이어 붙이면 묻는다.
+  test('체험 계정 점검 명령은 묻지 않고, 직접 친 세션 발급과 뒤에 이은 운영 명령은 묻는다', () => {
+    const check = 'pnpm check:customer -- --business 900-00-10023 --area "가상도/예시시" --item 농산물 --keep-open';
+    const issueSession = 'kubectl --context eatbid-prod -n eatbid exec deploy/server -- /nodejs/bin/node dist/platform/auth/trial-session.js';
+    assert.equal(opsConfirmReason(check, 'eatbid-prod'), null);
+    for (const command of [
+      issueSession,
+      `${issueSession} --force`,
+      issueSession.replace('trial-session.js', 'trial-sessions.js'),
+      `${check} && ${issueSession}`,
+      `${check}; kubectl --context eatbid-prod -n eatbid delete pod x`,
+      `${check}\nkubectl -n eatbid rollout restart deploy/server`,
+      `pnpm heavy -- '${check} && kubectl -n eatbid rollout restart deploy/server'`,
+    ]) {
+      assert.match(opsConfirmReason(command, 'eatbid-prod') ?? '', /운영 클러스터/, command);
+    }
+  });
+
   test('운영 Argo 제출·Argo CD 동기화는 묻고 다른 문맥은 묻지 않는다', () => {
     assert.match(opsConfirmReason('argo --context eatbid-prod -n eatbid submit --from workflowtemplate/x', null), /argo submit/);
     assert.match(opsConfirmReason('argocd app sync eatbid', null), /Argo CD/);

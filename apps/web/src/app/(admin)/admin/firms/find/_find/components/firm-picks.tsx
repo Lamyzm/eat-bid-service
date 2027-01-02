@@ -57,9 +57,10 @@ export function FirmPicks({
     <PicksContext value={picks}>
       {children}
       <SeatTakenDialog
+        purpose='add'
         taken={taken}
-        adding={taken !== null && adding.sending.has(taken.firm.supplierPartyId)}
-        onAddAnyway={adding.addAnyway}
+        sending={taken !== null && adding.sending.has(taken.firm.supplierPartyId)}
+        onConfirm={adding.addAnyway}
         onDismiss={adding.dismiss}
       />
     </PicksContext>

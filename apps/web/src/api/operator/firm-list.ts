@@ -21,7 +21,8 @@ export async function getOperatorFirmListWith(
     const response = await request({
       operation: operations.getOperatorFirmList,
       path: undefined,
-      query: undefined,
+      // 추천이 나오는 공고의 수는 물은 요청에만 실린다. 배포가 겹치는 동안의 옛 서버는 이 경로의 query를 읽지 않아 400 없이 그 수만 빠진다.
+      query: { include: 'recommendable-bids' },
       signal: input.signal
     });
     return { kind: 'firms', response };

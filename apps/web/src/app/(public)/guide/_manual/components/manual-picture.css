@@ -1,0 +1,65 @@
+/* 설명서 사진과 그 위의 주황 테다(#1633). 비율로 자리를 미리 잡아 사진이 도착해도 아래 글이 밀리지 않는다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='manual-photo'] {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--figure-paper);
+    box-shadow:
+      0 0 0 1px var(--figure-line),
+      0 0.5rem 1.75rem var(--figure-shadow);
+    /* 화면 칸을 통째로 자른 사진은 사진 속 칸의 둥근 모서리에 맞춘다. */
+    &[data-tile] {
+      border-radius: 6.8% / calc(6.8% * (var(--ratio)));
+    }
+    > img {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+  [data-slot='manual-mark'] {
+    position: absolute;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 0 0.28125rem var(--figure-point);
+  }
+}
+
+/* 사진 전체가 크게 보기 단추다. shadcn `Button`의 utility를 이겨야 해서 층 밖에 둔다. */
+[data-slot='photo-opener'] {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  text-align: left;
+  @variant hover {
+    background: none;
+    > [data-slot='photo-zoom'] {
+      transform: scale(1.1);
+    }
+  }
+}
+[data-slot='photo-zoom'] {
+  position: absolute;
+  right: -0.75rem;
+  bottom: -1.625rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--eb-ink-1);
+  box-shadow: 0 0 0 0.25rem var(--tone-ground);
+  color: var(--eb-panel);
+  transition: transform var(--motion-duration-state);
+}

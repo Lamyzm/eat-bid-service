@@ -2,7 +2,6 @@
  * @module 책임: 전국 업체 줄과 주소의 조건에서 화면이 그릴 것을 정한다 — 고를 수 있는 묶음과 수, 지역·품목마다의 업체 수, 고른 곳과 그 목록(#1676).
  */
 import type {
-  OperatorFirmListRule,
   OperatorFirmListV1Response,
   OperatorFirmSetAsideReason,
   OperatorSeatsV1Response
@@ -12,7 +11,6 @@ import { placeKey } from '@/app/(admin)/admin/firms/_listed-firm/utils/place';
 import {
   EVERY_PLACE,
   FIRM_GROUPS,
-  SET_ASIDE_REASONS,
   type ContactFilter,
   type FirmGroup,
   type FirmListSearch,
@@ -23,6 +21,7 @@ import {
 
 import { fitsContact } from './contacts';
 import { nameKeyOf, type FirmRow } from './firm-rows';
+import { kept, setAsideCounts, type SetAsideCounts } from './set-aside';
 import { sortFirms } from './sort-firms';
 
 /**
@@ -114,6 +113,8 @@ export interface FindView {
   readonly grouping: Grouping;
   /** 켜고 끌 수 있는 빼는 까닭이다. */
   readonly reasons: readonly OperatorFirmSetAsideReason[];
+  /** 지금 묶음과 지역에서 까닭마다 켜고 끌 때 달라지는 업체 수다. 이름으로 찾을 때는 뺀 업체도 나와 null이다. */
+  readonly reasonCounts: SetAsideCounts | null;
   readonly group: FirmGroup;
   /** 고를 수 없는 묶음은 null이다. 0곳이 아니다. */
   readonly groupCounts: Readonly<Record<FirmGroup, number | null>>;
@@ -135,14 +136,12 @@ export interface FindView {
   readonly firstSort: FirmSort;
   /** 통화 목록을 읽어 연락 조건과 연락 순서를 쓸 수 있는지다. */
   readonly contactsRead: boolean;
+  /** 추천이 나오는 공고를 센 결과라 그 비율을 보이고 그 순서로 세울 수 있는지다. */
+  readonly recommendableCounted: boolean;
   /** 점 그래프로 볼 수 있는지다. 평균과 견준 값이 없으면 점을 놓을 자리가 없고, 이름으로 찾은 몇 곳은 그림으로 견줄 것이 없다. */
   readonly dotsOpen: boolean;
   /** 지금 보이는 보기다. 점 그래프를 볼 수 없으면 목록이고, 주소의 고른 보기는 그대로 둔다. */
   readonly shape: FirmView;
-}
-
-function kept(row: FirmRow, shown: readonly OperatorFirmSetAsideReason[]): boolean {
-  return row.firm.setAside.every((reason) => shown.includes(reason));
 }
 
 export function findView(input: {
@@ -151,28 +150,31 @@ export function findView(input: {
   readonly reasons: readonly OperatorFirmSetAsideReason[];
   readonly occupied: OccupiedPlaces;
   readonly contactsRead: boolean;
+  readonly recommendableCounted: boolean;
   readonly search: FirmListSearch;
 }): FindView {
-  const { rows, grouping, contactsRead } = input;
+  const { rows, grouping, contactsRead, recommendableCounted } = input;
   // 연락을 읽지 못했으면 연락 조건이 켜진 주소도 그 조건 없이 읽는다. 연락한 업체가 한 곳도 없는 것으로 보이지 않게 한다.
   const search = contactsRead ? input.search : { ...input.search, contact: [] };
   const open = OPEN_GROUPS[grouping];
   const group = open.includes(search.group) ? search.group : (open[0] ?? 'all');
-  const wide = rows.filter(
-    (row) => kept(row, search.shown) && fitsContact(row.contact, search.contact)
-  );
+  const inContact = rows.filter((row) => fitsContact(row.contact, search.contact));
+  const wide = inContact.filter((row) => kept(row, search.shown));
   const pool = wide.filter((row) => inGroup(group, row));
   const places = countPlaces(pool, input.occupied);
   const free = places.filter(({ customers }) => customers === null);
   const place =
     search.place === EVERY_PLACE ? null : (pickedPlace() ?? free[0] ?? places[0] ?? null);
-  const scope =
-    place === null ? wide : wide.filter((row) => row.places.some(({ key }) => key === place.key));
+  const inPlace = (row: FirmRow) =>
+    place === null || row.places.some(({ key }) => key === place.key);
+  const scope = wide.filter(inPlace);
   const nameKey = nameKeyOf(search.q);
   const searching = nameKey !== '';
   const first = firstSort(grouping, search.contact);
   const sort =
-    search.sort === null || (!contactsRead && CONTACT_SORTS.includes(search.sort.key))
+    search.sort === null ||
+    (!contactsRead && CONTACT_SORTS.includes(search.sort.key)) ||
+    (!recommendableCounted && search.sort.key === 'recommendable')
       ? first
       : search.sort;
   const dotsOpen = grouping === 'ready' && !searching;
@@ -182,6 +184,12 @@ export function findView(input: {
   return {
     grouping,
     reasons: input.reasons,
+    reasonCounts: searching
+      ? null
+      : setAsideCounts(
+          inContact.filter((row) => inPlace(row) && inGroup(group, row)),
+          search.shown
+        ),
     group,
     groupCounts: {
       both: countOf('both'),
@@ -200,6 +208,7 @@ export function findView(input: {
     sort,
     firstSort: first,
     contactsRead,
+    recommendableCounted,
     dotsOpen,
     shape: search.view === 'dots' && !dotsOpen ? 'list' : search.view
   };
@@ -220,14 +229,4 @@ export function findView(input: {
   function countOf(candidate: FirmGroup): number | null {
     return open.includes(candidate) ? wide.filter((row) => inGroup(candidate, row)).length : null;
   }
-}
-
-/** 기준을 정하지 않으면 뒤의 세 까닭은 어느 업체에도 붙지 않고, 빼는 지역을 적지 않으면 그 까닭도 붙지 않는다. */
-export function reasonsOf(
-  rule: OperatorFirmListRule | null
-): readonly OperatorFirmSetAsideReason[] {
-  if (rule === null) return SET_ASIDE_REASONS.slice(0, 2);
-  return rule.excludedAreaCodeValueIds.length > 0
-    ? SET_ASIDE_REASONS
-    : SET_ASIDE_REASONS.filter((reason) => reason !== 'excluded-area');
 }

@@ -50,10 +50,19 @@ async function readPanel(panel) {
   };
 }
 
+/** 아래 칸까지 다 채워진 패널을 찍는다. 기다려도 비어 있는 칸이 남으면 그대로 찍고 false를 준다. */
+async function photographPanel(panel, file) {
+  const complete = await panel.locator(".sk").first().waitFor({ state: "detached", timeout: PANEL_DEADLINE_MILLISECONDS }).then(() => true, () => false);
+  // 숫자가 하나씩 들어오는 움직임은 끝난 모습으로 찍는다.
+  await panel.screenshot({ path: file, animations: "disabled" });
+  return complete;
+}
+
 /** 고객이 하듯 넣기를 누르고 가짜 eaT의 칸을 다시 읽는다. `bidButtonPresses`는 입찰 단추가 눌린 횟수라 늘 0이어야 한다. */
 async function fillFromPanel(eat, panel) {
   await panel.getByTestId("panel-fill").click();
-  const compare = panel.getByTestId("panel-compare");
+  // 결과 줄은 누르기 전에도 빈 채로 있다. 결과가 적힌 뒤에만 읽는다.
+  const compare = panel.locator('[data-testid="panel-compare"][data-result]');
   await compare.waitFor({ timeout: PANEL_DEADLINE_MILLISECONDS });
   return {
     result: await compare.getAttribute("data-result"),
@@ -116,6 +125,8 @@ export async function openTrialBench({ siteOrigin, fakeEatOrigin, extensionDirec
       eat,
       panel,
       read: () => readPanel(panel),
+      /** @param {string} file */
+      photograph: (file) => photographPanel(panel, file),
       fill: () => fillFromPanel(eat, panel),
       close: async () => {
         await panel.close();

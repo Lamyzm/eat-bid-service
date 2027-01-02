@@ -12,11 +12,13 @@ export class DrizzleFirmListRuleWriter implements FirmListRuleWriter {
     await (transactionDatabase(transaction) as AccountDatabase).execute(sql`
       insert into app.operator_firm_list_rule_change (
         minimum_bid_count, minimum_average_award_count, award_share_below, active_within_days,
-        high_bid_floor_multiplier, single_seat_share, excluded_area_code_value_ids, changed_by_principal_id, changed_at
+        high_bid_floor_multiplier, single_seat_share, excluded_area_code_value_ids, recommendable_share_below,
+        changed_by_principal_id, changed_at
       ) values (
         ${rule.minimumBidCount}, ${rule.minimumAverageAwardCount}::numeric, ${rule.awardShareBelow}::numeric, ${rule.activeWithinDays},
         ${rule.highBidFloorMultiplier}::numeric, ${rule.singleSeatShare}::numeric,
-        ${bigintArrayLiteral(rule.excludedAreaCodeValueIds)}::bigint[], ${input.actorPrincipalId}::bigint, ${at(input.at)}
+        ${bigintArrayLiteral(rule.excludedAreaCodeValueIds)}::bigint[], ${rule.recommendableShareBelow}::numeric,
+        ${input.actorPrincipalId}::bigint, ${at(input.at)}
       )
     `);
   }

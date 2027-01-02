@@ -1,0 +1,66 @@
+/* 설명서 끝의 두 칸 — 알아 둘 점, 화면에 이 문구가 나오면 — 이다(#1633). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='manual-tail'] {
+    display: grid;
+    gap: calc(2.25 * var(--g));
+    padding: calc(2.25 * var(--g)) calc(1.25 * var(--g)) calc(7.5 * var(--g));
+    h2 {
+      font-size: calc(1.625 * var(--g));
+      font-weight: 800;
+    }
+    ul {
+      display: grid;
+      gap: calc(0.5 * var(--g));
+      margin-top: calc(1 * var(--g));
+    }
+    [data-slot='guide-button'] {
+      margin-top: calc(0.75 * var(--g));
+    }
+  }
+  [data-slot='manual-note'] {
+    padding: calc(1 * var(--g)) calc(1.125 * var(--g));
+    border-radius: calc(1 * var(--g));
+    background: var(--eb-tile-grey);
+    > b {
+      display: block;
+      font-size: max(1rem, calc(1.1875 * var(--g)));
+      font-weight: 700;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+    > span {
+      color: var(--eb-ink-2);
+    }
+  }
+  [data-slot='manual-stuck'] {
+    display: flex;
+    min-height: calc(3.75 * var(--g));
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(0.75 * var(--g));
+    padding: calc(0.625 * var(--g)) calc(0.875 * var(--g)) calc(0.625 * var(--g))
+      calc(1.125 * var(--g));
+    border-radius: calc(1 * var(--g));
+    background: var(--eb-tile-grey);
+    font-weight: 700;
+    @variant hover {
+      background: var(--eb-tile-grey-line);
+    }
+    > svg {
+      width: calc(1.5 * var(--g));
+      height: calc(1.5 * var(--g));
+      flex: none;
+    }
+  }
+
+  @variant lg {
+    [data-slot='manual-tail'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(0.75 * var(--g)) calc(2.5 * var(--g));
+      padding: calc(3 * var(--g)) calc(0.25 * var(--g)) calc(4 * var(--g));
+    }
+  }
+}
