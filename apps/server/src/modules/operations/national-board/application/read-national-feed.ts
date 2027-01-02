@@ -79,7 +79,7 @@ export class ReadNationalFeed {
   /** 지도에 선 시도를 고르면 그 수에 든 통합 전 시도의 줄도 함께 거른다. */
   private async widened(snapshot: NationalBoardSnapshot, filter: FeedFilter, asOf: Temporal.Instant): Promise<FeedFilter> {
     if (filter.sidoId === null) return filter;
-    const folded = [...foldedSidos(await snapshot.regionCodes(asOf))].flatMap(([from, host]) => host === filter.sidoId ? [from] : []);
+    const folded = [...foldedSidoHosts(await snapshot.regionCodes(asOf))].flatMap(([from, host]) => host === filter.sidoId ? [from] : []);
     return folded.length === 0 ? filter : { ...filter, foldedSidoIds: folded };
   }
 
