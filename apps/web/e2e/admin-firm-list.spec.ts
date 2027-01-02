@@ -427,3 +427,24 @@ test('휴대폰 폭에서는 제목을 눌러 지역을 고르고 조건에서 �
   await page.getByRole('button', { name: /곳 보기$/u }).click();
   await expect(panel(page).getByRole('group', { name: /^방향키로 점을 옮기면/u })).toBeVisible();
 });
+
+test('전화번호 있는 업체만 켜면 표시가 붙은 업체만 남고 주소로 다시 열어도 그대로다', async ({
+  page
+}) => {
+  await open(page, '?group=all&place=all');
+  const marked = lines(page).filter({ hasText: '전화번호 있음' });
+  await expect(marked.first()).toBeVisible();
+  const before = countIn(await title(page).textContent());
+
+  await panel(page).getByRole('button', { name: '조건', exact: true }).click();
+  await page.getByRole('switch', { name: '전화번호 있는 업체만' }).click();
+  await page.keyboard.press('Escape');
+
+  await expect(page).toHaveURL(/phone=true/u);
+  await expect.poll(async () => countIn(await title(page).textContent())).toBeLessThan(before);
+  await expect(marked).toHaveCount(await lines(page).count());
+
+  await page.reload();
+  await expect(title(page)).toBeVisible();
+  await expect(marked).toHaveCount(await lines(page).count());
+});

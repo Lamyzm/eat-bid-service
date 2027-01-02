@@ -16,6 +16,7 @@ describe('업체 찾기 주소', () => {
       sort: null,
       shown: [],
       contact: [],
+      phone: false,
       q: '',
       rows: ROWS
     });

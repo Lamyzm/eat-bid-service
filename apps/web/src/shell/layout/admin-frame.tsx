@@ -121,7 +121,12 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
             <div className='ms-auto flex shrink-0 items-center'>{account}</div>
           </header>
         )}
-        <main id='main-content' tabIndex={-1} className='min-w-0 flex-1 scroll-mt-16 outline-none'>
+        {/* 운영 바탕과 판 위에서 뼈대의 기본색은 바탕과 거의 같아 빈 화면으로 보인다(#1735). */}
+        <main
+          id='main-content'
+          tabIndex={-1}
+          className='min-w-0 flex-1 scroll-mt-16 outline-none **:data-[slot=skeleton]:bg-line-2'
+        >
           {children}
         </main>
       </div>

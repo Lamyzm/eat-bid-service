@@ -20,6 +20,8 @@ export interface OperatorFirmLedgerInput {
   /** KST 달(`2026-01`)이다. 두 달을 모두 포함하고 12달을 넘기지 않는다. */
   readonly fromMonth: string;
   readonly throughMonth: string;
+  /** `skip`이면 서버가 계산식 값을 셈하지 않아 빨리 답한다. 그 값을 쓰지 않는 화면이 보낸다. */
+  readonly formula?: 'skip';
   readonly signal?: AbortSignal;
 }
 
@@ -31,7 +33,11 @@ export async function getOperatorFirmLedgerWith(
     const response = await request({
       operation: operatorFirmLedgerV1Operations.getOperatorFirmLedger,
       path: { supplierPartyId: input.supplierPartyId },
-      query: { fromMonth: input.fromMonth, throughMonth: input.throughMonth },
+      query: {
+        fromMonth: input.fromMonth,
+        throughMonth: input.throughMonth,
+        ...(input.formula === undefined ? {} : { formula: input.formula })
+      },
       signal: input.signal
     });
     return { kind: 'ledger', response };

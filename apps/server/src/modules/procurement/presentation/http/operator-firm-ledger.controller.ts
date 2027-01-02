@@ -54,6 +54,7 @@ export class OperatorFirmLedgerController {
         supplierPartyId: BigInt(supplierPartyId),
         fromMonth: kstMonth(query.fromMonth),
         throughMonth: kstMonth(query.throughMonth),
+        skipFormula: query.formula === "skip",
       })));
     } catch (error) {
       if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });

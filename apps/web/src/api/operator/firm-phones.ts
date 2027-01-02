@@ -1,10 +1,11 @@
 /**
- * @module 책임: 업체 전화번호를 출처마다 읽고, 적고, 지우고, 전화에 쓸 번호를 고르는 operation 넷을 계약으로 검증하고 transport 독립으로 수행한다(#1685). 쓰기가
+ * @module 책임: 업체 전화번호를 출처마다 읽고, 적고, 지우고, 전화에 쓸 번호를 고르는 operation 넷과 번호가 있는 업체 목록을 계약으로 검증하고 transport 독립으로 수행한다(#1685). 쓰기가
  * 됐는지는 돌아온 칸을 보고 말한다.
  */
 import {
   operatorFirmPhoneV1Operations,
   type OperatorFirmPhoneEntry,
+  type OperatorFirmPhoneHoldersV1Response,
   type OperatorFirmPhoneSourceKind,
   type OperatorFirmPhonesV1Response,
   type SaveOperatorFirmPhoneCommand
@@ -46,6 +47,18 @@ function writeOf(
 ): OperatorFirmPhonesWrite {
   const entry = response.phones.find(({ source }) => source.kind === kind);
   return { kind: written(entry) ? 'written' : 'changed-meanwhile', response };
+}
+
+/** 전화번호가 하나라도 적힌 업체들이다. 번호는 오지 않는다. 운영자가 아니면 던진다. */
+export function getOperatorFirmPhoneHoldersWith(
+  request: ContractRequest,
+  input: { readonly signal?: AbortSignal }
+): Promise<OperatorFirmPhoneHoldersV1Response> {
+  return request({
+    operation: operations.listOperatorFirmPhoneHolders,
+    path: undefined,
+    signal: input.signal
+  });
 }
 
 export function getOperatorFirmPhonesWith(

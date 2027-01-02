@@ -39,6 +39,14 @@ describe("운영자 업체 장부 공개 계약", () => {
       .toBe("/api/v1/operator/firms/7701/auction-ledger?fromMonth=2026-10&throughMonth=2026-12");
   });
 
+  test("계산식 값을 셈하지 말라는 query는 적었을 때만 주소에 실리고 다른 값은 받지 않는다", () => {
+    const query = { fromMonth: "2026-10", throughMonth: "2026-12" };
+    expect(operation.buildPath({ path: { supplierPartyId: "7701" }, query: { ...query, formula: "skip" } }))
+      .toBe("/api/v1/operator/firms/7701/auction-ledger?formula=skip&fromMonth=2026-10&throughMonth=2026-12");
+    expect(operation.querySchema.safeParse(query).success).toBe(true);
+    expect(operation.querySchema.safeParse({ ...query, formula: "keep" }).success).toBe(false);
+  });
+
   test("값 칸은 학습 값과 계산식 값을 종류로 가르고, 이용권 밖이라는 까닭은 받지 않는다", () => {
     expect(schema.parse(response)).toEqual(response);
     const learned = { ...row, eatbid: { ...row.eatbid, kind: "learned", version: "aaaaaaaaaaaa" } };

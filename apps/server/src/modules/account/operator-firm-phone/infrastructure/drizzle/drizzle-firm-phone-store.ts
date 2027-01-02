@@ -5,7 +5,7 @@ import { transactionDatabase, type TransactionHandle } from "../../../../../plat
 import { at, type AccountDatabase } from "../../../infrastructure/drizzle/account-sql";
 import { firmNoteLockKey } from "../../../infrastructure/drizzle/drizzle-operator-note-store";
 import type { FirmPhoneEntry } from "../../../shared/firm-phones/domain/firm-phone";
-import { chooseFirmPhone, readFirmPhones, removeFirmPhone, saveFirmPhone } from "../../../shared/firm-phones/infrastructure/drizzle/firm-phone-sql";
+import { chooseFirmPhone, readFirmPhoneHolders, readFirmPhones, removeFirmPhone, saveFirmPhone } from "../../../shared/firm-phones/infrastructure/drizzle/firm-phone-sql";
 import type { FirmPhoneStore } from "../../application/firm-phone-store";
 
 type Input<Method extends "save" | "choose" | "remove"> = Parameters<FirmPhoneStore[Method]>[1];
@@ -15,6 +15,10 @@ const database = (transaction: TransactionHandle) => transactionDatabase(transac
 export class DrizzleFirmPhoneStore implements FirmPhoneStore {
   async lockFirm(transaction: TransactionHandle, supplierPartyId: bigint): Promise<void> {
     await database(transaction).execute(sql`select pg_advisory_xact_lock(hashtextextended(${firmNoteLockKey(supplierPartyId)}, 0))`);
+  }
+
+  holders(transaction: TransactionHandle): Promise<readonly bigint[]> {
+    return readFirmPhoneHolders(database(transaction));
   }
 
   entries(transaction: TransactionHandle, supplierPartyId: bigint): Promise<readonly FirmPhoneEntry[] | null> {

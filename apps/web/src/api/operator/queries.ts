@@ -22,7 +22,7 @@ import {
   type OperatorCustomerListInput
 } from './customers';
 import { getOperatorFirmListWith } from './firm-list';
-import { getOperatorFirmPhonesWith } from './firm-phones';
+import { getOperatorFirmPhoneHoldersWith, getOperatorFirmPhonesWith } from './firm-phones';
 import { getOperatorFirmWith } from './firm-sales';
 import { searchOperatorFirmsWith } from './firms';
 import {
@@ -154,6 +154,15 @@ export function createOperatorQueries(request: ContractRequest) {
         // 업체 화면에서 `전화하지 않을 업체`로 정하고 돌아오면 그 업체가 목록에서 빠져 있어야 한다.
         staleTime: queryFreshness.operatorFirm,
         // 전국 업체를 한 번에 싣는 큰 답이고 수는 밤에 한 번 바뀐다. 창을 오갈 때마다 다시 받지 않는다.
+        refetchOnWindowFocus: false
+      });
+    },
+    firmPhoneHolders() {
+      return queryOptions({
+        queryKey: operatorQueryKeys.firmPhoneHolders(),
+        queryFn: ({ signal }) => getOperatorFirmPhoneHoldersWith(request, { signal }),
+        // 업체 화면에서 번호를 적고 돌아오면 바로 표시가 있어야 한다.
+        staleTime: queryFreshness.operatorFirm,
         refetchOnWindowFocus: false
       });
     },

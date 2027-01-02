@@ -137,6 +137,25 @@ describe("업체 전화번호 PostgreSQL 경계", () => {
     });
   }, 120_000);
 
+  test("전화번호가 있는 업체는 번호가 남은 칸이 하나라도 있는 업체를 한 번씩만 센다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await seedFirms(owner);
+      const me = await signUp(api, "firm-phone-holders");
+      const { desk, save, remove } = phoneDesk(api, me.principalId);
+      const holders = async () => [...(await run(desk.phones.holders()))].sort();
+      expect(await holders()).toEqual([]);
+      await save(FOOD, "bizno", "055-900-0001");
+      await save(FOOD, "website", "055-900-0002");
+      await save(MEATS, "bizno", "055-900-0003");
+      expect(await holders()).toEqual([FOOD, MEATS].sort());
+      await remove(MEATS, "bizno");
+      // 지웠다는 표시만 남은 칸은 번호가 아니다.
+      await owner.unsafe(`insert into app.operator_firm_phone_source (supplier_party_id, source, cleared_reason, updated_at)
+        values (${TRADE}, 'procurement-registry', 'removed', '2027-01-01T00:00:00Z')`);
+      expect(await holders()).toEqual([FOOD]);
+    });
+  }, 120_000);
+
   test("틀린 번호는 전화를 건 칸과 같은 번호를 적은 칸에서 비우고, 통화하는 사이 새로 적은 번호는 남긴다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
