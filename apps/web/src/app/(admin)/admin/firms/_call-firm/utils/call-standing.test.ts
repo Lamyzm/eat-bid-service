@@ -47,6 +47,13 @@ describe('지금 할 일', () => {
     expect(nextStepOf(firm, viewer)).toEqual({ kind: 'take-over', name: '담당자 2' });
   });
 
+  test('내가 통화 중이면 다른 까닭보다 먼저 그 통화로 돌아간다', () => {
+    const resume = { kind: 'resume', callId: '9' } as const;
+    expect(nextStepOf(callFirm('1', callBy(ME)), viewer)).toEqual(resume);
+    const firm = callFirm('1', { declined: true, phone: null, ...heldBy(OTHER), ...callBy(ME) });
+    expect(nextStepOf(firm, viewer)).toEqual(resume);
+  });
+
   test('다른 담당자가 통화 중이거나 전화하지 않을 업체면 할 일이 없다', () => {
     expect(nextStepOf(callFirm('1', callBy(OTHER)), viewer)).toEqual({
       kind: 'on-call',

@@ -32,6 +32,9 @@ export interface OperatorFirmPhoneInput {
   readonly source: OperatorFirmPhoneSource | null;
 }
 
+/** 화면에 보이던 번호를 적은 시각이다. 번호가 없던 화면은 null, 무엇을 보고 눌렀는지 보내지 않은 요청은 undefined다. */
+export type SeenFirmPhone = Temporal.Instant | null | undefined;
+
 /** 업체에 매인 운영 사실이다. 우리 고객은 이용권 판정이 필요해 use case가 따로 붙인다. */
 export interface OperatorFirmSalesRow {
   readonly supplierPartyId: bigint;
@@ -57,10 +60,13 @@ export interface OperatorFirmSalesStore {
    * 업체가 없으면 false다.
    */
   setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean>;
-  /** 현재값 한 줄을 덮어쓴다. 얻은 곳을 모르면 비운다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. 업체가 없으면 false다. */
-  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint): Promise<boolean>;
-  /** 줄을 지운다. 이미 없으면 그대로다. 업체가 없으면 false다. */
-  clearPhone(supplierPartyId: bigint): Promise<boolean>;
+  /**
+   * 현재값 한 줄을 덮어쓴다. 얻은 곳을 모르면 비운다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. `seen`이 지금 번호와 다르면 쓰지 않는다. 다만
+   * 지금 번호가 저장하려는 번호와 같으면 덮을 것이 없어 그대로 쓴다. 업체가 없으면 false다.
+   */
+  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint, seen?: SeenFirmPhone): Promise<boolean>;
+  /** 줄을 지운다. 이미 없으면 그대로고, `seen`이 지금 번호와 다르면 지우지 않는다. 업체가 없으면 false다. */
+  clearPhone(supplierPartyId: bigint, seen?: SeenFirmPhone): Promise<boolean>;
 }
 
 /** 업체의 우리 고객 한 명이다. 새 고객은 기간이 없어 `endsAt`이 null이다. */
@@ -125,12 +131,14 @@ export class OperatorFirmSales {
     return this.write(() => this.store.setDecline(supplierPartyId, input, actorPrincipalId), supplierPartyId);
   }
 
-  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint): FirmEffect {
-    return this.write(() => this.store.setPhone(supplierPartyId, input, actorPrincipalId), supplierPartyId);
+  /** 돌려준 판의 번호가 보낸 번호와 다르면 그사이 다른 운영자가 바꿔 저장하지 않은 것이다. */
+  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint, seen?: SeenFirmPhone): FirmEffect {
+    return this.write(() => this.store.setPhone(supplierPartyId, input, actorPrincipalId, seen), supplierPartyId);
   }
 
-  clearPhone(supplierPartyId: bigint): FirmEffect {
-    return this.write(() => this.store.clearPhone(supplierPartyId), supplierPartyId);
+  /** 돌려준 판에 번호가 남아 있으면 그사이 다른 운영자가 바꿔 지우지 않은 것이다. */
+  clearPhone(supplierPartyId: bigint, seen?: SeenFirmPhone): FirmEffect {
+    return this.write(() => this.store.clearPhone(supplierPartyId, seen), supplierPartyId);
   }
 
   private write(command: () => Promise<boolean>, supplierPartyId: bigint): FirmEffect {

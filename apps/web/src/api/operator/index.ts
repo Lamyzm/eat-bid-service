@@ -53,7 +53,8 @@ import {
 import {
   clearOperatorFirmPhoneWith,
   setOperatorFirmDeclineWith,
-  setOperatorFirmPhoneWith
+  setOperatorFirmPhoneWith,
+  type OperatorFirmPhoneWrite
 } from './firm-sales';
 import { recordOperatorRecentFirmWith } from './firms';
 import {
@@ -202,7 +203,7 @@ export type {
   OperatorSharedAttemptsSource,
   OperatorSharedCustomersRead
 } from './shared-customers';
-export type { OperatorFirmRead } from './firm-sales';
+export type { OperatorFirmPhoneWrite, OperatorFirmRead } from './firm-sales';
 export type { OperatorTaskListInput, OperatorTaskListRead } from './tasks';
 export type { AddOperatorNoteResult, OperatorNoteBoardRead, OperatorNoteTarget } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
@@ -258,13 +259,17 @@ export function setOperatorFirmDecline(
 /** 운영자가 찾은 업체 전화번호를 적는다. 정본 꼴(`phoneNumberInputSchema`로 맞춘 값)만 보낸다. */
 export function setOperatorFirmPhone(
   supplierPartyId: string,
-  command: SetOperatorFirmPhoneCommand
-): Promise<OperatorFirmV1Response> {
-  return setOperatorFirmPhoneWith(browserRequest, { supplierPartyId, command });
+  command: SetOperatorFirmPhoneCommand,
+  seenUpdatedAt: string | null
+): Promise<OperatorFirmPhoneWrite> {
+  return setOperatorFirmPhoneWith(browserRequest, { supplierPartyId, command, seenUpdatedAt });
 }
 
-export function clearOperatorFirmPhone(supplierPartyId: string): Promise<OperatorFirmV1Response> {
-  return clearOperatorFirmPhoneWith(browserRequest, { supplierPartyId });
+export function clearOperatorFirmPhone(
+  supplierPartyId: string,
+  seenUpdatedAt: string | null
+): Promise<OperatorFirmPhoneWrite> {
+  return clearOperatorFirmPhoneWith(browserRequest, { supplierPartyId, seenUpdatedAt });
 }
 
 /** 기록 한 줄의 글을 가린다. 다시 연락할 날은 바뀌지 않는다. */

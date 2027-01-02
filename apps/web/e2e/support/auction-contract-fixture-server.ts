@@ -39,6 +39,7 @@ import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { operatorFirmListResponse } from './operator-firm-list-fixture';
 import { operatorCallResponse } from './operator-call/responses';
+import { resetCallScript } from './operator-call/script';
 import { resetOperatorCalls } from './operator-call/state';
 import { operatorSeatsResponse } from './operator-seats-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
@@ -295,7 +296,7 @@ Bun.serve({
   // 기본값 10초로 쉬는 연결을 먼저 닫으면, 그 연결을 다시 쓰는 Next proxy가 ECONNRESET을 500으로 바꿔 답한다. 0은 닫지 않는다.
   idleTimeout: 0,
   async fetch(request) {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     if (pathname === '/health') return new Response('ok');
     // 관측·제어 경로는 계약 operation이 아니라 캐시 e2e가 쓰는 검증 표면이다. `__` 접두사로 공개
     // 경로와 겹치지 않게 두고, 요청 카운터보다 앞에 두어 제어 호출 자체가 카운트되지 않게 한다.
@@ -311,6 +312,7 @@ Bun.serve({
       resetNationalArrivals();
       resetAccounts();
       resetOperatorCalls();
+      resetCallScript({ empty: searchParams.get('call-script') === 'none' });
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);

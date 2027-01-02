@@ -43,6 +43,8 @@ export function CallPlace({ firm, declined, place }: CallPlaceProps) {
         </Link>
       ) : declined ? null : (
         <LoadingButton
+          variant='outline'
+          className='border-line bg-panel hover:bg-surface'
           loading={adding.sending.has(firm.supplierPartyId)}
           onClick={() => {
             expectChange();
@@ -53,9 +55,10 @@ export function CallPlace({ firm, declined, place }: CallPlaceProps) {
         </LoadingButton>
       )}
       <SeatTakenDialog
+        purpose='add'
         taken={adding.taken}
-        adding={adding.sending.size > 0}
-        onAddAnyway={adding.addAnyway}
+        sending={adding.sending.size > 0}
+        onConfirm={adding.addAnyway}
         onDismiss={() => {
           forgetChange();
           adding.dismiss();

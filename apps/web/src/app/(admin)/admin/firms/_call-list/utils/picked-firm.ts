@@ -2,7 +2,7 @@
  * @module 책임: 위 칸에 펼칠 업체를 정한다. 한 번 펼친 업체는 다른 담당자가 목록을 바꿔도 그대로 있고, 목록에서 빠지면 다른 업체로 바꾸지 않고 빠졌다고
  * 알린다. 번호를 보며 전화하는 사이 칸이 바뀌면 다른 업체에 전화하게 된다(#1689).
  */
-import type { CallFirm } from './present-call-list';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 
 /** 목록에 있는 업체와 그 차례(1부터)다. */
 export interface PlacedFirm {

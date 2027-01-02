@@ -2,7 +2,9 @@
  * @module 책임: 담은 업체의 차례를 한 칸씩 옮기고, 고친 차례를 그사이 바뀐 목록에 맞춘다. 지역과 품목이 같은 업체는 늘 이어 서야 하므로 묶음 안에서
  * 옮기고, 묶음의 끝에서는 묶음째 옮긴다(#1689).
  */
-import { seatBlocks, type CallFirm } from './present-call-list';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
+
+import { seatBlocks } from './present-call-list';
 
 export type Direction = 'up' | 'down';
 

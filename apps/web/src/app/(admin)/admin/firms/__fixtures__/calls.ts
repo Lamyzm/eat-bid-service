@@ -1,4 +1,9 @@
-import type { OperatorCallFirm, OperatorCallListV1Response } from '@/api/operator-calls';
+import type {
+  OperatorCallFirm,
+  OperatorCallListV1Response,
+  OperatorCallScript,
+  OperatorCallSheetV1Response
+} from '@/api/operator-calls';
 
 import { CHUNCHEON, DAEJEON, NAMHAE, firm } from './firms';
 
@@ -49,3 +54,52 @@ export function callListResponse(
     ...over
   };
 }
+
+/** 업체 한 곳의 통화 재료다. `firm`은 그 업체의 통화 줄을, `over`는 나머지를 바꾼다. */
+export function callSheet(
+  firm: Partial<OperatorCallFirm> = {},
+  over: Partial<OperatorCallSheetV1Response> = {}
+): OperatorCallSheetV1Response {
+  const { asOf, today, me, callers, period, areas } = callListResponse();
+  return {
+    asOf,
+    today,
+    me,
+    callers,
+    period,
+    areas,
+    firm: callFirm('1', firm),
+    place: { at: 1, of: 3 },
+    calls: [],
+    closestNextRank: null,
+    ...over
+  };
+}
+
+type EndedCall = OperatorCallSheetV1Response['calls'][number];
+
+/** 내가 이틀 전에 걸었지만 받지 않은 통화다. */
+export function endedCall(callId: string, over: Partial<EndedCall> = {}): EndedCall {
+  return {
+    callId,
+    principalId: ME,
+    startedAt: '2027-01-03T02:50:00Z',
+    endedAt: '2027-01-03T03:00:00Z',
+    result: 'no-answer',
+    difficulties: [],
+    noteId: null,
+    ...over
+  };
+}
+
+/** 지어낸 대본이다. 운영에서 쓰는 글은 저장소에 두지 않는다. */
+export const callScript: OperatorCallScript = {
+  steps: [
+    { title: '첫 차례', text: '지어낸 첫 글 {번호 출처}' },
+    { title: '둘째 차례', text: '지어낸 둘째 글' }
+  ],
+  replies: [
+    { heard: '지어낸 말 하나', text: '지어낸 답 하나', result: null },
+    { heard: '지어낸 말 둘', text: '지어낸 답 둘', result: 'refused' }
+  ]
+};
