@@ -1,0 +1,140 @@
+/* 설명서 본문의 묶음·색 칸·번호 한 장이다(#1633). 좁은 창에서는 색 칸이 창 끝까지 가고, 1024부터 두 장씩 나란히 선다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='manual-part'] > h2 {
+    display: flex;
+    align-items: baseline;
+    gap: calc(0.625 * var(--g));
+    padding: calc(1.25 * var(--g)) calc(1.25 * var(--g)) calc(0.875 * var(--g));
+    font-size: calc(1.875 * var(--g));
+    font-weight: 800;
+    > small {
+      font-size: max(1rem, calc(1.125 * var(--g)));
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--eb-ink-2);
+    }
+  }
+  [data-slot='manual-section'] {
+    padding: calc(1.625 * var(--g)) calc(1.25 * var(--g)) calc(3 * var(--g));
+    background: var(--tone-ground);
+    color: var(--tone-ink);
+    > h3 {
+      font-size: max(1rem, calc(1.1875 * var(--g)));
+      font-weight: 700;
+      color: var(--tone-sub);
+    }
+  }
+  [data-slot='manual-steps'] {
+    display: grid;
+    gap: calc(3.375 * var(--g));
+    margin-top: calc(1 * var(--g));
+  }
+  [data-slot='manual-step'] {
+    min-width: 0;
+    > p {
+      /* 창이 넓어져도 노트북과 같은 곳에서 줄이 바뀐다. 한 줄에 꼭 차는 글은 글꼴이 오기 전 두 줄이 되어 그림을 밀어 내린다. */
+      max-width: 22em;
+      margin: calc(0.75 * var(--g)) 0 calc(1.125 * var(--g));
+      font-size: max(1rem, calc(1.1875 * var(--g)));
+      color: var(--tone-sub);
+    }
+  }
+  [data-slot='manual-step-head'] {
+    display: flex;
+    align-items: center;
+    gap: calc(0.875 * var(--g));
+    > [data-slot='manual-no'] {
+      font-size: calc(3.875 * var(--g));
+    }
+    > h4 {
+      min-width: 0;
+      font-size: calc(1.5 * var(--g));
+      font-weight: 800;
+    }
+  }
+  [data-slot='manual-no'] {
+    font-weight: 800;
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.06em;
+    line-height: 0.82;
+  }
+  /* 글 속의 단추 이름이다. 화면에서 같은 글자를 찾게 단추 모양으로 둔다. */
+  [data-slot='manual-name'] {
+    white-space: nowrap;
+    /* inline-block이면 낭독기가 이름과 조사 사이를 띄워 `열기 를`로 읽는다. 글줄 안에 두고 위아래 여백으로 높이를 맞춘다. */
+    > b {
+      padding: 0.115em 0.38em;
+      border-radius: 0.4em;
+      background: var(--eb-panel);
+      box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 26%, transparent);
+      font-weight: 800;
+    }
+  }
+
+  @variant lg {
+    [data-slot='manual-part'] {
+      > h2 {
+        padding: calc(0.75 * var(--g)) calc(0.25 * var(--g));
+        font-size: calc(2 * var(--g));
+      }
+      + [data-slot='manual-part'] > h2 {
+        padding-top: calc(2.25 * var(--g));
+      }
+    }
+    [data-slot='manual-sections'] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(0.75 * var(--g));
+    }
+    [data-slot='manual-section'] {
+      grid-column: 1 / -1;
+      padding: calc(1.5 * var(--g)) calc(1.75 * var(--g)) calc(2.875 * var(--g));
+      border-radius: calc(1.5 * var(--g));
+      &[data-single] {
+        grid-column: auto;
+        > [data-slot='manual-steps'] {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    }
+    [data-slot='manual-steps'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(3.25 * var(--g)) calc(2 * var(--g));
+    }
+    /* 나란한 두 장은 제목·설명·그림이 같은 높이에서 시작한다. */
+    [data-slot='manual-step'] {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+      align-items: start;
+      &[data-wide] {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        grid-template: auto 1fr / subgrid;
+        > [data-slot='manual-step-head'] {
+          align-self: end;
+        }
+        > p {
+          grid-row: 2;
+          grid-column: 1;
+        }
+        > :last-child {
+          grid-row: 1 / 3;
+          grid-column: 2;
+        }
+      }
+    }
+    [data-slot='manual-step-head'] {
+      > [data-slot='manual-no'] {
+        font-size: calc(4.5 * var(--g));
+      }
+      > h4 {
+        font-size: calc(1.625 * var(--g));
+      }
+    }
+  }
+}

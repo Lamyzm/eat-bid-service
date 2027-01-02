@@ -77,6 +77,9 @@ test.describe('로그인하지 않은 사람', () => {
     await page.keyboard.press('ArrowRight');
     await page.getByRole('button', { name: '보여요', exact: true }).click();
     await expect(page.getByRole('link', { name: 'eaT 열기 (새 탭)' })).toBeInViewport();
+    await expect(
+      page.getByRole('img', { name: 'eaT 공고 상세 오른쪽에 eatbid 열기 단추가 있는 예시 화면' })
+    ).toBeInViewport();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('button', { name: '보여요', exact: true })).toBeInViewport();
   });
