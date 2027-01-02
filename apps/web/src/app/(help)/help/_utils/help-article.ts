@@ -54,7 +54,7 @@ export interface HelpArticle {
   /** 차례가 없는 사실이다. */
   readonly facts?: readonly string[];
   readonly extra?: HelpExtra;
-  /** 찾기에서 이 글로 이어 줄 낱말이다. 제목과 본문에 없는 것만 적는다. */
+  /** 찾기에서 이 글로 이어 줄 낱말이다. 제목에 없는 것만 적는다. 본문에만 있는 말도 다른 말과 섞어 적을 것이면 적는다. */
   readonly words?: string;
 }
 

@@ -103,7 +103,8 @@ describe('도움말 찾기', () => {
     ['휴대폰으로 되나요', ['sign-in-and-register']],
     ['엣지에서 안 돼요', ['install']],
     ['eaT 로그인', ['eat-sign-in']],
-    ['퍼즐이 없어요', ['open-panel']]
+    ['퍼즐이 없어요', ['open-panel']],
+    ['입금했는데 안 나와요', ['value-pass-waiting', 'value-pass-ended']]
   ])('조사와 말끝이 붙은 `%s`에도 그 답만 나온다', (typed, answers) => {
     expect(slugs(typed)).toEqual(answers);
   });
@@ -114,6 +115,13 @@ describe('도움말 찾기', () => {
       expect(slugs(typed)[0]).toBe('fill-amount');
     }
   );
+
+  test('사업장이 안 나온다고 적으면 사업장 글만 나온다', () => {
+    const found = slugs('사업장이 안 나와요');
+    expect(found).toContain('business-unregistered');
+    expect(found).not.toContain('eatbid-sign-in');
+    expect(found).not.toContain('value-pass-waiting');
+  });
 
   test('문장과 문장이 이어진 자리에서 생긴 말이나 숫자를 뺀 한 글자로는 찾지 않는다', () => {
     expect(slugs('요금')).toEqual(['value-pass-waiting']);

@@ -18,8 +18,8 @@ interface FindText extends FoundHelp {
   readonly names: readonly string[];
   /** 사람들이 부르는 말이다. */
   readonly words: string;
-  /** 본문이다. */
-  readonly body: string;
+  /** 본문의 글 조각이다. 이어 붙이면 앞 글의 끝과 다음 글의 처음이 만나 없는 낱말이 생긴다. */
+  readonly body: readonly string[];
 }
 
 function flat(text: string): string {
@@ -38,13 +38,12 @@ const TEXTS: readonly FindText[] = [
       href: buildHelpArticleRoute(article.slug),
       names: [article.title, ...(sign === undefined ? [] : [sign.title, ...sign.also])].map(flat),
       words: flat(article.words ?? ''),
-      // 이어 붙이면 앞 문장의 끝과 다음 문장의 처음이 만나 없는 낱말이 생긴다.
-      body: articleTexts(article).map(flat).join('|')
+      body: articleTexts(article).map(flat)
     };
   }),
   ...HELP_SHELVES.flatMap(({ name, items }) =>
     items.flatMap(({ title, href, slug }): FindText[] =>
-      slug === null ? [{ title, href, names: [flat(title)], words: flat(name), body: '' }] : []
+      slug === null ? [{ title, href, names: [flat(title)], words: flat(name), body: [] }] : []
     )
   )
 ];
@@ -69,15 +68,23 @@ function closestFirst(texts: readonly FindText[], words: readonly string[]) {
 /** 낱말 끝의 조사와 말끝이다. 남는 앞부분이 한 글자면 뜻을 잃으므로 떼지 않는다. `값`만은 도움말이 가장 많이 답하는 말이라 뗀다. `해지`의 `해`는 말끝이 아니다. */
 const ENDING = /(?<=..|^값)(?:이|가|을|를|은|는|의|도|에|에서|로|으로|려면|[하할했].*|해(?!지).*)$/;
 
-/** 조사와 말끝을 떼고 낱말마다 찾는다. 모두 든 글이 없으면 일부만 든 글이라도 낸다. 그때는 어느 글에나 있는 한 글자와, 묻는 일이 달라도 같은 `안 보여요` 같은 증상은 세지 않는다. */
+/** 무엇을 묻는지 말하는 낱말이다. 한 글자는 어느 글에나 있고, `안 보여요` 같은 증상은 묻는 일이 달라도 같다. */
+const isTopic = (stem: string) => (stem.length > 1 || stem === '값') && !stem.endsWith('요');
+
+/** 조사와 말끝을 떼고 낱말마다 찾는다. 본문의 증상은 묻는 낱말과 한 조각에 있을 때만 맞는 것으로 본다. 모두 든 글이 없으면 묻는 낱말이 하나라도 제목이나 부르는 말에 든 글을 낸다. */
 function matchWords(typed: string): readonly FindText[] {
   const stems = wordsOf(typed).map((word) => word.replace(ENDING, ''));
   if (stems.length === 0) return [];
+  const topics = stems.filter(isTopic);
+  const inBody = ({ body }: FindText, stem: string) =>
+    body.some(
+      (line) =>
+        line.includes(stem) && (isTopic(stem) || topics.some((topic) => line.includes(topic)))
+    );
   const every = TEXTS.filter((text) =>
-    stems.every((stem) => isAbout(text, stem) || text.body.includes(stem))
+    stems.every((stem) => isAbout(text, stem) || inBody(text, stem))
   );
   if (every.length > 0) return closestFirst(every, stems);
-  const topics = stems.filter((stem) => (stem.length > 1 || stem === '값') && !stem.endsWith('요'));
   const some = TEXTS.filter((text) => topics.some((topic) => isAbout(text, topic)));
   return closestFirst(some, stems);
 }
@@ -88,7 +95,7 @@ function match(query: string, read: (text: string) => string): readonly FindText
     ({ names }) => names.some((name) => read(name) === query),
     ({ names }) => names.some((name) => read(name).includes(query)),
     ({ words }) => read(words).includes(query),
-    ({ body }) => read(body).includes(query)
+    ({ body }) => body.some((line) => read(line).includes(query))
   ];
   return [...new Set(ranks.flatMap((fits) => TEXTS.filter(fits)))];
 }
