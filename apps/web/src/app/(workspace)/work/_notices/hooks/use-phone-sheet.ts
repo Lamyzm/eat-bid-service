@@ -5,7 +5,7 @@
 'use client';
 
 import { useQueryState } from 'nuqs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useCloseOnBack } from '@/shared/lib/use-close-on-back';
 import { historyBack, urlBehind } from '@/shared/lib/visit-history';
@@ -21,8 +21,12 @@ export interface PhoneSheet {
   readonly close: () => void;
 }
 
-/** @param selectedId 누른 공고다. 새로고침하면 누른 것이 없으므로 주소에 남은 카드는 열리지 않는다. */
-export function usePhoneSheet(selectedId: string | null): PhoneSheet {
+/**
+ * @param selectedId 누른 공고다.
+ * @param isGone 누른 공고가 없거나, 새 자료에서 빠졌다. 열린 카드가 말없이 다른 학교의 금액으로 바뀌지 않게 닫고 주소에서도 지운다. 새로고침한 주소에 남은
+ * 카드도 그렇게 지워, 다음에 누른 줄이 다시 방문 기록을 쌓는다.
+ */
+export function usePhoneSheet(selectedId: string | null, isGone: boolean): PhoneSheet {
   const [cardId, setCard] = useQueryState(CARD_SEARCH_KEY);
   // `setCard`는 바뀌지 않는다(nuqs). 이 부품이 사는 동안 규칙 하나가 누른 차례를 세운다.
   const [history] = useState(() =>
@@ -36,8 +40,11 @@ export function usePhoneSheet(selectedId: string | null): PhoneSheet {
   useCloseOnBack(CARD_SEARCH_KEY, cardId !== null, () => {
     void setCard(null, { history: 'replace' });
   });
+  useEffect(() => {
+    if (cardId !== null && isGone) void history.close();
+  }, [cardId, isGone, history]);
   return {
-    isOpen: cardId !== null && cardId === selectedId,
+    isOpen: cardId !== null && cardId === selectedId && !isGone,
     open: history.open,
     close: () => void history.close()
   };

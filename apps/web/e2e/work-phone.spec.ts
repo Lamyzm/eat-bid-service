@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { fetchRoute } from './support/fetch-route';
 import { watchShifts } from './support/home/home-page';
 import { workBusinesses } from './support/work/account';
 import {
@@ -272,6 +273,44 @@ test('올라온 카드는 뒤로 가기로 닫히고, 닫기를 눌러도 방문
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(/\/work$/);
   expect(await visits()).toBe(before + 1);
+});
+
+test('카드를 연 채 새 자료에서 그 공고가 빠지면, 다른 공고의 금액으로 바뀌지 않고 닫힌다', async ({
+  page
+}) => {
+  await openWork(page);
+  const notice = seen(page)
+    .nth(await firstOffer(page))
+    .locator('[data-notice]');
+  const id = await notice.getAttribute('data-notice');
+  await page.route('**/api/v1/auctions?*', async (route) => {
+    const response = await fetchRoute(route);
+    const body = (await response.json()) as { auctions: { auctionAttemptId: string }[] };
+    const auctions = body.auctions.filter(({ auctionAttemptId }) => auctionAttemptId !== id);
+    await route.fulfill({ response, json: { ...body, auctions } });
+  });
+  await notice.click();
+  await expect(sheet(page)).toBeVisible();
+  // 창으로 돌아오면 오래된 목록을 다시 읽는다(`time-policy.ts`의 `queryFreshness.standard`).
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 120_000;
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator(`[data-notice="${id}"]`)).toHaveCount(0);
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/work$/);
+});
+
+test('카드가 남은 주소로 들어와도 다음에 연 카드는 뒤로 가기로 닫힌다', async ({ page }) => {
+  await openWork(page, { search: '?card=1' });
+  await expect(page).toHaveURL(/\/work$/);
+  await expect(sheet(page)).toHaveCount(0);
+  await seen(page).nth(1).locator('[data-notice]').click();
+  await expect(sheet(page)).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/work$/);
 });
 
 for (const width of [320, 360])

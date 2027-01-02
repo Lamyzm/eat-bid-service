@@ -81,6 +81,22 @@ test('펼친 칸의 목록에서 방향키로 공고를 옮기면 칸은 그대�
   await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(school);
 });
 
+test('눕힌 휴대폰에서도 펼친 칸의 목록이 제 안에서 끝까지 스크롤된다', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openWork(page, { search: '?open=due' });
+  await rows(page).first().hover();
+  // 글쇠나 프로그램이 아니라 손으로 내린다. 잘라 낸 상자도 프로그램으로는 내려간다.
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, 2_000);
+        return rows(page).count();
+      },
+      { intervals: [50] }
+    )
+    .toBe(recount(RECENT).length);
+});
+
 test('펼친 칸의 목록에서 방향키를 누르고 있으면 아직 그리지 않은 공고까지 끊기지 않고 내려간다', async ({
   page
 }) => {

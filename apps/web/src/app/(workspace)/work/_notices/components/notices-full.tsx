@@ -50,11 +50,12 @@ export function NoticesFull({
   const rows = useNoticeRows();
   const { state, businesses, ownOf, shown } = rows;
   const list = state.kind === 'ready' ? state.value : null;
-  const { isOpen, open, close } = usePhoneSheet(selectedId);
   const heading = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const returning = useRef(selectedId !== null);
   const notice = shown === 'waiting' ? null : shown;
+  const isGone = selectedId === null || (list !== null && notice?.auctionAttemptId !== selectedId);
+  const { isOpen, open, close } = usePhoneSheet(selectedId, isGone);
   const toCard = useCallback(
     (id: string, keyboard: boolean) => {
       if (window.matchMedia(belowQuery('lg')).matches) open(id);
@@ -136,7 +137,7 @@ export function NoticesFull({
       <PhoneCard
         isOpen={isOpen}
         onClose={close}
-        card={card === null ? null : { ...card, pickedId: viewedId(viewed) }}
+        card={card === null || isGone ? null : { ...card, pickedId: viewedId(viewed) }}
       />
     </div>
   );

@@ -55,6 +55,19 @@
       }
     }
   }
+  /* 눕힌 휴대폰이다. 낮아서 위아래로 이어 세우지 않고 옆에 두므로, 목록이 제 안에서 스크롤한다. */
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-expanded]:has([data-notice-beside]) [data-slot='tile-full'] {
+      grid-template-columns: 2fr 3fr;
+    }
+    [data-notice-beside] [data-slot='notices-scroll'] {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-top: 2.5rem;
+    }
+  }
   /* 위아래로 이어 서는 창이다. 칸 전체가 한 번에 스크롤하고, 왼쪽 고르기는 제 높이만 쓴다. */
   @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
     [data-phone-flow][data-expanded]:has([data-notice-beside]) {
