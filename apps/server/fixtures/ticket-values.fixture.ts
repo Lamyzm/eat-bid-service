@@ -51,7 +51,9 @@ export function profileOf(registrations: readonly TicketShop[]): NumberProfile {
 
 /** 9월부터 이용권이 있고 `AREA_CODE` 자리에 든 계정이다. */
 export function seatAccountOf(workspaceId: bigint, overrides: Partial<SeatAccount> = {}): SeatAccount {
-  return { workspaceId, areaCodes: [AREA_CODE], passes: [{ startsAt: Temporal.Instant.from("2026-09-01T00:00:00Z"), endsAt: FAR_END }], ...overrides };
+  return {
+    workspaceId, trial: false, areaCodes: [AREA_CODE], passes: [{ startsAt: Temporal.Instant.from("2026-09-01T00:00:00Z"), endsAt: FAR_END }], ...overrides,
+  };
 }
 
 /** 첫 칸에서 위로 15칸씩 떨어진 값 스무 개다. */
@@ -75,6 +77,8 @@ export class MemoryTicketStore implements TicketStore {
   readonly bidMonths: FirmBidMonth[] = [];
   /** 이용권이 있고 자리에 든 계정이다. null이면 번호를 등록한 계정이 모두 이 지역 자리에 들었다. */
   seatAccounts: readonly SeatAccount[] | null = null;
+  /** 자리에 든 체험 계정이다. 이 계정이 물을 때만 계정 목록에 든다. */
+  trialAccount: SeatAccount | null = null;
   readonly calls = { openings: 0, numbers: 0, state: 0, lists: 0, notices: 0, bidMonths: 0, lock: 0, append: 0 };
   /** 지난 값이 부르는 읽기의 횟수다. */
   readonly pastCalls = { tickets: 0, first: 0, seen: 0 };
@@ -90,14 +94,16 @@ export class MemoryTicketStore implements TicketStore {
     this.count("openings");
     return {
       notices: this.noticesOf(query.auctionAttemptIds),
-      accounts: this.seatAccounts
-        ?? [...new Set(this.profiles.flatMap((profile) => profile.registrations.map((entry) => entry.workspaceId)))].map((workspaceId) => seatAccountOf(workspaceId)),
+      accounts: [...this.seatAccounts ?? this.registeringAccounts(), ...this.trialAccount !== null && this.trialAccount.workspaceId === query.workspaceId ? [this.trialAccount] : []],
     };
   }
 
   async readNumbers(_transaction: TransactionHandle, workspaceIds: readonly bigint[]): Promise<readonly NumberProfile[]> {
     this.count("numbers");
-    return this.profiles.filter((profile) => profile.registrations.some((entry) => entry.active && workspaceIds.includes(entry.workspaceId)));
+    const trial = this.trialAccount?.workspaceId;
+    return this.profiles
+      .map((profile) => ({ ...profile, registrations: profile.registrations.filter((entry) => entry.workspaceId !== trial || workspaceIds.includes(entry.workspaceId)) }))
+      .filter((profile) => profile.registrations.some((entry) => entry.active && workspaceIds.includes(entry.workspaceId)));
   }
 
   async readState(_transaction: TransactionHandle, query: TicketStateQuery): Promise<TicketState> {
@@ -151,6 +157,11 @@ export class MemoryTicketStore implements TicketStore {
   async append(_transaction: TransactionHandle, input: Parameters<TicketStore["append"]>[1]): Promise<void> {
     this.count("append");
     for (const ticket of input.tickets) this.insert(ticket);
+  }
+
+  private registeringAccounts(): readonly SeatAccount[] {
+    const workspaceIds = new Set(this.profiles.flatMap((profile) => profile.registrations.map((entry) => entry.workspaceId)));
+    return [...workspaceIds].filter((workspaceId) => workspaceId !== this.trialAccount?.workspaceId).map((workspaceId) => seatAccountOf(workspaceId));
   }
 
   private noticesOf(auctionAttemptIds: readonly bigint[]): ReadonlyMap<bigint, TicketNotice> {

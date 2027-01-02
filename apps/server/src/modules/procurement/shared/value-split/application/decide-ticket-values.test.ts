@@ -325,3 +325,57 @@ describe("같은 공고를 보는 다른 고객", () => {
     expect(turns).toBeGreaterThanOrEqual(rows.length - 1);
   });
 });
+
+describe("체험 계정(ADR 0159)", () => {
+  /** 고객보다 먼저 등록했고 이 지역에 가장 많이 넣은 사업장이다. 고객이었다면 이 공고의 첫 번호를 받는다. */
+  const TRIAL = shopOf(4, { workspaceId: 9n, registeredAt: "2026-09-01T00:00:00Z" });
+  const customers = [GANA, NARAE];
+  const row = ticketRow(1n);
+
+  function withTrial(trial: TicketShop = TRIAL): MemoryTicketStore {
+    const store = storeOf([...customers, trial]);
+    store.bidMonths.push(bidsOf(trial.firm!, 900));
+    store.trialAccount = seatAccountOf(9n, { trial: true });
+    return store;
+  }
+
+  test("지금 들어온 새 고객이 받을 금액을 보고, 번호는 저장하지 않는다", async () => {
+    const store = withTrial();
+    const values = await ticketAccountValues(store).decide(ticketInput([TRIAL], [row]));
+    expect(store.tickets).toEqual([]);
+    expect([store.calls.lock, store.calls.append]).toEqual([0, 0]);
+
+    // 같은 사업장이 물은 시각에 가입한 고객이었을 때 받는 번호다.
+    const joined = storeOf([...customers, { ...TRIAL, registeredAt: TICKET_NOW.toString() }]);
+    joined.bidMonths.push(bidsOf(TRIAL.firm!, 900));
+    const asCustomer = await ticketAccountValues(joined).decide(ticketInput([TRIAL], [row]));
+    expect(joined.tickets.at(-1)).toMatchObject({ businessNumber: TRIAL.number, sequence: 3 });
+    expect(amountOf(values.of(1n, TRIAL.id))).toBe(amountOf(asCustomer.of(1n, TRIAL.id)));
+  });
+
+  test("체험 계정이 먼저 열어 본 공고에서도 고객은 체험 계정이 없을 때와 같은 번호를 받는다", async () => {
+    const expected = storeOf(customers);
+    await ticketAccountValues(expected).decide(ticketInput(customers, [row]));
+    const store = withTrial();
+    const gate = ticketAccountValues(store);
+    const seen = await gate.decide(ticketInput([TRIAL], [row]));
+    expect(seen.of(1n, TRIAL.id).kind).toBe("value");
+    await gate.decide(ticketInput(customers, [row]));
+    expect(store.tickets).toEqual(expected.tickets);
+    // 고객의 번호가 정해진 뒤에도 체험 계정은 그 다음 번호의 금액을 본다.
+    const again = await gate.decide(ticketInput([TRIAL], [row]));
+    expect(amountOf(again.of(1n, TRIAL.id))).toBe(amountOf(seen.of(1n, TRIAL.id)));
+    expect(store.tickets.map((ticket) => ticket.amount.amount)).not.toContain(amountOf(again.of(1n, TRIAL.id)));
+    expect(store.tickets).toHaveLength(2);
+  });
+
+  test("고객이 등록한 사업자번호를 넣으면 그 고객과 같은 금액을 본다", async () => {
+    const same = { ...GANA, id: 91n, workspaceId: 9n, registeredAt: "2026-09-01T00:00:00Z" };
+    const store = withTrial();
+    store.profiles = [profileOf([GANA, same]), profileOf([NARAE])];
+    const seen = await ticketAccountValues(store).decide(ticketInput([same], [row]));
+    const customer = await ticketAccountValues(store).decide(ticketInput(customers, [row]));
+    expect(amountOf(seen.of(1n, same.id))).toBe(amountOf(customer.of(1n, GANA.id)));
+    expect(store.tickets.every((ticket) => ticket.workspaceId === 4n)).toBe(true);
+  });
+});
