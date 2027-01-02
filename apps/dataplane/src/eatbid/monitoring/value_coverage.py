@@ -6,7 +6,9 @@
 그대로 `app.registered_business`에서 다시 세고, 그 수를 view와 값 build 양쪽에 맞대어 본다.
 
 - `value-target-drift`: 등록 표에서 센 사업장 집합과 view의 사업장 집합이 다르면 연다. view 정의가 ADR 0118에서 벗어난 순간이다.
-- `value-coverage`: 직전 값 build가 그 사업장 업체에 대해 build가 다룬 공고마다 값 줄을 냈는지, 아니면 명시된 결과를 남겼는지 본다.
+- `value-coverage`: 직전 값 build가 그 사업장 업체에 대해, build가 다룬 공고 가운데 그 계정이 든 자리의 지역에 열린 것마다 값 줄을 냈는지,
+  아니면 명시된 결과를 남겼는지 본다. 자리가 없는 계정은 값을 만들지 않으므로(ADR 0156 결정 14) 보지 않는다. 자리 없이 이용권만 있는 계정은
+  운영자 화면이 드러낸다(#1600).
 
 왜 기대를 함수로 돌려주는가: `Expectation`은 `expectations.py`가 소유하고 그 파일의 선언 목록이 이 모듈을 부른다. 꼭대기에서 서로
 import하면 어느 쪽을 먼저 읽느냐에 따라 반쯤 만든 모듈을 만난다. 함수 안에서 늦게 읽으면 선언 목록을 만드는 시점에 `Expectation`은
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from eatbid.core.seat_area import NOTICE_AREA_ROLE, opens_in_seat
 from eatbid.source.eat.code_schemes import BUSINESS_NUMBER
 
 if TYPE_CHECKING:
@@ -112,9 +115,9 @@ VALUE_TARGET_DRIFT_SQL = f"""
 #   build가 물린 지 유예가 안 된 동안도 보지 않는다.
 # - build의 업체 기록(`mart.learned_pick_value_firm`)에 업체가 없으면 `not-in-build` — 12-10~11 사건의 꼴이다.
 # - `below-memory-minimum`은 명시된 결과다. 서버는 앞서 만든 목록이 옮겨져 있으면 그 값을, 없으면 전국 규칙이나 계산식 값을 낸다.
-# - `computed`인데 값 줄이 build가 다룬 공고 수보다 적으면 `missing-values`. 값 계산은 `computed` 업체마다 대상 공고 전부에 한 줄씩
-#   내므로(`values_job.compute_values`, 앞 build에서 옮긴 줄도 센다) build가 다룬 공고 수는 업체별 줄 수의 최댓값과 같다. 그래서 build 행을 한 번만 업체별로 묶어
-#   (PK 앞머리 `(build_id, supplier_party_id)`) 두 수를 함께 얻는다 — 공고 수를 `count(distinct)`로 다시 세면 build 행을 두 번 훑는다.
+# - `computed`인데 값 줄이 그 사업장 몫의 공고 수보다 적으면 `missing-values`. 몫은 build가 다룬 공고(어느 업체에든 줄이 있는 공고) 가운데 그
+#   계정이 build 전부터 든 자리의 지역에 열린 것이다. 값 계산과 같은 지역 조건(`core/seat_area.py`)으로 묻는다. 지역마다 몫이 달라
+#   업체별 줄 수끼리 견줄 수 없다. 어느 업체에도 줄이 없는 공고는 `value-pending-near-deadline`이 본다.
 # - 공고의 마감 여부는 보지 않는다. build가 다룬 공고 집합에 이미 "그때 마감 전 하한 90%"가 담겨 있고, 지금 마감이 지났어도 그 build가
 #   그 사업장을 빠뜨렸다는 사실은 그대로다. 다음 build가 나면 집합이 새로 정해진다.
 # `chain-failed`는 서버 응답의 상태라 DB에 남지 않는다. 값 build가 실패해 활성 build가 밀린 일은 `learned-pick-value-lag`의 몫이다.
@@ -138,14 +141,44 @@ VALUE_COVERAGE_SQL = f"""
          order by b.build_id desc
          limit 1
     ),
-    firm_rows as (
-        select v.supplier_party_id, count(*) as value_rows
+    seated as (
+        -- 같은 지역에 품목이 다른 자리가 여럿이면 줄이 여럿이다. 가장 먼저 든 때를 그 지역의 값을 받기 시작한 때로 본다.
+        select r.workspace_id, r.registered_business_id, r.supplier_party_id, area.code as area_code,
+               min(greatest(r.target_since, seat.added_at)) as seated_since
+          from registered r
+          join app.account_seat seat on seat.workspace_id = r.workspace_id and seat.removed_at is null
+          join core.code_value area on area.code_value_id = seat.region_code_value_id
+         group by r.workspace_id, r.registered_business_id, r.supplier_party_id, area.code
+    ),
+    seated_business as (
+        select workspace_id, registered_business_id, supplier_party_id, min(seated_since) as target_since
+          from seated
+         group by workspace_id, registered_business_id, supplier_party_id
+    ),
+    build_value as materialized (
+        select v.supplier_party_id, v.auction_attempt_id, v.auction_revision_id
           from mart.learned_pick_value v
           join value_build using (build_id)
-         group by v.supplier_party_id
     ),
-    build_auctions as (
-        select coalesce(max(value_rows), 0) as auctions from firm_rows
+    build_notice_area as materialized (
+        select notice.auction_attempt_id, area.code as area_code
+          from (select distinct auction_attempt_id, auction_revision_id from build_value) notice
+          join core.auction_revision_code_value link
+            on link.auction_revision_id = notice.auction_revision_id and link.role = '{NOTICE_AREA_ROLE}'
+          join core.code_value area using (code_value_id)
+    ),
+    due_value as (
+        select distinct s.registered_business_id, s.supplier_party_id, notice.auction_attempt_id
+          from seated s
+          join value_build vb on s.seated_since < vb.as_of
+          join build_notice_area notice on {opens_in_seat("notice.area_code", "s.area_code")}
+    ),
+    due_count as (
+        select d.registered_business_id, count(*) as due_auctions, count(v.auction_attempt_id) as value_rows
+          from due_value d
+          left join build_value v
+            on v.supplier_party_id = d.supplier_party_id and v.auction_attempt_id = d.auction_attempt_id
+         group by d.registered_business_id
     ),
     judged as (
         select r.workspace_id,
@@ -156,16 +189,15 @@ VALUE_COVERAGE_SQL = f"""
                vb.as_of as value_as_of,
                vb.activated_at as value_built_at,
                f.outcome,
-               coalesce(fr.value_rows, 0) as value_rows,
-               ba.auctions as build_auctions
-          from registered r
+               coalesce(due.value_rows, 0) as value_rows,
+               coalesce(due.due_auctions, 0) as due_auctions
+          from seated_business r
           cross join base
           join model on model.activated_at < base.at_time - %(grace)s::interval
           left join value_build vb on true
           left join mart.learned_pick_value_firm f
             on f.build_id = vb.build_id and f.supplier_party_id = r.supplier_party_id
-          left join firm_rows fr on fr.supplier_party_id = r.supplier_party_id
-         cross join build_auctions ba
+          left join due_count due on due.registered_business_id = r.registered_business_id
     )
     select j.workspace_id,
            j.registered_business_id,
@@ -174,8 +206,8 @@ VALUE_COVERAGE_SQL = f"""
                 when j.outcome is null then 'not-in-build'
                 else 'missing-values'
            end as gap,
-           j.build_auctions - j.value_rows as missing_auctions,
-           j.build_auctions,
+           j.due_auctions - j.value_rows as missing_auctions,
+           j.due_auctions,
            j.value_build_id,
            j.value_built_at,
            j.target_since
@@ -185,7 +217,7 @@ VALUE_COVERAGE_SQL = f"""
         or (j.target_since < j.value_as_of
             and j.value_built_at < base.at_time - %(grace)s::interval
             and (j.outcome is null
-                 or (j.outcome = 'computed' and j.value_rows < j.build_auctions)))
+                 or (j.outcome = 'computed' and j.value_rows < j.due_auctions)))
      order by j.workspace_id, j.registered_business_id
 """
 
@@ -213,11 +245,11 @@ def value_coverage_expectations() -> tuple[Expectation, ...]:
         ),
         Expectation(
             key=VALUE_COVERAGE,
-            title="이용권 계정의 등록 사업장마다 직전 값 계산이 값을 냈다",
-            what="이용권 계정에 등록된 사업장이 직전 값 계산에서 학습 맞춤 값을 받지 못했습니다",
+            title="이용권과 자리가 있는 계정의 등록 사업장마다 직전 값 계산이 자리 지역 공고의 값을 냈다",
+            what="이용권과 자리가 있는 계정에 등록된 사업장이 직전 값 계산에서 자리 지역 공고의 학습 맞춤 값을 받지 못했습니다",
             impact=(
-                "그 사업장은 확장과 넣을 공고 화면에서 학습 맞춤 값 대신 계산식 값을 받습니다. "
-                "고객은 등록했는데도 값이 다르게 나오는 까닭을 모릅니다"
+                "그 사업장은 확장과 넣을 공고 화면에서 학습 맞춤 값을 받지 못합니다. "
+                "고객은 등록했는데도 값이 나오지 않는 까닭을 모릅니다"
             ),
             runbook=RUNBOOK,
             sql=VALUE_COVERAGE_SQL,

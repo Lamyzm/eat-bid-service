@@ -16,12 +16,10 @@ import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import { ValueReads } from "./shared/value-reads/application/value-reads";
 import { ACCOUNT_VALUE_GATE, type AccountValueGate } from "./shared/value-split/application/account-value-gate";
-import { DecideAccountValues } from "./shared/value-split/application/decide-account-values";
 import { DecideTicketValues } from "./shared/value-split/application/decide-ticket-values";
 import { WarmPastSplits } from "./past-split-warmup/application/warm-past-splits";
 import { DrizzleSplitWorkspaceReader } from "./past-split-warmup/infrastructure/drizzle/drizzle-split-workspace-reader";
 import { DrizzleTicketStore } from "./shared/value-split/infrastructure/drizzle/drizzle-ticket-store";
-import { DrizzleValueSplitStore } from "./shared/value-split/infrastructure/drizzle/drizzle-value-split-store";
 import { isTransientDatabaseError } from "../../platform/database/transient-database-error";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
@@ -194,8 +192,6 @@ import { FindMyBidObservations } from "./application/find-my-bid-observations";
 import type { OwnBidReader } from "./application/own-bid-reader";
 import type { MarketRoundReader } from "./application/market-round-reader";
 import type { RegisteredBusinessReader } from "../account/application/registered-business-reader";
-import { ENVIRONMENT } from "../../platform/config/config.module";
-import type { Environment } from "../../platform/config/environment";
 import type { UnitOfWork } from "../../platform/database/unit-of-work";
 import { RedactingJsonLogger } from "../../platform/logging/logging.module";
 import { QuietBidDisplayLedger, type BidDisplayLedger } from "./application/bid-display-ledger";
@@ -298,14 +294,11 @@ const valueReadsProvider = {
   useFactory: (clock: Clock, logger: RedactingJsonLogger) => new ValueReads(clock, (failure) => logger.valueReadFailure(failure), isTransientDatabaseError),
 };
 
-// 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 관문을 이 모듈에 하나만 둔다. 스위치를 켜면 번호표 규칙(`split-2`, ADR 0148)만 돈다. 끄면 옛 관문이
-// 배정 표를 읽지 않고 업체마다의 값을 그대로 낸다. 옛 관문의 나누기(`split-1`)는 어디서도 켜지지 않는다.
+// 넣을 공고·공고 상세·확장이 같은 배정을 읽어야 해서 관문을 이 모듈에 하나만 둔다(ADR 0148·0156).
 const accountValueGateProvider = {
   provide: ACCOUNT_VALUE_GATE,
-  inject: [UNIT_OF_WORK, ValueReads, ENVIRONMENT],
-  useFactory: (transactions: UnitOfWork, reads: ValueReads, environment: Environment): AccountValueGate => environment.valueSplitEnabled
-    ? new DecideTicketValues(transactions, new DrizzleTicketStore(), reads)
-    : new DecideAccountValues(transactions, new DrizzleValueSplitStore(), reads, false),
+  inject: [UNIT_OF_WORK, ValueReads],
+  useFactory: (transactions: UnitOfWork, reads: ValueReads): AccountValueGate => new DecideTicketValues(transactions, new DrizzleTicketStore(), reads),
 };
 
 // 내 시장 맞춤 배수는 등록 판정과 시장 조회를 한 읽기 스냅샷에서 하고, 창의 양끝을 주입된 clock으로 정한다(AGENTS 17).
@@ -446,10 +439,10 @@ const warmSegmentParticipationProvider = {
 // 나눈 지난 값은 process 안에만 보관한다. 서버가 뜰 때 값을 나누는 계정들을 미리 읽는다(ADR 0142 결정 12).
 const warmPastSplitsProvider = {
   provide: WarmPastSplits,
-  inject: [READ_SNAPSHOT, MyResultTallyReader, CLOCK, RedactingJsonLogger, ENVIRONMENT],
-  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock, logger: RedactingJsonLogger, environment: Environment) =>
+  inject: [READ_SNAPSHOT, MyResultTallyReader, CLOCK, RedactingJsonLogger],
+  useFactory: (snapshot: UnitOfWork, tallies: MyResultTallyReader, clock: Clock, logger: RedactingJsonLogger) =>
     new WarmPastSplits(
-      snapshot, environment.valueSplitEnabled ? new DrizzleSplitWorkspaceReader() : null, tallies, clock,
+      snapshot, new DrizzleSplitWorkspaceReader(), tallies, clock,
       (error) => logger.sideEffectFailure("past_split_warm_failed", error),
     ),
 };
@@ -759,22 +752,21 @@ const getMyOrganizationRecordProvider = {
 const getMyAuctionBidValuesProvider = {
   provide: GetMyAuctionBidValues,
   inject: [
-    OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
-    QuietBidDisplayLedger, CLOCK, ACCOUNT_VALUE_GATE,
+    OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger, CLOCK,
+    ACCOUNT_VALUE_GATE,
   ],
   useFactory: (
     reader: OpenAuctionReader,
     decideLearnedPick: DecideLearnedPick,
     amountAccess: CheckAuctionAmountAccess,
-    businessAreas: BusinessAreaReader,
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     clock: Clock,
     accountValues: AccountValueGate,
-  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock, accountValues),
+  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, itemHistory, ledger, clock, accountValues),
 };
 
-// 넣을 공고 보이는 쪽 값은 확장과 같은 값 고르기·같은 장부를 쓰고 지역으로 막지 않는다(#1246 E4). 기능 폴더 `notice-board/`는 아직
+// 넣을 공고 보이는 쪽 값은 확장과 같은 값 고르기·같은 장부를 쓴다(#1246 E4). 기능 폴더 `notice-board/`는 아직
 // 모듈 없이 들어오는 중이라 값 고르기 provider가 있는 이 모듈에 둔다(ADR 0131).
 const getMyNoticeValuesProvider = {
   provide: GetMyNoticeValues,
@@ -872,7 +864,7 @@ const getMyAuctionOutcomeProvider = {
   provide: GetMyAuctionOutcome,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
-    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues, ReceivedValues,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK, DecideBeforeOpeningValues,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -884,8 +876,7 @@ const getMyAuctionOutcomeProvider = {
     learned: LearnedPickReader,
     clock: Clock,
     beforeOpening: DecideBeforeOpeningValues,
-    received: ReceivedValues,
-  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening, received),
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock, beforeOpening),
 };
 
 // 공고 상세 머리의 재공고다(#1245 D7). `open-auctions/` 기능 폴더는 옛 자리 공고 조회와 함께 옮기는 중이라 이 모듈에 둔다(ADR 0131 결정 5).
@@ -908,7 +899,7 @@ const decideBeforeOpeningValuesProvider = {
   provide: DecideBeforeOpeningValues,
   inject: [
     DATABASE, OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BID_BOARD_ITEM_HISTORY_READER, QuietBidDisplayLedger,
-    ACCOUNT_VALUE_GATE,
+    ACCOUNT_VALUE_GATE, ReceivedValues,
   ],
   useFactory: (
     database: Database,
@@ -918,12 +909,13 @@ const decideBeforeOpeningValuesProvider = {
     itemHistory: BidBoardItemHistoryReader,
     ledger: QuietBidDisplayLedger,
     accountValues: AccountValueGate,
+    received: ReceivedValues,
   ) => new DecideBeforeOpeningValues(
     reader,
     new ComputeNoticeValueRows(decideLearnedPick, amountAccess, itemHistory, accountValues),
     new DrizzleBeforeOpeningFactReader(database),
     ledger,
-    accountValues.enabled,
+    received,
   ),
 };
 
@@ -933,7 +925,7 @@ const getMyPanelNoticeProvider = {
   provide: GetMyPanelNotice,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CheckAuctionAmountAccess, OPEN_AUCTION_READER, AUCTION_READER, AUCTION_LEDGER_READER,
-    GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK, ENVIRONMENT,
+    GetMyAuctionOutcome, GetAuctionRoster, GetMyAuctionReplayValues, DecideBeforeOpeningValues, CLOCK,
     DATABASE, GetMyResultPeriods,
   ],
   useFactory: (
@@ -948,12 +940,10 @@ const getMyPanelNoticeProvider = {
     replay: GetMyAuctionReplayValues,
     given: DecideBeforeOpeningValues,
     clock: Clock,
-    environment: Environment,
     database: Database,
     periods: GetMyResultPeriods,
   ) => new GetMyPanelNotice({
     snapshot, businesses, access, openAuctions, auctions, ledger, outcome, roster, replay, given, clock,
-    splitsValues: environment.valueSplitEnabled,
     closedNotices: new DrizzleClosedNoticeReader(),
     entered: new DrizzleBeforeOpeningFactReader(database),
     periods,

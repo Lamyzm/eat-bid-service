@@ -26,6 +26,7 @@ import {
   floorRateFilterValues,
   floorRatePredicate,
   opensAtJoin,
+  seatAreaPredicate,
   wordSearchPredicate,
 } from "../../shared/open-auction/infrastructure/drizzle/open-auction-narrowing-sql";
 import { snapshotItemReadingJoin, snapshotItemRows } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
@@ -243,6 +244,7 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
       select open_scope.*
       from open_scope
       where ${openScopePredicate(sql`open_scope`, asOf)}
+        and ${seatAreaPredicate(sql`open_scope.terms_revision_id`, query.seatAreaCodeValueIds)}
         and (${query.closesWithinHours}::int is null
              or (open_scope.closes_at is not null
                  and open_scope.closes_at <= ${asOf}::timestamptz + make_interval(hours => ${query.closesWithinHours}::int)))

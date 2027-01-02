@@ -129,9 +129,17 @@
     flex-direction: column;
     margin-top: 0.25rem;
   }
-  /* 옆으로 비킨 칸에서만 서는 줄들이다. 복사는 비킨 채로도 눌린다. */
+  /* 옆으로 비킨 칸에서만 서는 줄들이다. 복사는 비킨 채로도 눌린다. 비킨 칸은 내용을 가운데에 놓으므로, 줄 수가 다른 사업장으로 바꿔도 제목이 오르내리지 않게 가장 많이 설
+     때의 높이를 늘 둔다. */
   [data-slot='notice-aside'] {
+    --money: 0rem;
+    --lines: 1;
     display: none;
+    min-height: calc(var(--money) + var(--lines) * 0.875rem * 1.45);
+    &[data-offer] {
+      --money: 1.875rem;
+      --lines: 2;
+    }
     color: var(--tile-sub);
     font-size: 0.875rem;
     line-height: 1.45;
@@ -186,6 +194,9 @@
         > [data-slot='tile-body']:has([data-slot='notice-strip']) {
         padding-block: 0.5rem;
       }
+      [data-slot='notice-aside'][data-offer] {
+        --lines: 1;
+      }
       [data-slot='notice-aside'] > [data-slot='notice-aside-offer'] {
         display: none;
       }
@@ -209,10 +220,17 @@
       flex-wrap: wrap;
       row-gap: 0.125rem;
     }
+    [data-slot='notice-aside'][data-offer] {
+      --money: 3.36rem;
+      --lines: 1;
+    }
     [data-slot='notice-aside'] > [data-slot='notice-aside-offer'] {
       display: none;
     }
     @media (height <= 700px) {
+      [data-slot='notice-aside'][data-offer] {
+        --lines: 0;
+      }
       [data-slot='notice-aside'] > p:last-child:not(:first-child) {
         display: none;
       }

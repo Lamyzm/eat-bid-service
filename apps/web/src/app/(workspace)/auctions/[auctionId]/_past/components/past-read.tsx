@@ -4,12 +4,26 @@
  */
 import type { ReactNode } from 'react';
 
+import { pickedDayText } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { itemText } from '@/app/(workspace)/auctions/[auctionId]/_utils/notice';
-import { gapOf, gapSize, ratePercent } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
-import { yearOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
+import {
+  gapOf,
+  gapSize,
+  ratePercent,
+  type Rate
+} from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 
 import type { NowColumn } from '../utils/now-column';
+
+/** 머리글이 말하는 공고다. 오래된 공고는 명단을 읽기 전까지 낙찰 업체와 참여 업체 수를 모르고, 품목과 하한율은 끝까지 모른다. */
+export interface ReadRound extends Pick<Round, 'openedAt' | 'floor'> {
+  readonly win: { readonly name: string | null; readonly rate: Rate } | null;
+  readonly items: Round['items'] | null;
+  readonly floorRate: string | null;
+  readonly bidderCount: number | null;
+}
 
 export function PastRead({
   round,
@@ -17,7 +31,7 @@ export function PastRead({
   year,
   naming
 }: {
-  readonly round: Round | undefined;
+  readonly round: ReadRound | undefined;
   /** `이번` 열을 골랐을 때만 있다. */
   readonly now: NowColumn | null;
   /** 여러 해의 공고가 함께 있어 날짜에 해를 붙인다. */
@@ -34,11 +48,10 @@ export function PastRead({
       ) : (
         <>
           <h3 className='truncate text-section font-bold tracking-tight text-tile-ink'>
-            {year ? `${yearOf(round)}년 ` : null}
-            {round.monthDay} {round.win?.name} 낙찰
+            {pickedDayText(round.openedAt, year)} {round.win?.name ?? null} 낙찰
           </h3>
           <p className='flex gap-x-3 overflow-hidden text-label whitespace-nowrap text-tile-sub tabular-nums'>
-            {naming.item ? (
+            {naming.item && round.items !== null ? (
               <span className='font-bold text-tile-ink' data-part='item'>
                 {itemText(round.items)}
                 {naming.floorRate && round.floorRate !== null
@@ -57,9 +70,11 @@ export function PastRead({
                 {gapSize(gapOf(round.win.rate, round.floor))}
               </Fact>
             )}
-            <Fact name='참여' part='count'>
-              {formatCount(round.bidderCount, '곳')}
-            </Fact>
+            {round.bidderCount === null ? null : (
+              <Fact name='참여' part='count'>
+                {formatCount(round.bidderCount, '곳')}
+              </Fact>
+            )}
           </p>
         </>
       )}

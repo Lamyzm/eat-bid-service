@@ -1,8 +1,13 @@
 /**
  * @module 책임: 운영자 업체 검색·고객 목록·연락 기록(고객·업체)·사업장 지역·함께 넣은 고객·업체 한 곳·수집 관제 query key와 queryOptions를
- * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서(#1395)와 지역·품목 자리(#1600)도 여기서 읽는다.
+ * 소유한다(#251·#384·#482·#576·#695·#707·#712). 값 배정 순서(#1395)와 지역·품목 자리(#1600)도 여기서 읽는다. 사업장 삭제 명령의 정책도 둔다(#1683).
  */
-import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  mutationOptions,
+  queryOptions
+} from '@tanstack/react-query';
 
 import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
@@ -13,8 +18,10 @@ import { pollIntervalOf } from './collection-poll-interval';
 import {
   getOperatorCustomerChangesWith,
   listOperatorCustomersWith,
+  revokeOperatorCustomerBusinessWith,
   type OperatorCustomerListInput
 } from './customers';
+import { getOperatorFirmListWith } from './firm-list';
 import { getOperatorFirmWith } from './firm-sales';
 import { searchOperatorFirmsWith } from './firms';
 import {
@@ -51,7 +58,7 @@ export const operatorQueryKeys = {
   customers: () => [...operatorQueryKeys.all(), 'customers'] as const,
   customerList: (input: OperatorCustomerListInput) =>
     [...operatorQueryKeys.customers(), 'list', input] as const,
-  // 고객 갈래 아래에 둔다. 이용권 명령·빼기 뒤 고객 갈래를 통째로 무효화하면 변경 기록도 함께 다시 읽는다.
+  // 고객 갈래 아래에 둔다. 이용권 명령·사업장 삭제 뒤 고객 갈래를 통째로 무효화하면 변경 기록도 함께 다시 읽는다.
   customerChanges: (workspaceId: string) =>
     [...operatorQueryKeys.customers(), 'changes', workspaceId] as const,
   // 연락 기록 판과 오른쪽 칸의 마지막 연락·다시 연락할 날이 이 캐시를 나눈다(#695). 남기기·숨기기는 응답 판으로 이 key를 바로 채운다.
@@ -60,7 +67,7 @@ export const operatorQueryKeys = {
   // 고객 목록 줄의 기록 조각이다. 목록과 같이 고객 갈래 아래에 두어 고객 갈래를 무효화하면 함께 다시 읽는다.
   customerNoteMatchesAll: () => [...operatorQueryKeys.customers(), 'note-matches'] as const,
   customerNoteMatches: (q: string) => [...operatorQueryKeys.customerNoteMatchesAll(), q] as const,
-  // 함께 넣은 고객은 고객 갈래 아래에 둔다. 사업장 빼기·이용권 명령으로 고객 갈래를 무효화하면 세는 고객과 사업장이 바뀌므로 함께 다시 읽는다.
+  // 함께 넣은 고객은 고객 갈래 아래에 둔다. 사업장 삭제·이용권 명령으로 고객 갈래를 무효화하면 세는 고객과 사업장이 바뀌므로 함께 다시 읽는다.
   customerShared: (workspaceId: string) =>
     [...operatorQueryKeys.customers(), 'shared', workspaceId] as const,
   customerSharedAttempts: (
@@ -76,6 +83,8 @@ export const operatorQueryKeys = {
     ] as const,
   // 업체 한 곳 화면의 판들이다(#712). 업체 갈래 하나 아래 두어, `영업 안 함`을 켜 다시 연락할 날이 비면 연락 기록 판도 함께 다시 읽는다.
   firms: () => [...operatorQueryKeys.all(), 'firms'] as const,
+  // 업체 한 곳의 명령이 업체 갈래를 무효화할 때마다 전국 목록을 다시 받지 않게 따로 둔다. 목록은 화면에 들어올 때 다시 읽는다.
+  firmList: () => [...operatorQueryKeys.all(), 'firm-list'] as const,
   firmBoard: (supplierPartyId: string) => [...operatorQueryKeys.firms(), supplierPartyId] as const,
   firm: (supplierPartyId: string) =>
     [...operatorQueryKeys.firmBoard(supplierPartyId), 'board'] as const,
@@ -144,6 +153,14 @@ export function createOperatorQueries(request: ContractRequest) {
         queryFn: ({ signal }) => getOperatorCustomerChangesWith(request, { workspaceId, signal })
       });
     },
+    /** 인터넷이 끊겨도 기다리지 않고 실패로 끝낸다. 기다리는 동안에는 확인 창을 닫을 수 없다. */
+    revokeCustomerBusiness(workspaceId: string, registeredBusinessId: string) {
+      return mutationOptions({
+        mutationFn: () =>
+          revokeOperatorCustomerBusinessWith(request, { workspaceId, registeredBusinessId }),
+        networkMode: 'always'
+      });
+    },
     notes(target: OperatorNoteTarget) {
       return queryOptions({
         queryKey: operatorQueryKeys.notes(target),
@@ -194,6 +211,16 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerBusinessAreas(workspaceId),
         queryFn: ({ signal }) => getOperatorBusinessAreasWith(request, { workspaceId, signal })
+      });
+    },
+    firmList() {
+      return queryOptions({
+        queryKey: operatorQueryKeys.firmList(),
+        queryFn: ({ signal }) => getOperatorFirmListWith(request, { signal }),
+        // 업체 화면에서 `전화하지 않을 업체`로 정하고 돌아오면 그 업체가 목록에서 빠져 있어야 한다.
+        staleTime: queryFreshness.operatorFirm,
+        // 전국 업체를 한 번에 싣는 큰 답이고 수는 밤에 한 번 바뀐다. 창을 오갈 때마다 다시 받지 않는다.
+        refetchOnWindowFocus: false
       });
     },
     seatBoard() {

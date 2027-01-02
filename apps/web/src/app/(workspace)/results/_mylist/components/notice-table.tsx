@@ -8,7 +8,7 @@ import { Fragment, type RefCallback } from 'react';
 
 import { noticeSubject } from '@/entities/notice/utils/notice-subject';
 import { floorRateText } from '@/entities/notice/utils/floor-rate-text';
-import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import {
@@ -164,7 +164,7 @@ function NoticeRow({
       />
       <PairCell
         className='text-eatbid'
-        value={replayed === null ? '–' : formatBidValuePercent(replayed.value.rate.value)}
+        value={replayed === null ? '–' : formatValuePercent(replayed.value.rate.value)}
         sub={replayed === null ? undefined : replayText(replayed)}
       />
       <PairCell

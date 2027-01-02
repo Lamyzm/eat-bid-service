@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업체 한 곳 화면의 글 — 업체 이름·지역, `우리 고객` 한 줄, `영업 안 함` 지금 값과 바꾼 기록, 지도 검색 링크, 장부 표 줄 — 과
- * `영업 안 함` 판·장부 표가 그릴 갈래를 운영 판 응답과 업체 장부에서 만든다(admin-ia spec §1.4, README §5.4, #712·#873).
+ * @module 책임: 업체 한 곳 화면의 글 — `우리 고객` 한 줄, 전화하지 않을 업체 표시와 바꾼 기록, 장부 표 줄 — 과
+ * 장부 표가 그릴 갈래를 운영 판 응답과 업체 장부에서 만든다(admin-ia spec §1.4, README §5.4, #712·#873).
  */
 import { Temporal } from '@eatbid/domain';
 
@@ -11,9 +11,9 @@ import type {
   OperatorFirmLedgerRowWire,
   OperatorFirmLedgerV1Response
 } from '@/api/operator';
-import { ownStateOf, shownRate } from '@/entities/auction-ledger/utils/ledger-result';
+import { ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
 import { STATE_WORD } from '@/entities/auction-ledger/utils/result-words';
-import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import {
   customerName,
@@ -24,38 +24,6 @@ import { dateText, momentText } from '@/app/(admin)/admin/_utils/operator-text';
 
 /** 장부 표에 늘어놓는 줄 수다. 나머지는 `성적 보기`가 12달 전체로 보인다. */
 export const LEDGER_ROW_LIMIT = 30;
-
-/**
- * eaT 참가제한지역 이름 `경남/김해시`를 시군구 `김해시`로, 시도 전체 `경남/전체`를 `경남`으로 줄인다. 지도 검색 링크와 머리에 쓴다 — 좁은
- * 자리라 시군구만 쓴다(spec §1.1).
- */
-export function regionShort(region: string | null): string | null {
-  if (region === null) return null;
-  const [sido, rest] = region.split('/', 2);
-  // 옛 관측 이름은 `/` 없이 `경상남도 전체`로 온다. 시도 전체면 시도만 남긴다.
-  if (rest === undefined || rest === '') return region.replace(/\s+전체$/u, '');
-  return rest === '전체' ? (sido ?? region) : rest;
-}
-
-export interface MapSearch {
-  /** 링크 글 `해들푸드 · 김해시`다. */
-  readonly text: string;
-  readonly href: string;
-}
-
-/**
- * 운영자가 공개된 사업장 정보에서 번호를 찾아 적도록 지도 검색을 새 창으로 연다. 상호가 없으면 찾을 말이 없어 링크를 두지 않는다.
- * 지역을 모르면 상호만으로 찾는다.
- */
-export function mapSearchOf(label: string | null, region: string | null): MapSearch | null {
-  if (label === null) return null;
-  const area = regionShort(region);
-  const words = area === null ? [label] : [label, area];
-  return {
-    text: words.join(' · '),
-    href: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(words.join(' '))}`
-  };
-}
 
 export type DeclineStanding =
   | { readonly kind: 'off' }
@@ -68,27 +36,13 @@ export function declineStanding(changes: readonly OperatorFirmDeclineChange[]): 
   return { kind: 'on', reason: latest.reason, since: latest.changedAt };
 }
 
-/**
- * 판이 지금 무엇을 보이는지다. 켜짐은 끄기 단추와 사유 줄, 꺼짐은 켜기 단추, 사유 적는 중은 머리 단추 없이 사유 폼이다. 켜진 동안에는
- * 사유 칸이 열려 있었어도 켜짐이 이긴다 — 다른 창에서 켠 판이 들어와도 켜진 동안에는 폼을 그리지 않는다.
- */
-export type DeclinePanelMode =
-  | Extract<DeclineStanding, { kind: 'on' }>
-  | { readonly kind: 'off' }
-  | { readonly kind: 'writing' };
-
-export function declinePanelMode(standing: DeclineStanding, writing: boolean): DeclinePanelMode {
-  if (standing.kind === 'on') return standing;
-  return writing ? { kind: 'writing' } : { kind: 'off' };
-}
-
-/** 바꾼 기록 한 줄 `12-10 14:20 켬 · 거래처가 정해져 있음` / `12-11 09:02 끔`. */
+/** 바꾼 기록 한 줄이다: `12-10 14:20 표시 · 거래처가 정해져 있음`, `12-11 09:02 해제`. */
 export function declineChangeText(
   change: OperatorFirmDeclineChange,
   today: Temporal.PlainDate
 ): string {
   const at = momentText(change.changedAt, today);
-  return change.declined ? `${at} 켬 · ${change.reason}` : `${at} 끔`;
+  return change.declined ? `${at} 표시 · ${change.reason}` : `${at} 해제`;
 }
 
 export interface OurCustomerLine {
@@ -99,7 +53,7 @@ export interface OurCustomerLine {
   readonly expiry: string | null;
 }
 
-/** `해들푸드 · 고객 12 · 이용 중 · 만료일 2027-03-08`(spec §1.4). 만료일은 기간 끝 − 1일(KST)이다. */
+/** `예시푸드 · 고객 12 · 이용 중 · 만료일 2027-03-08`(spec §1.4). 만료일은 기간 끝 − 1일(KST)이다. */
 export function ourCustomerLine(customer: OperatorFirmCustomer): OurCustomerLine {
   return {
     workspaceId: customer.workspaceId,
@@ -123,7 +77,7 @@ export interface LedgerLine {
 }
 
 function rateText(rate: string | undefined): string {
-  return rate === undefined ? '–' : `${shownRate(rate)}%`;
+  return rate === undefined ? '–' : formatValuePercent(rate);
 }
 
 /**

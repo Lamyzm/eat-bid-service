@@ -10,7 +10,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
-import { useCopy } from '@/app/(workspace)/auctions/[auctionId]/_hooks/use-copy';
+import { useCopy } from '@/entities/own-value/hooks/use-copy';
 import { cellPage, isFew, type BusinessCell } from '../_utils/business-cells';
 import { BusinessButton, CELL_BUTTON } from './business-button';
 import './business-cells.css';

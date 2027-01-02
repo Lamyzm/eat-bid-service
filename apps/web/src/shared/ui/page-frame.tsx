@@ -62,19 +62,34 @@ export function PageFrame({
 type PageHeaderProps = {
   readonly id: string;
   readonly title: ReactNode;
+  /** 제목 바로 옆의 주소 탭이다. 탭마다 제목이 같은 화면(업체의 `전화할 곳`·`업체 찾기`)이 쓴다. */
+  readonly tabs?: ReactNode;
   /** 제목 오른쪽의 짧은 보조 글(기준 시각 등)이다. 불러오는 동안에는 같은 자리에 뼈대를 넣는다. */
   readonly aside?: ReactNode;
 };
 
-export function PageHeader({ id, title, aside }: PageHeaderProps) {
+export function PageHeader({ id, title, tabs, aside }: PageHeaderProps) {
+  const heading = (
+    <h1 id={id} className='text-title font-extrabold tracking-tight'>
+      {title}
+    </h1>
+  );
   return (
     <div
       data-slot='page-header'
-      className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'
+      className={cn(
+        'flex flex-wrap justify-between gap-x-4',
+        tabs === undefined ? 'items-baseline gap-y-1' : 'items-center gap-y-2'
+      )}
     >
-      <h1 id={id} className='text-title font-extrabold tracking-tight'>
-        {title}
-      </h1>
+      {tabs === undefined ? (
+        heading
+      ) : (
+        <div className='flex min-w-0 items-center gap-3'>
+          {heading}
+          {tabs}
+        </div>
+      )}
       {aside === undefined || aside === null ? null : (
         <div className='text-label font-semibold text-ink-3 tabular-nums'>{aside}</div>
       )}

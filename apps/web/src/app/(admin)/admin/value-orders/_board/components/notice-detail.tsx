@@ -3,7 +3,7 @@ import type { Temporal } from '@eatbid/domain';
 
 import type { OperatorValueOrderAssignment, OperatorValueOrderNotice } from '@/api/operator';
 import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
-import { formatBidValuePercent, formatCount } from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { Table, TableBody, TableHeader, TableRow } from '@/shared/ui/table';
 
 import {
@@ -42,7 +42,7 @@ function AssignmentRow({
         {momentText(assignment.firstAssignedAt, today)}
       </ValueCell>
       <ValueCell end className='font-bold'>
-        {formatBidValuePercent(assignment.value.rate.value)}
+        {formatValuePercent(assignment.value.rate.value)}
       </ValueCell>
       <ValueCell end>
         {wonText(assignment.value.amount.amount)}
@@ -64,7 +64,7 @@ function AssignmentRow({
         <ResultText result={assignmentResult(assignment.result)} />
         {bid === null || bid.sameAsAssigned ? null : (
           <SubLine>
-            넣은 금액 {wonText(bid.amount.amount)} ({formatBidValuePercent(bid.rate.value)})
+            넣은 금액 {wonText(bid.amount.amount)} ({formatValuePercent(bid.rate.value)})
           </SubLine>
         )}
       </ValueCell>

@@ -3,9 +3,11 @@
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
+import type { ValueText } from '@/entities/own-value/utils/own-value';
+
 import { hasOwnValue } from './eatbid-value';
 import type { OwnBusiness } from './names';
-import { cutRateOf, gapOf, ratePercent, type Rate } from './rate';
+import { gapOf, rateOf, ratePercent, type Rate } from './rate';
 import { wonDigits } from './won';
 
 export interface MoneyRate {
@@ -43,7 +45,7 @@ function beforeCell(cell: BeforeCell): EatbidCell {
       return {
         kind: 'value',
         value: {
-          rate: cutRateOf(cell.position.baseRelativeRate.value),
+          rate: rateOf(cell.position.baseRelativeRate.value),
           amount: cell.position.amount.amount
         }
       };
@@ -64,7 +66,7 @@ interface LedgerValue {
 }
 
 function moneyRate(value: LedgerValue | null): MoneyRate | null {
-  return value === null ? null : { rate: cutRateOf(value.rate.value), amount: value.amount.amount };
+  return value === null ? null : { rate: rateOf(value.rate.value), amount: value.amount.amount };
 }
 
 function named(
@@ -102,7 +104,7 @@ function shownCell(shown: ShownValue, offered: boolean): EatbidCell {
   if (shown.state === 'value')
     return {
       kind: 'value',
-      value: { rate: cutRateOf(shown.value.rate.value), amount: shown.value.amount.amount }
+      value: { rate: rateOf(shown.value.rate.value), amount: shown.value.amount.amount }
     };
   if (!offered) return { kind: 'none', byFloorRate: false };
   return { kind: shown.reason === 'outside-pass' ? 'locked' : 'not-computed' };
@@ -135,17 +137,8 @@ export function ownValuesIn(
     : valuesBefore(outcome.beforeOpening, businesses);
 }
 
-/** 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 보이는 글이 같거나 금액이 같으면 같은 값이다. */
-export function isSameValue(bid: MoneyRate, offer: MoneyRate): boolean {
-  return (
-    ratePercent(bid.rate) === ratePercent(offer.rate) ||
-    wonDigits(bid.amount) === wonDigits(offer.amount)
-  );
-}
-
-/** 넣은 값과 다른 추천이다. */
-export function otherOffer({ bid, eatbid }: OwnValue): MoneyRate | null {
-  return bid === null || eatbid.kind !== 'value' || isSameValue(bid, eatbid.value)
-    ? null
-    : eatbid.value;
-}
+/** 화면에 적는 글로 바꾼다. 같은 값인지와 무엇이 앞에 서는지는 `entities/own-value`가 이 글로 정한다. */
+export const valueText = ({ rate, amount }: MoneyRate): ValueText => ({
+  percent: ratePercent(rate),
+  won: wonDigits(amount)
+});

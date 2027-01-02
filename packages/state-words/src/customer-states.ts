@@ -22,7 +22,8 @@ export interface CustomerStateFacts {
   "block.empty.results": undefined;
   "block.empty.area-search": undefined;
   "block.empty.work": undefined;
-  "block.empty.work-filtered": undefined;
+  /** `scope`는 걸어 둔 지역과 품목이다(`경남 의령군 육류`). 다른 조건까지 걸려 한 이름으로 부르지 못하면 비운다. */
+  "block.empty.work-filtered": { readonly scope?: string };
   /** 지역 상세에서 고른 기간에 그 참가제한지역 공고가 한 건도 없다. */
   "block.empty.area-period": undefined;
   "block.empty.today-notices": undefined;
@@ -112,7 +113,7 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.empty.area-search": entry("block.empty.area-search", { weight: "block", title: "맞는 지역이 없어요", art: "empty-area-search", motion: "none", tone: "neutral" }),
   "block.empty.work": entry("block.empty.work", { weight: "block", title: "진행 중인 공고가 없어요", art: "empty-work", motion: "none", tone: "neutral" }),
   // 걸어 둔 조건 때문에 빈 목록이다. 할 일(조건 지우기)은 화면이 단추로 붙인다 — 조건 상태는 화면이 안다.
-  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: "조건에 맞는 공고가 없어요", art: "empty-work-filtered", motion: "none", tone: "neutral" }),
+  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: ({ scope }) => (scope === undefined ? "조건에 맞는 공고가 없어요" : `${scope} 공고 가운데 마감 전인 것이 없어요`), art: "empty-work-filtered", motion: "none", tone: "neutral" }),
   "block.empty.area-period": entry("block.empty.area-period", { weight: "block", title: "이 기간에 올라온 공고가 없어요", detail: () => ["같은 시도의 다른 지역을 골라 보세요."], art: "empty-area-period", motion: "none", tone: "neutral" }),
   "block.empty.today-notices": entry("block.empty.today-notices", { weight: "block", title: "오늘 들어온 새 공고가 아직 없어요", art: "empty-today-notices", motion: "none", tone: "neutral" }),
   "block.empty.today-results": entry("block.empty.today-results", { weight: "block", title: "오늘 받은 개찰 결과가 아직 없어요", art: "empty-today-results", motion: "none", tone: "neutral" }),
@@ -126,8 +127,9 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
   "value.not-yet": entry("value.not-yet", { help: "value-not-yet", weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
   "value.not-offered": entry("value.not-offered", { help: "value-not-offered", weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
-  // 넣을 지역을 아직 정하지 않은 사업장의 값 칸이다. 표지(`label`)는 사업장 이름 옆, 까닭(`title`)은 `–` 칸의 팁으로 읽힌다.
-  "value.area-unset": entry("value.area-unset", { help: "value-area-unset", weight: "cell", label: "지역 미정", title: "넣을 지역이 정해지면 값이 나와요", art: "value-area-unset", motion: "none", tone: "neutral" }),
+  // 지금 서버는 내지 않는 상태다. 값을 줄 지역은 계정의 자리가 정해 지역 미정인 사업장이 없다(ADR 0156). 배포가 겹치는 동안 앞 버전 서버의 응답을 그리려고
+  // 남겼고, 화면의 갈래와 함께 지운다(#1645). 그래서 도움말 글을 잇지 않는다. 표지(`label`)는 사업장 이름 옆, 까닭(`title`)은 `–` 칸의 팁으로 읽힌다.
+  "value.area-unset": entry("value.area-unset", { weight: "cell", label: "지역 미정", title: "넣을 지역이 정해지면 값이 나와요", art: "value-area-unset", motion: "none", tone: "neutral" }),
   "business.checking": entry("business.checking", { help: "business-checking", weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
   // 일부 사업장만 지역을 모를 때 목록 위 한 줄이다. 그 사업장 몫이 목록에 빠졌다는 사실과 할 일을 말한다(#482).
   "business.checking-some": entry("business.checking-some", { help: "business-checking-some", weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),

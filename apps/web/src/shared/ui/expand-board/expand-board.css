@@ -1196,6 +1196,42 @@
       container-type: normal;
     }
   }
+
+  /* 옆 칸 대신 목록 위의 이름으로 여는 칸은 닫혀 있는 동안 자리에 아무것도 없다. 좁은 창의 두 칸 배치에 빈칸을 남기지 않는다. */
+  [data-slot='board-cell']:empty {
+    display: none;
+  }
+
+  /* ── 자료 판만 서는 칸(`BoardTile sheetOnly`): 왼쪽 설명이 없어 판이 칸을 채우고, `✕`도 판 위에 선다. 내용을 받지 못하면 판이 없으므로 제목과 `✕`는 원래 모습이다. ── */
+  [data-sheet-only][data-expanded]:not(
+      :has([data-slot='tile-stage'] > [data-slot='section-boundary'] > [data-failed])
+    ) {
+    --tile-close-ground: var(--eb-tile-close);
+    --tile-close-hover: var(--eb-tile-close-hover);
+    --tile-close-ring: var(--eb-ink-1);
+    > [data-slot='tile-body'] > [data-slot='tile-title'] {
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  [data-sheet-only][data-expanded] {
+    [data-slot='tile-full'] {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+    [data-slot='tile-side'] {
+      display: none;
+    }
+    [data-slot='tile-sheet'] {
+      margin: 0.625rem;
+      border-radius: 18px;
+    }
+    [data-slot='tile-sheet-head'] {
+      min-height: 4rem;
+      padding-right: 4rem;
+    }
+  }
 }
 
 @keyframes tile-appear {

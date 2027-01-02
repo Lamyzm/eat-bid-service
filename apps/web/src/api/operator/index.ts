@@ -25,6 +25,7 @@ import type {
   OperatorFirmV1Response,
   OperatorNoteBoardV1Response,
   SetOperatorFirmDeclineCommand,
+  SetOperatorFirmPhoneCommand,
   ValueCheckCommandResult
 } from '@eatbid/contracts/api/v1/operator';
 
@@ -47,7 +48,6 @@ import { setOperatorBusinessSlotsWith } from './business-slots';
 import {
   dismissOperatorNewCustomerWith,
   renameOperatorCustomerWith,
-  revokeOperatorCustomerBusinessWith,
   type DismissNewCustomerResult
 } from './customers';
 import {
@@ -108,6 +108,11 @@ export type {
   OperatorCustomerSummary,
   OperatorCustomerV1Response,
   OperatorFirm,
+  OperatorFirmPhoneSource,
+  OperatorFirmListRule,
+  OperatorFirmListV1Response,
+  OperatorFirmSetAsideReason,
+  OperatorListedFirm,
   OperatorFirmCandidate,
   OperatorFirmCustomer,
   OperatorFirmDeclineChange,
@@ -161,6 +166,8 @@ export {
   maxAccountPassMonths,
   maxOperatorNoteBodyLength,
   operatorFirmDeclineReasonMaxLength,
+  operatorFirmPhoneSourceSchema,
+  operatorFirmPhoneSourceTextMaxLength,
   maxBusinessSlots,
   maxOperatorCustomerNameLength,
   operatorCustomerChangedFilterSchema,
@@ -188,6 +195,7 @@ export type {
   OperatorSeatsRead
 } from './account-seats';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { OperatorFirmListRead } from './firm-list';
 export type {
   OperatorFirmSharedCustomersRead,
   OperatorSharedAttemptsRead,
@@ -231,13 +239,6 @@ export function renameOperatorCustomer(
   return renameOperatorCustomerWith(browserRequest, { workspaceId, name });
 }
 
-export function revokeOperatorCustomerBusiness(
-  workspaceId: string,
-  registeredBusinessId: string
-): Promise<OperatorCustomerV1Response> {
-  return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
-}
-
 /** 고객이나 업체에 연락 기록 한 줄을 남긴다. 같은 `requestId`를 다시 보내면 처음 남긴 줄이 그대로다. */
 export function addOperatorNote(
   target: OperatorNoteTarget,
@@ -246,7 +247,7 @@ export function addOperatorNote(
   return addOperatorNoteWith(browserRequest, { target, command });
 }
 
-/** 업체의 `영업 안 함`을 켜거나 끈다. 켜면 서버가 같은 거래로 다시 연락할 날을 비운다. */
+/** 전화하지 않을 업체로 표시하거나 표시를 푼다. 표시하면 서버가 같은 거래로 다시 연락할 날을 비운다. */
 export function setOperatorFirmDecline(
   supplierPartyId: string,
   command: SetOperatorFirmDeclineCommand
@@ -257,9 +258,9 @@ export function setOperatorFirmDecline(
 /** 운영자가 찾은 업체 전화번호를 적는다. 정본 꼴(`phoneNumberInputSchema`로 맞춘 값)만 보낸다. */
 export function setOperatorFirmPhone(
   supplierPartyId: string,
-  phoneNumber: string
+  command: SetOperatorFirmPhoneCommand
 ): Promise<OperatorFirmV1Response> {
-  return setOperatorFirmPhoneWith(browserRequest, { supplierPartyId, phoneNumber });
+  return setOperatorFirmPhoneWith(browserRequest, { supplierPartyId, command });
 }
 
 export function clearOperatorFirmPhone(supplierPartyId: string): Promise<OperatorFirmV1Response> {

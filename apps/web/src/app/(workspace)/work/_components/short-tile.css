@@ -14,41 +14,8 @@
         [data-slot='tile-figure'] {
           padding-top: 0.125rem;
         }
-        [data-slot='value-period'] {
-          display: none;
-        }
         [data-slot='due-strip'] > li {
           gap: 0.125rem;
-        }
-      }
-    }
-    /* 막대 셋이 설 높이를 남기려고 이 수가 무엇인지는 숫자 옆에 두 줄로 적는다. 칸이 더 좁으면 숫자 아래 한 줄로 남는다. */
-    @container tile (height < 10rem) and (width >= 9.5rem) {
-      [data-tile='value']
-        [data-slot='tile-face']
-        > [data-slot='section-boundary']:has([data-slot='method-line']) {
-        display: grid;
-        grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
-        column-gap: 0.5rem;
-        [data-slot='tile-number'] {
-          margin-bottom: -0.25rem;
-        }
-        /* 오른쪽 위에는 + 단추가 있다. */
-        [data-slot='tile-caption'] {
-          display: block;
-          align-self: end;
-          margin: 0;
-          max-width: 5.75rem;
-          font-size: 0.75rem;
-          line-height: 0.875rem;
-          word-break: keep-all;
-        }
-        [data-slot='tile-figure'] {
-          grid-column: 1 / -1;
-          padding-top: 0;
-        }
-        [data-slot='value-basis'] {
-          display: none;
         }
       }
     }

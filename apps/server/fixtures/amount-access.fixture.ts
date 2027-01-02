@@ -1,10 +1,11 @@
-// 금액 화면 use case 시험이 계정 이용권 판정(ADR 0089 결정 1)을 DB 없이 고정하는 stub이다.
+// 금액 화면 use case 시험이 계정 이용권과 자리 판정(ADR 0089 결정 1, ADR 0156 결정 1)을 DB 없이 고정하는 stub이다.
 import type {
   AmountWithheldReason,
   AuctionAmountAccess,
   CheckAuctionAmountAccess,
 } from "../src/modules/entitlement/application/auction-amount-access";
 import type { AccountPassReader } from "../src/modules/entitlement/application/account-pass-store";
+import type { NoticeSeatReader } from "../src/modules/entitlement/shared/notice-seats/application/notice-seat-reader";
 
 export type AmountAccessGate = Pick<CheckAuctionAmountAccess, "forWorkspace">;
 
@@ -43,4 +44,24 @@ export function noSeatGate(): AmountAccessGate {
  */
 export function accountPassReaderFor(holders: readonly bigint[]): AccountPassReader {
   return { holdsActivePass: async ({ workspaceId }) => holders.includes(workspaceId) };
+}
+
+/**
+ * HTTP 시험용 이용권·자리 읽기다. 모든 계정이 `seatCodes` 자리에 들었고, 공고의 참가제한지역은 `noticeCodes`에 적는다. 적지 않은 공고는 첫 자리 지역에
+ * 열린다. 이용권은 `passes`가 답하고, 주지 않으면 모든 계정이 지금 이용권을 가졌다.
+ */
+export function noticeSeatReaderFor(
+  seatCodes: readonly string[] = ["15653"],
+  noticeCodes: ReadonlyMap<bigint, readonly string[]> = new Map(),
+  passes: AccountPassReader = { holdsActivePass: async () => true },
+): NoticeSeatReader {
+  const seats = { kind: "areas", areaCodes: seatCodes } as const;
+  return {
+    readNotices: async ({ workspaceId, auctionAttemptIds, at }) => ({
+      holdsPass: await passes.holdsActivePass({ workspaceId, at }),
+      seats,
+      areaCodesByNotice: new Map(auctionAttemptIds.map((id) => [id, noticeCodes.get(id) ?? seatCodes.slice(0, 1)])),
+    }),
+    readCatalog: async () => ({ seats, areas: [...new Set([...seatCodes, ...[...noticeCodes.values()].flat()])].map((code) => ({ codeValueId: BigInt(code), code })) }),
+  };
 }

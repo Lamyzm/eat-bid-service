@@ -110,7 +110,7 @@ describe("값 결정이 재료마다 읽기 실패를 기록한다(#1308)", () =
 
     const batch: ValueReadFailure[] = [];
     const all = await subject(batch, { readActiveForFirm: broken, readActiveForFirms: broken })
-      .decideForWorkspace({ workspaceId: BigInt(4), month, auctionAttemptIds: [BigInt(1)] });
+      .decideForWorkspace({ workspaceId: BigInt(4), month, auctionAttemptIds: [BigInt(1)], withModels: true });
     expect(all.firms.get(FIRM)).toMatchObject({ kind: "on", models: null, values: null });
     expect(batch.map((failure) => `${failure.source}:${failure.outcome}`).sort()).toEqual(["learned:failed", "market:failed", "selection:failed"]);
   });
@@ -134,7 +134,7 @@ describe("값 결정이 재료마다 읽기 실패를 기록한다(#1308)", () =
       { decide: broken, decideFromRounds: broken } as unknown as DecideSegmentPick,
       valueReads({ failures }),
     );
-    const decided = await models.decideFirms({ supplierPartyIds: [FIRM, OTHER], auctionAttemptIds: [BigInt(1)], allModels: false, roundsByFirm: null });
+    const decided = await models.decideFirms({ supplierPartyIds: [FIRM, OTHER], auctionAttemptIds: [BigInt(1)], roundsByFirm: null });
     expect(decided.get(FIRM)).toBeNull();
     expect(decided.get(OTHER)).toMatchObject({ selection: { selection: { reason: "few-records" } } });
     expect(failures).toMatchObject([{ source: "selection", outcome: "failed", error: { name: "ValueCheckScoreRowsInvalid" } }]);
@@ -149,7 +149,7 @@ describe("값 결정이 재료마다 읽기 실패를 기록한다(#1308)", () =
       supplier: { kind: "linked", supplierPartyId: FIRM }, location: null,
     }] });
     await new DecideLearnedPick(snapshot, accounts, { read: broken, readFirms: async () => new Map([[FIRM, null]]) }, market, reads)
-      .decideForWorkspace({ workspaceId: BigInt(4), month, auctionAttemptIds: [BigInt(1)] });
+      .decideForWorkspace({ workspaceId: BigInt(4), month, auctionAttemptIds: [BigInt(1)], withModels: true });
     expect(failures).toMatchObject([{ source: "learned", outcome: "failed", error: { name: "LearnedPickRowsInvalid" } }]);
   });
 });

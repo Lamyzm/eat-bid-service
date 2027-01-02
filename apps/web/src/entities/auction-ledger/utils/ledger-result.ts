@@ -1,6 +1,6 @@
 /**
  * @module 책임: 장부 한 줄을 결과 화면의 상태 다섯(낙찰·하한 위·하한미달·유찰·결과 모름)으로 가르는 규칙 — 내 값과 eatbid 값
- * 칸에 같은 규칙 — 과 기초금액 대비 % 문자열의 정확한 비교·차이·표시 자리 맞춤을 소유한다.
+ * 칸에 같은 규칙 — 과 기초금액 대비 % 문자열의 정확한 비교를 소유한다.
  *
  * 결과 화면의 띠·사업장 칸·공고 줄과 공고 상세의 사업장 값 칸이 모두 이 규칙으로 센다. 칸마다 따로 세면 위 숫자와 아래 줄 수가 어긋나고,
  * 같은 공고가 두 화면에서 다른 상태로 보인다(#310·#314 인수 기준).
@@ -45,29 +45,11 @@ export type ResultState = (typeof RESULT_STATES)[number];
 /** 장부 값의 소수 자리다. 계약의 기초금액 대비 %는 소수 넷째까지다. */
 const SCALE = 4;
 
-/** 화면에 보이는 % 자리다. 넣을 공고·확장과 같은 소수 셋째다(ADR 0074). */
-const SHOWN_SCALE = 3;
-
 function units(text: string): bigint {
   const negative = text.startsWith('-');
   const [whole = '0', fraction = ''] = (negative ? text.slice(1) : text).split('.');
   const value = BigInt(whole + fraction.padEnd(SCALE, '0').slice(0, SCALE));
   return negative ? -value : value;
-}
-
-/** 소수 넷째 정수 단위를 소수 셋째로 반올림해 글로 만든다(절댓값 기준 반올림). */
-function shownText(value: bigint): string {
-  const negative = value < BigInt(0);
-  const absolute = negative ? -value : value;
-  const rounded = (absolute + BigInt(5)) / BigInt(10);
-  const digits = rounded.toString().padStart(SHOWN_SCALE + 1, '0');
-  const text = `${digits.slice(0, -SHOWN_SCALE)}.${digits.slice(-SHOWN_SCALE)}`;
-  return negative && rounded !== BigInt(0) ? `-${text}` : text;
-}
-
-/** 기초금액 대비 % 값을 화면 자리(소수 셋째)로 맞춘다. "89.6045" → "89.605". */
-export function shownRate(rate: string): string {
-  return shownText(units(rate));
 }
 
 /**
@@ -118,18 +100,6 @@ function valueStateOf(row: LedgerScoreRow, rate: string, replayWon?: boolean): R
   if (value < winningUnits) return 'won';
   if (value === winningUnits && row.own?.won === true) return 'won';
   return 'above';
-}
-
-/**
- * 내 값과 낙찰 값의 차이(%p, 소수 셋째)다. 하한 위였지만 지지 않은 줄에만 낸다 — 하한미달 줄은 이미 실격이라 낙찰과의
- * 거리를 적으면 "얼마나 모자랐나"로 읽힌다(기획서 §4).
- */
-export function gapToWinning(row: LedgerScoreRow): string | null {
-  if (ownStateOf(row) !== 'above' || row.outcome.state !== 'awarded') return null;
-  const own = row.own?.value;
-  const winning = row.outcome.winning;
-  if (own === null || own === undefined || winning === null) return null;
-  return shownText(units(own.rate.value) - units(winning.rate.value));
 }
 
 /** 사업장 하나의 장부 줄이다. 이름은 eaT 명단에서 관측한 업체명이고, 관측되지 않았으면 등록 순번으로 부른다. */

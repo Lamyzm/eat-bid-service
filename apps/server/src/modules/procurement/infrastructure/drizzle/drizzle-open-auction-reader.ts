@@ -8,7 +8,7 @@ import type {
 } from "../../application/open-auction-reader";
 import { itemReadingRecord, type ItemReadingJson } from "../../shared/item-reading/infrastructure/drizzle/item-reading-sql";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
-import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
+import { readActiveMartBuildLineages } from "./drizzle-mart-build-reader";
 import {
   cursorAnchorQuery,
   itemUnobservedCountQuery,
@@ -180,13 +180,13 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
     if (query.cursor !== null && !(await this.hasCursorAnchor(query, query.cursor))) {
       return { kind: "cursor-not-found", cursor: query.cursor };
     }
-    const [rows, counts, itemUnobservedCount, snapshotLineage, orgSummaryLineage] = await Promise.all([
+    const [rows, counts, itemUnobservedCount, lineages] = await Promise.all([
       this.pageRows(query),
       this.countRows(query),
       query.withItemReadings === true ? this.countItemUnobserved(query) : undefined,
-      readActiveMartBuildLineage(this.database, OPEN_AUCTION_SNAPSHOT, query.withItemReadings),
-      readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY),
+      readActiveMartBuildLineages(this.database, [OPEN_AUCTION_SNAPSHOT, ORG_ROUND_SUMMARY], query.withItemReadings),
     ]);
+    const orgSummaryLineage = lineages.get(ORG_ROUND_SUMMARY) ?? null;
     // 한 행을 더 읽어 다음 페이지 유무를 판단한다. 별도 count로는 keyset 경계를 알 수 없다.
     const hasMore = rows.length > query.limit;
     const auctions = (hasMore ? rows.slice(0, query.limit) : rows)
@@ -200,7 +200,7 @@ export class DrizzleOpenAuctionReader implements OpenAuctionReader {
         eligibilityMatchedCount: counts.eligibilityMatchedCount,
         eligibilityUnobservedCount: counts.eligibilityUnobservedCount,
         ...(itemUnobservedCount === undefined ? {} : { itemUnobservedCount }),
-        snapshotLineage,
+        snapshotLineage: lineages.get(OPEN_AUCTION_SNAPSHOT) ?? null,
         orgSummaryLineage,
       },
     };

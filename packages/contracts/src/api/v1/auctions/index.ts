@@ -28,6 +28,7 @@ export {
   bidStateFilterSchema,
   closesHourSchema,
   DEFAULT_OPEN_AUCTION_LIMIT,
+  eligibilityScopeFilterSchema,
   eligibilityUnknownFilterSchema,
   OPEN_AUCTION_LIST_INCLUDES,
   openAuctionFloorRateFilterSchema,

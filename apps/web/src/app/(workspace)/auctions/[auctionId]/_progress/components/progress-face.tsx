@@ -1,6 +1,8 @@
 /** @module 책임: 명단이 나오기 전이거나 유찰된 공고의 접힌 첫 칸 — 시간, 고른 사업장의 값이나 재공고, 사업장마다의 값이나 단계 — 을 세 자리에 놓고, 비킨 칸에 남길 줄을 정한다. */
 import type { ReactNode } from 'react';
 
+import { CopyOffer } from '@/entities/own-value/components/copy-offer';
+import type { OfferFace } from '@/entities/own-value/utils/offer-face';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import {
@@ -9,8 +11,6 @@ import {
   StripLead
 } from '@/app/(workspace)/auctions/[auctionId]/_components/notice-strip';
 import { durationText, type Progress } from '../utils/progress';
-import type { OfferFace } from '../utils/strip-values';
-import { CopyOffer } from './copy-offer';
 import { isLongTime, ProgressTime } from './progress-time';
 
 interface Offered {
@@ -43,7 +43,7 @@ export function ProgressFace({
       ) : (
         <>
           <TileNumber asideOnly>{offer.face.main.text}</TileNumber>
-          <StripAside>
+          <StripAside isOffer>
             <OfferAside {...offer} />
             <p>
               {title} {time}

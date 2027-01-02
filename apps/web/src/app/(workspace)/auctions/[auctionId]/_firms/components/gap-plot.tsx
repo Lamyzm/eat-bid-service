@@ -5,9 +5,10 @@ import { useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { withJosa } from '@/shared/lib/josa';
-import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
+import { gapSigned } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { gapPlot, type FirmGap, type GapSpot } from '../utils/firm-gaps';
 import { placeText } from '../utils/place-text';
 
@@ -106,7 +107,7 @@ function GapTip({ pointed: { found, along, y } }: { readonly pointed: Pointed })
     >
       {found.day} {found.won ? '낙찰' : placeText(found.place)}{' '}
       {formatValuePercent(found.rate.text)}
-      <span className='block'>하한과의 차이 {formatPercentPointDelta(found.gap.text)}</span>
+      <span className='block'>하한과의 차이 {gapSigned(found.gap)}</span>
     </p>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 이력에 이용권 기록과 함께 끼우는 계정 쪽 기록(사업장 등록·빼기, 넣을 지역 변경, 새 고객에서 빼기)의 처리자·무엇을·자세한
+ * @module 책임: 고객 이력에 이용권 기록과 함께 끼우는 계정 쪽 기록(사업장 등록·삭제, 넣을 지역 변경, 새 고객에서 빼기)의 처리자·무엇을·자세한
  * 글을 만든다(ADR 0094 결정 4, #689). 지역 이름은 지역 목록으로 붙이고, 목록에 없거나 아직 못 읽었으면 `지역 N곳`으로 센다.
  */
 import type { OperatorCustomerChange } from '@/api/operator';
@@ -7,7 +7,7 @@ import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 
 /** code value id → 지역 이름이다. 모르면 null이다. */
 export type AreaNameOf = (codeValueId: string) => string | null;
-/** 등록한 사업장 id → 상호다. 이미 뺐거나 상호를 모르는 사업장이면 null이다. */
+/** 등록한 사업장 id → 상호다. 이미 삭제했거나 상호를 모르는 사업장이면 null이다. */
 export type BusinessLabelOf = (registeredBusinessId: string) => string | null;
 
 const REVOKER_TEXT = { customer: '고객', operator: '운영자', unknown: '–' } as const;
@@ -29,7 +29,7 @@ export function changeTitleText(change: OperatorCustomerChange): string {
     case 'business-registered':
       return '사업장 등록';
     case 'business-revoked':
-      return '사업장 빼기';
+      return '사업장 삭제';
     case 'area-changed':
       return '넣을 지역 바꾸기';
     case 'new-customer-dismissed':

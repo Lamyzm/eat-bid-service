@@ -15,6 +15,8 @@ export * from "./learned-pick-enablement.js";
 export * from "./learned-pick-value-targets.js";
 export * from "./market-seats.js";
 export * from "./operator-events.js";
+export * from "./operator-firm-calls.js";
+export * from "./operator-firm-list-rules.js";
 export * from "./operator-firm-sales.js";
 export * from "./operator-grants.js";
 export * from "./operator-notes.js";

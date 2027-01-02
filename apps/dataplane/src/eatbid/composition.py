@@ -690,7 +690,7 @@ class Application:
         )
 
     def learned_pick_values(self, args: argparse.Namespace) -> Any:
-        """예약 entrypoint다. 활성 모형으로 켜진 업체 × 마감 전 하한 90% 공고의 값을 새 값 build로 만든다(ADR 0076 결정 4).
+        """예약 entrypoint다. 업체마다 자리의 지역에 드는 마감 전 하한 90% 공고의 값을 활성 모형으로 만든다(ADR 0076·0156).
 
         5분 회차는 `--only-if-waiting`으로 부른다. 새로 만들 값 줄(새 업체, 새 공고, 정정된 공고)이 있을 때만 계산한다(ADR 0148 결정 2).
 

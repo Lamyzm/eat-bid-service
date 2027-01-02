@@ -17,7 +17,6 @@ describe('화면에 뜬 문구 찾기', () => {
 
   it('자리에 따라 줄어 보이는 말로도 찾는다', () => {
     expect(first('계산 전')).toBe('value-not-yet');
-    expect(first('지역 미정')).toBe('value-area-unset');
     expect(first('값 없음')).toBe('value-not-offered');
     expect(first('하한율 88% 공고는 값이 없어요')).toBe('value-not-offered');
   });

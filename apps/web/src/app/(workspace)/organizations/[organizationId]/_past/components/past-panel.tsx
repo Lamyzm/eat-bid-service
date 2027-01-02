@@ -7,7 +7,7 @@
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 
-import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
+import { formatCount } from '@/shared/lib/number-format';
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -29,7 +29,14 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { useNationalLayer } from '../hooks/use-national-layer';
 import { usePastConditions } from '../hooks/use-past-conditions';
-import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
+import {
+  awardedRows,
+  conditionsText,
+  filterPast,
+  medianGap,
+  medianGapText
+} from '../utils/filter-past';
+import { splitGapText } from '../utils/floor-gap';
 import { enteredRows, pastLegendEntries } from '../utils/past-legend';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
 import { overflowSentence } from '../utils/past-overflow';
@@ -58,7 +65,7 @@ export function PastPanel({
   const national = useNationalLayer(conditions.period, false);
   const rows = filterPast(view, conditions);
   const awarded = awardedRows(rows);
-  const median = medianGap(rows);
+  const medianText = medianGapText(rows);
   const businessId = picked?.businessId ?? null;
   // 차이 보기는 범례가 세는 공고(낙찰 값과 고른 사업장의 내 값을 둘 다 아는 공고)가 있을 때만 고를 수 있다 — 범례 `넣은 공고`의 수와
   // 같은 기준이다. 주소에 `gap`이 남아도 그런 공고가 없으면 공고별 점으로 그린다.
@@ -69,12 +76,12 @@ export function PastPanel({
   // 세로 위 끝은 공고 상세와 같은 +0.3%p 고정이다(core9). 넘는 공고는 그림 왼쪽 위 한 줄이 센다.
   const top = PAST_TOP_PP;
   // 범례 건수는 그림에 선 공고에서 센다. 크게 보기 판에서 확대하면 보이는 기간 안의 공고만 다시 센다.
-  const legendOf = (shown: readonly PastRow[], medianPp: string | null): readonly PlotLegendRow[] =>
+  const legendOf = (shown: readonly PastRow[]): readonly PlotLegendRow[] =>
     pastLegendEntries({
       view: gapView ? 'gap' : 'dots',
       awarded: shown,
       businessId,
-      medianPp
+      medianText
     }).map((entry) =>
       // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
       gapView || (entry.id !== 'award' && entry.id !== 'own')
@@ -87,7 +94,7 @@ export function PastPanel({
                 : { pressed: showOwn, onPressedChange: setShowOwn }
           }
     );
-  const legend = legendOf(awarded, median);
+  const legend = legendOf(awarded);
   const conditionsChip = <PastConditionsChip view={view} />;
   const conditionsBody = <PastConditionsBody view={view} />;
   const moreLabel = `조건: ${conditionsText(view, conditions)}`;
@@ -117,7 +124,7 @@ export function PastPanel({
     ticks: view.axis.ticks,
     top,
     // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 차이 보기의 답은 공고마다의 차이다(부품판 #998).
-    medianPp: gapView ? null : median,
+    medianPp: gapView ? null : medianGap(rows),
     showAwards,
     business: shownBusiness,
     view: gapView ? ('gap' as const) : ('dots' as const),
@@ -173,13 +180,9 @@ export function PastPanel({
             <p className='text-table text-ink-3'>낙찰 값 가운데 · 하한선보다</p>
             <AnswerNumber
               value={
-                median === null
+                medianText === null
                   ? { kind: 'empty', reason: '조건에 맞는 낙찰 공고가 없어요' }
-                  : {
-                      kind: 'value',
-                      number: formatPercentPointDelta(median).slice(0, -2),
-                      unit: '%p'
-                    }
+                  : { kind: 'value', ...splitGapText(medianText) }
               }
             />
           </div>

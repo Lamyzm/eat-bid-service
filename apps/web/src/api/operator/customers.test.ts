@@ -6,7 +6,11 @@ import {
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { getOperatorBusinessSlotsWith, setOperatorBusinessSlotsWith } from './business-slots';
-import { getOperatorCustomerWith, listOperatorCustomersWith } from './customers';
+import {
+  getOperatorCustomerWith,
+  listOperatorCustomersWith,
+  revokeOperatorCustomerBusinessWith
+} from './customers';
 
 /** 연락처 조회에만 준 응답을 돌려준다. 고객 요약과 이용권, 칸 수는 이 시험이 보지 않는다. */
 function requestDouble(inputs: unknown[], contact: unknown): ContractRequest {
@@ -152,5 +156,26 @@ describe('운영자 고객의 사업장 칸 수', () => {
       setOperatorBusinessSlotsWith(request, { workspaceId: '12', slots: 0 })
     ).rejects.toThrow();
     expect(inputs.length).toBe(2);
+  });
+});
+
+describe('사업장 삭제', () => {
+  const target = { workspaceId: '12', registeredBusinessId: '40' };
+
+  test('이미 삭제된 사업장이라는 404는 끝난 것으로 보고, 다른 거절은 실패로 둔다', async () => {
+    const { inputs, request } = oldServer(() => 404);
+    await revokeOperatorCustomerBusinessWith(request, target);
+    expect(inputs.map(({ operation }) => operation)).toEqual([
+      operatorCustomerV1Operations.revokeOperatorCustomerBusiness
+    ]);
+    // bun 1.2의 `rejects`는 기다림을 놓친다.
+    const refused = await revokeOperatorCustomerBusinessWith(
+      oldServer(() => 503).request,
+      target
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
+    expect(refused).toMatchObject({ status: 503 });
   });
 });

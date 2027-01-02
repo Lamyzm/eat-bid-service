@@ -1,6 +1,6 @@
 /** @module 책임: 한 공고에서 사업장마다 받은 값과 실제 하한선을 가로 축의 자리(%)와 이름표 줄로 옮긴다. */
 import type { OperatorValueOrderNotice } from '@/api/operator';
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import { businessName } from './present-value-orders';
 
@@ -43,7 +43,7 @@ export function valueAxisLayout(notice: OperatorValueOrderNotice): AxisLayout {
     return {
       businessId: entry.registeredBusinessId,
       sequence: entry.sequence,
-      text: `${businessName(entry)} ${formatBidValuePercent(entry.value.rate.value)}`,
+      text: `${businessName(entry)} ${formatValuePercent(entry.value.rate.value)}`,
       left,
       row
     };

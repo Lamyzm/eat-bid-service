@@ -6,10 +6,10 @@
  */
 import type { Money } from "@eatbid/domain";
 
-import { METHOD_MODEL, type AccountValueRecord, type BusinessValueRecord } from "../../../application/decide-business-value";
+import { METHOD_MODEL, type BusinessValueRecord } from "../../../application/decide-business-value";
 import type { SelectableValueModel } from "../../../domain/value-model-selection";
 
-type Position = Extract<AccountValueRecord, { readonly kind: "value" }>["position"];
+type Position = Extract<BusinessValueRecord, { readonly kind: "value" }>["position"];
 
 export type SplitValue =
   | { readonly kind: "withheld" }
@@ -17,27 +17,20 @@ export type SplitValue =
 
 export class AccountValues {
   constructor(
-    private readonly values: ReadonlyMap<bigint, ReadonlyMap<bigint, AccountValueRecord>>,
+    private readonly values: ReadonlyMap<bigint, ReadonlyMap<bigint, BusinessValueRecord>>,
     private readonly splitAuctionIds: ReadonlySet<bigint> = new Set(),
   ) {}
 
   /** 이 사업장이 이 공고에서 볼 값이다. 묻지 않은 공고나 사업장이면 던진다 — 조용히 비우면 값이 사라진 것을 아무도 모른다. */
-  of(auctionAttemptId: bigint, registeredBusinessId: bigint): AccountValueRecord {
+  of(auctionAttemptId: bigint, registeredBusinessId: bigint): BusinessValueRecord {
     const value = this.values.get(auctionAttemptId)?.get(registeredBusinessId);
     if (value === undefined) throw new Error("이 응답에서 정하지 않은 공고나 사업장의 값을 물었다");
     return value;
   }
 
-  /** 공고를 연 사업장의 값이다. 열었으면 값이 정해져 있으므로 `not-opened`가 나오면 부르는 쪽의 결함이다. */
-  opened(auctionAttemptId: bigint, registeredBusinessId: bigint): BusinessValueRecord {
-    const value = this.of(auctionAttemptId, registeredBusinessId);
-    if (value.kind === "not-opened") throw new Error("공고를 연 요청에서 열지 않은 값을 받았다");
-    return value;
-  }
-
   /**
    * 값 모델 목록이 따라야 할 이 공고의 값이다. 나누지 않는 공고면 null이라 모델 줄을 그대로 둔다. `withheld`는 나누는 공고인데 값을 내지 않은 것이다
-   * (열지 않음, 배정을 읽거나 쓰지 못함). `modelId`가 null이면 전국 규칙의 값이다.
+   * (배정을 읽거나 쓰지 못함). `modelId`가 null이면 전국 규칙의 값이다.
    */
   splitOf(auctionAttemptId: bigint, registeredBusinessId: bigint): SplitValue | null {
     if (!this.splitAuctionIds.has(auctionAttemptId)) return null;

@@ -15,7 +15,7 @@ import { useBoardBusinesses } from '@/app/(workspace)/results/_hooks/use-board-b
 import { useBoardScope } from '@/app/(workspace)/results/_hooks/use-board-scope';
 import { useGrowingRows } from '@/app/(workspace)/results/_hooks/use-growing-rows';
 import { useOtherYears } from '@/app/(workspace)/results/_hooks/use-other-years';
-import { gapBetween } from '@/app/(workspace)/results/_utils/gap';
+import { gapBetween } from '@/shared/lib/value-gap';
 import { openingDay, shortDay } from '@/app/(workspace)/results/_utils/kst-text';
 import { RESULT_NAME } from '@/app/(workspace)/results/_utils/results';
 import { aboveFloorText } from '@/app/(workspace)/results/_utils/value-note';

@@ -54,16 +54,16 @@ test("지난 값의 줄을 옮기는 읽기는 모두 줄 사이에 밀린 다�
       IDS.map((id) => slowly({
         ticket_id: `${id}`, auction_attempt_id: `${id}`, workspace_id: "4", business_number: "9000000071", registered_business_id: "11", base_amount: "1000.00",
         assignment_sequence: 1, ordering_bid_count: 0, floor_rate: "90.000", multiple_ten_thousandths: 9_985, amount: "898.65", reason: "own", method: "learned",
-        method_version: "0123456789ab+split-2", basis_period: null, basis_observed_through: null, basis_count: null, basis_supplier_party_id: null,
+        method_version: "0123456789ab+split-3", basis_period: null, basis_observed_through: null, basis_count: null, basis_supplier_party_id: null,
       }, "workspace_id")),
-      (transaction, work) => store.readTickets(transaction, { auctionAttemptIds: IDS, groupWorkspaceIds: [4n], businessNumbers: ["9000000071"] }, work),
+      (transaction, work) => store.readTickets(transaction, { auctionAttemptIds: IDS, businessNumbers: ["9000000071"] }, work),
     ),
     "올라온 시각과 지역": await turnsDuring(
       IDS.map((id) => slowly({ auction_attempt_id: `${id}`, posted_at: AT, area_ids: ["5"], item_ids: ["7"] }, "posted_at")),
       (transaction, work) => store.readNotices(transaction, IDS, work),
     ),
     "넣은 횟수": await turnsDuring(
-      [{ supplier_party_id: "71", months: IDS.map(() => slowly({ opened_month: "2026-06", area_ids: ["5"], item_ids: null, auction_count: 3, first_opened_at: AT }, "first_opened_at")) }],
+      [{ supplier_party_id: "71", months: IDS.map(() => slowly({ opened_month: "2026-06", area_ids: ["5"], item_ids: null, auction_count: 3 }, "opened_month")) }],
       (transaction, work) => store.readBidMonths(transaction, {
         supplierPartyIds: [71n], openedFrom: Temporal.Instant.from(AT), openedBefore: Temporal.Instant.from(AT), areaIds: [5n], itemIds: [7n],
       }, work),

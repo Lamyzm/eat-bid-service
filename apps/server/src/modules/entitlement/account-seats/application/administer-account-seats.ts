@@ -5,7 +5,7 @@
  * 같은 자리에 다른 계정이 있어도 거절하지 않는다. 겹침을 막는 대신 누가 있는지를 응답에 싣는다(결정 3).
  */
 import { maxAccountSeatChanges, type AuctionItemAtom } from "@eatbid/contracts";
-import { seatAreaCodeOf, seatAreasOfNotice, type Clock, type Temporal } from "@eatbid/domain";
+import { isSeatArea, seatAreaCodeOf, seatAreasOfNotice, type Clock, type Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
@@ -222,7 +222,7 @@ export class AdministerAccountSeats {
     const { groups } = await this.areas.listAreas();
     return {
       groups: groups
-        .map((group) => ({ sido: group.all, areas: [group.all, ...group.parts].filter((area) => seatAreaCodeOf(area.code) === area.code) }))
+        .map((group) => ({ sido: group.all, areas: [group.all, ...group.parts].filter((area) => isSeatArea(area.code)) }))
         .filter((group) => group.areas.length > 0),
       sidos: groups.map((group) => group.all),
     };

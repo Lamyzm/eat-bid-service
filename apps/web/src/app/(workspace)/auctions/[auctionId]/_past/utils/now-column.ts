@@ -1,12 +1,10 @@
 /**
  * @module 책임: 명단이 나오기 전의 이 공고를 지난 낙찰 그림의 `이번` 열로 바꾼다 — 고른 사업장이 넣은 값과 추천, 다른 사업장의 값, 열 아래에 적을 말. 낙찰값과 하한은 아직 없다.
  */
+import { isSameValue } from '@/entities/own-value/utils/own-value';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
 
-import {
-  isSameValue,
-  type OwnValue
-} from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
+import { valueText, type OwnValue } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
 import { hasItem, type ItemPick } from '@/app/(workspace)/auctions/[auctionId]/_utils/item-pick';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import { LOOKS, type PlotLook } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
@@ -89,7 +87,7 @@ export function nowColumn(input: {
     name: standing?.name ?? null,
     mine: mine?.rate ?? null,
     eatbid: offer?.rate ?? null,
-    followed: mine !== null && offer !== null && isSameValue(mine, offer),
+    followed: mine !== null && offer !== null && isSameValue(valueText(mine), valueText(offer)),
     others,
     note: firms > 1 ? `${firms}곳 값` : opened ? null : '개찰 전'
   };

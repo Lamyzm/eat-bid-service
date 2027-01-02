@@ -21,6 +21,7 @@ function row(patch: Partial<PastRow>): PastRow {
     winningText: null,
     floorText: null,
     gapPp: null,
+    shownGapPp: null,
     gapText: null,
     winnerName: null,
     winnerMine: false,

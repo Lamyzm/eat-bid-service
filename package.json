@@ -15,7 +15,8 @@
       "esbuild": "0.28.2",
       "proxy-addr": "^2.0.8",
       "source-map-js": "^1.2.2",
-      "es-toolkit": "1.53.1"
+      "es-toolkit": "1.53.1",
+      "tinypool": "^2.1.2"
     }
   },
   "scripts": {

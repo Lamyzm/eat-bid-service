@@ -2,7 +2,7 @@
 id: PRODUCT-EXTENSION-NEXT-SPEC
 status: draft
 canonical_for: extension-next-version-spec
-last_reviewed: 2026-12-10
+last_reviewed: 2027-01-01
 review_trigger: extension-panel-state-or-ledger-contract-change
 ---
 
@@ -10,6 +10,9 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 
 > 2026-12-25: 화면은 #1390의 확정 시안대로 구현했고 계약은 `getMyPanelNotice`(#1389) 하나로 바뀌었다. 무엇이 달라졌는지는 PDR-0023의
 > "2026-12-25에 고친 것"이 정본이고, 이 문서에서 그와 다른 자리(§3의 배치와 문구, §4의 `include` 확장)는 구현하지 않은 초안이다.
+>
+> 2027-01-01: 기초금액 대비 %는 사이트와 확장이 모두 소수 셋째 자리에서 버린다(#1603). 이 문서가 말하는 `shownRate`의 반올림과
+> `gapToWinning`은 없앴다. 표기 규칙은 [`screen-system.md`](../screen-system.md)의 숫자 표기가 정본이다.
 
 결정: [PDR-0023](../decisions/0023-extension-panel-per-eat-screen.md)(Proposed). 까닭과 흐름: [`plan.md`](plan.md). 이 문서는 구현 issue가
 그대로 가져갈 화면 상태, 계약 초안, 시험, 순서를 적는다. 구현은 새 기능 멈춤(2026-12-10)이 풀린 뒤다.

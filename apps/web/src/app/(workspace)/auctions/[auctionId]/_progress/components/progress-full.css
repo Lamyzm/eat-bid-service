@@ -37,7 +37,7 @@
       width: 100%;
     }
   }
-  [data-slot='place-plot'] {
+  :where([data-slot='tile-side']) [data-slot='place-plot'] {
     display: flex;
     min-height: 0;
     flex: 1;
@@ -65,7 +65,7 @@
     }
   }
   @container tile-side (height < 23rem) {
-    [data-slot='place-plot'] {
+    :where([data-slot='tile-side']) [data-slot='place-plot'] {
       display: none;
     }
   }
@@ -100,7 +100,7 @@
       /* 높이까지 묶는 칸은 내용으로 늘어나지 않는다. 안의 글자 크기는 폭만 본다. */
       container-type: inline-size;
     }
-    [data-slot='place-plot'] {
+    :where([data-slot='tile-side']) [data-slot='place-plot'] {
       height: calc(var(--rounds) * 1.625rem + 5rem);
       flex: none;
     }

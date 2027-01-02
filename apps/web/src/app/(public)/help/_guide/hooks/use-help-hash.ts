@@ -8,10 +8,18 @@ import { useCallback, useSyncExternalStore } from 'react';
 const SELECT_EVENT = 'eatbid:help-select';
 
 function subscribe(onChange: () => void): () => void {
+  // Next의 이동은 `history.pushState`라서 `#` 뒤만 지워도 `hashchange`도 `popstate`도 없다. 로고 옆 `도움말`을 `useHelpLink`가 붙기 전에
+  // 누르면 그 길로 가므로 주소가 바뀐 것 자체를 듣는다(#1679). Navigation API가 없는 브라우저에서는 아래 이벤트만 듣는다.
+  const navigation: EventTarget | null =
+    'navigation' in window ? (window.navigation as EventTarget) : null;
+  // 이 이벤트는 Next가 `useInsertionEffect` 안에서 부른 pushState 도중에 온다. 거기서는 React에 다시 그리기를 맡길 수 없어 한 박자 미룬다.
+  const onEntryChange = () => queueMicrotask(onChange);
+  navigation?.addEventListener('currententrychange', onEntryChange);
   window.addEventListener('hashchange', onChange);
   window.addEventListener('popstate', onChange);
   window.addEventListener(SELECT_EVENT, onChange);
   return () => {
+    navigation?.removeEventListener('currententrychange', onEntryChange);
     window.removeEventListener('hashchange', onChange);
     window.removeEventListener('popstate', onChange);
     window.removeEventListener(SELECT_EVENT, onChange);

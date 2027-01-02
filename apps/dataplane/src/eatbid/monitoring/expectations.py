@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from eatbid.learned_pick.seat_target import SEAT_TARGETS_SELECT
 from eatbid.pipeline.replay_target import (
     STALLED_PROJECTING_AFTER,
     STALLED_VALIDATED_AFTER,
@@ -668,10 +669,11 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # - 회차 시각은 CronWorkflow `eatbid-learned-pick-values`의 17:10·21:10 KST다. 회차가 mutex를 기다리고 계산할
         #   여유로 `grace`를 둔다. 그 workflow의 실행 상한(activeDeadlineSeconds 7200)과 같은 2시간이다 — 그보다
         #   늦으면 그 회차는 이미 실패로 끝났다.
-        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정에 등록된 업체 전부, #827)다. 옛 업체별 스위치
+        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정에 등록된 업체 전부, #827) 가운데 지금 자리가 있는
+        #   계정의 업체다. 값 계산이 고르는 것과 같은 문장(`seat_target`, ADR 0156 결정 14)을 읽는다. 옛 업체별 스위치
         #   (`app.learned_pick_enablement`)는 읽지 않는다 — 값은 이용권만으로 나가므로 스위치 줄이 없는 계정이 감시에서
         #   빠지면 안 된다(ADR 0090 결정 10, #628). view는 질의 시각으로 만들어 이력이 없으므로, 회차 시각에 대상이었는지는
-        #   view의 `target_since`(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)가 회차보다 이른지로 가늠한다.
+        #   `seated_since`(그 줄을 바꿀 수 있는 사건과 자리에 든 일 중 가장 늦은 시각)가 회차보다 이른지로 가늠한다.
         # - 회차 전부터 대상이던 업체와 활성 모형이 있었을 때만 본다. 회차 뒤에 생긴 대상은 다음 회차의 몫이다.
         # - 활성 값 build가 없거나, 그 build의 입력 발행이 회차 전 최신 발행보다 이르거나, build가 회차 전 마지막
         #   모형 활성화보다 먼저 물렸거나, 회차 전부터 대상이던 업체가 활성 build의 업체 기록(`mart.learned_pick_value_firm`,
@@ -690,7 +692,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 회차 시각을 고정하려고 넣는 자리다.
         # 심각도는 normal이다. 값이 밀려도 서버가 지금 계산식으로 물러서므로 화면은 비지 않고, 밤 회차(21:10)의
         # 위반은 23:10에야 열려 그 밤에 사람이 움직이기 어렵다. 아침 요약에서 보고 낮에 손으로 다시 돌린다.
-        sql="""
+        sql=f"""
             with base as (
                 select coalesce(%(at)s::timestamptz, now()) as at_time
             ),
@@ -735,9 +737,9 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             due_target as (
                 -- 회차 전부터 대상이던 업체다. 같은 업체가 두 계정의 대상이어도 값은 업체 단위다.
                 select distinct t.supplier_party_id
-                  from app.learned_pick_value_target t
+                  from ({SEAT_TARGETS_SELECT}) t
                  cross join slot
-                 where t.target_since < slot.slot_at
+                 where t.seated_since < slot.slot_at
             ),
             missing_target as (
                 select count(*) as firm_count

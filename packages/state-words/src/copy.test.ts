@@ -34,6 +34,11 @@ describe("사실을 끼운 상태 글", () => {
     expect(customerStateCopy("page.failed", { referenceId: "a1b2" }).detail).toEqual(["참조 번호 a1b2"]);
   });
 
+  test("조건 때문에 빈 목록은 지역과 품목을 알면 그것을 부르고, 모르면 조건이라고만 한다", () => {
+    expect(customerStateCopy("block.empty.work-filtered", { scope: "경남 의령군 육류" }).title).toBe("경남 의령군 육류 공고 가운데 마감 전인 것이 없어요");
+    expect(customerStateCopy("block.empty.work-filtered", {}).title).toBe("조건에 맞는 공고가 없어요");
+  });
+
   test("사실이 없는 상태는 글만 낸다", () => {
     expect(customerStateCopy("page.not-found")).toEqual({ code: "page.not-found", title: "찾는 화면이 없어요", detail: [] });
   });

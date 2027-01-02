@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { OfferFace } from './strip-values';
+import type { OfferFace } from '@/entities/own-value/utils/offer-face';
+
 import { valueSlot } from './value-slot';
 
 const offer: OfferFace = {
@@ -11,7 +12,7 @@ const offer: OfferFace = {
   copy: null,
   below: null
 };
-const rebid = { auctionId: '7', day: '1월 4일', time: '월요일 10:00 개찰' };
+const rebid = { auctionId: '7', day: '1월 4일', time: '월요일 10:00 개찰', waiting: false };
 const input = { failed: false, name: '가나푸드', offer, rebid: null, unread: false };
 
 describe('첫 칸의 둘째 자리', () => {

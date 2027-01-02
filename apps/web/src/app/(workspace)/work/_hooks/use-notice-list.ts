@@ -16,12 +16,19 @@ export interface NoticeList {
   readonly notices: readonly OpenAuction[];
   /** 이 조건에 맞는 공고 전체 수다. */
   readonly total: number;
+  /** 거름이 없을 때의 수다. 0이면 마감 전인 공고가 아예 없다. */
+  readonly openTotal: number;
   readonly today: string;
+  /** 첫 쪽을 읽은 서버 시각이다. 남은 시간을 여기서 이어 센다. */
+  readonly asOf: string;
   /** 다음 쪽이 없으면 null이다. */
   readonly more: {
     readonly load: () => void;
+    /** 다음 쪽을 읽거나, 못 읽은 뒤 다시 읽는 중이다. 뒤에서 혼자 다시 읽는 것은 아니다. */
     readonly loading: boolean;
     readonly failed: boolean;
+    /** 무엇이든 읽는 중이다. 이때의 `load`는 아무 일도 하지 않으므로, 끝난 뒤 다시 부른다. 서버와 브라우저의 첫 그림에서 값이 달라 화면에 그리지 않는다. */
+    readonly isReading: boolean;
   } | null;
 }
 
@@ -56,7 +63,9 @@ export function useNoticeList(): ReadState<NoticeList> {
       condition: hashKey(options.queryKey),
       notices,
       total: first.meta.sampleCount,
+      openTotal: state.value.open.total,
       today: filter.today,
+      asOf: first.meta.asOf,
       more: query.hasNextPage
         ? {
             // 이어 읽던 자리가 서버에서 사라졌으면 다음 쪽만 다시 물어도 또 실패한다. 첫 쪽부터 다시 읽는다.
@@ -65,8 +74,9 @@ export function useNoticeList(): ReadState<NoticeList> {
               if (query.isFetching) return;
               void (failed ? query.refetch() : query.fetchNextPage());
             },
-            loading: query.isFetching,
-            failed
+            loading: query.isFetchingNextPage || (failed && query.isFetching),
+            failed,
+            isReading: query.isFetching
           }
         : null
     }

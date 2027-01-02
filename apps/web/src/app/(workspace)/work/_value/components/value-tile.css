@@ -1,0 +1,69 @@
+/* 펼친 사업장별 추천의 두 자리다(#1557). 사업장 줄에 막대가 서도록 왼쪽을 넓힌다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  @media (width >= 1024px), ((width >= 640px) and (height < 576px)) {
+    [data-tile='value'][data-expanded]:not([data-sheet-only]) [data-slot='tile-full'] {
+      grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+    }
+  }
+  /* 위아래로 이어 서는 창이다. 사업장 수만큼만 높이를 쓰고 그 아래로 목록이 이어진다. */
+  @media (width < 640px), ((width < 1024px) and (height >= 576px)) {
+    [data-tile='value'][data-phone-flow][data-expanded] {
+      [data-slot='tile-side'] {
+        height: auto;
+        container-type: inline-size;
+      }
+      [data-slot='firm-rows'] {
+        max-height: none;
+        flex: none;
+        grid-template-rows: repeat(var(--firms), 2.75rem);
+      }
+      [data-slot='firm-days'] {
+        flex: none;
+      }
+      /* 칸 전체가 한 번에 스크롤한다. 사업장 이름, 마감 날, 시각이 차례로 위에 남고 `✕`는 그 줄의 오른쪽에 서서 아래 줄의 단추를 덮지 않는다. 자료 판이 스크롤
+         상자가 되면 붙박이가 걸리지 않아 `clip`으로 자른다. */
+      [data-slot='tile-sheet'] {
+        --stuck: 2.75rem;
+        min-height: 24rem;
+        overflow: clip;
+      }
+      [data-slot='tile-sheet-head'] {
+        display: contents;
+        > h3 {
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          height: var(--stuck);
+          background-color: var(--eb-panel);
+          padding: 1.125rem 4rem 0 1.375rem;
+        }
+        > div {
+          padding: 0 1.375rem 0.75rem;
+        }
+      }
+      [data-slot='notice-day'] {
+        top: var(--stuck);
+        z-index: 1;
+      }
+      [data-slot='time-group'] {
+        > h5 {
+          top: calc(var(--stuck) + 2.5rem);
+        }
+        :is(a, button) {
+          scroll-margin-top: calc(var(--stuck) + 3rem);
+        }
+      }
+    }
+  }
+  /* 좌우로 서는 낮은 창이다. 아래 여백에 건수의 기준이 들어간다. */
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-tile='value'] [data-slot='tile-side']:has([data-slot='firm-basis']) {
+      --tile-side-end: 1.375rem;
+    }
+    [data-tile='value'] [data-slot='firm-basis'] {
+      left: 1.125rem;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처·사업장 칸 수·맡은 지역 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
+ * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락처·사업장 칸 수·맡은 지역 포함)·고객 이름 바꾸기·사업장 삭제·계정 변경 기록·새 고객에서 빼기 operation을
  * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689·#1090).
  */
 import {
@@ -161,15 +161,22 @@ export async function renameOperatorCustomerWith(
   });
 }
 
-/** 그 고객의 사업장 하나를 뺀다. 같은 번호가 여러 고객에 있을 때 운영자가 하는 조치다(#473). 뺀 뒤의 고객을 돌려받는다. */
+/**
+ * 그 고객의 사업장 하나를 삭제한다. 같은 번호가 여러 고객에 있을 때 운영자가 하는 조치다(#473). 앞 요청의 답만 받지 못했거나 이미 삭제된 사업장이면
+ * 서버가 404로 답하는데, 바란 대로 된 것이라 실패로 보지 않는다.
+ */
 export async function revokeOperatorCustomerBusinessWith(
   request: ContractRequest,
   input: { readonly workspaceId: string; readonly registeredBusinessId: string }
-): Promise<OperatorCustomerV1Response> {
-  return await request({
-    operation: operations.revokeOperatorCustomerBusiness,
-    path: { workspaceId: input.workspaceId, businessId: input.registeredBusinessId }
-  });
+): Promise<void> {
+  try {
+    await request({
+      operation: operations.revokeOperatorCustomerBusiness,
+      path: { workspaceId: input.workspaceId, businessId: input.registeredBusinessId }
+    });
+  } catch (error) {
+    if (!request.isProblem(error) || error.status !== 404) throw error;
+  }
 }
 
 /**

@@ -34,7 +34,7 @@ export type { NoticeValueRowRecord } from "../../shared/notice-value/application
  * 보이는 쪽 값의 판이다. 문(이용권 먼저)·표 한 칸 규칙을 바꾸면 올린다. 값 고르기 자체의 판은 장부 줄(방법·판)이, 사업장끼리 값을 나눈
  * 규칙의 판은 배정 줄(`rule_version`)이 따로 남긴다(AGENTS 7).
  */
-export const NOTICE_VALUES_CALCULATION_VERSION = "notice-values-2";
+export const NOTICE_VALUES_CALCULATION_VERSION = "notice-values-3";
 
 export interface MyNoticeValuesRecord {
   readonly asOf: Temporal.Instant;
@@ -93,7 +93,7 @@ export class GetMyNoticeValues {
       businessIds: input.businessIds,
       includeValueModels: input.includeValueModels,
       shownNational: true,
-      purpose: "list",
+      purpose: { kind: "list" },
     });
     // 응답에 실은 금액은 모두 장부에 남긴다(ADR 0068). 장부는 던지지 않는다.
     if (input.shown === "values") await this.ledger.record({ workspaceId, servedAt: asOf, entries: computed.ledgerEntries });

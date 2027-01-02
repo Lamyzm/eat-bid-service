@@ -30,9 +30,14 @@ export function formatWon(amount: string | bigint): string {
   return `${groupDigits(amount)}원`;
 }
 
-/** 계약의 금액 글을 원 단위로 보인다: "7761885.00" → "7,761,885원". 전 단위가 0일 때만 떼고 0이 아니면 그대로 보인다. */
+/** 계약의 금액 글에서 입력 칸에 그대로 붙일 숫자를 뽑는다: "7761885.00" → "7761885". 전 단위가 0일 때만 떼고 0이 아니면 그대로 둔다. */
+export function wonDigits(amount: string): string {
+  return amount.replace(/\.0+$/, '');
+}
+
+/** 계약의 금액 글을 원 단위로 보인다: "7761885.00" → "7,761,885원". */
 export function formatWonAmount(amount: string): string {
-  return formatWon(amount.replace(/\.0+$/, ''));
+  return formatWon(wonDigits(amount));
 }
 
 /** 만 원 단위로 반올림한 금액: 1284 → "1,284만 원". 낙찰 금액 합처럼 원 단위가 읽히지 않는 큰 합계에만 쓴다. */
@@ -82,24 +87,21 @@ function roundDecimal(value: string, scale: number): { negative: boolean; digits
 }
 
 /**
- * eatbid 값(우리가 내는 추천 값)의 %다. eaT가 금액 칸 옆에 보이는 투찰률처럼 소수 셋째 자리에서 **버린다**(88.5859 → 88.585%). 확장 패널이
- * 같은 규칙으로 보이므로 사이트와 확장이 같은 값을 같은 글자로 보인다(#1058). 반올림하면 넷째 자리가 5 이상인 값이 eaT 칸 옆 표시보다
- * 0.001 높게 보인다.
+ * 기초금액 대비 값의 %다. 넣은 값, eatbid 추천, 하한, 낙찰값과 그 가운데 값을 모두 이 함수로 적는다. eaT가 금액 칸 옆에 보이는 투찰률처럼 소수 셋째
+ * 자리에서 **버린다**(88.5859 → 88.585%). 확장 패널도 같은 규칙이라, 서버가 같은 값을 주면 어느 화면에서나 같은 글자다(#1058, #1603). 두 값의 차이는
+ * `value-gap`으로 뺀다.
+ *
+ * 같은 금액이라도 개찰 뒤에는 0.001 낮게 적힐 수 있다. 서버가 개찰 뒤의 %를 금액이 아니라 명단의 투찰률(셋째 자리에서 버린 예정가격 대비 %)에서 되돌려
+ * 구하기 때문이다. 이 함수로는 맞출 수 없다.
  *
  * 끝의 0은 남긴다(88.4 → 88.400%). 사이트는 값을 열로 늘어놓아 tabular 숫자의 소수점 자리를 맞춰 읽게 하고, 확장은 한 값만 크게 보이며
- * eaT 글자를 따라 끝 0을 지운다 — 자리 맞춤만 다르고 값은 같다. 하한율·낙찰률·분포처럼 우리 값이 아닌 %는 `formatValuePercent`를 쓴다.
+ * eaT 글자를 따라 끝 0을 지운다 — 자리 맞춤만 다르고 값은 같다.
  */
-export function formatBidValuePercent(value: string): string {
+export function formatValuePercent(value: string): string {
   const match = /^(\d+)(?:\.(\d*))?$/.exec(value.trim());
   if (match === null) throw new RangeError(`십진 문자열이 아니다: ${value}`);
   const [, whole = '', fraction = ''] = match;
   return `${groupDigits(whole)}.${fraction.padEnd(3, '0').slice(0, 3)}%`;
-}
-
-/** 기초금액 대비 값의 %: 소수 셋으로 맞춘다. "90.1112" → "90.111%", "90" → "90.000%". 하한율·값·낙찰률처럼 값의 자리다. */
-export function formatValuePercent(value: string): string {
-  const { negative, digits } = roundDecimal(value, 3);
-  return `${negative ? MINUS : ''}${groupDigits(digits)}%`;
 }
 
 /**
@@ -136,8 +138,7 @@ export function formatSharePercent(percent: string): string {
 export type FlowNumberKind =
   | { readonly kind: 'count'; readonly unit: string }
   | { readonly kind: 'won' }
-  | { readonly kind: 'value-percent' }
-  | { readonly kind: 'bid-value-percent' };
+  | { readonly kind: 'value-percent' };
 
 export function formatFlowNumber(value: `${number}` | number, kind: FlowNumberKind): string {
   switch (kind.kind) {
@@ -147,8 +148,6 @@ export function formatFlowNumber(value: `${number}` | number, kind: FlowNumberKi
       return formatWon(String(value));
     case 'value-percent':
       return formatValuePercent(String(value));
-    case 'bid-value-percent':
-      return formatBidValuePercent(String(value));
   }
 }
 

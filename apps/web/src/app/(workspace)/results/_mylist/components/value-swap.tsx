@@ -5,7 +5,7 @@ import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
 import { useMemo } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
 import { FlowNumber } from '@/shared/ui/flow-number';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -134,7 +134,6 @@ function WonNotices({
   const won = latestWon(notices, side, SHOWN_WON);
   const names = useNoticeNames(won.map(({ auctionId }) => auctionId));
   const total = countResults(notices, side).won;
-  const format = side === 'mine' ? formatValuePercent : formatBidValuePercent;
   return (
     <section className='mt-4 min-h-22'>
       <h4 className='text-label font-bold text-ink-1 tabular-nums'>
@@ -157,7 +156,7 @@ function WonNotices({
                 className='flex'
               />
             )}
-            <span className='font-bold text-caution tabular-nums'>{format(rate)}</span>
+            <span className='font-bold text-caution tabular-nums'>{formatValuePercent(rate)}</span>
           </li>
         ))}
       </ul>

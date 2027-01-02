@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 상세 개찰 전 칸의 계정 사실 port를 `app.bid_display_record`(마감 전 보인 마지막 값)와 `app.business_eat_observation`(넣은 금액)
+ * @module 책임: 공고 상세 개찰 전 칸의 계정 사실 port를 `app.bid_display_record`(마감 전 보인 값)와 `app.business_eat_observation`(넣은 금액)
  * 읽기로 구현한다.
  */
 import { sql } from "drizzle-orm";
@@ -43,27 +43,21 @@ export class DrizzleBeforeOpeningFactReader implements BeforeOpeningFactReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   /**
-   * 업체 줄(물은 업체)과 전국 규칙 계정 줄을 한 번에 읽고 열쇠마다 가장 나중 줄 하나를 고른다. "마감 전에 보인 마지막 값"이라 처음 보인 때가 마감
-   * 전인 줄만 보고, 마감 뒤에도 같은 값을 다시 낸 줄이 있으면 마감 시각까지로 잘라 견준다.
+   * 물은 업체의 줄과 업체가 빈 줄(전국 규칙, 업체로 이어지지 않은 사업장이 받은 번호)을 한 번에 읽는다. "마감 전에 보인 값"이라 처음 보인 때가 마감 전인 줄만 보고, 마감 뒤에도 같은 값을 다시 낸
+   * 줄이 있으면 마감 시각까지로 잘라 차례를 견준다.
    */
-  async lastServedBefore(input: Parameters<BeforeOpeningFactReader["lastServedBefore"]>[0]): Promise<readonly ServedValueRecord[]> {
+  async servedBefore(input: Parameters<BeforeOpeningFactReader["servedBefore"]>[0]): Promise<readonly ServedValueRecord[]> {
     const before = input.before.toString();
     const result = await this.database.execute(sql`
-      select distinct on (coalesce(record.supplier_party_id, 0))
-             record.supplier_party_id::text as supplier_party_id, record.method, record.method_version,
+      select record.supplier_party_id::text as supplier_party_id, record.method, record.method_version,
              record.first_base_relative_rate::text as rate, record.last_served_at
         from app.bid_display_record record
        where record.workspace_id = ${input.workspaceId}::bigint
          and record.auction_attempt_id = ${input.auctionAttemptId}::bigint
          and record.first_served_at < ${before}::timestamptz
-         and (
-           (record.supplier_party_id = any(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[])
-             and record.method in ('learned', 'segment-pick', 'market-pick'))
-           or (record.supplier_party_id is null and record.method = 'national-rule')
-         )
-       order by coalesce(record.supplier_party_id, 0),
-                least(record.last_served_at, ${before}::timestamptz) desc,
-                record.bid_display_record_id desc`);
+         and (record.method in ('learned', 'national-rule')
+              or (record.supplier_party_id is not null and record.method in ('segment-pick', 'market-pick')))
+       order by least(record.last_served_at, ${before}::timestamptz) desc, record.bid_display_record_id desc`);
     return rowsOf<ServedRow>(result).map((row) => {
       // 장부 열은 numeric(8,4)·not null이라 넷째 자리까지 그대로 옮긴다. 비어 있으면 표 정의와 어긋난 것이라 경계에서 실패한다.
       const baseRelativeRate = baseRelativeBidRateValue(row.rate);

@@ -71,7 +71,6 @@ export function harness(options: {
   readonly given?: object;
   /** 계정의 다른 사업장이 마감 전에 받은 값이다. 물은 사업장 순서대로다. */
   readonly siblingsGiven?: readonly object[];
-  readonly splitsValues?: boolean;
   /** 재생 성적의 값이 나눈 값이면 그 규칙의 판이다. */
   readonly splitRule?: string | undefined;
   readonly businesses?: readonly ReturnType<typeof linked>[];
@@ -134,7 +133,6 @@ export function harness(options: {
         } as unknown as BeforeOpening);
       },
     },
-    splitsValues: options.splitsValues ?? false,
     entered: { submittedAmounts: async () => called("entered", new Map((options.entered ?? []).map((id) => [id, MILLION]))) },
     periods: {
       execute: (input) => {

@@ -1,6 +1,7 @@
 /** @module 책임: 명단이 나오기 전이나 유찰된 공고의 첫 칸에서 둘째 자리에 무엇이 설지 — 고른 사업장의 값, 재공고, 사업장을 못 읽었다는 말 — 를 하나로 고른다. */
+import type { OfferFace } from '@/entities/own-value/utils/offer-face';
+
 import type { Rebid } from './rebid';
-import type { OfferFace } from './strip-values';
 
 export type ValueSlot =
   | { readonly kind: 'offer'; readonly name: string; readonly face: OfferFace }

@@ -8,6 +8,7 @@ import {
   announcementChangeKindFilterSchema,
   closesHourSchema,
   eligibilityAreaFilterSchema,
+  eligibilityScopeFilterSchema,
   eligibilityUnknownFilterSchema,
   itemsFilterSchema,
   itemUnknownFilterSchema,
@@ -93,6 +94,8 @@ export const openAuctionSummaryQuerySchema = z.strictObject({
   closesHour: closesHourSchema.optional(),
   announcedOn: kstDateTextSchema.optional(),
   eligibilityUnknown: eligibilityUnknownFilterSchema.optional(),
+  // 목록과 같은 값이다. 전체 수·달력·배지·facet이 모두 계정이 값을 받는 지역 안에서만 센다.
+  eligibilityScope: eligibilityScopeFilterSchema.optional(),
   qMatch: searchMatchSchema.optional(),
   include: openAuctionSummaryIncludeSchema.optional(),
   /** 시간별 마감 수(`facets.closingHours`)를 낼 KST 날이다. 빼면 고른 마감 날(`closesOn`), 그것도 없으면 오늘이다. */

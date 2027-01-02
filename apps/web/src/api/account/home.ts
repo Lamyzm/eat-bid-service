@@ -1,20 +1,18 @@
 /**
- * @module 책임: 홈 펼침판이 읽는 다섯 조회(홈 집계·낙찰 업체 순위·값 방식 집계·달의 날짜별 숫자·장부의 하루)와 새 결과 확인 저장을 계약 query로
- * 호출하고, 남의 사업장(403)을 결과 값으로 돌려준다. 다섯 조회가 같은 사업장 목록을 받아 칸마다 다른 사업장을 세는 일을 막는다(#1179).
+ * @module 책임: 홈 펼침판이 읽는 네 조회(홈 집계·낙찰 업체 순위·달의 날짜별 숫자·장부의 하루)와 새 결과 확인 저장을 계약 query로
+ * 호출하고, 남의 사업장(403)을 결과 값으로 돌려준다. 네 조회가 같은 사업장 목록을 받아 칸마다 다른 사업장을 세는 일을 막는다(#1179).
  */
 import {
   myAuctionLedgerV1Operations,
   myResultPeriodsV1Operations,
   myResultSeenCursorV1Operations,
-  myValueMethodWinsV1Operations,
   myWinnerRankingV1Operations,
   type MyAuctionLedgerRowWire,
   type MyAuctionLedgerV1Response,
   type MyResultDaysOfMonthWire,
   type MyResultSeenCursorV1Response,
   type MyValueMethodWinsV1Response,
-  type MyWinnerRankingV1Response,
-  type ValueMethod
+  type MyWinnerRankingV1Response
 } from '@eatbid/contracts/api/v1/me';
 import { myHomeV2Operations, type MyHomeV2Response } from '@eatbid/contracts/api/v2/me';
 
@@ -102,33 +100,6 @@ export async function getMyWinnerRankingWith(
   });
   return await orForbidden(request, async () => ({
     kind: 'ranking' as const,
-    response: await request({ operation, path: undefined, query, signal: input.signal })
-  }));
-}
-
-/**
- * `missedMethod`는 어느 방식의 목록을 볼지일 뿐이다. 투찰에 쓸 방식을 고르는 값이 아니다. `month`를 주면 그달의 목록만 읽는다. 구간을 빼면 최근 1년이다.
- */
-export async function getMyValueMethodWinsWith(
-  request: ContractRequest,
-  input: HomeReadInput & {
-    readonly missedMethod: ValueMethod;
-    readonly month: string | null;
-    readonly cursor?: string;
-  }
-): Promise<MyValueMethodWinsRead> {
-  const operation = myValueMethodWinsV1Operations.getMyValueMethodWins;
-  const query = operation.querySchema.parse({
-    ...businessQuery(input.businessIds),
-    missedMethod: input.missedMethod,
-    ...(input.month === null ? {} : { fromMonth: input.month, throughMonth: input.month }),
-    // 추천이 어느 방식인지는 1년의 첫 쪽이 달마다 준다.
-    include:
-      input.month === null && input.cursor === undefined ? ['title', 'selected-source'] : ['title'],
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor })
-  });
-  return await orForbidden(request, async () => ({
-    kind: 'methods' as const,
     response: await request({ operation, path: undefined, query, signal: input.signal })
   }));
 }

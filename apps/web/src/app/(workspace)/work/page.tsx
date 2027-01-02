@@ -33,6 +33,7 @@ import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { AreaTile } from './_area/components/area-tile';
+import { OtherAreas } from './_area/components/other-areas';
 import { AREA_TILE } from './_area/utils/tile';
 import { BrowseLoader } from './_components/browse-loader';
 import { NoticeBoard } from './_components/notice-board';
@@ -44,9 +45,14 @@ import { DueTile } from './_due/components/due-tile';
 import { DUE_TILE } from './_due/utils/tile';
 import { ItemTile } from './_item/components/item-tile';
 import { ITEM_TILE } from './_item/utils/tile';
+import { NoMatches } from './_notices/components/no-matches';
+import { NoticeConditions } from './_notices/components/notice-conditions';
 import { NoticesTile } from './_notices/components/notices-tile';
 import { NOTICES_TILE } from './_notices/utils/tile';
+import { FirmNames } from './_value/components/firm-names';
 import { ValueTile } from './_value/components/value-tile';
+import { FIRM_SEARCH_KEY } from './_value/utils/firm-address';
+import { firmPlace } from './_value/utils/firm-view';
 import { VALUE_TILE } from './_value/utils/tile';
 import { noticeSearchParsers } from '@/entities/open-notice/utils/notice-search';
 import { loadNotices, type NoticeFirstReads } from './load-notices';
@@ -56,11 +62,13 @@ export const metadata = constructMetadata({ title: '넣을 공고' });
 type Props = PageProps<'/work'>;
 const loadSearch = createLoader({ ...firmSearchParsers, ...noticeSearchParsers });
 
-/** 늘 펼쳐 두는 칸과 그 밖에 펼칠 수 있는 칸이다. 주소의 칸 이름이 여기에 없으면 목록이 펼쳐진다. */
-const BASE = {
-  id: NOTICES_TILE.id,
-  others: [DUE_TILE, AREA_TILE, ITEM_TILE, VALUE_TILE].map(({ id }) => id)
-};
+const OTHERS = [DUE_TILE.id, AREA_TILE.id, ITEM_TILE.id];
+
+/** 늘 펼쳐 두는 칸과 그 밖에 펼칠 수 있는 칸이다. 주소의 칸 이름이 여기에 없으면 목록이 펼쳐진다. 사업장이 한 곳이면 견줄 사업장이 없어 사업장별 추천이 없다. */
+const BASE = { id: NOTICES_TILE.id, others: OTHERS };
+const BASE_WITH_FIRMS = { ...BASE, others: [...OTHERS, VALUE_TILE.id] };
+/** 사업장별 추천 안에서만 뜻이 있는 주소 값이다. */
+const INNER = [FIRM_SEARCH_KEY];
 
 /** 칸의 자리다. 읽는 동안의 뼈대와 읽은 뒤의 칸이 같은 배치에 선다. */
 function NoticeTiles({
@@ -68,16 +76,20 @@ function NoticeTiles({
   due,
   area,
   item,
-  value
-}: Readonly<Record<'notices' | 'due' | 'area' | 'item' | 'value', ReactNode>>) {
+  value,
+  hasFirmTile = true
+}: Readonly<Record<'notices' | 'due' | 'area' | 'item' | 'value', ReactNode>> & {
+  /** 사업장별 추천이 접힌 칸으로도 서는가다. 없으면 휴대폰에서 셋째 칸이 한 줄을 다 쓴다. */
+  readonly hasFirmTile?: boolean;
+}) {
   return (
     <>
       <BoardCell share={5} phone='full' tile={notices} />
       <BoardColumn share={1}>
         <BoardCell share={1} tile={due} />
         <BoardCell share={1} tile={area} />
-        <BoardCell share={1} tile={item} />
-        <BoardCell share={1} tile={value} />
+        <BoardCell share={1} phone={hasFirmTile ? 'half' : 'full'} tile={item} />
+        {value === null ? null : <BoardCell share={1} tile={value} />}
       </BoardColumn>
     </>
   );
@@ -159,28 +171,49 @@ async function NoticeLoader({ searchParams }: Props) {
           <ReadFailure subject='넣을 공고' />
         </BoardScreen>
       );
-    case 'ready':
+    case 'ready': {
+      const place = firmPlace(load.reads.businesses?.businesses.length ?? null);
+      const pickArea = <OpenTileButton tileId={AREA_TILE.id}>지역 고르기</OpenTileButton>;
       return (
         <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads)}>
           <NuqsAdapter>
             <NoticeProvider value={{ scope: load.scope, firstDay: today }}>
-              <NoticeBoard base={BASE} pass={passMissing ? <PassMissingLine /> : null}>
+              <NoticeBoard
+                base={place === 'none' ? BASE : BASE_WITH_FIRMS}
+                inner={INNER}
+                pass={passMissing ? <PassMissingLine /> : null}
+              >
                 <NoticeTiles
                   notices={
                     <NoticesTile
-                      pickArea={<OpenTileButton tileId={AREA_TILE.id}>지역 고르기</OpenTileButton>}
+                      pickArea={pickArea}
+                      otherAreas={<OtherAreas />}
+                      // 이름을 누르면 사업장별 추천이 열린다. 그 칸이 없으면 이름도 두지 않는다.
+                      firmNames={place === 'none' ? null : <FirmNames />}
+                      // 두세 곳이면 사업장별 목록이 옆 칸에서 나오지 않고 이 목록과 자리를 바꾼다.
+                      replacedBy={place === 'names' ? VALUE_TILE.id : undefined}
                     />
                   }
                   due={<DueTile />}
                   area={<AreaTile />}
                   item={<ItemTile />}
-                  value={<ValueTile />}
+                  hasFirmTile={place === 'table'}
+                  value={
+                    place === 'none' ? null : (
+                      <ValueTile
+                        place={place}
+                        conditions={<NoticeConditions pickArea={pickArea} />}
+                        empty={<NoMatches />}
+                      />
+                    )
+                  }
                 />
               </NoticeBoard>
             </NoticeProvider>
           </NuqsAdapter>
         </HydrationBoundary>
       );
+    }
   }
 }
 

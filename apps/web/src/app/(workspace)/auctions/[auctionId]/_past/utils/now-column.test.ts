@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import type { MoneyRate, OwnValue } from '@/app/(workspace)/auctions/[auctionId]/_utils/own-values';
-import { cutRateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { rateOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 
 import { drawNow, nowColumn, nowSpan, sharesItem, spokenNow, type NowColumn } from './now-column';
@@ -11,7 +11,7 @@ import type { PastLine } from './past-lines';
 import { pastScale } from './past-scale';
 import { nowTags } from './past-tags';
 
-const money = (rate: string, amount = '1000'): MoneyRate => ({ rate: cutRateOf(rate), amount });
+const money = (rate: string, amount = '1000'): MoneyRate => ({ rate: rateOf(rate), amount });
 const valueOf = (businessId: string, bid: MoneyRate | null, offer: MoneyRate | null): OwnValue => ({
   businessId,
   name: `업체 ${businessId}`,
@@ -103,7 +103,7 @@ describe('지난 낙찰의 이번 열', () => {
       valueOf('1', money('8.8'), money('91.4', '900')),
       valueOf('2', null, money('87.1'))
     ]);
-    const round = { floor: cutRateOf('89'), win: { rate: cutRateOf('89.2') } } as Round;
+    const round = { floor: rateOf('89'), win: { rate: rateOf('89.2') } } as Round;
     const scale = pastScale({ rounds: [round], height: 400, also: nowSpan(now) });
     expect([now.eatbid, now.others[0]?.rate].map((rate) => scale.placeNow(rate!)?.beyond)).toEqual([
       null,

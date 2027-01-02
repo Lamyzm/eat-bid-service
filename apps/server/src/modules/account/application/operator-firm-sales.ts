@@ -5,6 +5,7 @@
  * 왜 `영업 안 함`을 켜면 다시 연락할 날을 같은 거래로 비우는가: 켠 업체는 할 일 다시 연락에서 빠진다. 날을 남겨 두면 끈 날 묵은 약속이 지난 날로
  * 한꺼번에 되살아난다. 그래서 켜는 줄과 날 비우기 줄을 연락 기록과 같은 업체 잠금 아래 한 거래로 쓴다 — 동시에 남긴 기록이 새 날을 다시 잡지 못한다.
  */
+import type { OperatorFirmPhoneSource } from "@eatbid/contracts";
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -24,6 +25,11 @@ export type OperatorFirmDeclineChangeRecord =
 export interface OperatorFirmPhoneRecord {
   readonly phoneNumber: string;
   readonly updatedAt: Temporal.Instant;
+}
+
+export interface OperatorFirmPhoneInput {
+  readonly phoneNumber: string;
+  readonly source: OperatorFirmPhoneSource | null;
 }
 
 /** 업체에 매인 운영 사실이다. 우리 고객은 이용권 판정이 필요해 use case가 따로 붙인다. */
@@ -46,12 +52,13 @@ export interface OperatorFirmSalesStore {
   /** 업체(`core.supplier_party`)가 없으면 null이다. */
   read(supplierPartyId: bigint, declineLimit: number): Promise<OperatorFirmSalesRow | null>;
   /**
-   * 업체를 연락 기록과 같은 잠금으로 잡고 지금 값과 다를 때만 한 줄을 남긴다. 켜는 줄이면 같은 거래로 다시 연락할 날을 비운다(잡힌 날이 있을 때만).
+   * 업체를 연락 기록과 같은 잠금으로 잡고 지금 값과 다를 때만 한 줄을 남긴다. 켜는 줄이면 같은 거래로 다시 연락할 날을 비우고(잡힌 날이
+   * 있을 때만), 연락할 업체 목록과 맡은 사람에서도 뺀다(ADR 0158 결정 5).
    * 업체가 없으면 false다.
    */
   setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean>;
-  /** 현재값 한 줄을 덮어쓴다. 업체가 없으면 false다. */
-  setPhone(supplierPartyId: bigint, phoneNumber: string, actorPrincipalId: bigint): Promise<boolean>;
+  /** 현재값 한 줄을 덮어쓴다. 얻은 곳을 모르면 비운다 — 앞 번호의 얻은 곳을 새 번호에 물려주지 않는다. 업체가 없으면 false다. */
+  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint): Promise<boolean>;
   /** 줄을 지운다. 이미 없으면 그대로다. 업체가 없으면 false다. */
   clearPhone(supplierPartyId: bigint): Promise<boolean>;
 }
@@ -118,8 +125,8 @@ export class OperatorFirmSales {
     return this.write(() => this.store.setDecline(supplierPartyId, input, actorPrincipalId), supplierPartyId);
   }
 
-  setPhone(supplierPartyId: bigint, phoneNumber: string, actorPrincipalId: bigint): FirmEffect {
-    return this.write(() => this.store.setPhone(supplierPartyId, phoneNumber, actorPrincipalId), supplierPartyId);
+  setPhone(supplierPartyId: bigint, input: OperatorFirmPhoneInput, actorPrincipalId: bigint): FirmEffect {
+    return this.write(() => this.store.setPhone(supplierPartyId, input, actorPrincipalId), supplierPartyId);
   }
 
   clearPhone(supplierPartyId: bigint): FirmEffect {

@@ -42,7 +42,7 @@ review_trigger: admin-menu-added-or-operator-task-added
 | 텔레그램 새 고객·만료 7일 전 알림 | 있음 | `app.operator_event` + 감시 CronWorkflow |
 | 업체 둘러보기(어느 업체 값이든 보기)·값 확인·업체 점검 | 있음, 사장님 화면 안 | `/work?firm=`·`/review` 값 확인(#444). 업체 성적과 다시 계산한 성적은 운영 `/admin/firms/[id]/review`로 옮겼다(#1176) |
 | 시장 자리 발급·연장·회수 | 서버 API만, 화면 없음 | `operator-market-seat` — ADR 0089로 판정에서 빠짐 |
-| 같은 번호 연결 계정·학습 업체 지정·학습 값 스위치 | 서버 API, 화면 일부 | `operator-number-link`·`operator-learned-pick` |
+| 학습 업체 지정·학습 값 스위치 | 서버 API, 화면 일부(같은 번호 연결 계정은 #1594가 지웠다) | `learned-firm-designation`·`operator-learned-pick` |
 | 중복 투찰 | 설계만 | admin-area §8 |
 | `/admin` 첫 화면 | 고객 목록으로 넘김 | `admin/page.tsx` |
 | 가입 신청 표·문의 표·고객 메모 표·입금 내역 표·영업 단계 | 없음 | 메모는 이용권 줄·이용권 사건의 `memo`뿐 |
@@ -83,7 +83,8 @@ review_trigger: admin-menu-added-or-operator-task-added
   할 일        /admin                          첫 화면. 사실에서 생긴 할 일 한 목록
   고객         /admin/customers                 계정 한 줄(admin-area §7)
                /admin/customers/[workspaceId]   고객 한 명(admin-area §6) + 연락 기록 판(이 문서 §5.3)
-  업체         /admin/firms                     참가제한지역 골라 업체 목록(첫 꼴) → #553 전국 목록·지도(D7)
+  업체         /admin/firms                     전화할 곳(운영자가 함께 쓰는 목록, #1689)
+               /admin/firms/find                업체 찾기(전국 목록, #1676)
                /admin/firms/[supplierPartyId]   업체 한 곳(운영 판 + 업체 장부, #554 뒤 상세 본문)
   중복 투찰    /admin/overlap                   admin-area §8
   설정         /admin/settings                  admin-area §9.1
@@ -179,6 +180,9 @@ ADR 0089 뒤로 값을 받는 조건은 이용권 하나이고 시장 자리는 
 - 문의 창구가 정해지면(#560) 받은 문의를 여기에 옮겨 적는다. 창구 쪽 링크를 글에 붙일 수 있다.
 
 ### 5.4 업체 `/admin/firms`
+
+> 2027-01부터 이 절의 화면 꼴은 `전화할 곳`(`/admin/firms`), `업체 찾기`(`/admin/firms/find`), `업체 한 곳`(`/admin/firms/[supplierPartyId]`) 세 화면이 대신한다(#1676·#1689, ADR 0158).
+> 기준 시안은 [`design-sources.md`](../design-sources.md), 쓰는 말은 [`ui-words.md`](../ui-words.md)가 소유한다. 아래는 처음 설계의 기록이고, 업체 기록과 고객 기록을 합치지 않는 규칙은 그대로다.
 
 영업은 첫 달부터 어드민 안에서 시작돼야 한다. 그러려면 **영업할 업체를 고르는 목록, 한 곳에 적는 자리, 들어가는 길**이 함께 있어야 한다. #553 전국 목록(mart → 목록)을 기다리지 않고
 이미 있는 투찰 사실로 첫 꼴을 만든다(spec §4 순서 5, 영업 시작 전에 끝냄).

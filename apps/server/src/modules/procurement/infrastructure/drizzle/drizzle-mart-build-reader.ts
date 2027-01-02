@@ -26,6 +26,7 @@ export function activeMartBuildId(martName: string): SQL {
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
 type MartBuildLineageRow = Readonly<{
+  mart_name: string;
   build_id: string | bigint;
   source_release_id: string;
   calc_version: string;
@@ -87,8 +88,21 @@ export async function readActiveMartBuildLineage(
   martName: string,
   withItemWords = false,
 ): Promise<MartBuildLineage | null> {
+  return (await readActiveMartBuildLineages(database, [martName], withItemWords)).get(martName) ?? null;
+}
+
+/**
+ * 한 조회가 mart 둘 이상을 읽을 때 그 계보를 한 문장으로 읽는다. 따로 물으면 요청마다 SQL이 mart 수만큼 늘고, 두 문장 사이에 build가 바뀔 수 있다.
+ * 활성 build가 없는 mart는 결과에 없다.
+ */
+export async function readActiveMartBuildLineages(
+  database: AuctionReadDatabase,
+  martNames: readonly string[],
+  withItemWords = false,
+): Promise<ReadonlyMap<string, MartBuildLineage>> {
   const result = await database.execute(sql`
     select
+      build.mart_name,
       build.build_id,
       build.source_release_id,
       build.calc_version,
@@ -101,11 +115,13 @@ export async function readActiveMartBuildLineage(
         limit 1) as coverage
       ${withItemWords ? sql`, ${buildItemWordsVersion(sql`build.build_id`)} as item_words_version` : sql``}
     from mart.build build
-    where build.mart_name = ${martName} and build.status = 'active'
+    where build.mart_name in (${sql.join(martNames.map((martName) => sql`${martName}`), sql`, `)}) and build.status = 'active'
   `);
   const rows = Array.isArray(result) ? result as ReadonlyArray<MartBuildLineageRow> : [];
-  const row = rows[0];
-  if (row === undefined) return null;
+  return new Map(rows.map((row) => [row.mart_name, lineageOf(row, withItemWords)]));
+}
+
+function lineageOf(row: MartBuildLineageRow, withItemWords: boolean): MartBuildLineage {
   const computedAt = postgresInstant(row.computed_at);
   // `status = 'active'`는 `computed_at is not null`을 이미 요구한다. 그래도 없으면 계보가 깨진 것이다.
   if (computedAt === null) throw new TypeError("Active mart build has no computed timestamp");

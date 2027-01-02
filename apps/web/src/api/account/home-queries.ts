@@ -2,20 +2,13 @@
  * @module 책임: 홈 펼침판 조회의 query key와 queryOptions를 계정 개인 하위 트리 아래에서 소유한다. RSC는 같은 key로 기본 칸의 첫 읽기를
  * 넘기고(`HydrationBoundary`), 브라우저는 사업장을 바꾸거나 칸을 펼칠 때 같은 key로 읽는다(#1179).
  */
-import {
-  infiniteQueryOptions,
-  keepPreviousData,
-  queryOptions,
-  skipToken
-} from '@tanstack/react-query';
-import type { ValueMethod } from '@eatbid/contracts/api/v1/me';
+import { keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import {
   getMyHomeWith,
   getMyResultDayWith,
   getMyResultMonthWith,
-  getMyValueMethodWinsWith,
   getMyWinnerRankingWith
 } from './home';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
@@ -33,20 +26,6 @@ export const myHomeQueryKeys = {
     [...myHomeQueryKeys.root(scope), 'summary', sorted(businessIds)] as const,
   ranking: (scope: PrivateWorkspaceScope, businessIds: readonly string[], cumulative: boolean) =>
     [...myHomeQueryKeys.root(scope), 'ranking', sorted(businessIds), cumulative] as const,
-  /** @param month null이면 최근 1년이다. */
-  methods: (
-    scope: PrivateWorkspaceScope,
-    businessIds: readonly string[],
-    method: ValueMethod,
-    month: string | null = null
-  ) =>
-    [
-      ...myHomeQueryKeys.root(scope),
-      'methods',
-      sorted(businessIds),
-      method,
-      ...(month === null ? [] : [month])
-    ] as const,
   month: (scope: PrivateWorkspaceScope, businessIds: readonly string[], month: string) =>
     [...myHomeQueryKeys.root(scope), 'month', sorted(businessIds), month] as const,
   day: (scope: PrivateWorkspaceScope, businessIds: readonly string[], day: string) =>
@@ -76,29 +55,6 @@ export function createMyHomeQueries(request: ContractRequest) {
         queryKey: myHomeQueryKeys.ranking(scope, businessIds, cumulative),
         queryFn: ({ signal }) =>
           getMyWinnerRankingWith(request, { businessIds, cumulative, signal }),
-        placeholderData: keepPreviousData
-      });
-    },
-    /** 넣을 공고와 홈의 기본은 최근 1년이다. 홈에서 달을 고르면 그달의 목록을 따로 읽는다(#1508). */
-    methods(
-      scope: PrivateWorkspaceScope,
-      businessIds: readonly string[],
-      method: ValueMethod,
-      month: string | null = null
-    ) {
-      return infiniteQueryOptions({
-        queryKey: myHomeQueryKeys.methods(scope, businessIds, method, month),
-        queryFn: ({ pageParam, signal }) =>
-          getMyValueMethodWinsWith(request, {
-            businessIds,
-            missedMethod: method,
-            month,
-            ...(pageParam === null ? {} : { cursor: pageParam }),
-            signal
-          }),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) =>
-          last.kind === 'methods' ? (last.response.missed?.nextCursor ?? null) : null,
         placeholderData: keepPreviousData
       });
     },

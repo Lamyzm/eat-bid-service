@@ -66,10 +66,7 @@ export function PastExpand({
   readonly moreLabel: string;
   readonly plot: PlotProps;
   /** 주어진 공고로 범례 건수를 다시 센다(가운데 값은 그대로 받는다). 확대하면 보이는 기간 안 공고만 넘긴다. */
-  readonly legendOf: (
-    rows: readonly PastRow[],
-    medianPp: string | null
-  ) => readonly PlotLegendRow[];
+  readonly legendOf: (rows: readonly PastRow[]) => readonly PlotLegendRow[];
 }) {
   const full: XDomain = [from, to];
   const zoom = useZoomDomain(full, MIN_SPAN_MS);
@@ -141,10 +138,7 @@ export function PastExpand({
           to={end}
           top={plot.top}
           // 범례 건수는 보이는 기간 안에서만 센다 — 확대한 판에 범위 밖 공고까지 세면 그림과 맞지 않는다. 위 끝 밖 건수는 그림이 같은 기간으로 센다.
-          legend={[
-            ...(zoom.zoomed ? legendOf(inside, plot.medianPp) : plot.legend),
-            nationalLegend
-          ]}
+          legend={[...(zoom.zoomed ? legendOf(inside) : plot.legend), nationalLegend]}
           fill={{ minHeight: EXPAND_PLOT_MIN_PX }}
           haze={ready === null || !national.filter.on ? null : ready.points}
           trends={trends}

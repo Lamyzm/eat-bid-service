@@ -1,5 +1,5 @@
 /** @module 책임: `놓쳤지만 eatbid면 낙찰`의 펼친 모습 — 건수와 달마다 막대, 공고마다 견준 값 — 을 그린다. */
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
 
@@ -25,7 +25,7 @@ export default function WhatFull() {
             <SheetRow
               key={notice.key}
               name={notice.school}
-              value={`eatbid ${formatBidValuePercent(notice.eatbid)}`}
+              value={`eatbid ${formatValuePercent(notice.eatbid)}`}
               detail={
                 <>
                   <span>{notice.date}</span>

@@ -7,12 +7,17 @@ import { LongComputation } from "../../../../../platform/event-loop/long-computa
 import { kstMonthStart } from "../../../domain/kst-month";
 import { pastValuesOf, type PastNotice, type PastRoundValues } from "../domain/past-value-split";
 import { bidCountIn, countingMonthsOf, type CountingMonths, type FirmBidMonth, type TicketNotice } from "../domain/ticket-notice-fit";
-import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastGroup, type PastRound, type PastSplitTarget } from "./past-rounds";
+import { groupedBy } from "./grouped-by";
+import { needsLists, needsOrder, pastRoundOf, valuesWithoutNotice, type PastAccountFirm, type PastRound, type PastSplitTarget } from "./past-rounds";
 import type { TicketStore } from "./ticket-store";
 
 export interface PastSplitQuery {
-  /** 묻는 계정의 사업장이 든 묶음 전부다. 어느 계정에서 물어도 같은 값이 나오게 계정이 아니라 묶음으로 정한다. */
-  readonly groups: readonly PastGroup[];
+  /** 묻는 계정이다. 저장된 번호를 이 계정이 봤는지 가린다. */
+  readonly workspaceId: bigint;
+  /** 묻는 계정의 업체 전부다. 번호 없는 공고의 값은 이 업체들끼리만 겹치지 않게 정한다(ADR 0156). */
+  readonly firms: readonly PastAccountFirm[];
+  /** 묻는 계정에서 업체로 이어지지 않은 사업장의 번호다. 값은 내지 않고 이 계정이 번호를 본 공고인지 가릴 때 쓴다. */
+  readonly unlinkedNumbers: readonly string[];
   /** 공고마다의 K2를 읽은 재생 성적 build다. 값 목록도 이 build에서 읽는다. */
   readonly scoreBuildId: bigint | null;
   readonly targets: readonly PastSplitTarget[];
@@ -41,29 +46,31 @@ export interface PastNoticeReader {
   }, work: LongComputation): Promise<ReadonlyMap<bigint, ReadonlyMap<bigint, readonly number[]>>>;
 }
 
-type OrderingStore = Pick<TicketStore, "readTickets" | "readNotices" | "readBidMonths">;
+type OrderingStore = Pick<TicketStore, "readTickets" | "readSeenLines" | "readNotices" | "readBidMonths">;
 /** 공고 하나에서 업체마다의 횟수를 내는 함수를 만든다. */
 type BidCountsOf = (auctionAttemptId: bigint) => (supplierPartyId: bigint) => number;
 
 export class ComputedPastSplits implements PastSplits {
   constructor(private readonly snapshot: UnitOfWork, private readonly reader: PastNoticeReader, private readonly store: OrderingStore) {}
 
-  async resolve({ groups, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
+  async resolve({ workspaceId, firms, unlinkedNumbers, scoreBuildId, targets }: PastSplitQuery): Promise<ReadonlyMap<bigint, PastSplit>> {
     if (targets.length === 0) return new Map();
-    const supplierPartyIds = groups.flatMap((group) => group.firms.map((firm) => firm.supplierPartyId));
+    const supplierPartyIds = firms.map((firm) => firm.supplierPartyId);
     const known = new Map<bigint, PastSplit>();
     // 같은 공고를 물은 요청들이 이 계산 하나를 함께 기다린다. 한 요청이 떠나도 멈추지 않게 취소 신호 없이 차례만 나눈다.
     const work = new LongComputation();
     const { waiting, notices, lists, bidCountsOf } = await this.snapshot.run(async (handle) => {
       const tickets = groupedBy(await this.store.readTickets(handle, {
         auctionAttemptIds: targets.map((target) => target.auctionAttemptId),
-        groupWorkspaceIds: groups.map((group) => group.workspaceId),
-        businessNumbers: groups.flatMap((group) => group.firms.flatMap((firm) => firm.businessNumbers)),
+        businessNumbers: [...firms.flatMap((firm) => firm.businessNumbers), ...unlinkedNumbers],
       }, work), (ticket) => ticket.auctionAttemptId);
+      const seen = groupedBy(tickets.size === 0 ? [] : await this.store.readSeenLines(handle, {
+        workspaceId, auctionAttemptIds: [...tickets.keys()],
+      }, work), (line) => line.auctionAttemptId);
       const rounds: PastRound[] = [];
       for (const target of targets) {
         if (work.due()) await work.turn();
-        const round = pastRoundOf(groups, target, tickets.get(target.auctionAttemptId) ?? []);
+        const round = pastRoundOf(firms, target, tickets.get(target.auctionAttemptId) ?? [], seen.get(target.auctionAttemptId) ?? []);
         const answer = valuesWithoutNotice(round);
         if (answer === null) rounds.push(round);
         else known.set(target.auctionAttemptId, answer);
@@ -79,14 +86,14 @@ export class ComputedPastSplits implements PastSplits {
       };
     });
     const byId = new Map(notices.map((notice) => [notice.auctionAttemptId, notice]));
-    for (const { target, groups: grouped } of waiting) {
+    for (const { target, account } of waiting) {
       if (work.due()) await work.turn();
       const { auctionAttemptId } = target;
       const notice = byId.get(auctionAttemptId);
       const cellsOf = lists.get(auctionAttemptId);
       known.set(auctionAttemptId, notice === undefined ? null : pastValuesOf({
         notice,
-        groups: grouped.map((group) => ({ ...group, firms: group.firms.map((firm) => ({ ...firm, cells: cellsOf?.get(firm.supplierPartyId) ?? null })) })),
+        account: { ...account, firms: account.firms.map((firm) => ({ ...firm, cells: cellsOf?.get(firm.supplierPartyId) ?? null })) },
         bidCountOf: bidCountsOf(auctionAttemptId),
       }));
     }
@@ -136,16 +143,6 @@ function bidCountsIn(notices: readonly CountedNotice[], bids: readonly FirmBidMo
       return count;
     };
   };
-}
-
-function groupedBy<Item>(items: readonly Item[], keyOf: (item: Item) => bigint): ReadonlyMap<bigint, readonly Item[]> {
-  const found = new Map<bigint, Item[]>();
-  for (const item of items) {
-    const known = found.get(keyOf(item));
-    if (known === undefined) found.set(keyOf(item), [item]);
-    else known.push(item);
-  }
-  return found;
 }
 
 const auctionOf = (round: PastRound): bigint => round.target.auctionAttemptId;

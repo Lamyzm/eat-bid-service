@@ -3,6 +3,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { fetchRoute } from './support/fetch-route';
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 /** 노트북에서 크롬 창을 띄웠을 때, 흔한 모니터, 넓은 모니터다. */
@@ -159,6 +161,40 @@ test('읽던 글이나 설치 안내에서 로고 옆 도움말을 누르면 첫
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('도움말');
     }
   }
+});
+
+test('본문이 붙기 전에 로고 옆 도움말을 눌러도 첫 화면으로 돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  // 도움말 본문의 조각만 붙잡아, 머리 링크는 붙고 `/help` 링크를 가로채는 effect는 아직 없는 틈을 만든다(#1679).
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  let held = 0;
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    const response = await fetchRoute(route);
+    if ((await response.text()).includes('eatbid:help-select')) {
+      held += 1;
+      await gate;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto('/help#extend', { waitUntil: 'commit' });
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await page.waitForFunction(() => {
+    const link = document.querySelector('header a[href="/help"]');
+    return link !== null && Object.keys(link).some((key) => key.startsWith('__reactProps'));
+  });
+  await page.evaluate(() => Object.assign(window, { eatbidSameDocument: true }));
+  await expect(page.locator('[data-slot="help-selection"]')).not.toHaveAttribute('data-hydrated');
+  await page.getByRole('banner').getByRole('link', { name: '도움말' }).click();
+  release();
+  await expect(page).toHaveURL(/\/help$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('도움말');
+  // 문서를 새로 읽었다면 이 틈을 지나지 않은 것이다.
+  expect(await page.evaluate(() => 'eatbidSameDocument' in window)).toBe(true);
+  expect(errors.filter((text) => text.includes('useInsertionEffect'))).toEqual([]);
 });
 
 test('첫 화면에서 로고 옆 도움말을 누르면 적은 글만 지우고 기록은 쌓지 않는다', async ({

@@ -10,6 +10,9 @@ import type {
   OpenAuctionReader,
   OpenAuctionRecord,
 } from "../modules/procurement/application/open-auction-reader";
+import type { AccountRepository } from "../modules/account/application/account-repository";
+import type { NoticeSeatReader } from "../modules/entitlement/shared/notice-seats/application/notice-seat-reader";
+import { noticeSeatReaderFor } from "../../fixtures/amount-access.fixture";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
 const record: OpenAuctionRecord = {
@@ -68,7 +71,11 @@ const environment = parseEnvironment({
 const listPath = (query?: Parameters<typeof auctionV1Operations.listOpen.buildPath>[0]["query"]): string =>
   auctionV1Operations.listOpen.buildPath({ path: {}, query });
 
-async function withServer(reader: OpenAuctionReader, run: (server: Server) => Promise<void>): Promise<void> {
+async function withServer(
+  reader: OpenAuctionReader,
+  run: (server: Server) => Promise<void>,
+  account: { readonly accountRepository?: AccountRepository; readonly noticeSeatReader?: NoticeSeatReader } = {},
+): Promise<void> {
   const runtime = await createApp({
     environment,
     logWriter: () => undefined,
@@ -76,6 +83,7 @@ async function withServer(reader: OpenAuctionReader, run: (server: Server) => Pr
     openAuctionReader: reader,
     clock: fixedClock(NOW),
     sessionAuthenticator: signedInSessionAuthenticator,
+    ...account,
   } as never);
   const server = await runtime.listen(0, "127.0.0.1");
   try {
@@ -378,6 +386,58 @@ describe("넣을 공고 좁히기 opt-in HTTP 경로(#1246)", () => {
       }
       expect(Object.keys(plain.body.auctions[0])).not.toContain("opensAt");
       expect(Object.keys(plain.body.meta)).not.toContain("floorRate");
+    });
+  });
+
+  test("eligibilityScope=mine을 보낸 요청만 계정의 자리 지역으로 좁히고, 자리가 없거나 계정을 만들기 전이면 좁히지 않는다", async () => {
+    const observed: OpenAuctionQuery[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        observed.push(query);
+        return {
+          kind: "page",
+          page: {
+            auctions: [record], nextCursor: null, sampleCount: 1, eligibilityMatchedCount: 0, eligibilityUnobservedCount: 0,
+            snapshotLineage: lineage, orgSummaryLineage: lineage,
+          },
+        };
+      },
+    };
+    const principal = { principalId: 11n, workspace: { workspaceId: 7n, name: "내 워크스페이스", role: "owner" as const } };
+    const account = (found: typeof principal | null) => ({ findPrincipalBySubject: async () => found }) as unknown as AccountRepository;
+    const seated = noticeSeatReaderFor(["15653"], new Map([[1n, ["15000"]], [2n, ["15660"]]]));
+
+    await withServer(reader, async (server) => {
+      const narrowed = await request(server).get(listPath({ eligibilityScope: "mine", eligibilityArea: ["9101"] }));
+      expect(narrowed.status).toBe(200);
+      // 도 전체 공고는 김해 자리에도 열리고, 양산 공고는 열리지 않는다. 사용자가 고른 지역은 그대로 함께 걸린다.
+      expect(observed[0]).toMatchObject({ seatAreaCodeValueIds: [15653n, 15000n], eligibilityAreaCodeValueIds: [9101n] });
+      expect(narrowed.body.meta.eligibilityScope).toBe("mine");
+      const plain = await request(server).get(listPath());
+      expect("seatAreaCodeValueIds" in observed[1]!).toBe(false);
+      expect("eligibilityScope" in plain.body.meta).toBe(false);
+    }, { accountRepository: account(principal), noticeSeatReader: seated });
+
+    for (const wiring of [
+      { accountRepository: account(principal), noticeSeatReader: noticeSeatReaderFor([]) },
+      { accountRepository: account(null), noticeSeatReader: seated },
+    ]) {
+      await withServer(reader, async (server) => {
+        const response = await request(server).get(listPath({ eligibilityScope: "mine" }));
+        expect(response.status).toBe(200);
+        expect("seatAreaCodeValueIds" in observed.at(-1)!).toBe(false);
+        expect("eligibilityScope" in response.body.meta).toBe(false);
+      }, wiring);
+    }
+
+    const before = observed.length;
+    await withServer(reader, async (server) => {
+      const failed = await request(server).get(listPath({ eligibilityScope: "mine" }));
+      expect(failed.status).toBe(503);
+      expect(observed).toHaveLength(before);
+    }, {
+      accountRepository: account(principal),
+      noticeSeatReader: { ...seated, readCatalog: async () => { throw new Error("offline"); } },
     });
   });
 

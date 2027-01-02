@@ -4,7 +4,8 @@
  */
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { isSameValue } from '@/entities/own-value/utils/own-value';
+import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
 
 import type { LineNotice } from './day-notices';
 import { absentWord, noticeWord, resultWord, type NoticeWord } from './notice-word';
@@ -37,15 +38,15 @@ function suggestedValue(row: NoticeValueRowWire | null, businessId: string) {
   const cell = row?.businesses.find((business) => business.businessId === businessId)?.cell;
   return cell?.state === 'value'
     ? {
-        percent: formatBidValuePercent(cell.position.baseRelativeRate.value),
-        amount: cell.position.amount.amount
+        percent: formatValuePercent(cell.position.baseRelativeRate.value),
+        won: wonDigits(cell.position.amount.amount)
       }
     : null;
 }
 
 function businessValue(
   businessId: string,
-  { bids, result: opened }: LineNotice,
+  { bids }: LineNotice,
   row: NoticeValueRowWire | null
 ): BusinessValue | null {
   const bid = bids.find((candidate) => candidate.businessId === businessId);
@@ -54,13 +55,9 @@ function businessValue(
     return suggested === null
       ? null
       : { businessId, isEntered: false, percent: suggested.percent, suggested: null, result: null };
-  // 개찰 전에는 추천과 나란히 서므로 끝자리를 추천과 같이 버린다. 반올림하면 추천대로 넣은 값이 0.001 다르게 보인다. 개찰한 뒤에는 추천이 없고 다른 칸과 결과 화면의
-  // 같은 값과 견주므로 그곳처럼 반올림한다.
-  const format = opened === null ? formatBidValuePercent : formatValuePercent;
-  const percent = bid.rate === null ? null : format(bid.rate);
-  // 추천은 원 단위로 맞춘 금액이라 추천대로 넣어도 %의 끝자리가 다를 수 있다. 금액을 알면 금액으로 견준다.
-  const isSame =
-    suggested === null || suggested.percent === percent || suggested.amount === bid.amount;
+  const percent = bid.rate === null ? null : formatValuePercent(bid.rate);
+  const won = bid.amount === null ? null : wonDigits(bid.amount);
+  const isSame = suggested === null || isSameValue({ percent, won }, suggested);
   return {
     businessId,
     isEntered: true,

@@ -95,7 +95,8 @@ export const FACETS = {
 
 export const BASIS: AreaBasis = {
   recent: [AREAS.gimhae].map(areaOf),
-  catalog: [AREAS.gyeongnam, AREAS.gimhae, AREAS.changwon, AREAS.busan, AREAS.gangseo].map(areaOf)
+  catalog: [AREAS.gyeongnam, AREAS.gimhae, AREAS.changwon, AREAS.busan, AREAS.gangseo].map(areaOf),
+  nationwide: []
 };
 
 export const CATALOG = {

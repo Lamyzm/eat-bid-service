@@ -14,8 +14,8 @@ import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
-import { toggleArea, type Area } from '@/entities/open-notice/utils/areas';
-import { areaChange } from '@/app/(workspace)/work/_utils/notice-change';
+import type { Area } from '@/entities/open-notice/utils/areas';
+import { areaToggle } from '@/app/(workspace)/work/_utils/notice-change';
 import {
   areaButtons,
   countNote,
@@ -45,18 +45,10 @@ function AreaPicker({
 }) {
   const { change } = useNoticeSearch();
   const [look, setLook] = useState(() => firstSido(summary));
-  const { areas, basis, filter } = summary;
+  const { areas } = summary;
   const sidos = sidoViews(summary);
   const recent = recentButtons(summary);
-  const toggle = (area: Area) => {
-    const next = toggleArea(
-      { chosen: filter.search.area, without: filter.search.without },
-      areas,
-      area,
-      basis
-    );
-    change(areaChange(next, basis));
-  };
+  const toggle = (area: Area) => change(areaToggle(summary, area));
   return (
     <TileFull>
       <Refreshing active={refreshing}>

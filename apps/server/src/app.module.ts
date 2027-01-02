@@ -27,9 +27,14 @@ import type { ResultSeenCursorReader, ResultSeenCursorStore } from "./modules/ac
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
+import { OperatorCallScriptModule } from "./modules/account/operator-call-script/operator-call-script.module";
+import { OperatorFirmCallModule } from "./modules/account/operator-firm-call/operator-firm-call.module";
+import { OperatorFirmListModule } from "./modules/account/operator-firm-list/operator-firm-list.module";
 import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
+import type { NoticeSeatReader } from "./modules/entitlement/shared/notice-seats/application/notice-seat-reader";
+import { NoticeSeatsModule } from "./modules/entitlement/shared/notice-seats/notice-seats.module";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
@@ -100,9 +105,13 @@ export class AppModule {
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
         HealthModule.forState(runtime.readiness),
+        NoticeSeatsModule.forRuntime({ reader: runtime.noticeSeatReader }),
         ExtensionModule,
         AccountModule,
         OperatorTaskModule,
+        OperatorFirmListModule,
+        OperatorFirmCallModule,
+        OperatorCallScriptModule,
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,
@@ -134,6 +143,7 @@ export interface AppModuleRuntime {
   readonly readinessReader?: ReadinessReader;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
+  readonly noticeSeatReader?: NoticeSeatReader;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;

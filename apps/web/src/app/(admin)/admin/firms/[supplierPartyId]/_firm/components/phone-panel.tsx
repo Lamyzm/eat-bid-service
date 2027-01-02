@@ -1,106 +1,184 @@
 /**
- * @module 책임: 운영자가 적는 업체 전화번호 판 — 지금 번호, 적기·비우기, 번호를 찾을 지도 검색 링크(새 창) — 을 그린다(admin-ia spec §1.4,
- * README §5.4). 현재값만 두고 이력은 없다. 전화 걸기·문자 단추는 없다. 번호 칸의 값과 저장·비우기 연결은 `useFirmPhoneForm`이 소유한다
- * (ADR 0023, #868).
+ * @module 책임: 운영자가 적는 업체 전화번호 판을 그린다. 번호가 있으면 번호와 출처를, 없거나 고치는 중이면 적는 폼을 보인다(admin-ia spec §1.4, #1689).
+ * 지금 번호 하나만 두고 이력은 없다.
  */
 'use client';
 
-import type { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
-import type { OperatorFirmPhone } from '@/api/operator';
-import { Icons } from '@/shared/ui/icons';
+import type { OperatorCallFirm } from '@/api/operator-calls';
+import { FIRM_PHONE_ANCHOR } from '@/routing/admin';
+import { dateText } from '@/shared/lib/kst-text';
+import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
-import { useFirmPhoneForm } from '../hooks/use-firm-phone-form';
-import { firmPhoneError } from '../utils/firm-phone';
-import type { MapSearch } from '../utils/present-firm';
+import { useClearPhone, useSetPhone } from '../hooks/use-firm';
+import { useReplacementFocus } from '../hooks/use-replacement-focus';
+import type { PhoneSearch as Search } from '../utils/phone-search';
+import { phoneSourceText } from '../utils/phone-source';
+import { PhoneClearConfirm } from './phone-clear-confirm';
+import { PhoneForm } from './phone-form';
+import { MapLink, PhoneSearch } from './phone-search';
 
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
+type Phone = NonNullable<OperatorCallFirm['phone']>;
+
 interface PhonePanelProps {
   readonly supplierPartyId: string;
-  readonly phone: OperatorFirmPhone | null;
-  readonly mapSearch: MapSearch | null;
-  readonly today: Temporal.PlainDate;
+  readonly phone: Phone | null;
+  readonly search: Search;
 }
 
-export function PhonePanel({ supplierPartyId, phone, mapSearch, today }: PhonePanelProps) {
+export function PhonePanel({ supplierPartyId, phone: latest, search }: PhonePanelProps) {
   const id = useId();
-  const { form, saving, clearing, failed, clearNumber } = useFirmPhoneForm(supplierPartyId, phone);
-  // 비우면 `비우기` 단추가 사라진다. 초점은 번호 칸으로 옮긴다.
-  const numberInput = useRef<HTMLInputElement>(null);
+  const save = useSetPhone(supplierPartyId);
+  const clear = useClearPhone(supplierPartyId);
+  /** 적기 시작할 때의 번호다. 적지 않으면 null이다. 적는 사이 다른 운영자가 번호를 바꿔도 칸과 적던 글이 사라지지 않는다. */
+  const [draftOf, setDraftOf] = useState<{ readonly phone: Phone | null } | null>(null);
+  const { phone } = draftOf ?? { phone: latest };
+  const changedElsewhere = latest?.updatedAt !== phone?.updatedAt;
+  const [asking, setAsking] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const busy = save.isPending || clear.isPending;
+  const showing = phone === null ? 'new' : draftOf === null ? 'number' : 'edit';
+  const { replacement, expectChange, forgetChange } = useReplacementFocus(showing);
+  const show = (editing: boolean) => {
+    expectChange();
+    setDraftOf(editing ? { phone } : null);
+  };
+  const settle = { onSuccess: () => setDraftOf(null), onError: forgetChange };
 
+  // `번호 적기`를 눌러 온 사람은 바로 번호를 적는다.
+  useEffect(() => {
+    if (window.location.hash !== `#${FIRM_PHONE_ANCHOR}`) return;
+    panel.current?.querySelector('input')?.focus();
+  }, []);
+
+  const [map] = search.maps;
   return (
     <section
+      ref={panel}
+      id={FIRM_PHONE_ANCHOR}
       aria-labelledby={`${id}-title`}
-      className='grid gap-2.5 rounded-panel bg-panel px-3.5 py-4 text-body'
+      className='grid scroll-mt-20 content-start gap-3 rounded-panel bg-panel px-4 py-4 text-body'
     >
       <h2 id={`${id}-title`} className='font-bold'>
         전화번호
       </h2>
-      <form.AppForm>
-        <form.FormFrame blocked={saving} aria-label='업체 전화번호 저장' className='grid gap-2'>
-          <form.AppField
-            name='number'
-            validators={{ onSubmit: ({ value }) => firmPhoneError(value) }}
+      {phone !== null && showing === 'number' ? (
+        <>
+          <div className='grid gap-1'>
+            <p className='text-stat-name font-extrabold tracking-tight tabular-nums'>
+              {phone.phoneNumber}
+            </p>
+            <PhoneOrigin phone={phone} />
+          </div>
+          <div className='grid grid-cols-2 gap-2'>
+            <Button ref={replacement} variant='outline' onClick={() => show(true)}>
+              번호 고치기
+            </Button>
+            {map === undefined ? null : <MapLink href={map.href}>{map.name}</MapLink>}
+          </div>
+        </>
+      ) : (
+        <>
+          <PhoneSearch search={search} />
+          {changedElsewhere && !busy ? <PhoneElsewhere phone={latest} /> : null}
+          <PhoneForm
+            // 번호를 지우면 빈 칸에서 다시 시작한다.
+            key={showing}
+            phone={phone}
+            numberRef={replacement}
+            saving={save.isPending}
+            blocked={busy}
+            onEdit={() => setDraftOf((started) => started ?? { phone })}
+            onSubmit={(next) => {
+              clear.reset();
+              expectChange();
+              save.mutate(next, settle);
+            }}
+          />
+        </>
+      )}
+      {save.isError || clear.isError ? (
+        <p role='alert' className='text-label text-danger'>
+          {SAVE_FAILED}
+        </p>
+      ) : null}
+      {showing === 'edit' || changedElsewhere ? (
+        <div className='grid grid-cols-2 gap-2'>
+          <Button
+            variant='ghost'
+            disabled={busy}
+            onClick={() => {
+              save.reset();
+              clear.reset();
+              show(false);
+            }}
           >
-            {(field) => (
-              <field.TextField
-                ref={numberInput}
-                label='업체 전화번호'
-                labelClassName='sr-only'
-                inputMode='tel'
-                autoComplete='off'
-                placeholder={phone === null ? '번호 없음' : undefined}
-                actions={
-                  <>
-                    <form.SubmitButton variant='outline' size='sm' loading={saving}>
-                      저장
-                    </form.SubmitButton>
-                    {phone === null ? null : (
-                      <LoadingButton
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        loading={clearing}
-                        onClick={() => clearNumber(() => numberInput.current?.focus())}
-                      >
-                        비우기
-                      </LoadingButton>
-                    )}
-                  </>
-                }
-              />
-            )}
-          </form.AppField>
-          {/* 저장 시각은 칸 설명에 잇지 않는다. 이으면 칸에 들어설 때마다, 틀렸을 때는 오류 바로 뒤에 "… 저장"이 붙어 들린다. */}
+            그대로 두기
+          </Button>
           {phone === null ? null : (
-            <p className='text-label text-ink-3 tabular-nums'>
-              {momentText(phone.updatedAt, today)} 저장
-            </p>
+            <LoadingButton
+              variant='ghost'
+              className='text-ink-2'
+              loading={clear.isPending}
+              disabled={save.isPending}
+              onClick={() => setAsking(true)}
+            >
+              번호 지우기
+            </LoadingButton>
           )}
-          {failed ? (
-            <p role='alert' className='text-label text-danger'>
-              {SAVE_FAILED}
-            </p>
-          ) : null}
-        </form.FormFrame>
-      </form.AppForm>
-      {mapSearch === null ? null : (
-        <a
-          href={mapSearch.href}
-          target='_blank'
-          rel='noopener noreferrer'
-          className='inline-flex items-center gap-1 justify-self-start text-label font-semibold text-brand-strong hover:underline'
-        >
-          지도에서 찾기 · {mapSearch.text}
-          <Icons.externalLink aria-hidden className='size-3.5' />
-          <span className='sr-only'>(새 창)</span>
-        </a>
+        </div>
+      ) : null}
+      {phone === null ? null : (
+        <PhoneClearConfirm
+          open={asking}
+          phoneNumber={phone.phoneNumber}
+          onClose={() => setAsking(false)}
+          onClear={() => {
+            setAsking(false);
+            save.reset();
+            expectChange();
+            clear.mutate(undefined, settle);
+          }}
+        />
       )}
     </section>
+  );
+}
+
+/** 지금 적는 번호를 저장하면 이 번호를 덮는다. */
+function PhoneElsewhere({ phone }: { readonly phone: Phone | null }) {
+  return (
+    <p role='status' className='text-control text-caution'>
+      {phone === null ? (
+        '다른 곳에서 번호를 지웠어요'
+      ) : (
+        <>
+          다른 곳에서 먼저 저장한 번호{' '}
+          <span className='inline-block font-semibold tabular-nums'>{phone.phoneNumber}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** 상대가 어디서 번호를 알았는지 물으면 답할 말이다. 출처를 함께 적기 전의 번호에는 없다. */
+function PhoneOrigin({ phone }: { readonly phone: Phone }) {
+  return (
+    <p className='flex flex-wrap gap-x-3 text-control text-ink-2'>
+      <span>
+        번호 출처{' '}
+        <span className='font-semibold text-ink-1'>
+          {phone.source === null ? '적지 않음' : phoneSourceText(phone.source)}
+        </span>
+      </span>
+      {phone.confirmedOn === null ? null : (
+        <span className='tabular-nums'>{dateText(phone.confirmedOn)} 확인</span>
+      )}
+    </p>
   );
 }

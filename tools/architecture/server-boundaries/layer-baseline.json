@@ -31,7 +31,6 @@
     "src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-national-award-points-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
-    "src/modules/procurement/infrastructure/drizzle/drizzle-number-link-store.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-operator-recent-firm-store.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",
     "src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader.ts -> src/modules/account/infrastructure/drizzle/account-sql.ts",

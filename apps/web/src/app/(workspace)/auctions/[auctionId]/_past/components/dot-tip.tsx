@@ -1,8 +1,8 @@
 /** @module 책임: 공고 비교에서 짚은 업체 점 옆에 등수, 이름, 값, 낙찰과의 차이를 띄운다. 그림 밖으로 나가지 않게 자리를 비킨다. */
 import { nameWidth } from '@/app/(workspace)/auctions/[auctionId]/_utils/label-width';
-import { gapOf } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapSigned } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { placeOf, pointOf, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
-import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import type { CrowdDot } from '../utils/past-crowd';
 
@@ -27,7 +27,7 @@ export function DotTip({
   const value =
     won || round.win === null
       ? formatValuePercent(rate.text)
-      : `${formatValuePercent(rate.text)}, 낙찰보다 ${formatPercentPointDelta(gapOf(rate, round.win.rate).text)}`;
+      : `${formatValuePercent(rate.text)}, 낙찰과 차이 ${gapSigned(gapOf(rate, round.win.rate))}`;
   const wide = Math.max(nameWidth(who), nameWidth(value)) + 22;
   const left = Math.max(2, Math.min(width - wide - 2, dot.x - wide / 2));
   const top = dot.y < 64 ? dot.y + 14 : dot.y - 60;

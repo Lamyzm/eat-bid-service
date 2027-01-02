@@ -1,5 +1,5 @@
 /**
- * @module 책임: 새 업체가 처음 겪는 길(로그인 → 번호 등록 → 운영자 지역·이용권 → 넣을 공고 값)을 실제 Nest·실제 migration DB 위에서
+ * @module 책임: 새 업체가 처음 겪는 길(로그인 → 번호 등록 → 운영자 이용권·지역·자리 → 넣을 공고 값)을 실제 Nest·실제 migration DB 위에서
  * 한 시나리오로 잇고, 화면에서 읽은 값을 확장 검증(apps/extension/e2e/journey.spec.ts)에 넘긴다(#530).
  *
  * 조각마다의 규칙(번호 형식, 이용권 기간, 지역 저장, 값 계산)은 조각 시험이 진다. 여기서는 앞 단계의 결과가 다음 화면에 실제로
@@ -18,6 +18,7 @@ import {
 } from '@eatbid/contracts/api/v1/me';
 import {
   operatorAccountPassV1Operations,
+  operatorAccountSeatV1Operations,
   operatorBusinessAreaV1Operations,
   operatorCustomerV1Operations
 } from '@eatbid/contracts/api/v1/operator';
@@ -36,12 +37,13 @@ type FirmKey = 'many' | 'few' | 'none';
 interface Journey {
   readonly firms: Record<FirmKey, string>;
   readonly areaCodeValueId: string;
+  readonly seatItem: string;
   readonly auctions: Record<
     'floor90' | 'floor88' | 'floor90NoBase',
     { readonly bidNo: string; readonly organization: string }
   >;
-  /** 기록 많은 업체가 하한 90% 공고에 받는 학습 맞춤 값이다. */
-  readonly learnedPercent: string;
+  /** 세 업체가 하한 90% 공고에 받는 값이다. 한 공고의 고객 사업장은 서로 다른 값을 받는다(ADR 0156 결정 2). */
+  readonly percents: Record<FirmKey, string>;
 }
 const journey = JSON.parse(requiredEnvironment('EATBID_E2E_JOURNEY')) as Journey;
 const FIRMS: readonly FirmKey[] = ['many', 'few', 'none'];
@@ -58,8 +60,8 @@ const EMAILS: Record<FirmKey, string> = {
 
 /** 기초금액 대비 % 한 줄이다(ADR 0074). 화면은 소수 셋째 자리에 `%`를 붙인다. */
 const PERCENT = /^\d{2}\.\d{3}%$/u;
-/** 값이 없는 칸의 글이다. 하한율 88% 공고는 값을 드리지 않고, 기초금액이 없는 공고는 아직 계산하지 못했다. */
-const NOT_OFFERED = '–';
+/** 값이 없는 줄의 글이다. 하한율 88% 공고와, 계정이 든 자리의 지역에 열리지 않은 공고는(ADR 0156 결정 4) 값이 없고, 기초금액이 없는 공고는 아직 계산하지 못했다. */
+const NOT_OFFERED = '값 없음';
 const NOT_YET = '계산 전';
 
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
@@ -79,18 +81,38 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
   return context;
 }
 
-/** 공고 줄 하나에 이 사장님이 받는 값 칸의 첫 줄이다(#1249). 값은 `90.123%`이고, 값이 없으면 칸의 글이다. */
+/** 공고 줄 하나에 이 사장님이 받는 값이다(#1557). 줄의 숫자에는 `%`가 없어 붙여 돌려주고, 값이 없으면 그 자리의 글이다. */
 async function valueFor(page: Page, organization: string): Promise<string> {
   const row = page
     .locator('#main-content')
-    .getByRole('table', { name: '마감 순 공고' })
     .locator('[data-slot="notice-row"]')
     .filter({ has: page.getByRole('button', { name: organization, exact: true }) })
     .first();
   await expect(row).toBeVisible();
-  const cell = row.locator('[data-column="value"]');
+  const cell = row.locator('[data-slot="notice-marks"]');
   await expect(cell.locator('[data-slot="skeleton"]')).toHaveCount(0);
-  return (await cell.innerText()).split('\n')[0]!.trim();
+  // 숫자 앞에는 무엇의 값인지 말하는 숨은 글(`추천`)이 한 줄로 먼저 온다.
+  const text = await cell.innerText();
+  const [percent] = /\d{2}\.\d{3}/u.exec(text) ?? [];
+  return percent === undefined ? text.split('\n')[0]!.trim() : `${percent}%`;
+}
+
+/** 운영 목록에서 세 고객의 계정 번호를 찾는다. */
+async function customerWorkspaces(operator: BrowserContext): Promise<Record<FirmKey, string>> {
+  const listed = await operator.request.get(
+    `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
+  );
+  expect(listed.status()).toBe(200);
+  const { items: customers } =
+    operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
+      await listed.json()
+    );
+  const workspaceOf = (firm: FirmKey) => {
+    const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
+    expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
+    return customer!.workspaceId;
+  };
+  return { many: workspaceOf('many'), few: workspaceOf('few'), none: workspaceOf('none') };
 }
 
 async function openWork(page: Page): Promise<void> {
@@ -156,16 +178,16 @@ test.describe('새 업체 한 바퀴', () => {
       // 서버가 나눠 보낸 조각은 본문에 옮겨지기 전후로 잠깐 `body` 아래 숨은 칸에 남는다. 본문 안에서만 찾되, 본문에 둘이면 실패해야 하므로
       // 안내는 `.first()`로 고르지 않는다(#1304).
       const main = page.locator('#main-content');
-      await expect(main.locator('[data-slot="value-locked"]').first()).toBeVisible();
+      await expect(main.locator('[data-slot="locked-percent"]').first()).toBeVisible();
       await expect(main.locator('[data-slot="pass-missing"]')).toBeVisible();
     }
   });
 
   test('값 비전송(#1150): 이용권이 없는 동안 웹·확장 API 본문과 화면 HTML 어디에도 앞으로 넣을 값이 없다', async () => {
-    // 기록 많은 업체는 이용권을 받으면 하한 90% 공고에 학습 값(journey.learnedPercent)을 받는다. 그 숫자가 이용권 전에는 어디에도 실리면 안
+    // 기록 많은 업체는 이용권과 자리를 받으면 하한 90% 공고에 학습 값(journey.percents.many)을 받는다. 그 숫자가 이용권 전에는 어디에도 실리면 안
     // 된다 — 블러는 가짜 자리값 위에만 씌운다. 판정은 서버의 계정 이용권이라 요청에 무엇을 붙여도 열리지 않는다.
     const page = pages.get('many')!;
-    const learned = journey.learnedPercent.replace('%', '');
+    const learned = journey.percents.many.replace('%', '');
     const bodies: string[] = [];
     const board = await page.request.get(
       `${WEB_ORIGIN}${myBidBoardV1Operations.getMyBidBoard.buildPath({
@@ -202,7 +224,7 @@ test.describe('새 업체 한 바퀴', () => {
     const values = page.waitForResponse((response) => response.url().includes('/notice-values'));
     await page.goto('/work');
     bodies.push(await (await values).text());
-    await expect(page.locator('#main-content [data-slot="value-locked"]').first()).toBeVisible();
+    await expect(page.locator('#main-content [data-slot="locked-percent"]').first()).toBeVisible();
     bodies.push(await page.content());
     // 하한 90% 공고의 상세 화면도 본다. 줄을 누르면 카드가 서고, 카드의 학교 이름이 상세로 간다.
     await page
@@ -224,19 +246,10 @@ test.describe('새 업체 한 바퀴', () => {
   });
 
   test('운영자가 세 고객에게 이용권을 준다', async () => {
-    const listed = await operator.request.get(
-      `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
-    );
-    expect(listed.status()).toBe(200);
-    const { items: customers } =
-      operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
-        await listed.json()
-      );
+    const workspaces = await customerWorkspaces(operator);
     for (const firm of FIRMS) {
-      const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
-      expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
       const granted = await operator.request.post(
-        `${WEB_ORIGIN}${operatorAccountPassV1Operations.grantAccountPass.buildPath({ path: { workspaceId: customer!.workspaceId } })}`,
+        `${WEB_ORIGIN}${operatorAccountPassV1Operations.grantAccountPass.buildPath({ path: { workspaceId: workspaces[firm] } })}`,
         {
           headers: { origin: WEB_ORIGIN },
           data: { length: { kind: 'months', months: 1 }, reason: 'payment' }
@@ -284,8 +297,32 @@ test.describe('새 업체 한 바퀴', () => {
     await openWork(pages.get('none')!);
   });
 
-  test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 하한 88% 공고는 값을 드리지 않고, 기초금액 없는 공고는 계산 전이다', async () => {
-    // 출처 순서는 서버 한 곳이 정한다 — 학습 맞춤 → 이번 달 맞춤 → 전국 규칙(ADR 0076 결정 6, #533).
+  test('이용권이 있어도 자리에 들기 전에는 공고만 보이고 값은 없다', async () => {
+    for (const firm of FIRMS) {
+      const page = pages.get(firm)!;
+      await openWork(page);
+      expect(
+        await valueFor(page, journey.auctions.floor90.organization),
+        `${firm} 자리에 들기 전 값`
+      ).toBe(NOT_OFFERED);
+    }
+  });
+
+  test('운영자가 세 고객을 그 지역의 자리에 넣는다', async () => {
+    const workspaces = await customerWorkspaces(operator);
+    for (const firm of FIRMS) {
+      const seated = await operator.request.post(
+        `${WEB_ORIGIN}${operatorAccountSeatV1Operations.addOperatorAccountSeats.buildPath({ path: { workspaceId: workspaces[firm] } })}`,
+        {
+          headers: { origin: WEB_ORIGIN },
+          data: { areaCodeValueIds: [journey.areaCodeValueId], items: [journey.seatItem] }
+        }
+      );
+      expect(seated.status(), `${firm} 자리`).toBe(200);
+    }
+  });
+
+  test('자리에 든 뒤 업체마다 다른 값이 보이고, 하한 88% 공고는 값을 드리지 않고, 기초금액 없는 공고는 계산 전이다', async () => {
     for (const firm of FIRMS) {
       const page = pages.get(firm)!;
       await openWork(page);
@@ -298,11 +335,10 @@ test.describe('새 업체 한 바퀴', () => {
       ).toBe(NOT_OFFERED);
       shown[firm] = value;
     }
-    // 기록 많은 업체는 학습 맞춤 값이고(#533 ①), 나머지 둘은 같은 전국 규칙이다. 규칙은 업체를 보지 않으므로 둘의 값이 같다.
-    expect(shown.many).toBe(journey.learnedPercent);
-    expect(shown.few).toBe(shown.none);
-    expect(shown.many).not.toBe(shown.few);
-    // 학습 값과 규칙 값은 공고마다의 값이라 이달 값 판에 오르지 않는다. 기초금액 없는 공고는 셋 모두 그 공고 칸에서 계산 전이다.
+    // 기록 많은 업체는 자기 K2를 받고, K2가 없는 두 업체는 같은 목록의 다음 값을 넣은 횟수 순서로 받는다. 세 고객의 값은 모두 다르다(ADR 0156 결정 2).
+    expect(shown).toEqual(journey.percents);
+    expect(new Set(Object.values(shown)).size).toBe(FIRMS.length);
+    // 기초금액 없는 공고는 셋 모두 그 공고 칸에서 계산 전이다.
     for (const firm of FIRMS) {
       expect(await valueFor(pages.get(firm)!, journey.auctions.floor90NoBase.organization)).toBe(
         NOT_YET

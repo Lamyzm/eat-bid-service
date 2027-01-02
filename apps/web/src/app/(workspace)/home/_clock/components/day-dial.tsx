@@ -9,13 +9,13 @@ import { TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 import { NumberSkeleton } from '@/shared/ui/expand-board/tile-skeleton';
 import { FlowText } from '@/shared/ui/flow-number';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { TimeLeft } from '@/shared/ui/time-left';
 
 import { ReadCount } from '@/app/(workspace)/home/_components/read-count';
 import { faceNote, nextText, type ClockBoard } from '../utils/clock-board';
 import { hourOfNow } from '../utils/hour-range';
 import { DialFace } from './dial-face';
 import { HourBeads } from './hour-beads';
-import { TimeLeft } from './time-left';
 import './day-dial.css';
 
 export function DayDial({

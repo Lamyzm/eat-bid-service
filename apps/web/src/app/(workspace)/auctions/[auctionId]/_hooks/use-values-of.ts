@@ -14,8 +14,12 @@ import { readOf, type ReadState } from '../_utils/read-state';
 import { useAuctionScope } from './use-auction-scope';
 import { useStanding } from './use-standing';
 
-/** `null`이면 물을 공고를 아직 모른다. */
-export function useValuesOf(auctionIds: readonly string[] | null): ReadState<EatbidValues> {
+export function useValuesOf(
+  /** `null`이면 물을 공고를 아직 모른다. */
+  auctionIds: readonly string[] | null,
+  /** 켜져 있는 동안에는 새로 묻지 않고, 앞서 읽어 둔 값만 낸다. */
+  { isHeld = false }: { readonly isHeld?: boolean } = {}
+): ReadState<EatbidValues> {
   const { scope } = useAuctionScope();
   const businessId = useStanding().standing?.businessId ?? null;
   const query = useQuery({
@@ -23,7 +27,8 @@ export function useValuesOf(auctionIds: readonly string[] | null): ReadState<Eat
       businessIds: businessId === null ? [] : [businessId],
       auctionIds: auctionIds ?? []
     }),
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
+    ...(isHeld ? { enabled: false } : {})
   });
   const response = query.data?.kind === 'values' ? query.data.response : null;
   // 이 값을 받아 그리는 표와 그림은 값이 그대로면 다시 그리지 않는다. 부를 때마다 새로 만들면 마우스가 지날 때마다 모두 다시 그린다.

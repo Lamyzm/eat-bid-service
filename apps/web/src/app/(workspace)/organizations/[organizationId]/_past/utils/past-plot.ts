@@ -4,9 +4,10 @@
  */
 import { linearScale } from '@/shared/ui/plot/scale';
 
-import { formatPercentPointDelta } from '@/shared/lib/number-format';
+import { shownGapText, TINY_GAP, withoutSign } from '@/shared/lib/value-gap';
 
 import {
+  compareDecimal,
   differenceOf,
   plotNumber
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
@@ -107,17 +108,36 @@ export interface PastPair {
   readonly diffText: string;
 }
 
-/** 팁의 차이 문장이다. 부호 대신 `높아요`·`낮아요`로 말해 낭독기가 "플러스"로 읽지 않는다. */
-export function diffSentence(diffText: string): string {
-  if (/^[+−]?0\.0+%p$/.test(diffText)) return '낙찰 값과 같아요';
-  const body = diffText.replace(/^[+−]/, '');
-  return `낙찰 값보다 ${body} ${diffText.startsWith('−') ? '낮아요' : '높아요'}`;
+/** 내 값과 낙찰 값의 차이다. */
+export interface OwnDiff {
+  /** 화면에 적힌 두 값을 뺀 글 `−0.012%p`다. 적힌 글은 같지만 다른 값이면 `0.001%p 미만`이다. */
+  readonly text: string;
+  /** 내 값이 낙찰 값보다 어느 쪽인가. 적힌 글이 같아도 다른 값일 수 있어 끝자리까지 견준다. */
+  readonly side: 'above' | 'same' | 'below';
 }
 
-/** 내 값 − 낙찰 값(%p) 글이다. 둘 중 하나를 모르면 null이다. */
-export function ownMinusAward(row: PastRow, own: OwnBid | null): string | null {
-  if (own === null || own.gapPp === null || row.gapPp === null) return null;
-  return formatPercentPointDelta(differenceOf(own.gapPp, row.gapPp));
+/** 팁의 차이 문장이다. 부호 대신 `높아요`·`낮아요`로 말해 낭독기가 "플러스"로 읽지 않는다. */
+export function diffSentence({ text, side }: OwnDiff): string {
+  if (side === 'same') return '낙찰 값과 같아요';
+  const toward = side === 'below' ? '낮아요' : '높아요';
+  if (text === TINY_GAP) return `낙찰 값보다 ${toward}. 차이는 ${text}이에요`;
+  return `낙찰 값보다 ${withoutSign(text)} ${toward}`;
+}
+
+function sideOf(order: number): OwnDiff['side'] {
+  if (order === 0) return 'same';
+  return order < 0 ? 'below' : 'above';
+}
+
+/** 내 값 − 낙찰 값(%p)이다. 하한선이 같으므로 하한선에서 잰 두 차이를 뺀다. 둘 중 하나를 모르면 null이다. */
+export function ownMinusAward(row: PastRow, own: OwnBid | null): OwnDiff | null {
+  if (own === null || own.gapPp === null || own.shownGapPp === null) return null;
+  if (row.gapPp === null || row.shownGapPp === null) return null;
+  const side = sideOf(compareDecimal(own.gapPp, row.gapPp));
+  return {
+    text: shownGapText(differenceOf(own.shownGapPp, row.shownGapPp), side === 'same'),
+    side
+  };
 }
 
 /** KST 하루를 가르는 값이다. 표기 날짜(`11-04`)에는 해가 없어 12달을 넘는 기간에서 다른 해의 같은 날이 묶이므로 쓰지 않는다. */
@@ -207,8 +227,8 @@ export function pastPlotModel(input: {
     for (const award of spread) {
       if (award.kind !== 'award') continue;
       const mine = spread.find((dot) => dot.id === `own-${award.row.auctionId}`);
-      const diffText = ownMinusAward(award.row, award.own);
-      if (mine === undefined || diffText === null) continue;
+      const diff = ownMinusAward(award.row, award.own);
+      if (mine === undefined || diff === null) continue;
       // 고른 사업장이 이 공고를 땄으면(사업장별 표지 `my-win`) 차이 대신 `낙찰`이라 쓴다. 계정 전체 낙찰(`winnerMine`)로 가르면 같은 값을
       // 넣은 다른 사업장의 낙찰을 이 사업장 것으로 적는다.
       const won = award.own?.mark === 'my-win';
@@ -217,7 +237,7 @@ export function pastPlotModel(input: {
         x: award.x,
         awardY: award.y,
         ownY: mine.y,
-        diffText: won ? '낙찰' : diffText
+        diffText: won ? '낙찰' : diff.text
       });
     }
   }

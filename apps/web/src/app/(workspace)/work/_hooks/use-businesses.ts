@@ -12,11 +12,20 @@ import {
   type BusinessNames,
   type NoticeBusiness
 } from '../_utils/businesses';
+import type { ReadEnd } from '../_utils/read-state';
 import { useNoticeScope } from './use-notice-scope';
 
 export interface NoticeBusinesses {
   readonly businesses: readonly NoticeBusiness[];
   readonly nameOf: BusinessNames;
+}
+
+/** 목록이 비었을 때 등록한 사업장이 없는 것인지 아직 모르는 것인지 가른다. */
+export function useBusinessesEnd(): ReadEnd {
+  const { scope } = useNoticeScope();
+  const { data, isPending, refetch } = useQuery(accountQueries.businesses(scope));
+  if (data !== undefined) return { kind: 'ready' };
+  return isPending ? { kind: 'pending' } : { kind: 'failed', retry: () => void refetch() };
 }
 
 export function useNoticeBusinesses(): NoticeBusinesses {

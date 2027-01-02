@@ -10,6 +10,7 @@
 - 관계: [0035](0035-administrative-region-canonical-and-mapping.md)(행정구역 canonical과 매핑)의 결정을
   바꾸지 않는다. [0032](0032-authentication-and-authorization-boundary.md)의 워크스페이스 경계와 역할을
   그대로 소비한다. [0045](0045-server-module-presentation-seam.md)의 port·presenter 이음매를 따른다.
+- 보충: [0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 8 — 지역을 모르는 공고를 목록에 남기는 결정 3은 사용자가 계정의 자리로 거른 목록에서만 바뀐다(2027-01-01).
 - 근거: Linear EAT-167, 2026-09-09 build 212 복원본 실측(2026-09-11), 사용자 결정 2026-09-11,
   `docs/product/screen-system.md` §5.1·§6.4.1, AGENTS 2·3·6·10·19
 

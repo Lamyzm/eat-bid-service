@@ -103,7 +103,10 @@ function closesText(instant: string): string {
   return `${at.month}.${pad(at.day)} (${WEEKDAYS[at.dayOfWeek - 1] ?? ''}) ${pad(at.hour)}:${pad(at.minute)}`;
 }
 
-/** 열린 공고 줄의 둘째 줄 글: 값 받는 첫 사업장 이름 + `외 N곳`, 값 안 받는 곳 수(core9 결정 3). */
+/**
+ * 열린 공고 줄의 둘째 줄 글: 값 받는 첫 사업장 이름 + `외 N곳`, 값 안 받는 곳 수(core9 결정 3).
+ * 남은 칸이 없으면 계약한 지역 밖 공고다. 사업장이 넣을 수 있는지는 모르므로 값이 없다고만 말한다(ADR 0156 결정 1).
+ */
 function businessesText(
   cells: readonly { readonly name: string; readonly receives: boolean }[]
 ): string {
@@ -116,7 +119,7 @@ function businessesText(
       : `${head.name}${receiving.length > 1 ? ` 외 ${receiving.length - 1}곳` : ''}`,
     rest === 0 ? null : `값 안 받는 곳 ${formatCount(rest, '곳')}`
   ].filter((part) => part !== null);
-  return parts.length === 0 ? '넣을 사업장 없음' : parts.join(' · ');
+  return parts.length === 0 ? '값 없음' : parts.join(' · ');
 }
 
 export function presentOpen(
@@ -128,7 +131,7 @@ export function presentOpen(
   const rows = board.rows.toSorted((a, b) => (a.closesAt ?? '').localeCompare(b.closesAt ?? ''));
   const shown = rows.slice(0, OPEN_SHOWN).map((row, index, list) => {
     const cells = (row.businessCells ?? [])
-      // 지역 밖 칸은 이 공고에 넣지 못하는 사업장이라 줄에서 접고, 계정 사업장 목록에 없는 칸은 이름을 말할 수 없어 뺀다.
+      // 계약한 지역 밖 칸은 값이 없어 줄에서 접고, 계정 사업장 목록에 없는 칸은 이름을 말할 수 없어 뺀다.
       .filter((cell) => cell.cell.state !== 'out-of-area' && names.has(cell.registeredBusinessId))
       .map((cell) => ({
         name: names.get(cell.registeredBusinessId) ?? '',

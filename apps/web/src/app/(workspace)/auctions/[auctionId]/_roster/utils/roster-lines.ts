@@ -1,7 +1,7 @@
 /** @module 책임: 명단 표의 줄을 만든다. 넣은 업체 사이에 eatbid 값 한 줄을 값의 자리에 끼우고, 낙찰값과의 차이를 줄마다 붙인다. */
-import { formatPercentPointDelta, groupDigits } from '@/shared/lib/number-format';
+import { groupDigits } from '@/shared/lib/number-format';
 
-import { gapOf, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapSigned, type Rate } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import type { RosterRow } from '@/app/(workspace)/auctions/[auctionId]/_utils/roster';
 import type { Reference } from './spots';
 
@@ -40,8 +40,7 @@ export function rosterLines(
   reference: Reference | null
 ): readonly RosterLine[] {
   const won = rows.find((row) => row.won)?.rate ?? null;
-  const gap = (rate: Rate) =>
-    won === null ? null : formatPercentPointDelta(gapOf(rate, won).text);
+  const gap = (rate: Rate) => (won === null ? null : gapSigned(gapOf(rate, won)));
   const lines = rows.map(
     (row): RosterLine => ({
       key: row.key,

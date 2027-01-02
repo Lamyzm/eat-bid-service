@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2027-01-01
-- Supersedes: [ADR 0116](0116-seat-taken-with-pass-and-scopes-values.md)(Proposed)의 결정 1·2·4·5·6. 결정 3(값을 내 자리의 공고로 좁힘)과 0116을 닫는 일은 [#1594](https://github.com/Lamyzm/eat-bid-service/issues/1594)가 한다.
+- Supersedes: [ADR 0116](0116-seat-taken-with-pass-and-scopes-values.md)(Proposed)의 결정 1·2·4·5·6. 결정 3(값을 내 자리의 공고로 좁힘)은 [ADR 0156](0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md)이 이어받고 0116을 닫았다.
 - 보충: [ADR 0071](0071-market-seat-and-auction-amount-assignment.md) 결정 1·2의 `app.market_seat`은 더 쓰지 않는다. 표와 이력은 남긴다. [ADR 0048](0048-workspace-region-preference-on-eat-eligibility-areas.md) 결정 2는 코드 자릿수를 읽는 자리를 선택 목록 질의 하나로 정했다. 이 결정은 `packages/domain`의 자리 지역 규칙 하나를 더한다. 저장과 조인에 숫자 id만 쓰는 것은 같다.
 - 관련 작업: [#1435](https://github.com/Lamyzm/eat-bid-service/issues/1435), 값에 쓰는 일은 #1594
 

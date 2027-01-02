@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261231220016_account_seats/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270101132847_operator_firm_call/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261231220016_account_seats`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 22개.
+Drizzle 마이그레이션 `20270101132847_operator_firm_call`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 23개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -97,6 +97,34 @@ erDiagram
         numeric_9_4 above_floor_pp
         boolean joint_area
         boolean whole_sido
+    }
+    firm_period_summary {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        date period_from_kst
+        date period_through_kst
+        text supplier_label
+        integer bid_count
+        integer awarded_count
+        numeric_18_12 average_award_count
+        integer next_rank_count
+        integer below_floor_count
+        numeric_18_2 awarded_amount
+        char_3 currency
+        timestamptz last_opened_at
+        numeric_6_4 high_bid_floor_multiplier
+        integer high_bid_count
+        integer high_bid_awarded_count
+        numeric_18_12 high_bid_average_award_count
+        bigint_array seat_area_code_value_ids
+        bigint main_area_code_value_id
+        integer main_area_bid_count
+        integer single_item_bid_count
+        integer several_item_bid_count
+        bigint first_item_code_value_id
+        integer first_item_bid_count
+        bigint second_item_code_value_id
+        integer second_item_bid_count
     }
     firm_round_entry {
         bigint build_id PK, FK
@@ -317,6 +345,7 @@ erDiagram
     build ||--o{ build_vocabulary_gap : "build_id"
     build ||--o{ eligibility_area_period_summary : "build_id"
     build ||--o{ eligibility_round : "build_id"
+    build ||--o{ firm_period_summary : "build_id"
     build ||--o{ firm_round_entry : "build_id"
     build ||--o{ learned_pick_model : "build_id"
     build ||--o{ learned_pick_value : "build_id"

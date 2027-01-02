@@ -53,7 +53,6 @@ export interface HelpGroup {
 type FixedTitleCode =
   | 'value.not-yet'
   | 'value.not-offered'
-  | 'value.area-unset'
   | 'value.pass-waiting'
   | 'value.pass-ended'
   | 'business.checking'
@@ -109,11 +108,7 @@ const SIGN_GROUPS: readonly SignGroup[] = [
   {
     id: 'values',
     title: '값이 안 뜰 때',
-    signs: [
-      sign('value.not-yet', '공고 상세 화면'),
-      sign('value.not-offered', '공고 상세 화면'),
-      sign('value.area-unset', '넣을 공고 화면')
-    ]
+    signs: [sign('value.not-yet', '공고 상세 화면'), sign('value.not-offered', '공고 상세 화면')]
   },
   {
     id: 'accounts',

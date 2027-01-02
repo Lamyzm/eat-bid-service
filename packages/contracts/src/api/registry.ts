@@ -65,7 +65,10 @@ import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-
 import { operatorBusinessSlotsV1OperationRegistry } from "./v1/operator/business-slots.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
-import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
+import { operatorCallScriptV1OperationRegistry } from "./v1/operator/call-script.operations";
+import { operatorFirmCallV1OperationRegistry } from "./v1/operator/firm-call.operations";
+import { operatorFirmListV1OperationRegistry } from "./v1/operator/firm-list.operations";
+import { operatorLearnedFirmDesignationV1OperationRegistry } from "./v1/operator/learned-firm-designation.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/collection-monitor.operations";
@@ -179,8 +182,9 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorFirmLedgerV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
   ...operatorContactSettingV1OperationRegistry,
+  // 운영자가 계정의 학습 업체를 정한다(ADR 0089 결정 4).
+  ...operatorLearnedFirmDesignationV1OperationRegistry,
   // 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정한다(ADR 0089 결정 3·4).
-  ...operatorNumberLinkV1OperationRegistry,
   // 운영자가 계정 이용권을 발급·연장·취소·해지한다. 값을 받는 조건은 이 이용권 하나다(ADR 0089 결정 1·2).
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
@@ -193,6 +197,11 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorValueOrderV1OperationRegistry,
   // 업체 한 곳 운영 판(우리 고객·영업 안 함·운영자가 적은 전화번호)이다(ADR 0094 결정 2·3, #712).
   ...operatorFirmSalesV1OperationRegistry,
+  // 전국 업체를 12달 합계 한 줄씩으로 견주는 목록과 목록을 나누는 기준이다(ADR 0157).
+  ...operatorFirmListV1OperationRegistry,
+  // 운영자가 업체와의 통화를 기록하는 목록, 맡기, 통화, 통화하면서 보는 글이다(ADR 0158).
+  ...operatorFirmCallV1OperationRegistry,
+  ...operatorCallScriptV1OperationRegistry,
   // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).
   ...operatorBusinessAreaV1OperationRegistry,
   // 계정의 사업장 칸 수다. 넘어도 막지 않고 운영자가 본다(ADR 0146).

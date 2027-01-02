@@ -54,7 +54,7 @@ export async function readValueOrderMonth(reader: ValueOrderReader, snapshot: Tr
 }
 
 /**
- * 고객이 같은 사업자번호를 뺐다가 다시 등록하면 등록 번호가 새로 붙는다. 배정은 사업자번호로 같은 사업장을 찾으므로(`plan-auction-assignments.ts`)
+ * 고객이 같은 사업자번호를 뺐다가 다시 등록하면 등록 번호가 새로 붙는다. 번호표는 사업자번호의 것이므로(ADR 0148 결정 3)
  * 여기서도 마지막 등록 하나로 모은다. 모으지 않으면 한 사업장이 두 줄이 되고 혼자 연 공고가 두 곳이 연 공고로 세어진다.
  */
 function underLatestRegistration(

@@ -58,12 +58,13 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
 entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 만든다. 입력 고르기와 "이미 반영했으면 건너뛴다"는 같고, mutex도
 같은 `eatbid-mart-build`, priority는 학습 맞춤 값(30)보다 낮은 25다(#935, [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3).
+같은 transaction이 그 줄에서 업체마다 지난달까지 12달을 세어 `firm_period_summary`에 넣는다. 예약을 따로 두지 않으므로 두 표의 수가 어긋나지 않는다([ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md)).
 그 뒤에 수집한 공고는 회차 요약과 같은 방법으로 서버가 `core`에서 함께 읽는다([ADR 0141](../adr/0141-firm-rounds-read-fresh-collections.md)).
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
 `mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 계산 대상
-업체(이용권 계정의 업체로 이어진 등록 사업장 전부, `app.learned_pick_value_target` view — ADR 0089 결정 6, ADR 0118)와 마감 전 하한 90% 공고의 값을
+업체(이용권과 자리가 있는 계정에 등록된 업체 전부, `app.learned_pick_value_target` view와 `app.account_seat` — ADR 0118, [ADR 0156](../adr/0156-values-only-in-account-seat-region-and-one-ticket-set-per-notice.md) 결정 14)와 그 자리의 지역에 열린 마감 전 하한 90% 공고의 값을
 `mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
@@ -75,7 +76,7 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 
 막 등록한 업체와 새 공고는 CronWorkflow `eatbid-learned-pick-waiting-firms`(5분마다, entrypoint `learned-pick-waiting-firms`)가 다음 정규 회차보다
 먼저 값을 만든다(#1535, #1614, ADR 0148 결정 2). 같은 명령에 `--only-if-waiting`을 더해 부르며, 활성 값 build에 없는 대상 업체가 있거나 그 build가
-값을 만든 업체에게 옮겨 적을 줄이 없는 대상 공고(새 공고·정정된 공고)가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build·대상
+값을 만든 업체에게 옮겨 적을 줄이 없는 대상 공고(새 공고·정정된 공고·새로 받은 자리 지역의 공고)가 있을 때만 이어서 계산한다. 없으면 활성 모형·대상 업체·활성 값 build·대상
 공고·그 build의 줄을 읽고 끝나며 지난 시장은 읽지 않는다.
 mutex·priority·실행 시간 상한이 정규 회차와 같아 두 회차가 함께 계산하지 않는다. 뒤에 mutex를 잡은 회차는 앞 회차가 만든 build를 보고 할 일이 없음을
 확인한다. 과거 기록 mart나 월 학습이 mutex를 쓰는 동안에는 이 회차 하나만 기다리고 다음 회차들은 만들어지지 않는다(`Forbid`). 이어서 실패해도 감시 알림은
@@ -133,8 +134,8 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
-| `learned-pick-waiting-firms` | 활성 값 build가 다루지 않은 대상 업체가 있을 때만 값 계산을 잇는다. 이미 있는 값은 옮겨 적는다(#1535, ADR 0148 결정 2) | 5분마다. 새 업체를 사건으로 채우면(ADR 0115 결정 16) 없앤다 |
+| `learned-pick-values` | 이용권 계정의 업체마다 그 계정이 든 자리의 지역에 열린 마감 전 하한 90% 공고의 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
+| `learned-pick-waiting-firms` | 활성 값 build가 다루지 않은 대상 업체나 공고가 있을 때만 값 계산을 잇는다. 자리를 새로 받은 지역의 공고도 여기서 채운다. 이미 있는 값은 옮겨 적는다(#1535, ADR 0148 결정 2) | 5분마다. 새 업체를 사건으로 채우면(ADR 0115 결정 16) 없앤다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 | `backfill-reserve-price-draws` | 지난 공고의 예비가격 후보를 정규화 기록에서 `core.reserve_price_draw`로 옮김(한 번, [ADR 0134](../adr/0134-reserve-price-draw-and-opening-day.md)) | 승인받아 운영자가 부름 |
 

@@ -233,8 +233,8 @@ describe("오늘 투찰 공고 배정", () => {
       access: amountAccessGate({ withheld: new Map([[2n, "other-workspace"]]), asked }),
     }), null, true, null, true);
     if (record.state !== "confirmed") throw new Error("관심 지역을 확인한 화면이어야 한다");
-    // 기초금액이 없는 공고는 금액을 만들 수 없어 배정을 묻지 않는다.
-    expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n, 2n] }]);
+    // 기초금액이 없는 공고도 묻는다. 자리 밖이면 기다려도 오지 않는 값이다(ADR 0156).
+    expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n, 2n, 3n] }]);
     const [granted, withheld, unknownBase] = record.rows;
     expect(granted!.rule).not.toBeNull();
     expect(granted!.market).not.toBeNull();
@@ -364,15 +364,23 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(learnedAsked).toHaveLength(0);
   });
 
-  test("요청해도 업체로 이어진 사업장이 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
-    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], businesses: [] }), null, false, null, true);
+  test("고객이 요청하면 업체로 이어진 사업장이 있어도 off 결정이고, 값 표를 읽거나 장부에 업체 값을 남기지 않는다", async () => {
+    // 이 칸은 번호표를 거치지 않은 첫 사업장의 값이었다. 내보내면 같은 공고에서 사업장 값 칸과 다른 금액이 보인다(ADR 0148).
+    const learnedAsked: (readonly bigint[])[] = [];
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, learnedAsked, ledger }), null, false, null, true);
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
     expect(record.learned).toEqual({ kind: "off" });
     expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
+    expect(learnedAsked).toEqual([]);
+    expect(recorded[0]!.entries.map((entry) => entry.supplierPartyId)).toEqual([null, null]);
   });
 
-  test("요청하면 하한율 90%·기초금액 관측 공고만 등록 업체마다 값 표에 묻고, 줄의 학습 칸은 첫 업체의 값이다", async () => {
+  test("운영자가 업체를 둘러보면 하한율 90%·기초금액 관측 공고만 값 표에 묻고 그 업체의 학습 값을 내며 장부는 쓰지 않는다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
+    const recorded: unknown[] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await run(board({
       auctions: [
         auction({ auctionAttemptId: 1n }),
@@ -382,67 +390,17 @@ describe("오늘 투찰 학습 맞춤", () => {
       ],
       learnedValues,
       learnedAsked,
-    }), null, false, null, true);
-    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
-    // 등록 사업장 둘(101·102)이 모두 값을 받으므로 업체마다 한 번씩 묻는다(#827).
-    expect(learnedAsked).toEqual([[1n], [1n]]);
+      ledger,
+      firm: firm([15653n]),
+    }), null, false, 101n, true);
+    if (record.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
+    expect(learnedAsked).toEqual([[1n]]);
     const [ninety, ...rest] = record.rows;
     const firmCell = ninety?.learnedPick?.firm;
     if (firmCell?.state !== "learned") throw new Error("학습 값이 나와야 한다");
     expect(firmCell.memoryRounds).toBe(412);
     expect(firmCell.position.amount.amount).toBe<string>("8960400.00");
     expect(rest.map((row) => row.learnedPick)).toEqual([null, null, null]);
-    // 기본 맞춤 칸은 학습 맞춤과 무관하게 지금 그대로다 — 옛 화면이 보던 값을 바꾸지 않는다.
-    expect(ninety?.market?.result.state).toBe("applicable");
-  });
-
-  test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고, 워크스페이스 전체 맞춤 줄은 남기지 않는다", async () => {
-    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
-    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
-    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, ledger }), null, false, null, true);
-    const entries = recorded[0]!.entries;
-    expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
-    expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
-      auctionAttemptId: 1n,
-      supplierPartyId: 101n,
-      methodVersion: "0123456789ab",
-      floorRate: "90.000",
-      baseRelativeRates: ["89.6040"],
-      singleBaseRelativeRate: null,
-      basisPeriod: "2023-09~2026-08",
-      basisCount: 412,
-    });
-  });
-
-  test("학습 업체가 물러선 줄은 그 업체 혼자의 한 장을 맞춤 줄 하나로만 남겨 복기가 대조할 맞춤 줄이 공고마다 하나다", async () => {
-    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
-    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
-    const record = await run(board({
-      auctions: [auction({ auctionAttemptId: 2n }), auction({ auctionAttemptId: 3n, floorRate: eightyEight })],
-      learnedValues,
-      ledger,
-    }), null, false, null, true);
-    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
-    const firmCell = record.rows[0]!.learnedPick?.firm;
-    if (firmCell?.state !== "fallback") throw new Error("물러선 칸이어야 한다");
-    const markets = recorded[0]!.entries.filter((entry) => entry.method === "market-pick");
-    expect(markets).toHaveLength(1);
-    expect(markets[0]).toMatchObject({
-      auctionAttemptId: 2n,
-      supplierPartyId: 101n,
-      baseRelativeRates: [firmCell.position.baseRelativeRate],
-      singleBaseRelativeRate: firmCell.position.baseRelativeRate,
-    });
-  });
-
-  test("운영자가 학습 업체를 둘러보면 스위치 없이 워크스페이스 화면과 같은 학습 값을 내고 장부는 쓰지 않는다", async () => {
-    const recorded: unknown[] = [];
-    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
-    const auctions = [auction({ auctionAttemptId: 1n })];
-    const own = await run(board({ auctions, learnedValues }), null, false, null, true);
-    const browsed = await run(board({ auctions, learnedValues, ledger, firm: firm([15653n]) }), null, false, 101n, true);
-    if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
-    expect(browsed.rows[0]!.learnedPick?.firm).toEqual(own.rows[0]!.learnedPick?.firm);
     expect(recorded).toHaveLength(0);
   });
 });

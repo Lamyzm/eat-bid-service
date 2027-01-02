@@ -60,6 +60,13 @@ export const collectionPoll = Object.freeze({
   idle: elapsedSeconds(30)
 });
 
+/** 통화 목록을 다시 읽는 주기. 여러 운영자가 같은 목록을 보므로 다른 사람이 맡거나 통화를 시작한 것이 통화 한 번보다 짧은 시간 안에 보여야 한다. */
+export const operatorCallPoll = Object.freeze({
+  interval: elapsedSeconds(30)
+});
+/** 통화 목록을 다시 읽은 뒤 새 답이 화면에 그려지기를 기다리는 시간. TanStack Query가 새 답을 다음 타이머 차례에 알리므로 그 차례 하나면 된다. */
+export const operatorCallDrawn = elapsedSeconds(0);
+
 /**
  * 수집 즉시 반영(ADR 0121, web redesign 02 §2.2·§2.4). 표지는 성수기 수집 회차(수 분)보다 촘촘하게 읽어 줄이 늦게 와도 30초 안에 보인다.
  * 강조는 1.2초 옅은 파랑이 0.8초에 걷히고 `animationend`로 거두지만, 숨은 탭은 움직임을 돌리지 않아 타이머가 한 번 더 거둔다.
@@ -80,7 +87,7 @@ export const intakeUnread = Object.freeze({
   after: elapsedMinutes(90)
 });
 
-/** 홈의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 하루가 끝나기 전에 다음 마감일을 미리 읽는 때(`readAhead`, #1546), 순위 펼침의
+/** 홈과 넣을 공고의 남은 시간이 바뀌는 주기와 초까지 세기 시작하는 때(`bySecond`, #1289), 하루가 끝나기 전에 다음 마감일을 미리 읽는 때(`readAhead`, #1546), 순위 펼침의
  * `처음부터 보기`가 달을 넘기는 간격이다(#1179). */
 export const homeBeat = Object.freeze({
   second: elapsedSeconds(1),
@@ -162,8 +169,13 @@ export const requestBudget = Object.freeze({
  * 있으면 Base UI가 시간을 멈춘다.
  */
 export const toastTimeout = Object.freeze({
-  failure: elapsedSeconds(4)
+  failure: elapsedSeconds(4),
+  /** 잘못 누른 것을 알아차리고 `되돌리기`까지 손이 가는 시간이다(#1689). */
+  undo: elapsedSeconds(8)
 });
+
+/** 같은 자리를 이어 누른 것으로 보는 간격이다(#1689). 한 칸씩 옮기는 단추를 천천히 이어 눌러도 같은 업체가 계속 옮겨 간다. */
+export const samePlacePress = elapsedSeconds(1.5);
 
 /**
  * 찾기 칸에 적던 손을 멈추고 목록을 부르기까지(#1180). 글자마다 부르면 한 이름을 적는 동안 서버 조회와 주소가 여러 번 바뀐다. 0.3초는 이어 치는

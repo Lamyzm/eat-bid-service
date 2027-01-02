@@ -16,7 +16,7 @@ import {
   TileNumber
 } from '@/shared/ui/expand-board/tile-face';
 
-import { BoardPlot } from '@/app/(workspace)/auctions/[auctionId]/_components/board-plot';
+import { BoardPlot } from '@/shared/ui/expand-board/board-plot';
 import type { EatbidValues } from '@/app/(workspace)/auctions/[auctionId]/_utils/eatbid-value';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
 import {
@@ -24,7 +24,7 @@ import {
   narrowDatedText
 } from '@/app/(workspace)/auctions/[auctionId]/_utils/clock-text';
 import { LOOKS, swatchShape } from '@/app/(workspace)/auctions/[auctionId]/_utils/plot-look';
-import { gapOf, gapSize } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
+import { gapOf, gapPhrase } from '@/app/(workspace)/auctions/[auctionId]/_utils/rate';
 import { recentDay, type Round } from '@/app/(workspace)/auctions/[auctionId]/_utils/round';
 import { yearBasis } from '@/app/(workspace)/auctions/[auctionId]/_utils/rounds-window';
 import { drawNow, nowSpan, type NowColumn } from '../utils/now-column';
@@ -102,9 +102,7 @@ export function PastFace({
       <TileNumber size='fact'>{formatValuePercent(last.win.rate.text)}</TileNumber>
       <TileCaption>
         {recentDay(last, basis)} {last.win.name} 낙찰
-        {last.floor === null
-          ? null
-          : `, 하한보다 ${gapSize(gapOf(last.win.rate, last.floor))} 높은 값`}
+        {last.floor === null ? null : `, ${gapPhrase('하한', gapOf(last.win.rate, last.floor))}`}
       </TileCaption>
       <TileLegend place='head'>
         <LegendMark className={cn(LOOKS.won.swatch, swatchShape(LOOKS.won))}>실제 낙찰</LegendMark>

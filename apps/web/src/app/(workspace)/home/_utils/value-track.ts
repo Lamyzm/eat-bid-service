@@ -2,7 +2,7 @@
  * @module 책임: 공고 하나의 값들(하한·낙찰·내가 넣은 값·eatbid 값)을 낙찰값 기준의 짧은 가로 줄 위 자리와 점마다의 도움말로 옮긴다. 줄마다 낙찰값이 같은 자리에
  * 서야 여러 공고를 위아래로 견줄 수 있다. 여기의 자리는 그림에만 쓰고 글의 숫자는 응답 값을 그대로 쓴다.
  */
-import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
+import { formatValuePercent } from '@/shared/lib/number-format';
 
 import { firmNameOf } from './firm-name';
 import { eatbidOf, type OpenedNotice } from './notices';
@@ -41,7 +41,7 @@ export function valueTrack(
     key,
     tone,
     place: placeOf(rate, Number(winningRate)),
-    tip: `${name} ${tone === 'eatbid' ? formatBidValuePercent(rate) : formatValuePercent(rate)}`
+    tip: `${name} ${formatValuePercent(rate)}`
   });
   const eatbid = eatbidOf(bids);
   return [

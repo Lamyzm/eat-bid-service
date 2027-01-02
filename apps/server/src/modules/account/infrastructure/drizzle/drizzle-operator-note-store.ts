@@ -125,6 +125,44 @@ function declinedNow(target: OperatorNoteTarget): SQL {
       ), false)`;
 }
 
+const workspaceIdOf = (target: OperatorNoteTarget): bigint | null => target.kind === "customer" ? target.workspaceId : null;
+const supplierPartyIdOf = (target: OperatorNoteTarget): bigint | null => target.kind === "firm" ? target.supplierPartyId : null;
+
+/** 대상을 잠근 거래 안에서 기록 한 줄을 남긴다. 통화 메모(ADR 0158)도 여기로 쓴다. */
+export async function insertNote(
+  transaction: Pick<AccountDatabase, "execute">,
+  note: Pick<AddOperatorNoteInput, "target" | "channel" | "body" | "requestId" | "actorPrincipalId"> & { readonly writtenAt: SQL },
+): Promise<bigint> {
+  const [written] = rows<{ note_id: string }>(await transaction.execute(sql`
+    insert into app.operator_note
+      (workspace_id, supplier_party_id, channel, body, written_by_principal_id, written_at, request_id)
+    values (${workspaceIdOf(note.target)}, ${supplierPartyIdOf(note.target)}, ${note.channel}, ${note.body}, ${note.actorPrincipalId}, ${note.writtenAt},
+            ${note.requestId}::uuid)
+    returning operator_note_id::text as note_id
+  `));
+  if (written === undefined) throw new TypeError("Operator note insert returned no row");
+  return identifier(written.note_id);
+}
+
+/** 대상을 잠근 거래 안에서 다시 연락할 날 변경 한 줄을 남긴다. 지금 날과 같은지는 부르는 쪽이 본다. */
+export async function insertFollowUpChange(
+  transaction: Pick<AccountDatabase, "execute">,
+  change: {
+    readonly target: OperatorNoteTarget;
+    readonly nextContactOn: { toString(): string } | null;
+    readonly noteId: bigint | null;
+    readonly actorPrincipalId: bigint;
+    readonly changedAt: SQL;
+  },
+): Promise<void> {
+  await transaction.execute(sql`
+    insert into app.operator_follow_up_change
+      (workspace_id, supplier_party_id, next_contact_on, operator_note_id, changed_by_principal_id, changed_at)
+    values (${workspaceIdOf(change.target)}, ${supplierPartyIdOf(change.target)}, ${change.nextContactOn?.toString() ?? null}::date,
+            ${change.noteId}::bigint, ${change.actorPrincipalId}, ${change.changedAt})
+  `);
+}
+
 export class DrizzleOperatorNoteStore implements OperatorNoteStore {
   constructor(private readonly database: AccountDatabase) {}
 
@@ -188,23 +226,11 @@ export class DrizzleOperatorNoteStore implements OperatorNoteStore {
         const next = input.followUp.kind === "keep" ? current : input.followUp.kind === "clear" ? null : input.followUp.on;
         const changed = next === null ? current !== null : current === null || !next.equals(current);
 
-        const workspaceId = input.target.kind === "customer" ? input.target.workspaceId : null;
-        const supplierPartyId = input.target.kind === "firm" ? input.target.supplierPartyId : null;
-        const note = rows<{ note_id: string }>(await transaction.execute(sql`
-          insert into app.operator_note
-            (workspace_id, supplier_party_id, channel, body, written_by_principal_id, written_at, request_id)
-          values (${workspaceId}, ${supplierPartyId}, ${input.channel}, ${input.body}, ${input.actorPrincipalId}, now(),
-                  ${input.requestId}::uuid)
-          returning operator_note_id::text as note_id
-        `))[0];
-        if (note === undefined) throw new TypeError("Operator note insert returned no row");
+        const noteId = await insertNote(transaction, { ...input, writtenAt: sql`now()` });
         if (changed) {
-          await transaction.execute(sql`
-            insert into app.operator_follow_up_change
-              (workspace_id, supplier_party_id, next_contact_on, operator_note_id, changed_by_principal_id, changed_at)
-            values (${workspaceId}, ${supplierPartyId}, ${next === null ? null : next.toString()}::date, ${note.note_id}::bigint,
-                    ${input.actorPrincipalId}, now())
-          `);
+          await insertFollowUpChange(transaction, {
+            target: input.target, nextContactOn: next, noteId, actorPrincipalId: input.actorPrincipalId, changedAt: sql`now()`,
+          });
         }
         return { kind: "added" };
       });
