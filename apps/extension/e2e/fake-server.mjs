@@ -116,6 +116,9 @@ let account = DEFAULT_ACCOUNT;
 /** 값이나 기록에서 이용권이 있어야 보이는 것을 뺀다. */
 const withoutPass = (record) => ({ ...record, pass: "none", ...("eatbid" in record ? { eatbid: { state: "none", reason: "not-offered" } } : {}) });
 
+/** 옛 확장이 받는 최근 1년이다. 모르는 칸이 하나만 있어도 그 확장은 응답을 버린다. */
+const withoutComparedWon = ({ comparedWon: _comparedWon, ...year }) => year;
+
 /** 진짜 Server처럼 물은 칸만 싣는다. 이용권이 없으면 `without-pass`로 물었을 때만 공고의 사실을 낸다. */
 function noticeAnswer(record, include) {
   if (record === null) return { state: "auction-not-found" };
@@ -129,7 +132,7 @@ function noticeAnswer(record, include) {
     ...(asked.has("without-pass") ? { pass: _pass } : {}),
     ...(asked.has("item-label") ? { itemLabel } : {}),
     ...(mine ? { enteredBusinessIds } : {}),
-    ...(asked.has("recent-year") ? { recentYear: year } : {}),
+    ...(asked.has("recent-year") ? { recentYear: asked.has("recent-year-compared-won") ? year : withoutComparedWon(year) } : {}),
   });
 }
 

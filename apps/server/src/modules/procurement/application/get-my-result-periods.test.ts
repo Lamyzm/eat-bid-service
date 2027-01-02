@@ -269,6 +269,24 @@ describe("결과 기간 집계", () => {
     expect(await span({ fromMonth: "2016-01", throughMonth: "2030-12" })).toBe("2017-12~2026-12:109");
   });
 
+  // 확장의 `최근 1년`이 쓴다. 넣은 공고 전체의 낙찰(`won`)을 견준 공고에서 센 eatbid 낙찰 옆에 세우면 사이트의 수와 다르다(#1707).
+  test("물으면 내 낙찰을 견준 공고에서만 센 수를 구간 전체와 달마다 싣는다", async () => {
+    const { periods } = harness();
+    const include = { wonAmount: false, nearMiss: false, points: false, pointMethods: false, comparedWon: true };
+    const result = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null, include }));
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+
+    // 실제 낙찰은 3건이고 eatbid 값이 있는 공고는 11월의 2건이다.
+    expect(result.right.total.figures).toMatchObject({ won: 3, replay: { compared: 2 } });
+    expect(result.right.comparedWon?.total).toBe(1);
+    const month = (text: string) => result.right.comparedWon?.months.find((row) => row.month === text)?.won;
+    expect([month("2026-11"), month("2019-03")]).toEqual([1, 0]);
+    expect(result.right.comparedWon?.months.map((row) => row.month)).toEqual(result.right.months.map((row) => row.month));
+
+    const plain = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null }));
+    expect(plain._tag === "Right" && plain.right.comparedWon).toBeNull();
+  });
+
   test("남의 사업장을 고르면 읽기 전에 403이다", async () => {
     const { periods, windows } = harness();
     const result = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: [99n] }));
@@ -285,7 +303,7 @@ describe("결과 기간 집계", () => {
     const plainWire = toMyResultPeriodsResponse(plain.right);
     expect("nearMiss" in plainWire || "points" in plainWire || "wonAmount" in plainWire.total.figures).toBe(false);
 
-    const include = { wonAmount: true, nearMiss: true, points: true, pointMethods: true };
+    const include = { wonAmount: true, nearMiss: true, points: true, pointMethods: true, comparedWon: false };
     const full = await run(periods.execute({ workspaceId: WORKSPACE, businessIds: null, range: november, include }));
     if (full._tag !== "Right") throw new Error("성공해야 한다");
     const wire = myResultPeriodsV1ResponseSchema.parse(toMyResultPeriodsResponse(full.right));

@@ -14,6 +14,7 @@ import type { OperatorFirmCustomerRecord, OperatorFirmCustomerSource } from "./o
 import {
   byWeight,
   type Counted,
+  counterpartFirms,
   type OperatorSharedCustomers,
   type SharedCounterpartView,
   type SharedUncountableView,
@@ -102,19 +103,20 @@ export class OperatorFirmSharedCustomers implements OperatorFirmCustomerSource {
         const uncountable = comparison.attemptCount === 0
           ? []
           : comparison.businesses.filter((business) => business.basis === null && counterparts.has(business.workspaceId));
+        const firms = counterpartFirms(ranked, uncountable, this.counterpartLimit);
         return {
           window: view,
           attemptCount: comparison.attemptCount,
-          counterparts: ranked.slice(0, this.counterpartLimit),
-          counterpartCount: ranked.length,
-          uncountableCounterparts: uncountable.slice(0, this.counterpartLimit).map((business) => ({
+          counterparts: firms.counted.rows,
+          counterpartCount: firms.counted.count,
+          uncountableCounterparts: firms.uncountable.rows.map((business) => ({
             workspaceId: business.workspaceId,
             name: names(business.workspaceId),
             standing: counterparts.get(business.workspaceId) ?? "new",
             registeredBusinessId: business.registeredBusinessId,
             businessNumber: business.businessNumber,
           })),
-          uncountableCount: uncountable.length,
+          uncountableCount: firms.uncountable.count,
         };
       },
       catch: (cause) => new AccountDependencyUnavailable(cause),
