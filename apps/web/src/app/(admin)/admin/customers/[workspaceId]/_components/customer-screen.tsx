@@ -20,6 +20,7 @@ import { lastPayerNameOf } from '../_account/utils/present-account';
 import { BusinessBoard } from '../_businesses/components/business-board';
 import { CustomerRecords } from '../_customer/components/customer-records';
 import { AreaBoard } from '../_seats/components/area-board';
+import { TrialBusinessForm } from '../_trial-account/components/trial-business-form';
 import { CUSTOMER_HEADING_ID, CustomerHead } from './customer-head';
 
 export interface CustomerScreenProps {
@@ -30,7 +31,17 @@ export interface CustomerScreenProps {
   readonly seats: OperatorAccountSeatsV1Response | null;
 }
 
-export function CustomerScreen({ customer, board, contact, slots, seats }: CustomerScreenProps) {
+export function CustomerScreen({
+  customer,
+  board,
+  contact,
+  slots,
+  seats,
+  isTrial
+}: CustomerScreenProps & {
+  /** 고객과 같은 화면을 점검하는 체험 계정인지다(ADR 0159). 운영자가 사업자번호를 넣는 칸은 이 계정에만 있다. */
+  readonly isTrial: boolean;
+}) {
   const today = kstDateOf(Temporal.Instant.from(customer.asOf));
   const { workspaceId } = customer;
   const name = customerNameText(customer.name, customer.createdAt, today);
@@ -42,7 +53,11 @@ export function CustomerScreen({ customer, board, contact, slots, seats }: Custo
       slot='admin-customer'
       className='gap-5 pt-5 lg:pt-6'
     >
-      <CustomerHead name={name} note={`고객 ${workspaceId}`} contact={contact} />
+      <CustomerHead
+        name={name}
+        note={isTrial ? `체험 계정 · 고객 번호 ${workspaceId}` : `고객 ${workspaceId}`}
+        contact={contact}
+      />
       <AccountBand
         customer={customer}
         board={board}
@@ -61,6 +76,7 @@ export function CustomerScreen({ customer, board, contact, slots, seats }: Custo
         businesses={customer.businesses}
         slots={slots.slots}
         asOf={customer.asOf}
+        adding={isTrial ? <TrialBusinessForm workspaceId={workspaceId} /> : null}
       >
         <CustomerRecords
           customer={customer}

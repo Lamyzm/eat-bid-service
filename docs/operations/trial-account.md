@@ -46,24 +46,13 @@ with login as (
 select workspace_id from account;
 ```
 
-돌려준 계정 번호를 적어 둔다. 운영자 화면의 고객 목록에는 나오지 않으므로 `/admin/customers/<계정 번호>` 주소로 연다.
+고객 목록 `/admin/customers` 맨 아래의 `체험 계정`이 이 계정의 화면을 연다. 목록과 고객 수에는 나오지 않는다.
 
 ## 2. 점검할 업체와 자리 바꾸기
 
-1. `/admin/customers/<계정 번호>`에서 앞 업체를 빼고 자리(지역과 품목)를 바꾼다.
-2. 새 사업자번호를 아래 문장으로 넣는다. 번호는 `psql`의 `numbers` 변수에 쉼표로 이어 준다. 운영자 화면에는 사업자번호를 넣는 칸이 없고, 체험 세션은 읽기
-   전용이라 고객 화면에서도 등록할 수 없다.
+1. 체험 계정의 화면에서 앞 업체를 빼고 자리(지역과 품목)를 바꾼다.
+2. 같은 화면의 사업장 제목 아래에 새 사업자번호를 하나씩 넣는다. 이 칸은 체험 계정의 화면에만 있고, 서버는 다른 계정에 넣는 요청을 거절한다.
 3. 다음 값 작업이 끝날 때까지 기다린다. 그 전에는 값이 `계산 전`으로 보인다. 새 고객도 같다.
-
-<!-- trial-account:add-numbers 시험이 이 블록을 그대로 실행한다. -->
-```sql
-insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
-select membership.workspace_id, line.business_number, membership.principal_id
-  from app.workspace workspace
-  join app.workspace_membership membership on membership.workspace_id = workspace.workspace_id
- cross join unnest(string_to_array(:'numbers', ',')) as line (business_number)
- where workspace.kind = 'trial';
-```
 
 고객이 등록한 번호를 넣으면 그 고객과 같은 금액이 보인다.
 

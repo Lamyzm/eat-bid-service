@@ -482,6 +482,23 @@
         ],
         "type": "string"
       },
+      "AddOperatorTrialBusinessV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "added",
+              "already-added",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
       "AmountWithheldReason": {
         "enum": [
           "no-seat",
@@ -27381,6 +27398,23 @@
         ],
         "type": "object"
       },
+      "OperatorTrialAccountV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
       "OperatorUnsetBusiness": {
         "additionalProperties": false,
         "properties": {
@@ -45134,6 +45168,98 @@
         ]
       }
     },
+    "/api/v1/operator/customers/{workspaceId}/businesses": {
+      "post": {
+        "operationId": "addOperatorTrialBusiness",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddOperatorTrialBusinessV1Response"
+                }
+              }
+            },
+            "description": "넣은 결과"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "사업자등록번호 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "체험 계정이 아니거나 계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "운영자가 체험 계정에 사업자번호 하나를 넣는다. 고객 계정에는 넣지 않고 404로 답한다.",
+        "tags": [
+          "운영자 체험 계정"
+        ]
+      }
+    },
     "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}": {
       "delete": {
         "operationId": "revokeOperatorCustomerBusiness",
@@ -48567,6 +48693,67 @@
         "summary": "저장된 사실에서 운영 할 일 다섯 종류(새 고객·만료 7일 전·만료됨·지역 정할 사업장·다시 연락)를 만들어 종류별 수와 줄로 조회한다.",
         "tags": [
           "운영 할 일"
+        ]
+      }
+    },
+    "/api/v1/operator/trial-account": {
+      "get": {
+        "operationId": "getOperatorTrialAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorTrialAccountV1Response"
+                }
+              }
+            },
+            "description": "체험 계정 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객과 같은 화면을 점검하는 체험 계정의 번호를 조회한다. 만들지 않았으면 null이다.",
+        "tags": [
+          "운영자 체험 계정"
         ]
       }
     },
