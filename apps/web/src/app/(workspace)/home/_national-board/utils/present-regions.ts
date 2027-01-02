@@ -6,12 +6,13 @@ import type { IntakeRegionCounts, IntakeRegionsV1Response } from '@/api/intake';
 
 import { isUnread, type IntakeLane } from '@/app/(workspace)/home/_utils/intake-mark';
 import { comingDayName, kstDayOf } from '@/app/(workspace)/home/_utils/national-days';
+import { seatNameOf, type Seat } from '@/entities/sido-map/utils/seat-picture';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { sidoHeatOf, tileHeatOf, type TileHeat } from './heat';
 import { newsCount, newsCountText, newsDigits, type NewsKind } from './news';
 import type { RegionPick } from './region-pick';
-import { seatSigungus, type Seat } from './sigungu-seats';
+import { seatSigungus } from './sigungu-seats';
 
 type SidoWire = IntakeRegionsV1Response['sidos'][number];
 
@@ -98,10 +99,6 @@ export interface SigunguBoard {
   readonly unknown: number;
 }
 
-function shortNameOf(name: string): string {
-  return name.length > 2 ? name.replace(/[시군구]$/u, '') : name;
-}
-
 const EMPTY_BOARD: SigunguBoard = {
   sidoName: UNKNOWN_REGION,
   columns: 1,
@@ -134,7 +131,7 @@ export function sigunguBoard(
           {
             id: sigungu.codeValueId,
             name,
-            shortName: shortNameOf(name),
+            shortName: seatNameOf(name),
             count,
             digits: newsDigits(count, kind, unreadLanes),
             countText: newsCountText(count, kind, unreadLanes),

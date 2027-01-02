@@ -7,6 +7,7 @@ import { EntryNumber } from '@/shared/ui/expand-board/entry-number';
 
 import type { OfferFace } from '../utils/offer-face';
 import { CopyOffer } from './copy-offer';
+import { LockedPercent } from './locked-percent';
 import './offer-value.css';
 
 export function OfferValue({
@@ -39,7 +40,7 @@ export function OfferValue({
         data-word={main.kind === 'word' || undefined}
         data-offer={(main.kind === 'value' && main.isOffer) || undefined}
       >
-        {main.kind === 'word' ? main.text : <EntryNumber followed={false}>{main.text}</EntryNumber>}
+        <Main main={main} />
       </p>
       <div data-slot='value-money'>
         {amount === null ? (
@@ -62,6 +63,17 @@ export function OfferValue({
       {hasBelow ? <OfferBelow below={below} /> : null}
     </div>
   );
+}
+
+function Main({ main }: { readonly main: OfferFace['main'] }) {
+  switch (main.kind) {
+    case 'word':
+      return main.text;
+    case 'value':
+      return <EntryNumber followed={false}>{main.text}</EntryNumber>;
+    case 'locked':
+      return <LockedPercent spoken={main.text} unit='%' />;
+  }
 }
 
 function OfferBelow({ below }: { readonly below: OfferFace['below'] }) {

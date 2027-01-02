@@ -2,6 +2,12 @@
  * @module 책임: 시도마다 시군구 타일이 설 자리(줄과 칸)를 정한다. 자리는 실제 위치를 어림해 격자에 놓은 화면 그림이고 지리 좌표가 아니다(`docs/product/map-design.md`
  * 타일 배치표). 이름은 적지 않는다 — 이름은 응답이 준다.
  */
+import {
+  readSeats,
+  seatCodes,
+  type SeatGrid,
+  type SeatTable
+} from '@/entities/sido-map/utils/seat-picture';
 
 /**
  * 시도 코드마다 놓은 시군구 코드다. 둘 다 eaT 공고지역 체계(`eat:auction-location-sido`·`eat:auction-location-sigungu`)이고 참가제한지역 코드(`15653` 꼴)가
@@ -106,56 +112,10 @@ const SEATS: Readonly<Record<string, string>> = {
   `
 };
 
-export interface Seat {
-  /** 1부터 센다(CSS 격자의 줄 번호). */
-  readonly row: number;
-  readonly column: number;
-}
-
 /** 시군구 코드는 전국에서 하나뿐이라 시도를 묻지 않고 찾는다. */
-const SEAT_OF: ReadonlyMap<string, Seat> = new Map(
-  Object.values(SEATS).flatMap((picture) =>
-    picture
-      .trim()
-      .split('\n')
-      .flatMap((line, row) =>
-        line
-          .trim()
-          .split(/\s+/u)
-          .flatMap((code, column) =>
-            code === '.' ? [] : [[code, { row: row + 1, column: column + 1 }] as const]
-          )
-      )
-  )
+const SEAT_OF: SeatTable = new Map(
+  Object.values(SEATS).flatMap((picture) => [...readSeats(picture)])
 );
 
-/** 배치에 하나도 없는 시도의 칸 수다. */
-const FALLBACK_COLUMNS = 5;
-
-/**
- * 한 시도의 시군구를 격자에 앉힌다. 배치에 없는 코드(새로 생긴 시군구)는 빼지 않고 마지막 줄 아래에 차례대로 이어 붙인다.
- */
-export function seatSigungus(codes: readonly string[]): {
-  readonly columns: number;
-  readonly rows: number;
-  readonly seats: ReadonlyMap<string, Seat>;
-} {
-  const seats = new Map<string, Seat>();
-  for (const code of codes) {
-    const seat = SEAT_OF.get(code);
-    if (seat !== undefined) seats.set(code, seat);
-  }
-  const known = [...seats.values()];
-  const columns =
-    known.length === 0 ? FALLBACK_COLUMNS : Math.max(...known.map(({ column }) => column));
-  const lastRow = Math.max(0, ...known.map(({ row }) => row));
-  codes
-    .filter((code) => !seats.has(code))
-    .forEach((code, index) => {
-      seats.set(code, {
-        row: lastRow + 1 + Math.floor(index / columns),
-        column: (index % columns) + 1
-      });
-    });
-  return { columns, rows: Math.max(1, ...[...seats.values()].map(({ row }) => row)), seats };
-}
+/** 한 시도의 시군구를 격자에 앉힌다. */
+export const seatSigungus = (codes: readonly string[]): SeatGrid => seatCodes(codes, SEAT_OF);

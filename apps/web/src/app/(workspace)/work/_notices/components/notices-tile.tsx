@@ -1,17 +1,17 @@
-/** @module 책임: 넣을 공고의 바탕 칸을 판에 놓는다. 다른 칸을 보는 동안에는 이 조건의 공고 수만 남고, 돌아오면 고르던 공고와 사업장이 그대로 있다. */
+/** @module 책임: 넣을 공고의 바탕 칸을 판에 놓는다. 다른 칸을 보는 동안에는 이 조건의 공고 수와 다음 마감만 남고, 돌아오면 고르던 공고와 사업장이 그대로 있다. */
 'use client';
 
 import { useState, type ReactNode } from 'react';
 
-import { groupDigits } from '@/shared/lib/number-format';
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { useBoard } from '@/shared/ui/expand-board/expand-board';
-import { TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import { ReadFace } from '@/app/(workspace)/work/_components/read-face';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
+import { useViewedFirm } from '../hooks/use-viewed-firm';
 import { NOTICES_TILE } from '../utils/tile';
 import { NoticeTools } from './notice-tools';
+import { NoticesFace } from './notices-face';
 import { NoticesFull, type PickedBusiness } from './notices-full';
 
 /** 첫 화면의 주인공이라 펼친 내용을 나눠 받지 않는다. */
@@ -30,10 +30,11 @@ export function NoticesTile({
   /** 이 목록 대신 같은 자리에 서는 칸이다. 그 칸이 열린 동안 이 칸은 옆으로 밀려나지 않고 사라진다. */
   readonly replacedBy?: string;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [picked, setPicked] = useState<PickedBusiness | null>(null);
   const summary = useNoticeSummary();
   const { openId } = useBoard();
+  // 펼친 내용은 다른 칸을 보는 동안 사라진다. 돌아왔을 때 남아 있어야 하는 두 가지를 여기서 갖는다.
+  const viewed = useViewedFirm();
+  const [picked, pick] = useState<PickedBusiness | null>(null);
   if (replacedBy !== undefined && openId === replacedBy) return null;
   return (
     <BoardTile
@@ -43,15 +44,16 @@ export function NoticesTile({
           tools={<NoticeTools pickArea={pickArea} />}
           otherAreas={otherAreas}
           firmNames={firmNames}
-          selectedId={selectedId}
+          viewed={viewed}
           picked={picked}
-          onSelect={setSelectedId}
-          onPick={setPicked}
+          onPick={pick}
         />
       }
     >
       <ReadFace state={summary}>
-        {({ total }) => <TileNumber unit='건'>{groupDigits(total)}</TileNumber>}
+        {({ total, facets, filter: { search } }) => (
+          <NoticesFace total={total} hours={search.hour === null ? facets.closingHours : null} />
+        )}
       </ReadFace>
     </BoardTile>
   );

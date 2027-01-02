@@ -781,6 +781,18 @@
       top: 0.75rem;
       right: 0.75rem;
     }
+    /* 바탕 칸이 있는 판의 작은 칸에는 안내와 단추가 다 들지 않는다. 모르는 값의 표시만 두고, 칸을 펼치면 안내와 단추가 선다. 실패 덩이의 배치가 utility라 !important로 이긴다. */
+    [data-has-base] [data-slot='tile-face'] [data-failed] {
+      display: none !important;
+    }
+    [data-has-base]
+      [data-slot='tile-face']
+      > [data-slot='section-boundary']:has(> [data-failed])::after {
+      font-size: 1.875rem;
+      line-height: 1.1;
+      font-weight: 800;
+      content: '–';
+    }
     /* 휴대폰에서는 화면 키보드가 아래 절반을 덮으므로 적는 자리를 제목 바로 아래에 둔다. */
     [data-slot='tile-actions'][data-layout='form'] {
       margin-block: 0.5rem 0;
@@ -1174,13 +1186,16 @@
       height: 1.75rem;
     }
   }
-  /* 휴대폰과 좁은 창에서는 바탕 칸이 화면을 덮지 않고 다른 칸 아래에 제 길이로 선다. 문서가 함께 스크롤한다. */
+  /* 휴대폰과 좁은 창에서는 바탕 칸이 화면을 덮지 않고 맨 앞에 제 길이로 선다. 다른 칸은 그 아래에 오고, 문서가 함께 스크롤한다. */
   @variant max-lg {
     [data-slot='expand-board'][data-has-base] {
-      grid-auto-rows: minmax(8rem, auto);
+      grid-auto-rows: minmax(11.5rem, auto);
+    }
+    /* 접어 두지 않는 칸이다. 주소로 바로 열면 펼친 모습은 그대로 보인다. */
+    [data-slot='board-cell'][data-phone='none']:not(:has([data-expanded])) {
+      display: none;
     }
     [data-slot='board-cell']:has(> [data-slot='board-tile'][data-base]) {
-      order: 1;
       grid-column: 1 / -1;
       grid-row: auto;
     }

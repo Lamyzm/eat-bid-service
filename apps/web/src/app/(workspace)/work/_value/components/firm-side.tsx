@@ -12,9 +12,9 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { MarkLegend } from '@/app/(workspace)/work/_components/mark-legend';
 import type { NoticeBusiness } from '@/app/(workspace)/work/_utils/businesses';
+import { countedNote } from '@/app/(workspace)/work/_utils/counted-part';
 import type { ReadState } from '@/app/(workspace)/work/_utils/read-state';
 import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name';
-import { countedNote } from '../utils/firm-note';
 import type { DayTally, FirmCounts } from '../utils/present-firms';
 import { MarkStack } from './mark-stack';
 import './firm-side.css';

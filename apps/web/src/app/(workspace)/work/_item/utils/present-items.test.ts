@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { FACETS, notice, TODAY } from '@/app/(workspace)/work/__fixtures__/notices';
-import { itemBars, itemFaceName, unknownBar } from './present-items';
-import { soonNotices } from './present-soon';
+import { FACETS } from '@/app/(workspace)/work/__fixtures__/notices';
+import { itemBars, itemFaceName, itemLines, unknownBar } from './present-items';
 
-describe('품목(present-items·present-soon)', () => {
+const namesOf = (scope: Parameters<typeof itemLines>[1]) =>
+  itemLines(FACETS, scope).map(({ name, picked }) => [name, picked]);
+
+describe('품목(present-items)', () => {
   test('막대는 많은 차례이고 0건도 남는다', () => {
     expect(
       itemBars(FACETS, ['육류']).map(({ item, ratio, picked }) => [item, ratio, picked])
@@ -34,17 +36,18 @@ describe('품목(present-items·present-soon)', () => {
     });
   });
 
-  test('이른 공고는 마흔 줄까지 보이고 모르는 칸은 무엇을 모르는지 적는다', () => {
-    const many = Array.from({ length: 50 }, (_, index) => notice(String(index + 1)));
-    expect(soonNotices(many, TODAY)).toHaveLength(40);
-    const [line] = soonNotices(
-      [notice('1', { closesAt: null, baseAmount: null, eligibilityAreas: null } as never)],
-      TODAY
-    );
-    expect(line).toMatchObject({
-      areas: '참가제한지역 모름',
-      amount: '기초금액 모름',
-      closes: '마감 시각 모름'
-    });
+  test('접힌 줄은 목록에 든 품목과 품목 미표시가 앞에 서고 나머지는 옅게 뒤에 선다', () => {
+    expect(namesOf({ picked: ['육류'], unknown: true })).toEqual([
+      ['육류', true],
+      ['품목 미표시', true],
+      ['수산물', false],
+      ['곡류', false]
+    ]);
+    expect(namesOf({ picked: ['육류'], unknown: false })).toEqual([
+      ['육류', true],
+      ['수산물', false],
+      ['곡류', false]
+    ]);
+    expect(namesOf({ picked: [], unknown: false }).every(([, picked]) => picked)).toBe(true);
   });
 });

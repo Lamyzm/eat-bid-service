@@ -23,6 +23,8 @@ export interface OfferFace {
   readonly head: string;
   readonly main:
     | { readonly kind: 'value'; readonly text: string; readonly isOffer: boolean }
+    /** 이용권이 없어 가린 값이다. 글은 읽기 도구에 말할 까닭이고, 화면에는 흐린 자리값이 선다. */
+    | { readonly kind: 'locked'; readonly text: string }
     | { readonly kind: 'word'; readonly text: string };
   /** 금액이 없으면 그 자리에 까닭이 선다. */
   readonly amount: string | null;
@@ -41,7 +43,8 @@ export function offerFace(
     isTinted,
     biddable,
     floorRate,
-    words
+    words,
+    blursLocked = false
   }: {
     /** 추천에 제 색을 입힌다. 넣은 값과 추천이 한 화면에 섞일 때 쓴다. */
     readonly isTinted: boolean;
@@ -49,13 +52,15 @@ export function offerFace(
     readonly biddable: boolean;
     readonly floorRate: string | null;
     readonly words: OfferWords;
+    /** 이용권이 없는 값을 낱말 대신 흐린 그림으로 세운다. 이용권 안내가 같은 화면에 있을 때 쓴다. */
+    readonly blursLocked?: boolean;
   }
 ): OfferFace {
   const { isEntered, main, amount, other, copy } = ownFace(own, biddable);
   const note = isEntered ? offerNote(own.offer, floorRate) : null;
   return {
     head: isEntered ? '넣은 값' : words.offer,
-    main: mainOf(main, { isOffer: !isEntered && isTinted, words }),
+    main: mainOf(main, { isOffer: !isEntered && isTinted, words, blursLocked }),
     amount: isEntered ? (amount ?? '넣은 금액 모름') : amount,
     reason:
       main.kind !== 'absent'
@@ -75,13 +80,24 @@ export function offerFace(
 
 function mainOf(
   main: ReturnType<typeof ownFace>['main'],
-  { isOffer, words }: { readonly isOffer: boolean; readonly words: OfferWords }
+  {
+    isOffer,
+    words,
+    blursLocked
+  }: {
+    readonly isOffer: boolean;
+    readonly words: OfferWords;
+    readonly blursLocked: boolean;
+  }
 ): OfferFace['main'] {
   switch (main.kind) {
     case 'value':
       return { kind: 'value', text: main.percent, isOffer };
     case 'absent':
-      return { kind: 'word', text: words.absent[main.reason] };
+      return {
+        kind: blursLocked && main.reason === 'outside-pass' ? 'locked' : 'word',
+        text: words.absent[main.reason]
+      };
     case 'unknown':
       return { kind: 'word', text: '넣음' };
   }

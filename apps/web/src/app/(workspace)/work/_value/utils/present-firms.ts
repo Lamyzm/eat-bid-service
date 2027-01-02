@@ -1,7 +1,14 @@
 /** @module 책임: 읽은 공고에서 사업장마다 넣은 것, 추천이 있는 것, 값이 없는 것을 센다. 날마다 나눠 세기도 한다. 접힌 칸과 사업장별 목록의 막대가 이 수에서 나온다. */
+import { partOf, type CountedPart } from '@/app/(workspace)/work/_utils/counted-part';
 import { shortDay } from '@/app/(workspace)/work/_utils/day-text';
 import type { DayGroup } from '@/app/(workspace)/work/_utils/group-notices';
-import { markOf, type Mark, type NoticeOwn } from '@/app/(workspace)/work/_utils/notice-own';
+import {
+  isCounted,
+  isEnteredBy,
+  markOf,
+  type Mark,
+  type NoticeOwn
+} from '@/app/(workspace)/work/_utils/notice-own';
 
 /** 공고 수다. 값을 아직 읽지 못한 공고와 그사이 마감된 공고는 어디에도 들지 않는다. */
 export type MarkCounts = Readonly<Record<Mark, number>>;
@@ -34,13 +41,6 @@ export interface FirmTally {
   readonly businessId: string;
   readonly name: string;
   readonly counts: MarkCounts;
-}
-
-/** 지금 거름에 맞는 공고 가운데 `counted`건까지만 세었다. */
-export interface CountedPart {
-  readonly counted: number;
-  /** 목록은 마감이 빠른 차례로 읽는다. 다음 쪽이 남았으면 센 것은 앞의 공고다. */
-  readonly hasMore: boolean;
 }
 
 export interface FirmCounts {
@@ -77,19 +77,9 @@ export function firmCounts(
       counts: countOf(businessId)
     })),
     entered: noticeIds.filter((id) => isEnteredBy(ownOf(id), ids)).length,
-    partial: hasMore || counted < noticeIds.length ? { counted, hasMore } : null
+    partial: partOf(counted, noticeIds.length, hasMore)
   };
 }
-
-const isEnteredBy = (own: NoticeOwn, businessIds: ReadonlySet<string>) =>
-  own.kind === 'ready' &&
-  own.lines.some(
-    (line) =>
-      line.businessId !== null && businessIds.has(line.businessId) && markOf(line) === 'entered'
-  );
-
-/** 그사이 마감된 공고는 셀 것이 없다고 확인한 것이다. */
-export const isCounted = ({ kind }: NoticeOwn) => kind === 'ready' || kind === 'gone';
 
 export interface DayTally {
   readonly key: string;

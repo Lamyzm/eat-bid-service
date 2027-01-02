@@ -27,6 +27,17 @@ export function timeText(instant: string): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+/** `12월 30일` */
+export const monthDay = (day: string): string =>
+  `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
+
+/** 날짜와 함께 서는 가까운 날의 이름이다: `오늘`, `내일`, `월요일`. */
+export function nearName(day: string, today: string): string {
+  const distance = kstDateDays(day) - kstDateDays(today);
+  if (distance === 0) return '오늘';
+  return distance === 1 ? '내일' : weekdayName(day);
+}
+
 /** `24일`. 달이 바뀌면 `1월 4일`이다 — 날짜만으로는 어느 달인지 알 수 없다. */
 export function shortDay(day: string, today: string): string {
   const date = `${Number(day.slice(8))}일`;
@@ -50,6 +61,6 @@ export function sinceText(instant: string, asOf: string): string {
   const today = kstDayOf(asOf);
   const distance = kstDateDays(today) - kstDateDays(day);
   if (distance === 0) return timeText(instant);
-  const name = distance === 1 ? '어제' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
+  const name = distance === 1 ? '어제' : monthDay(day);
   return `${name} ${timeText(instant)}`;
 }

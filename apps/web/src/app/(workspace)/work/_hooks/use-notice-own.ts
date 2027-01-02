@@ -5,10 +5,13 @@ import { useMemo } from 'react';
 
 import type { OpenAuction } from '@/api/auctions';
 
-import { useNoticeBusinesses } from '@/app/(workspace)/work/_hooks/use-businesses';
+import {
+  useBusinessesEnd,
+  useNoticeBusinesses
+} from '@/app/(workspace)/work/_hooks/use-businesses';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
 import type { NoticeBusiness } from '@/app/(workspace)/work/_utils/businesses';
-import { ownLines, type NoticeOwn } from '../_utils/notice-own';
+import { ownLines, unknownOwner, type NoticeOwn } from '../_utils/notice-own';
 import { useEntered } from './use-entered';
 import { useNoticeValues } from './use-notice-values';
 
@@ -35,6 +38,7 @@ export function useNoticeOwn(
 ): OwnOf {
   const values = useNoticeValues(notices);
   const entered = useEntered();
+  const registered = useBusinessesEnd();
   const owns = useMemo(
     () =>
       new Map(
@@ -61,5 +65,8 @@ export function useNoticeOwn(
       ),
     [notices, values, entered, businesses]
   );
-  return useMemo(() => (auctionId) => owns.get(auctionId) ?? WAITING, [owns]);
+  return useMemo(() => {
+    const unread = unknownOwner(registered);
+    return (auctionId) => unread ?? owns.get(auctionId) ?? WAITING;
+  }, [owns, registered]);
 }

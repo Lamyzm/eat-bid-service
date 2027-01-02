@@ -15,7 +15,10 @@ export function OpenTileButton({
 }) {
   const { open } = useBoard();
   return (
-    <Button className='h-9 rounded-control px-4 text-label' onClick={() => open(tileId)}>
+    <Button
+      className='h-9 rounded-control px-4 text-label max-lg:h-11'
+      onClick={() => open(tileId)}
+    >
       {children}
     </Button>
   );

@@ -6,6 +6,8 @@ import {
   isWeekend,
   kstDayOf,
   momentText,
+  monthDay,
+  nearName,
   shortDay,
   sinceText,
   timeText
@@ -16,6 +18,15 @@ describe('KST 날짜 글(day-text)', () => {
     expect(dayName(TODAY, TODAY)).toBe('오늘');
     expect(dayName('2026-12-28', TODAY)).toBe('28일 월요일');
     expect(shortDay('2027-01-04', TODAY)).toBe('1월 4일');
+  });
+
+  test('가까운 날은 오늘과 내일로 부르고 그 뒤는 요일로 부른다', () => {
+    expect([TODAY, '2026-12-25', '2026-12-28'].map((day) => nearName(day, TODAY))).toEqual([
+      '오늘',
+      '내일',
+      '월요일'
+    ]);
+    expect(monthDay('2027-01-04')).toBe('1월 4일');
   });
 
   test('UTC로 온 시각도 KST의 날과 시각으로 읽는다', () => {

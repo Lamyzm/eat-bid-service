@@ -1,0 +1,70 @@
+/* 막대 안에 이름과 건수를 적은 접힌 칸의 줄이다(#1557). 막대가 글 뒤에 깔려, 좁은 칸에서도 이름 자리를 따로 떼지 않는다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='face-bar'] {
+    --bar-ground: var(--tile-line);
+    --bar: var(--tile-track);
+    position: relative;
+    z-index: 0;
+    display: flex;
+    height: 1.5rem;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background-color: var(--bar-ground);
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+    white-space: nowrap;
+    &:not(:last-child) {
+      margin-bottom: 0.1875rem;
+    }
+    > i {
+      position: absolute;
+      inset: 0 auto 0 0;
+      z-index: -1;
+      width: calc(100% * var(--ratio));
+      border-radius: inherit;
+      background-color: var(--bar);
+    }
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    > b {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    &[data-off] {
+      color: var(--tile-sub);
+      font-weight: 600;
+      > i {
+        opacity: 0.5;
+      }
+      > b {
+        font-weight: 700;
+      }
+    }
+  }
+  /* 낮은 칸이다. 막대 하나만 서면 견줄 것이 없어 높이를 줄여 둘 이상 세운다. */
+  @container tile (height < 9.5rem) {
+    [data-slot='face-bar'] {
+      height: 1.25rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      &:not(:last-child) {
+        margin-bottom: 0.125rem;
+      }
+    }
+  }
+  [data-tile-tone='blue'] [data-slot='face-bar'] {
+    --bar-ground: var(--eb-tile-blue-hover);
+    --bar: var(--eb-tile-blue-action);
+  }
+}

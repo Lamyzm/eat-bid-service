@@ -1,6 +1,8 @@
 /** @module 책임: `오늘 마감` 칸을 판에 놓는다. */
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';
 import { lazyFull } from '@/shared/ui/expand-board/lazy-full';
 
@@ -11,14 +13,16 @@ import { DueFace } from './due-face';
 
 const DueFull = lazyFull(() => import('./due-full'));
 
-export function DueTile() {
+/** `list`는 펼쳤을 때 오른쪽에 서는 공고 목록이다. */
+export function DueTile({ list }: { readonly list: ReactNode }) {
   const state = useNoticeSummary();
   return (
     <BoardTile
       {...DUE_TILE}
-      fullTitle='언제 마감하나'
+      fullTitle='마감 날짜'
       onIntent={DueFull.preload}
-      full={<DueFull />}
+      phoneFlow
+      full={<DueFull list={list} />}
     >
       <ReadFace state={state}>{(summary) => <DueFace summary={summary} />}</ReadFace>
     </BoardTile>

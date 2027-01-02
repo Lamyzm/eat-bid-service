@@ -79,7 +79,7 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   const opener = page.locator(`[data-notice="${gone}"]`);
   const row = rows(page).filter({ has: opener });
   await expect(row.locator('[data-slot="notice-marks"]')).toHaveText('마감·취소');
-  await expect(rows(page).getByText('마감·취소')).toHaveCount(1);
+  await expect(rows(page).getByText('마감·취소').filter({ visible: true })).toHaveCount(1);
   await opener.click();
   await expect(card(page)).toContainText('마감됐거나 취소된 공고예요');
 });
@@ -178,10 +178,12 @@ test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가
   page
 }) => {
   await openWork(page, { account: '3-nopass' });
-  await expect(page.locator('#main-content')).toContainText(
-    '이용권이 있으면 넣을 공고에 값이 나와요'
+  const passMissing = page.locator('#main-content [data-slot="pass-missing"]');
+  await expect(passMissing).toContainText('이용권이 있으면 eatbid 추천을 볼 수 있어요');
+  await expect(passMissing.getByRole('link', { name: '이용권 보기' })).toHaveAttribute(
+    'href',
+    '/account'
   );
-  await expect(page.locator('#main-content').getByRole('link', { name: '내 계정' })).toBeVisible();
   const locked = rows(page).locator('[data-slot="locked-percent"]');
   expect(await locked.count()).toBeGreaterThan(50);
   expect(new Set(await locked.allTextContents())).toEqual(new Set(['90.000']));
@@ -360,6 +362,17 @@ test('값만 못 읽으면 줄은 불러오지 못했다고 말하고, 카드는
   await expect(rows(page).first().locator('[data-slot="notice-marks"]')).toHaveText(
     '불러오지 못함'
   );
+});
+
+test('사업장 목록을 못 읽으면 넓은 창의 카드도 누구의 것인지 모르는 금액을 세우지 않는다', async ({
+  page
+}) => {
+  await visit(page, '3-nofirm');
+  await expect(card(page)).toContainText('eatbid 값을 불러오지 못했어요', GIVEN_UP);
+  await expect(card(page).getByRole('button', RETRY)).toBeVisible();
+  await expect(card(page)).not.toContainText(/\d{2}\.\d{3}/);
+  await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
+  await expect(rows(page).first()).toBeVisible();
 });
 
 test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({

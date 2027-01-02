@@ -519,6 +519,7 @@
   --color-tile-mark: var(--tile-mark);
   --color-tile-track: var(--tile-track);
   --color-tile-line: var(--tile-line);
+  --color-tile-open: var(--eb-tile-open);
   --color-tile-won: var(--eb-tile-won);
   --color-tile-on-won: var(--eb-tile-on-won);
   /* 공고 상세 그림의 색이다. 그림은 `fill-plot-won`처럼 대상 이름으로만 고른다. */

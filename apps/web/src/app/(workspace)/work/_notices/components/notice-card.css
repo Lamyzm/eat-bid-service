@@ -559,6 +559,10 @@
       letter-spacing: -0.03em;
       word-break: keep-all;
     }
+    > [data-slot='sheet-close'] {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
   }
   [data-slot='business-lines'] > li > button[aria-pressed][aria-pressed] {
     display: grid;
