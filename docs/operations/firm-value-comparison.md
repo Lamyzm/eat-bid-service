@@ -21,7 +21,7 @@ review_trigger: firm-value-comparison-table-or-value-model-monthly-training-chan
 |---|---|
 | `supplier_party_id` | `core.supplier_party`의 번호 |
 | `month` | 개찰 달(KST), `2026-11` 꼴 |
-| `compared` | 업체가 넣은 공고 가운데 추천값을 셈할 수 있었던 공고 수(1 이상) |
+| `compared` | 업체가 넣은 공고 가운데 추천값을 셈할 수 있었던 공고 수(1 이상). 기초금액 대비 하한율×1.03보다 높게 쓴 투찰은 뺀다 |
 | `actual` | 그 공고들 안의 실제 낙찰 수 |
 | `replay` | 같은 공고에 추천값을 넣었다면 낙찰이었을 수 |
 | `expected` | 같은 공고의 기대 낙찰 수(소수) |
