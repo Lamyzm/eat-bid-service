@@ -281,7 +281,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
   .ym.tall .tw dd { font-size: 24px; line-height: 28px; }
   .ym.tall .if { display: inline; }
   .ym.tall .tw .br { display: block; height: 6px; }
-  .ym.tall .basis { margin-top: 2px; }
+  .ym.tall .basis { flex-basis: auto; margin-top: 2px; }
 }
 
 /* 다섯 건이 들어갈 자리가 나면 지난 낙찰을 누르지 않아도 펼쳐 둔다. */
@@ -304,7 +304,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
   .ym .tw dd { font-size: 28px; line-height: 32px; }
   .ym .if { display: inline; }
   .ym .hi { display: flex; }
-  .ym .basis, .ym.tall .basis { margin-top: 2px; }
+  .ym .basis, .ym.tall .basis { flex-basis: auto; margin-top: 2px; }
 }
 
 /* ── 오늘 넣을 공고 ── */
