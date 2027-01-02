@@ -30,11 +30,11 @@ async function checkPair({ bench, read, values, directory }, { notice, business,
   const opened = await bench.openNotice(eatNotice);
   try {
     const panel = await opened.read();
-    await opened.panel.screenshot({ path: path.join(directory, file) });
+    const complete = await opened.photograph(path.join(directory, file));
     const list = values.get(notice.id).businesses.find(({ businessId }) => businessId === business.id)?.cell;
     const detail = await readDetailCell(read, { auctionId: notice.id, businessId: business.id });
     const fill = fills && panel.won !== null ? { won: panel.won.replace("원", ""), ...(await opened.fill()) } : null;
-    return { label, auctionId: notice.id, businessId: business.id, eatNotice, file, ...compareAnswers({ list, detail, panel }), fill };
+    return { label, auctionId: notice.id, businessId: business.id, eatNotice, file, complete, ...compareAnswers({ list, detail, panel }), fill };
   } catch (error) {
     return { label, skipped: error instanceof Error ? error.message.split("\n")[0] : String(error) };
   } finally {

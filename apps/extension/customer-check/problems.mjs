@@ -36,9 +36,12 @@ function listProblems({ first, seat, missingFromFirst, valuedOutsideSeat }) {
   ];
 }
 
-const pairProblems = (pairs) => pairs.flatMap(({ label, skipped, same, answers }) => {
+const pairProblems = (pairs) => pairs.flatMap(({ label, skipped, same, answers, complete }) => {
   if (skipped !== undefined) return [`${label}: 확장으로 확인하지 못했습니다(${skipped}).`];
-  return same ? [] : [`${label}: 답이 다릅니다. 목록 ${answerText(answers.list)}, 상세 ${answerText(answers.detail)}, 확장 ${answerText(answers.panel)}.`];
+  return [
+    ...(same ? [] : [`${label}: 답이 다릅니다. 목록 ${answerText(answers.list)}, 상세 ${answerText(answers.detail)}, 확장 ${answerText(answers.panel)}.`]),
+    ...(complete ? [] : [`${label}: 확장 패널에 기다려도 채워지지 않은 칸이 있습니다.`]),
+  ];
 });
 
 function fillProblems(fill) {

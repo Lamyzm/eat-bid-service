@@ -12,7 +12,7 @@ const values = { count: 4, lowest: 880_000, middle: 890_000, highest: 903_000, d
 const screen = { name: '홈', address: '/home', landedOn: '/home', file: '01-home.png', status: 200, models: [], paint: 900, overflow: 0, slowest: [{ path: '/api/v1/me/home', milliseconds: 120 }], failures: [], refusedWrites: [], pageErrors: [] };
 const fine = {
   lists, values, screens: [screen],
-  pairs: [{ label: '예시중학교, 예시푸드', same: true, answers: { list: '900원', detail: '900원', panel: '900원' } }],
+  pairs: [{ label: '예시중학교, 예시푸드', same: true, complete: true, answers: { list: '900원', detail: '900원', panel: '900원' } }],
   fill: { won: '3,503,135', result: 'filled', amount: '3,503,135', bidRate: '88.463', bidButtonPresses: 0 },
   outsideRequests: ['https://static.cloudflareinsights.com/beacon.min.js'],
 };
@@ -25,10 +25,14 @@ test('값이 나와야 하는 공고에 값이 없으면 까닭과 함께 적는
 });
 
 test('세 곳의 답이 다르거나 확장으로 확인하지 못한 공고를 적는다', () => {
-  const problems = only({ pairs: [{ label: '예시중학교, 예시푸드', same: false, answers: { list: '3503135원', detail: '3503135원', panel: 'value.not-yet' } }, { label: '예시고등학교, 예시푸드', skipped: '기초금액을 모릅니다' }] });
+  const problems = only({ pairs: [{ label: '예시중학교, 예시푸드', same: false, complete: true, answers: { list: '3503135원', detail: '3503135원', panel: 'value.not-yet' } }, { label: '예시고등학교, 예시푸드', skipped: '기초금액을 모릅니다' }] });
   expect(problems.length).toBe(2);
   expect(problems[0]).toMatch(/목록 3,503,135원, 상세 3,503,135원, 확장 계산 전/u);
   expect(problems[1]).toMatch(/확인하지 못했습니다/u);
+});
+
+test('패널에 끝내 채워지지 않은 칸이 있으면 적는다', () => {
+  expect(only({ pairs: [{ ...fine.pairs[0], complete: false }] })).toEqual(['예시중학교, 예시푸드: 확장 패널에 기다려도 채워지지 않은 칸이 있습니다.']);
 });
 
 test('넣은 금액이 추천과 다르거나 입찰 단추가 눌리면 적는다', () => {
