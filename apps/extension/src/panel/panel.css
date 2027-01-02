@@ -147,7 +147,9 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .go.two span { max-width: 100%; font-size: 13px; font-weight: 600; }
 /* 칸이 이미 추천과 같다는 확인이다. 넣기 단추와 같은 자리, 같은 크기다. */
 .go.ok, .go.ok:hover, .go.ok:active { justify-content: flex-start; gap: 8px; background: var(--blue-press); color: var(--eb-panel); font-size: 13px; line-height: 18px; font-weight: 600; text-align: left; cursor: default; transform: none; }
-.go.ok b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+/* 방금 eaT 칸에 들어간 금액을 눈으로 확인하는 자리다. 말줄임하지 않고 모자라면 줄을 나눈다. */
+.go.ok span { overflow: visible; }
+.go.ok b { display: block; font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
 [data-tone='grey'] .go { background: var(--eb-ink-1); color: var(--eb-panel); }
 [data-tone='grey'] .go:hover { background: #333d4b; }
 [data-tone='grey'] .cp { border-color: var(--eb-line-2); background: var(--eb-panel); }
@@ -253,7 +255,7 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .tw dd { font-weight: 800; letter-spacing: -.04em; }
 .tw .br { display: none; height: 6px; margin-top: 3px; border-radius: 3px; background: rgb(255 255 255 / .45); }
 .tw .br i { display: block; height: 100%; border-radius: 3px; }
-.ym { flex: none; height: 44px; flex-direction: row; align-items: center; gap: 12px; padding: 0 46px 0 16px; border-radius: 16px; }
+.ym { flex: none; height: 60px; flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; gap: 0 12px; padding: 0 46px 0 16px; border-radius: 16px; }
 .ym > h2 { flex: none; padding: 0; letter-spacing: -.035em; }
 .ym .plus { top: 8px; right: 8px; }
 .ym .tw { display: flex; gap: 12px; margin-left: auto; }
@@ -261,6 +263,10 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 .ym .tw dd { font-size: 18px; line-height: 22px; }
 .ym .tw small { margin-left: .06em; font-size: 13px; }
 .ym .if, .ym .hi { display: none; }
+/* 두 건수를 어디서 셌는지는 아랫줄 하나를 쓴다. */
+.basis { flex: none; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--s); white-space: nowrap; }
+.ym .basis { flex-basis: 100%; }
+.yt .basis { margin-top: 2px; }
 .hi { flex: 1; min-height: 0; margin-top: 8px; display: flex; flex-direction: column; }
 .hi .fig { flex: 1; }
 .yt .tw { display: grid; grid-template-columns: auto 1fr; gap: 0 28px; margin-top: 6px; }
@@ -269,12 +275,13 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
 
 /* 창이 낮으면 최근 1년은 한 줄이다. 넣은 사업장 칸이 없는 화면에서는 그만큼 크게 쓴다. */
 @container pn (max-height: 879.9px) {
-  .ym.tall { height: 108px; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 16px; border-radius: 20px; }
+  .ym.tall { height: 126px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 12px 16px; border-radius: 20px; }
   .ym.tall .tw { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 4px 0 0; }
   .ym.tall .tw > div { display: block; }
   .ym.tall .tw dd { font-size: 24px; line-height: 28px; }
   .ym.tall .if { display: inline; }
   .ym.tall .tw .br { display: block; height: 6px; }
+  .ym.tall .basis { margin-top: 2px; }
 }
 
 /* 다섯 건이 들어갈 자리가 나면 지난 낙찰을 누르지 않아도 펼쳐 둔다. */
@@ -291,12 +298,13 @@ button.tag::after { content: ''; position: absolute; inset: -11px -4px; }
  */
 @container pn (min-height: 880px) {
   .ym .plus { display: none; }
-  .ym { height: auto; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 0; padding: 16px; border-radius: 20px; }
+  .ym { height: auto; flex: 1 1 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 16px; border-radius: 20px; }
   .ym .tw { gap: 28px; margin: 6px 0 0; }
   .ym .tw > div { display: block; }
   .ym .tw dd { font-size: 28px; line-height: 32px; }
   .ym .if { display: inline; }
   .ym .hi { display: flex; }
+  .ym .basis, .ym.tall .basis { margin-top: 2px; }
 }
 
 /* ── 오늘 넣을 공고 ── */

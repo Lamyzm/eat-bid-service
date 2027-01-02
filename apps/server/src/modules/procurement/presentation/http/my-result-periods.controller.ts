@@ -66,7 +66,7 @@ export class MyResultPeriodsController {
           wonAmount: query.include?.includes("won-amount") === true,
           nearMiss: query.include?.includes("near-miss") === true,
           points: query.include?.includes("points") === true,
-          pointMethods: query.include?.includes("point-methods") === true,
+          pointMethods: query.include?.includes("point-methods") === true, comparedWon: false
         },
       }), { signal }));
     } catch (error) {

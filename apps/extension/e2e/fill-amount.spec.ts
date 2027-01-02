@@ -154,6 +154,26 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   await eat.close();
 });
 
+test('넣은 뒤 확인 글의 금액은 폭 360에서 10자리까지 잘리지 않고 단추 높이가 같다', async () => {
+  const eat = await openEat(HAEDEUL);
+  const panel = await openPanelFor(browser, eat);
+  await panel.setViewportSize({ width: 360, height: 593 });
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-fill')).toContainText('추천과 같아요');
+  await panel.evaluate(() => document.fonts.ready);
+
+  for (const amount of ['19,039,733원', '1,903,973,300원']) {
+    await panel.getByTestId('panel-field').evaluate((node, text) => { node.textContent = text; }, amount);
+    const cut = await panel.getByTestId('panel-fill').evaluate((button) => [...button.querySelectorAll('*')]
+      .filter((node) => node instanceof HTMLElement && node.scrollWidth > node.clientWidth)
+      .map((node) => node.textContent));
+    expect(cut, amount).toEqual([]);
+    expect((await panel.getByTestId('panel-fill').boundingBox())?.height, amount).toBe(48);
+  }
+  await panel.close();
+  await eat.close();
+});
+
 test('복사는 쉼표 없는 원 금액을 클립보드에 넣고 eaT 칸은 건드리지 않는다', async () => {
   const eat = await openEat(HAEDEUL);
   const panel = await openPanelFor(browser, eat);

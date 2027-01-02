@@ -29362,6 +29362,39 @@
       "PanelRecentYear": {
         "additionalProperties": false,
         "properties": {
+          "comparedWon": {
+            "additionalProperties": false,
+            "properties": {
+              "months": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "month": {
+                      "$ref": "#/components/schemas/KstMonthText"
+                    },
+                    "won": {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "won"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "total": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "total",
+              "months"
+            ],
+            "type": "object"
+          },
           "linked": {
             "type": "boolean"
           },
@@ -40159,11 +40192,12 @@
                   "without-pass",
                   "my-businesses",
                   "recent-year",
+                  "recent-year-compared-won",
                   "item-label"
                 ],
                 "type": "string"
               },
-              "maxItems": 4,
+              "maxItems": 5,
               "minItems": 1,
               "type": "array"
             }
