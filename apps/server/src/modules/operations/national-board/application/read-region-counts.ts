@@ -26,6 +26,8 @@ export interface SidoCounts {
   readonly counts: RegionCounts;
   readonly sigungus: readonly SigunguCounts[];
   readonly unknownSigungu: RegionCounts;
+  /** `counts`에 더한 통합 전 시도와 그 가운데 오늘 개찰 수다. */
+  readonly foldedSidos: readonly { readonly sido: IntakeTodayCodeRecord; readonly openings: number }[];
 }
 
 export interface RegionCountTable {
@@ -74,6 +76,10 @@ function sidoCounts(code: SidoCodeRecord, folded: readonly SidoCodeRecord[], row
       .map((sigungu) => ({ sigungu, counts: bySigungu.get(sigungu.codeValueId) ?? NOTHING })),
     // 시군구를 모르는 줄과, 원천의 부모 관계로는 이 시도에 속하지 않는 시군구의 줄이다. 둘 다 타일이 없다.
     unknownSigungu: sum(rows.filter((row) => !known.has(row.sigunguId)).map((row) => row.counts)),
+    foldedSidos: folded.map((from) => ({
+      sido: from,
+      openings: sum(rows.filter((row) => row.sidoId === from.codeValueId).map((row) => row.counts)).openings,
+    })),
   };
 }
 

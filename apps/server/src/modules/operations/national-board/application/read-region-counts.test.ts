@@ -112,3 +112,12 @@ describe("전국 현황판 지역 건수 읽기", () => {
     expect(await Effect.runPromise(Effect.flip(failed.execute()))).toBeInstanceOf(NationalBoardUnavailable);
   });
 });
+
+describe("전국 현황판이 합친 통합 전 시도", () => {
+  test("받는 시도는 합친 코드를 그 코드의 오늘 개찰 수와 함께 말한다", () => {
+    const table = regionCountTable(MERGED, [row(5, 5001, counts(1, 1, 3, 1)), row(18, 18001, counts(0, 0, 2))]);
+
+    expect(table.sidos.map((entry) => entry.foldedSidos.map(({ sido: code, openings }) => [code.label, openings])))
+      .toEqual([[["광주", 3], ["전남", 0]]]);
+  });
+});

@@ -41,6 +41,13 @@ describe("전국 현황판 공개 응답", () => {
     expect(toIntakeRegionsResponse(table, { collected: true }).meta.collected).toBeNull();
   });
 
+  test("합친 통합 전 시도는 물은 요청에만 싣는다", () => {
+    const table = { ...regionCountTable([sido(2, "경남", "south-gyeongsang", [])], []), ...BASIS, nextOpening: null };
+
+    expect(toIntakeRegionsResponse(table).sidos[0]).not.toHaveProperty("foldedSidos");
+    expect(intakeRegionsV1ResponseSchema.parse(toIntakeRegionsResponse(table, { foldedSidos: true })).sidos[0]?.foldedSidos).toEqual([]);
+  });
+
   test("묶음의 시각은 마이크로초까지 그대로 실어, 화면이 그 시각으로 묶음을 다시 물을 수 있다", () => {
     const arrivedAt = Temporal.Instant.from("2026-12-24T05:10:12.345678Z");
     const wire = intakeFeedV1ResponseSchema.parse(toIntakeFeedResponse({

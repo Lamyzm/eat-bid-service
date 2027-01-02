@@ -11970,6 +11970,26 @@
           "counts": {
             "$ref": "#/components/schemas/IntakeRegionCounts"
           },
+          "foldedSidos": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "openings": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "sido": {
+                  "$ref": "#/components/schemas/CodeReference"
+                }
+              },
+              "required": [
+                "sido",
+                "openings"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
           "shapeKeys": {
             "items": {
               "$ref": "#/components/schemas/SidoShapeKey"
@@ -37221,11 +37241,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "collected"
+                  "collected",
+                  "folded-sidos"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

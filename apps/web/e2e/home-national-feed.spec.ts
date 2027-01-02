@@ -508,7 +508,7 @@ test.describe('새 소식이 들어올 때', () => {
     await regionsRead;
     await settled(page);
     expect(reads.sent.slice(1).filter((read) => !read.startsWith('status'))).toEqual([
-      'regions?include=collected'
+      'regions?include=collected&include=folded-sidos'
     ]);
   });
 
@@ -575,7 +575,7 @@ test.describe('새 소식이 들어올 때', () => {
       );
       await settled(page);
       const doneOf = (name: string) => reads.done.filter((read) => read.startsWith(name));
-      expect(doneOf('regions')).toEqual(['regions?include=collected']);
+      expect(doneOf('regions')).toEqual(['regions?include=collected&include=folded-sidos']);
       expect(doneOf('feed')).toEqual([`feed?include=collected&sido=${picked.sido}`]);
       expect(doneOf('status')).toHaveLength(1);
     });

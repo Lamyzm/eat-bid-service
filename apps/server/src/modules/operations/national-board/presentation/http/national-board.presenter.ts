@@ -17,6 +17,8 @@ import type { NationalRegionCounts } from "../../application/read-region-counts"
 /** `collected`가 참이면 담은 결과 수집의 범위를 싣는다(`include=collected`). 묻지 않으면 key가 없다 — 옛 web의 strict parse가 깨지지 않게 한다. */
 interface NationalWire {
   readonly collected?: boolean;
+  /** 지역 건수만 읽는다(`include=folded-sidos`). */
+  readonly foldedSidos?: boolean;
 }
 
 function metaWire({ window, day, builds, roundSummary }: NationalBasis, wire: NationalWire) {
@@ -43,6 +45,9 @@ export function toIntakeRegionsResponse(regions: NationalRegionCounts, wire: Nat
       counts: countsWire(entry.counts),
       sigungus: entry.sigungus.map(({ sigungu, counts }) => ({ sigungu: codeReferenceWire(sigungu), counts: countsWire(counts) })),
       unknownSigungu: countsWire(entry.unknownSigungu),
+      ...(wire.foldedSidos === true
+        ? { foldedSidos: entry.foldedSidos.map(({ sido, openings }) => ({ sido: codeReferenceWire(sido), openings })) }
+        : {}),
     })),
     unknownRegion: countsWire(regions.unknownRegion),
     nextOpening: regions.nextOpening === null ? null : { day: regions.nextOpening.day, openings: regions.nextOpening.openings },

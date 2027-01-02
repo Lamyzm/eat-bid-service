@@ -1,4 +1,4 @@
-/** @module 책임: `이 학교 최다 낙찰` 칸을 판에 놓는다. */
+/** @module 책임: `이 학교 최다 낙찰`(모두 한 번씩이면 `이 학교 낙찰 업체`) 칸을 판에 놓는다. */
 'use client';
 
 import { BoardTile } from '@/shared/ui/expand-board/board-tile';

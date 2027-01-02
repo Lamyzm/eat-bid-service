@@ -1,6 +1,6 @@
 /**
  * @module 책임: 홈 전국 현황판이 읽는 두 가지 — 공고지역별 건수(getIntakeRegionCounts)와 새 공고·결과가 섞인 목록(listIntakeFeed) — 를 operation 계약으로
- * 검증하고 transport 독립으로 수행한다(#1182). 다시 읽을 때를 정하도록 담은 결과 수집의 시각(`collected`)도 함께 묻는다.
+ * 검증하고 transport 독립으로 수행한다(#1182). 다시 읽을 때를 정하도록 담은 결과 수집의 시각(`collected`)과 지역 건수에 합친 통합 전 시도(`folded-sidos`)도 함께 묻는다.
  */
 import {
   intakeFeedV1Operations,
@@ -21,7 +21,7 @@ export async function getIntakeRegionCountsWith(
   return await request({
     operation,
     path: undefined,
-    query: operation.querySchema.parse({ include: 'collected' }),
+    query: operation.querySchema.parse({ include: ['collected', 'folded-sidos'] }),
     signal
   });
 }

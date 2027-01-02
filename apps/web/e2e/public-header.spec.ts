@@ -53,7 +53,7 @@ for (const path of ['/help', '/extension']) {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const console = collectConsoleErrors(page);
+    const consoleErrors = collectConsoleErrors(page);
     await session(page, true);
     await page.route('**/api/auth/get-session', async (route) => {
       await held;
@@ -71,7 +71,7 @@ for (const path of ['/help', '/extension']) {
     await expect(login).toHaveCount(0);
     expect(await home.boundingBox()).toEqual(before);
     expect(await headerShift(page)).toBe(0);
-    console.expectNone();
+    consoleErrors.expectNone();
   });
 }
 

@@ -1,4 +1,4 @@
-/** @module 책임: `이 학교 최다 낙찰` 칸의 기본 모습 — 가장 많이 낙찰받은 업체와 2위부터의 막대 — 을 그린다. */
+/** @module 책임: `이 학교 최다 낙찰` 칸의 기본 모습 — 가장 많이 낙찰받은 업체와 2위부터의 막대, 모두 한 번씩이면 업체 목록 — 을 그린다. */
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
@@ -35,11 +35,11 @@ export function FirmsFace({
           {item} {groupDigits(notices)}건에서 한 번씩
         </TileCaption>
         <TileFigure>
-          <ol data-slot='firm-lines'>
+          <ul data-slot='firm-lines'>
             {runnerRows(winners, businesses, 0).map((row) => (
               <OnceRow key={row.party} row={row} />
             ))}
-          </ol>
+          </ul>
         </TileFigure>
       </>
     );
@@ -88,10 +88,9 @@ export function FirmsFace({
 }
 
 /** 모두 한 번씩이라 막대와 횟수를 두지 않고 업체 이름만 세운다. */
-function OnceRow({ row: { name, rank, mine, kept } }: { readonly row: RunnerRow }) {
+function OnceRow({ row: { name, mine, kept } }: { readonly row: RunnerRow }) {
   return (
     <li
-      value={rank}
       data-kept={kept || undefined}
       data-tile-tone={mine ? 'sky' : undefined}
       className='text-tile-ink'

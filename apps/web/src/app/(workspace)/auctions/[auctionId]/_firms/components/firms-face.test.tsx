@@ -18,7 +18,7 @@ const faceOf = (firms: readonly SchoolBidder[], businesses: readonly OwnBusiness
 const textOf = (markup: string) => markup.replaceAll(/<!--.*?-->/g, '').replaceAll(/<[^>]+>/g, ' ');
 
 describe('가장 많이 낙찰받은 횟수가 한 번인 학교', () => {
-  test('한 업체를 최다 낙찰로 세우지 않고 업체 수를 크게, 낙찰한 업체를 모두 목록으로 보인다', () => {
+  test('한 업체를 최다 낙찰로 세우지 않고 업체 수를 크게, 낙찰한 업체를 목록으로 보인다', () => {
     const markup = faceOf(ONCE);
     const text = textOf(markup);
 
