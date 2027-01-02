@@ -2,14 +2,13 @@
  * @module 책임: 패널을 손으로 눌러 보는 자리를 연다(#1390). 가짜 Server와 가짜 eaT를 켜고, 확장을 실은 Chromium에 상태 목록을 띄운다. 목록에서
  * 하나를 누르면 가짜 eaT 창과 패널 창이 나란히 열린다. 이 PC 밖으로 나가는 요청은 막으므로 진짜 eaT에는 닿지 않는다.
  */
-import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "@playwright/test";
-
+import { startLocalServer } from "./local-server.mjs";
 import { CONFIRMED_STATES, UNDRAWN_STATES } from "./panel-states.mjs";
 import { E2E_FAKE_EAT_ORIGIN, E2E_FAKE_EAT_PORT, E2E_FAKE_SERVER_PORT, E2E_SITE_ORIGIN } from "./ports.mjs";
+import { launchWalledExtension } from "./walled-browser.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extension = path.join(root, ".output/chrome-mv3");
@@ -18,34 +17,19 @@ const EAT_WIDTH = 760;
 const HEIGHT = 760;
 const states = [...CONFIRMED_STATES, ...UNDRAWN_STATES].filter((state) => state.testOnly !== true);
 
-const env = { ...process.env, EATBID_FAKE_EAT_PORT: E2E_FAKE_EAT_PORT, EATBID_FAKE_SERVER_PORT: E2E_FAKE_SERVER_PORT };
-const servers = ["fake-eat/serve.mjs", "e2e/fake-server.mjs"].map((file) => spawn(process.execPath, [path.join(root, file)], { stdio: "inherit", env }));
-const stop = () => {
-  for (const server of servers) server.kill();
-};
-process.on("exit", stop);
+const env = { EATBID_FAKE_EAT_PORT: E2E_FAKE_EAT_PORT, EATBID_FAKE_SERVER_PORT: E2E_FAKE_SERVER_PORT };
+await Promise.all([
+  startLocalServer("fake-eat/serve.mjs", { origin: E2E_FAKE_EAT_ORIGIN, env }),
+  startLocalServer("e2e/fake-server.mjs", { origin: E2E_SITE_ORIGIN, env }),
+]);
 process.on("SIGINT", () => process.exit(0));
 
-async function waitFor(url) {
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if (await fetch(url).then((response) => response.ok, () => false)) return;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`켜지지 않았습니다: ${url}`);
-}
-await Promise.all([waitFor(`${E2E_FAKE_EAT_ORIGIN}/health`), waitFor(`${E2E_SITE_ORIGIN}/health`)]);
-
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium",
+const { context, serviceWorker: worker, extensionId } = await launchWalledExtension({
+  extensionDirectory: extension,
+  siteOrigin: E2E_SITE_ORIGIN,
   headless: process.env.EATBID_FAKE_HEADLESS === "1",
   viewport: null,
-  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
 });
-// 확장을 처음 설치할 때 열리는 안내 탭(#1629)은 상태 목록을 가리므로 닫는다.
-context.on("page", (page) => void page.waitForURL(`${E2E_SITE_ORIGIN}/help**`, { timeout: 3000 }).then(() => page.close(), () => undefined));
-const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-const extensionId = new URL(worker.url()).host;
 const control = (route) => context.request.get(`${E2E_SITE_ORIGIN}${route}`);
 
 let opened = [];
