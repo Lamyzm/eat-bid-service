@@ -1,4 +1,4 @@
-/** @module 책임: 공고와 값은 읽었는데 넣은 기록만 못 읽었을 때, 수를 적던 자리에서 그것을 말하고 다시 읽게 한다. */
+/** @module 책임: 칸 안의 한 자리 — 넣은 기록으로 세던 수, 휴대폰의 사업장 이름 — 만 못 읽었을 때 그 자리에서 말하고 다시 읽게 한다. */
 import { customerStateCopy } from '@eatbid/state-words';
 
 import { stateActionLabel } from '@/shared/lib/state-action';
@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button';
 
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 
-export function CountsFailure({
+export function CellFailure({
   subject,
   onRetry
 }: {
@@ -14,7 +14,7 @@ export function CountsFailure({
   readonly onRetry: () => void;
 }) {
   return (
-    <p role='alert' data-slot='counts-failure' className='flex flex-wrap items-center gap-x-2'>
+    <p role='alert' data-slot='cell-failure' className='flex flex-wrap items-center gap-x-2'>
       {customerStateCopy('cell.read-failed', { subject }).title}
       <Button
         variant='ghost'

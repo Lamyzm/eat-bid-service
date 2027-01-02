@@ -45,8 +45,11 @@ import { DueTile } from './_due/components/due-tile';
 import { DUE_TILE } from './_due/utils/tile';
 import { ItemTile } from './_item/components/item-tile';
 import { ITEM_TILE } from './_item/utils/tile';
+import { FirmChoice } from './_notices/components/firm-choice';
 import { NoMatches } from './_notices/components/no-matches';
+import { NoticeBeside } from './_notices/components/notice-beside';
 import { NoticeConditions } from './_notices/components/notice-conditions';
+import { NoticeSelection } from './_notices/components/notice-selection';
 import { NoticesTile } from './_notices/components/notices-tile';
 import { NOTICES_TILE } from './_notices/utils/tile';
 import { FirmNames } from './_value/components/firm-names';
@@ -76,20 +79,17 @@ function NoticeTiles({
   due,
   area,
   item,
-  value,
-  hasFirmTile = true
-}: Readonly<Record<'notices' | 'due' | 'area' | 'item' | 'value', ReactNode>> & {
-  /** 사업장별 추천이 접힌 칸으로도 서는가다. 없으면 휴대폰에서 셋째 칸이 한 줄을 다 쓴다. */
-  readonly hasFirmTile?: boolean;
-}) {
+  value
+}: Readonly<Record<'notices' | 'due' | 'area' | 'item' | 'value', ReactNode>>) {
   return (
     <>
       <BoardCell share={5} phone='full' tile={notices} />
       <BoardColumn share={1}>
         <BoardCell share={1} tile={due} />
         <BoardCell share={1} tile={area} />
-        <BoardCell share={1} phone={hasFirmTile ? 'half' : 'full'} tile={item} />
-        {value === null ? null : <BoardCell share={1} tile={value} />}
+        <BoardCell share={1} phone='full' tile={item} />
+        {/* 휴대폰의 첫 화면은 사업장을 골라 보는 목록이라 사업장별 추천을 접힌 칸으로 또 두지 않는다. */}
+        {value === null ? null : <BoardCell share={1} phone='none' tile={value} />}
       </BoardColumn>
     </>
   );
@@ -99,7 +99,7 @@ function NoticeFallback() {
   return (
     <NoticeSkeleton>
       <NoticeTiles
-        notices={<NoticeTileSkeleton {...NOTICES_TILE} />}
+        notices={<NoticeTileSkeleton {...NOTICES_TILE} isBase />}
         due={<NoticeTileSkeleton {...DUE_TILE} />}
         area={<NoticeTileSkeleton {...AREA_TILE} />}
         item={<NoticeTileSkeleton {...ITEM_TILE} />}
@@ -174,6 +174,9 @@ async function NoticeLoader({ searchParams }: Props) {
     case 'ready': {
       const place = firmPlace(load.reads.businesses?.businesses.length ?? null);
       const pickArea = <OpenTileButton tileId={AREA_TILE.id}>지역 고르기</OpenTileButton>;
+      // 이름을 누르면 사업장별 추천이 열린다. 그 칸이 없으면 이름도 두지 않는다.
+      const firmNames = place === 'none' ? null : <FirmNames />;
+      const beside = <NoticeBeside pickArea={pickArea} firmNames={firmNames} />;
       return (
         <HydrationBoundary state={hydrationOf(load.scope, biz, load.reads)}>
           <NuqsAdapter>
@@ -183,31 +186,33 @@ async function NoticeLoader({ searchParams }: Props) {
                 inner={INNER}
                 pass={passMissing ? <PassMissingLine /> : null}
               >
-                <NoticeTiles
-                  notices={
-                    <NoticesTile
-                      pickArea={pickArea}
-                      otherAreas={<OtherAreas />}
-                      // 이름을 누르면 사업장별 추천이 열린다. 그 칸이 없으면 이름도 두지 않는다.
-                      firmNames={place === 'none' ? null : <FirmNames />}
-                      // 두세 곳이면 사업장별 목록이 옆 칸에서 나오지 않고 이 목록과 자리를 바꾼다.
-                      replacedBy={place === 'names' ? VALUE_TILE.id : undefined}
+                <FirmChoice>
+                  <NoticeSelection>
+                    <NoticeTiles
+                      notices={
+                        <NoticesTile
+                          pickArea={pickArea}
+                          otherAreas={<OtherAreas />}
+                          firmNames={firmNames}
+                          // 두세 곳이면 사업장별 목록이 옆 칸에서 나오지 않고 이 목록과 자리를 바꾼다.
+                          replacedBy={place === 'names' ? VALUE_TILE.id : undefined}
+                        />
+                      }
+                      due={<DueTile list={beside} />}
+                      area={<AreaTile list={<NoticeBeside firmNames={firmNames} />} />}
+                      item={<ItemTile list={beside} />}
+                      value={
+                        place === 'none' ? null : (
+                          <ValueTile
+                            place={place}
+                            conditions={<NoticeConditions pickArea={pickArea} />}
+                            empty={<NoMatches />}
+                          />
+                        )
+                      }
                     />
-                  }
-                  due={<DueTile />}
-                  area={<AreaTile />}
-                  item={<ItemTile />}
-                  hasFirmTile={place === 'table'}
-                  value={
-                    place === 'none' ? null : (
-                      <ValueTile
-                        place={place}
-                        conditions={<NoticeConditions pickArea={pickArea} />}
-                        empty={<NoMatches />}
-                      />
-                    )
-                  }
-                />
+                  </NoticeSelection>
+                </FirmChoice>
               </NoticeBoard>
             </NoticeProvider>
           </NuqsAdapter>

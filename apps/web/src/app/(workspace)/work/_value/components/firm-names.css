@@ -16,7 +16,6 @@
     padding-right: 0.5rem;
     @variant max-lg {
       top: 0;
-      padding-right: 0.25rem;
     }
   }
 }

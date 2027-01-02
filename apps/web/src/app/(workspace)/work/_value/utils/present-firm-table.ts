@@ -1,9 +1,13 @@
 /** @module 책임: 마감 날과 시각으로 묶은 공고를 사업장별 추천 표의 묶음 줄로 편다. 묶음의 공고를 다 읽었으면 사업장마다 몇 건을 넣었는지 함께 센다. */
 import { shortDay } from '@/app/(workspace)/work/_utils/day-text';
 import type { DayGroup } from '@/app/(workspace)/work/_utils/group-notices';
-import { markOf, type NoticeOwn, type OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
+import {
+  isCounted,
+  markOf,
+  type NoticeOwn,
+  type OwnLine
+} from '@/app/(workspace)/work/_utils/notice-own';
 import type { NoticeLine } from '@/app/(workspace)/work/_utils/present-notices';
-import { isCounted } from './present-firms';
 
 export interface FirmTableGroup {
   readonly key: string;

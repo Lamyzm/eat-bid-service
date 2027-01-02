@@ -1,30 +1,26 @@
-/** @module 책임: 접힌 `품목` — 고른 품목의 이름과 건수가 많은 품목의 막대 — 을 그린다. 칸 높이에 들어가는 줄만 보인다. */
-import type { CSSProperties } from 'react';
-
+/** @module 책임: 접힌 `품목` — 고른 품목의 이름과 품목마다의 건수 막대 — 을 그린다. */
 import { groupDigits } from '@/shared/lib/number-format';
-import { TileFigure, TileList, TileNumber } from '@/shared/ui/expand-board/tile-face';
+import { TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
+import { FaceBars } from '@/app/(workspace)/work/_components/face-bars';
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
-import { itemBars, itemFaceName, pickedFirst } from '../utils/present-items';
-import './item.css';
+import { itemFaceName, itemLines } from '../utils/present-items';
 
 export function ItemFace({ summary }: { readonly summary: NoticeSummary }) {
-  const picked = summary.filter.items.picked;
+  const { items } = summary.filter;
   return (
     <>
-      <TileNumber size='name'>{itemFaceName(picked)}</TileNumber>
+      <TileNumber size='name'>{itemFaceName(items.picked)}</TileNumber>
       <TileFigure>
-        <TileList>
-          {pickedFirst(itemBars(summary.facets, picked)).map(
-            ({ item, count, ratio, picked: lit }) => (
-              <li key={item} data-slot='item-line' data-lit={lit || undefined}>
-                <span>{item}</span>
-                <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
-                <b>{groupDigits(count)}</b>
-              </li>
-            )
-          )}
-        </TileList>
+        <FaceBars
+          bars={itemLines(summary.facets, items).map(({ name, count, ratio, picked }) => ({
+            key: name,
+            name,
+            count: groupDigits(count),
+            ratio,
+            isOff: !picked
+          }))}
+        />
       </TileFigure>
     </>
   );

@@ -26,6 +26,7 @@
       display: flex;
       min-height: 0;
       flex-direction: column;
+      container: firm-bar / inline-size;
       > b {
         flex: none;
         font-size: 0.75rem;
@@ -47,6 +48,12 @@
         min-width: 0;
         min-height: 0.1875rem;
       }
+    }
+  }
+  /* 두 자리 수가 막대보다 넓으면 옆 숫자와 붙어 한 수로 읽힌다. */
+  @container firm-bar (width < 0.875rem) {
+    [data-slot='firm-bars'] > li > b {
+      display: none;
     }
   }
 }

@@ -1,0 +1,32 @@
+/* 옆으로 밀려난 `넣을 공고`다(#1557). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='next-close'] {
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    word-break: keep-all;
+  }
+}
+
+/* 펼침판은 밀려난 바탕 칸에 숫자만 가운데로 남긴다. 이 칸은 다른 옆 칸처럼 위에서부터 세우고 시각 막대를 남긴다. */
+@layer utilities {
+  @variant lg {
+    [data-tile='list']:not([data-expanded]) {
+      [data-slot='tile-body'] {
+        justify-content: flex-start;
+      }
+      [data-slot='tile-face'] {
+        flex: 1;
+      }
+      [data-slot='tile-figure'] {
+        display: flex;
+        justify-content: flex-start;
+        padding-top: 0.5rem;
+      }
+    }
+  }
+}

@@ -14,6 +14,8 @@ type AreaWire = OpenAuctionFacets['eligibilityAreas'][number]['area'];
 
 export interface Area {
   readonly id: string;
+  /** 참가제한지역 코드다(`15653` 꼴). 이름을 모르는 지역은 비어 있다. */
+  readonly code: string;
   /** 참가제한지역 코드의 앞 두 자리다. 같은 시도의 코드를 묶는다. */
   readonly sidoCode: string;
   readonly sido: string;
@@ -32,6 +34,7 @@ export function areaOf({ codeValueId, code, label }: AreaWire): Area {
   const unnamed = `코드 ${code}`;
   return {
     id: codeValueId,
+    code,
     sidoCode: code.slice(0, 2),
     sido: sido === '' && whole ? unnamed : sido,
     sigungu: whole ? null : sigungu === '' ? unnamed : sigungu
@@ -87,7 +90,9 @@ export function resolveAreas({ chosen, without }: AreaChoice, basis: AreaBasis):
     chosen === null
       ? recent
       : // 마감 전 공고가 모두 빠진 지역은 이름을 모를 수 있다. 조건에서 지우면 목록이 말없이 전국으로 넓어지므로 번호를 지킨다.
-        chosen.map((id) => known.get(id) ?? { id, sidoCode: '', sido: '', sigungu: '고른 지역' });
+        chosen.map(
+          (id) => known.get(id) ?? { id, code: '', sidoCode: '', sido: '', sigungu: '고른 지역' }
+        );
   if (picked.length === 0) return { kind: 'nationwide', picked, added: [], ids: [] };
   const sidos = new Set(picked.map(({ sidoCode }) => sidoCode));
   const added = catalog.filter(
@@ -148,6 +153,12 @@ function toggled(choice: AreaChoice, scope: AreaScope, area: Area): AreaChoice {
 /** 조회가 받는 지역 수에서 함께 켤 시도 전체가 설 자리를 뺀 것이다. */
 const MOST_RECENT = maxEligibilityAreaSelection - 20;
 
+/** 전국 지역 응답의 모든 지역이다. */
+export const nationalAreas = ({ sidos, ungrouped }: NationalAreasV1Response): readonly Area[] =>
+  [...sidos.flatMap(({ whole, areas }) => [whole ?? [], areas].flat()), ...ungrouped].map(
+    ({ area }) => areaOf(area)
+  );
+
 /** 이름과 묶음의 원천을 합친다. 마감 전 공고가 없는 지역은 최근 넣은 지역이나 전국 지역에만 있을 수 있다. */
 export function presentBasis(
   catalog: OpenAuctionSummaryV1Response,
@@ -157,12 +168,6 @@ export function presentBasis(
   return {
     recent: history.total.areas.slice(0, MOST_RECENT).map(({ area }) => areaOf(area)),
     catalog: (catalog.facets?.eligibilityAreas ?? []).map(({ area }) => areaOf(area)),
-    nationwide: (national === null
-      ? []
-      : [
-          ...national.sidos.flatMap(({ whole, areas }) => [whole ?? [], areas].flat()),
-          ...national.ungrouped
-        ]
-    ).map(({ area }) => areaOf(area))
+    nationwide: national === null ? [] : nationalAreas(national)
   };
 }

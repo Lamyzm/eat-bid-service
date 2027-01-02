@@ -8,6 +8,7 @@ import type { EnteredValue, OfferState, OwnValue } from '@/entities/own-value/ut
 import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
 
 import type { NoticeBusiness } from '@/app/(workspace)/work/_utils/businesses';
+import type { ReadEnd } from '@/app/(workspace)/work/_utils/read-state';
 
 type Cell =
   | NoticeValueRowWire['businesses'][number]['cell']
@@ -28,8 +29,21 @@ export type NoticeOwn =
   | { readonly kind: 'waiting' }
   /** 답은 왔는데 이 공고가 없다. 목록을 읽은 뒤 마감됐거나 취소됐다. */
   | { readonly kind: 'gone' }
-  | { readonly kind: 'failed'; readonly retry: () => void }
+  /** `subject`는 읽지 못한 것의 이름이다. 없으면 값이다. */
+  | { readonly kind: 'failed'; readonly subject?: string; readonly retry: () => void }
   | { readonly kind: 'ready'; readonly lines: readonly OwnLine[] };
+
+/** 등록한 사업장을 모르면 값도 읽지 못한 것이다. 누구의 것인지 모르는 금액을 복사하게 하지 않는다. 알면 null이다. */
+export function unknownOwner(registered: ReadEnd): NoticeOwn | null {
+  switch (registered.kind) {
+    case 'pending':
+      return { kind: 'waiting' };
+    case 'failed':
+      return { ...registered, subject: '사업장' };
+    case 'ready':
+      return null;
+  }
+}
 
 /** 사업장마다 넣은 값이다. 여기 없는 사업장은 넣지 않은 것이 아니라 모르는 것이다. */
 export type EnteredValues = ReadonlyMap<string, EnteredValue>;
@@ -56,7 +70,7 @@ function offerOf(cell: Cell): OfferState {
   }
 }
 
-/** @param businesses 보이는 사업장이다. 목록을 못 읽었으면 비어 있고, 값 응답의 차례대로 이름 없이 세운다. */
+/** @param businesses 보이는 사업장이다. 하나도 없으면 값 응답의 차례대로 이름 없이 세운다. */
 export function ownLines(
   row: NoticeValueRowWire,
   entered: EnteredValues,
@@ -92,8 +106,19 @@ export function markOf({ own: { entered, offer } }: OwnLine): Mark {
   return offer.kind === 'value' || offer.kind === 'locked' ? 'offer' : 'none';
 }
 
+/** 수를 셀 때 이 공고를 세었다고 할 수 있는가다. 그사이 마감된 공고는 셀 것이 없다고 확인한 것이다. */
+export const isCounted = ({ kind }: NoticeOwn): boolean => kind === 'ready' || kind === 'gone';
+
 /** 아직 넣지 않았고 넣을 값이 있다. */
 const hasOffer = (line: OwnLine) => markOf(line) === 'offer';
+
+/** 이 사업장들 가운데 한 곳이라도 넣은 것을 확인한 공고다. */
+export const isEnteredBy = (own: NoticeOwn, businessIds: ReadonlySet<string>): boolean =>
+  own.kind === 'ready' &&
+  own.lines.some(
+    (line) =>
+      line.businessId !== null && businessIds.has(line.businessId) && markOf(line) === 'entered'
+  );
 
 export const canEnter = (lines: readonly OwnLine[]): boolean => lines.some(hasOffer);
 

@@ -19,6 +19,9 @@ async function pickDeepNotice(page: Page) {
   await openWork(page, { account: '3' });
   await chip(page, 'item-unknown').click();
   await workReady(page);
+  // 휴대폰의 첫 화면은 앞의 20건만 편다.
+  const more = page.getByRole('button', { name: '더 보기' });
+  if (await more.isVisible()) await more.click();
   const button = rows(page).locator('[data-notice]').nth(40);
   await button.scrollIntoViewIfNeeded();
   await button.click();

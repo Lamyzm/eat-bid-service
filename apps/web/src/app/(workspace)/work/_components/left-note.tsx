@@ -7,5 +7,6 @@ import { useServerNow } from '@/shared/lib/use-server-now';
 
 export function LeftNote({ closesAt, asOf }: { readonly closesAt: string; readonly asOf: string }) {
   const left = instantMilliseconds(closesAt) - useServerNow(asOf, 'minute');
-  return <span>{left <= 0 ? '마감 지남' : `${leftMinutesText(left)} 뒤`}</span>;
+  // `3분 뒤`는 붙어 다닌다. 좁은 열에서는 `1시간`과 `3분 뒤`로 꺾인다.
+  return <span>{left <= 0 ? '마감 지남' : `${leftMinutesText(left)}\u00a0뒤`}</span>;
 }

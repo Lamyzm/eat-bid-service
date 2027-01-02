@@ -1,0 +1,67 @@
+/* 공고 한 줄에서 사업장 하나의 값, 금액, 복사다. 자리(`value`, `money`, `copy`)의 폭과 줄은 부르는 목록의 격자가 정한다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='firm-row-value'] {
+    grid-area: value;
+    line-height: 1.25;
+    text-align: right;
+    white-space: nowrap;
+    > b {
+      font-size: 1.375rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    > em {
+      margin-left: 0.25rem;
+      font-size: 0.8125rem;
+      font-style: normal;
+      font-weight: 600;
+    }
+    > small {
+      display: block;
+      color: var(--eb-eatbid);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    &[data-mark='offer'] {
+      color: var(--eb-eatbid);
+    }
+    &[data-mark='entered'] {
+      color: var(--eb-plot-mine);
+      > b {
+        font-size: 1.0625rem;
+      }
+    }
+    &[data-mark='none'],
+    &[data-mark='none'] > b {
+      color: var(--eb-ink-3);
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+  }
+  [data-slot='firm-row-money'] {
+    grid-area: money;
+    color: var(--eb-ink-1);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+@layer utilities {
+  button[data-slot='firm-row-copy'][data-slot][data-slot] {
+    width: 100%;
+    height: 2.25rem;
+    grid-area: copy;
+    padding-inline: 0;
+    font-size: 0.875rem;
+    @variant max-lg {
+      height: 2.75rem;
+    }
+  }
+}

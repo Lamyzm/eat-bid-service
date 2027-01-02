@@ -25,12 +25,15 @@ export function NoticeSkeleton({ children }: { readonly children: ReactNode }) {
 
 export function NoticeTileSkeleton({
   title,
-  tone
+  tone,
+  isBase = false
 }: {
   readonly title: string;
   readonly tone: TileTone;
+  /** 늘 펼쳐 두는 목록이다. 휴대폰에서는 파란 칸 아래로 목록이 길게 서므로 다른 칸이 화면에 미리 보이지 않는다. */
+  readonly isBase?: boolean;
 }) {
-  return (
+  const tile = (
     <div data-slot='board-tile' data-tile-tone={tone} className='rounded-[24px]'>
       <div data-slot='tile-body'>
         <p data-slot='tile-title'>{title}</p>
@@ -39,5 +42,10 @@ export function NoticeTileSkeleton({
         </div>
       </div>
     </div>
+  );
+  return isBase ? (
+    <div className='grid max-lg:min-h-svh max-lg:grid-rows-[9.75rem]'>{tile}</div>
+  ) : (
+    tile
   );
 }

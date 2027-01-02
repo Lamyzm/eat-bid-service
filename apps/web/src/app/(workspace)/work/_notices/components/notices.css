@@ -12,6 +12,19 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* 머리와 거름의 줄은 목록 판의 세로 배치에 바로 선다. 넓은 창에서는 범례가 머리의 오른쪽에 선다. */
+  [data-slot='notices-tools'] {
+    display: contents;
+    @variant lg {
+      display: grid;
+      flex: none;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 0.75rem;
+      > [data-slot='notices-conditions'] {
+        grid-column: 1 / -1;
+      }
+    }
+  }
   [data-slot='notices-sheet'] {
     min-width: 0;
     background-color: var(--eb-panel);
@@ -73,7 +86,7 @@
 
   /* ── 목록 ── */
   [data-slot='notice-groups'] {
-    --time: 5.75rem;
+    --time: 6.125rem;
     --row: 3.125rem;
     --base: 6.75rem;
     --marks: 7.5rem;
@@ -313,14 +326,17 @@
         --base: 9rem;
       }
     }
-    [data-slot='notice-name'] {
+    /* 첫 화면의 목록만 학교 옆에 품목을 늘어놓는다. 펼친 칸 옆의 목록은 좁아서 그렇게 세우면 품목이 잘린다. */
+    [data-slot='notices-full'] [data-slot='notice-name'] {
       display: grid;
       grid-template-columns: minmax(0, var(--names)) minmax(0, 1fr);
       align-items: center;
       gap: 1rem;
+      > [data-slot='notice-under'] {
+        font-size: 0.9375rem;
+      }
     }
     [data-slot='notice-under'] {
-      font-size: 0.9375rem;
       /* 이보다 좁으면 품목 이름이나 제목이 몇 글자만 남는다. */
       @media (width >= 2200px) {
         > [data-wide] {
@@ -374,15 +390,6 @@
     [data-slot='notices-head'] {
       height: 2.75rem;
     }
-    /* 넣음과 추천을 말하는 색이라 좁은 폭에서도 남긴다. 제목 줄에 자리가 없으면 아래 줄로 내려간다. */
-    [data-slot='notices-head']:has([data-slot='mark-legend']) {
-      height: auto;
-      flex-wrap: wrap;
-      row-gap: 0;
-      > h3 {
-        line-height: 2.75rem;
-      }
-    }
     [data-slot='notice-groups'] {
       --time: 4.25rem;
       --row: 3.75rem;
@@ -432,6 +439,18 @@
     white-space: nowrap;
     @variant hover {
       color: var(--eb-brand-strong);
+    }
+    /* 좁은 줄에서는 긴 이름을 두 줄까지 적는다. */
+    @media (width <= 1240px) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    @media (width < 360px) {
+      -webkit-line-clamp: 3;
     }
     &::after {
       position: absolute;
