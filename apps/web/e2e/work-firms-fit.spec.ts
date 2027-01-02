@@ -6,7 +6,16 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { settled } from './support/home/home-page';
 import { hydrated } from './support/hydrated';
-import { items, openWork, RECENT_AREAS, recount, tile, tileToggle } from './support/work/work-page';
+import {
+  items,
+  openWork,
+  RECENT,
+  RECENT_AREAS,
+  RECENT_KINDS,
+  recount,
+  tile,
+  tileToggle
+} from './support/work/work-page';
 
 const value = (page: Page) => tile(page, 'value');
 const sheet = (page: Page) => value(page).locator('[data-slot="tile-sheet-scroll"]');
@@ -25,13 +34,20 @@ test.describe('노트북 창', () => {
     await openWork(page, { account: '14', search: '?open=value' });
     const last = firmHeads(page).last();
     await hydrated(last);
-    await sheet(page).evaluate((node) => node.scrollTo(node.scrollWidth, 800));
+    // 표는 내리는 만큼 이어 그린다. 처음 그린 줄보다 깊은 자리까지 내린다.
+    const down = () =>
+      sheet(page).evaluate((node) => {
+        node.scrollTo(node.scrollWidth, 2000);
+        return node.scrollTop;
+      });
+    expect(await down()).toBeLessThan(2000);
+    await expect.poll(down, { intervals: [50] }).toBe(2000);
     await last.click();
     await expect(list(page)).toBeVisible();
     await page.goBack();
     await expect(firmHeads(page).last()).toBeFocused();
     await expect(firmHeads(page).last()).toBeInViewport({ ratio: 1 });
-    expect(await sheet(page).evaluate((node) => node.scrollTop)).toBe(800);
+    expect(await sheet(page).evaluate((node) => node.scrollTop)).toBe(2000);
 
     await firmHeads(page).last().click();
     await value(page).locator('[data-chip]').nth(1).click();
@@ -42,6 +58,30 @@ test.describe('노트북 창', () => {
     await expect(firmHeads(page).last()).toBeVisible();
     await expect(value(page)).toContainText(`마감 전 ${items(recount(RECENT_AREAS).length)}`);
     expect(await sheet(page).evaluate((node) => node.scrollTop)).toBe(0);
+  });
+
+  test('끝까지 내린 뒤 거름을 바꾸면 표를 처음부터 다시 나눠 그린다', async ({ page }) => {
+    await openWork(page, { account: '14', search: '?open=value' });
+    const lines = value(page).getByRole('table').locator('a[href^="/auctions/"]');
+    await hydrated(firmHeads(page).first());
+    const first = await lines.count();
+    await expect
+      .poll(
+        async () => {
+          await lines.last().scrollIntoViewIfNeeded();
+          return lines.count();
+        },
+        { intervals: [50] }
+      )
+      .toBe(recount(RECENT).length);
+    await firmHeads(page).first().click();
+    await value(page).locator('[data-chip]').nth(1).click();
+    await expect(value(page)).toContainText(`마감 전 ${items(recount(RECENT_AREAS).length)}`);
+    await settled(page);
+    await page.keyboard.press('Escape');
+    await expect(lines.first()).toBeVisible();
+    await settled(page);
+    expect(await lines.count()).toBeLessThanOrEqual(first);
   });
 
   test('목록에서 사업장을 바꾸고 표로 돌아오면 바꾼 사업장의 머리가 보인다', async ({ page }) => {
@@ -141,6 +181,26 @@ for (const [width, height] of [
       expect(under, `${top}px 내린 자리`).toEqual([]);
     }
   });
+
+test.describe('옆으로 미는 표', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('오른쪽 끝의 사업장을 보며 내려도 공고를 이어 그리고 다음 쪽을 읽는다', async ({ page }) => {
+    await openWork(page, { search: '?area=all&open=value' });
+    const lines = value(page).getByRole('table').locator('a[href^="/auctions/"]');
+    await hydrated(firmHeads(page).first());
+    const down = () =>
+      sheet(page).evaluate((node) => {
+        node.scrollTo(node.scrollWidth, node.scrollHeight);
+        return node.querySelectorAll('tbody a[href^="/auctions/"]').length;
+      });
+    // 한 쪽은 100건이다.
+    await expect
+      .poll(down, { intervals: [100], timeout: 30_000 })
+      .toBe(recount(RECENT_KINDS).length);
+    expect(await sheet(page).evaluate((node) => node.scrollLeft)).toBeGreaterThan(400);
+  });
+});
 
 for (const [width, height] of [
   [640, 360],
