@@ -49,7 +49,7 @@ export function liveCallAt(call: OpenCall | null, asOf: Temporal.Instant): OpenC
 export interface CallResultEffects {
   /** 목록에서 빼고 내가 맡은 것을 푼다. */
   readonly leavesList: boolean;
-  /** `dialled`는 통화를 시작할 때 있던 번호일 때만 지운다. 통화하는 사이 새로 적은 번호는 남긴다. */
+  /** `dialled`는 통화를 시작할 때 있던 번호일 때만 지운다. 통화하는 사이 새로 적은 번호는 남긴다. `any`는 모든 출처의 번호를 지운다. */
   readonly clearsPhone: "none" | "dialled" | "any";
   /** 전화하지 않을 업체로 표시한다. */
   readonly declinesFirm: boolean;

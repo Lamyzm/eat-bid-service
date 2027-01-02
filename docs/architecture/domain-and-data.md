@@ -524,7 +524,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   있어 통화는 시작한 때로 읽는다.
 - 맡은 사람과 목록은 지금 값만 있다. 사흘이 지난 맡기와 한 시간이 지난 열린 통화는 지우지 않고 읽을 때 가른다.
 - 통화하면서 보는 글은 더하기만 한다. 저장소가 공개라 글을 코드와 문서에 적지 않는다.
-- 업체 번호(`app.operator_firm_phone`)는 지금 값 하나이고 찾은 곳과 확인한 날을 함께 갖는다. 거절한 업체의 번호와 틀린 번호는 지운다. 나머지는 마지막 연락 뒤 1년까지 둔다(ADR 0158 결정 6).
+- 통화는 전화를 건 번호의 출처를 적는다. 번호 자체는 적지 않는다. 거절한 업체의 번호와 틀린 번호는 결과를 남길 때 지운다(아래 전화번호 칸). 나머지는 마지막 연락 뒤 1년까지 둔다(ADR 0158 결정 6).
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -701,15 +701,16 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   지난 날로 정하는 것도 거절한다(KST 날짜 기준).
 - 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
 
-#### 업체 영업 안 함과 운영자가 적은 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone`)
+#### 업체 영업 안 함과 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone_source`)
 
 운영자가 영업할 업체에 남기는 두 사실이다(#712, ADR 0094 결정 2·3). 운영자 경로만 쓰고, 업체(`core.supplier_party`)는 번호로만 가리킨다.
 
 - **`영업 안 함`은 바뀜 이력의 마지막 줄이다.** 업체마다 가장 큰 `sales_decline_change_id` 줄이 지금 값이고, 켤 때만 사유(1~200자)가
   있다(check). 켜는 줄은 같은 거래로 그 업체의 다시 연락할 날을 비운다(`operator_follow_up_change` null 한 줄, 연락 기록과 같은 업체 잠금).
   켜진 동안 업체 연락 기록은 새 날을 받지 않는다. 업체의 사실이라 그 업체가 고객이 되거나 끝나도 그대로다.
-- **업체 전화번호는 현재값 표다.** 업체 하나에 한 줄이고 비우면 줄을 지운다(`workspace_contact_phone`과 같은 정책 — 이력은 개인정보만
-  늘린다). 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+- **업체 전화번호는 업체와 출처마다 한 줄인 현재값 표다**([ADR 0160](../adr/0160-firm-phone-numbers-per-source.md)). 이력은 두지 않는다. 전화에 쓰는 번호는 `chosen_at`이 있는 줄이고 업체마다 많아야
+  하나다. 번호가 없는 줄은 지운 칸이고 까닭(`wrong-number`·`refused`·`removed`)만 남는다. 서버는 줄이 없는 칸에만 번호를 넣으므로 지운 줄을 치우면 안 된다. 서버가 넣는 출처는
+  조달청 등록 정보(`procurement-registry`)와 인허가 공개 자료(`food-sales-permit`)이고 `saved_by_principal_id`가 null이다. 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다. 옛 표 `app.operator_firm_phone`은 다음 배포에서 지운다.
 - `연락함`은 저장하지 않는다. 숨기지 않은 업체 연락 기록이 있으면 연락한 것이다.
 
 ### 3.6 Principal과 Workspace identity

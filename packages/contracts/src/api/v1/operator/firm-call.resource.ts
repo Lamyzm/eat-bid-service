@@ -14,7 +14,7 @@ import { moneyWireSchema } from "../../../values/money";
 import { supplierFirmSchema } from "../../../values/supplier-firm";
 import { operatorCustomerNameSchema } from "./customer.resource";
 import { operatorListedFirmSchema } from "./firm-list.resource";
-import { operatorFirmPhoneSourceSchema } from "./firm-sales.resource";
+import { operatorFirmPhoneSourceSchema } from "./firm-phone.resource";
 import { operatorNoteBodySchema } from "./operator-note.resource";
 
 /** 담을 수 있는 업체 수다. 사람이 차례로 전화하는 목록이라 작다. 넘으면 담지 않고 그렇게 답한다. */

@@ -25834,6 +25834,106 @@
         ],
         "type": "object"
       },
+      "OperatorFirmPhoneClearedReason": {
+        "enum": [
+          "wrong-number",
+          "refused",
+          "removed"
+        ],
+        "type": "string"
+      },
+      "OperatorFirmPhoneEntry": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "chosen": {
+                "type": "boolean"
+              },
+              "confirmedOn": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/KstDateText"
+                  }
+                ],
+                "nullable": true
+              },
+              "phoneNumber": {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              },
+              "source": {
+                "$ref": "#/components/schemas/OperatorFirmPhoneSource"
+              },
+              "state": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              },
+              "updatedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            },
+            "required": [
+              "state",
+              "source",
+              "phoneNumber",
+              "confirmedOn",
+              "chosen",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/OperatorFirmPhoneClearedReason"
+              },
+              "source": {
+                "$ref": "#/components/schemas/OperatorFirmPhoneSource"
+              },
+              "state": {
+                "enum": [
+                  "cleared"
+                ],
+                "type": "string"
+              },
+              "updatedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            },
+            "required": [
+              "state",
+              "source",
+              "reason",
+              "updatedAt"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorFirmPhones": {
+        "additionalProperties": false,
+        "properties": {
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorFirmPhoneEntry"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "phones"
+        ],
+        "type": "object"
+      },
       "OperatorFirmPhoneSource": {
         "oneOf": [
           {
@@ -25842,6 +25942,22 @@
               "kind": {
                 "enum": [
                   "procurement-registry",
+                  "food-sales-permit"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "bizno",
                   "naver-map",
                   "kakao-map",
                   "website",
@@ -25878,6 +25994,19 @@
           }
         ],
         "type": "object"
+      },
+      "OperatorFirmPhoneSourceKind": {
+        "enum": [
+          "procurement-registry",
+          "food-sales-permit",
+          "bizno",
+          "naver-map",
+          "kakao-map",
+          "website",
+          "web-search",
+          "other"
+        ],
+        "type": "string"
       },
       "OperatorFirmSearchV1Response": {
         "additionalProperties": false,
@@ -47228,6 +47357,116 @@
         ]
       }
     },
+    "/api/v1/operator/firms/{supplierPartyId}/chosen-phone": {
+      "put": {
+        "operationId": "chooseOperatorFirmPhone",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seen",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                },
+                {
+                  "enum": [
+                    "none"
+                  ],
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmPhones"
+                }
+              }
+            },
+            "description": "업체 한 곳의 전화번호 칸 전부"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·query·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "전화에 쓸 번호를 고른다. 업체마다 하나이고 앞에 고른 번호는 칸에 남는다. 그 칸이 그사이 바뀌었으면 쓰지 않고 지금 칸을 돌려준다.",
+        "tags": [
+          "운영자 업체 영업"
+        ]
+      }
+    },
     "/api/v1/operator/firms/{supplierPartyId}/decline": {
       "put": {
         "operationId": "setOperatorFirmDecline",
@@ -47815,6 +48054,324 @@
           }
         },
         "summary": "운영자가 찾은 업체 전화번호를 적는다. 현재값만 두고 이력은 남기지 않는다. 화면에 보이던 번호가 그사이 바뀌었으면 저장하지 않고 지금 판을 돌려준다.",
+        "tags": [
+          "운영자 업체 영업"
+        ]
+      }
+    },
+    "/api/v1/operator/firms/{supplierPartyId}/phones": {
+      "get": {
+        "operationId": "getOperatorFirmPhones",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmPhones"
+                }
+              }
+            },
+            "description": "업체 한 곳의 전화번호 칸 전부"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·query·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "업체의 전화번호를 출처마다 읽는다. 전화에 쓰는 번호와, 번호를 지운 칸의 까닭을 함께 싣는다.",
+        "tags": [
+          "운영자 업체 영업"
+        ]
+      },
+      "put": {
+        "operationId": "saveOperatorFirmPhone",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seen",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                },
+                {
+                  "enum": [
+                    "none"
+                  ],
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmPhones"
+                }
+              }
+            },
+            "description": "업체 한 곳의 전화번호 칸 전부"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·query·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "운영자가 찾은 번호를 그 출처의 칸에 적는다. 전화에 쓰는 번호가 없던 업체면 이 번호를 쓴다. 그 칸이 그사이 바뀌었으면 쓰지 않고 지금 칸을 돌려준다.",
+        "tags": [
+          "운영자 업체 영업"
+        ]
+      }
+    },
+    "/api/v1/operator/firms/{supplierPartyId}/phones/{source}": {
+      "delete": {
+        "operationId": "removeOperatorFirmPhone",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OperatorFirmPhoneSourceKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seen",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                },
+                {
+                  "enum": [
+                    "none"
+                  ],
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmPhones"
+                }
+              }
+            },
+            "description": "업체 한 곳의 전화번호 칸 전부"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·query·본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "칸의 번호를 지운다. 전화에 쓰던 번호를 지워도 다른 번호를 대신 고르지 않는다. 그 칸이 그사이 바뀌었으면 쓰지 않고 지금 칸을 돌려준다.",
         "tags": [
           "운영자 업체 영업"
         ]
