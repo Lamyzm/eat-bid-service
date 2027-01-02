@@ -218,7 +218,7 @@ export type {
 } from '@eatbid/contracts/api/v1/operator';
 export { bankAccountSchema, phoneNumberInputSchema } from '@eatbid/contracts/api/v1/operator';
 export type { OperatorRecentFirmsRead } from './firms';
-export { operatorQueryKeys } from './queries';
+export { operatorQueryKeys } from './query-keys';
 
 export const operatorQueries = createOperatorQueries(browserRequest);
 
