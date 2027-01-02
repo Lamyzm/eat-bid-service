@@ -26,13 +26,13 @@ const header = "supplier_party_id,month,compared,actual,replay,expected";
 
 /** runbook의 둘째 절처럼 스크립트를 container에 두고 CSV는 psql의 표준 입력으로 흘린다. */
 async function load(lines: readonly string[]): Promise<{ readonly exitCode: number; readonly output: string }> {
-  const [name] = (await docker("ps", "--filter", \`label=eatbid.task=\${TASK}\`, "--filter", \`name=^eatbid-\${TASK}-\${process.pid}-\`, "--format", "{{.Names}}")).split(/\r?\n/);
-  await docker("cp", scriptPath, \`\${name}:/tmp/load.sql\`);
+  const [name] = (await docker("ps", "--filter", `label=eatbid.task=${TASK}`, "--filter", `name=^eatbid-${TASK}-${process.pid}-`, "--format", "{{.Names}}")).split(/\r?\n/);
+  await docker("cp", scriptPath, `${name}:/tmp/load.sql`);
   const child = Bun.spawn(
     ["docker", "exec", "-i", name!, "psql", "-U", "eatbid_owner", "-d", "eatbid_test",
       "-v", "from_month=2026-10", "-v", "through_month=2026-11", "-v", "model_version=model-example", "-v", "computed_at=2026-12-01T00:00:00+09:00",
       "-f", "/tmp/load.sql"],
-    { stdin: new TextEncoder().encode(\`\${[header, ...lines].join("\r\n")}\r\n\`), stdout: "pipe", stderr: "pipe" },
+    { stdin: new TextEncoder().encode(`${[header, ...lines].join("\r\n")}\r\n`), stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr, exitCode] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { exitCode, output: stdout + stderr };

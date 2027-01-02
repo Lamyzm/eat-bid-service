@@ -205,6 +205,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 전국 업체를 한 줄씩 견주는 목록과 목록을 나누는 기준이다(ADR 0157). 업체 검색이 `operator/firms`를 쓰고 있어 따로 둔다.
       "/api/v1/operator/firm-list",
       "/api/v1/operator/firm-list/rule",
+      "/api/v1/operator/firm-value-comparisons",
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
@@ -222,6 +223,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/firms/{supplierPartyId}/phones/{source}",
       "/api/v1/operator/firms/{supplierPartyId}/shared-attempts",
       "/api/v1/operator/firms/{supplierPartyId}/shared-customers",
+      "/api/v1/operator/firms/{supplierPartyId}/value-comparison",
       "/api/v1/operator/learned-firm-designations",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",

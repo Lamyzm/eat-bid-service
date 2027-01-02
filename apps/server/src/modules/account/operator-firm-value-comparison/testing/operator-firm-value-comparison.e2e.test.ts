@@ -30,7 +30,7 @@ async function withServer(granted: boolean, run: (server: Server) => Promise<voi
   }
 }
 
-const list = operatorFirmValueComparisonV1Operations.getOperatorFirmValueComparisons.buildPath({});
+const list = operatorFirmValueComparisonV1Operations.getOperatorFirmValueComparisons.buildPath({ path: undefined });
 const one = operatorFirmValueComparisonV1Operations.getOperatorFirmValueComparison.buildPath({ path: { supplierPartyId: "42" } });
 
 describe("업체 값 비교 HTTP 경계", () => {
