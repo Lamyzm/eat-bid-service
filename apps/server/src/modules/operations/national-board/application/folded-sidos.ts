@@ -11,7 +11,7 @@ import type { SidoCodeRecord } from "./national-board-reader";
 export function foldedSidoHosts(codes: readonly SidoCodeRecord[]): ReadonlyMap<bigint, bigint> {
   const hosts = codes
     .filter((code) => code.active)
-    .toSorted((left, right) => right.shapeKeys.length - left.shapeKeys.length || Number(left.codeValueId - right.codeValueId));
+    .sort((left, right) => right.shapeKeys.length - left.shapeKeys.length || Number(left.codeValueId - right.codeValueId));
   return new Map(codes.flatMap((code) => {
     const host = hosts.find((candidate) =>
       candidate.shapeKeys.length > code.shapeKeys.length && code.shapeKeys.every((key) => candidate.shapeKeys.includes(key)));
