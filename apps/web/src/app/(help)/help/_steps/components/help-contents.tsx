@@ -4,7 +4,7 @@
 import { useReadingPlace } from '../hooks/use-reading-place';
 import './help-contents.css';
 
-export interface HelpPlace {
+interface HelpPlace {
   readonly id: string;
   readonly title: string;
 }

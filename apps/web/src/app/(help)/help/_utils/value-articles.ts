@@ -14,7 +14,7 @@ export const VALUE_ARTICLES: readonly HelpArticle[] = [
     title: 'eaT에서 값 넣기',
     lead: 'eaT 공고 옆에서 eatbid를 열고, 추천값을 입찰금액 칸에 넣어요. PC\u00a0크롬에서 해요.',
     before: '확장이 아직 없으면 [크롬에 확장 설치하기](install)를 먼저 해요.',
-    words: '금액 칸에 넣기 입찰금액 투찰 값 넣는 법 사용법',
+    words: '금액 칸에 넣기 입찰금액 투찰 값 넣는 법 넣으려면 사용법',
     steps: [
       {
         id: 'open',

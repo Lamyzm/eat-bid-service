@@ -84,6 +84,9 @@ const PASS_ENDING: HelpSign = {
   also: ['만료']
 };
 
+/** `확장 열기`의 마지막 단계도 이 글이 뜬 모습을 그린다. */
+export const EATBID_SIGN_IN = fixedSign('eatbid.sign-in', PANEL);
+
 export interface HelpSignGroup {
   readonly id: string;
   readonly title: string;
@@ -103,7 +106,7 @@ export const HELP_SIGN_GROUPS: readonly HelpSignGroup[] = [
     id: 'accounts',
     title: '로그인',
     signs: [
-      fixedSign('eatbid.sign-in', PANEL),
+      EATBID_SIGN_IN,
       fixedSign('eat.sign-in', PANEL),
       fixedSign('eat.open-detail', PANEL),
       fixedSign('eatbid.forbidden', PANEL),
@@ -199,7 +202,7 @@ const ANSWERS: Readonly<Record<Exclude<HelpAnchor, typeof ANSWERED_BY_GUIDE>, An
       '넣을 공고의 상세 화면을 열어요.',
       '닫혀 있으면 **eatbid 열기**를 눌러요.'
     ],
-    words: '로그인이 안 돼요'
+    words: 'eaT 로그인 로그인이 안 돼요'
   },
   'eat-open-detail': {
     lead: '공고 상세가 아닌 eaT 화면을 보고 있을 때 나와요.',

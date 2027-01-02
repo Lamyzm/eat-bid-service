@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type AnimationEvent } from 'react';
 
-export type PicturePhase = 'rest' | 'play' | 'hold';
+type PicturePhase = 'rest' | 'play' | 'hold';
 
 /** 이만큼은 보여야 움직인다. 누를 단추가 화면 밖에 있는 채로 움직이면 아무것도 보지 못한다. */
 const ENOUGH = 0.6;

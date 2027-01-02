@@ -17,7 +17,7 @@ export const PASS_ARTICLES: readonly HelpArticle[] = [
     slug: 'cancel',
     title: '이용권 해지하기',
     lead: '이용권은 자동으로 연장되지 않아요. 그만 쓰려면 연장하지 않으면 돼요.',
-    words: '해지 취소 그만 쓰기',
+    words: '이용권 해지 방법 회원 해지 취소 그만 쓰기',
     facts: ['만료일까지는 지금처럼 쓸 수 있어요.', '만료일이 지나면 값이 나오지 않아요.']
   },
   {

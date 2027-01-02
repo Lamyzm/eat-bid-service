@@ -11,7 +11,7 @@ export const HELP_TROUBLE_PATH = '/help/trouble';
 export const HELP_START_ID = 'start' satisfies HelpGuideAnchor;
 
 /** 화면에 뜬 글의 답이다. 이름은 상태 사전이 정한다. */
-export const HELP_SIGN_SLUGS = [
+const HELP_SIGN_SLUGS = [
   'value-not-yet',
   'value-not-offered',
   'eatbid-sign-in',
@@ -30,7 +30,7 @@ export const HELP_SIGN_SLUGS = [
 ] as const satisfies readonly HelpAnchor[];
 
 /** 그 밖의 글이다. */
-export const HELP_GUIDE_SLUGS = [
+const HELP_GUIDE_SLUGS = [
   'sign-in-and-register',
   'install',
   'fill-amount',

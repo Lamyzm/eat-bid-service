@@ -38,7 +38,8 @@ const TEXTS: readonly FindText[] = [
       href: buildHelpArticleRoute(article.slug),
       names: [article.title, ...(sign === undefined ? [] : [sign.title, ...sign.also])].map(flat),
       words: flat(article.words ?? ''),
-      body: flat(articleTexts(article).join(' '))
+      // 이어 붙이면 앞 문장의 끝과 다음 문장의 처음이 만나 없는 낱말이 생긴다.
+      body: articleTexts(article).map(flat).join('|')
     };
   }),
   ...HELP_SHELVES.flatMap(({ name, items }) =>
@@ -65,28 +66,20 @@ function closestFirst(texts: readonly FindText[], words: readonly string[]) {
   );
 }
 
-/** 적은 낱말이 흩어져 있어도 모두 든 글이다. */
-function matchEveryWord(typed: string): readonly FindText[] {
-  const words = wordsOf(typed);
-  if (words.length < 2) return [];
+/** 낱말 끝의 조사와 말끝이다. 남는 앞부분이 한 글자면 뜻을 잃으므로 떼지 않는다. `값`만은 도움말이 가장 많이 답하는 말이라 뗀다. `해지`의 `해`는 말끝이 아니다. */
+const ENDING = /(?<=..|^값)(?:이|가|을|를|은|는|의|도|에|에서|로|으로|려면|[하할했].*|해(?!지).*)$/;
+
+/** 조사와 말끝을 떼고 낱말마다 찾는다. 모두 든 글이 없으면 일부만 든 글이라도 낸다. 그때는 어느 글에나 있는 한 글자와, 묻는 일이 달라도 같은 `안 보여요` 같은 증상은 세지 않는다. */
+function matchWords(typed: string): readonly FindText[] {
+  const stems = wordsOf(typed).map((word) => word.replace(ENDING, ''));
+  if (stems.length === 0) return [];
   const every = TEXTS.filter((text) =>
-    words.every((word) => isAbout(text, word) || text.body.includes(word))
+    stems.every((stem) => isAbout(text, stem) || text.body.includes(stem))
   );
-  return closestFirst(every, words);
-}
-
-/** 낱말 끝의 조사와 말끝이다. 잘못 떼어도 남은 앞부분은 원래 낱말이 든 글에 그대로 들어 있어 놓치는 글은 없다. */
-const ENDING = /(?<=..)(?:이|가|을|를|은|는|의|도|에|에서|로|으로|려면|[하해할했].*)$/;
-
-/** 조사와 말끝을 떼고 찾는다. 모두 든 글이 없으면 일부만 든 글이라도 낸다. `안 보여요` 같은 증상만 같은 글은 묻는 일이 달라 뺀다. */
-function matchStems(typed: string): readonly FindText[] {
-  const stems = wordsOf(typed)
-    .map((word) => word.replace(ENDING, ''))
-    .filter((stem) => stem.length > 1);
-  const topics = stems.filter((stem) => !stem.endsWith('요'));
+  if (every.length > 0) return closestFirst(every, stems);
+  const topics = stems.filter((stem) => (stem.length > 1 || stem === '값') && !stem.endsWith('요'));
   const some = TEXTS.filter((text) => topics.some((topic) => isAbout(text, topic)));
-  const every = some.filter((text) => stems.every((stem) => isAbout(text, stem)));
-  return closestFirst(every.length > 0 ? every : some, stems);
+  return closestFirst(some, stems);
 }
 
 function match(query: string, read: (text: string) => string): readonly FindText[] {
@@ -100,13 +93,13 @@ function match(query: string, read: (text: string) => string): readonly FindText
   return [...new Set(ranks.flatMap((fits) => TEXTS.filter(fits)))];
 }
 
-/** 이름이 똑같은 글, 이름에 든 글, 부르는 말에 든 글, 본문에 든 글 차례다. 하나도 없으면 숫자를 빼고, 낱말마다 나누고, 조사를 떼어 가며 차례로 더 찾는다. */
+/** 이름이 똑같은 글, 이름에 든 글, 부르는 말에 든 글, 본문에 든 글 차례다. 하나도 없으면 숫자를 빼고, 그래도 없으면 낱말마다 나누어 더 찾는다. */
 export function findHelp(typed: string): readonly FoundHelp[] {
   const query = flat(typed);
   const found = match(query, (text) => text);
   if (found.length > 0) return found;
-  const close = match(withoutNumbers(query), withoutNumbers);
-  if (close.length > 0) return close;
-  const every = matchEveryWord(typed);
-  return every.length > 0 ? every : matchStems(typed);
+  const bare = withoutNumbers(query);
+  // `5번`에서 남는 `번` 하나로 찾으면 관계없는 글이 쏟아진다.
+  const close = bare.length > 1 ? match(bare, withoutNumbers) : [];
+  return close.length > 0 ? close : matchWords(typed);
 }

@@ -1,7 +1,7 @@
-import { CUSTOMER_STATES } from '@eatbid/state-words';
 import { describe, expect, test } from 'bun:test';
 
-import { HELP_SIGNS } from '@/app/(help)/help/_utils/help-signs';
+import { articleTexts } from '@/app/(help)/help/_utils/help-article';
+import { HELP_SIGNS, SIGN_ARTICLES } from '@/app/(help)/help/_utils/help-signs';
 import { signLook } from './sign-look';
 
 const kind = (slug: string) => {
@@ -10,14 +10,15 @@ const kind = (slug: string) => {
 };
 
 describe('글이 뜬 모습', () => {
-  test('누를 단추의 글은 상태 사전의 글 그대로다', () => {
-    const shown = HELP_SIGNS.flatMap((sign) => {
-      const look = signLook(sign);
-      if (look.kind !== 'state') return [];
-      return [{ drawn: look.action, real: CUSTOMER_STATES[sign.code].actions[0]?.label ?? null }];
+  test('그림에 그린 누를 단추의 이름이 할 일에도 그대로 적혀 있다', () => {
+    const steps = SIGN_ARTICLES.flatMap((article) => {
+      const sign = HELP_SIGNS.find(({ slug }) => slug === article.slug);
+      const look = sign === undefined ? undefined : signLook(sign);
+      if (look?.kind !== 'state' || look.action === null) return [];
+      return [{ slug: article.slug, action: look.action, text: articleTexts(article).join(' ') }];
     });
-    expect(shown.length).toBeGreaterThan(5);
-    for (const { drawn, real } of shown) expect(drawn).toBe(real);
+    expect(steps.length).toBeGreaterThan(4);
+    expect(steps.filter(({ action, text }) => !text.includes(`**${action}**`))).toEqual([]);
   });
 
   test('만료가 가까우면 값 옆에 만료일이 붙고, 만료되면 값 자리에 글이 선다', () => {

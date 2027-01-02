@@ -1,24 +1,20 @@
 /**
  * @module 책임: 글의 그림 이름(`HelpPictureName`)마다 창 그림과 그 이름을 짝지어 그린다(#1713). 그림마다 누를 곳이 하나이고, 누르면 바뀌는 그림만 움직인다.
  */
-import { CUSTOMER_STATES, customerStateCopy } from '@eatbid/state-words';
 import type { ReactNode } from 'react';
 
 import type { HelpPictureName } from '@/app/(help)/help/_utils/help-article';
+import { EATBID_SIGN_IN } from '@/app/(help)/help/_utils/help-signs';
 import { EXAMPLE } from '../utils/example-notice';
 import { EAT_WINDOW, SITE_WINDOW, STORE_WINDOW } from '../utils/window-places';
 import { Door, EatDetail, EatList } from './eat-page';
-import { EatbidPanel, StateSlab, ValuePanel } from './eatbid-panel';
+import { EatbidPanel, ValuePanel } from './eatbid-panel';
 import { ExtensionIcon, From, Hit, Until } from './picture-parts';
 import { PicturePlayer } from './picture-player';
 import { PictureWindow, PuzzleIcon } from './picture-window';
+import { SignWindow } from './sign-picture';
 import { BeginPage, LoginPage, RegisterPage } from './site-page';
 import { ConfirmPop, ExtensionListPop, StorePage } from './store-page';
-
-const SIGN_IN = {
-  title: customerStateCopy('eatbid.sign-in').title,
-  action: CUSTOMER_STATES['eatbid.sign-in'].actions[0]?.label ?? null
-};
 
 interface HelpScene {
   /** 그림을 보지 못하는 사람에게 읽히는 이름이다. */
@@ -209,18 +205,7 @@ const SCENES: Readonly<Record<HelpPictureName, HelpScene>> = {
   'eatbid-sign-in': {
     label: '공고 옆에 열린 eatbid에서 eatbid 로그인을 누르는 모습',
     moves: false,
-    picture: (
-      <PictureWindow
-        {...EAT_WINDOW}
-        panel={
-          <EatbidPanel>
-            <StateSlab title={SIGN_IN.title} note={null} action={SIGN_IN.action} help />
-          </EatbidPanel>
-        }
-      >
-        <EatDetail />
-      </PictureWindow>
-    )
+    picture: <SignWindow sign={EATBID_SIGN_IN} />
   }
 };
 

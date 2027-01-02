@@ -6,7 +6,7 @@ export const INSTALL_ARTICLE: HelpArticle = {
   slug: 'install',
   title: '크롬에 확장 설치하기',
   lead: 'eaT를 쓰는 PC에서 한 번만 하면 돼요. 설치하면 eaT 공고 옆에서 eatbid 추천을 볼 수 있어요.',
-  words: '확장 설치 확장 추가하기 확장프로그램 다운로드 깔기',
+  words: '확장 설치 확장 추가하기 확장프로그램 다운로드 깔기 엣지',
   steps: [
     {
       id: 'store',
@@ -55,7 +55,8 @@ export const START_ARTICLES: readonly HelpArticle[] = [
     slug: 'sign-in-and-register',
     title: '로그인하고 사업장 등록하기',
     lead: 'Google 계정으로 로그인하고 사업자번호를 적으면 돼요. 휴대폰에서도 할 수 있어요.',
-    words: '가입 구글 사업자번호 사업자등록번호 회원가입 이용 신청 업체 추가 업체 등록 번호 바꾸기',
+    words:
+      '가입 구글 사업자번호 사업자등록번호 회원가입 이용 신청 업체 추가 업체 등록 번호 바꾸기 휴대폰',
     steps: [
       {
         id: 'login',

@@ -95,9 +95,30 @@ describe('도움말 찾기', () => {
     ['전화번호', ['value-pass-waiting', 'extend']],
     ['전화번호 바꾸기', ['value-pass-waiting', 'extend']],
     ['설치가 안 돼요', ['install']],
-    ['어떻게 해지하나요', ['cancel']]
+    ['어떻게 해지하나요', ['cancel']],
+    ['회원해지', ['cancel']],
+    ['이용권해지방법', ['cancel']],
+    ['휴대폰으로', ['sign-in-and-register']],
+    ['엣지로', ['install']],
+    ['휴대폰으로 되나요', ['sign-in-and-register']],
+    ['엣지에서 안 돼요', ['install']],
+    ['eaT 로그인', ['eat-sign-in']],
+    ['퍼즐이 없어요', ['open-panel']]
   ])('조사와 말끝이 붙은 `%s`에도 그 답만 나온다', (typed, answers) => {
     expect(slugs(typed)).toEqual(answers);
+  });
+
+  test.each([['값을 어떻게 넣나요'], ['값을 넣고 싶어요'], ['값을 넣으려면']])(
+    '한 글자인 `값`에 조사가 붙은 `%s`에도 값 넣는 글이 맨 앞에 나온다',
+    (typed) => {
+      expect(slugs(typed)[0]).toBe('fill-amount');
+    }
+  );
+
+  test('문장과 문장이 이어진 자리에서 생긴 말이나 숫자를 뺀 한 글자로는 찾지 않는다', () => {
+    expect(slugs('요금')).toEqual(['value-pass-waiting']);
+    expect(findHelp('5번')).toEqual([]);
+    expect(findHelp('3일')).toEqual([]);
   });
 
   test('낱말이 모두 든 글이 없으면 많이 든 글부터 내고, 증상만 같은 글은 뺀다', () => {

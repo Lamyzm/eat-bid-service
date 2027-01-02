@@ -30,33 +30,40 @@ function SignSlab({
   }
 }
 
-export function SignPicture({ sign }: { readonly sign: HelpSign }) {
+/** 글이 뜬 창이다. `확장 열기`의 단계 그림도 같은 창을 쓴다. */
+export function SignWindow({ sign }: { readonly sign: HelpSign }) {
   const {
     title,
-    place: { where, screen }
+    place: { screen }
   } = sign;
   const look = signLook(sign);
+  return screen === null ? (
+    <PictureWindow
+      {...EAT_WINDOW}
+      panel={
+        <EatbidPanel>
+          <SignSlab title={title} look={look} help />
+        </EatbidPanel>
+      }
+    >
+      <EatDetail />
+    </PictureWindow>
+  ) : (
+    <PictureWindow {...SITE_WINDOW}>
+      <SitePage title={SIGN_SCREENS[screen]}>
+        {screen === 'auction' ? <PanelNotice /> : null}
+        <SignSlab title={title} look={look} help={false} />
+      </SitePage>
+    </PictureWindow>
+  );
+}
+
+export function SignPicture({ sign }: { readonly sign: HelpSign }) {
+  const look = signLook(sign);
+  const shown = look.kind === 'chip' ? look.chip : sign.title;
   return (
-    <PicturePlayer label={`${where}에 ‘${title}’ 글이 뜬 모습`} moves={false}>
-      {screen === null ? (
-        <PictureWindow
-          {...EAT_WINDOW}
-          panel={
-            <EatbidPanel>
-              <SignSlab title={title} look={look} help />
-            </EatbidPanel>
-          }
-        >
-          <EatDetail />
-        </PictureWindow>
-      ) : (
-        <PictureWindow {...SITE_WINDOW}>
-          <SitePage title={SIGN_SCREENS[screen]}>
-            {screen === 'auction' ? <PanelNotice /> : null}
-            <SignSlab title={title} look={look} help={false} />
-          </SitePage>
-        </PictureWindow>
-      )}
+    <PicturePlayer label={`${sign.place.where}에 ‘${shown}’ 글이 뜬 모습`} moves={false}>
+      <SignWindow sign={sign} />
     </PicturePlayer>
   );
 }
