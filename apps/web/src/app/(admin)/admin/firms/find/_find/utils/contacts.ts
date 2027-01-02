@@ -1,6 +1,6 @@
 /** @module 책임: 통화 목록 답에서 업체마다의 마지막 연락 날짜와 다시 연락할 날을 꺼내고, 그것으로 업체를 거르고 적을 글을 만든다(#1689). */
 import type { OperatorCallListV1Response } from '@/api/operator-calls';
-import { nextContactText } from '@/app/(admin)/admin/firms/_call-list/utils/contact-text';
+import { nextContactText } from '@/app/(admin)/admin/firms/_call-firm/utils/contact-text';
 import type { ContactFilter } from '@/app/(admin)/admin/firms/find/_utils/firm-list-search';
 import { dateText } from '@/shared/lib/kst-text';
 

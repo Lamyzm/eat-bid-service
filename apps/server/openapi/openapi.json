@@ -47496,6 +47496,23 @@
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
             }
+          },
+          {
+            "in": "query",
+            "name": "seen",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                },
+                {
+                  "enum": [
+                    "none"
+                  ],
+                  "type": "string"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -47570,7 +47587,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "운영자가 적은 업체 전화번호를 비운다(줄을 지운다).",
+        "summary": "운영자가 적은 업체 전화번호를 비운다(줄을 지운다). 화면에 보이던 번호가 그사이 바뀌었으면 지우지 않고 지금 판을 돌려준다.",
         "tags": [
           "운영자 업체 영업"
         ]
@@ -47585,6 +47602,23 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seen",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstantText"
+                },
+                {
+                  "enum": [
+                    "none"
+                  ],
+                  "type": "string"
+                }
+              ]
             }
           }
         ],
@@ -47660,7 +47694,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "운영자가 찾은 업체 전화번호를 적는다. 현재값만 두고 이력은 남기지 않는다.",
+        "summary": "운영자가 찾은 업체 전화번호를 적는다. 현재값만 두고 이력은 남기지 않는다. 화면에 보이던 번호가 그사이 바뀌었으면 저장하지 않고 지금 판을 돌려준다.",
         "tags": [
           "운영자 업체 영업"
         ]

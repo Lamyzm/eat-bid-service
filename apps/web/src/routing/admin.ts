@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·전화할 곳·업체 찾기·업체 한 곳 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록·고객을 고른 자리 화면과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·전화할 곳·업체 찾기·통화 대본·업체 한 곳 화면·통화 화면·업체 성적 화면·수집 관제 모드 상세·`이용 중` 고객 목록·고객을 고른 자리 화면과 운영자 업체 둘러보기(넣을 공고의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -51,6 +51,9 @@ export function buildCallListRoute(supplierPartyId: string): `/admin/firms?${str
 /** 전국 업체를 견주어 담을 업체를 찾는 화면이다(#1676). */
 export const FIRM_FIND_ROUTE = '/admin/firms/find';
 
+/** 통화하면서 보는 글을 읽고 고치고 인쇄하는 화면이다(#1693). */
+export const CALL_SCRIPT_ROUTE = '/admin/firms/script';
+
 export type FirmRoute = `/admin/firms/${string}`;
 
 /** 업체 한 곳 운영 화면이다(#712). 주소의 식별자는 eaT 업체의 내부 숫자 ID다 — 상호는 표시용이다(AGENTS 2). */
@@ -61,6 +64,21 @@ export function buildFirmRoute(supplierPartyId: string): FirmRoute {
 /** 업체 한 곳 화면의 전화번호 판으로 바로 간다. 번호가 없는 업체의 `번호 적기`가 쓴다(#1689). */
 export function buildFirmPhoneRoute(supplierPartyId: string): FirmRoute {
   return `${buildFirmRoute(supplierPartyId)}#${FIRM_PHONE_ANCHOR}`;
+}
+
+/** 업체와 통화하는 화면이다. 통화를 시작하면 생기는 통화 번호가 주소에 있어, 새로 고쳐도 같은 통화를 이어 적는다(#1693). */
+export function buildFirmCallRoute(
+  supplierPartyId: string,
+  callId: string
+): `/admin/firms/${string}/calls/${string}` {
+  return `/admin/firms/${encodeURIComponent(supplierPartyId)}/calls/${encodeURIComponent(callId)}`;
+}
+
+const FIRM_CALL_PATH = /^\/admin\/firms\/[^/]+\/calls\/[^/]+$/u;
+
+/** 통화 화면의 주소인지다. 운영 틀이 이 화면에서는 메뉴와 위 머리를 그리지 않는다. */
+export function isFirmCallPath(pathname: string): boolean {
+  return FIRM_CALL_PATH.test(pathname);
 }
 
 /** 전화번호 판의 요소 id다. */

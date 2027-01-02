@@ -7,10 +7,10 @@
 import { useRef, type MouseEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
+import { isSamePlace, type PressPlace } from '@/app/(admin)/admin/firms/_utils/same-place';
 import { samePlacePress } from '@/shared/lib/time-policy';
 
 import type { Direction } from '../utils/reorder';
-import { isSamePlace, type PressPlace } from '../utils/same-place';
 
 interface LastPress extends PressPlace {
   readonly id: string;

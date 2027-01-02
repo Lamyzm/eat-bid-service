@@ -57,6 +57,23 @@ describe('번호를 찾을 때 견줄 업체 정보', () => {
     expect(shown.maps[0]?.href).toBe(found(NAVER_MAP_SEARCH_BASE, '경남 예시시 예시축산'));
   });
 
+  test('지도에서는 회사 꼴을 뺀 상호로 찾고, 견줄 상호는 적힌 대로 둔다', () => {
+    const inDaejeon = listed({ mainAreaCodeValueId: DAEJEON.codeValueId });
+    const searched = (label: string) => search(inDaejeon, { label }).maps[0]?.href;
+    const plain = found(NAVER_MAP_SEARCH_BASE, '대전 예시축산');
+    for (const label of [
+      '농업회사법인 주식회사 예시축산',
+      '주식회사예시축산',
+      '(주)예시축산',
+      '예시축산㈜',
+      '예시축산 유한회사',
+      '예시축산영농조합법인'
+    ])
+      expect(searched(label)).toBe(plain);
+    expect(search(inDaejeon, { label: '(주)예시축산' }).name).toBe('(주)예시축산');
+    expect(searched('주식회사')).toBe(found(NAVER_MAP_SEARCH_BASE, '대전 주식회사'));
+  });
+
   test('지역을 모르면 상호만으로 찾고, 상호를 모르면 지도 링크를 두지 않는다', () => {
     const unknownArea = callFirm('1', { listed: null });
     const byName = search(unknownArea, { region: null });

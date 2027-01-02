@@ -6,11 +6,11 @@ import { useQueryState } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
 
 import { operatorCallQueryKeys } from '@/api/operator-calls';
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { parseAsFirmId } from '@/app/(admin)/admin/firms/_utils/call-list-search';
 import { notifyFailure } from '@/shared/ui/notify';
 
 import { pickedFirm, type PickedFirm, type PlacedFirm } from '../utils/picked-firm';
-import type { CallFirm } from '../utils/present-call-list';
 
 export function usePickedFirm(
   firms: readonly CallFirm[],

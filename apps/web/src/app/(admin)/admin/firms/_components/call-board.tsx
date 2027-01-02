@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import type { OperatorCallListV1Response } from '@/api/operator-calls';
-import { FIRM_FIND_ROUTE } from '@/routing/admin';
+import { isMine } from '@/app/(admin)/admin/firms/_call-firm/utils/call-standing';
+import { CALL_SCRIPT_ROUTE, FIRM_FIND_ROUTE } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { withJosa } from '@/shared/lib/josa';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -25,7 +26,6 @@ import { usePickedFirm } from '../_call-list/hooks/use-picked-firm';
 import { useRemoveFirm } from '../_call-list/hooks/use-remove-firm';
 import { useRestoreFirm, type FirmToRestore } from '../_call-list/hooks/use-restore-firm';
 import { useShiftGuard } from '../_call-list/hooks/use-shift-guard';
-import { isMine } from '../_call-list/utils/call-standing';
 import { presentCallList, seatBlocks } from '../_call-list/utils/present-call-list';
 import type { Direction } from '../_call-list/utils/reorder';
 import { AwardTile } from '../_listed-firm/components/award-tile';
@@ -132,7 +132,9 @@ export function CallBoard({
     <FirmsFrame
       titleId={titleId}
       aside={
-        firms.length < 2 ? null : (
+        firms.length < 2 ? (
+          <ScriptLink />
+        ) : (
           <div className={ORDER_BUTTONS}>
             {order.ordering ? (
               <Button
@@ -147,7 +149,9 @@ export function CallBoard({
               >
                 그대로 두기
               </Button>
-            ) : null}
+            ) : (
+              <ScriptLink />
+            )}
             {/* 두 이름이 한 단추다. 단추를 갈아 끼우면 누른 자리의 초점이 사라진다. */}
             <LoadingButton
               ref={orderButton}
@@ -248,5 +252,16 @@ export function CallBoard({
         </p>
       </section>
     </FirmsFrame>
+  );
+}
+
+function ScriptLink() {
+  return (
+    <Link
+      href={CALL_SCRIPT_ROUTE}
+      className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'h-11 text-control' })}
+    >
+      통화 대본
+    </Link>
   );
 }

@@ -57,13 +57,19 @@ export function useSetDecline(supplierPartyId: string) {
   });
 }
 
+/** 누를 때 화면에 보이던 번호를 적은 시각이다. 그사이 바뀌었으면 서버가 쓰지 않는다. */
+interface SeenPhone {
+  readonly seenUpdatedAt: string | null;
+}
+
 export function useSetPhone(supplierPartyId: string) {
   const write = useFirmWriter(supplierPartyId);
   const refresh = useCallRefresh();
   return useSingleMutation({
-    mutationFn: (phone: PhoneToSave) => setOperatorFirmPhone(supplierPartyId, phone),
-    onSuccess: async (firm) => {
-      write(firm);
+    mutationFn: ({ phone, seenUpdatedAt }: SeenPhone & { readonly phone: PhoneToSave }) =>
+      setOperatorFirmPhone(supplierPartyId, phone, seenUpdatedAt),
+    onSuccess: async ({ response }) => {
+      write(response);
       // 출처와 확인한 날은 통화 재료에만 있다. 새 값이 온 뒤에 저장을 끝낸다.
       await refresh(supplierPartyId);
     }
@@ -74,9 +80,10 @@ export function useClearPhone(supplierPartyId: string) {
   const write = useFirmWriter(supplierPartyId);
   const refresh = useCallRefresh();
   return useSingleMutation({
-    mutationFn: () => clearOperatorFirmPhone(supplierPartyId),
-    onSuccess: async (firm) => {
-      write(firm);
+    mutationFn: ({ seenUpdatedAt }: SeenPhone) =>
+      clearOperatorFirmPhone(supplierPartyId, seenUpdatedAt),
+    onSuccess: async ({ response }) => {
+      write(response);
       await refresh(supplierPartyId);
     }
   });
