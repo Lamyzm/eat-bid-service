@@ -32,6 +32,8 @@ export * from "./firm.resource";
 export * from "./firm-ledger.operations";
 export * from "./firm-list.operations";
 export * from "./firm-list.resource";
+export * from "./firm-value-comparison.operations";
+export * from "./firm-value-comparison.resource";
 export * from "./firm-ledger.resource";
 export * from "./learned-firm-designation.operations";
 export * from "./learned-firm-designation.resource";
