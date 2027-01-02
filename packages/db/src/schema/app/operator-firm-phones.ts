@@ -13,7 +13,7 @@ import { principal } from "./principals.js";
 
 /** 통화가 건 칸(`operator_call.phone_source`)도 같은 목록을 쓴다. 출처를 더할 때는 계약의 목록과 함께 고친다. */
 export const firmPhoneSourceKnown = (column: SQLWrapper) =>
-  sql`${column} in ('procurement-registry', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')`;
+  sql`${column} in ('procurement-registry', 'food-sales-permit', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')`;
 
 /**
  * 업체와 출처마다 한 줄이다. 지금 값만 둔다 — 번호를 바꾼 이력은 개인정보만 늘린다.

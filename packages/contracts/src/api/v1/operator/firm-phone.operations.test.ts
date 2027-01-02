@@ -7,6 +7,7 @@ import { publicHttpOperationRegistry } from "../../registry";
 import { operatorFirmPhoneV1Operations } from "./firm-phone.operations";
 import {
   operatorFirmPhoneEntrySeenQuerySchema,
+  operatorFirmPhoneFetchedSources,
   operatorFirmPhonesSchema,
   operatorFirmPhoneSourceKindSchema,
   saveOperatorFirmPhoneCommandSchema,
@@ -17,13 +18,14 @@ const saved = { state: "saved", source: { kind: "bizno" }, phoneNumber: "055-900
 const cleared = { state: "cleared", source: { kind: "procurement-registry" }, reason: "refused", updatedAt } as const;
 
 describe("업체 전화번호 공개 계약", () => {
-  test("운영자가 적을 수 있는 출처에는 서버가 가져오는 조달청이 없고, 직접 적은 곳만 글을 받는다", () => {
+  test("운영자가 적을 수 있는 출처에는 서버가 넣는 출처가 없고, 직접 적은 곳만 글을 받는다", () => {
     const parse = (source: unknown) => saveOperatorFirmPhoneCommandSchema.safeParse({ phoneNumber: "055-900-0000", source }).success;
-    for (const kind of operatorFirmPhoneSourceKindSchema.options.filter((kind) => kind !== "procurement-registry" && kind !== "other")) {
+    const fetched: readonly string[] = operatorFirmPhoneFetchedSources;
+    for (const kind of operatorFirmPhoneSourceKindSchema.options.filter((kind) => !fetched.includes(kind) && kind !== "other")) {
       expect(parse({ kind })).toBe(true);
       expect(parse({ kind, text: "예시" })).toBe(false);
     }
-    expect(parse({ kind: "procurement-registry" })).toBe(false);
+    for (const kind of operatorFirmPhoneFetchedSources) expect(parse({ kind })).toBe(false);
     expect(parse({ kind: "other", text: "예시 협회 명부" })).toBe(true);
     expect(parse({ kind: "other" })).toBe(false);
   });

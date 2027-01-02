@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
-import { operatorFirmPhoneV1Operations } from "@eatbid/contracts";
+import { operatorFirmPhoneFetchedSources, operatorFirmPhoneV1Operations } from "@eatbid/contracts";
 
 import { signedInSessionAuthenticator } from "../../../../../fixtures/session-authenticator.fixture";
 import { createApp } from "../../../../bootstrap/create-app";
@@ -57,7 +57,7 @@ describe("업체 전화번호 HTTP 경계", () => {
     await withServer(true, async (server) => {
       const save = (sent: object, query: object = seen) => request(server).put(phones).query(query).set("Origin", origin).send(sent);
       expect((await save({ ...body, phoneNumber: "055-900-****" })).status).toBe(400);
-      expect((await save({ ...body, source: { kind: "procurement-registry" } })).status).toBe(400);
+      for (const kind of operatorFirmPhoneFetchedSources) expect((await save({ ...body, source: { kind } })).status).toBe(400);
       expect((await save({ ...body, savedByPrincipalId: "1" })).status).toBe(400);
       expect((await save(body, {})).status).toBe(400);
       expect((await request(server).delete(biznoPhone).set("Origin", origin)).status).toBe(400);

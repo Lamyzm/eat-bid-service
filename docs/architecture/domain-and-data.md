@@ -709,8 +709,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   있다(check). 켜는 줄은 같은 거래로 그 업체의 다시 연락할 날을 비운다(`operator_follow_up_change` null 한 줄, 연락 기록과 같은 업체 잠금).
   켜진 동안 업체 연락 기록은 새 날을 받지 않는다. 업체의 사실이라 그 업체가 고객이 되거나 끝나도 그대로다.
 - **업체 전화번호는 업체와 출처마다 한 줄인 현재값 표다**([ADR 0160](../adr/0160-firm-phone-numbers-per-source.md)). 이력은 두지 않는다. 전화에 쓰는 번호는 `chosen_at`이 있는 줄이고 업체마다 많아야
-  하나다. 번호가 없는 줄은 지운 칸이고 까닭(`wrong-number`·`refused`·`removed`)만 남는다. 서버는 줄이 없는 칸에만 번호를 넣으므로 지운 줄을 치우면 안 된다. `saved_by_principal_id`가 null이면 서버가 가져온
-  번호다. 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다. 옛 표 `app.operator_firm_phone`은 다음 배포에서 지운다.
+  하나다. 번호가 없는 줄은 지운 칸이고 까닭(`wrong-number`·`refused`·`removed`)만 남는다. 서버는 줄이 없는 칸에만 번호를 넣으므로 지운 줄을 치우면 안 된다. 서버가 넣는 출처는
+  조달청 등록 정보(`procurement-registry`)와 인허가 공개 자료(`food-sales-permit`)이고 `saved_by_principal_id`가 null이다. 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다. 옛 표 `app.operator_firm_phone`은 다음 배포에서 지운다.
 - `연락함`은 저장하지 않는다. 숨기지 않은 업체 연락 기록이 있으면 연락한 것이다.
 
 ### 3.6 Principal과 Workspace identity

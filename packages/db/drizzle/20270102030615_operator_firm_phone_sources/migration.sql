@@ -9,7 +9,7 @@ CREATE TABLE "app"."operator_firm_phone_source" (
 	"saved_by_principal_id" bigint,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "operator_firm_phone_source_pkey" PRIMARY KEY("supplier_party_id","source"),
-	CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('procurement-registry', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')),
+	CONSTRAINT "operator_firm_phone_source_known" CHECK ("source" in ('procurement-registry', 'food-sales-permit', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')),
 	CONSTRAINT "operator_firm_phone_source_text_when_other" CHECK (case when "source" = 'other' then "source_text" is not null and char_length(btrim("source_text")) between 1 and 40
         else "source_text" is null end),
 	CONSTRAINT "operator_firm_phone_source_number_present" CHECK ("phone_number" is null or length(btrim("phone_number")) > 0),
@@ -39,4 +39,4 @@ ALTER TABLE "app"."operator_firm_phone_source" ADD CONSTRAINT "operator_firm_pho
 --> statement-breakpoint
 ALTER TABLE "app"."operator_call" ADD COLUMN "phone_source" varchar(24);
 --> statement-breakpoint
-ALTER TABLE "app"."operator_call" ADD CONSTRAINT "operator_call_phone_source_known" CHECK ("phone_source" in ('procurement-registry', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other'));
+ALTER TABLE "app"."operator_call" ADD CONSTRAINT "operator_call_phone_source_known" CHECK ("phone_source" in ('procurement-registry', 'food-sales-permit', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other'));

@@ -14,16 +14,22 @@ import { phoneNumberTextSchema } from "../../../atoms/phone-number";
 export const operatorFirmPhoneSourceTextMaxLength = 40;
 
 /**
- * 칸의 이름이다. DB check(`operator_firm_phone_source_known`)와 같은 목록이고, 더할 때는 둘을 함께 고친다. 배열의 차례가 응답에서 칸이 서는 차례다.
- * `procurement-registry` 조달청 등록 정보, `bizno` 비즈노, `naver-map` 네이버 지도, `kakao-map` 카카오맵, `website` 업체 홈페이지,
+ * 공개 자료에서 서버 쪽이 넣는 출처다. 운영자는 고르거나 지우기만 한다. 서버도 이 목록으로 지운 칸을 남겨, 지운 번호가 다시 들어오지 않게 한다.
+ * `procurement-registry` 조달청 등록 정보, `food-sales-permit` 인허가 공개 자료(집단급식소 식품판매업)다.
+ */
+export const operatorFirmPhoneFetchedSources = ["procurement-registry", "food-sales-permit"] as const;
+
+/**
+ * 칸의 이름이다. DB check(`operator_firm_phone_source_known`, `operator_call_phone_source_known`)와 같은 목록이고, 더할 때는 함께 고친다. 배열의
+ * 차례가 응답에서 칸이 서는 차례다. 서버가 넣는 출처 다음은 `bizno` 비즈노, `naver-map` 네이버 지도, `kakao-map` 카카오맵, `website` 업체 홈페이지,
  * `web-search` 인터넷 검색, `other` 직접 적은 곳이다.
  */
 export const operatorFirmPhoneSourceKindSchema = z
-  .enum(["procurement-registry", "bizno", "naver-map", "kakao-map", "website", "web-search", "other"])
+  .enum([...operatorFirmPhoneFetchedSources, "bizno", "naver-map", "kakao-map", "website", "web-search", "other"])
   .meta({ id: "OperatorFirmPhoneSourceKind" });
 
-// 조달청 번호만 서버가 가져온다. 나머지는 운영자가 열어 보고 적는다.
-const fetchedSourceSchema = z.strictObject({ kind: z.literal("procurement-registry") });
+// 운영자가 적는 명령은 이 갈래를 받지 않는다. 나머지는 운영자가 열어 보고 적는다.
+const fetchedSourceSchema = z.strictObject({ kind: z.enum(operatorFirmPhoneFetchedSources) });
 const openedSourceSchema = z.strictObject({ kind: z.enum(["bizno", "naver-map", "kakao-map", "website", "web-search"]) });
 const writtenSourceSchema = z.strictObject({
   kind: z.literal("other"),
@@ -36,7 +42,7 @@ export const operatorFirmPhoneSourceSchema = z
   .meta({ id: "OperatorFirmPhoneSource" });
 
 /**
- * 번호를 지운 까닭이다. `wrong-number` 통화해 보니 틀린 번호, `refused` 전화를 거절한 업체, `removed` 운영자가 지운 조달청 번호다.
+ * 번호를 지운 까닭이다. `wrong-number` 통화해 보니 틀린 번호, `refused` 전화를 거절한 업체, `removed` 서버가 넣은 번호를 운영자가 지운 것이다.
  * 지운 칸에는 서버가 번호를 다시 넣지 않는다.
  */
 export const operatorFirmPhoneClearedReasonSchema = z.enum(["wrong-number", "refused", "removed"])

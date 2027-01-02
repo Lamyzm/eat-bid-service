@@ -115,11 +115,11 @@ describe("업체 전화번호 PostgreSQL 경계", () => {
     });
   }, 120_000);
 
-  test("지운 번호 대신 다른 번호를 고르지 않고, 서버가 가져오는 조달청 칸만 지웠다는 표시를 남긴다", async () => {
+  test("지운 번호 대신 다른 번호를 고르지 않고, 서버가 넣는 칸만 지웠다는 표시를 남긴다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
       const me = await signUp(api, "firm-phone-remove");
-      const { desk, save, remove } = phoneDesk(api, me.principalId);
+      const { desk, save, choose, remove } = phoneDesk(api, me.principalId);
       await owner.unsafe(`insert into app.operator_firm_phone_source (supplier_party_id, source, phone_number, chosen_at, updated_at)
         values (${FOOD}, 'procurement-registry', '055-900-0001', now(), '2027-01-01T00:00:00Z')`);
       await save(FOOD, "bizno", "055-900-0002");
@@ -129,6 +129,11 @@ describe("업체 전화번호 PostgreSQL 경계", () => {
       expect(brief(await remove(FOOD, "bizno"))).toEqual([["procurement-registry", "removed", false]]);
       // 지웠다는 표시는 다시 지워지지 않는다.
       expect(brief(await remove(FOOD, "procurement-registry"))).toEqual([["procurement-registry", "removed", false]]);
+
+      await owner.unsafe(`insert into app.operator_firm_phone_source (supplier_party_id, source, phone_number, updated_at)
+        values (${MEATS}, 'food-sales-permit', '055-900-0003', '2027-01-01T00:00:00Z')`);
+      expect(brief(await choose(MEATS, "food-sales-permit"))).toEqual([["food-sales-permit", "055-900-0003", true]]);
+      expect(brief(await remove(MEATS, "food-sales-permit"))).toEqual([["food-sales-permit", "removed", false]]);
     });
   }, 120_000);
 
@@ -154,7 +159,7 @@ describe("업체 전화번호 PostgreSQL 경계", () => {
     });
   }, 120_000);
 
-  test("전화를 거절하면 번호를 모두 비우고, 조달청 번호가 없던 업체도 그 칸을 막아 둔다", async () => {
+  test("전화를 거절하면 번호를 모두 비우고, 서버가 넣는 칸은 번호가 없었어도 막아 둔다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
       await seedFirms(owner);
       const me = await signUp(api, "firm-phone-refused");
@@ -164,7 +169,9 @@ describe("업체 전화번호 PostgreSQL 경계", () => {
       await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, updated_by_principal_id, updated_at)
         values (${FOOD}, '055-900-0001', 'naver-map', ${me.principalId}, now())`);
       await call(FOOD, "refused");
-      expect(brief(await read(FOOD))).toEqual([["procurement-registry", "refused", false], ["bizno", "refused", false], ["other", "refused", false]]);
+      expect(brief(await read(FOOD))).toEqual([
+        ["procurement-registry", "refused", false], ["food-sales-permit", "refused", false], ["bizno", "refused", false], ["other", "refused", false],
+      ]);
       // 옛 표에 남으면 다음 배포가 거절한 업체의 번호를 다시 옮긴다.
       expect(await owner.unsafe("select 1 from app.operator_firm_phone")).toHaveLength(0);
       // 번호가 어디에도 남지 않는다.

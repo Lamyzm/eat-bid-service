@@ -25884,7 +25884,7 @@
             "items": {
               "$ref": "#/components/schemas/OperatorFirmPhoneEntry"
             },
-            "maxItems": 7,
+            "maxItems": 8,
             "type": "array"
           },
           "supplierPartyId": {
@@ -25904,7 +25904,8 @@
             "properties": {
               "kind": {
                 "enum": [
-                  "procurement-registry"
+                  "procurement-registry",
+                  "food-sales-permit"
                 ],
                 "type": "string"
               }
@@ -25960,6 +25961,7 @@
       "OperatorFirmPhoneSourceKind": {
         "enum": [
           "procurement-registry",
+          "food-sales-permit",
           "bizno",
           "naver-map",
           "kakao-map",

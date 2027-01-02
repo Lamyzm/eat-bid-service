@@ -22947,7 +22947,7 @@
       "table": "operator_event"
     },
     {
-      "value": "\"phone_source\" in ('procurement-registry', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')",
+      "value": "\"phone_source\" in ('procurement-registry', 'food-sales-permit', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')",
       "name": "operator_call_phone_source_known",
       "entityType": "checks",
       "schema": "app",
@@ -23031,7 +23031,7 @@
       "table": "operator_firm_list_rule_change"
     },
     {
-      "value": "\"source\" in ('procurement-registry', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')",
+      "value": "\"source\" in ('procurement-registry', 'food-sales-permit', 'bizno', 'naver-map', 'kakao-map', 'website', 'web-search', 'other')",
       "name": "operator_firm_phone_source_known",
       "entityType": "checks",
       "schema": "app",

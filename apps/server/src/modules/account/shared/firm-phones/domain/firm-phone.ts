@@ -1,5 +1,10 @@
 /** @module 책임: 업체 전화번호를 출처마다 둔 칸의 형태와, 칸을 고치기 전에 화면이 본 것과 견주는 규칙을 소유한다(ADR 0160). */
-import type { OperatorFirmPhoneClearedReason, OperatorFirmPhoneSource, OperatorFirmPhoneSourceKind } from "@eatbid/contracts";
+import {
+  operatorFirmPhoneFetchedSources,
+  type OperatorFirmPhoneClearedReason,
+  type OperatorFirmPhoneSource,
+  type OperatorFirmPhoneSourceKind,
+} from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 
 import type { KstDate } from "../../../../procurement/domain/kst-day";
@@ -30,8 +35,10 @@ export const UNKNOWN_SOURCE = { kind: "other", text: "찾은 곳 모름" } as co
 export const spokenSourceOf = (source: OperatorFirmPhoneSource): OperatorFirmPhoneSource | null =>
   source.kind === "other" && source.text === UNKNOWN_SOURCE.text ? null : source;
 
-/** 서버가 번호를 가져오는 출처다. 지운 뒤에도 칸을 남겨야 가져온 번호가 다시 들어오지 않는다. */
-export const isFetchedSource = (kind: OperatorFirmPhoneSourceKind): boolean => kind === "procurement-registry";
+const FETCHED_SOURCES: ReadonlySet<OperatorFirmPhoneSourceKind> = new Set(operatorFirmPhoneFetchedSources);
+
+/** 서버가 번호를 넣는 출처다. 지운 뒤에도 칸을 남겨야 넣은 번호가 다시 들어오지 않는다. */
+export const isFetchedSource = (kind: OperatorFirmPhoneSourceKind): boolean => FETCHED_SOURCES.has(kind);
 
 export const chosenPhone = (entries: readonly FirmPhoneEntry[]): SavedFirmPhone | null =>
   entries.find((entry): entry is SavedFirmPhone => entry.state === "saved" && entry.chosen) ?? null;
