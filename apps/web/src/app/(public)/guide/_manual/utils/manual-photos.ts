@@ -27,9 +27,9 @@ export const MANUAL_PHOTOS = {
   },
   work: {
     src: '/guide/work.webp',
-    width: 1074,
-    height: 939,
-    mark: [0.0056, 0.6095, 0.9888, 0.15]
+    width: 1122,
+    height: 1122,
+    mark: [0.1979, 0.5963, 0.7807, 0.1604]
   },
   detail: {
     src: '/guide/detail.webp',
