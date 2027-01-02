@@ -16,7 +16,7 @@ const { SharedCustomers } = await import('./shared-customers');
 const counterpart = (number: number) => ({
   customer: { workspaceId: `5${number}`, name: { kind: 'unnamed' }, standing: 'active' },
   registeredBusinessId: `51${number}`,
-  businessNumber: '1248100998',
+  businessNumber: `900001002${number}`,
   label: `여우비축산 ${number}`,
   sharedCount: 41,
   ownAttemptCount: 212,
@@ -115,6 +115,34 @@ describe('함께 넣은 고객', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '접기' }));
   });
 
+  test('한 사업자번호를 고객 둘이 등록했으면 한 줄로 그리고, 이름을 눌러 고객을 고른다', async () => {
+    const user = userEvent.setup();
+    const second = {
+      ...counterpart(2),
+      businessNumber: counterpart(1).businessNumber,
+      label: counterpart(1).label,
+      customer: {
+        workspaceId: '52',
+        name: { kind: 'operator', text: '예시 별명' },
+        standing: 'new'
+      }
+    };
+    state = ready([
+      { ...business, counterparts: [counterpart(1), second, counterpart(3)], counterpartCount: 3 }
+    ]);
+    const screen = renderShared();
+    expect(screen.getAllByRole('listitem').length).toBe(2);
+    // 서버가 센 곳 수에서 보이는 곳 수를 뺀다. 줄 수를 빼면 한 곳이 사라진다.
+    expect(screen.getByText('그 밖에 1곳')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: '여우비축산 1, 고객 2명 중 선택' }));
+    const accounts = await screen.findAllByRole('menuitem');
+    expect(accounts.map((item) => [item.textContent, item.getAttribute('href')])).toEqual([
+      ['고객 51(이용 중)', '/admin/customers/51'],
+      ['예시 별명(새 고객)', '/admin/customers/52']
+    ]);
+  });
+
   test('이 사업장을 셀 수 없으면 0건이라고 하지 않고 투찰 수도 붙이지 않는다', () => {
     state = ready([{ ...business, basis: null, counterparts: [], counterpartCount: 0 }]);
     const screen = renderShared();
@@ -134,6 +162,7 @@ describe('함께 넣은 고객', () => {
         uncountableCounterparts: [
           {
             registeredBusinessId: '61',
+            businessNumber: '9000010061',
             customer: {
               workspaceId: '6',
               name: { kind: 'operator', text: '한빛식자재' },

@@ -15,6 +15,7 @@ import { ProcurementDependencyUnavailable } from "./failures";
 import type { MyLedgerBusiness } from "./my-auction-ledger";
 import type { MyAuctionLedgerReader } from "./my-auction-ledger-reader";
 import { readLedgerAuctions } from "./my-ledger-auctions";
+import { comparedWonOf } from "./replay-comparison";
 import { resultWindow, spanThrough, type MyResultTallyReader } from "./my-result-tallies";
 import type { KstDate } from "../domain/kst-day";
 import { nearMissPeriodsOf, resultPointsOf, type NearMissPeriods, type NearMissRecord, type ResultPointRecord } from "./result-period-extras";
@@ -41,9 +42,11 @@ export interface MyResultPeriodsIncludes {
   readonly points: boolean;
   /** `points`와 함께만 뜻이 있다(계약이 검사한다). */
   readonly pointMethods: boolean;
+  /** 견준 공고에서만 센 내 낙찰이다. 확장의 `최근 1년`이 쓴다(#1707). */
+  readonly comparedWon: boolean;
 }
 
-export const NO_RESULT_PERIODS_INCLUDES: MyResultPeriodsIncludes = { wonAmount: false, nearMiss: false, points: false, pointMethods: false };
+export const NO_RESULT_PERIODS_INCLUDES: MyResultPeriodsIncludes = { wonAmount: false, nearMiss: false, points: false, pointMethods: false, comparedWon: false };
 
 /** 가장 가까운 공고에 기관을 붙인 것이다. 장부 읽기에서 그 공고가 사라졌으면(다른 스냅샷) 기관을 모르고 null이다. */
 export type NearMissClosest = NonNullable<NearMissRecord["closest"]> & {
@@ -65,6 +68,8 @@ export interface MyResultPeriodsRecord extends ResultPeriods {
   readonly daysOfMonth: { readonly month: KstMonth; readonly days: readonly { readonly day: KstDate; readonly figures: ResultFigures }[] } | null;
   readonly reports: readonly { readonly month: KstMonth; readonly report: MyResultMonthReport }[];
   readonly businesses: readonly (ResultPeriods & { readonly registeredBusinessId: bigint; readonly linked: boolean })[];
+  /** 견준 공고에서 센 내 낙찰이다. 묻지 않았으면 null이다. */
+  readonly comparedWon: Awaited<ReturnType<typeof comparedWonOf>> | null;
   /** `include=near-miss`를 고르지 않았으면 null이다. */
   readonly nearMiss: MyResultNearMisses | null;
   /** `include=points`를 고르지 않았으면 null이다. */
@@ -168,6 +173,7 @@ export class GetMyResultPeriods {
         linked: business.supplierPartyId !== null,
         ...await resultPeriodsOf(work, read.tallies, span, [business.registeredBusinessId], include.wonAmount),
       })),
+      comparedWon: include.comparedWon ? await comparedWonOf(work, read.tallies, span) : null,
       nearMiss: nearMiss === null ? null : await this.withOrganizations(nearMiss, { span, asOf, selected: read.selected }),
       points: include.points ? await resultPointsOf(work, read.tallies, span, { withMethods }) : null,
       roundSummaryBuildId: read.roundSummary?.buildId ?? null,

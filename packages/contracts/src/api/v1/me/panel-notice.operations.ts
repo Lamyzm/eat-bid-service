@@ -12,9 +12,10 @@ import { myPanelNoticeV1ResponseSchema } from "./panel-notice.response";
  * - `without-pass` 이용권이 없어도 공고 사실과 지난 낙찰을 싣고 `pass`로 이용권이 있는지 말한다. 준 값은 그대로 싣지 않는다.
  * - `my-businesses` 이 공고에 넣은 내 사업장(`enteredBusinessIds`)과 지난 낙찰을 받은 내 사업장(`pastAwards.rows[].wonBusinessId`).
  * - `recent-year` 이 사업장의 최근 1년 낙찰(`recentYear`). 공고와 상관없는 숫자라 이미 받은 사업장이면 다시 묻지 않아도 된다.
+ * - `recent-year-compared-won` 최근 1년의 내 낙찰을 견준 공고에서만 센 수(`recentYear.comparedWon`). `recent-year`와 함께 보낸다(#1707).
  * - `item-label` 이 공고의 품목(`itemLabel`). 공고 목록과 상세가 보이는 원천 품목 글자다.
  */
-export const MY_PANEL_NOTICE_INCLUDES = ["without-pass", "my-businesses", "recent-year", "item-label"] as const;
+export const MY_PANEL_NOTICE_INCLUDES = ["without-pass", "my-businesses", "recent-year", "recent-year-compared-won", "item-label"] as const;
 const panelNoticeIncludeNameSchema = z.enum(MY_PANEL_NOTICE_INCLUDES);
 export const myPanelNoticeIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),

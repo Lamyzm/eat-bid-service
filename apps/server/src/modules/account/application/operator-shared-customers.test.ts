@@ -13,6 +13,8 @@ import {
   OperatorSharedBusinessNotFound,
   OperatorSharedCustomers,
   OperatorSharedSelfCounterpart,
+  counterpartFirms,
+  perBusinessNumber,
 } from "./operator-shared-customers";
 import type { OperatorTaskReader } from "./operator-task-reader";
 
@@ -62,6 +64,27 @@ function setup(comparison: SharedComparisonRecord, known: readonly bigint[] = [1
   } as unknown as PassTaskReader;
   return { shared: new OperatorSharedCustomers(reader, tasks, passes, clock, 50), asked };
 }
+
+describe("사업자번호마다 한 곳으로 묶기", () => {
+  const rows = ["a", "b", "a", "c"].map((businessNumber, order) => ({ businessNumber, order }));
+
+  test("같은 번호의 줄을 처음 나온 자리에 이어 놓고 서로 다른 번호의 수를 센다", () => {
+    const { rows: shown, count } = perBusinessNumber(rows, 4);
+    expect(shown.map((row) => row.order)).toEqual([0, 2, 1, 3]);
+    expect(count).toBe(3);
+  });
+
+  test("상한에 걸리는 곳은 계정을 나누지 않고 통째로 빼며, 수는 모두 센다", () => {
+    expect(perBusinessNumber(rows, 1)).toEqual({ rows: [], count: 3 });
+    expect(perBusinessNumber(rows, 3).rows.map((row) => row.order)).toEqual([0, 2, 1]);
+  });
+
+  test("한 계정으로 이미 센 번호는 셀 수 없는 상대에 또 나오지 않는다", () => {
+    const { counted, uncountable } = counterpartFirms([rows[0]!], rows.slice(1), 1);
+    expect([counted.count, uncountable.count]).toEqual([1, 2]);
+    expect(uncountable.rows.map((row) => row.businessNumber)).toEqual(["b"]);
+  });
+});
 
 describe("함께 넣은 고객 묶기", () => {
   test("세는 고객은 이용 중·끝난 지 14일 안·새 고객이고, 창은 이번 달을 포함한 KST 12개 달이다", async () => {

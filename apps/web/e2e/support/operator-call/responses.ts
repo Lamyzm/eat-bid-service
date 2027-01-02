@@ -151,6 +151,46 @@ const notesOf = (id: string) =>
     asOf: NOW
   });
 
+/** 같은 공고에 넣은 고객이 있는 업체다. */
+const SHARED_FIRM = '5503';
+
+/** 첫 두 고객은 같은 사업자번호를 등록했다. 화면은 한 곳으로 보인다. */
+const counterpartsOf = (id: string, ownAttemptCount: number) =>
+  id !== SHARED_FIRM
+    ? []
+    : [
+        {
+          workspaceId: '61',
+          number: '9000010061',
+          label: '보기유통',
+          standing: 'active',
+          shared: 41
+        },
+        { workspaceId: '62', number: '9000010061', label: '보기유통', standing: 'new', shared: 41 },
+        {
+          workspaceId: '63',
+          number: '9000010076',
+          label: '예시푸드',
+          standing: 'ended',
+          shared: 12
+        }
+      ].map(({ workspaceId, number, label, standing, shared }) => ({
+        customer: {
+          workspaceId,
+          name: { kind: 'business', label, otherBusinessCount: 0 },
+          standing
+        },
+        registeredBusinessId: `${workspaceId}1`,
+        businessNumber: number,
+        label,
+        sharedCount: shared,
+        ownAttemptCount,
+        counterpartAttemptCount: 60,
+        ownBasis: 'bids',
+        counterpartBasis: 'bids',
+        lastSharedOn: '2026-12-08'
+      }));
+
 const sharedOf = (id: string) => ({
   asOf: NOW,
   window: { fromMonth: '2026-01', throughMonth: '2026-12' },
@@ -158,8 +198,8 @@ const sharedOf = (id: string) => ({
     supplierPartyId: id,
     basis: 'bids',
     attemptCount: listedOf(id)?.bidCount ?? 0,
-    counterparts: [],
-    counterpartCount: 0,
+    counterparts: counterpartsOf(id, listedOf(id)?.bidCount ?? 0),
+    counterpartCount: id === SHARED_FIRM ? 2 : 0,
     uncountableCounterparts: [],
     uncountableCount: 0
   }
