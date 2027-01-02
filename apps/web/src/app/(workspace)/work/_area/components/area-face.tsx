@@ -65,9 +65,14 @@ function NationPicture({
       {unusedShapeKeys(sidos.flatMap(({ shapeKeys }) => shapeKeys)).map((key) => (
         <SidoShape key={key} shapeKey={key} className='fill-tile-mark' fillOpacity={0.16} />
       ))}
-      {sidos.flatMap(({ shapeKeys, opacity }) =>
+      {sidos.flatMap(({ id, shapeKeys, opacity }) =>
         drawableShapeKeys(shapeKeys).map((key) => (
-          <SidoShape key={key} shapeKey={key} className='fill-tile-mark' fillOpacity={opacity} />
+          <SidoShape
+            key={`${id}-${key}`}
+            shapeKey={key}
+            className='fill-tile-mark'
+            fillOpacity={opacity}
+          />
         ))
       )}
     </SidoCanvas>

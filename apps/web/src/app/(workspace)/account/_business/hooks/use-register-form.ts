@@ -6,10 +6,11 @@ import { useState } from 'react';
 
 import { accountQueries, registerMyBusiness } from '@/api/account';
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
+import { businessNumberOf } from '@/entities/business/utils/business-number-field';
 import { useAppForm } from '@/shared/ui/form';
 
 import type { AnnounceChange } from '../utils/business-change';
-import { businessNumberOf, registerFailureText } from '../utils/business-register';
+import { registerFailureText } from '../utils/business-register';
 import { useRefreshBusinesses } from './use-refresh-businesses';
 
 export function useRegisterForm({

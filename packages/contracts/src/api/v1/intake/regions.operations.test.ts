@@ -51,6 +51,14 @@ describe("getIntakeRegionCounts operation 계약(#1182)", () => {
     expect(intakeRegionsV1ResponseSchema.parse({ ...response, meta: { ...response.meta, collected: none } }).meta.collected).toEqual(none);
   });
 
+  test("합친 통합 전 시도는 include=folded-sidos로 물은 요청에만 싣는다(#1706)", () => {
+    expect(intakeRegionsQuerySchema.parse({ include: ["collected", "folded-sidos"] })).toEqual({ include: ["collected", "folded-sidos"] });
+    const foldedSidos = [{ sido: region("5", "5", "eat:auction-location-sido", "광주"), openings: 2 }];
+    const wire = { ...response, sidos: [{ ...response.sidos[0], foldedSidos }] };
+    expect(intakeRegionsV1ResponseSchema.parse(wire).sidos[0]?.foldedSidos).toEqual(foldedSidos);
+    expect(intakeRegionsV1ResponseSchema.parse(response).sidos[0]).not.toHaveProperty("foldedSidos");
+  });
+
   test("시도마다 0건인 시군구까지 싣고, 번역하지 못한 지역은 따로 남긴다", () => {
     expect(intakeRegionsV1ResponseSchema.parse(response)).toEqual(response);
     const { unknownRegion: _unknownRegion, ...withoutUnknown } = response;

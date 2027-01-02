@@ -72,7 +72,12 @@ export function openingLook(response: IntakeRegionsV1Response, home: string | nu
     id: sido.codeValueId,
     count: newsCount(counts, 'all')
   }));
-  if (home !== null && counts.some(({ id }) => id === home)) return home;
+  // 사업장 지역이 통합 전 코드면 그 건수를 받은 통합 코드를 연다.
+  const held = response.sidos.find(
+    ({ sido, foldedSidos = [] }) =>
+      sido.codeValueId === home || foldedSidos.some((from) => from.sido.codeValueId === home)
+  );
+  if (held !== undefined) return held.sido.codeValueId;
   return counts.toSorted((left, right) => right.count - left.count)[0]?.id ?? '';
 }
 
@@ -217,15 +222,18 @@ export function openingProgress(
 
 /**
  * 고른 지역의 하루 그림(`/openings`)이 받을 날과 시도다. 시군구는 이어받지 않는다. 그 지역에 오늘 개찰이 없으면 날을 비워, 결과가 나온 가장 최근 개찰일이
- * 열린다(PDR-0040 결정 2). 전국은 지역을 비운다. 공고가 많은 날에 어느 지역부터 보일지는 그 화면이 정한다.
+ * 열린다(PDR-0040 결정 2). 전국은 지역을 비우고, 통합 전 코드의 개찰이 섞인 지역은 `all`로 연다. 공고가 많은 날에 어느 지역부터 보일지는 그 화면이 정한다.
  */
 export function dayPictureOf(
   response: IntakeRegionsV1Response,
   { look, scope }: RegionPick
 ): { readonly day: string | null; readonly area: string | null } {
   const area = scope === 'nation' ? null : look;
-  const counts = area === null ? response.totals : sidoOf(response, area)?.counts;
-  return { day: (counts?.openings ?? 0) > 0 ? response.meta.day : null, area };
+  const held = area === null ? null : sidoOf(response, area);
+  const counts = area === null ? response.totals : held?.counts;
+  // `하루 그림`은 코드값 하나로만 거른다. 통합 전 코드에 오늘 개찰이 있으면 그 공고가 빠지지 않게 전국으로 연다.
+  const split = held?.foldedSidos?.some(({ openings }) => openings > 0) ?? false;
+  return { day: (counts?.openings ?? 0) > 0 ? response.meta.day : null, area: split ? 'all' : area };
 }
 
 function progressOf(

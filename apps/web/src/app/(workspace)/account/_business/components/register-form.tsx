@@ -2,9 +2,12 @@
 'use client';
 
 import { useAccountScope } from '@/app/(workspace)/account/_hooks/use-account-scope';
+import {
+  businessNumberError,
+  typedBusinessNumber
+} from '@/entities/business/utils/business-number-field';
 import { useRegisterForm } from '../hooks/use-register-form';
 import type { AnnounceChange } from '../utils/business-change';
-import { businessNumberError, typedBusinessNumber } from '../utils/business-register';
 
 export function RegisterForm({
   initialNumber,
