@@ -16,6 +16,7 @@ import { Button } from '@/shared/ui/button';
 
 import { useFindView } from '../hooks/use-find-view';
 import type { OccupiedRead } from '../hooks/use-occupied-places';
+import type { PhoneHoldersRead } from '../hooks/use-phone-holders';
 import {
   FIRST_CONDITIONS,
   changedConditions,
@@ -38,13 +39,21 @@ interface FirmFindProps {
   readonly period: NonNullable<OperatorFirmListV1Response['period']>;
   readonly occupied: OccupiedRead;
   readonly calls: CallListState;
+  readonly phones: PhoneHoldersRead;
   readonly search: FirmListSearch;
   readonly onSearch: (change: FirmListChange) => void;
 }
 
-export function FirmFind({ response, period, occupied, calls, search, onSearch }: FirmFindProps) {
+export function FirmFind(props: FirmFindProps) {
+  const { response, period, occupied, calls, phones, search, onSearch } = props;
   const calling = calls.kind === 'ready' ? calls.response : null;
-  const { view, axis, names, today } = useFindView(response, occupied.places, calling, search);
+  const { view, axis, names, today } = useFindView(
+    response,
+    occupied.places,
+    calling,
+    phones.holders,
+    search
+  );
   const { rule } = response;
   const { group, place, shape } = view;
   const panel = useRef<HTMLElement>(null);

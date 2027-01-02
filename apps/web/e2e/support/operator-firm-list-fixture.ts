@@ -8,6 +8,7 @@ import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 import {
   operatorAccountSeatV1Operations,
   operatorFirmListV1Operations,
+  operatorFirmPhoneV1Operations,
   type OperatorFirmListRule,
   type OperatorFirmListV1Response,
   type OperatorListedFirm
@@ -22,6 +23,7 @@ export const OTHER_CALLER_SESSION_COOKIE_VALUE = `${FIRMS_SESSION_COOKIE_VALUE}-
 const AS_OF = '2026-12-20T03:00:00Z';
 const listOperation = operatorFirmListV1Operations.getOperatorFirmList;
 const seatsOperation = operatorAccountSeatV1Operations.listOperatorSeats;
+const holdersOperation = operatorFirmPhoneV1Operations.listOperatorFirmPhoneHolders;
 const FIRMS = 620;
 
 const AREAS = [
@@ -148,6 +150,15 @@ export function operatorFirmListResponse(request: Request): Response | undefined
   if (!cookie.includes(`${SESSION_COOKIE_NAME}=${FIRMS_SESSION_COOKIE_VALUE}`)) return undefined;
   const { pathname } = new URL(request.url);
   if (pathname === listOperation.openApiPath) return Response.json(firmList());
+  // 세 곳에 한 곳은 전화번호가 적혀 있다.
+  if (pathname === holdersOperation.openApiPath)
+    return Response.json(
+      holdersOperation.successResponses[200].schema.parse({
+        supplierPartyIds: Array.from({ length: FIRMS }, (_, index) => index)
+          .filter((index) => index % 3 === 0)
+          .map((index) => `${5_000 + index}`)
+      })
+    );
   if (pathname !== seatsOperation.openApiPath) return undefined;
   return Response.json(
     seatsOperation.successResponses[200].schema.parse({

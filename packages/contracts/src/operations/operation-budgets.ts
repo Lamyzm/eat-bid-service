@@ -281,6 +281,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listOperatorValueOrderNotices: tier("operator"),
   getOperatorFirm: tier("operator"),
   getOperatorFirmPhones: tier("operator"),
+  listOperatorFirmPhoneHolders: tier("operator"),
   getOperatorFirmList: tier("operator"),
   getOperatorFirmValueComparisons: tier("operator"),
   getOperatorFirmValueComparison: tier("operator"),

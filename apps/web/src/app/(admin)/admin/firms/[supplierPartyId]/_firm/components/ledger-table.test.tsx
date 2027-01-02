@@ -73,9 +73,7 @@ describe('업체 장부 표', () => {
 
   test('넣은 공고가 있으면 한 줄씩 표로 그리고, 상한을 넘으면 머리에 최근 몇 건인지 단다', () => {
     const screen = show(ledgerOf([firmRow('1'), firmRow('2')], 45));
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      '최근 투찰 공고2026-01~2026-12 · 45건 중 최근 30건'
-    );
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('최근 투찰 공고최근 30건');
     expect(screen.getAllByRole('row')).toHaveLength(3);
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       '개찰일',

@@ -15,6 +15,8 @@ export interface FirmRow {
   readonly firm: OperatorListedFirm;
   /** 연락한 적도, 연락할 날도 없으면 null이다. 통화 목록을 읽지 못했을 때도 null이다. */
   readonly contact: FirmContact | null;
+  /** 전화번호가 하나라도 적힌 업체다. 번호 목록을 읽지 못했으면 모두 false다. */
+  readonly hasPhone: boolean;
   /** 품목이 둘이면 두 곳이다. 비지 않는다. */
   readonly places: readonly FirmPlace[];
   /** 업체 하나를 말할 때의 지역과 품목이다: `대전 김치류·곡류`. */
@@ -39,7 +41,8 @@ export function nameKeyOf(text: string): string {
 
 export function firmRows(
   response: OperatorFirmListV1Response,
-  contacts: Contacts | null
+  contacts: Contacts | null,
+  phoneHolders: ReadonlySet<string> | null
 ): readonly FirmRow[] {
   const names = areaNames(response.areas);
   const least = Number(response.rule?.minimumAverageAwardCount ?? 0);
@@ -48,6 +51,7 @@ export function firmRows(
     return {
       firm,
       contact: contacts?.get(firm.supplierPartyId) ?? null,
+      hasPhone: phoneHolders?.has(firm.supplierPartyId) ?? false,
       places,
       placeText: text,
       areaText: area,

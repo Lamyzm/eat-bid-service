@@ -37,6 +37,15 @@ describe("업체 전화번호 공개 계약", () => {
     }
   });
 
+  test("전화번호가 있는 업체 목록은 업체 번호만 싣고, 업체 한 곳의 경로와 겹치지 않는다", () => {
+    const operation = operatorFirmPhoneV1Operations.listOperatorFirmPhoneHolders;
+    expect(operation.openApiPath).toBe("/api/v1/operator/firm-phone-holders");
+    const schema = operation.successResponses[200].schema;
+    expect(schema.safeParse({ supplierPartyIds: ["42"] }).success).toBe(true);
+    expect(schema.safeParse({ supplierPartyIds: ["42"], phoneNumber: "055-900-0000" }).success).toBe(false);
+    expect(operationBudgets.listOperatorFirmPhoneHolders).toEqual(operationBudgets.getOperatorFirmPhones);
+  });
+
   test("지운 칸에는 번호가 실리지 않고, 번호가 있는 칸에는 지운 까닭이 실리지 않는다", () => {
     const parse = (...phones: unknown[]) => operatorFirmPhonesSchema.safeParse({ supplierPartyId: "42", phones }).success;
     expect(parse()).toBe(true);
@@ -62,9 +71,10 @@ describe("업체 전화번호 공개 계약", () => {
     }
   });
 
-  test("번호는 주소에 싣지 않고, 네 operation이 모두 등록돼 있다", () => {
+  test("번호는 주소에 싣지 않고, 다섯 operation이 모두 등록돼 있다", () => {
     const paths = Object.values(operatorFirmPhoneV1Operations).map((operation) => [operation.method, operation.openApiPath]);
     expect(paths).toEqual([
+      ["get", "/api/v1/operator/firm-phone-holders"],
       ["get", "/api/v1/operator/firms/{supplierPartyId}/phones"],
       ["put", "/api/v1/operator/firms/{supplierPartyId}/phones"],
       ["delete", "/api/v1/operator/firms/{supplierPartyId}/phones/{source}"],

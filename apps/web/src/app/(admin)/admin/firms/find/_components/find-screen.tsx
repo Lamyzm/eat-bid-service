@@ -12,6 +12,7 @@ import { useCallList } from '@/app/(admin)/admin/firms/_call-list/hooks/use-call
 import { FirmFind } from '../_find/components/firm-find';
 import { useFirmList } from '../_find/hooks/use-firm-list';
 import { useOccupiedPlaces } from '../_find/hooks/use-occupied-places';
+import { usePhoneHolders } from '../_find/hooks/use-phone-holders';
 import {
   firmListSearchParsers,
   withFirstRows,
@@ -32,9 +33,12 @@ export function FindScreen() {
   const state = useFirmList();
   const occupied = useOccupiedPlaces();
   const calls = useCallList();
+  const phones = usePhoneHolders();
   const body = () => {
     // 고객이 있는 곳을 접을지, 어느 업체를 담았고 연락했는지 알기 전에 그리면 왼쪽 칸이 밀리고 목록이 한 번 바뀐다.
-    const waiting = occupied.reading || calls.kind === 'reading';
+    // 전화번호 조건이 켜진 주소는 거를 목록을 알기 전에 그리지 않는다. 조건이 없으면 표시는 읽은 뒤에 붙는다.
+    const waiting =
+      occupied.reading || calls.kind === 'reading' || (search.phone && phones.reading);
     if (state.kind === 'reading' || (state.kind === 'ready' && waiting)) {
       return <FirmFindSkeleton />;
     }
@@ -57,6 +61,7 @@ export function FindScreen() {
             period={state.period}
             occupied={occupied}
             calls={calls}
+            phones={phones}
             search={search}
             onSearch={change}
           />

@@ -24,6 +24,7 @@ const FIRST: FirmListSearch = {
   sort: null,
   shown: [],
   contact: [],
+  phone: false,
   q: '',
   rows: ROWS
 };
@@ -64,11 +65,12 @@ function view(
 ) {
   const response = firmListResponse({ firms: [...firms] });
   return findView({
-    rows: firmRows(response, null),
+    rows: firmRows(response, null, null),
     grouping,
     reasons: reasonsOf(response),
     occupied,
     contactsRead: true,
+    phonesRead: false,
     recommendableCounted: countsRecommendable(response),
     search: { ...FIRST, ...search }
   });

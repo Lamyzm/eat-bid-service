@@ -10,7 +10,7 @@ import { Effect } from "effect";
 
 import type { TransactionHandle, UnitOfWork } from "../../../../platform/database/unit-of-work";
 import { chosenPhone, isSeen, phoneEntryOf, type FirmPhoneEntry } from "../../shared/firm-phones/domain/firm-phone";
-import { firmPhoneFailure, FirmPhoneOwnerNotFound, type FirmPhoneFailure } from "./firm-phone-failures";
+import { firmPhoneFailure, FirmPhoneOwnerNotFound, FirmPhonesUnavailable, type FirmPhoneFailure } from "./firm-phone-failures";
 import type { FirmPhoneStore } from "./firm-phone-store";
 
 export interface FirmPhones {
@@ -44,6 +44,14 @@ export class ManageFirmPhones {
 
   read(supplierPartyId: bigint): FirmPhonesEffect {
     return this.attempt(supplierPartyId, () => this.unitOfWork.run((transaction) => this.entriesOf(transaction, supplierPartyId)));
+  }
+
+  /** 전화번호가 하나라도 적힌 업체 번호다. */
+  holders(): Effect.Effect<readonly bigint[], FirmPhonesUnavailable> {
+    return Effect.tryPromise({
+      try: () => this.unitOfWork.run((transaction) => this.store.holders(transaction)),
+      catch: (cause) => new FirmPhonesUnavailable(cause),
+    });
   }
 
   save(input: Omit<EntryTarget, "source"> & {

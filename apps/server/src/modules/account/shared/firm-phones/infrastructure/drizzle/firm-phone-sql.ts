@@ -59,6 +59,16 @@ function entryOf(row: EntryRow & { readonly source: string }): FirmPhoneEntry {
 export const joinChosenFirmPhone = (supplierPartyId: SQL): SQL => sql`
   left join app.operator_firm_phone_source phone on phone.supplier_party_id = ${supplierPartyId} and phone.chosen_at is not null`;
 
+/** 번호를 지운 칸은 번호가 비어 있어 세지 않는다. */
+export async function readFirmPhoneHolders(database: Executor): Promise<readonly bigint[]> {
+  const found = rows<{ supplier_party_id: string }>(await database.execute(sql`
+    select distinct supplier_party_id::text as supplier_party_id
+      from app.operator_firm_phone_source
+     where phone_number is not null
+  `));
+  return found.map((row) => BigInt(row.supplier_party_id));
+}
+
 /** 업체가 없으면 null이다. */
 export async function readFirmPhones(database: Executor, supplierPartyId: bigint): Promise<readonly FirmPhoneEntry[] | null> {
   const found = rows<EntryRow>(await database.execute(sql`

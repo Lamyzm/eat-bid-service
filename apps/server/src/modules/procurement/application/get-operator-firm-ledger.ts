@@ -82,6 +82,8 @@ export class GetOperatorFirmLedger {
     readonly supplierPartyId: bigint;
     readonly fromMonth: KstMonth;
     readonly throughMonth: KstMonth;
+    /** 계산식 값을 셈하지 않는다. 달마다 맞춤을 고르는 일이 이 조회에서 가장 느리다. */
+    readonly skipFormula?: boolean;
   }): Effect.Effect<OperatorFirmLedgerRecord, OperatorFirmLedgerFailure> {
     return Effect.tryPromise({
       try: () => this.read(input),
@@ -95,6 +97,7 @@ export class GetOperatorFirmLedger {
     readonly supplierPartyId: bigint;
     readonly fromMonth: KstMonth;
     readonly throughMonth: KstMonth;
+    readonly skipFormula?: boolean;
   }): Promise<OperatorFirmLedgerRecord> {
     const span = kstMonthSpan(input.fromMonth, input.throughMonth);
     if (span < 1 || span > MAX_AUCTION_LEDGER_MONTHS) throw new AuctionLedgerWindowInvalid(input.fromMonth, input.throughMonth);
@@ -122,7 +125,9 @@ export class GetOperatorFirmLedger {
       const value = learnedValueOf(fact, learned.byAuction.get(fact.auctionAttemptId));
       return value === null ? [] : [[fact.auctionAttemptId, value] as const];
     }));
-    const decisions = await this.formulaDecisions(input.supplierPartyId, valued.filter((fact) => !learnedRows.has(fact.auctionAttemptId)));
+    const decisions = input.skipFormula === true
+      ? new Map<KstMonth, MarketPickDecision>()
+      : await this.formulaDecisions(input.supplierPartyId, valued.filter((fact) => !learnedRows.has(fact.auctionAttemptId)));
     const rows = read.facts.flatMap((fact): OperatorFirmLedgerRowRecord[] => {
       const facts = ledgerRowFacts(fact);
       // `findBySupplier`는 이 업체가 명단에 줄을 낸 회차만 낸다. 넣은 값이 없는 줄이 오면 장부에 넣지 않는다.
