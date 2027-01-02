@@ -42,4 +42,8 @@ describe('함께 넣은 고객 한 줄', () => {
     expect(row.theirs).toBe('이용 중 · 넣을 지역 공고 60건 중 41건(68%)');
     expect(row.byArea).toBe(true);
   });
+
+  test('한 곳을 고객 여럿이 등록했으면 상태를 적지 않는다', () => {
+    expect(counterpartRowOf(counterpart, 2).theirs).toBe('투찰 60건 중 41건(68%)');
+  });
 });

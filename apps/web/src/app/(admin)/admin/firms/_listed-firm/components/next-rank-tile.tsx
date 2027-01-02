@@ -1,10 +1,10 @@
-/** @module 책임: 업체 한 곳이 낙찰 업체 바로 다음 순위였던 공고 수를 네모로, 투찰 수와 하한미달의 몫과 추천이 나오는 공고를 글로 그린다(#1689·#1696). */
+/** @module 책임: 업체 한 곳이 낙찰 업체 바로 다음 순위였던 공고 수를 네모로, 투찰 수와 추천이 나오는 공고를 글로 그린다(#1689·#1696). */
 import type { OperatorListedFirm } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 
 import { SQUARES_BOX, squaresHeight, squaresPath } from '../utils/count-squares';
-import { belowFloorShare, recommendablePercent } from '../utils/listed-firm';
+import { recommendablePercent } from '../utils/listed-firm';
 import { NoRecord } from './award-tile';
 import { FirmTile, TileNumber } from './firm-tile';
 
@@ -30,7 +30,6 @@ function NextRanks({
   readonly periodName: string | null;
 }) {
   const count = listed.nextRankCount;
-  const share = belowFloorShare(listed);
   const recommendable = recommendablePercent(listed);
   return (
     <>
@@ -54,7 +53,6 @@ function NextRanks({
         )}
       >
         {periodName} 투찰 {formatCount(listed.bidCount)}
-        {share === null ? null : <span> · 하한미달 {Math.round(share * 100)}%</span>}
         {recommendable === null ? null : (
           <span className='block'>
             추천이 나오는 공고 {formatCount(listed.recommendableBids?.bidCount ?? 0)} ·{' '}
