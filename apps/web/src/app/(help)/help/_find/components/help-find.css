@@ -1,0 +1,160 @@
+/* 도움말 찾기의 두 크기다(#1713). 글쇠를 누를 때마다 목록이 뜨고 사라져도 아래가 밀리지 않게 목록은 칸 아래에 띄운다. shadcn `Input`·`Button`의 utility를
+   이겨야 해서 층 밖에 둔다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-find'] {
+  display: block;
+  min-width: 0;
+  letter-spacing: -0.015em;
+  > [data-slot='help-find-box'] {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  label {
+    position: absolute;
+    z-index: 1;
+    left: 1.125rem;
+    color: var(--eb-ink-2);
+    pointer-events: none;
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+      stroke-width: 2.4;
+    }
+  }
+  [data-slot='input'] {
+    height: 3.25rem;
+    padding: 0 1rem 0 3.25rem;
+    border: 0;
+    border-radius: 0.875rem;
+    background: var(--eb-press);
+    color: var(--eb-ink-1);
+    font-size: 1.1875rem;
+    &::placeholder {
+      color: var(--eb-ink-2);
+      opacity: 1;
+    }
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+}
+[data-slot='help-found'] {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 100%;
+  min-width: 20rem;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  background: var(--eb-panel);
+  box-shadow: var(--eb-shadow-float);
+  color: var(--eb-ink-1);
+  a,
+  p {
+    display: block;
+    padding: 0.8125rem 0.875rem;
+    border-radius: 0.625rem;
+    font-size: 1.1875rem;
+    line-height: 1.4;
+  }
+  a {
+    font-weight: 600;
+    @variant hover {
+      background: var(--eb-press);
+    }
+    &:focus-visible {
+      background: var(--eb-press);
+    }
+  }
+  p {
+    color: var(--eb-ink-2);
+  }
+}
+[data-slot='help-find'][data-size='small'] {
+  @variant max-md {
+    [data-slot='input'] {
+      padding: 0 0.5rem 0 2.875rem;
+    }
+    /* 좁은 창에서는 목록을 칸보다 넓게, 본문 폭만큼 펼친다. 돋보기는 목록의 기준이 머리로 바뀌어도 칸 안에 남게 흐름에 둔다. */
+    > [data-slot='help-find-box'] {
+      position: static;
+    }
+    label {
+      position: relative;
+      left: 0.875rem;
+      width: 0;
+    }
+    [data-slot='help-found'] {
+      top: calc(100% + 0.25rem);
+      right: var(--shell-gutter);
+      left: var(--shell-gutter);
+      width: auto;
+      min-width: 0;
+    }
+  }
+}
+
+[data-slot='help-find'][data-size='big'] {
+  label {
+    left: 1.625rem;
+    svg {
+      width: 1.875rem;
+      height: 1.875rem;
+    }
+  }
+  [data-slot='input'] {
+    height: 4.75rem;
+    padding: 0 9.375rem 0 4.5rem;
+    border-radius: 1.25rem;
+    background: var(--eb-panel);
+    font-size: 1.4375rem;
+    font-weight: 500;
+  }
+  [data-slot='button'] {
+    position: absolute;
+    right: 0.625rem;
+    height: 3.5rem;
+    padding: 0 1.875rem;
+    border-radius: 0.8125rem;
+    background: var(--eb-ink-1);
+    color: var(--eb-panel);
+    font-size: 1.3125rem;
+    @variant hover {
+      background: var(--eb-ink-2);
+    }
+  }
+  [data-slot='help-found'] :is(a, p) {
+    padding: 0.9375rem 1.125rem;
+    font-size: 1.3125rem;
+  }
+  /* 기본 초점 테는 파란 띠와 색이 비슷해 보이지 않는다. */
+  :is([data-slot='input'], [data-slot='button']):focus-visible {
+    outline: 3px solid var(--eb-tile-blue-ink);
+    outline-offset: 2px;
+  }
+  @variant max-md {
+    label {
+      left: 1.125rem;
+      svg {
+        width: 1.625rem;
+        height: 1.625rem;
+      }
+    }
+    [data-slot='input'] {
+      height: 4.125rem;
+      padding: 0 5.75rem 0 3.375rem;
+      border-radius: 1.0625rem;
+      font-size: 1.25rem;
+    }
+    [data-slot='button'] {
+      right: 0.5rem;
+      height: 3.125rem;
+      padding: 0 1.0625rem;
+      font-size: 1.1875rem;
+    }
+  }
+}

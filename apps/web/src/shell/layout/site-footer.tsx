@@ -57,7 +57,7 @@ export function SiteFooter({ note, introLink = true }: SiteFooterProps) {
             ) : null}
             <li>
               <Link
-                href='/extension'
+                href='/help/install'
                 prefetch={false}
                 className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
               >

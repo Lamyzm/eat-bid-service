@@ -6,8 +6,7 @@ import { Glob } from 'bun';
 const SRC = join(import.meta.dir, '..');
 
 /** 옛 화면의 주소 글자(`/review`·`/analysis`, 지역 상세 `/analysis/areas`는 살아 있다)다. API·화면 모듈 경로(`@/api/analysis`)는 `@`로 시작해 걸리지 않는다. */
-const RETIRED =
-  /['"`]\/(?:review|floor|analysis(?!\/areas))(?:['"`/?#])/u;
+const RETIRED = /['"`]\/(?:review|floor|analysis(?!\/areas))(?:['"`/?#])/u;
 
 /** 주석은 옛 주소를 설명할 수 있다. */
 const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu;

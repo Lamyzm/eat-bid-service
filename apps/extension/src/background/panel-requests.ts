@@ -104,11 +104,9 @@ export function workPageUrl(siteOrigin: string, request: Extract<PanelRequest, {
   return url.toString();
 }
 
-/** 공개 도움말의 그 글이다. 표지 이름이 곧 글 id다(ADR 0096 결정 3). 로그인 없이 열린다. */
+/** 공개 도움말의 그 글이다. 표지 이름이 곧 글 주소다(ADR 0096 결정 3, web `routing/help.ts`). 로그인 없이 열린다. */
 export function helpPageUrl(siteOrigin: string, anchor: string): string {
-  const url = new URL('/help', siteOrigin);
-  url.hash = anchor;
-  return url.toString();
+  return new URL(`/help/${anchor}`, siteOrigin).toString();
 }
 
 /**

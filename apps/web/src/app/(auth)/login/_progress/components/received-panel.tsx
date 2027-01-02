@@ -14,7 +14,7 @@ export function ReceivedPanel({ email }: { readonly email: string | null }) {
       <h1 className='login-title login-title-long'>이용 신청을 받았어요</h1>
       <p className='login-lead'>담당자가 확인하면 이용권을 드려요.</p>
       {/* 확장이 중심 기능이라 설치가 첫째 단추다. 이용권이 나오기 전에도 설치할 수 있다(#1630). */}
-      <Link href='/extension' className={cn(buttonVariants(), 'login-go')}>
+      <Link href='/help/install' className={cn(buttonVariants(), 'login-go')}>
         확장 설치하기
       </Link>
       <Link

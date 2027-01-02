@@ -15,7 +15,8 @@ const session = (page: Page, signedIn: boolean) =>
     })
   );
 
-const header = (page: Page) => page.getByRole('navigation', { name: '도움말과 로그인' });
+/** 도움말과 그 밖의 공개 화면은 머리의 안쪽이 다르므로 머리 전체에서 입구를 찾는다(#1713). */
+const header = (page: Page) => page.getByRole('banner');
 
 /** 부르는 순간부터 머리 안에서 난 밀림을 센다. 처음 그릴 때 본문 글꼴이 들어오며 난 것은 이 바꿈의 밀림이 아니다. */
 const watchHeader = (page: Page) =>
@@ -45,7 +46,7 @@ const headerShift = (page: Page) =>
       })
   );
 
-for (const path of ['/help', '/extension']) {
+for (const path of ['/help', '/terms']) {
   test(`로그인한 사람의 ${path} 머리에는 로그인 대신 내 홈이 같은 폭으로 서고 머리가 움직이지 않는다`, async ({
     page
   }) => {

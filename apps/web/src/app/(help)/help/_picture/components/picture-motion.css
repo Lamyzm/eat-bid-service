@@ -1,0 +1,120 @@
+/* 그림의 움직임이다(#1713, 비공개 시안 2027-01). 쉬었다가(1.3초) 커서가 가고(0.95초), 눌리고(0.42초), 바뀐 화면을 보여 준다(3초). 모든 조각이 같은 길이로 돌아 자리만 다르다.
+   `data-until`은 누르기 전에만, `data-from`은 누른 뒤에만 보인다. 움직이지 않는 동안에는 누르기 전 모습에 테만 두른다.
+
+   한 바퀴가 끝나면 `usePictureTurn`이 그림을 새로 세운다. `infinite`로 두면 움직임이 끝나기를 기다리는 코드가 멈춘다. */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-picture'] {
+  --turn: 5670ms;
+  [data-from],
+  [data-slot='hit-cursor'],
+  [data-slot='hit-press'] {
+    visibility: hidden;
+  }
+  &:is([data-phase='play'], [data-phase='hold']) {
+    [data-slot='picture-window'] {
+      animation: help-picture-turn var(--turn) linear;
+    }
+    [data-until] {
+      animation: help-picture-until var(--turn) linear both;
+    }
+    [data-from] {
+      animation: help-picture-from var(--turn) linear both;
+    }
+    [data-slot='hit-cursor'] {
+      animation: help-picture-cursor var(--turn) linear both;
+    }
+    [data-slot='hit-press'] {
+      animation: help-picture-press var(--turn) linear both;
+    }
+    [data-opens] {
+      animation: help-picture-open var(--turn) linear both;
+    }
+  }
+  &[data-phase='hold'] :is([data-slot='picture-window'], [data-slot='picture-window'] *) {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes help-picture-turn {
+  to {
+    --picture-turn: 1;
+  }
+}
+@keyframes help-picture-until {
+  0%,
+  47% {
+    visibility: visible;
+  }
+  47.1%,
+  100% {
+    visibility: hidden;
+  }
+}
+@keyframes help-picture-from {
+  0%,
+  47% {
+    visibility: hidden;
+  }
+  47.1%,
+  100% {
+    visibility: visible;
+  }
+}
+@keyframes help-picture-cursor {
+  0%,
+  22.9% {
+    opacity: 0;
+    visibility: visible;
+    transform: translate(-130px, 110px);
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.2, 1);
+  }
+  26% {
+    opacity: 1;
+  }
+  37%,
+  47% {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  47.1%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes help-picture-press {
+  0%,
+  39.6% {
+    opacity: 1;
+    visibility: hidden;
+    transform: scale(0.25);
+    animation-timing-function: ease-out;
+  }
+  39.7% {
+    visibility: visible;
+  }
+  47% {
+    opacity: 0;
+    visibility: visible;
+    transform: none;
+  }
+  47.1%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes help-picture-open {
+  0%,
+  47% {
+    width: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  55%,
+  100% {
+    width: var(--side);
+  }
+}

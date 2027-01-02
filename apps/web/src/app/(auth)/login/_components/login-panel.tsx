@@ -12,6 +12,7 @@ import { Button, buttonVariants } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { Spinner } from '@/shared/ui/spinner';
 import { signInWithGoogle } from '@/shell/auth/auth-client';
+import { GoogleMark } from '@/shell/auth/google-mark';
 import { loginRoute, RETURN_PATH_PARAMETER } from '@/shell/auth/return-path';
 
 import { OpenOutside } from '../_in-app/components/open-outside';
@@ -21,7 +22,6 @@ import {
   openInSentence,
   type InAppExit
 } from '../_in-app/utils/in-app-browser';
-import { GoogleMark } from './google-mark';
 import './login-panel.css';
 
 const SIGN_IN = 'Google로 로그인';
@@ -154,7 +154,7 @@ export function LoginPanel({ children }: { readonly children: ReactNode }) {
       )}
       {/* 확장이 중심 기능이라 로그인하지 않아도 설치할 수 있게 같은 칸에 둔다(#1630). */}
       <Link
-        href='/extension'
+        href='/help/install'
         className={cn(buttonVariants({ variant: 'neutral' }), 'login-second')}
       >
         <Icons.puzzle aria-hidden />

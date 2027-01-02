@@ -27,7 +27,7 @@ export function LandingHeader({ visitor }: { readonly visitor: LandingVisitor })
       </nav>
       <div className='l1-acts'>
         <span className='hidden sm:contents'>
-          <Link className='btn sm s' href='/extension'>
+          <Link className='btn sm s' href='/help/install'>
             확장 설치
           </Link>
         </span>
