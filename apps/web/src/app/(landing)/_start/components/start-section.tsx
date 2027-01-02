@@ -46,7 +46,7 @@ export function StartSection() {
               4
             </div>
             <b>사용</b>
-            <span>eaT 화면 옆에서 AI 추천 값을 확인해요</span>
+            <span>eaT 화면 옆에서 AI 추천값을 확인해요</span>
           </div>
         </div>
         <div className='tip'>
@@ -65,8 +65,8 @@ export function StartSection() {
             />
           </svg>
           <div>
-            <b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천 값을 함께 기록해 보세요.
-            우리 업체에 잘 맞는지 확인할 수 있어요.
+            <b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천값을 함께 기록해 보세요. 우리
+            업체에 잘 맞는지 확인할 수 있어요.
           </div>
         </div>
       </div>

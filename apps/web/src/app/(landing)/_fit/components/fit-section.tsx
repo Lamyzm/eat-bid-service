@@ -1,5 +1,5 @@
 /**
- * @module 책임: 랜딩 "이런 사장님께 잘 맞아요" 카드 넷과 "가입 전 확인" 넷을 둔다(확정 시안 L1 ⑥⑦). 시안의 물음과 답을 그대로 두고, 물음은 정의 목록 머리(`<dt>`)에 둔다 — 사장님이 묻는 말의 자리라 화면 글 검사가 질문형으로 보지 않는다.
+ * @module 책임: 랜딩 "이런 사장님께 잘 맞아요" 카드 넷과 "가입 전 확인" 다섯을 둔다(확정 시안 L1 ⑥⑦). 시안의 물음 넷에 추천값이 나오는 공고를 더하고, 물음은 정의 목록 머리(`<dt>`)에 둔다 — 사장님이 묻는 말의 자리라 화면 글 검사가 질문형으로 보지 않는다.
  */
 import { cssVars } from '@/shared/lib/css-vars';
 
@@ -9,7 +9,7 @@ export function FitSection() {
       <div className='wrap'>
         <p className='eyebrow'>이런 사장님께 잘 맞아요</p>
         <h2 className='t'>
-          얼마에 넣을지 정하는 데<br />
+          금액을 정하는 데<br />
           시간이 오래 걸린다면
         </h2>
         <div className='fits'>
@@ -154,7 +154,7 @@ export function FitSection() {
               />
             </svg>
             <b>입찰을 막 시작했어요</b>
-            <span>첫 입찰부터 추천 값이 나와요</span>
+            <span>첫 입찰부터 추천값이 나와요</span>
           </div>
         </div>
         <p className='eyebrow' style={{ marginTop: '110px' }}>
@@ -202,7 +202,7 @@ export function FitSection() {
                 <b>쓰던 프로그램과 같이 써도 되나요?</b>
               </dt>
               <dd>
-                <span>네. 같은 공고에서 쓰던 값과 AI 추천 값을 나란히 비교해 보세요.</span>
+                <span>네. 같은 공고에서 쓰던 값과 AI 추천값을 나란히 비교해 보세요.</span>
               </dd>
             </dl>
           </div>
@@ -250,6 +250,28 @@ export function FitSection() {
                   보고 있는 eaT 공고 화면만 읽어요. 버튼을 누를 때만 입찰금액 칸을 채우고, 제출은
                   하지 않아요.
                 </span>
+              </dd>
+            </dl>
+          </div>
+          <div className='ck'>
+            <span className='ci'>
+              <svg width='16' height='16' viewBox='0 0 24 24'>
+                <path
+                  d='M5 12.5l4.5 4.5L19 7.5'
+                  strokeWidth='3'
+                  fill='none'
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
+                  style={{ stroke: 'var(--l1-3182f6)' }}
+                />
+              </svg>
+            </span>
+            <dl>
+              <dt>
+                <b>모든 공고에 추천값이 나오나요?</b>
+              </dt>
+              <dd>
+                <span>계약한 지역과 품목의 공고에 나와요. 하한율 88% 공고는 준비하고 있어요.</span>
               </dd>
             </dl>
           </div>

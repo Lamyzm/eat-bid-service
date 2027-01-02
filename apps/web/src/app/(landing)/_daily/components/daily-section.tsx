@@ -11,16 +11,16 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
       <div className='pin'>
         <div className='dh'>
           <h2>
-            아침 입찰, 이제{' '}
+            입찰금액{' '}
             <span className='swap' id='swap'>
               <span className='old' aria-hidden='true'>
-                고민하지 마세요
+                고민은 줄이고
               </span>
               <span>확인만 하세요</span>
             </span>
           </h2>
           <p className='s' style={{ marginTop: '12px' }}>
-            오늘 넣을 공고와 AI 추천 값을 한눈에 볼 수 있어요.
+            오늘 넣을 공고와 AI 추천값을 한눈에 볼 수 있어요.
           </p>
         </div>
         <div className='cluster' aria-hidden='true'>
@@ -185,7 +185,7 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
                 <circle cx='12' cy='12' r='2' style={{ fill: 'var(--l1-5b6cff)' }} />
               </svg>
             </span>
-            AI 추천 값<b className='num'>90.111%</b>
+            AI 추천값<b className='num'>90.111%</b>
           </div>
           <div
             className='wd'
@@ -256,7 +256,7 @@ export function DailySection({ visitor }: { readonly visitor: LandingVisitor }) 
           <h2>
             다음 공고부터
             <br />
-            AI 추천 값으로 넣어 보세요
+            AI 추천값으로 넣어 보세요
           </h2>
           {/* 로그인한 사람의 단추는 신청이 아니라 `내 홈으로`라서 신청 안내를 그리지 않는다. 빈 높이는 `landing.css`가 단추 위 여백으로 메운다(#1269). */}
           {visitor === 'guest' ? <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p> : null}

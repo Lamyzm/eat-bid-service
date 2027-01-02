@@ -1,5 +1,5 @@
 /* 랜딩(`/`)의 생김새와 움직임을 소유한다 — 사장님이 확정한 랜딩 고해상도 L1(#897, 2026-12-13, 시안 버전 1797174411-8283)의 CSS를 구역 이름
-   (`.open`·`.stage`·`.stories`·`.seats`·`.daily` …) 그대로 옮겼다(#1099). 시안과 구조 단위로 대조하려고 class 이름과 수치를 바꾸지 않는다.
+   (`.open`·`.stage`·`.compare`·`.seats`·`.daily` …) 그대로 옮겼다(#1099). 시안과 구조 단위로 대조하려고 class 이름과 수치를 바꾸지 않는다.
    바꾼 것: 색은 테마 파일의 `--l1-*` 토큰으로, 뷰포트 단위는 넓은 창 배율로 나누고, 스크롤 진행값은 JS 대신 스크롤 타임라인이 채운다.
    랜딩 셸(`data-shell-width='landing'`) 밖에는 닿지 않게 모든 선택자를 그 아래에 둔다. */
 @reference '../../../styles/tokens/breakpoints.css';
@@ -162,11 +162,6 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 }
 [data-shell-width='landing'] .pad {
   padding: 150px 0;
-}
-[data-shell-width='landing'] .src {
-  font-size: 13px;
-  color: var(--g5);
-  margin-top: 10px;
 }
 [data-shell-width='landing'] .open {
   height: calc(190dvh / var(--landing-zoom));
@@ -769,53 +764,126 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
     transform: translate(530px, 488px);
   }
 }
-[data-shell-width='landing'] .stories {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+[data-shell-width='landing'] .compare {
   margin-top: 56px;
-}
-[data-shell-width='landing'] .story {
+  border: 1px solid var(--g2);
   border-radius: 26px;
-  padding: 28px;
-  transform: translate(calc(var(--dx) * (1 - var(--p, 0))), calc(var(--dy) * (1 - var(--p, 0))))
-    rotate(calc(var(--r) * (1 - var(--p, 0))));
-  opacity: calc(0.25 + var(--p, 0) * 0.75);
+  padding: 32px 36px 24px;
+  background: var(--l1-ffffff);
+  box-shadow: 0 10px 30px -18px var(--l1-0-27-55-25);
 }
-[data-shell-width='landing'] .story .who {
+[data-shell-width='landing'] .compare .who {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 19px;
 }
-[data-shell-width='landing'] .story .who img {
-  width: 56px;
-  height: 56px;
-}
-[data-shell-width='landing'] .story .tag2 {
+[data-shell-width='landing'] .compare .tag2 {
   font-size: 12px;
   font-weight: 700;
   color: var(--g5);
-  background: var(--l1-255-255-255-7);
+  background: var(--g1);
   border-radius: 7px;
   padding: 3px 8px;
-  margin-left: auto;
 }
-[data-shell-width='landing'] .big {
-  font-size: 42px;
+/* 색의 뜻은 홈의 `eatbid 값이었다면 낙찰` 칸과 같다. 주황이 내 낙찰, 청록이 AI 추천값이다. */
+[data-shell-width='landing'] .compare [data-series='mine'] {
+  --series: var(--l1-ff7a2a);
+  --series-ink: var(--l1-b4530a);
+}
+[data-shell-width='landing'] .compare [data-series='ours'] {
+  --series: var(--l1-0b7570);
+  --series-ink: var(--l1-0b7570);
+}
+[data-shell-width='landing'] .totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 56px;
+  margin-top: 18px;
+}
+[data-shell-width='landing'] .totals p {
+  margin: 0;
+}
+[data-shell-width='landing'] .totals span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--g6);
+}
+[data-shell-width='landing'] .totals span::before {
+  content: '';
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--series);
+}
+[data-shell-width='landing'] .totals b {
+  display: block;
+  font-size: 56px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  margin-top: 20px;
+  line-height: 1.2;
+  color: var(--series-ink);
 }
-[data-shell-width='landing'] .big b {
-  color: var(--blue);
+[data-shell-width='landing'] .chart {
+  margin-top: 28px;
+  padding: 0 60px 0 14px;
+  font-size: 13px;
+  font-weight: 700;
 }
-[data-shell-width='landing'] .story .how {
-  margin-top: 14px;
-  font-size: 15px;
-  color: var(--g6);
-  line-height: 1.55;
+[data-shell-width='landing'] .chart .plot {
+  position: relative;
+  height: 280px;
+  border-bottom: 1px solid var(--g2);
+}
+/* 구역 진행값(--p)을 따라 왼쪽에서 오른쪽으로 드러난다. 잘라 보이기만 해서 자리는 밀리지 않는다. 선 두께만큼 위아래를 더 연다. */
+[data-shell-width='landing'] .chart .drawn {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(-8px calc((1 - clamp(0, (var(--p, 0) - 0.35) * 1.6, 1)) * 100%) -8px -8px);
+}
+[data-shell-width='landing'] .chart svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-shell-width='landing'] .chart path[data-series] {
+  stroke: var(--series);
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+[data-shell-width='landing'] .chart .gap {
+  fill: var(--l1-0b7570);
+  opacity: 0.1;
+}
+[data-shell-width='landing'] .chart .end {
+  position: absolute;
+  top: var(--at);
+  left: calc(100% + 12px);
+  transform: translateY(-50%);
+  font-size: 17px;
+  white-space: nowrap;
+  color: var(--series-ink);
+  opacity: clamp(0, (var(--p, 0) - 0.9) * 20, 1);
+}
+[data-shell-width='landing'] .chart .months {
+  position: relative;
+  height: 20px;
+  margin-top: 10px;
+  color: var(--g5);
+  font-weight: 500;
+}
+[data-shell-width='landing'] .chart .months span {
+  position: absolute;
+  left: var(--at);
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 [data-shell-width='landing'] .res {
   display: grid;
@@ -1092,6 +1160,10 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-top: 44px;
+}
+/* 물음이 홀수라 마지막 하나는 한 줄을 다 쓴다. */
+[data-shell-width='landing'] .ck:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 [data-shell-width='landing'] .ck {
   display: flex;
@@ -1413,6 +1485,10 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   }
   [data-shell-width='landing'] h2.t {
     font-size: 54px;
+  }
+  /* 큰 제목(54px)의 결과 확인 둘째 줄이 한 줄에 서는 폭이다. */
+  [data-shell-width='landing'] .res {
+    grid-template-columns: 520px 1fr;
   }
   [data-shell-width='landing'] .cluster {
     transform: translate(-50%, -50%) scale(1.3);
@@ -1938,16 +2014,6 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   margin: 0;
   letter-spacing: -0.03em;
 }
-/* 업체 사례는 투찰 수 묶음 넷이라 넓은 창은 한 줄에 넷이다. */
-@media (min-width: 1101px) {
-  [data-shell-width='landing'] .stories {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-[data-shell-width='landing'] .story .who {
-  text-wrap: balance;
-}
-
 /* 여는 칸 글 묶음은 가운데 세로 정렬이라 높이가 바뀌면 통째로 움직인다. 글꼴이 늦게 들어와 단추 줄이 꺾였다 펴지는 일을 막으려고
    폭을 고정하고 단추 줄은 꺾지 않는다(CLS). */
 [data-shell-width='landing'] .otx {
@@ -1959,11 +2025,6 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 [data-shell-width='landing'] .otx h1,
 [data-shell-width='landing'] .otx .ln {
   white-space: nowrap;
-}
-
-/* 그림·글 묶음 안 숫자 */
-[data-shell-width='landing'] .story .who {
-  min-height: 56px;
 }
 
 /* 위 머리: 시안처럼 반투명 흰 막대. 머리 안쪽은 글 틀(.wrap)과 같은 폭이라 로고·제목의 왼쪽 끝이 한 줄이다. */

@@ -1,61 +1,91 @@
 /**
- * @module 책임: 랜딩 '업체 사례' — 다른 업체가 실제로 넣은 공고를 AI 추천 값으로 다시 계산했을 때 낙찰 건수가 늘어나는 업체 수를 시안 L1의
- * 흩어졌다 정렬되는 카드 꼴로 보이고, 같은 자리에 계산 방법 한 문장을 둔다. 숫자는 업체 하나가 아니라 한 달 투찰 수 묶음이고 배수를 쓰지
- * 않는다(사장님 2026-12-13). 시안의 업체 얼굴 그림은 묶음이 업종이 아니라 투찰 수라 뺐다(#1099). 숫자와 출처는 `landing-story.ts`가 소유한다.
+ * @module 책임: 랜딩 '지난 기록 비교' — 가입한 업체가 지난 1년 입찰을 AI 추천값과 견줘 보는 기능을 예시 업체 한 곳의 카드로 보인다. 전국 결과와
+ * 계산 방법은 싣지 않는다(PDR-0054). 숫자는 실측이 아니라 지어낸 예시라 카드에 `예시`를 붙인다.
  */
 import { cssVars } from '@/shared/lib/css-vars';
-import { STORY_GROUPS, STORY_TOTAL } from '@/app/(landing)/_utils/landing-story';
 
-/** 카드가 흩어져 있다가 제자리로 오는 출발점과 바탕(시안 L1 카드 셋의 값에 넷째를 더함). */
-const LOOKS = [
-  { dx: '-180px', dy: '60px', r: '-7deg', from: '--l1-fff4e2', to: '--l1-fffaf2' },
-  { dx: '-60px', dy: '110px', r: '5deg', from: '--l1-e6f4ff', to: '--l1-f5faff' },
-  { dx: '60px', dy: '80px', r: '-4deg', from: '--l1-ffebee', to: '--l1-fff6f7' },
-  { dx: '180px', dy: '40px', r: '8deg', from: '--l1-fff4d6', to: '--l1-fffaea' }
-] as const;
+/** 예시 업체의 달마다 낙찰 건수(1월~12월)다. 그래프는 이것을 쌓아 그리므로 선이 줄지 않고, 합이 큰 숫자가 된다. */
+const MINE = [1, 1, 2, 1, 0, 1, 2, 1, 1, 2, 1, 1] as const;
+const OURS = [2, 1, 2, 2, 1, 2, 2, 2, 1, 3, 1, 2] as const;
+
+const running = (months: readonly number[]) =>
+  months.map((_, index) => months.slice(0, index + 1).reduce((sum, count) => sum + count, 0));
+
+const mine = running(MINE);
+const ours = running(OURS);
+const mineTotal = mine[mine.length - 1]!;
+const oursTotal = ours[ours.length - 1]!;
+
+/** 그림의 세로 끝값이다. 끝 숫자표가 위에 붙지 않게 조금 남긴다. */
+const TOP = oursTotal + 2;
+const x = (index: number) => (index / (MINE.length - 1)) * 1000;
+const y = (count: number) => 100 - (count / TOP) * 100;
+const points = (series: readonly number[]) =>
+  series.map((count, index) => `${x(index).toFixed(1)},${y(count).toFixed(2)}`);
+const line = (series: readonly number[]) => `M${points(series).join(' L')}`;
+const between = `${line(ours)} L${points(mine).reverse().join(' L')} Z`;
 
 export function StorySection() {
   return (
     <section className='pad' id='s-stories' data-rail='3' data-p='' aria-labelledby='story-title'>
       <div className='wrap'>
-        <p className='eyebrow'>업체 사례</p>
+        <p className='eyebrow'>지난 기록 비교</p>
         <h2 className='t' id='story-title'>
-          지난 15개월 공고를 AI 추천 값으로
+          우리 업체 지난 1년 입찰,
           <br />
-          다시 계산해 봤어요
+          AI 추천값과 비교해 보세요
         </h2>
-        <p className='s num'>{`업체마다 그 업체만 하한율 90% 공고에 AI 추천 값을 넣었다고 치고 다시 계산해 보니, 전국 ${STORY_TOTAL.firms} 가운데 ${STORY_TOTAL.better}은 실제보다 낙찰이 더 많았을 거예요.`}</p>
-        <div className='stories'>
-          {STORY_GROUPS.map((group, index) => {
-            const look = LOOKS[index]!;
-            return (
-              <div
-                key={group.who}
-                className='story'
-                style={cssVars({
-                  '--dx': look.dx,
-                  '--dy': look.dy,
-                  '--r': look.r,
-                  background: `linear-gradient(160deg,var(${look.from}),var(${look.to}) 70%)`
-                })}
-              >
-                <div className='who'>
-                  {group.who}
-                  <span className='tag2'>15개월</span>
-                </div>
-                <p className='how num'>{`${group.firms} 중`}</p>
-                <div className='big num'>
-                  <b>{group.better}</b>
-                </div>
+        <p className='s'>낙찰이 몇 건 차이 나는지 한눈에 볼 수 있어요.</p>
+        <div className='compare'>
+          <div className='who'>
+            예시푸드
+            <span className='tag2'>예시</span>
+          </div>
+          <div className='totals num'>
+            <p data-series='mine'>
+              <span>내 낙찰</span> <b>{mineTotal}건</b>
+            </p>
+            <p data-series='ours'>
+              <span>AI 추천값</span> <b>{oursTotal}건</b>
+            </p>
+          </div>
+          <div
+            className='chart num'
+            role='img'
+            aria-label={`예시 업체의 1년 낙찰 비교: 내 낙찰 ${mineTotal}건, AI 추천값 ${oursTotal}건`}
+          >
+            <div className='plot'>
+              <div className='drawn'>
+                <svg viewBox='0 0 1000 100' preserveAspectRatio='none'>
+                  <path className='gap' d={between} />
+                  <path data-series='mine' d={line(mine)} />
+                  <path data-series='ours' d={line(ours)} />
+                </svg>
               </div>
-            );
-          })}
+              <span
+                className='end'
+                data-series='mine'
+                style={cssVars({ '--at': `${y(mineTotal)}%` })}
+              >
+                {mineTotal}건
+              </span>
+              <span
+                className='end'
+                data-series='ours'
+                style={cssVars({ '--at': `${y(oursTotal)}%` })}
+              >
+                {oursTotal}건
+              </span>
+            </div>
+            <div className='months'>
+              {MINE.map((_, index) => (
+                <span key={index} style={cssVars({ '--at': `${x(index) / 10}%` })}>
+                  {index + 1}월
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
-        <p className='src'>
-          2025년 9월부터 2026년 11월까지 업체마다 실제로 넣은 하한율 90% 공고에서 값만 AI 추천
-          값으로 바꿨어요. 다른 업체가 넣은 값과 예정가격은 그대로 두고, 그 업체 한 곳만 AI 추천
-          값을 쓴다고 보고 계산했어요.
-        </p>
       </div>
     </section>
   );

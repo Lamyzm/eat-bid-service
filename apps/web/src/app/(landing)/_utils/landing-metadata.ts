@@ -6,6 +6,6 @@ import { LANDING_PATH } from '@/routing/landing';
 export const LANDING_METADATA = {
   absoluteTitle: 'eatbid — 공고마다 얼마에 넣을지 AI가 알려드려요',
   description:
-    '공고마다 얼마에 넣을지 AI가 알려드려요. 전국 급식 공고를 학습해 사업장마다 따로 알려드리고, eaT 옆에서 버튼 한 번으로 입찰금액 칸을 채워요.',
+    '얼마에 넣을지 고민될 때 AI가 알려드려요. 전국 급식 공고를 학습한 AI가 우리 업체에 맞는 금액을 추천하고, eaT 옆에서 버튼 한 번으로 입찰금액 칸을 채워요.',
   path: LANDING_PATH
 } as const;
