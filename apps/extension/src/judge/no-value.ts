@@ -4,7 +4,7 @@
  */
 import type { PanelNoticeReplayedEatbidWire } from '@eatbid/contracts/api/v1/me';
 import type { Temporal } from '@eatbid/domain';
-import { CUSTOMER_STATES, customerStateCopy } from '@eatbid/state-words';
+import { CUSTOMER_STATES, customerStateCopy, FLOOR_88_NO_VALUE, NO_VALUE_WORD } from '@eatbid/state-words';
 
 import type { NoValueState } from './panel-body';
 
@@ -31,7 +31,7 @@ export function isFloor88(floorRate: string | null): boolean {
  * 사전 제목만 쓴다 — 확인하지 않은 까닭을 지어내지 않는다(AGENTS 3).
  */
 export function notOfferedText(floorRate: string | null): string {
-  return isFloor88(floorRate) ? '하한율 88% 공고는 값이 없어요' : CUSTOMER_STATES['value.not-offered'].title as string;
+  return isFloor88(floorRate) ? FLOOR_88_NO_VALUE : CUSTOMER_STATES['value.not-offered'].title as string;
 }
 
 /** 넣은 값 옆의 추천 자리에 적는 까닭이다. */
@@ -51,7 +51,7 @@ export interface NoValueWords {
 export function noValueWords(state: NoValueState, today: Temporal.PlainDate): NoValueWords {
   switch (state.code) {
     case 'value.not-yet': return { word: CUSTOMER_STATES['value.not-yet'].label as string, line: null };
-    case 'value.not-offered': return { word: '값 없음', line: notOfferedText(state.floorRate) };
+    case 'value.not-offered': return { word: NO_VALUE_WORD, line: notOfferedText(state.floorRate) };
     case 'value.pass-waiting': return { word: customerStateCopy('value.pass-waiting').title, line: null };
     case 'value.pass-ended': {
       const copy = customerStateCopy('value.pass-ended', { expiresOn: state.expiresOn, today });

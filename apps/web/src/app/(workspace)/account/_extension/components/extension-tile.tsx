@@ -43,11 +43,11 @@ export function ExtensionTile() {
                 </div>
               </TileFigure>
               {/* 단추는 그림 옆 왼쪽 아래에 선다. 그림이 남은 높이를 다 쓰게 흐름에서 뺀다. */}
-              {/* 순서 안내와 `크롬에 추가`는 `/extension`과 펼친 판이 맡아 칸에는 단추 하나만 둔다. 연결된 뒤에도 남겨 새 PC에서 다시 설치할 때 여기서 찾는다(#1630). */}
+              {/* 순서 안내와 `크롬에 추가`는 `/help/install`과 펼친 판이 맡아 칸에는 단추 하나만 둔다. 연결된 뒤에도 남겨 새 PC에서 다시 설치할 때 여기서 찾는다(#1630). */}
               <div className='absolute bottom-4 left-4.5 max-w-2/5 lg:bottom-5.5 lg:left-6 lg:short:bottom-4 lg:short:left-4.5'>
                 <TileActions>
                   <Link
-                    href='/extension'
+                    href='/help/install'
                     className={cn(
                       buttonVariants(),
                       view.isConnected

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2027-01-01
 - Supersedes: 없음.
+- Superseded-in-part-by: [ADR 0160](0160-firm-phone-numbers-per-source.md) (2027-01-02) — 결정 6의 번호 저장 꼴. 번호는 출처마다 한 칸이고, 결과가 지우는 번호도 그 표에서 정한다.
 - 보충: [ADR 0094](0094-operator-tasks-derived-and-operator-records-append-only.md)의 연락 기록(`app.operator_note`) 곁에 통화를 둔다. 연락 기록의 뜻과 쓰는 길은 그대로다. 업체의 합계는 [ADR 0157](0157-firm-period-summary-and-operator-firm-list.md)의 줄을 읽는다.
 - 관련 작업: [#1684](https://github.com/Lamyzm/eat-bid-service/issues/1684), [#1693](https://github.com/Lamyzm/eat-bid-service/issues/1693)
 

@@ -36,6 +36,8 @@ const baseConfig: NextConfig = {
     { source: '/analysis/today', destination: '/home', permanent: true },
     // 옛 하한선 자리(#928)가 가던 심화 분석이 없어져 곧장 홈으로 보낸다.
     { source: '/floor', destination: '/home', permanent: true },
+    // 확장 설치 화면은 도움말의 글이 되었다(#1713). 이 주소를 전화와 카카오톡으로 이미 알렸다.
+    { source: '/extension', destination: '/help/install', permanent: true },
     // 옛 설정(`/setup`)은 내 계정 사업장 탭(`/account`)으로 옮겼다(#317). 확장 패널의 `사이트에서 사업장 등록`이 여는 `/setup#business-number=…`와
     // 로그인 뒤 복귀 query(`?next=`)도 이 redirect가 그대로 넘긴다 — 조각(hash)은 브라우저가 redirect 뒤에도 남긴다.
     { source: '/setup', destination: '/account', permanent: true }

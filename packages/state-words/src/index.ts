@@ -19,6 +19,7 @@ export {
   type CustomerStateFacts,
 } from "./customer-states.js";
 export { HELP_GUIDE_ANCHORS, type HelpGuideAnchor } from "./entry.js";
+export { FLOOR_88_NO_VALUE, NO_VALUE_WORD } from "./no-value.js";
 export type {
   HelpAnchor,
   StateAction,

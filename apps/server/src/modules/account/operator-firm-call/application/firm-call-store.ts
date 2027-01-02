@@ -3,7 +3,7 @@
  *
  * 잠그는 차례는 운영자 → 업체 → 목록이다. 거꾸로 잡으면 두 사람이 서로를 기다린다.
  */
-import type { OperatorCallDifficulty, OperatorCallResult } from "@eatbid/contracts";
+import type { OperatorCallDifficulty, OperatorCallResult, OperatorFirmPhoneSourceKind } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
@@ -18,6 +18,8 @@ interface FirmWrite {
 export interface OwnCallRecord {
   readonly supplierPartyId: bigint;
   readonly startedAt: Temporal.Instant;
+  /** 전화를 건 번호의 출처다. 출처를 적기 전의 통화는 null이다. */
+  readonly phoneSource: OperatorFirmPhoneSourceKind | null;
   readonly result: OperatorCallResult | null;
 }
 
@@ -38,7 +40,7 @@ export interface FirmCallStore {
 
   /** 내 열린 통화와 이 업체의 열린 통화를 결과 없이 닫는다. */
   closeOpenCalls(transaction: TransactionHandle, input: FirmWrite): Promise<void>;
-  startCall(transaction: TransactionHandle, input: FirmWrite): Promise<bigint>;
+  startCall(transaction: TransactionHandle, input: FirmWrite & { readonly phoneSource: OperatorFirmPhoneSourceKind }): Promise<bigint>;
   /** 다른 사람이 시작한 통화면 null이다. */
   ownCall(transaction: TransactionHandle, callId: bigint, principalId: bigint): Promise<OwnCallRecord | null>;
   /** 이미 끝난 통화면 그대로 둔다. */
@@ -58,6 +60,11 @@ export interface FirmCallStore {
   ): Promise<void>;
   /** 목록에서도 빠지고, 맡은 사람과 다시 연락할 날도 비워진다. */
   declineFirm(transaction: TransactionHandle, input: Pick<FirmWrite, "supplierPartyId" | "principalId"> & { readonly reason: string }): Promise<void>;
-  /** 시각을 적으면 그 뒤에 고친 번호는 남긴다. */
-  clearPhone(transaction: TransactionHandle, supplierPartyId: bigint, unchangedSince?: Temporal.Instant): Promise<void>;
+  /** 전화를 건 번호를 모든 출처에서 비운다. 통화를 시작한 뒤에 새로 적은 번호는 남긴다. */
+  clearWrongPhone(
+    transaction: TransactionHandle,
+    input: Pick<FirmWrite, "supplierPartyId" | "at"> & Pick<OwnCallRecord, "phoneSource" | "startedAt">,
+  ): Promise<void>;
+  /** 번호를 모두 비우고 서버가 다시 가져오지 않게 한다. */
+  clearRefusedPhones(transaction: TransactionHandle, input: Pick<FirmWrite, "supplierPartyId" | "at">): Promise<void>;
 }

@@ -14,6 +14,7 @@ import {
 
 import { bigintText, codeReferenceWire, instantText } from "../../../../../platform/http/wire";
 import { kstDate } from "../../../../procurement/domain/kst-day";
+import { spokenSourceOf } from "../../../shared/firm-phones/domain/firm-phone";
 import { listedFirmWire } from "../../../shared/listed-firms/presentation/http/listed-firm.presenter";
 import type { AddOutcome, HoldOutcome, RemoveOutcome } from "../../application/edit-call-list";
 import type { EndedFirmCall, FirmLastContact } from "../../application/firm-call-reader";
@@ -40,7 +41,9 @@ function callFirmWire(
     supplierLabel: state.supplierLabel,
     listed: listed === null ? null : listedFirmWire(listed, asked),
     declined: state.declined,
-    phone: state.phone === null ? null : { ...state.phone, updatedAt: instantText(state.phone.updatedAt) },
+    phone: state.phone === null ? null : {
+      ...state.phone, source: spokenSourceOf(state.phone.source), updatedAt: instantText(state.phone.updatedAt),
+    },
     nextContactOn: state.nextContactOn,
     lastContact: state.lastContact === null ? null : lastContactWire(state.lastContact),
     holder: holder === null ? null : { principalId: bigintText(holder.principalId), throughOn: holder.throughOn },

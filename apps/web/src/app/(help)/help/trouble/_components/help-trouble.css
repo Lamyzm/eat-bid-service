@@ -1,0 +1,58 @@
+/* 문제 해결 글 모음이다(#1713, 비공개 시안 2027-01). */
+@reference '../../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-trouble'] {
+  width: 100%;
+  max-width: var(--container-landing);
+  margin-inline: auto;
+  padding: 2.75rem var(--shell-gutter) 6.875rem;
+  color: var(--eb-ink-1);
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+  @variant max-md {
+    padding-block: 1.75rem 4.5rem;
+  }
+  > h1 {
+    font-size: 2.875rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 1.2;
+    @variant max-md {
+      font-size: 2.25rem;
+    }
+  }
+  > p {
+    margin-top: 1rem;
+    font-size: 1.375rem;
+    line-height: 1.55;
+    @variant max-md {
+      font-size: 1.3125rem;
+    }
+  }
+  > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3.5rem 5.5rem;
+    padding-top: 2.75rem;
+    @variant max-xl {
+      column-gap: 3.5rem;
+    }
+    @variant max-nav {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3rem;
+    }
+    @variant max-md {
+      padding-top: 2.125rem;
+    }
+  }
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.3;
+    @variant max-md {
+      font-size: 1.625rem;
+    }
+  }
+}

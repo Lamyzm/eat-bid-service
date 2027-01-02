@@ -524,7 +524,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   있어 통화는 시작한 때로 읽는다.
 - 맡은 사람과 목록은 지금 값만 있다. 사흘이 지난 맡기와 한 시간이 지난 열린 통화는 지우지 않고 읽을 때 가른다.
 - 통화하면서 보는 글은 더하기만 한다. 저장소가 공개라 글을 코드와 문서에 적지 않는다.
-- 업체 번호(`app.operator_firm_phone`)는 지금 값 하나이고 찾은 곳과 확인한 날을 함께 갖는다. 거절한 업체의 번호와 틀린 번호는 지운다. 나머지는 마지막 연락 뒤 1년까지 둔다(ADR 0158 결정 6).
+- 통화는 전화를 건 번호의 출처를 적는다. 번호 자체는 적지 않는다. 거절한 업체의 번호와 틀린 번호는 결과를 남길 때 지운다(아래 전화번호 칸). 나머지는 마지막 연락 뒤 1년까지 둔다(ADR 0158 결정 6).
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -675,7 +675,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - **이름(`contact_name`)은 그 번호로 전화해 찾을 사람이다.** 번호와 같은 행이라 번호를 지우면 함께 지워지고, 번호만 바꾸면 그대로다. 이름을 받기 전에
   만든 계정은 비어 있다. Google 이름(`app.auth_user.name`)이나 운영자가 붙인 `app.workspace.operator_name`과 서로 채우지 않는다.
-- 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+- 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`, 안심번호는 `0507-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정하고 DB check는
+  비었는지만 본다.
 - 이름과 전화번호는 로그와 `app.operator_event`(텔레그램 알림의 원천)에 남기지 않는다.
 
 #### 약관 동의 (`app.terms_consent`)
@@ -701,15 +702,16 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   지난 날로 정하는 것도 거절한다(KST 날짜 기준).
 - 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
 
-#### 업체 영업 안 함과 운영자가 적은 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone`)
+#### 업체 영업 안 함과 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone_source`)
 
 운영자가 영업할 업체에 남기는 두 사실이다(#712, ADR 0094 결정 2·3). 운영자 경로만 쓰고, 업체(`core.supplier_party`)는 번호로만 가리킨다.
 
 - **`영업 안 함`은 바뀜 이력의 마지막 줄이다.** 업체마다 가장 큰 `sales_decline_change_id` 줄이 지금 값이고, 켤 때만 사유(1~200자)가
   있다(check). 켜는 줄은 같은 거래로 그 업체의 다시 연락할 날을 비운다(`operator_follow_up_change` null 한 줄, 연락 기록과 같은 업체 잠금).
   켜진 동안 업체 연락 기록은 새 날을 받지 않는다. 업체의 사실이라 그 업체가 고객이 되거나 끝나도 그대로다.
-- **업체 전화번호는 현재값 표다.** 업체 하나에 한 줄이고 비우면 줄을 지운다(`workspace_contact_phone`과 같은 정책 — 이력은 개인정보만
-  늘린다). 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+- **업체 전화번호는 업체와 출처마다 한 줄인 현재값 표다**([ADR 0160](../adr/0160-firm-phone-numbers-per-source.md)). 이력은 두지 않는다. 전화에 쓰는 번호는 `chosen_at`이 있는 줄이고 업체마다 많아야
+  하나다. 번호가 없는 줄은 지운 칸이고 까닭(`wrong-number`·`refused`·`removed`)만 남는다. 서버는 줄이 없는 칸에만 번호를 넣으므로 지운 줄을 치우면 안 된다. 서버가 넣는 출처는
+  조달청 등록 정보(`procurement-registry`)와 인허가 공개 자료(`food-sales-permit`)이고 `saved_by_principal_id`가 null이다. 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다. 옛 표 `app.operator_firm_phone`은 다음 배포에서 지운다.
 - `연락함`은 저장하지 않는다. 숨기지 않은 업체 연락 기록이 있으면 연락한 것이다.
 
 ### 3.6 Principal과 Workspace identity
@@ -1029,6 +1031,15 @@ build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이�
 - **상호**는 그 줄 명단의 원문이다. 상호가 바뀐 업체도 숫자 id 하나로 묶이고, 줄마다 그때의 상호를 갖는다(ADR 0063). 이름으로 묶지 않는다(AGENTS 2).
 - **12달 합계(`mart.firm_period_summary`, [ADR 0157](../adr/0157-firm-period-summary-and-operator-firm-list.md))**는 위 줄에서 같은 build가 센다. 결과가 `awarded`·`above-floor`·`below-floor`인 공고만 세고, 지역은
   공고의 참가제한지역을 자리 지역(ADR 0152)으로 옮겨 센다. 전국 업체 목록과 업체 한 곳의 12달 합계는 이 줄 하나를 읽는다.
+
+**업체 값 비교 발행([ADR 0162](../adr/0162-firm-value-comparison-publication.md), #1736).** 밤 build가 아니라 저장소 밖에서 셈한 결과를 운영자가 한 번에
+넣는다([runbook](../operations/firm-value-comparison.md)). 세는 공고는 업체가 넣은 공고 가운데 추천값을 셈할 수 있었던 것뿐이라, 여기의 실제 낙찰 수는
+위 12달 합계의 낙찰 수가 아니고 둘을 섞지 않는다. 화면은 가장 나중에 넣은 발행 하나만 읽고 운영자에게만 보인다.
+
+| 표 | grain | 담는 것 |
+|---|---|---|
+| `mart.firm_value_comparison_build` | `comparison_build_id` — 발행 하나 | 기간의 첫 달과 끝 달, 모델 버전, 셈한 시각, 넣은 시각, 줄 수 |
+| `mart.firm_value_comparison` | `(comparison_build_id, supplier_party_id, opened_month_kst)` — 업체 하나의 개찰 달 하나 | 셈한 공고 수, 그 안의 실제 낙찰 수, 재생 낙찰 수, 기대 낙찰 수. 셈한 공고가 없는 달은 줄이 없다 |
 
 **화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
 아니라 화면이 그 줄을 처음 읽을 수 있게 된 시각을 읽는다. 새 공고는 처음 실린 build의 활성화 시각이고, 결과는 명단을 처음 실은 발행이 끝난 시각이다

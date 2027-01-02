@@ -48,6 +48,14 @@ describe('업체 찾기 주소', () => {
     });
   });
 
+  test('없앤 열로 세운 주소를 저장해 두었으면 처음 순서로 연다', () => {
+    expect(read('?group=all&view=table&sort=below.desc')).toMatchObject({
+      group: 'all',
+      view: 'table',
+      sort: null
+    });
+  });
+
   test('다른 업체가 나오게 바꾸면 늘린 줄이 처음으로 돌아가고 순서만 바꾸면 남는다', () => {
     expect(withFirstRows({ group: 'all' })).toEqual({ group: 'all', rows: null });
     expect(withFirstRows({ sort: null })).toEqual({ sort: null });

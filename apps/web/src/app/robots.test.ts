@@ -15,7 +15,7 @@ describe('검색엔진 robots 규칙', () => {
     const rules = robots().rules;
     const rule = Array.isArray(rules) ? rules[0] : rules;
     expect(rule?.allow).toEqual(
-      expect.arrayContaining(['/privacy', '/terms', '/help', '/guide', '/extension'])
+      expect.arrayContaining(['/privacy', '/terms', '/help', '/help/trouble', '/help/install'])
     );
   });
 });

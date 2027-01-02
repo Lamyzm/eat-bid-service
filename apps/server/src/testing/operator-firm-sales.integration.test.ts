@@ -88,33 +88,26 @@ describe("업체 영업 안 함과 업체 전화번호 PostgreSQL 경계", () =>
     });
   }, 300_000);
 
-  test("전화번호는 현재값 한 줄이고 비우면 줄이 지워지며, 없는 업체는 NotFound다", async () => {
+  test("저장한 번호가 전화에 쓰는 번호가 되고 비우면 고른 번호가 없으며, 없는 업체는 NotFound다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const { sales } = setup(api);
       const actor = await principal(api);
       expect((await run(sales.read(linkedSupplierPartyId))).phone).toBeNull();
       await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "procurement-registry" } }, actor));
-      const sources = async () => (await api.unsafe(`select source, source_text from app.operator_firm_phone`)).map((row) => [row.source, row.source_text]);
-      expect(await sources()).toEqual([["procurement-registry", null]]);
+      const chosen = async () => (await api.unsafe(`select source, source_text from app.operator_firm_phone_source where chosen_at is not null`))
+        .map((row) => [row.source, row.source_text]);
+      expect(await chosen()).toEqual([["procurement-registry", null]]);
       // 저장한 날을 번호를 확인한 날로 적는다.
-      expect(await api.unsafe(`select confirmed_on = (now() at time zone 'Asia/Seoul')::date as today from app.operator_firm_phone`)).toEqual([{ today: true }] as never);
-      const writtenAt = async () => (await api.unsafe(`select updated_at::text as at from app.operator_firm_phone`))[0]?.at;
-      const firstWrittenAt = await writtenAt();
+      expect(await api.unsafe(`select confirmed_on = (now() at time zone 'Asia/Seoul')::date as today from app.operator_firm_phone_source`)).toEqual([{ today: true }] as never);
       await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "0551234567", source: { kind: "other", text: "예시 명부" } }, actor));
-      expect(await sources()).toEqual([["other", "예시 명부"]]);
-      // 찾은 곳만 고쳤으면 번호를 적은 시각은 그대로다.
-      expect(await writtenAt()).toBe(firstWrittenAt);
+      expect(await chosen()).toEqual([["other", "예시 명부"]]);
       // 찾은 곳을 밝히지 않고 번호를 바꾸면 앞 번호의 찾은 곳이 남지 않는다.
       const changed = await run(sales.setPhone(linkedSupplierPartyId, { phoneNumber: "01012345678", source: null }, actor));
-      expect(await sources()).toEqual([[null, null]]);
-      expect(await writtenAt()).not.toBe(firstWrittenAt);
+      expect(await chosen()).toEqual([["other", "찾은 곳 모름"]]);
       expect(changed.phone?.phoneNumber).toBe("01012345678");
-      const [stored] = await api.unsafe(`select count(*)::int as n from app.operator_firm_phone`);
-      expect(stored!.n).toBe(1);
 
       expect((await run(sales.clearPhone(linkedSupplierPartyId))).phone).toBeNull();
-      const [cleared] = await api.unsafe(`select count(*)::int as n from app.operator_firm_phone`);
-      expect(cleared!.n).toBe(0);
+      expect(await chosen()).toEqual([]);
       // 이미 비어 있으면 그대로다.
       expect((await run(sales.clearPhone(linkedSupplierPartyId))).phone).toBeNull();
 

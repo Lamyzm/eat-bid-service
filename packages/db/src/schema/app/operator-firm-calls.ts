@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import { bigint, check, foreignKey, index, integer, jsonb, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 import { appSchema } from "../namespaces.js";
+import { firmPhoneSourceKnown } from "./operator-firm-phones.js";
 import { operatorNote } from "./operator-notes.js";
 import { principal } from "./principals.js";
 
@@ -65,6 +66,8 @@ export const operatorCall = appSchema.table(
     supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).notNull(),
     principalId: bigint("principal_id", { mode: "bigint" }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    // 어느 출처의 번호로 걸었는지다. 통화하는 사이 다른 번호를 골라도 `번호 틀림`이 실제로 건 번호를 지운다. 번호는 적지 않는다. 이 열이 생기기 전의 통화는 null이다.
+    phoneSource: varchar("phone_source", { length: 24 }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     result: varchar("result", { length: 24 }),
     difficulties: varchar("difficulties", { length: 24 }).array().notNull().default(sql`'{}'`),
@@ -78,6 +81,7 @@ export const operatorCall = appSchema.table(
     uniqueIndex("operator_call_open_principal_key").on(table.principalId).where(sql`${table.endedAt} is null`),
     // 업체의 통화 목록과 마지막 통화는 업체마다 번호가 큰 순으로 읽는다.
     index("operator_call_supplier_party_idx").on(table.supplierPartyId, table.operatorCallId),
+    check("operator_call_phone_source_known", firmPhoneSourceKnown(table.phoneSource)),
     check("operator_call_ended_after_started", sql`${table.endedAt} is null or ${table.endedAt} >= ${table.startedAt}`),
     check(
       "operator_call_result_known",

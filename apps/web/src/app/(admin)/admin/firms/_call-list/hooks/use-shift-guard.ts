@@ -1,22 +1,23 @@
 /**
- * @module 책임: 업체가 빠지거나 늘어 누르던 자리에 다른 업체가 들어온 뒤, 이어 누른 것이 그 업체를 빼거나 고르지 않게 잠깐 버린다(#1689).
+ * @module 책임: 업체가 빠지거나 늘거나 번호가 생겨 묶음을 옮겨, 누르던 자리에 다른 업체가 들어온 뒤 이어 누른 것이 그 업체를 빼거나 고르지 않게 잠깐 버린다(#1689·#1685).
  */
 'use client';
 
 import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react';
 
+import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 import { useRepeatPress } from '@/app/(admin)/admin/firms/_hooks/use-repeat-press';
 
 /** 목록 전체를 감싼 자리의 `onClickCapture`에 둔다. */
 export function useShiftGuard(
-  firms: readonly { readonly id: string }[],
+  firms: readonly Pick<CallFirm, 'id' | 'firm'>[],
   /** 이 화면에서 빼는 중인 업체들이다. */
   leaving: ReadonlySet<string>
 ): (event: MouseEvent) => void {
   const press = useRepeatPress();
   // 하나를 빼는 사이 다른 업체가 담기면 수는 같다. 차례만 바뀐 것은 `useMoveInPlace`가 맡는다.
   const listed = firms
-    .map(({ id }) => id)
+    .map(({ id, firm }) => `${id}:${firm.phone === null ? 'find' : 'call'}`)
     .toSorted()
     .join();
   const before = useRef(listed);
@@ -25,8 +26,8 @@ export function useShiftGuard(
     if (before.current === listed) return;
     const [was, now] = [new Set(before.current.split(',')), new Set(listed.split(','))];
     byOthers.current =
-      [...was].some((id) => !now.has(id) && !leaving.has(id)) ||
-      [...now].some((id) => !was.has(id));
+      [...was].some((key) => !now.has(key) && !leaving.has(key.split(':')[0] ?? '')) ||
+      [...now].some((key) => !was.has(key));
     before.current = listed;
     press.start();
   }, [listed, leaving, press]);

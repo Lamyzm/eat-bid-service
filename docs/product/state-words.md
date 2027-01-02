@@ -137,10 +137,10 @@ interface StateEntry {
   - 확장도 같다. 값 자리를 흐리게 가리고 `금액 칸에 넣기`는 그리지 않는다 — 채우기는 이용권이 있을 때만 된다.
 - `page.not-found`의 `뒤로`는 돌아갈 기록이 없으면(새 탭·공유 링크로 바로 들어옴) 그리지 않는다. 남는 단추는 `결과로 가기` 하나다.
 - 429·5xx·시간 초과는 지금처럼 하나로 묶되, 오프라인(`navigator.onLine` 거짓)은 따로 가른다.
-- **도움말 anchor**(`help`, ADR 0096 결정 3, #700): 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지에만 공개 도움말 `/help`의 글 하나를 잇는다.
-  anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것(`value.not-offered` → `/help#value-not-offered`)이고 글 제목은 표지 글 그대로다.
+- **도움말 anchor**(`help`, ADR 0096 결정 3, #700): 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지에만 공개 도움말의 글 하나(`/help/이름`, #1713)를 잇는다.
+  anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것(`value.not-offered` → `/help/value-not-offered`)이고 글 제목은 표지 글 그대로다.
   제목이 사실에 따라 바뀌는 두 표지는 고정 제목을 `/help`(#706)가 정한다(`value.pass-ending`은 ui-words의 `만료 7일 전`).
-  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 넷이다: 화면 고장·불러오기(`page.*`·`cell.*`·
+  web 표지와 확장 패널이 같은 이름으로 링크하고 도움말이 같은 이름을 글 주소로 쓴다. 먼저 나간 확장이 여는 `/help#이름`도 같은 글로 간다. 잇지 않는 표지는 넷이다: 화면 고장·불러오기(`page.*`·`cell.*`·
   `block.read-failed`·`loading`), 단추 하나로 풀리는 표지(`block.forbidden`의 `다른 계정으로 로그인`·`block.no-business`의 `사업장 등록`),
   값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`), 지금 서버가 내지 않는 `value.area-unset`.
   잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·

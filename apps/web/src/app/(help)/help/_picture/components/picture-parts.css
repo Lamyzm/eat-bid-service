@@ -1,0 +1,26 @@
+/* 확장 아이콘이다(#1713). 크기는 놓는 쪽이 `--e`로 정한다. 창 그림과 첫 화면의 작은 그림이 함께 쓴다. */
+@layer theme, base, components, utilities;
+
+[data-slot='picture-e'] {
+  display: grid;
+  width: var(--e);
+  height: var(--e);
+  flex: none;
+  place-items: center;
+  border-radius: calc(var(--e) * 0.25);
+  background: var(--eb-brand);
+  svg {
+    width: 78%;
+  }
+  /* 창 그림이 아이콘 선을 글자색으로 정하므로 획에 바로 준다. */
+  path {
+    fill: none;
+    stroke: var(--figure-paper);
+    stroke-width: 3.2;
+    stroke-linecap: round;
+  }
+}
+/* 누르기 전과 뒤의 모습을 한 자리에 겹친다. */
+[data-slot='picture-swap'] {
+  display: grid;
+}

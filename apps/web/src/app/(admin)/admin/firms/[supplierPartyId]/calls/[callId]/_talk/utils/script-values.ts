@@ -5,7 +5,7 @@ import type { ScriptValues } from '@/app/(admin)/admin/firms/_script/utils/fill-
 import { monthNumber } from '@/shared/lib/kst-text';
 import { formatCount, formatWonAmount } from '@/shared/lib/number-format';
 
-import { phoneSourceText } from '@/app/(admin)/admin/firms/[supplierPartyId]/_firm/utils/phone-source';
+import { phoneSourceText } from '@/app/(admin)/admin/firms/_phone/utils/phone-source';
 
 /** `○○에서 번호를 보고`처럼 읽는다. 고를 때의 이름(`인터넷 검색`)은 소리 내어 읽으면 어색한 것만 바꾼다. */
 function spokenSource(source: OperatorFirmPhoneSource): string {

@@ -11,7 +11,7 @@ const LOCAL_HOST = "127.0.0.1";
 export const PRODUCTION_SITE_ORIGIN = "https://eatbid.net";
 /** 네트워크로 나가지 않는 주소다. */
 const BROWSER_INTERNAL = /^(?:chrome-extension:\/\/[a-p]{32}|data:|blob:|about:|chrome:)/u;
-const GUIDE_TAB = /^http[^?#]*\/help(?:[?#]|$)/u;
+const GUIDE_TAB = /^http[^?#]*\/help(?:[/?#]|$)/u;
 const GUIDE_DEADLINE_MILLISECONDS = 20_000;
 
 /** 크롬의 이름 풀기 규칙이다. Playwright가 보지 못하는 요청(다시 켜진 service worker)도 막는다. */

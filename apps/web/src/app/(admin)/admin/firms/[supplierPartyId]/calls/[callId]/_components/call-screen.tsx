@@ -34,7 +34,6 @@ import { useFinishCall } from '../_result/hooks/use-finish-call';
 import { useResultForm } from '../_result/hooks/use-result-form';
 import { callPhone } from '../_result/utils/call-phone';
 import { isWritten, promisedDay } from '../_result/utils/result-draft';
-import { PhoneSourceForm } from '../_talk/components/phone-source-form';
 import { TalkPanel } from '../_talk/components/talk-panel';
 import { scriptValues } from '../_talk/utils/script-values';
 import { TALK_START, talkButtons } from '../_talk/utils/talk-position';
@@ -74,7 +73,7 @@ function OpenCall({
   readonly script: OperatorCallScript | null;
 }) {
   const sheet = useCallSheet(initial);
-  const { supplierPartyId, phone } = sheet.firm;
+  const { supplierPartyId } = sheet.firm;
   const firm = presentCallFirm(sheet.firm, sheet);
   const next = useNextFirm(supplierPartyId);
   const [side, setSide] = useState<CallSide>('talk');
@@ -98,7 +97,7 @@ function OpenCall({
     draft.pickResult(result);
     setSide('result');
   };
-  const stage = callStage(side, phone, script);
+  const stage = callStage(side, script);
   const talk = useRef<HTMLDivElement>(null);
   useStageFocus({ titleId: TITLE_ID, panel: talk, stage: stage.kind });
   // 칸이나 글이 바뀌면 누른 자리에 다른 단추가 온다. 두 번 누르기가 그 단추까지 누르지 않게 한다.
@@ -118,15 +117,6 @@ function OpenCall({
             notSaved={finish.notSaved}
             saving={finish.saving}
             blocked={finish.leaving}
-          />
-        );
-      case 'phone-source':
-        // 다른 담당자가 번호를 바꾸면 그 번호의 출처를 처음부터 고른다.
-        return (
-          <PhoneSourceForm
-            key={stage.phone.updatedAt}
-            supplierPartyId={supplierPartyId}
-            phone={stage.phone}
           />
         );
       case 'no-script':

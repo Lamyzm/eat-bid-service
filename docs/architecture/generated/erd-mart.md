@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102013436_firm_recommendable_bids/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102091041_firm_value_comparison/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20270102013436_firm_recommendable_bids`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 23개.
+Drizzle 마이그레이션 `20270102091041_firm_value_comparison`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 25개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -145,6 +145,24 @@ erDiagram
         varchar_16 result
         bigint winner_supplier_party_id
         text supplier_label
+    }
+    firm_value_comparison {
+        bigint comparison_build_id PK, FK
+        bigint supplier_party_id PK
+        date opened_month_kst PK
+        integer compared_bid_count
+        integer actual_award_count
+        integer replay_award_count
+        numeric_18_12 expected_award_count
+    }
+    firm_value_comparison_build {
+        bigint comparison_build_id PK
+        date from_month_kst
+        date through_month_kst
+        text model_version
+        timestamptz computed_at
+        timestamptz published_at
+        integer row_count
     }
     learned_pick_model {
         bigint build_id PK, FK
@@ -386,6 +404,7 @@ erDiagram
     core__organization ||--o{ org_round_summary : "organization_id"
     core__organization ||--o{ win_rate_distribution_monthly : "organization_id"
     core__supplier_party ||--o{ org_round_summary : "winner_supplier_party_id"
+    firm_value_comparison_build ||--o{ firm_value_comparison : "comparison_build_id"
     ingest__publication ||--o{ build : "publication_id"
     ingest__raw_observation ||--o{ open_auction_snapshot : "observation_id"
     ingest__source_release ||--o{ build : "source_release_id"

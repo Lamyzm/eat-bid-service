@@ -15,7 +15,7 @@ import { useAppForm } from '@/shared/ui/form';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { useSetDecline } from '../hooks/use-firm';
-import { useReplacementFocus } from '../hooks/use-replacement-focus';
+import { useReplacementFocus } from '@/app/(admin)/admin/firms/_hooks/use-replacement-focus';
 import { declineChangeText, declineStanding } from '../utils/present-firm';
 
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;

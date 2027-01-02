@@ -6,6 +6,7 @@ import 'server-only';
 
 import type {
   OperatorFirmCandidate,
+  OperatorFirmPhonesV1Response,
   OperatorFirmSearchV1Response,
   ValueCheckScoreV1Response,
   ValueCheckTargetsV1Response
@@ -33,6 +34,7 @@ import {
   type OperatorCustomerListRead,
   type OperatorCustomerRead
 } from './customers';
+import { getOperatorFirmPhonesWith } from './firm-phones';
 import { getOperatorFirmWith, type OperatorFirmRead } from './firm-sales';
 import {
   getOperatorFirmLedgerWith,
@@ -68,6 +70,7 @@ export type {
   OperatorCustomerListRead,
   OperatorCustomerRead,
   OperatorFirmCandidate,
+  OperatorFirmPhonesV1Response,
   OperatorFirmSearchV1Response,
   OperatorFirmLedgerRead,
   OperatorFirmRead,
@@ -136,6 +139,13 @@ export async function getOperatorFirmFromServer(
   return await getOperatorFirmWith(privateServerRequest, { supplierPartyId });
 }
 
+/** 업체의 전화번호를 출처마다 읽는다(#1685). */
+export async function getOperatorFirmPhonesFromServer(
+  supplierPartyId: string
+): Promise<OperatorFirmPhonesV1Response> {
+  return await getOperatorFirmPhonesWith(privateServerRequest, { supplierPartyId });
+}
+
 /** 업체 하나의 12달 장부다. 사장님 장부와 같은 무거운 조회 예산을 쓴다. */
 export async function getOperatorFirmLedgerFromServer(
   input: Omit<OperatorFirmLedgerInput, 'signal'>
@@ -182,4 +192,4 @@ export async function listFirstOperatorValueOrderNoticesFromServer(
   });
 }
 
-export { operatorQueryKeys } from './queries';
+export { operatorQueryKeys } from './query-keys';
