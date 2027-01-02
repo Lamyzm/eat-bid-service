@@ -1,10 +1,11 @@
 /**
  * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·펼친 줄을 들고, 상태 띠·도구 줄·표(좁은
- * 화면은 카드)·쪽 이동 줄을 한 화면에 놓는다(admin-area §7). 도구 줄은 고객을 고르는 동안 일괄 연장 줄로 바뀐다.
+ * 화면은 카드)·쪽 이동 줄, 체험 계정으로 가는 링크를 한 화면에 놓는다(admin-area §7). 도구 줄은 고객을 고르는 동안 일괄 연장 줄로 바뀐다.
  */
 'use client';
 
 import { Temporal } from '@eatbid/domain';
+import Link from 'next/link';
 import { useQueryStates } from 'nuqs';
 import { useState } from 'react';
 
@@ -17,8 +18,10 @@ import {
   type CustomerSearch
 } from '@/app/(admin)/admin/customers/_utils/customer-search';
 import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { buildCustomerRoute } from '@/routing/admin';
 import { cn } from '@/shared/lib/cn';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { buttonVariants } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { TablePagination } from '@/shared/ui/table-pagination';
@@ -40,11 +43,17 @@ import { StateStrip } from './state-strip';
 interface CustomersScreenProps {
   readonly initial: OperatorCustomerListRead;
   readonly initialSearch: CustomerSearch;
+  /** 고객과 같은 화면을 점검하는 체험 계정의 번호다. 만들지 않았으면 null이다. */
+  readonly trialWorkspaceId: string | null;
 }
 
 type ListResponse = Extract<OperatorCustomerListRead, { readonly kind: 'customers' }>['response'];
 
-export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps) {
+export function CustomersScreen({
+  initial,
+  initialSearch,
+  trialWorkspaceId
+}: CustomersScreenProps) {
   const [search, setSearch] = useQueryStates(customerSearchParsers, {
     history: 'push',
     scroll: false
@@ -72,6 +81,15 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           q={q}
           setQ={setQ}
         />
+      )}
+      {/* 체험 계정은 고객이 아니라 목록과 고객 수에 넣지 않는다(ADR 0159). 여기가 그 계정의 화면으로 가는 하나뿐인 길이다. */}
+      {trialWorkspaceId === null ? null : (
+        <Link
+          href={buildCustomerRoute(trialWorkspaceId)}
+          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'justify-self-start px-0')}
+        >
+          체험 계정
+        </Link>
       )}
     </PageFrame>
   );
