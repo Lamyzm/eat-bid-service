@@ -15,9 +15,11 @@ import type { FirmBidMonth, TicketNotice } from "../domain/ticket-notice-fit";
 import type { PassPeriod } from "../domain/ticket-order";
 import type { SeenLine } from "./seen-ticket";
 
-/** 지금 이용권이 있고 자리에 든 고객 계정 하나다. 점검 계정은 들지 않는다(ADR 0151). */
+/** 지금 이용권이 있고 자리에 든 계정 하나다. 모두 고객이고, 체험 계정은 그 계정이 물을 때만 든다(ADR 0159). 점검 계정은 들지 않는다(ADR 0151). */
 export interface SeatAccount {
   readonly workspaceId: bigint;
+  /** 체험 계정인가. 고객의 뒤에 서고, 이 계정이 든 계획은 저장하지 않는다. */
+  readonly trial: boolean;
   /** 지금 든 자리의 지역 코드다. 품목이 달라 자리가 여럿이어도 지역은 하나씩이다. */
   readonly areaCodes: readonly string[];
   /** 취소하지 않은 이용권 기간 전부다. 끝난 기간도 든다. */
@@ -38,7 +40,7 @@ export interface NumberProfile {
   readonly businessNumber: string;
   /** 이 번호가 가리키는 업체다. 원본에 없거나 업체 둘을 가리키면 null이다. */
   readonly supplierPartyId: bigint | null;
-  /** 점검 계정을 뺀 모든 계정의 등록 기록이다. 묻지 않은 계정의 것도 든다. */
+  /** 모든 고객 계정의 등록 기록이다. 묻지 않은 계정의 것도 든다. 체험 계정의 기록은 그 계정을 물었을 때만 든다. */
   readonly registrations: readonly NumberRegistration[];
 }
 
@@ -114,11 +116,11 @@ export type TicketList =
 /** 공고마다, 업체마다의 K2 상태다. 물은 업체는 모두 있고, 최신 개정본을 찾지 못한 공고는 빠진다. */
 export type TicketLists = ReadonlyMap<bigint, ReadonlyMap<bigint, TicketList>>;
 
-/** 물은 공고와, 그 공고가 열릴 수 있는 고객 계정이다. */
+/** 물은 공고와, 그 공고가 열릴 수 있는 계정이다. */
 export interface TicketOpenings {
   /** 찾지 못한 공고는 빠진다. */
   readonly notices: ReadonlyMap<bigint, TicketNotice>;
-  /** 물은 시각에 이용권이 있고 자리에 든 고객 계정 전부다. 어느 공고가 어느 계정에 열리는지는 여기서 정하지 않는다. */
+  /** 물은 시각에 이용권이 있고 자리에 든 고객 계정 전부다. 묻는 계정이 체험 계정이면 그 계정도 든다. 어느 공고가 어느 계정에 열리는지는 여기서 정하지 않는다. */
   readonly accounts: readonly SeatAccount[];
 }
 
@@ -139,6 +141,8 @@ export interface TicketState {
 export interface TicketStore {
   readNotices(transaction: TransactionHandle, auctionAttemptIds: readonly bigint[], work?: LongComputation): Promise<ReadonlyMap<bigint, TicketNotice>>;
   readOpenings(transaction: TransactionHandle, query: {
+    /** 묻는 계정이다. 체험 계정만 이 값에 따라 답이 달라진다. 고객이 물을 때는 누가 물어도 같은 계정 목록이다. */
+    readonly workspaceId: bigint;
     readonly auctionAttemptIds: readonly bigint[];
     readonly at: Temporal.Instant;
   }): Promise<TicketOpenings>;

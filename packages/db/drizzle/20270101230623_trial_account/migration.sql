@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "workspace_single_trial_key" ON "app"."workspace" ("kind") WHERE "kind" = 'trial';--> statement-breakpoint
+ALTER TABLE "app"."workspace" DROP CONSTRAINT "workspace_kind_known", ADD CONSTRAINT "workspace_kind_known" CHECK ("kind" in ('customer', 'probe', 'trial'));
