@@ -69,6 +69,7 @@ import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger
 import { operatorCallScriptV1OperationRegistry } from "./v1/operator/call-script.operations";
 import { operatorFirmCallV1OperationRegistry } from "./v1/operator/firm-call.operations";
 import { operatorFirmListV1OperationRegistry } from "./v1/operator/firm-list.operations";
+import { operatorTrialAccountV1OperationRegistry } from "./v1/operator/trial-account.operations";
 import { operatorLearnedFirmDesignationV1OperationRegistry } from "./v1/operator/learned-firm-designation.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
@@ -208,6 +209,7 @@ export const publicHttpOperationRegistry: readonly PublicHttpOperation[] = creat
   ...operatorBusinessAreaV1OperationRegistry,
   // 계정의 사업장 칸 수다. 넘어도 막지 않고 운영자가 본다(ADR 0146).
   ...operatorBusinessSlotsV1OperationRegistry,
+  ...operatorTrialAccountV1OperationRegistry,
   // 계정이 든 지역과 품목 자리다. 다른 계정이 있어도 막지 않고 운영자에게 보여 준다(ADR 0152).
   ...operatorAccountSeatV1OperationRegistry,
   // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).

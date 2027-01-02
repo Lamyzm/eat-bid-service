@@ -1,11 +1,12 @@
-/** @module 책임: `이 학교 최다 낙찰` 칸의 기본 모습 — 가장 많이 낙찰받은 업체와 2위부터의 막대 — 을 그린다. */
+/** @module 책임: `이 학교 최다 낙찰` 칸의 기본 모습 — 가장 많이 낙찰받은 업체와 2위부터의 막대, 모두 한 번씩이면 업체 목록 — 을 그린다. */
 import { cn } from '@/shared/lib/cn';
 import { groupDigits } from '@/shared/lib/number-format';
 import { TileCaption, TileFigure, TileNumber } from '@/shared/ui/expand-board/tile-face';
 
 import type { SchoolBidders } from '@/app/(workspace)/auctions/[auctionId]/_utils/bidders';
 import type { OwnBusiness } from '@/app/(workspace)/auctions/[auctionId]/_utils/names';
-import { runnerRows } from '../utils/runner-rows';
+import { runnerRows, type RunnerRow } from '../utils/runner-rows';
+import { isEachOnce } from '../utils/tile';
 import './firm-lines.css';
 
 export function FirmsFace({
@@ -24,6 +25,22 @@ export function FirmsFace({
       <>
         <TileNumber size='name'>기록 없음</TileNumber>
         <TileCaption>이 학교에는 아직 낙찰이 난 공고가 없어요</TileCaption>
+      </>
+    );
+  if (isEachOnce(winners))
+    return (
+      <>
+        <TileNumber size='name'>{groupDigits(winners.length)}곳</TileNumber>
+        <TileCaption>
+          {item} {groupDigits(notices)}건에서 한 번씩
+        </TileCaption>
+        <TileFigure>
+          <ul data-slot='firm-lines'>
+            {runnerRows(winners, businesses, 0).map((row) => (
+              <OnceRow key={row.party} row={row} />
+            ))}
+          </ul>
+        </TileFigure>
       </>
     );
   return (
@@ -67,5 +84,28 @@ export function FirmsFace({
         </ol>
       </TileFigure>
     </>
+  );
+}
+
+/** 모두 한 번씩이라 막대와 횟수를 두지 않고 업체 이름만 세운다. */
+function OnceRow({ row: { name, mine, kept } }: { readonly row: RunnerRow }) {
+  return (
+    <li
+      data-kept={kept || undefined}
+      data-tile-tone={mine ? 'sky' : undefined}
+      className='text-tile-ink'
+    >
+      <span
+        className={cn(
+          'flex h-full items-center rounded-nav px-2.5 text-table font-bold',
+          mine ? 'bg-tile-ground' : 'bg-tile-track'
+        )}
+      >
+        <span className='truncate'>
+          {name}
+          {mine ? <span className='sr-only'> 내 사업장</span> : null}
+        </span>
+      </span>
+    </li>
   );
 }

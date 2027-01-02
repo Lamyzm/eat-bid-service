@@ -3,9 +3,10 @@
 
 import { useEffect, useEffectEvent, useState } from 'react';
 
+import { typedBusinessNumber } from '@/entities/business/utils/business-number-field';
 import { useBoard } from '@/shared/ui/expand-board/expand-board';
 
-import { businessNumberFromHash, typedBusinessNumber } from '../utils/business-register';
+import { businessNumberFromHash } from '../utils/business-register';
 import { BUSINESS_TILE } from '../utils/tile';
 
 /** `turn`은 받은 횟수다. 같은 번호를 다시 받아도 폼을 새로 세우게 한다. 아직 받지 않았으면 빈 번호다. */

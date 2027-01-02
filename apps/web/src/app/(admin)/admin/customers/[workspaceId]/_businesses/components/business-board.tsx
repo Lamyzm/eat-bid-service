@@ -27,6 +27,8 @@ interface BusinessBoardProps {
   readonly slots: number | null;
   /** 서버가 읽은 시각이다. 날짜 글의 오늘을 여기서 정한다. */
   readonly asOf: string;
+  /** 사업장을 더하는 폼이다. 칸이 늘어도 적던 자리가 밀리지 않도록 칸 위에 선다. 체험 계정에만 있다. */
+  readonly adding?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -35,6 +37,7 @@ export function BusinessBoard({
   businesses,
   slots,
   asOf,
+  adding,
   children
 }: BusinessBoardProps) {
   const today = kstDateOf(Temporal.Instant.from(asOf));
@@ -54,6 +57,7 @@ export function BusinessBoard({
           </h2>
           <RemovedNotice ref={noticeRef} number={removedNumber} />
         </div>
+        {adding}
         {businesses.length === 0 ? (
           <p className='text-body text-ink-3'>등록한 사업장이 없어요</p>
         ) : null}

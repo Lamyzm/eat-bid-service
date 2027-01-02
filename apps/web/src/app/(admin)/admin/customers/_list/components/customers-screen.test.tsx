@@ -95,7 +95,7 @@ const read = (items: OperatorCustomerSummary[]): OperatorCustomerListRead => ({
 
 const customers = [named('7', '이나래'), named('8', '김가온')];
 
-function show() {
+function show(trialWorkspaceId: string | null = null) {
   const user = userEvent.setup();
   const screen = render(
     <NuqsTestingAdapter hasMemory>
@@ -103,6 +103,7 @@ function show() {
         <CustomersScreen
           initial={read(customers)}
           initialSearch={{ state: 'all', changed: 'all', sort: 'ends', page: 1 }}
+          trialWorkspaceId={trialWorkspaceId}
         />
       </QueryClientProvider>
     </NuqsTestingAdapter>
@@ -143,6 +144,18 @@ const extended = (workspaceId: string) => ({
   workspaceId,
   previousEndsAt: '2027-01-31T15:00:00Z',
   endsAt: '2027-04-30T15:00:00Z'
+});
+
+describe('체험 계정으로 가는 길', () => {
+  test('체험 계정이 있으면 목록 아래 링크가 그 계정의 화면을 열고, 없으면 링크가 없다', () => {
+    const { screen } = show('99');
+    const link = screen.getByRole('link', { name: '체험 계정' });
+    expect(link.getAttribute('href')).toBe('/admin/customers/99');
+    const list = screen.getByRole('list', { name: '고객' });
+    expect(list.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    expect(show().screen.queryByRole('link', { name: '체험 계정' })).toBeNull();
+  });
 });
 
 describe('좁은 화면의 고객 카드', () => {
