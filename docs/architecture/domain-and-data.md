@@ -675,7 +675,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - **이름(`contact_name`)은 그 번호로 전화해 찾을 사람이다.** 번호와 같은 행이라 번호를 지우면 함께 지워지고, 번호만 바꾸면 그대로다. 이름을 받기 전에
   만든 계정은 비어 있다. Google 이름(`app.auth_user.name`)이나 운영자가 붙인 `app.workspace.operator_name`과 서로 채우지 않는다.
-- 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+- 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`, 안심번호는 `0507-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정하고 DB check는
+  비었는지만 본다.
 - 이름과 전화번호는 로그와 `app.operator_event`(텔레그램 알림의 원천)에 남기지 않는다.
 
 #### 약관 동의 (`app.terms_consent`)
