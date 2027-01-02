@@ -30,23 +30,20 @@ async function openGuide(
   await page.waitForLoadState('networkidle');
 }
 
-test('로그인 없이 열리고 번호를 누르면 그 그림으로, 새 도움말로 옮긴 번호면 그 글로 간다', async ({
-  page
-}) => {
+test('로그인 없이 열리고 번호를 누르면 앞 번호까지 저마다 그 그림으로 간다', async ({ page }) => {
   await openGuide(page, LAPTOP);
   await expect(page.getByRole('heading', { level: 1, name: '사용 설명서' })).toBeVisible();
   const numbers = page
     .getByRole('navigation', { name: '사진 번호' })
     .getByRole('link', { name: /^\d+번$/ });
   await expect(numbers).toHaveCount(STEP_COUNT);
-  for (const no of [STEP_COUNT, 11, 9]) {
+  // 새 도움말로 옮긴 번호(1~7)도 설명서 안에서 누르면 그 그림을 보인다. 새 글로 이어지는 것은 그 번호로 처음 연 주소뿐이다.
+  for (const no of [STEP_COUNT, 5, 9]) {
     const link = numbers.nth(no - 1);
     await link.click();
     await expect(link).toHaveAttribute('aria-current', 'true');
     await expect(stepOf(page, no).getByRole('heading', { level: 4 })).toBeInViewport({ ratio: 1 });
   }
-  await numbers.nth(4).click();
-  await expect(page).toHaveURL(/\/help\/fill-amount$/);
 });
 
 for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
@@ -64,7 +61,9 @@ for (const width of [390, 768, 1024, 1366, 1920, 2560]) {
     });
     // 글꼴을 처음 받는 방문에서 줄이 다시 접히는 밀림은 #1659가 따로 본다. 여기서는 글꼴을 받아 둔 뒤 그림과 사진이 미는지만 잰다.
     await openGuide(page, { width, height: 900 });
-    await openGuide(page, { width, height: 900 });
+    // `#`이 붙은 같은 주소를 다시 열면 브라우저가 화면을 다시 읽지 않는다.
+    await page.reload();
+    await page.waitForLoadState('networkidle');
     for (let no = 1; no <= STEP_COUNT; no += 1)
       await stepOf(page, no).evaluate((step) => step.scrollIntoView({ block: 'center' }));
     await expect
