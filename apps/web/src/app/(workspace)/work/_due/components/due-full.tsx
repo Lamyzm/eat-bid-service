@@ -1,50 +1,46 @@
-/** @module 책임: 펼친 `오늘 마감` — 날짜마다의 막대와 그날의 시간마다의 막대 — 을 그린다. 막대를 누르면 그날(그 시각)에 마감하는 공고만 남고, 다시 누르면 풀린다. */
+/** @module 책임: 펼친 `오늘 마감` — 왼쪽 날짜 단추와 그날의 마감 시각 막대, 오른쪽 같은 조건의 공고 목록 — 을 잇는다. 날이나 시각을 누르면 그때 마감하는 공고만 남고, 다시 누르면 풀린다. */
 'use client';
 
-import type { CSSProperties } from 'react';
+import { customerStateCopy } from '@eatbid/state-words';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
+import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 import { Toggle } from '@/shared/ui/toggle';
 
 import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-face';
-import { ShowNotices } from '@/app/(workspace)/work/_components/show-notices';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
 import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
-import { dayName } from '@/app/(workspace)/work/_utils/day-text';
+import { monthDay, weekdayName } from '@/app/(workspace)/work/_utils/day-text';
 import { dueDays } from '../utils/present-days';
 import { dueHours } from '../utils/present-hours';
 import './due.css';
 
-export default function DueFull() {
+export default function DueFull({ list }: { readonly list: ReactNode }) {
   const state = useNoticeSummary();
   return (
     <ReadFull state={state}>
       {(summary, refreshing) => (
-        <div data-slot='due-full'>
-          <div data-slot='due-head'>
-            <p>날짜를 누르면 그날 마감되는 공고만 보여요</p>
-            <ShowNotices />
-          </div>
+        <TileFull>
           <Refreshing active={refreshing}>
-            <DueBars summary={summary} />
+            <DuePicker summary={summary} />
           </Refreshing>
-        </div>
+          {list}
+        </TileFull>
       )}
     </ReadFull>
   );
 }
 
-/** 좁은 창에서는 스물네 시간이 다 서지 못한다. 새벽의 빈 막대 대신 고른 시각이나 첫 마감 시각부터 보인다. */
-function showFirstHour(box: HTMLDivElement | null) {
-  const first =
-    box?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
-    box?.querySelector<HTMLElement>('[data-slot="toggle"]:not(:disabled)');
-  if (box && first)
-    box.scrollLeft += first.getBoundingClientRect().left - box.getBoundingClientRect().left;
+/** 고른 날이 줄 밖에 있으면 그 날부터 보인다. */
+function showPickedDay(row: HTMLDivElement | null) {
+  const day = row?.querySelector('[aria-pressed="true"]');
+  if (row && day)
+    row.scrollLeft += day.getBoundingClientRect().left - row.getBoundingClientRect().left;
 }
 
-function DueBars({
+function DuePicker({
   summary: {
     facets: { closingDays, closingHours },
     filter: { today },
@@ -54,78 +50,62 @@ function DueBars({
   readonly summary: NoticeSummary;
 }) {
   const { search, change } = useNoticeSearch();
-  const hoursOf = dayName(closingHours.day, today);
+  const shownDay = closingHours.day;
+  const date = monthDay(shownDay);
+  const hours = dueHours(closingHours, search.day === shownDay ? search.hour : null);
   return (
-    <>
-      <div data-slot='due-days' role='group' aria-label='마감일 고르기'>
-        {dueDays(closingDays, open.facets.closingDays, today).map(({ day, name, count, ratio }) => {
-          const picked = search.day === day;
-          return (
-            <DueBar
-              key={day}
-              label={`${name} ${formatCount(count)}`}
-              name={name}
-              count={count}
-              ratio={ratio}
-              picked={picked}
-              onPick={() => change({ day: picked ? null : day, hour: null })}
-            />
-          );
-        })}
+    <TileSide>
+      <div ref={showPickedDay} data-slot='due-days' role='group' aria-label='마감일 고르기'>
+        {dueDays(closingDays, open.facets.closingDays, { today, picked: search.day }).map(
+          ({ day, name, date, count }) => {
+            const picked = search.day === day;
+            return (
+              <Toggle
+                key={day}
+                aria-label={`${name} ${date} ${formatCount(count)}`}
+                data-shown={day === shownDay || undefined}
+                pressed={picked}
+                disabled={count === 0 && !picked}
+                onPressedChange={() => change({ day: picked ? null : day, hour: null })}
+                className='h-auto min-w-0 cursor-pointer flex-col gap-0 rounded-panel bg-tile-track p-0 text-tile-ink hover:bg-tile-mark hover:text-tile-ink aria-pressed:bg-tile-ink aria-pressed:text-tile-ground aria-pressed:hover:bg-tile-ink'
+              >
+                <span>{name}</span>
+                <b>
+                  {groupDigits(count)}
+                  <small>건</small>
+                </b>
+                <span>{date}</span>
+              </Toggle>
+            );
+          }
+        )}
       </div>
-      <h3>{hoursOf} 시간대별 마감</h3>
-      <div
-        key={closingHours.day}
-        ref={showFirstHour}
-        data-slot='due-hours'
-        role='group'
-        aria-label={`${hoursOf} 마감 시각 고르기`}
-      >
-        {dueHours(closingHours).map(({ hour, count, ratio }) => {
-          const picked = search.day === closingHours.day && search.hour === hour;
-          return (
-            <DueBar
+      <h3 data-slot='due-hours-title'>
+        {date} {weekdayName(shownDay)} 시각별 마감 건수
+      </h3>
+      {hours.length === 0 ? (
+        <p data-slot='due-none'>
+          {open.total === 0
+            ? customerStateCopy('block.empty.work').title
+            : customerStateCopy('block.empty.work-filtered', {}).title}
+        </p>
+      ) : (
+        <div data-slot='due-hours' role='group' aria-label={`${date} 마감 시각 고르기`}>
+          {hours.map(({ hour, count, ratio, picked }) => (
+            <Toggle
               key={hour}
-              label={`${hoursOf} ${hour}시 ${formatCount(count)}`}
-              name={`${hour}시`}
-              count={count}
-              ratio={ratio}
-              picked={picked}
-              onPick={() => change({ day: closingHours.day, hour: picked ? null : hour })}
-            />
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function DueBar({
-  label,
-  name,
-  count,
-  ratio,
-  picked,
-  onPick
-}: {
-  readonly label: string;
-  readonly name: string;
-  readonly count: number;
-  readonly ratio: number;
-  readonly picked: boolean;
-  readonly onPick: () => void;
-}) {
-  return (
-    <Toggle
-      aria-label={label}
-      pressed={picked}
-      disabled={count === 0 && !picked}
-      onPressedChange={onPick}
-      className='grid h-full cursor-pointer min-w-0 justify-stretch gap-0 rounded-control p-0 text-ink-1 hover:bg-press hover:text-ink-1 disabled:opacity-100 aria-pressed:bg-brand-weak aria-pressed:hover:bg-brand-weak-2'
-    >
-      <b>{count === 0 ? '' : groupDigits(count)}</b>
-      <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
-      <span>{name}</span>
-    </Toggle>
+              aria-label={`${date} ${hour}시 ${formatCount(count)}`}
+              pressed={picked}
+              onPressedChange={() => change({ day: shownDay, hour: picked ? null : hour })}
+              className='h-full w-full min-w-0 cursor-pointer rounded-control px-1.5 py-0 text-tile-ink hover:bg-tile-track hover:text-tile-ink aria-pressed:bg-panel aria-pressed:text-ink-1 aria-pressed:hover:bg-panel'
+            >
+              <span>{hour}시</span>
+              <i aria-hidden style={{ '--ratio': ratio } as CSSProperties} />
+              <b>{formatCount(count)}</b>
+            </Toggle>
+          ))}
+        </div>
+      )}
+    </TileSide>
   );
 }

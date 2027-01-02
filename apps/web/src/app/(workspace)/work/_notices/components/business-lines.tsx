@@ -3,6 +3,7 @@
 
 import type { CSSProperties } from 'react';
 
+import { LockedPercent } from '@/entities/own-value/components/locked-percent';
 import { useCopy } from '@/entities/own-value/hooks/use-copy';
 import { ownFace, type OwnFace } from '@/entities/own-value/utils/own-value';
 import { withoutPercent } from '@/shared/lib/number-format';
@@ -10,17 +11,19 @@ import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 
 import { absentText } from '@/app/(workspace)/work/_utils/absent-text';
+import { copyName } from '@/app/(workspace)/work/_utils/firm-line';
 import { enteredCount, type OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
 import { lineKey } from '../utils/past-notices';
-import { LockedPercent } from '@/app/(workspace)/work/_components/locked-percent';
 
 export function BusinessLines({
+  noticeId,
   lines,
   standing,
   biddable,
   isFixed,
   onPick
 }: {
+  readonly noticeId: string;
   readonly lines: readonly OwnLine[];
   readonly standing: OwnLine | undefined;
   readonly biddable: boolean;
@@ -31,7 +34,11 @@ export function BusinessLines({
   const { copied, copy } = useCopy();
   // 넣은 곳이 하나도 없으면 위의 제목이 한 번만 말한다.
   const isMixed = enteredCount(lines) > 0;
-  const done = lines.find((line) => copied === copyKey(line));
+  const isCopied = ({ businessId, own }: OwnLine) => {
+    const offer = ownFace(own, biddable).copy;
+    return offer !== null && copied === copyName(noticeId, businessId, offer.digits);
+  };
+  const done = lines.find(isCopied);
   const taken = done === undefined ? null : ownFace(done.own, biddable).copy;
   return (
     <>
@@ -44,7 +51,7 @@ export function BusinessLines({
         {lines.map((line) => {
           const { businessId, name, own } = line;
           const face = ownFace(own, biddable);
-          const isDone = copied === copyKey(line);
+          const isDone = line === done;
           return (
             <li key={lineKey(line)}>
               <Button
@@ -66,7 +73,8 @@ export function BusinessLines({
                   aria-label={`${name} 추천 ${face.copy.text} 복사`}
                   title='추천 복사'
                   onClick={() => {
-                    if (face.copy !== null) copy(face.copy.digits, copyKey(line));
+                    if (face.copy !== null)
+                      copy(face.copy.digits, copyName(noticeId, businessId, face.copy.digits));
                   }}
                 >
                   {isDone ? (
@@ -87,10 +95,6 @@ export function BusinessLines({
   );
 }
 
-/** 공고를 바꾸면 같은 사업장의 금액도 바뀐다. 금액까지 이름에 넣어 앞 금액의 표시가 남지 않게 한다. */
-const copyKey = (line: OwnLine) =>
-  `${lineKey(line)} ${line.own.offer.kind === 'value' ? line.own.offer.value.won : ''}`;
-
 function LineValue({
   face: { main, other, isEntered },
   isMixed,
@@ -106,7 +110,7 @@ function LineValue({
       return main.reason === 'outside-pass' ? (
         <span data-slot='line-value' data-offer>
           <b>
-            <LockedPercent />
+            <LockedPercent spoken={absentText(main.reason)} />
           </b>
         </span>
       ) : (

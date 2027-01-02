@@ -45,7 +45,7 @@ export function ReadFull<Value>({
       return <FullSkeleton onShown={IGNORE} />;
     case 'failed':
       return (
-        <div data-failed='read-failed'>
+        <div data-failed='read-failed' className='grid'>
           <ReadFailure subject={state.subject ?? '내용'} onRetry={state.retry} />
         </div>
       );

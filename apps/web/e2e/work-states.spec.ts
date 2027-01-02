@@ -2,7 +2,7 @@
  * @module 책임: 넣을 공고(`/work`, #1249)가 공고 0건, 넣은 기록 없음, 사업장 없음, 이용권 없음, 수집 늦음과 읽기 하나씩의 실패를 서로 다른 모습으로 말하고, 실패한
  * 자리만 다시 시도를 내며, 기본 거름을 모를 때 전국 목록으로 몰래 넓히지 않는지를 실제 브라우저에서 확인한다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import {
   card,
@@ -57,6 +57,21 @@ for (const account of ['3-zero', '1-zero', '0'])
     await expect(tile(page, 'area')).toHaveAttribute('data-expanded');
   });
 
+test('걸린 조건이 없으면 지역 칸의 조건 줄에 넘기는 단추가 뜨지 않는다', async ({ page }) => {
+  await openWork(page, { account: '3-zero', search: '?open=area' });
+  const row = page.locator('#main-content').getByRole('group', { name: '조건', exact: true });
+  await expect(row).toBeAttached();
+  await expect(row.getByRole('button')).toHaveCount(0);
+  // 단추는 끝의 표지가 줄 밖에 있으면 뜬다. 뜨기 전에 지나치지 않도록 표지의 자리를 먼저 본다.
+  const endOffset = await row.evaluate(
+    (node) =>
+      (node.lastElementChild?.getBoundingClientRect().left ?? Number.NEGATIVE_INFINITY) -
+      node.getBoundingClientRect().left
+  );
+  expect(endOffset).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('button', { name: '다음 조건 보기' })).toHaveCount(0);
+});
+
 test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이나 취소라고 말하고 다른 줄의 값은 그대로다', async ({
   page
 }) => {
@@ -79,7 +94,7 @@ test('값을 묻는 사이 마감된 공고는 그 줄과 카드에서 마감이
   const opener = page.locator(`[data-notice="${gone}"]`);
   const row = rows(page).filter({ has: opener });
   await expect(row.locator('[data-slot="notice-marks"]')).toHaveText('마감·취소');
-  await expect(rows(page).getByText('마감·취소')).toHaveCount(1);
+  await expect(rows(page).getByText('마감·취소').filter({ visible: true })).toHaveCount(1);
   await opener.click();
   await expect(card(page)).toContainText('마감됐거나 취소된 공고예요');
 });
@@ -178,17 +193,21 @@ test('이용권이 없으면 목록은 그대로 서고 값만 가려지며, 가
   page
 }) => {
   await openWork(page, { account: '3-nopass' });
-  await expect(page.locator('#main-content')).toContainText(
-    '이용권이 있으면 넣을 공고에 값이 나와요'
+  const passMissing = page.locator('#main-content [data-slot="pass-missing"]');
+  await expect(passMissing).toContainText('이용권이 있으면 eatbid 추천을 볼 수 있어요');
+  await expect(passMissing.getByRole('link', { name: '이용권 보기' })).toHaveAttribute(
+    'href',
+    '/account'
   );
-  await expect(page.locator('#main-content').getByRole('link', { name: '내 계정' })).toBeVisible();
   const locked = rows(page).locator('[data-slot="locked-percent"]');
   expect(await locked.count()).toBeGreaterThan(50);
   expect(new Set(await locked.allTextContents())).toEqual(new Set(['90.000']));
   // 가린 자리 말고 숫자가 선 곳은 내가 넣은 값뿐이다.
   await expect(rows(page).locator('li[data-mark="offer"]')).toHaveCount(0);
   // 처음 선 공고는 가려진 값이 있는 공고다.
-  await expect(card(page).locator('[data-slot="value-main"]')).toHaveText('이용권 없음');
+  const main = card(page).locator('[data-slot="value-main"]');
+  await expect(main).toContainText('이용권 없음');
+  await expect(main.locator('[data-slot="locked-percent"]')).toHaveText('90.000%');
   await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
 });
 
@@ -250,6 +269,30 @@ test('넣은 기록이 없는 계정이 100건 넘는 전국 공고를 처음 �
   await rereadAtOnce(page);
   await openWork(page, { account: '10-zero' });
   await expect(rows(page)).toHaveCount(100);
+  consoleErrors.expectNone();
+});
+
+test('사업장별 추천과 넣은 기록이 목록보다 먼저 와 있어도 서버와 브라우저의 첫 그림이 같다', async ({
+  page
+}) => {
+  const consoleErrors = collectConsoleErrors(page);
+  const answers = new Map<string, Parameters<Route['fulfill']>[0]>();
+  // 첫 방문의 답을 두었다가 다음 방문부터 곧바로 준다. 서버가 빠르면 큰 칸을 이어받기 전에 답이 와 있다.
+  await page.route('**/api/v1/me/**', async (route) => {
+    const url = route.request().url();
+    const kept = answers.get(url);
+    if (kept !== undefined) return route.fulfill(kept);
+    const response = await fetchRoute(route);
+    const answer = { response, body: await response.body() };
+    answers.set(url, answer);
+    await route.fulfill(answer);
+  });
+  await openWork(page);
+  for (let visit = 0; visit < 3; visit += 1) {
+    await expect(card(page)).toContainText('원');
+    await page.reload();
+    await workReady(page);
+  }
   consoleErrors.expectNone();
 });
 
@@ -362,6 +405,19 @@ test('값만 못 읽으면 줄은 불러오지 못했다고 말하고, 카드는
   );
 });
 
+test('사업장 목록을 못 읽으면 넓은 창의 카드도 누구의 것인지 모르는 금액을 세우지 않는다', async ({
+  page
+}) => {
+  await visit(page, '3-nofirm');
+  await expect(card(page)).toContainText('사업장을 불러오지 못했어요', GIVEN_UP);
+  await expect(card(page).getByRole('button', RETRY)).toBeVisible();
+  // 아래의 지난 낙찰은 누구의 것도 아닌 공개된 결과라 사업장을 몰라도 그대로 선다.
+  await expect(card(page).locator('[data-slot="value-main"]')).toHaveCount(0);
+  await expect(card(page).locator('[data-slot="value-money"]')).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: /복사$/ })).toHaveCount(0);
+  await expect(rows(page).first()).toBeVisible();
+});
+
 test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히지 않고 다시 시도를 낸다', async ({
   page
 }) => {
@@ -370,20 +426,17 @@ test('최근 넣은 지역과 품목을 못 읽으면 전국 목록으로 넓히
   await expect(rows(page)).toHaveCount(0);
 });
 
-test('좁은 창에서도 읽지 못한 작은 칸의 다시 시도를 누르면 칸이 펼쳐지지 않고 다시 읽는다', async ({
+test('좁은 창에서는 다시 시도가 목록에만 서고, 읽지 못한 작은 칸은 수 자리를 비워 둔다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await visit(page, '3-norecent');
-  const area = tile(page, 'area');
-  const retry = area.getByRole('button', RETRY);
+  const retry = page.locator('#main-content').getByRole('button', RETRY);
   await expect(retry).toBeVisible(GIVEN_UP);
-  await retry.hover();
-  await expect(area.locator('[data-slot="tile-body"]')).toHaveCSS('translate', '0px -2px');
+  await expect(tile(page, 'list').getByRole('button', RETRY)).toBeVisible();
   const asked = page.waitForRequest('**/api/v1/me/bid-history-summary*');
   await retry.click();
   await asked;
-  await expect(area).not.toHaveAttribute('data-expanded');
 });
 
 test('다른 학교의 기록을 읽는 동안 앞 학교의 지난 낙찰값을 새 학교의 것처럼 남기지 않는다', async ({

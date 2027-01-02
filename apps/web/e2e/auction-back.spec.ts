@@ -249,8 +249,10 @@ const ENTRANCES = [
 async function openTwoTiles(page: Page) {
   await expect(page).toHaveURL(/\/auctions\/\d+/);
   for (const id of ['past', 'region'] as const) {
-    await hydrated(toggle(page, id), { timeout: 30_000 });
-    await toggle(page, id).click();
+    // 새 탭에서는 서버가 흘려보낸 숨은 사본(`<div hidden id="S:…">`)이 잠깐 함께 남는다.
+    const shown = toggle(page, id).filter({ visible: true });
+    await hydrated(shown, { timeout: 30_000 });
+    await shown.click();
     await expect(page).toHaveURL(new RegExp(`open=${id}`));
   }
 }

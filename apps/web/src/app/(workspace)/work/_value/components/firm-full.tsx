@@ -10,9 +10,10 @@ import { formatCount } from '@/shared/lib/number-format';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { useInnerStep } from '@/shared/ui/expand-board/expand-board';
 import { TileFull, TileSheet } from '@/shared/ui/expand-board/tile-full';
-import { useDrawLimit } from '@/shared/ui/expand-board/use-draw-limit';
+import { useDrawLimit, type DrawnRows } from '@/shared/ui/expand-board/use-draw-limit';
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { CellFailure } from '@/app/(workspace)/work/_components/cell-failure';
 import { MarkLegend } from '@/app/(workspace)/work/_components/mark-legend';
 import { Refreshing } from '@/app/(workspace)/work/_components/read-face';
 import type { NoticeBusiness } from '@/app/(workspace)/work/_utils/businesses';
@@ -25,7 +26,6 @@ import { firmNote } from '../utils/firm-note';
 import type { FirmView } from '../utils/firm-view';
 import { dayTallies, type FirmCounts } from '../utils/present-firms';
 import { VALUE_TILE } from '../utils/tile';
-import { CountsFailure } from './counts-failure';
 import { FirmList } from './firm-list';
 import { FirmSide } from './firm-side';
 import { FirmTable } from './firm-table';
@@ -52,7 +52,6 @@ interface FirmViewProps {
 /** 사업장 단추가 모인 곳에 단다. 표와 목록을 오갈 때 초점이 여기서 그 사업장을 찾는다. */
 type NamesRef = (element: HTMLElement | null) => void;
 type KeptScrollRef = ReturnType<typeof useKeptScroll>;
-type DrawnRows = ReturnType<typeof useDrawLimit>;
 
 export interface FirmFullProps extends FirmViewProps {
   readonly view: FirmView;
@@ -152,7 +151,7 @@ function FirmPanes({
   Pick<Extract<FirmView, { kind: 'firm' }>, 'businessId' | 'back'> & {
     readonly names: NamesRef;
   }) {
-  const name = firms.find((firm) => firm.businessId === businessId)?.name ?? '사업장';
+  const name = firms.find((firm) => firm.businessId === businessId)?.shortName ?? '사업장';
   return (
     <>
       <FirmSide
@@ -208,7 +207,7 @@ function enteredCount(counts: ReadState<FirmCounts>, businessId: string): number
 /** 공고를 못 읽은 것은 줄 자리가 말한다. 여기서는 줄이 섰는데 수만 못 읽었을 때를 말한다. */
 function countsFailure(state: ReadState<FirmBoard>, counts: ReadState<FirmCounts>) {
   return state.kind === 'ready' && counts.kind === 'failed' ? (
-    <CountsFailure subject={counts.subject ?? '공고 수'} onRetry={counts.retry} />
+    <CellFailure subject={counts.subject ?? '공고 수'} onRetry={counts.retry} />
   ) : null;
 }
 

@@ -51,14 +51,14 @@ export function BoardRow({ share, children }: ShareProps) {
 }
 
 /**
- * 휴대폰(두 칸 폭)에서의 크기다. 반 폭 한 줄, 전체 폭 한 줄, 전체 폭 두 줄이고, 길이로 주면 전체 폭에 그 높이다. 칸 안의 것은 칸 크기를 물어 놓이므로 높이를
- * 내용에 맡기지 않는다.
+ * 휴대폰(두 칸 폭)에서의 크기다. 반 폭 한 줄, 전체 폭 한 줄, 전체 폭 두 줄이고, 길이로 주면 전체 폭에 그 높이다. `none`은 휴대폰에 접힌 칸을 두지 않는다.
+ * 칸 안의 것은 칸 크기를 물어 놓이므로 높이를 내용에 맡기지 않는다.
  */
-export type PhoneSize = 'half' | 'full' | 'tall' | `${number}rem`;
+export type PhoneSize = 'half' | 'full' | 'tall' | 'none' | `${number}rem`;
 
 /** 높이를 길이로 준 칸은 이름이 `long`이고 그 길이를 변수로 받는다(`expand-board.css`). */
 function phoneCell(phone: PhoneSize, share: number) {
-  return phone === 'half' || phone === 'full' || phone === 'tall'
+  return phone === 'half' || phone === 'full' || phone === 'tall' || phone === 'none'
     ? { 'data-phone': phone, style: shareStyle(share) }
     : {
         'data-phone': 'long',

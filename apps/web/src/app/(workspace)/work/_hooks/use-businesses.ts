@@ -1,4 +1,4 @@
-/** @module 책임: 등록 사업장 목록을 넣을 공고가 쓰는 이름과 차례로 돌려준다. 목록을 못 읽으면 빈 목록이고, 칸은 이름 자리에 `사업장`을 쓴다. */
+/** @module 책임: 등록 사업장 목록을 넣을 공고가 쓰는 이름과 차례로 돌려준다. 목록을 못 읽으면 빈 목록이다. */
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
@@ -24,8 +24,11 @@ export interface NoticeBusinesses {
 export function useBusinessesEnd(): ReadEnd {
   const { scope } = useNoticeScope();
   const { data, isPending, refetch } = useQuery(accountQueries.businesses(scope));
-  if (data !== undefined) return { kind: 'ready' };
-  return isPending ? { kind: 'pending' } : { kind: 'failed', retry: () => void refetch() };
+  const isRead = data !== undefined;
+  return useMemo(() => {
+    if (isRead) return { kind: 'ready' };
+    return isPending ? { kind: 'pending' } : { kind: 'failed', retry: () => void refetch() };
+  }, [isRead, isPending, refetch]);
 }
 
 export function useNoticeBusinesses(): NoticeBusinesses {

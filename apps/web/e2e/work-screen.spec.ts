@@ -150,11 +150,9 @@ test('마감일 막대를 누르면 그날만, 시각 막대를 누르면 그 �
   await day.click();
   await expect(day).toHaveAttribute('aria-pressed', 'true');
   await workReady(page);
-  await expect(tile(page, 'due').getByRole('button', { name: /^공고 .*보기$/ })).toHaveText(
-    `공고 ${items(onDay)} 보기`
-  );
+  // 누르는 대로 오른쪽 목록이 바뀐다.
+  await expectListed(page, onDay);
   const hours = tile(page, 'due').getByRole('group', { name: /마감 시각 고르기$/ });
-  await expect(hours.getByRole('button')).toHaveCount(24);
   const each = await Promise.all((await hours.getByRole('button').all()).map(countOf));
   expect(each.reduce((sum, count) => sum + count, 0)).toBe(onDay);
 
@@ -165,9 +163,7 @@ test('마감일 막대를 누르면 그날만, 시각 막대를 누르면 그 �
   await expect.poll(() => new URL(page.url()).searchParams.get('hour')).not.toBeNull();
   await workReady(page);
   const url = new URL(page.url());
-  await tile(page, 'due')
-    .getByRole('button', { name: /^공고 .*보기$/ })
-    .click();
+  await page.keyboard.press('Escape');
   await expectTotal(page, {
     ...RECENT,
     closesOn: url.searchParams.get('day')!,
@@ -184,7 +180,7 @@ test('김해시를 고르면 경남 전체 제한 공고가 함께 나오고, �
   await openWork(page, { search: `?area=all&open=area` });
   // 이름표가 도형을 덮고 누름을 대신 받는다. 사람이 누르는 그 자리를 그대로 누른다.
   await sidoButton(page, '경남').click({ force: true });
-  const sigungus = tile(page, 'area').getByRole('group', { name: '시군구 고르기' });
+  const sigungus = tile(page, 'area').getByRole('list', { name: '경남 시군구 고르기' });
   const gimhae = sigungus.getByRole('button', { name: /^김해시 / });
   const promised = await gimhae.locator('b').innerText();
   await gimhae.click();
@@ -221,11 +217,11 @@ test('김해시를 고르면 경남 전체 제한 공고가 함께 나오고, �
 test('품목은 여럿을 함께 고르고, 품목 미표시는 수를 보인 채 눌러 더한다', async ({ page }) => {
   await openWork(page, { search: '?open=item&item=all' });
   const group = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
-  const meat = group.getByRole('button', { name: /^육류 / });
+  const meat = group.getByRole('checkbox', { name: /^육류 / });
   const alone = await countOf(meat);
   expect(alone).toBe(recount({ ...RECENT_AREAS, items: ['육류'] }).length);
   await meat.click();
-  await group.getByRole('button', { name: /^수산물 / }).click();
+  await group.getByRole('checkbox', { name: /^수산물 / }).click();
   await workReady(page);
   const picked = { ...RECENT_AREAS, items: ['수산물', '육류'] as const };
   const query = { ...picked, items: [...picked.items] };
@@ -261,7 +257,7 @@ test('처음 거름에 품목을 더하면 직접 고른 것이 되어 품목 �
 }) => {
   await openWork(page, { search: '?open=item' });
   const group = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
-  await group.getByRole('button', { name: /^수산물 / }).click();
+  await group.getByRole('checkbox', { name: /^수산물 / }).click();
   await workReady(page);
   await page.keyboard.press('Escape');
   const picked: NoticeNarrowing = { ...RECENT_AREAS, items: ['육류', '가금류', '수산물'] };

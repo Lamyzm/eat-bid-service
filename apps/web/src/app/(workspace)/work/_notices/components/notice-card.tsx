@@ -14,13 +14,14 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { schoolOf } from '@/app/(workspace)/work/_utils/present-notices';
 import { useCardMode } from '../hooks/use-card-mode';
 import { useSettled } from '../hooks/use-school-record';
-import type { NoticeOwn, OwnLine } from '@/app/(workspace)/work/_utils/notice-own';
+import { standingLine, type NoticeOwn } from '@/app/(workspace)/work/_utils/notice-own';
 import { presentDeadline } from '../utils/present-deadline';
 import { cardFacts } from '../utils/present-facts';
 import { BusinessLines } from './business-lines';
 import { CardRecords } from './card-records';
 import { CardTop } from './card-top';
 import { FrequentBidders } from './frequent-bidders';
+import { NoticeTitle } from './notice-title';
 import { PastWins } from './past-wins';
 
 /** 자주 넣는 업체의 줄 수다. 나란히 설 때는 높이에 맞는 만큼만 보인다(notice-card.css). */
@@ -28,20 +29,20 @@ const BIDDERS = { tabs: 8, below: 8, both: 20 } as const;
 
 export function NoticeCard({
   notice,
-  title,
+  heading,
   own,
-  standing,
+  pickedId,
   firms,
   today,
   asOf,
   onPick
 }: {
   readonly notice: OpenAuction;
-  /** 옆 카드와 아래 판의 제목 부품이 다르다. */
-  readonly title: ReactNode;
+  /** 학교 이름을 감싸는 제목 부품이다. 옆 카드와 아래 판이 다르다. */
+  readonly heading: (title: ReactNode) => ReactNode;
   readonly own: NoticeOwn;
-  /** 값을 크게 세울 사업장의 줄이다. */
-  readonly standing: OwnLine | undefined;
+  /** 값을 크게 세울 사업장이다. 고르지 않았으면 null이고 `standingLine`이 정한다. */
+  readonly pickedId: string | null;
   readonly firms: number;
   readonly today: string;
   readonly asOf: string;
@@ -54,11 +55,12 @@ export function NoticeCard({
   const organizationId = settled.organization?.organizationId ?? null;
   const deadline = presentDeadline(notice, today, now);
   const lines = own.kind === 'ready' ? own.lines : null;
+  const standing = lines === null ? undefined : standingLine(lines, pickedId);
   const { subject, isTitle, rest } = cardFacts(notice);
   return (
     <>
       <header data-slot='card-head'>
-        {title}
+        {heading(<NoticeTitle notice={notice} businessId={standing?.businessId ?? null} />)}
         <p data-slot='card-facts' data-titled={isTitle || undefined}>
           <span title={subject}>{subject},</span>
           <span>{rest}</span>
@@ -93,6 +95,7 @@ export function NoticeCard({
             ) : null
           ) : (
             <BusinessLines
+              noticeId={notice.auctionAttemptId}
               lines={lines}
               standing={standing}
               biddable={!deadline.isOver}

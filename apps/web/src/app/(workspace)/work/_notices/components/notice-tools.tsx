@@ -50,15 +50,15 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
           {summary === null ? (
             '마감 전'
           ) : (
-            <>
+            // 거름을 바꾼 뒤의 공고 수를 읽기 도구도 듣는다.
+            <span role='status' aria-busy={refreshing}>
               {listName(summary)}{' '}
               <HeldCount
-                count={formatCount(summary.total)}
+                // 이름은 누르는 즉시 새 거름을 따른다. 앞 거름의 수를 그 옆에 두면 틀린 건수가 된다.
+                count={refreshing ? '' : formatCount(summary.total)}
                 most={formatCount(Math.max(summary.open.total, summary.total))}
-                aria-busy={refreshing}
-                className='transition-opacity aria-busy:opacity-60'
               />
-            </>
+            </span>
           )}
         </h3>
         <MoreConditions
@@ -82,6 +82,7 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
         {hasConditions(search) && !isWide ? (
           <Button
             variant='ghost'
+            data-slot='notices-reset'
             className='h-8 px-2 text-label text-ink-2 max-lg:h-11'
             aria-label='조건 초기화'
             onClick={toFirst}
@@ -89,9 +90,9 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
             초기화
           </Button>
         ) : null}
-        {/* 공고가 없으면 색으로 말하는 칸도 없다. */}
-        {firms > 1 && summary?.total !== 0 ? <MarkLegend marks={LEGEND} /> : null}
       </header>
+      {/* 공고가 없으면 색으로 말하는 칸도 없다. */}
+      {firms > 1 && summary?.total !== 0 ? <MarkLegend marks={LEGEND} /> : null}
       <NoticeConditions pickArea={pickArea} onReset={written.reset} />
     </>
   );

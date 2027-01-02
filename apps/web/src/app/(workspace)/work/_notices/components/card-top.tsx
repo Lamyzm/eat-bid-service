@@ -86,14 +86,20 @@ function Value({
     case 'failed':
       return (
         <div data-failed='read-failed'>
-          <ReadFailure subject='eatbid 값' onRetry={own.retry} />
+          <ReadFailure subject={own.subject ?? 'eatbid 값'} onRetry={own.retry} />
         </div>
       );
     case 'ready':
       return standing === undefined ? null : (
         <OfferValue
           name={standing.name}
-          face={offerFace(standing.own, { isTinted: true, biddable, floorRate, words: WORDS })}
+          face={offerFace(standing.own, {
+            isTinted: true,
+            biddable,
+            floorRate,
+            words: WORDS,
+            blursLocked: true
+          })}
           hasBelow
         />
       );

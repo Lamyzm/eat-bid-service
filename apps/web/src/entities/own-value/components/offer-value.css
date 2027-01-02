@@ -42,6 +42,9 @@
     &[data-offer] {
       color: var(--eb-tile-blue-offer);
     }
+    > [data-slot='locked-percent'] {
+      color: var(--tile-sub);
+    }
   }
   [data-slot='value-money'] {
     display: flex;

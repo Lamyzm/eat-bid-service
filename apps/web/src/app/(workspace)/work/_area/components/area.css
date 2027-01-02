@@ -3,19 +3,56 @@
 @layer theme, base, components, utilities;
 
 @layer components {
-  [data-tile='area']:not([data-expanded]) [data-slot='tile-figure'][data-slot] {
-    position: absolute;
-    inset: 2.25rem 0.75rem 0.75rem auto;
-    width: 46%;
-    padding: 0;
+  [data-tile='area']:not([data-expanded]):has([data-slot='area-picture']) {
+    [data-slot='tile-figure'][data-slot] {
+      position: absolute;
+      inset: 2.25rem 0.75rem 0.75rem auto;
+      width: 46%;
+      padding: 0;
+    }
+    [data-slot='tile-number'][data-slot] {
+      display: -webkit-box;
+      max-width: 62%;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: normal;
+      word-break: keep-all;
+    }
   }
-  [data-tile='area']:not([data-expanded]) [data-slot='tile-number'][data-slot] {
-    display: -webkit-box;
-    max-width: 62%;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    white-space: normal;
-    word-break: keep-all;
+  /* 한 시도의 시군구 타일이다. 칸이 낮아 숫자가 들어가지 않으면 짙은 타일만 남는다. */
+  [data-slot='area-seats'] {
+    display: grid;
+    height: min(100%, calc(var(--rows) * 2.5rem));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    gap: 0.1875rem;
+    > li {
+      display: grid;
+      place-items: center;
+      container: seat / size;
+      border-radius: 0.25rem;
+      background-color: var(--tile-track);
+      opacity: 0.7;
+      &[data-lit] {
+        background-color: var(--tile-mark);
+        opacity: 1;
+      }
+    }
+    &[data-whole] > li {
+      opacity: 1;
+    }
+    b {
+      color: var(--eb-tile-sky);
+      font-size: 0.8125rem;
+      line-height: 1;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  @container seat (height < 0.875rem) {
+    [data-slot='area-seats'] b {
+      display: none;
+    }
   }
   [data-slot='area-picture'] {
     width: 100%;
@@ -23,42 +60,108 @@
   }
 
   /* ── 펼친 칸 ── */
-  [data-slot='area-buttons'] {
+  [data-slot='area-picker'] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.625rem;
+    outline: none;
+  }
+  [data-slot='area-head'] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    > b {
+      font-size: 1.125rem;
+    }
+  }
+  [data-slot='seat-grid'] {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10.25rem, 1fr));
-    gap: 0.4375rem;
-    padding: 0.125rem 0.625rem 0.25rem;
+    min-height: 0;
+    max-height: calc(var(--rows) * 6rem);
+    flex: 1;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    gap: 0.3125rem;
+    > li {
+      min-width: 0;
+      min-height: 0;
+      border-radius: 0.75rem;
+      /* 이름을 아직 모르는 자리도 비워 두지 않는다. */
+      &:empty {
+        background-color: var(--eb-tile-open);
+        opacity: 0.5;
+      }
+    }
     span {
+      max-width: 100%;
       overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 0.8125rem;
+      line-height: 1.35;
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
-    [aria-pressed='false'] > b {
-      color: var(--eb-ink-3);
-    }
-  }
-  [data-slot='area-recent'] {
-    margin: 1.125rem 0 0.875rem;
-    > h4 {
-      padding-inline: 0.625rem;
-      font-size: 1rem;
-      line-height: 1.5rem;
-      font-weight: 700;
-    }
-    > p {
-      padding: 0 0.625rem 0.5rem;
-      color: var(--eb-ink-3);
-      font-size: 0.875rem;
-      line-height: 1.45;
+    b {
+      font-size: 1.125rem;
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.02em;
     }
   }
-  [data-slot='area-none'] {
-    padding: 0.5rem 0.625rem;
-    color: var(--eb-ink-3);
-    font-size: 0.9375rem;
+  [data-slot='area-note'] {
+    flex: none;
+    color: var(--tile-sub);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+  /* 크고 높은 창에서는 타일과 글을 함께 키워 남는 높이를 쓴다. */
+  @media (width >= 1800px) and (height >= 1000px) {
+    [data-slot='seat-grid'] {
+      max-height: calc(var(--rows) * 9rem);
+      span {
+        font-size: 1rem;
+      }
+      b {
+        font-size: 1.5rem;
+      }
+    }
   }
   @variant max-lg {
-    [data-slot='area-buttons'] {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    [data-slot='seat-grid'] {
+      max-height: none;
+      flex: none;
+      grid-template-rows: repeat(var(--rows), 3rem);
+    }
+    [data-slot='seat-grid'] b {
+      font-size: 1rem;
+    }
+  }
+  /* 눕힌 휴대폰이다. 타일을 더 낮출 수 없어 넘치는 만큼 고르기가 제 안에서 스크롤한다. */
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-slot='area-picker'] {
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      /* 가장자리 단추의 초점 테두리가 잘리지 않게 한다. */
+      margin: -0.25rem;
+      padding: 0.25rem;
+      scrollbar-width: thin;
+    }
+  }
+  /* 그 가운데 좁은 것이다. 일곱 열로 서는 시도의 세 글자 이름이 타일을 넘치지 않게 타일에 폭을 준다. */
+  @media (640px <= width < 800px) and (height < 576px) {
+    [data-tile='area'][data-expanded]:has([data-notice-beside]) [data-slot='tile-full'] {
+      grid-template-columns: 6fr 7fr;
+    }
+    [data-slot='seat-grid'] {
+      gap: 0.1875rem;
+      span {
+        font-size: 0.75rem;
+        letter-spacing: -0.05em;
+      }
     }
   }
 }

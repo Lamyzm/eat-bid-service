@@ -11,15 +11,20 @@ export interface RowFacts {
   readonly rest: string;
   readonly base: string;
   readonly floor: string;
+  /** 지역을 적을 폭이 없는 줄에서 `rest`를 대신한다. 값을 넣을 때 보는 하한율이 선다. */
+  readonly rate: string;
 }
 
 export function rowFacts(line: NoticeLine): RowFacts {
   const { subject, brief, areas, change, baseAmount, floorRate } = line;
+  const floor = `하한율 ${floorRate}`;
+  const withChange = (fact: string) => (change === null ? fact : `${fact}, ${change}`);
   return {
     subject,
     brief,
-    rest: ` ${[areas === UNKNOWN ? '지역 모름' : areas, ...(change === null ? [] : [change])].join(', ')}`,
+    rest: withChange(areas === UNKNOWN ? '지역 모름' : areas),
     base: baseText(baseAmount),
-    floor: `하한율 ${floorRate}`
+    floor,
+    rate: withChange(floor)
   };
 }

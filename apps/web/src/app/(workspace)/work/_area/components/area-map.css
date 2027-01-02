@@ -2,8 +2,10 @@
 @layer components {
   [data-slot='area-map'] {
     display: grid;
+    /* 지도는 자리의 크기에 맞춰 선다. 남는 높이가 없는 창에서는 높이를 받는다. */
+    height: var(--side-picture-height, auto);
     min-height: 0;
-    flex: 1;
+    flex: var(--side-flex, 1);
     place-items: center;
     margin-inline: -0.75rem -0.5rem;
     container: area-map / size;

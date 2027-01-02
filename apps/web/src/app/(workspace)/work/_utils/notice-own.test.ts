@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { NoticeValueRowWire } from '@eatbid/contracts/api/v1/me';
 
-import { canEnter, enteredCount, ownLines, standingLine } from './notice-own';
+import { canEnter, enteredCount, ownLines, standingLine, unknownOwner } from './notice-own';
 
 const value = (rate: string, amount: string) => ({
   state: 'value',
@@ -118,5 +118,16 @@ describe('공고 하나의 사업장 줄(notice-own)', () => {
     );
     expect(canEnter(lines)).toBe(false);
     expect(standingLine(lines, null)?.businessId).toBe('1');
+  });
+
+  test('등록한 사업장을 모르는 동안은 값도 읽지 못한 것으로 둔다', () => {
+    const retry = () => {};
+    expect(unknownOwner({ kind: 'pending' })).toEqual({ kind: 'waiting' });
+    expect(unknownOwner({ kind: 'failed', retry })).toEqual({
+      kind: 'failed',
+      subject: '사업장',
+      retry
+    });
+    expect(unknownOwner({ kind: 'ready' })).toBeNull();
   });
 });

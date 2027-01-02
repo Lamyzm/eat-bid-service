@@ -1,0 +1,9 @@
+/* 가린 값이다(#1557). 글자가 클수록 더 흐려야 자리값이 읽히지 않는다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-slot='locked-percent'] {
+    filter: blur(max(4px, 0.16em));
+    user-select: none;
+  }
+}

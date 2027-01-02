@@ -6,11 +6,12 @@
 
 import { startTransition, useCallback, useState } from 'react';
 
-/** 목록이 흐르는 상자다. 휴대폰에서는 자료 판이 아니라 칸 전체가 흐르기도 한다(`phoneFlow`). */
+/** 목록을 담고 흐르는 가장 가까운 상자다. 휴대폰에서는 자료 판이 아니라 칸 전체가 흐르기도 한다(`phoneFlow`). */
 function scrollerOf(end: HTMLElement): Element | null {
-  const sheet = end.closest('[data-slot=tile-sheet-scroll]');
-  if (sheet === null || getComputedStyle(sheet).overflowY !== 'visible') return sheet;
-  return sheet.closest('[data-slot=tile-body]');
+  for (let box = end.parentElement; box !== null; box = box.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
+  }
+  return null;
 }
 
 /**
@@ -49,3 +50,5 @@ export function useDrawLimit(atOnce: number, of: string | null = null) {
   );
   return { limit, end, drawMore };
 }
+
+export type DrawnRows = ReturnType<typeof useDrawLimit>;

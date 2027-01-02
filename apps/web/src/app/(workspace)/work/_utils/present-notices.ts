@@ -22,7 +22,8 @@ export interface NoticeLine {
 export const UNKNOWN = '모름';
 const REBID = '003';
 const AMENDED = '001';
-const NO_ITEM = '품목 미표시';
+/** 품목이 적히지 않은 공고를 부르는 이름이다. */
+export const NO_ITEM = '품목 미표시';
 /** 좁은 줄에 이름을 다 적는 품목 수다. */
 const ITEMS_SHOWN = 2;
 

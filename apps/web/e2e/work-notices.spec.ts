@@ -437,6 +437,8 @@ test('홈과 공고 상세를 오가도 목록과 카드, 홈의 시계 칸이 �
     await workReady(page);
     await tab(page, '지난 낙찰').click();
     await workReady(page);
+    // 그림은 낙찰값을 읽은 뒤에 선다.
+    await expect(page.locator('[data-tile="list"] [data-slot="place-plot"]')).toBeVisible();
     return Promise.all(
       ['notice-day', 'notice-row', 'notice-value', 'value-main', 'place-plot'].map((slot) =>
         faces(page, `[data-tile="list"] [data-slot="${slot}"]`)

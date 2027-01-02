@@ -2,6 +2,7 @@
 import type { AuctionItemAtom, OpenAuctionFacets } from '@eatbid/contracts/api/v1/auctions';
 
 import { itemsName, type ItemScope } from '@/entities/open-notice/utils/items';
+import { NO_ITEM } from '@/app/(workspace)/work/_utils/present-notices';
 
 export interface ItemBar {
   readonly item: AuctionItemAtom;
@@ -25,11 +26,34 @@ export function itemBars(
     }));
 }
 
-/** 접힌 칸에는 몇 줄만 선다. 고른 품목이 줄 밖으로 밀리지 않게 앞에 세운다. */
-export const pickedFirst = (bars: readonly ItemBar[]): readonly ItemBar[] => [
-  ...bars.filter(({ picked }) => picked),
-  ...bars.filter(({ picked }) => !picked)
-];
+export interface ItemLine {
+  readonly name: string;
+  readonly count: number;
+  readonly ratio: number;
+  /** 지금 목록에 들어 있는 품목이다. */
+  readonly picked: boolean;
+}
+
+/** 접힌 칸에는 몇 줄만 선다. 지금 목록에 든 품목과 함께 보는 `품목 미표시`를 앞에 세운다. 품목을 고르지 않았으면 모두 목록에 들어 있다. */
+export function itemLines(
+  facets: Pick<OpenAuctionFacets, 'items' | 'itemUnobserved'>,
+  scope: ItemScope
+): readonly ItemLine[] {
+  const filtering = scope.picked.length > 0;
+  const lines = itemBars(facets, scope.picked).map(({ item, count, ratio, picked }) => ({
+    name: item,
+    count,
+    ratio,
+    picked: picked || !filtering
+  }));
+  const { count, ratio } = unknownBar(facets, scope);
+  const unknown = { name: NO_ITEM, count, ratio, picked: scope.unknown || !filtering };
+  return [
+    ...lines.filter(({ picked }) => picked),
+    ...(unknown.picked && count > 0 ? [unknown] : []),
+    ...lines.filter(({ picked }) => !picked)
+  ];
+}
 
 export const itemFaceName = (picked: readonly AuctionItemAtom[]): string =>
   itemsName(picked) ?? '전체';

@@ -1,8 +1,6 @@
 /** @module 책임: 사업장별 추천에서 건수를 적는 글을 정한다. 아직 다 읽지 못해 셀 수 없는 수는 적지 않고, 읽은 데까지만 센 수는 어디까지 세었는지 함께 적는다. */
 import { formatCount } from '@/shared/lib/number-format';
 
-import type { CountedPart } from './present-firms';
-
 export interface FirmNoteCounts {
   /** 지금 거름에 맞는 공고 전체의 수다. */
   readonly total: number;
@@ -21,7 +19,3 @@ export function firmNote({ total, today, entered }: FirmNoteCounts): string {
     .filter((part) => part !== null)
     .join(', ');
 }
-
-/** 사업장마다의 수를 어디까지 세었는지 적는다. */
-export const countedNote = ({ counted, hasMore }: CountedPart): string =>
-  `${hasMore ? '마감이 빠른' : '불러온'} ${formatCount(counted)} 기준`;

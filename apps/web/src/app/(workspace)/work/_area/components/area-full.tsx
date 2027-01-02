@@ -1,121 +1,81 @@
-/** @module 책임: 펼친 `참가 제한 지역` — 왼쪽 시도 지도, 오른쪽 그 시도의 시군구와 최근 넣은 지역 — 을 잇는다. 누른 지역은 바로 목록의 조건이 되고 주소에만 남는다. */
+/** @module 책임: 펼친 `참가 제한 지역` — 왼쪽 한 시도의 시군구 타일이나 시도를 고르는 지도, 오른쪽 같은 조건의 공고 목록 — 을 잇는다. 누른 지역은 바로 목록의 조건이 되고 주소에만 남는다. */
 'use client';
 
-import { customerStateCopy } from '@eatbid/state-words';
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
-import { formatCount, groupDigits } from '@/shared/lib/number-format';
-import { Button } from '@/shared/ui/button';
-import { TileFull, TileSheet, TileSide } from '@/shared/ui/expand-board/tile-full';
-import { Toggle } from '@/shared/ui/toggle';
+import { TileFull, TileSide } from '@/shared/ui/expand-board/tile-full';
 
 import { ReadFull, Refreshing } from '@/app/(workspace)/work/_components/read-face';
-import { SheetFoot } from '@/app/(workspace)/work/_components/show-notices';
+import { useNationwideAreas } from '@/app/(workspace)/work/_hooks/use-nationwide-areas';
 import { useNoticeSearch } from '@/app/(workspace)/work/_hooks/use-notice-search';
 import { useNoticeSummary } from '@/app/(workspace)/work/_hooks/use-notice-summary';
-import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
-import type { Area } from '@/entities/open-notice/utils/areas';
 import { areaToggle } from '@/app/(workspace)/work/_utils/notice-change';
-import {
-  areaButtons,
-  countNote,
-  firstSido,
-  recentButtons,
-  sidoViews,
-  type AreaButton
-} from '../utils/present-area-full';
+import { nationalAreas } from '@/entities/open-notice/utils/areas';
+import type { NoticeSummary } from '@/entities/open-notice/utils/notice-summary';
+import { firstSido, sidoBoard, sidoViews, unknownArea } from '../utils/present-area-full';
 import { AreaMap } from './area-map';
+import { AreaSeats } from './area-seats';
 import './area.css';
 
-export default function AreaFull() {
+export default function AreaFull({ list }: { readonly list: ReactNode }) {
   const state = useNoticeSummary();
   return (
     <ReadFull state={state}>
-      {(summary, refreshing) => <AreaPicker summary={summary} refreshing={refreshing} />}
+      {(summary, refreshing) => (
+        <TileFull>
+          <Refreshing active={refreshing}>
+            <AreaPicker summary={summary} />
+          </Refreshing>
+          {list}
+        </TileFull>
+      )}
     </ReadFull>
   );
 }
 
-function AreaPicker({
-  summary,
-  refreshing
-}: {
-  readonly summary: NoticeSummary;
-  readonly refreshing: boolean;
-}) {
+function AreaPicker({ summary }: { readonly summary: NoticeSummary }) {
   const { change } = useNoticeSearch();
   const [look, setLook] = useState(() => firstSido(summary));
-  const { areas } = summary;
-  const sidos = sidoViews(summary);
-  const recent = recentButtons(summary);
-  const toggle = (area: Area) => change(areaToggle(summary, area));
-  return (
-    <TileFull>
-      <Refreshing active={refreshing}>
-        <TileSide description='시도를 고른 뒤 시군구를 고르세요'>
-          <AreaMap sidos={sidos} look={look} onLook={setLook} />
-        </TileSide>
-      </Refreshing>
-      <TileSheet
-        title={sidos.find(({ code }) => code === look)?.name ?? '시도'}
-        description={countNote(summary, look) ?? undefined}
-      >
-        <Refreshing active={refreshing}>
-          <AreaButtons
-            label='시군구 고르기'
-            buttons={look === null ? [] : areaButtons(summary, look)}
-            onToggle={toggle}
-          />
-          {recent.length === 0 ? null : (
-            <section data-slot='area-recent'>
-              <h4>최근 넣은 지역</h4>
-              <p>최근 1년 동안 많이 넣은 지역 순이에요</p>
-              <AreaButtons label='최근 넣은 지역 고르기' buttons={recent} onToggle={toggle} />
-            </section>
-          )}
-        </Refreshing>
-        <SheetFoot>
-          {areas.kind === 'nationwide' ? null : (
-            <Button
-              variant='ghost'
-              interaction='quiet'
-              className='h-11 text-control'
-              onClick={() => change({ area: [], without: [], areaUnknown: false })}
-            >
-              전국 보기
-            </Button>
-          )}
-        </SheetFoot>
-      </TileSheet>
-    </TileFull>
+  // 지역을 고르지 않았으면 어느 시도부터 보일지 모른다. 지도에서 시작한다.
+  const [onMap, setOnMap] = useState(summary.areas.kind === 'nationwide');
+  const box = useRef<HTMLDivElement>(null);
+  const board = look === null || onMap ? null : sidoBoard(summary, look, []);
+  const national = useNationwideAreas(
+    board !== null && (board.whole === null || board.seats.some(({ button }) => button === null))
   );
-}
-
-function AreaButtons({
-  label,
-  buttons,
-  onToggle
-}: {
-  readonly label: string;
-  readonly buttons: readonly AreaButton[];
-  readonly onToggle: (area: Area) => void;
-}) {
-  if (buttons.length === 0)
-    return <p data-slot='area-none'>{customerStateCopy('block.empty.work').title}</p>;
+  const turn = (next: boolean) => {
+    setOnMap(next);
+    // 누른 것이 사라지므로 새로 선 그림으로 초점을 옮긴다.
+    box.current?.focus();
+  };
   return (
-    <div data-slot='area-buttons' role='group' aria-label={label}>
-      {buttons.map(({ area, name, count, on }) => (
-        <Toggle
-          key={area.id}
-          aria-label={`${name} ${formatCount(count)}`}
-          pressed={on}
-          onPressedChange={() => onToggle(area)}
-          className='h-11.5 cursor-pointer justify-between gap-2 rounded-control bg-press px-3.5 text-control font-bold text-ink-1 tabular-nums hover:bg-line hover:text-ink-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90'
-        >
-          <span>{name}</span>
-          <b>{groupDigits(count)}</b>
-        </Toggle>
-      ))}
-    </div>
+    <TileSide description={board === null ? '시도를 고르면 시군구가 보여요' : undefined}>
+      <div ref={box} data-slot='area-picker' tabIndex={-1}>
+        {board === null || look === null ? (
+          <AreaMap
+            sidos={sidoViews(summary)}
+            // 전국을 보는 동안에는 고른 시도가 없다.
+            look={summary.areas.kind === 'nationwide' ? null : look}
+            onLook={(sidoCode) => {
+              setLook(sidoCode);
+              turn(false);
+            }}
+          />
+        ) : (
+          <AreaSeats
+            board={
+              national.response === null
+                ? board
+                : sidoBoard(summary, look, nationalAreas(national.response))
+            }
+            isNaming={national.isWaiting}
+            unknown={unknownArea(summary)}
+            onToggle={(area) => change(areaToggle(summary, area))}
+            onUnknown={(areaUnknown) => change({ areaUnknown })}
+            onOthers={() => turn(true)}
+          />
+        )}
+      </div>
+    </TileSide>
   );
 }

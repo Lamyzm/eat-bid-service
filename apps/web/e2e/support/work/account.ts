@@ -8,7 +8,7 @@ export const WORK_SESSION_COOKIE_PREFIX = 'fixture-work-';
 
 /**
  * - `zero` 넣은 적 없음, `nopass` 이용권 없음, `late` 수집 늦음, `empty` 마감 전 공고 0건
- * - `down` 목록을 못 읽음, `novalue` 값만 못 읽음, `norecent` 최근 넣은 지역과 품목만 못 읽음, `nocount` 건수만 못 읽음, `slow` 읽기마다 늦음
+ * - `down` 목록을 못 읽음, `nofirm` 등록한 사업장만 못 읽음, `novalue` 값만 못 읽음, `norecent` 최근 넣은 지역과 품목만 못 읽음, `nocount` 건수만 못 읽음, `slow` 읽기마다 늦음
  * - `split` 사업장끼리 값을 나눔. 뒤에 `-<시험 이름>`을 붙인다(`split-values.ts`)
  */
 export const WORK_SCENES = [
@@ -18,6 +18,7 @@ export const WORK_SCENES = [
   'late',
   'empty',
   'down',
+  'nofirm',
   'novalue',
   'norecent',
   'nocount',

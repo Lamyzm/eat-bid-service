@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import { myNoticeQueries, myNoticeQueryKeys, type MyNoticeValuesRead } from '@/api/account';
 import type { OpenAuction } from '@/api/auctions';
+import { useIsHydrating } from '@/shared/lib/use-is-hydrating';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
@@ -22,11 +23,13 @@ export type NoticeValues = (auctionId: string) => NoticeValueRead;
 
 const LOADING: NoticeValueRead = { kind: 'loading' };
 const GONE: NoticeValueRead = { kind: 'gone' };
+const ALL_LOADING: NoticeValues = () => LOADING;
 
 export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
   const { scope } = useNoticeScope();
   const { picked } = usePickedBusinesses();
   const cache = useQueryClient();
+  const isHydrating = useIsHydrating();
   const pages = useMemo(() => {
     const ids = notices.map(({ auctionAttemptId }) => auctionAttemptId);
     return Array.from({ length: Math.ceil(ids.length / maxNoticeValueIds) }, (_, index) =>
@@ -37,16 +40,16 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
     queries: pages.map((ids) => myNoticeQueries.values(scope, picked, ids)),
     combine: (results) => results.map(({ data, isError, refetch }) => ({ data, isError, refetch }))
   });
-  return useMemo(() => {
+  const known = useMemo((): NoticeValues => {
     const values = new Map<string, NoticeValueRead>();
     // 목록이 한 건만 바뀌어도 100건의 경계가 밀려 새 물음이 된다. 답이 올 때까지 같은 사업장으로 이미 읽은 값을 그대로 보인다. 나중에 받은 답이 앞선 답을 덮어야
     // 방금 정해진 값이 열기 전 상태로 돌아가지 않는다.
     if (reads.some(({ data }) => data === undefined)) {
-      const known = cache
+      const kept = cache
         .getQueryCache()
         .findAll({ queryKey: myNoticeQueryKeys.valuesOf(scope, picked) })
         .toSorted((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
-      for (const { state } of known) {
+      for (const { state } of kept) {
         const read = state.data as MyNoticeValuesRead | undefined;
         if (read?.kind === 'values')
           for (const row of read.response.rows) values.set(row.auctionId, { kind: 'row', row });
@@ -65,4 +68,5 @@ export function useNoticeValues(notices: readonly OpenAuction[]): NoticeValues {
     });
     return (auctionId) => values.get(auctionId) ?? LOADING;
   }, [pages, reads, cache, scope, picked]);
+  return isHydrating ? ALL_LOADING : known;
 }

@@ -126,7 +126,8 @@ function privateResponse(
 ): Response | undefined {
   const { scene } = account;
   const registered = workBusinesses(account);
-  if (pathname === meV1Operations.listMyBusinesses.openApiPath) return Response.json(registered);
+  if (pathname === meV1Operations.listMyBusinesses.openApiPath)
+    return scene === 'nofirm' ? problem(503) : Response.json(registered);
   if (pathname === myReadinessV1Operations.getMyReadiness.openApiPath)
     return Response.json(
       myReadinessV1ResponseSchema.parse({

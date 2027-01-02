@@ -93,6 +93,20 @@ describe('고른 사업장의 큰 값', () => {
     });
   });
 
+  test('이용권 안내가 있는 화면은 이용권이 없는 값만 흐린 그림으로 세운다', () => {
+    const blursLocked = true;
+    expect(faceOf(own({ kind: 'locked' }), { blursLocked }).main).toEqual({
+      kind: 'locked',
+      text: '이용권 없음'
+    });
+    expect(faceOf(own({ kind: 'not-computed' }), { blursLocked }).main.kind).toBe('word');
+    expect(faceOf(own({ kind: 'locked' }, bid('90.100%', '1000')), { blursLocked }).main).toEqual({
+      kind: 'value',
+      text: '90.100%',
+      isOffer: false
+    });
+  });
+
   test('마감이 지났으면 복사를 두지 않는다', () => {
     expect(faceOf(own(offered('90.100%', '1000')), { biddable: false }).copy).toBeNull();
   });

@@ -1,56 +1,66 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AREAS, BASIS, summaryOf } from '@/app/(workspace)/work/__fixtures__/notices';
+import { AREAS, BASIS, FACETS, summaryOf } from '@/app/(workspace)/work/__fixtures__/notices';
 import { areaOf } from '@/entities/open-notice/utils/areas';
-import { areaFaceName } from './present-area-face';
-import { areaButtons, countNote, firstSido, recentButtons, sidoViews } from './present-area-full';
+import { firstSido, sidoBoard, sidoViews, unknownArea } from './present-area-full';
 
-describe('참가 제한 지역(present-area)', () => {
-  test('접힌 이름은 고른 지역이고 함께 켜진 시도 전체는 세지 않는다', () => {
-    expect(areaFaceName(summaryOf().areas)).toBe('경남 김해시');
-    expect(areaFaceName(summaryOf({ area: ['101', '200'] }).areas)).toBe('김해시 외\u00a01곳');
-    expect(areaFaceName(summaryOf({ area: [] }).areas)).toBe('전국');
-  });
+const boardOf = (summary: ReturnType<typeof summaryOf>, sidoCode = '15') =>
+  sidoBoard(summary, sidoCode, []);
+const namedSeats = (board: ReturnType<typeof boardOf>) =>
+  board.seats.flatMap(({ button }) =>
+    button === null ? [] : [[button.name, button.count, button.on]]
+  );
 
-  test('시도 전체가 맨 앞이고 그다음은 공고가 많은 차례이며 켜진 것을 안다', () => {
-    expect(areaButtons(summaryOf(), '15').map(({ name, count, on }) => [name, count, on])).toEqual([
-      ['경남 전체', 15, true],
-      ['창원시', 28, false],
-      ['김해시', 22, true]
+describe('펼친 참가 제한 지역(present-area-full)', () => {
+  test('시도 전체는 단추 하나로 서고 시군구는 타일에 건수와 켜짐을 적는다', () => {
+    const board = boardOf(summaryOf());
+    expect(board.name).toBe('경남');
+    expect(board.whole).toMatchObject({ name: '경남 전체', count: 15, on: true });
+    expect(namedSeats(board)).toEqual([
+      ['김해시', 22, true],
+      ['창원시', 28, false]
     ]);
   });
 
+  test('이름을 아직 모르는 시군구도 자리를 지킨다', () => {
+    const { seats, columns } = boardOf(summaryOf());
+    const waiting = seats.filter(({ button }) => button === null);
+    expect(waiting.length).toBeGreaterThan(10);
+    expect(seats.every(({ seat }) => seat.column <= columns)).toBe(true);
+  });
+
   test('시군구의 수는 시도 전체 제한 공고까지 세고, 그 전체를 뺐으면 그 지역만 센다', () => {
-    const [kept, removed] = [[], ['100']].map((without) =>
-      areaButtons(summaryOf({ area: ['101'], without }), '15').find(({ name }) => name === '김해시')
-    );
-    expect(kept?.count).toBe(22);
-    expect(removed?.count).toBe(9);
+    const countOf = (without: string[]) =>
+      namedSeats(boardOf(summaryOf({ area: ['101'], without }))).find(
+        ([name]) => name === '김해시'
+      )?.[1];
+    expect(countOf([])).toBe(22);
+    expect(countOf(['100'])).toBe(9);
   });
 
   test('뺐던 시도 전체라도 최근 넣은 지역이라 켜져 있으면 시군구의 수에 센다', () => {
     const basis = { ...BASIS, recent: [AREAS.gyeongnam, AREAS.gimhae].map(areaOf) };
-    const summary = summaryOf({ area: null, without: ['100'] }, basis);
-    const seen = new Map(areaButtons(summary, '15').map((button) => [button.name, button]));
-    expect(seen.get('경남 전체')?.on).toBe(true);
-    expect(seen.get('창원시')?.count).toBe(28);
-    expect(countNote(summary, '15')).toContain('도 포함한 건수예요');
+    const board = boardOf(summaryOf({ area: null, without: ['100'] }, basis));
+    expect(board.whole?.on).toBe(true);
+    expect(namedSeats(board)).toContainEqual(['창원시', 28, false]);
+    expect(board.note).toBe('시군구마다 ‘경남 전체’ 공고 15건을 함께 셌어요');
   });
 
-  test('건수 설명은 시도 전체를 뺐는지에 따라 바뀌고, 고른 시도가 없으면 말하지 않는다', () => {
-    const summary = summaryOf({ area: ['101'] });
-    expect(countNote(summary, '15')).toBe('경남 전체에서 참가할 수 있는 공고도 포함한 건수예요');
-    expect(countNote(summaryOf({ area: ['101'], without: ['100'] }), '15')).toBe(
-      '경남 전체에서 참가할 수 있는 공고는 뺀 건수예요'
+  test('건수 설명은 시도 전체를 뺐는지에 따라 바뀌고, 시도 전체 제한을 모르면 말하지 않는다', () => {
+    expect(boardOf(summaryOf({ area: ['101'] })).note).toBe(
+      '시군구마다 ‘경남 전체’ 공고 15건을 함께 셌어요'
     );
-    expect(countNote(summary, null)).toBeNull();
+    expect(boardOf(summaryOf({ area: ['101'], without: ['100'] })).note).toBe(
+      '‘경남 전체’ 공고 15건은 빼고 셌어요'
+    );
+    const catalog = [AREAS.gimhae].map(areaOf);
+    expect(boardOf(summaryOf({}, { ...BASIS, catalog })).note).toBeNull();
   });
 
   test('그 지역만 적힌 공고가 없는 시군구는 시도 전체 제한 공고의 수를 보인다', () => {
-    expect(areaButtons(summaryOf(), '02').map(({ name, count }) => [name, count])).toEqual([
-      ['부산 전체', 6],
-      ['강서구', 6]
-    ]);
+    const board = boardOf(summaryOf(), '02');
+    expect(board.whole).toMatchObject({ name: '부산 전체', count: 6 });
+    expect(namedSeats(board)).toEqual([['강서구', 6, false]]);
   });
 
   test('처음 보일 시도는 고른 지역의 것이고, 없으면 공고가 가장 많은 곳이다', () => {
@@ -58,11 +68,18 @@ describe('참가 제한 지역(present-area)', () => {
     expect(firstSido(summaryOf({ area: [] }))).toBe('15');
   });
 
-  test('고른 지역이 있는 시도만 켜지고, 넣은 기록이 없으면 최근 지역 단추가 없다', () => {
+  test('고른 지역이 있는 시도만 켜진다', () => {
     expect(sidoViews(summaryOf()).map(({ name, lit }) => [name, lit])).toEqual([
       ['경남', true],
       ['부산', false]
     ]);
-    expect(recentButtons(summaryOf({}, { ...BASIS, recent: [] }))).toEqual([]);
+  });
+
+  test('참가제한지역을 모르는 공고는 지역으로 거르는 동안에만 고를 수 있다', () => {
+    expect(unknownArea(summaryOf())).toEqual({ count: 5, on: false });
+    expect(unknownArea(summaryOf({ areaUnknown: true }))).toEqual({ count: 5, on: true });
+    expect(unknownArea(summaryOf({ area: [] }))).toBeNull();
+    const none = { ...summaryOf(), facets: { ...FACETS, eligibilityUnobserved: 0 } };
+    expect(unknownArea(none)).toBeNull();
   });
 });

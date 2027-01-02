@@ -11,7 +11,7 @@ import { RECOMMENDED_NAME } from '@/entities/value-method/utils/recommended-name
 import { formatCount, withoutPercent } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { SheetTable } from '@/shared/ui/expand-board/sheet-table';
-import type { useDrawLimit } from '@/shared/ui/expand-board/use-draw-limit';
+import type { DrawnRows } from '@/shared/ui/expand-board/use-draw-limit';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -43,7 +43,7 @@ export function FirmTable({
   /** 사업장 단추가 모인 곳이다. 목록에서 돌아온 초점이 여기서 그 사업장을 찾는다. */
   readonly names: (element: HTMLElement | null) => void;
   /** 몇 건까지 그리는지와, 더 그릴 때를 알아보는 표의 끝이다. */
-  readonly rows: Pick<ReturnType<typeof useDrawLimit>, 'limit' | 'end'>;
+  readonly rows: Pick<DrawnRows, 'limit' | 'end'>;
   readonly onPick: (businessId: string) => void;
 }) {
   const hint = useId();

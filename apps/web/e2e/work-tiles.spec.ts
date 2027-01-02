@@ -2,13 +2,14 @@
  * @module 책임: 넣을 공고(`/work`, #1249)의 칸 여닫기(누름·자판·Esc·뒤로 가기, 다른 칸이 밀리지 않음)와 창 크기 열한 가지의 맞춤을 실제 브라우저에서 확인한다.
  * 공고 목록과 고른 공고는 `work-notices.spec.ts`가, 사업장별 추천은 `work-firms.spec.ts`가 본다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { looksDuring } from './support/home/home-motion';
 import { settled, tileBoxes } from './support/home/home-page';
 import { expectWindowFit, WINDOW_SIZES } from './support/window-fit';
 import {
   chip,
+  expectListed,
   openConditions,
   openWork,
   option,
@@ -134,14 +135,13 @@ test('품목 칸에서 직접 고르면 그 품목의 공고만 나오고 막대
   await openWork(page, { search: '?open=item' });
   const picks = tile(page, 'item').getByRole('group', { name: '품목 고르기' });
   for (const name of ['수산물', '육류', '가금류']) {
-    await picks.getByRole('button', { name: new RegExp(`^${name} `) }).click();
+    await picks.getByRole('checkbox', { name: new RegExp(`^${name} `) }).click();
     await workReady(page);
   }
-  await expect(picks.getByRole('button', { pressed: true })).toHaveCount(1);
-  const count = await picks.getByRole('button', { pressed: true }).locator('b').innerText();
-  await expect(tile(page, 'item').getByRole('heading', { level: 3 }).last()).toHaveText(
-    `수산물 ${count}건`
-  );
+  const picked = picks.getByRole('checkbox', { checked: true });
+  await expect(picked).toHaveCount(1);
+  const count = /([\d,]+)건$/.exec((await picked.getAttribute('aria-label'))!)![1]!;
+  await expectListed(page, Number(count.replaceAll(',', '')));
 });
 
 for (const width of [390, 768]) {
@@ -152,7 +152,7 @@ for (const width of [390, 768]) {
       page
         .locator('#main-content')
         .locator(
-          '[data-slot="notices-head"], [data-slot="notices-conditions"], [data-slot="notices-scroll"]'
+          '[data-slot="phone-head"], [data-slot="notices-tools"], [data-slot="notices-scroll"]'
         )
         .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
     const before = await places();

@@ -1,0 +1,19 @@
+/* 쉼표가 선 폭만큼 문단을 왼쪽으로 밀고 그만큼 잘라 낸다. 줄 첫머리에 온 쉼표만 잘린 자리에 들어가 사라진다. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  [data-comma-line] {
+    --comma: 0.5em;
+    margin-left: calc(-1 * var(--comma));
+    clip-path: inset(0 0 0 var(--comma));
+    > span:not(:has(> [data-slot='comma'])) {
+      padding-left: var(--comma);
+    }
+  }
+  [data-slot='comma'] {
+    display: inline-block;
+    width: var(--comma);
+    font-style: normal;
+    white-space: pre;
+  }
+}

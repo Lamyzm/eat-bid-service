@@ -35,7 +35,12 @@ describe('지역과 품목을 한 이름으로 부르기(condition-words)', () =
       scopeName(
         summaryOf(
           { area: ['999'] },
-          { ...BASIS, nationwide: [{ id: '999', sidoCode: '15', sido: '경남', sigungu: '의령군' }] }
+          {
+            ...BASIS,
+            nationwide: [
+              { id: '999', code: '15660', sidoCode: '15', sido: '경남', sigungu: '의령군' }
+            ]
+          }
         )
       )
     ).toBe('경남 의령군');
