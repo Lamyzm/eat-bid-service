@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from eatbid.core.auction_items import read_item_label
 from eatbid.core.seat_area import NOTICE_AREA_ROLE, seat_area_code_of
+from eatbid.learned_pick.target_notice import TARGET_FLOOR_RATE
 from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.plausibility import (
     PLAUSIBLE_FLOOR_RATE_MAX,
@@ -56,6 +57,9 @@ select distinct revision.source_category_label
 # 높은 투찰은 기초금액 대비 투찰률을 하한율에 배수를 곱한 값과 견준다. 하한율은 예정가격 대비라 기준이 다르지만, 투찰할 때 업체가 아는 금액은 기초금액뿐이라
 # 얼마나 높게 넣었는지는 이쪽이 말한다. 값을 고르는 규칙의 하한 배수(`bid-position-rule.ts`)도 같은 식이다.
 #
+# 추천을 받을 수 있는 공고는 값을 내는 쪽이 정한 하한율(`TARGET_FLOOR_RATE`)의 공고다. 여기에 숫자를 다시 적으면 값을 내는 하한율이 늘 때 이 셈만 옛
+# 범위에 남는다. 하한율을 모르는 공고는 어느 쪽인지 말할 수 없어 따로 센다.
+#
 # `mix`는 (업체, 공고의 지역들, 공고의 품목)마다 한 번만 센 것이다. 지역과 품목을 따로 세려고 줄을 세 번 훑지 않고, 여기서 한 번 줄인 것을 나눠 더한다.
 #
 # 바로 다음 값은 낙찰 값 이상으로 넣은 하한 위 투찰 가운데 가장 낮은 값이다. 같은 값이 여럿이면 모두 센다.
@@ -70,6 +74,7 @@ insert into mart.firm_period_summary (
   bid_count, awarded_count, average_award_count, next_rank_count, below_floor_count,
   awarded_amount, currency, last_opened_at,
   high_bid_floor_multiplier, high_bid_count, high_bid_awarded_count, high_bid_average_award_count,
+  recommendable_bid_count, unknown_floor_bid_count,
   seat_area_code_value_ids, main_area_code_value_id, main_area_bid_count,
   single_item_bid_count, several_item_bid_count,
   first_item_code_value_id, first_item_bid_count, second_item_code_value_id, second_item_bid_count
@@ -163,7 +168,9 @@ mix as materialized (
          max(entry.opened_at) as last_opened_at,
          count(*) filter (where entry.high_bid) as high_bid_count,
          count(*) filter (where entry.high_bid and entry.result = 'awarded') as high_bid_awarded_count,
-         coalesce(sum(1::numeric / entry.roster_size) filter (where entry.high_bid), 0) as high_bid_average_award_count
+         coalesce(sum(1::numeric / entry.roster_size) filter (where entry.high_bid), 0) as high_bid_average_award_count,
+         count(*) filter (where entry.floor_rate = {TARGET_FLOOR_RATE}) as recommendable_bid_count,
+         count(*) filter (where entry.floor_rate is null) as unknown_floor_bid_count
     from entry
     join notice on notice.auction_attempt_id = entry.auction_attempt_id
    group by entry.supplier_party_id, notice.seat_code_value_ids, least(notice.item_count, 2),
@@ -181,6 +188,8 @@ firm as (
          sum(mix.high_bid_count) as high_bid_count,
          sum(mix.high_bid_awarded_count) as high_bid_awarded_count,
          sum(mix.high_bid_average_award_count) as high_bid_average_award_count,
+         sum(mix.recommendable_bid_count) as recommendable_bid_count,
+         sum(mix.unknown_floor_bid_count) as unknown_floor_bid_count,
          coalesce(sum(mix.bid_count) filter (where mix.item_count = 1), 0) as single_item_bid_count,
          coalesce(sum(mix.bid_count) filter (where mix.item_count > 1), 0) as several_item_bid_count
     from mix
@@ -231,6 +240,8 @@ select
   case when %(high_bid_multiplier)s::numeric is not null then firm.high_bid_count end,
   case when %(high_bid_multiplier)s::numeric is not null then firm.high_bid_awarded_count end,
   case when %(high_bid_multiplier)s::numeric is not null then firm.high_bid_average_award_count end,
+  firm.recommendable_bid_count,
+  firm.unknown_floor_bid_count,
   coalesce(firm_area.code_value_ids, '{{}}'::bigint[]),
   firm_area.main_code_value_id,
   firm_area.main_bid_count,

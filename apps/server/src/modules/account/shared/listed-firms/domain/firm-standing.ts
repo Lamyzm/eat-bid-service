@@ -29,6 +29,8 @@ export interface FirmListRule {
   readonly highBidFloorMultiplier: CanonicalDecimal;
   readonly singleSeatShare: Ratio;
   readonly excludedAreaCodeValueIds: readonly bigint[];
+  /** 정하지 않았으면 null이고 이 조건으로는 빼지 않는다. */
+  readonly recommendableShareBelow: Ratio | null;
 }
 
 export type FirmItems =
@@ -42,7 +44,7 @@ export interface FirmStanding {
   readonly awardedPercentOfAverage: number | null;
 }
 
-export type FirmSetAsideReason = "customer" | "declined" | "inactive" | "excluded-area" | "occupied-seat";
+export type FirmSetAsideReason = "customer" | "declined" | "inactive" | "few-recommendable" | "excluded-area" | "occupied-seat";
 
 export interface FirmPlacement {
   /** 기준을 적지 않았으면 null이다. */
@@ -121,6 +123,16 @@ function onlySeat(firm: FirmPeriodTotals, share: Ratio): string | null {
 }
 
 /**
+ * eatbid 추천을 받을 수 있는 공고의 몫이 기준보다 적은가다. 하한율을 모르는 공고는 어느 쪽인지 말할 수 없어 분모에서 뺀다. 세기 전의 build는 적은지
+ * 모르므로 빼지 않는다.
+ */
+function fewRecommendable({ bidCount, recommendableBids }: FirmPeriodTotals, shareBelow: Ratio | null): boolean {
+  if (recommendableBids === null || shareBelow === null) return false;
+  return BigInt(recommendableBids.bidCount) * RATIO_UNIT
+    < scaled(shareBelow, RATIO_SCALE) * BigInt(bidCount - recommendableBids.unknownFloorBidCount);
+}
+
+/**
  * 업체를 하나씩 가르는 함수를 만든다. 업체가 수천 곳이라 기준 날짜는 여기서 한 번만 셈한다. 기준을 적지 않았으면 우리 고객과 전화하지 않을 업체만 가른다.
  */
 export function firmPlacer(context: PlacementContext): (firm: FirmPeriodTotals) => FirmPlacement {
@@ -140,6 +152,7 @@ export function firmPlacer(context: PlacementContext): (firm: FirmPeriodTotals) 
       setAside: [
         ...known(firm),
         ...active ? [] : ["inactive" as const],
+        ...fewRecommendable(firm, rule.recommendableShareBelow) ? ["few-recommendable" as const] : [],
         // 여러 시군에 함께 열린 공고가 많아 넣은 지역 전부로 가르면 다른 시군의 업체까지 빠진다. 가장 많이 넣은 지역 하나만 본다.
         ...firm.mainArea !== null && excluded.has(firm.mainArea.codeValueId) ? ["excluded-area" as const] : [],
         ...seat !== null && context.occupiedSeats.has(seat) ? ["occupied-seat" as const] : [],

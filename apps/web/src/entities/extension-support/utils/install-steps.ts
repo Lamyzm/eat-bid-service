@@ -149,9 +149,10 @@ export const INSTALL_STEPS: SixSteps = [
     narrow: { photo: { ...PIN, crop: [180, 290, 1000, 587] } }
   },
   {
-    title: 'eaT 공고에서 파란\u00a0e\u00a0단추를 눌러요',
-    text: 'eaT에 로그인하고 투찰할 공고의 상세 화면을 연\u00a0뒤에 눌러요.',
-    photo: null
+    title: 'eaT 공고에서 eatbid\u00a0열기를 눌러요',
+    text: 'eaT에 로그인하고 투찰할 공고의 상세 화면을 열면 오른쪽에 이 단추가 있어요.',
+    photo: null,
+    narrow: { title: 'eatbid\u00a0열기를 눌러요' }
   }
 ];
 
@@ -170,9 +171,9 @@ export const PIN_FALLBACK = {
 } as const;
 
 export const OPEN_PANEL_COPY = {
-  login: '패널에 **eatbid 로그인**이 보이면 눌러서 로그인해요.',
+  login: '누르면 옆에 패널이 열려요. **eatbid 로그인**이 보이면 눌러서 로그인해요.',
   promise: '입찰금액 칸은 패널의 단추를 눌러야 채워져요. 제출은 eaT에서 직접 해요.',
-  picture: 'eaT 공고 옆에 eatbid 추천이 나온 예시 화면'
+  picture: 'eaT 공고 상세 오른쪽에 eatbid 열기 단추가 있는 예시 화면'
 } as const;
 
 /** 지금 브라우저와 창 폭에서 보일 단계다. 브라우저가 다르면 누를 글자가 달라지므로 엣지의 글이 좁은 창의 글보다 먼저다. */

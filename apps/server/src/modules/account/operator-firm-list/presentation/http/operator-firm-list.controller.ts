@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   Put,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
@@ -15,6 +16,7 @@ import {
   type OperatorFirmListRuleCommand,
   type OperatorFirmListRuleV1Response,
   type OperatorFirmListV1Response,
+  type OperatorRecommendableBidsQuery,
 } from "@eatbid/contracts";
 import type { Effect } from "effect";
 
@@ -52,13 +54,14 @@ export class OperatorFirmListController {
   @Get(read.handlerPath)
   @ApiOperation({ operationId: read.operationId, summary: read.summary })
   @ApiResponse({ status: 200, description: read.successResponses[200].description })
+  @ApiResponse({ status: 400, description: read.problemResponses[400].description })
   @ApiResponse({ status: 401, description: read.problemResponses[401].description })
   @ApiResponse({ status: 403, description: read.problemResponses[403].description })
   @ApiResponse({ status: 500, description: read.problemResponses[500].description })
   @ApiResponse({ status: 503, description: read.problemResponses[503].description })
   @ResponseSchema(read.successResponses[200].schema)
-  async readList(): Promise<OperatorFirmListV1Response> {
-    return toFirmListResponse(await this.run(this.list.read()));
+  async readList(@Query(new StandardSchemaPipe(read.querySchema)) query: OperatorRecommendableBidsQuery): Promise<OperatorFirmListV1Response> {
+    return toFirmListResponse(await this.run(this.list.read()), { recommendableBids: query.include === "recommendable-bids" });
   }
 
   @Put(setRule.handlerPath)

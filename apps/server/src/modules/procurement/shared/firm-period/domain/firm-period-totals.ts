@@ -20,6 +20,8 @@ export interface FirmPeriodTotals {
   readonly lastOpenedOn: KstDate;
   /** 기준을 적기 전에 센 build면 null이다. 0건과 다르다. */
   readonly highBids: { readonly bidCount: number; readonly awardedCount: number; readonly averageAwardCount: CanonicalDecimal } | null;
+  /** eatbid 추천을 받을 수 있는 공고와, 하한율을 몰라 받을 수 있는지 모르는 공고에 넣은 수다. 세기 전의 build면 null이다. 0건과 다르다. */
+  readonly recommendableBids: { readonly bidCount: number; readonly unknownFloorBidCount: number } | null;
   /** 가장 많이 넣은 자리 지역이다. 여러 시군에 함께 열린 공고는 열린 지역마다 센다. 자리 지역에 넣은 적이 없으면 null이다. */
   readonly mainArea: { readonly codeValueId: bigint; readonly bidCount: number } | null;
   readonly singleItemBidCount: number;

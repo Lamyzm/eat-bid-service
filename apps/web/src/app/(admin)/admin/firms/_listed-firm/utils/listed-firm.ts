@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업체 한 곳의 12달 합계를 화면의 글과 견줌으로 바꾼다. 세는 기간의 이름, 평균과 나란히 그려도 되는지, 하한미달의 몫이 전화할 곳, 업체 찾기,
- * 업체 한 곳에서 어긋나지 않게 한다(#1689).
+ * @module 책임: 업체 한 곳의 12달 합계를 화면의 글과 견줌으로 바꾼다. 세는 기간의 이름, 평균과 나란히 그려도 되는지, 하한미달의 몫과 추천이 나오는 공고의 비율이
+ * 전화할 곳, 업체 찾기, 업체 한 곳에서 어긋나지 않게 한다(#1689·#1696).
  */
 import type { OperatorFirmListV1Response, OperatorListedFirm } from '@/api/operator';
 
@@ -28,4 +28,18 @@ export function comparesToAverage(firm: OperatorListedFirm): boolean {
 /** 넣은 공고 가운데 하한 미달인 몫이다. 넣은 공고가 없으면 null이다. */
 export function belowFloorShare(firm: OperatorListedFirm): number | null {
   return firm.bidCount === 0 ? null : firm.belowFloorCount / firm.bidCount;
+}
+
+/**
+ * 넣은 공고 가운데 eatbid 추천을 받을 수 있는 공고의 비율(%)이다. 아직 세지 않았거나 하한율을 아는 공고가 없으면 null이다. 소수점 아래는 버린다.
+ * 반올림하면 `N% 미만`이라 빠진 업체가 N%로 보인다.
+ */
+export function recommendablePercent({
+  bidCount,
+  recommendableBids
+}: OperatorListedFirm): number | null {
+  const counted = recommendableBids ?? null;
+  if (counted === null) return null;
+  const known = bidCount - counted.unknownFloorBidCount;
+  return known === 0 ? null : Math.floor((counted.bidCount * 100) / known);
 }

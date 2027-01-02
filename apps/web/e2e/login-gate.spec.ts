@@ -224,8 +224,8 @@ test('업무 화면의 로고는 대시보드를 열고 계정 메뉴와 바닥�
   await expectLanding(page);
 });
 
-test('약관·방침·도움말의 로고와 바닥글은 랜딩을 연다', async ({ page }) => {
-  for (const path of ['/terms', '/privacy', '/help']) {
+test('약관·방침·도움말·사용 설명서의 로고와 바닥글은 랜딩을 연다', async ({ page }) => {
+  for (const path of ['/terms', '/privacy', '/help', '/guide']) {
     await page.goto(path);
     await expect(
       page.getByRole('banner').getByRole('link', { name: 'eatbid 처음으로' })
