@@ -13,6 +13,7 @@ import {
 import { OTHER_CALLER_SESSION_COOKIE_VALUE } from '../operator-firm-list-fixture';
 import { SESSION_COOKIE_NAME } from '../session-fixture';
 import { callResponse } from './calls';
+import { firmPhonesResponse } from './phones';
 import { callScriptResponse } from './script';
 import {
   AREAS,
@@ -31,6 +32,7 @@ import {
   isDeclined,
   isKnownFirm,
   listedOf,
+  phoneOf,
   setOrder
 } from './state';
 
@@ -133,12 +135,12 @@ const panelOf = (id: string) =>
     ourCustomers: [],
     ourCustomerCount: 0,
     decline: { changes: factsOf(id).changes },
-    phone: phoneOf(id),
+    phone: numberOf(id),
     valueCheckReason: null
   });
 
-function phoneOf(id: string) {
-  const { phone } = factsOf(id);
+function numberOf(id: string) {
+  const phone = phoneOf(id);
   return phone && { phoneNumber: phone.phoneNumber, updatedAt: phone.updatedAt };
 }
 
@@ -205,7 +207,7 @@ const sharedOf = (id: string) => ({
   }
 });
 
-/** 업체 한 곳의 운영 판, 번호, 표시, 연락 기록이다. */
+/** 업체 한 곳의 운영 판, 표시, 연락 기록이다. */
 async function firmPanelResponse(request: Request, pathname: string) {
   const { method } = request;
   const noted = firmIn(pathname, notes.listOperatorFirmNotes);
@@ -254,33 +256,14 @@ async function firmPanelResponse(request: Request, pathname: string) {
     if (command.declined) setOrder(currentOrder().filter((id) => id !== marked));
     return Response.json(panelOf(marked));
   }
-  const phoned = firmIn(pathname, sales.setOperatorFirmPhone);
-  if (phoned !== null) {
-    // 서버처럼 화면이 보던 번호가 지금 번호가 아니면 쓰지 않고 지금 판을 돌려준다.
-    const seen = new URL(request.url).searchParams.get('seen');
-    if (seen !== null && seen !== (factsOf(phoned).phone?.updatedAt ?? 'none'))
-      return Response.json(panelOf(phoned));
-    if (method === 'DELETE') change(phoned, { phone: null });
-    else {
-      const command = sales.setOperatorFirmPhone.bodySchema.parse(await request.json());
-      change(phoned, {
-        phone: {
-          phoneNumber: command.phoneNumber,
-          source: command.source ?? null,
-          confirmedOn: TODAY,
-          updatedAt: NOW
-        }
-      });
-    }
-    return Response.json(panelOf(phoned));
-  }
   const read = firmIn(pathname, sales.getOperatorFirm);
   if (read === null || method !== 'GET') return undefined;
   return isKnownFirm(read) ? Response.json(panelOf(read)) : notFound();
 }
 
 export async function operatorCallResponse(request: Request): Promise<Response | undefined> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
   const { method } = request;
   const me = meOf(request);
   if (pathname === calls.getOperatorCallList.openApiPath && method === 'GET')
@@ -323,6 +306,7 @@ export async function operatorCallResponse(request: Request): Promise<Response |
   return (
     (await callResponse(request, me, started)) ??
     (await callScriptResponse(request, me)) ??
+    (await firmPhonesResponse(request, url)) ??
     (await firmPanelResponse(request, pathname))
   );
 }

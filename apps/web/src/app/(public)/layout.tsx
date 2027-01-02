@@ -6,9 +6,8 @@
  */
 import Link from 'next/link';
 
+import { PublicEntryLink } from '@/shell/layout/public-entry-link';
 import { PublicShell } from '@/shell/layout/public-shell';
-
-import { PublicEntryLink } from './_components/public-entry-link';
 
 const HEADER_LINK =
   'pressable inline-flex min-h-11 items-center rounded-control px-3 text-label font-semibold text-ink-2 outline-none hover:bg-press hover:text-ink-1 focus-visible:ring-3 focus-visible:ring-ring/50';

@@ -1,17 +1,14 @@
 /** @module 책임: 전체 표의 열마다 머리글, 칸의 글, 맞춤을 정한다. 열의 이름이 곧 주소의 순서 이름이다(#1676). */
 import { createColumnHelper } from '@tanstack/react-table';
 
-import {
-  belowFloorShare,
-  recommendablePercent
-} from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
+import { recommendablePercent } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import type { FirmSortKey } from '@/app/(admin)/admin/firms/find/_utils/firm-list-search';
 import { cn } from '@/shared/lib/cn';
 import { dateText } from '@/shared/lib/kst-text';
 import { formatEokWon, groupDigits } from '@/shared/lib/number-format';
 
 import type { FirmRow } from '../utils/firm-rows';
-import { FirmLink } from './firm-list';
+import { FirmName } from './firm-list';
 import { PickButton } from './firm-picks';
 
 const column = createColumnHelper<FirmRow>();
@@ -100,7 +97,11 @@ export function firmColumns({
             showPlace && '@max-7xl/panel:max-w-44'
           )}
         >
-          <FirmLink id={original.firm.supplierPartyId} name={original.name} />
+          <FirmName
+            id={original.firm.supplierPartyId}
+            name={original.name}
+            hasPhone={original.hasPhone}
+          />
         </div>
       ),
       meta: {
@@ -153,10 +154,6 @@ export function firmColumns({
       meta: NUMBER
     }),
     numberColumn('next', ['바로', '다음 순위'], ({ firm }) => groupDigits(firm.nextRankCount)),
-    numberColumn('below', ['하한', '미달'], ({ firm }) => {
-      const share = belowFloorShare(firm);
-      return share === null ? UNKNOWN : `${groupDigits(Math.round(share * 100))}%`;
-    }),
     ...(showRecommendable
       ? [
           numberColumn('recommendable', ['추천이 나오는', '공고 비율'], ({ firm }) => {

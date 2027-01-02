@@ -1,8 +1,8 @@
 /**
- * @module 책임: 통화 화면(`/admin/firms/[id]/calls/[callId]`)에서 전화를 시작해 결과를 저장하고 다음 업체로 넘어가는 길이 이어지는지, 번호 출처가 비어 있거나
- * 다른 담당자의 통화일 때 대본을 먼저 보이지 않는지 브라우저에서 검사한다(#1693). 적던 것을 잃지 않는지는 `admin-call-keep.spec.ts`가 본다.
+ * @module 책임: 통화 화면(`/admin/firms/[id]/calls/[callId]`)에서 전화를 시작해 결과를 저장하고 다음 업체로 넘어가는 길이 이어지는지, 다른 담당자의
+ * 통화일 때 대본을 먼저 보이지 않는지 브라우저에서 검사한다(#1693). 적던 것을 잃지 않는지는 `admin-call-keep.spec.ts`가 본다.
  */
-import { operatorFirmSalesV1Operations } from '@eatbid/contracts/api/v1/operator';
+import { operatorFirmPhoneV1Operations } from '@eatbid/contracts/api/v1/operator';
 import { expect, test, type Page } from '@playwright/test';
 
 import { hydrated } from './support/hydrated';
@@ -15,10 +15,13 @@ import {
   lines,
   main,
   openCallList,
+  phoneCell,
+  phonePanel,
   pressUntil,
   result,
   startFirst,
-  tiles
+  tiles,
+  toast
 } from './support/operator-call/pages';
 import {
   FIRMS_SESSION_COOKIE_VALUE,
@@ -36,11 +39,13 @@ test.afterEach(async ({ request }, testInfo) => {
 
 const firmName = (page: Page) => main(page).getByRole('heading', { level: 1 });
 
-const setPhone = (page: Page, id: string, data: Readonly<Record<string, unknown>>) =>
-  page.request.put(
-    operatorFirmSalesV1Operations.setOperatorFirmPhone.openApiPath.replace('{supplierPartyId}', id),
-    { data }
-  );
+/** 다른 담당자가 이 업체의 카카오맵 칸에 번호를 적는다. */
+const savePhone = (page: Page, id: string, phoneNumber: string) => {
+  const { openApiPath } = operatorFirmPhoneV1Operations.saveOperatorFirmPhone;
+  return page.request.put(`${openApiPath.replace('{supplierPartyId}', id)}?seen=none`, {
+    data: { phoneNumber, source: { kind: 'kakao-map' } }
+  });
+};
 
 test('통화 결과를 저장하면 다음 업체와 이어서 통화하고 끝낸 업체는 전화할 곳에서 빠진다', async ({
   page
@@ -87,26 +92,6 @@ test('통화 결과를 고르지 않으면 저장하지 않고, 전화 거절이
   await expect(result(page).getByRole('radio', { name: '내일' })).toBeDisabled();
   await result(page).getByRole('button', { name: '저장하고 목록으로' }).click();
   await expect(page).toHaveURL(/\/admin\/firms(\?firm=\d+)?$/u);
-});
-
-test('번호 출처가 비어 있으면 대본보다 먼저 고르고, 고른 출처가 첫 글에 들어간다', async ({
-  page
-}) => {
-  await openCallList(page);
-  const id = (await ids(page))[0]!;
-  await setPhone(page, id, { phoneNumber: '042-000-0200' });
-  await startFirst(page);
-
-  const source = main(page).getByRole('form', { name: '번호 출처 저장' });
-  await expect(source).toContainText('042-000-0200');
-  await expect(main(page).getByRole('group', { name: '통화 순서' })).toHaveCount(0);
-  await source.getByRole('button', { name: '출처 저장' }).click();
-  await expect(source.getByText('번호 출처를 골라 주세요')).toBeVisible();
-  await source.getByRole('radio', { name: '카카오맵' }).click();
-  await source.getByRole('button', { name: '출처 저장' }).click();
-
-  await expect(main(page).getByText('카카오맵')).toBeVisible();
-  await expect(source).toHaveCount(0);
 });
 
 test('적던 결과가 있으면 나가기 전에 묻고, 나가면 통화가 끝나 다시 전화할 수 있다', async ({
@@ -162,7 +147,7 @@ test('고객이 있는 지역·품목의 업체는 전화하기 전에 묻는다
     .filter({ has: page.getByRole('button', { name: /^담기/u }) })
     .first();
   const id = (await taken.getAttribute('data-firm'))!;
-  await setPhone(page, id, { phoneNumber: '042-000-0300', source: { kind: 'website' } });
+  await savePhone(page, id, '042-000-0300');
   await page.goto(`/admin/firms/${id}`);
   await hydrated(button(page, '전화하기'));
   await button(page, '전화하기').click();
@@ -174,22 +159,23 @@ test('고객이 있는 지역·품목의 업체는 전화하기 전에 묻는다
   await expect(page).toHaveURL(callOf(id));
 });
 
-test('번호를 고치는 사이 다른 담당자가 바꾸면 덮어쓰지 않고 알린다', async ({ page }) => {
+test('번호를 적는 사이 다른 담당자가 그 칸에 먼저 적으면 적던 글을 둔 채 알리고, 다시 누르면 저장한다', async ({
+  page
+}) => {
   await openCallList(page);
   const id = (await ids(page))[0]!;
   await page.goto(`/admin/firms/${id}`);
-  const phone = main(page).getByRole('region', { name: '전화번호' });
-  await hydrated(phone.getByRole('button', { name: '번호 고치기' }));
-  await phone.getByRole('button', { name: '번호 고치기' }).click();
-  await setPhone(page, id, { phoneNumber: '042-000-0400', source: { kind: 'website' } });
-  await phone.getByRole('textbox', { name: '업체 전화번호' }).fill('042-000-0500');
-  await phone.getByRole('button', { name: '번호 저장' }).click();
-  await expect(page.locator('[data-slot=toast]')).toContainText(
-    '다른 담당자가 번호를 먼저 바꿔서 저장하지 못했어요'
-  );
-
-  await page.reload();
-  await expect(phone).toContainText('042-000-0400');
+  const kakao = phoneCell(phonePanel(page), '카카오맵');
+  await hydrated(kakao.getByRole('button', { name: '저장' }));
+  await kakao.getByRole('textbox').fill('042-000-0500');
+  await savePhone(page, id, '042-000-0400');
+  await kakao.getByRole('button', { name: '저장' }).click();
+  await expect(toast(page)).toContainText('다른 담당자가 번호를 먼저 바꿔서 저장하지 못했어요');
+  await expect(kakao).toContainText('다른 담당자가 저장한 번호 042-000-0400');
+  await expect(kakao.getByRole('textbox')).toHaveValue('042-000-0500');
+  await kakao.getByRole('button', { name: '저장' }).click();
+  await expect(kakao.getByRole('textbox')).toHaveCount(0);
+  await expect(kakao).toContainText('042-000-0500');
 });
 
 test('목록을 내려 둔 채 전화하기를 눌러도 통화 화면은 맨 위에서 시작한다', async ({ page }) => {

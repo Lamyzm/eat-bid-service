@@ -16,6 +16,7 @@ describe('업체 찾기 주소', () => {
       sort: null,
       shown: [],
       contact: [],
+      phone: false,
       q: '',
       rows: ROWS
     });
@@ -45,6 +46,14 @@ describe('업체 찾기 주소', () => {
       group: 'both',
       view: 'list',
       rows: ROWS
+    });
+  });
+
+  test('없앤 열로 세운 주소를 저장해 두었으면 처음 순서로 연다', () => {
+    expect(read('?group=all&view=table&sort=below.desc')).toMatchObject({
+      group: 'all',
+      view: 'table',
+      sort: null
     });
   });
 

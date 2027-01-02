@@ -34,8 +34,8 @@ export interface StateAction {
 export type StateExtraLine = "contact" | "bank";
 
 /**
- * 공개 도움말 `/help`의 글 하나를 가리키는 anchor 이름이다(ADR 0096 결정 3). web 표지와 확장 패널이 같은 이름으로 링크하고, `/help` 화면이 같은
- * 이름으로 글 id를 단다 — 그래서 이름을 한 곳(이 사전)이 소유한다. 이름은 표지 코드의 점을 하이픈으로 바꾼 것이다. 주소는 화면이 붙인다.
+ * 공개 도움말의 글 하나를 가리키는 이름이다(ADR 0096 결정 3). web 표지와 확장 패널이 같은 이름으로 링크하고, 도움말이 같은 이름을 글 주소
+ * (`/help/<이름>`)로 쓴다 — 그래서 이름을 한 곳(이 사전)이 소유한다. 이름은 표지 코드의 점을 하이픈으로 바꾼 것이다. 주소는 화면이 붙인다.
  */
 export type HelpAnchor =
   | "value-pass-waiting"
@@ -55,14 +55,14 @@ export type HelpAnchor =
   | "eat-open-detail";
 
 /**
- * 표지가 아닌 `/help` 글의 anchor 이름이다. `내 계정` 준비 순서와 확장 첫 설치 탭이 이 글로 바로 간다(onboarding spec §1.2·§1.3). 확장
- * `onInstalled`가 여는 주소와 `/help`의 글 id가 어긋나면 첫 설치 탭이 글 머리가 아닌 화면 맨 위에 떨어지므로, 표지 anchor처럼 이 사전이
- * 이름을 소유하고 양쪽이 가져다 쓴다.
+ * 표지가 아닌 도움말 글의 이름이다. `내 계정` 준비 순서와 확장 첫 설치 탭이 이 글로 바로 간다(onboarding spec §1.2·§1.3). 확장
+ * `onInstalled`가 여는 주소와 도움말의 글 이름이 어긋나면 첫 설치 탭이 없는 화면을 열므로, 표지 anchor처럼 이 사전이 이름을 소유하고
+ * 양쪽이 가져다 쓴다.
  */
 export const HELP_GUIDE_ANCHORS = Object.freeze({
-  /** `시작하기` 묶음 머리. 준비 순서 블록 끝의 `도움말` 링크가 간다. */
+  /** 도움말 첫 화면의 처음 쓰는 차례다. 글이 아니라 `/help` 안의 자리다. */
   start: "start",
-  /** `확장 추가하기` 글. 준비 순서의 `추가하는 법`이 간다. */
+  /** `크롬에 확장 설치하기` 글이다. */
   install: "install",
   /** `확장 열기` 글. 확장을 처음 설치했을 때 여는 새 탭이 간다. */
   openPanel: "open-panel",

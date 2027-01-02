@@ -6,7 +6,7 @@ import { isMine, type Holder } from '@/app/(admin)/admin/firms/_call-firm/utils/
 import { notifyFailure } from '@/shared/ui/notify';
 
 import { putBack } from '../utils/reorder';
-import { useCallRefresh } from './use-call-refresh';
+import { useCallRefresh } from '@/app/(admin)/admin/firms/_hooks/use-call-refresh';
 import { useFirmCommand } from './use-firm-command';
 import { useSaveOrder } from './use-save-order';
 

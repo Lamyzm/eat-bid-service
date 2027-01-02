@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102013436_firm_recommendable_bids/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20270102091041_firm_value_comparison/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20270102013436_firm_recommendable_bids`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 51개.
+Drizzle 마이그레이션 `20270102091041_firm_value_comparison`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 52개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -215,6 +215,7 @@ erDiagram
         bigint supplier_party_id
         bigint principal_id FK
         timestamptz started_at
+        varchar_24 phone_source
         timestamptz ended_at
         varchar_24 result
         varchar_24_array difficulties
@@ -279,6 +280,17 @@ erDiagram
         date confirmed_on
         timestamptz updated_at
         bigint updated_by_principal_id FK
+    }
+    operator_firm_phone_source {
+        bigint supplier_party_id PK
+        varchar_24 source PK
+        text source_text
+        text phone_number
+        varchar_16 cleared_reason
+        date confirmed_on
+        timestamptz chosen_at
+        bigint saved_by_principal_id FK
+        timestamptz updated_at
     }
     operator_follow_up_change {
         bigint operator_follow_up_change_id PK
@@ -505,6 +517,7 @@ erDiagram
     principal ||--o{ operator_firm_hold : "principal_id"
     principal ||--o{ operator_firm_list_rule_change : "changed_by_principal_id"
     principal ||--o{ operator_firm_phone : "updated_by_principal_id"
+    principal ||--o{ operator_firm_phone_source : "saved_by_principal_id"
     principal ||--o{ operator_follow_up_change : "changed_by_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"
     principal ||--o{ operator_grant : "principal_id"

@@ -1,8 +1,5 @@
 /** @module 책임: 업체 줄을 고른 순서로 세운다. 값을 모르는 업체는 어느 방향이든 맨 뒤이고, 값이 같으면 투찰이 많은 업체가 먼저다(#1676). */
-import {
-  belowFloorShare,
-  recommendablePercent
-} from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
+import { recommendablePercent } from '@/app/(admin)/admin/firms/_listed-firm/utils/listed-firm';
 import type { FirmSort, FirmSortKey } from '@/app/(admin)/admin/firms/find/_utils/firm-list-search';
 
 import type { FirmRow } from './firm-rows';
@@ -16,7 +13,6 @@ const VALUE: Record<FirmSortKey, (row: FirmRow) => Value> = {
   awarded: ({ firm }) => firm.awardedCount,
   average: ({ firm }) => Number(firm.averageAwardCount),
   next: ({ firm }) => firm.nextRankCount,
-  below: ({ firm }) => belowFloorShare(firm),
   amount: ({ firm }) =>
     firm.awardedAmount === null ? null : BigInt(firm.awardedAmount.amount.split('.')[0] ?? '0'),
   last: ({ firm }) => firm.lastOpenedOn,

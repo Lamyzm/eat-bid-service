@@ -1,6 +1,6 @@
 /**
  * @module 책임: 랜딩 이용 방법 — 신청·승인·확장 설치·사용 네 걸음과 차오르는 선, 써 볼 때의 팁을 둔다(확정 시안 L1 ⑨, #1630). 확장이 중심 기능이라
- * 설치 걸음에는 `/extension`으로 가는 단추를 둔다. 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
+ * 설치 걸음에는 `/help/install`으로 가는 단추를 둔다. 요금 칸은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
  */
 import Link from 'next/link';
 
@@ -37,7 +37,7 @@ export function StartSection() {
             </div>
             <b>확장 설치</b>
             <span>PC 크롬에 eatbid 확장 프로그램을 설치해요</span>
-            <Link href='/extension' className='btn sm s'>
+            <Link href='/help/install' className='btn sm s'>
               확장 설치하기
             </Link>
           </div>
@@ -46,7 +46,7 @@ export function StartSection() {
               4
             </div>
             <b>사용</b>
-            <span>eaT 화면 옆에서 AI 추천 값을 확인해요</span>
+            <span>eaT 화면 옆에서 AI 추천값을 확인해요</span>
           </div>
         </div>
         <div className='tip'>
@@ -65,8 +65,8 @@ export function StartSection() {
             />
           </svg>
           <div>
-            <b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천 값을 함께 기록해 보세요.
-            우리 업체에 잘 맞는지 확인할 수 있어요.
+            <b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천값을 함께 기록해 보세요. 우리
+            업체에 잘 맞는지 확인할 수 있어요.
           </div>
         </div>
       </div>

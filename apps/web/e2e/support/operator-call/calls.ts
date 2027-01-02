@@ -5,7 +5,8 @@
 import {
   operatorFirmCallV1Operations,
   type OperatorCallStartOutcome,
-  type OperatorFirmCall
+  type OperatorFirmCall,
+  type OperatorFirmPhoneEntry
 } from '@eatbid/contracts/api/v1/operator';
 
 import {
@@ -18,8 +19,10 @@ import {
   holdFor,
   isDeclined,
   openCalls,
+  phoneOf,
   setOrder,
-  takeCallId
+  takeCallId,
+  tick
 } from './state';
 
 const calls = operatorFirmCallV1Operations;
@@ -33,18 +36,18 @@ function callIn(pathname: string, { openApiPath }: { readonly openApiPath: strin
 }
 
 function startOutcome(id: string, me: string, seatConfirmed: boolean): OperatorCallStartOutcome {
-  const { openCall, holder, phone } = factsOf(id);
+  const { openCall, holder } = factsOf(id);
   if (openCall?.principalId === me) return { kind: 'started', callId: openCall.callId };
   if (openCall !== null) return { kind: 'on-call', principalId: openCall.principalId };
   if (isDeclined(id)) return { kind: 'declined' };
   if (holder !== null && holder.principalId !== me) return { kind: 'held-by-other', ...holder };
-  if (phone === null) return { kind: 'no-phone' };
+  if (phoneOf(id) === null) return { kind: 'no-phone' };
   const customers = callFirmOf(id).seatCustomers;
   if (customers.length > 0 && !seatConfirmed && !currentOrder().includes(id))
     return { kind: 'seat-taken', customers };
   for (const [firm, call] of openCalls(me)) end(firm, call.callId, null);
   const callId = takeCallId();
-  change(id, { openCall: { callId, principalId: me, startedAt: NOW } });
+  change(id, { openCall: { callId, principalId: me, startedAt: tick() } });
   holdFor(id, me);
   if (!currentOrder().includes(id)) setOrder([...currentOrder(), id]);
   return { kind: 'started', callId };
@@ -68,13 +71,26 @@ function end(
   change(firm, { openCall: null, calls: [call, ...ended] });
 }
 
-function changedSinceStart(
-  { phone, openCall, calls: ended }: ReturnType<typeof factsOf>,
+/** 거절한 업체는 번호를 모두 지운다. 틀린 번호는 통화를 시작할 때 있던 번호만 지우고, 통화하는 사이 바꾼 번호는 남긴다. */
+function phonesAfter(
+  result: OperatorFirmCall['result'],
+  { phones, openCall, calls: ended }: ReturnType<typeof factsOf>,
   callId: string
-) {
+): OperatorFirmPhoneEntry[] {
+  if (result !== 'refused' && result !== 'wrong-number') return phones;
   const startedAt =
     openCall?.startedAt ?? ended.find((call) => call.callId === callId)?.startedAt ?? NOW;
-  return phone !== null && Date.parse(phone.updatedAt) > Date.parse(startedAt);
+  const dialled = phones.find((entry) => entry.state === 'saved' && entry.chosen);
+  return phones.map((entry) => {
+    if (entry.state !== 'saved') return entry;
+    const wrong =
+      dialled?.state === 'saved' &&
+      entry.phoneNumber === dialled.phoneNumber &&
+      Date.parse(dialled.updatedAt) <= Date.parse(startedAt);
+    return result === 'refused' || wrong
+      ? { state: 'cleared', source: entry.source, reason: result, updatedAt: tick() }
+      : entry;
+  });
 }
 
 async function recordResponse(request: Request, callId: string, me: string): Promise<Response> {
@@ -105,11 +121,7 @@ async function recordResponse(request: Request, callId: string, me: string): Pro
         ...before.notes
       ]
     }),
-    // 번호가 틀렸다면 통화를 시작할 때 있던 번호만 지운다. 통화하는 사이 바꾼 번호는 남는다.
-    ...((command.result === 'refused' ||
-      (command.result === 'wrong-number' && !changedSinceStart(before, callId))) && {
-      phone: null
-    }),
+    phones: phonesAfter(command.result, before, callId),
     ...(command.result === 'refused' && {
       changes: [
         {

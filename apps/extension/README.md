@@ -78,7 +78,7 @@ script(`entrypoints/eat-state.content.ts`)가 값만 꺼내 같은 창의 `postM
 사진은 `EATBID_PANEL_DOOR_SHOTS=<폴더>`를 주고 이 시험을 돌리면 남는다. `pnpm --filter @eatbid/extension dev:fake`의 상태 목록에 있는 `eatbid 열기를 눌러 보는 자리`에서
 가짜 eaT로 눌러 볼 수 있다.
 
-확장을 처음 설치하면 `background/first-install.ts`가 사이트 `/help#open-panel`을 새 탭으로 한 번 연다(ADR 0096 결정 4). 갱신과 크롬 다시 켜기에서는 열지 않는다.
+확장을 처음 설치하면 `background/first-install.ts`가 사이트 `/help/open-panel`을 새 탭으로 한 번 연다(ADR 0096 결정 4). 갱신과 크롬 다시 켜기에서는 열지 않는다.
 
 ## 사이트에서 공고 열기(#1437, ADR 0143)
 

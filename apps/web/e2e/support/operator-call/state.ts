@@ -8,6 +8,7 @@ import type {
   OperatorCallFirm,
   OperatorFirmCall,
   OperatorFirmDeclineChange,
+  OperatorFirmPhoneEntry,
   OperatorListedFirm,
   OperatorNote
 } from '@eatbid/contracts/api/v1/operator';
@@ -32,7 +33,8 @@ export const AREAS = LIST.areas;
 export const PERIOD = LIST.period;
 
 interface FirmFacts {
-  phone: OperatorCallFirm['phone'];
+  /** 출처마다 적은 번호다. 전화에 쓰는 것은 많아야 하나다. */
+  phones: OperatorFirmPhoneEntry[];
   nextContactOn: string | null;
   lastContact: OperatorCallFirm['lastContact'];
   holder: OperatorCallFirm['holder'];
@@ -96,7 +98,7 @@ function isCustomerSeat(firm: OperatorListedFirm | undefined): boolean {
 
 function emptyFacts(): FirmFacts {
   return {
-    phone: null,
+    phones: [],
     nextContactOn: null,
     lastContact: null,
     holder: null,
@@ -108,12 +110,25 @@ function emptyFacts(): FirmFacts {
   };
 }
 
-const phone = (tail: number, kind: 'procurement-registry' | 'naver-map') => ({
+const phone = (
+  tail: number,
+  kind: 'procurement-registry' | 'food-sales-permit' | 'bizno' | 'naver-map',
+  chosen = true
+): OperatorFirmPhoneEntry => ({
+  state: 'saved',
   phoneNumber: `042-000-${String(tail).padStart(4, '0')}`,
   source: { kind },
   confirmedOn: '2026-12-28',
+  chosen,
   updatedAt: '2026-12-28T02:00:00Z'
 });
+
+const wrongPhone: OperatorFirmPhoneEntry = {
+  state: 'cleared',
+  source: { kind: 'procurement-registry' },
+  reason: 'wrong-number',
+  updatedAt: '2026-12-28T05:00:00Z'
+};
 
 /** 마지막 연락이 통화면 그 통화도 끝난 통화에 있다. */
 function callOfLastContact(contact: FirmFacts['lastContact'] | undefined): OperatorFirmCall[] {
@@ -132,22 +147,28 @@ function callOfLastContact(contact: FirmFacts['lastContact'] | undefined): Opera
   ];
 }
 
-/** 차례마다 다른 처지를 준다. 번호는 절반만 있다. */
+/** 차례마다 다른 처지를 준다. 번호부터 찾을 업체가 둘이다. */
 function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
   const given: readonly Partial<FirmFacts>[] = [
-    { phone: phone(1, 'naver-map'), holder: { principalId: ME, throughOn: HOLD_THROUGH } },
-    {},
     {
-      phone: phone(3, 'procurement-registry'),
+      phones: [phone(11, 'procurement-registry', false), phone(1, 'naver-map')],
+      holder: { principalId: ME, throughOn: HOLD_THROUGH }
+    },
+    { phones: [phone(2, 'procurement-registry')] },
+    {
+      phones: [phone(3, 'procurement-registry')],
       nextContactOn: TODAY,
       lastContact: { kind: 'call', result: 'later', at: '2026-12-28T05:10:00Z', principalId: ME },
       seatRecordFirms: [
         { supplierPartyId: '5900', supplierLabel: '보기유통 900', sentOn: '2026-12-29' }
       ]
     },
-    { holder: { principalId: OTHER, throughOn: HOLD_THROUGH } },
     {
-      phone: phone(5, 'naver-map'),
+      phones: [wrongPhone, phone(24, 'food-sales-permit', false), phone(14, 'bizno', false)],
+      holder: { principalId: OTHER, throughOn: HOLD_THROUGH }
+    },
+    {
+      phones: [phone(5, 'naver-map')],
       openCall: { callId: '8801', principalId: OTHER, startedAt: '2026-12-30T05:52:00Z' },
       holder: { principalId: OTHER, throughOn: HOLD_THROUGH }
     },
@@ -161,7 +182,7 @@ function firstFacts(order: readonly string[]): Map<string, FirmFacts> {
       }
     },
     {
-      phone: phone(7, 'procurement-registry'),
+      phones: [phone(7, 'procurement-registry')],
       lastContact: {
         kind: 'call',
         result: 'no-answer',
@@ -196,6 +217,7 @@ const FIRST_ORDER = firstOrder();
 let order: readonly string[] = FIRST_ORDER;
 let facts = firstFacts(FIRST_ORDER);
 let lastCallId = 8900;
+let ticks = 0;
 
 export function resetOperatorCalls(): void {
   order = FIRST_ORDER;
@@ -206,6 +228,12 @@ export function resetOperatorCalls(): void {
 export function takeCallId(): string {
   lastCallId += 1;
   return String(lastCallId);
+}
+
+/** 쓸 때마다 조금씩 늦은 시각이다. 앞에 쓴 것과 시각이 같으면 그사이 바뀐 것을 가려내지 못한다. */
+export function tick(): string {
+  ticks += 1;
+  return new Date(Date.parse(NOW) + ticks * 1000).toISOString().replace('.000Z', 'Z');
 }
 
 /** 그 담당자가 끝내지 않은 통화다. */
@@ -247,15 +275,25 @@ export function change(id: string, over: Partial<FirmFacts>): void {
   facts = new Map(facts).set(id, { ...factsOf(id), ...over });
 }
 
-/** 담은 차례다. 서버처럼 같은 지역과 품목의 업체는 먼저 나온 업체 뒤에 모은다. */
+/** 전화에 쓰는 번호다. */
+export function phoneOf(id: string): OperatorCallFirm['phone'] {
+  const chosen = factsOf(id).phones.find((entry) => entry.state === 'saved' && entry.chosen);
+  if (chosen?.state !== 'saved') return null;
+  const { phoneNumber, source, confirmedOn, updatedAt } = chosen;
+  return { phoneNumber, source, confirmedOn, updatedAt };
+}
+
+/** 담은 차례다. 서버처럼 번호가 있는 업체가 먼저이고, 그 안에서 같은 지역과 품목의 업체는 먼저 나온 업체 뒤에 모은다. */
 export function currentOrder(): readonly string[] {
-  const groups = groupsBy(order, (id) => {
-    const listed = LISTED.get(id);
-    return listed?.items.kind === 'known' && listed.mainAreaCodeValueId !== null
-      ? seatKey(listed)
-      : `업체 ${id}`;
-  });
-  return groups.flat();
+  const bySeat = (ids: readonly string[]) =>
+    groupsBy(ids, (id) => {
+      const listed = LISTED.get(id);
+      return listed?.items.kind === 'known' && listed.mainAreaCodeValueId !== null
+        ? seatKey(listed)
+        : `업체 ${id}`;
+    }).flat();
+  const hasPhone = (id: string) => phoneOf(id) !== null;
+  return [...bySeat(order.filter(hasPhone)), ...bySeat(order.filter((id) => !hasPhone(id)))];
 }
 
 export function setOrder(next: readonly string[]): void {
@@ -263,9 +301,10 @@ export function setOrder(next: readonly string[]): void {
 }
 
 export function callFirmOf(id: string): OperatorCallFirm {
-  const { changes: _changes, notes: _notes, calls: _calls, ...rest } = factsOf(id);
+  const { changes: _changes, notes: _notes, calls: _calls, phones: _phones, ...rest } = factsOf(id);
   return {
     ...rest,
+    phone: phoneOf(id),
     supplierPartyId: id,
     supplierLabel: firmOf(id).supplierLabel,
     listed: listedOf(id),

@@ -54,7 +54,7 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 
 ### 1.4 업체 한 곳 `/admin/firms/[supplierPartyId]`
 
-> 화면 배치와 말은 2027-01에 바뀌었다(#1676·#1689). 업체 머리 아래에 낙찰과 다음 순위 칸, 연락에 쓰는 판, 최근 투찰 공고 표가 서고 업체 둘러보기 막대는 맨 아래에 있다. `영업 안 함`은 화면에서 `전화하지 않을 업체`로 부르고, 전화번호에는 출처와 확인한 날이 붙는다. 아래는 처음 설계의 기록이고 데이터 규칙(§3)은 그대로다.
+> 화면 배치와 말은 2027-01에 바뀌었다(#1676·#1689). 업체 머리 아래에 낙찰과 다음 순위 칸, 연락에 쓰는 판, 최근 투찰 공고 표가 서고 업체 둘러보기 막대는 맨 아래에 있다. `영업 안 함`은 화면에서 `전화하지 않을 업체`로 부르고, 전화번호에는 출처와 확인한 날이 붙는다. 번호는 출처마다 따로 두고 전화에 쓸 번호를 고른다(ADR 0160). 업체 한 곳 화면 맨 위에 조달청 등록 정보·비즈노·네이버 지도·카카오맵 네 칸이 서고, `전화할 곳`에서 번호가 없는 업체를 고르면 같은 네 칸이 낙찰 칸 자리에 나온다. 인허가 공개 자료에 번호가 있으면 조달청 칸 뒤에 한 칸이 더 선다. 번호가 없는 업체는 목록 아래 `번호 없는 업체`에 모인다(#1685). 아래는 처음 설계의 기록이고 나머지 데이터 규칙(§3)은 그대로다.
 
 - 들어오는 길: 위 머리 검색, 할 일 다시 연락 줄, `업체` 목록, 고객 화면 사업장 줄.
 - 왼쪽(넓은 칸): 업체 장부 `getOperatorFirmLedger`의 최근 투찰 공고 표(값은 기초금액 대비 %). 머리 링크는 `성적 보기` 하나(업체 점검은 운영 업체 성적 화면 `/admin/firms/[id]/review` 안이라 이 링크가 그 자리로 간다, #712·#1176). `이 업체 값 보기`는 판 아래 보조 링크. #554 업체 상세가 생기면 본문을 바꾼다.
@@ -95,6 +95,7 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 | `listOperatorCustomerNoteMatches` | GET `operator/customer-note-matches?q=`(`customers/{workspaceId}`와 겹치지 않게 따로) | q(1~100자, 고객 목록 검색어) | 고객 목록 검색 칸 가운데 연락 기록 글로만 걸린 고객마다 걸린 가장 최근 줄(noteId, channel, body, writtenAt), 최근 순 최대 200. 목록 응답에 칸을 더하지 않으려고 따로 둔다(#695). 화면이 `연락 기록 12-03 · …조각…`으로 줄 이름 아래에 붙이고 걸린 말을 진하게 한다. "다른 칸"은 목록 검색 칸 전부라, 이용권 메모처럼 줄에 안 보이는 칸으로도 걸린 고객은 조각이 없다 |
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(`phoneNumberInputSchema`, 고객 전화번호와 같은 계약) / 없음 | 지금 값 |
+| `getOperatorFirmPhones` · `saveOperatorFirmPhone` · `removeOperatorFirmPhone` · `chooseOperatorFirmPhone` | GET·PUT `operator/firms/{supplierPartyId}/phones` · DELETE `…/phones/{source}` · PUT `…/chosen-phone` | 쓰기는 화면이 본 칸의 시각(`seen`) | 출처별 번호 칸 전부(ADR 0160). 위 줄의 두 operation은 다음 배포에서 지운다 |
 | `listOperatorProspectFirms` | GET `operator/prospect-firms`(이미 있는 `searchOperatorFirms` GET `operator/firms?q=`와 겹치지 않게 따로) | 참가제한지역 code value id(없으면 `연락한 업체만` 필요), 거르기, q, 쪽 | §1.5 칸 |
 | `listOperatorCustomerSharedCustomers` | GET `operator/customers/{workspaceId}/shared-customers` | 없음 | 고객의 살아 있는 사업장마다 공고 집합 기준(`bids`·`areas`·셀 수 없음)과 크기, 상대 사업장 줄(§3 함께 보이는 값, 함께 넣은 수 많은 순 최대 50)과 전체 수, 셀 수 없는 상대 수, 기간(KST 12개 달). `getOperatorCustomer`에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이 옛 web이 깨지기 때문이다(#707). 할 일 새 고객 줄 요약은 `listOperatorTasks`에 `include=shared`를 보낼 때만 싣는다 |
 | `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고명·공고번호, 개찰 최근 순 최대 500)와 전체 수, 그 계산이 투찰 기준인지 넣을 지역 기준인지 |

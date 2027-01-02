@@ -18,6 +18,7 @@ export function useFindView(
   response: OperatorFirmListV1Response,
   occupied: OccupiedPlaces,
   calls: OperatorCallListV1Response | null,
+  phoneHolders: ReadonlySet<string> | null,
   search: FirmListSearch
 ) {
   // 통화 목록은 자주 다시 읽는다. 연락이 바뀌지 않았으면 업체 줄을 다시 만들지 않는다.
@@ -27,7 +28,10 @@ export function useFindView(
     () => (contacted === null || today === null ? null : contactsOf(contacted, today)),
     [contacted, today]
   );
-  const rows = useMemo(() => firmRows(response, contacts), [response, contacts]);
+  const rows = useMemo(
+    () => firmRows(response, contacts, phoneHolders),
+    [response, contacts, phoneHolders]
+  );
   const axis = useMemo(() => bidAxis(rows), [rows]);
   const names = useMemo(() => areaNames(response.areas), [response]);
   const view = useMemo(
@@ -38,10 +42,11 @@ export function useFindView(
         reasons: reasonsOf(response),
         occupied,
         contactsRead: contacts !== null,
+        phonesRead: phoneHolders !== null,
         recommendableCounted: countsRecommendable(response),
         search
       }),
-    [rows, response, occupied, contacts, search]
+    [rows, response, occupied, contacts, phoneHolders, search]
   );
   return { view, axis, names, today };
 }

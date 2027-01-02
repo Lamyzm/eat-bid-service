@@ -15,3 +15,4 @@ export * from "./value-model-score-round.js";
 export * from "./eligibility-round.js";
 export * from "./firm-round.js";
 export * from "./firm-period.js";
+export * from "./firm-value-comparison.js";

@@ -3,7 +3,7 @@
 - Status: Active
 - Date: 2027-01-01
 - Supersedes: 없음
-- Superseded-by: 없음
+- Superseded-by: [PDR-0054](0054-help-in-one-place-one-article-per-task.md)가 결정 1·2·5~8을 대체한다(2027-01-02). 그림을 움직이는 방법과 꾸미지 않는 것(결정 3·4), 분석 숫자를 싣지 않는 것(결정 9)은 그대로다.
 - Issue: #1633, 상위 #1202
 - 관계
   - 그대로 따른다: [PDR-0051](0051-extension-install-one-photo-at-a-time-and-help-home.md). 도움말은 화면에 뜬 문구를 찾는 곳이고, 설명서는 처음 쓰는 사람이 차례로 따라 하는 곳이다. 확장 설치만 자세히 보려면 `/extension`으로 간다.

@@ -121,14 +121,7 @@ function FieldShell({
 }
 
 type FrameKeys = keyof FieldFrameProps;
-type OwnedKeys =
-  | 'id'
-  | 'name'
-  | 'value'
-  | 'onChange'
-  | 'onBlur'
-  | 'aria-invalid'
-  | 'aria-describedby';
+type OwnedKeys = 'id' | 'name' | 'value' | 'onChange' | 'aria-invalid' | 'aria-describedby';
 
 type TextFieldProps = FieldFrameProps & Omit<ComponentProps<typeof Input>, OwnedKeys | FrameKeys>;
 
@@ -136,6 +129,7 @@ type TextFieldProps = FieldFrameProps & Omit<ComponentProps<typeof Input>, Owned
  * 한 줄 글 칸이다. 값은 폼이 소유하고, 고치면 그 칸의 제출 오류가 지워진다(TanStack Form의 onSubmit 오류 해제).
  * `field.handleBlur`는 잇지 않는다. blur 검증기가 없는 칸은 떠나기만 해도 그 해제가 돌아, 첫 틀린 칸에서 다음 칸으로 옮기는 순간
  * 고치지 않은 오류 글이 사라진다(form-core FieldApi.validate). 칸 떠남을 쓰는 검증이 생기면 그때 잇는다.
+ * 부르는 쪽은 `onBlur`로 칸 떠남을 듣는다.
  */
 function TextField({
   label,

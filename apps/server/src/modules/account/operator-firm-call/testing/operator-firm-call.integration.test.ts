@@ -11,19 +11,15 @@ import type { AccountDatabase } from "../../infrastructure/drizzle/drizzle-accou
 import { FirmCallTargetNotFound, FirmCallUnavailable, NextContactNotLater } from "../application/firm-call-failures";
 import { DrizzleFirmCallStore } from "../infrastructure/drizzle/drizzle-firm-call-store";
 import { toCallSheetResponse } from "../presentation/http/operator-firm-call.presenter";
-import { callDesk, CLOSEST_ATTEMPT, failureOf, FOOD, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
+import { callDesk, CLOSEST_ATTEMPT, failureOf, FOOD, giveFirmPhone, MEATS, QUIET, run, seedFirms, signUp, TRADE } from "../../../../../fixtures/firm-call.fixture";
 
 type Owner = Parameters<Parameters<typeof withAccountDatabase>[0]>[0]["owner"];
 
 const wire = operatorFirmCallV1Operations.getOperatorCallSheet.successResponses[200].schema;
 const LATER_DAY = kstDate("2027-01-20");
 
-/** 업체마다 번호를 적어 둔다. 통화를 시작하기 전에 적은 번호다. */
 async function givePhones(owner: Owner, principalId: bigint, firms: readonly bigint[]): Promise<void> {
-  for (const firm of firms) {
-    await owner.unsafe(`insert into app.operator_firm_phone (supplier_party_id, phone_number, source, confirmed_on, updated_by_principal_id, updated_at)
-      values (${firm}, '055-900-0000', 'website', '2027-01-01', ${principalId}, '2027-01-01T00:00:00Z')`);
-  }
+  for (const firm of firms) await giveFirmPhone(owner, principalId, firm);
 }
 
 const openCalls = async (owner: Owner) => (await owner.unsafe(`select operator_call_id::text as id from app.operator_call where ended_at is null`)).map((row) => row.id);
@@ -191,7 +187,7 @@ describe("업체 통화 PostgreSQL 경계", () => {
       await givePhones(owner, me.principalId, [FOOD, TRADE]);
 
       const wrong = await start(FOOD);
-      await owner.unsafe(`update app.operator_firm_phone set phone_number = '055-900-0001', updated_at = '2027-01-04T01:02:00Z' where supplier_party_id = ${FOOD}`);
+      await owner.unsafe(`update app.operator_firm_phone_source set phone_number = '055-900-0001', updated_at = '2027-01-04T01:02:00Z' where supplier_party_id = ${FOOD}`);
       desk.at("2027-01-04T01:03:00Z");
       const record = { principalId: me.principalId, difficulties: [], memo: null, nextContactOn: null } as const;
       await run(desk.calls.record({ ...record, callId: wrong as bigint, result: "wrong-number" }));
@@ -271,7 +267,7 @@ describe("업체 통화 PostgreSQL 경계", () => {
       const started = await run(desk.calls.start({ supplierPartyId: FOOD, principalId: me.principalId, seatConfirmed: false }));
       if (started.kind !== "started") throw new Error(started.kind);
       class FailsAtPhone extends DrizzleFirmCallStore {
-        override clearPhone(): Promise<void> {
+        override clearRefusedPhones(): Promise<void> {
           return Promise.reject(new Error("예시 장애"));
         }
       }

@@ -18,6 +18,7 @@ const FIRST: FirmListSearch = {
   sort: null,
   shown: [],
   contact: [],
+  phone: false,
   q: '',
   rows: ROWS
 };
@@ -51,12 +52,13 @@ const contacts = contactsOf(
 
 const viewOf = (search: FirmListSearch) =>
   findView({
-    rows: firmRows(response, contacts),
+    rows: firmRows(response, contacts, null),
     grouping: 'ready',
     reasons: reasonsOf(response),
     recommendableCounted: countsRecommendable(response),
     occupied: new Map(),
     contactsRead: true,
+    phonesRead: false,
     search
   });
 const textOf = (reason: string) => ({ hide: `${reason} 빼기`, show: `${reason} 보기`, mark: '' });

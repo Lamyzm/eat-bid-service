@@ -1,10 +1,10 @@
 /**
  * @module 책임: 담은 업체의 차례를 한 칸씩 옮기고, 고친 차례를 그사이 바뀐 목록에 맞춘다. 지역과 품목이 같은 업체는 늘 이어 서야 하므로 묶음 안에서
- * 옮기고, 묶음의 끝에서는 묶음째 옮긴다(#1689).
+ * 옮기고, 묶음의 끝에서는 묶음째 옮긴다. 번호부터 찾을 업체는 늘 뒤에 서므로 그 앞으로 넘기지 않는다(#1689·#1685).
  */
 import type { CallFirm } from '@/app/(admin)/admin/firms/_call-firm/utils/present-call-firm';
 
-import { seatBlocks } from './present-call-list';
+import { hasPhone, seatBlocks, type SeatBlock } from './present-call-list';
 
 export type Direction = 'up' | 'down';
 
@@ -22,14 +22,19 @@ export function moved(
   direction: Direction
 ): readonly CallFirm[] | null {
   const step = direction === 'up' ? -1 : 1;
-  const blocks = seatBlocks(firms).map((block) => block.firms);
-  const at = blocks.findIndex((block) => block.some((firm) => firm.id === id));
+  const blocks = seatBlocks(firms);
+  const at = blocks.findIndex((block) => block.firms.some((firm) => firm.id === id));
   const block = blocks[at];
   if (block === undefined) return null;
-  const inside = block.findIndex((firm) => firm.id === id);
-  const within = swapped(block, inside, inside + step);
-  if (within !== null) return blocks.with(at, within).flat();
-  return swapped(blocks, at, at + step)?.flat() ?? null;
+  const flat = (ordered: readonly Pick<SeatBlock, 'firms'>[]) =>
+    ordered.flatMap((ordering) => ordering.firms);
+  const inside = block.firms.findIndex((firm) => firm.id === id);
+  const within = swapped(block.firms, inside, inside + step);
+  if (within !== null) return flat(blocks.with(at, { ...block, firms: within }));
+  const beside = blocks[at + step];
+  if (beside === undefined || hasPhone(beside) !== hasPhone(block)) return null;
+  const swappedBlocks = swapped(blocks, at, at + step);
+  return swappedBlocks === null ? null : flat(swappedBlocks);
 }
 
 /** 옮긴 차례에서 그사이 빠진 업체는 빼고, 새로 담긴 업체는 뒤에 붙인다. */

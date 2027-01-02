@@ -4,7 +4,8 @@ import { firm, firmListResponse } from '@/app/(admin)/admin/firms/__fixtures__/f
 import { awardBarEnd, awardBars } from './award-bars';
 import { firmRows } from './firm-rows';
 
-const rowsOf = (...firms: ReturnType<typeof firm>[]) => firmRows(firmListResponse({ firms }), null);
+const rowsOf = (...firms: ReturnType<typeof firm>[]) =>
+  firmRows(firmListResponse({ firms }), null, null);
 
 describe('낙찰과 평균 막대', () => {
   test('유난히 큰 업체 하나가 있어도 눈금의 끝은 둘째 업체에 맞고 넘은 막대는 끊는다', () => {

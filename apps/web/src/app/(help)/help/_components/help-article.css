@@ -1,0 +1,161 @@
+/* 도움말 글 한 장이다(#1713, 비공개 시안 2027-01). 왼쪽 글 목록과 오른쪽 차례는 머리 아래에 붙어 따라오고, 가운데 한 열은 744에서 멈춘다. 본문 규칙이 기본 글자 규칙을 이겨야 해서
+   층 밖에 둔다. */
+@reference '../../../../styles/tokens/breakpoints.css';
+@layer theme, base, components, utilities;
+
+[data-slot='help-page'] {
+  display: grid;
+  width: 100%;
+  max-width: var(--container-landing);
+  /* 짧은 글도 화면 한 장을 채운다. 옛 링크에서 넘어올 때 바닥글이 화면 안으로 올라오며 밀리지 않는다. */
+  min-height: 100dvh;
+  grid-template-columns: 14rem minmax(0, 46.5rem) 13rem;
+  align-items: start;
+  justify-content: space-between;
+  margin-inline: auto;
+  padding: 2.75rem var(--shell-gutter) 6.875rem;
+  color: var(--eb-ink-1);
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
+  line-height: 1.6;
+  word-break: keep-all;
+  @variant max-xl {
+    grid-template-columns: 13.75rem minmax(0, 46.5rem);
+    column-gap: 3rem;
+  }
+  @variant max-nav {
+    grid-template-columns: minmax(0, 46.5rem);
+    justify-content: center;
+  }
+  @variant max-md {
+    padding-block: 1.75rem 4.5rem;
+  }
+}
+
+/* 왼쪽 글 목록과 오른쪽 차례(`_steps`)는 같은 높이에 붙는다. */
+[data-slot='help-page'] > nav {
+  position: sticky;
+  top: calc(var(--workspace-header-height) + 2.75rem);
+  line-height: 1.4;
+  > b {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+}
+[data-slot='help-siblings'] {
+  @variant max-nav {
+    display: none;
+  }
+  ul {
+    margin-top: 0.625rem;
+  }
+  a {
+    display: flex;
+    min-height: 3.375rem;
+    align-items: center;
+    margin-left: -1rem;
+    padding: 0.625rem 0.5rem 0.625rem 1rem;
+    border-radius: 0.75rem;
+    color: var(--eb-ink-2);
+    @variant hover {
+      background: var(--eb-press);
+    }
+    &[aria-current] {
+      background: var(--eb-press);
+      color: var(--eb-ink-1);
+      font-weight: 800;
+    }
+  }
+}
+
+[data-slot='help-where'] {
+  display: none;
+  @variant max-nav {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--eb-brand-strong);
+    font-weight: 700;
+  }
+}
+[data-slot='help-article'] {
+  min-width: 0;
+  > h1 {
+    font-size: 2.875rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 1.2;
+    @variant max-md {
+      font-size: 2.25rem;
+    }
+  }
+  h2 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.3;
+    @variant max-md {
+      font-size: 1.625rem;
+    }
+  }
+  p > a {
+    color: var(--eb-brand-strong);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  strong {
+    font-weight: 700;
+  }
+  > [data-slot='help-picture'] {
+    margin-top: 1.75rem;
+  }
+}
+[data-slot='help-lead'] {
+  margin-top: 1rem;
+  font-size: 1.375rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+  @variant max-md {
+    font-size: 1.3125rem;
+  }
+}
+[data-slot='help-before'] {
+  margin-top: 0.625rem;
+  color: var(--eb-ink-2);
+  font-size: 1.25rem;
+}
+
+[data-slot='help-tail'] {
+  margin-top: 5.25rem;
+  @variant max-md {
+    margin-top: 4rem;
+  }
+  > [data-slot='help-todo'] {
+    margin-top: 0.75rem;
+  }
+}
+[data-slot='help-next'] {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 3.5rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: 1.125rem;
+  background: var(--eb-press);
+  @variant hover {
+    background: var(--eb-line);
+  }
+  > span {
+    flex: none;
+    color: var(--eb-ink-2);
+  }
+  > b {
+    font-size: 1.5rem;
+    line-height: 1.35;
+    @variant max-md {
+      font-size: 1.3125rem;
+    }
+  }
+}

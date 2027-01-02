@@ -58,7 +58,7 @@ test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루
   page
 }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('eatbid — 공고마다 얼마에 넣을지 AI가 알려드려요');
+  await expect(page).toHaveTitle('eatbid — 얼마에 넣을지 고민될 때 AI가 알려드려요');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     // Next가 루트 canonical의 끝 빗금을 떼어 낸다.
@@ -224,8 +224,8 @@ test('업무 화면의 로고는 대시보드를 열고 계정 메뉴와 바닥�
   await expectLanding(page);
 });
 
-test('약관·방침·도움말·사용 설명서의 로고와 바닥글은 랜딩을 연다', async ({ page }) => {
-  for (const path of ['/terms', '/privacy', '/help', '/guide']) {
+test('약관·방침·도움말의 로고와 바닥글은 랜딩을 연다', async ({ page }) => {
+  for (const path of ['/terms', '/privacy', '/help', '/help/install']) {
     await page.goto(path);
     await expect(
       page.getByRole('banner').getByRole('link', { name: 'eatbid 처음으로' })

@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 
-import { EXTENSION_PROMISES } from '@/entities/extension-support/utils/install-steps';
+import { EXTENSION_PROMISES } from '@/entities/extension-support/utils/extension-promises';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
@@ -54,7 +54,7 @@ export default function ExtensionFull() {
               </div>
             )}
             <Link
-              href='/extension'
+              href='/help/install'
               className={cn(
                 buttonVariants({ variant: 'neutral' }),
                 'justify-self-start self-start'

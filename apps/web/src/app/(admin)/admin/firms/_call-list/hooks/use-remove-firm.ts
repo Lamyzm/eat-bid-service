@@ -4,7 +4,7 @@
 import { removeOperatorCallListFirm } from '@/api/operator-calls';
 import { notifyFailure } from '@/shared/ui/notify';
 
-import { useCallRefresh } from './use-call-refresh';
+import { useCallRefresh } from '@/app/(admin)/admin/firms/_hooks/use-call-refresh';
 import { useFirmCommand } from './use-firm-command';
 
 const TOAST = 'operator-remove-call-firm';

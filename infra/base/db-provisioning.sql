@@ -204,6 +204,10 @@ begin
   if to_regclass('mart.value_model_score_round') is not null then
     execute 'revoke all on mart.value_model_score_round from eatbid_grafana';
   end if;
+  -- 업체 값 비교는 업체마다의 낙찰과 재생 성적이라 같은 이유로 거둔다(ADR 0162). 운영자 화면만 읽는다.
+  if to_regclass('mart.firm_value_comparison') is not null then
+    execute 'revoke all on mart.firm_value_comparison from eatbid_grafana';
+  end if;
   -- 공고별 지연 view는 소유자 권한으로 ingest·core·mart를 읽는다(ADR 0115 결정 2). 위 monitoring 전체 SELECT가 붙으면
   -- 대시보드 자격이 그 view를 통해 ingest·core에 닿게 되므로 거둔다. 읽는 쪽은 기대 평가기(dataplane)와 관제 화면이다.
   if to_regclass('monitoring.auction_latency') is not null then

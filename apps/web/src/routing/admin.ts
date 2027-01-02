@@ -61,11 +61,6 @@ export function buildFirmRoute(supplierPartyId: string): FirmRoute {
   return `/admin/firms/${encodeURIComponent(supplierPartyId)}`;
 }
 
-/** 업체 한 곳 화면의 전화번호 판으로 바로 간다. 번호가 없는 업체의 `번호 적기`가 쓴다(#1689). */
-export function buildFirmPhoneRoute(supplierPartyId: string): FirmRoute {
-  return `${buildFirmRoute(supplierPartyId)}#${FIRM_PHONE_ANCHOR}`;
-}
-
 /** 업체와 통화하는 화면이다. 통화를 시작하면 생기는 통화 번호가 주소에 있어, 새로 고쳐도 같은 통화를 이어 적는다(#1693). */
 export function buildFirmCallRoute(
   supplierPartyId: string,
@@ -80,9 +75,6 @@ const FIRM_CALL_PATH = /^\/admin\/firms\/[^/]+\/calls\/[^/]+$/u;
 export function isFirmCallPath(pathname: string): boolean {
   return FIRM_CALL_PATH.test(pathname);
 }
-
-/** 전화번호 판의 요소 id다. */
-export const FIRM_PHONE_ANCHOR = 'firm-phone';
 
 export type FirmBrowseRoute = `/work?${string}`;
 

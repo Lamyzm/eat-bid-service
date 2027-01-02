@@ -134,11 +134,12 @@ function harness(options: {
       valueReads(),
     );
   const useCase = new GetOperatorFirmLedger(snapshot, firms, reader, learned, real ?? { decide }, fixedClock(NOW));
-  const run = (input: { readonly supplierPartyId?: bigint; readonly fromMonth?: string; readonly throughMonth?: string } = {}) =>
+  const run = (input: { readonly supplierPartyId?: bigint; readonly fromMonth?: string; readonly throughMonth?: string; readonly skipFormula?: boolean } = {}) =>
     Effect.runPromise(Effect.match(useCase.execute({
       supplierPartyId: input.supplierPartyId ?? FIRM.supplierPartyId,
       fromMonth: kstMonth(input.fromMonth ?? "2026-10"),
       throughMonth: kstMonth(input.throughMonth ?? "2026-12"),
+      skipFormula: input.skipFormula,
     }), {
       onFailure: (left) => ({ _tag: "Left" as const, left }),
       onSuccess: (right) => ({ _tag: "Right" as const, right }),
@@ -194,6 +195,19 @@ describe("운영자 업체 장부 use case", () => {
     }
     // 10-31 14:30Z는 KST 10월 31일 23:30이라 10월 공고, 11-01 00:10Z는 11월 공고다. 창은 각 달의 KST 첫 시각에서 끊긴다.
     expect(queries.map((query) => query.openedBefore.toString())).toEqual(["2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z"]);
+  });
+
+  test("계산식 값을 빼 달라고 하면 맞춤을 고르지 않고, 학습 값은 그대로 싣는다", async () => {
+    const { calls, run } = harness({
+      facts: [fact(1n), fact(2n, { openedAt: Temporal.Instant.from("2026-10-14T05:00:00Z") })],
+      learned: new Map([[1n, { kind: "value", multipleTenThousandths: 9950, memoryRounds: 40, model: MODEL } as const]]),
+      decide: (month) => picked(month, "0.9900"),
+    });
+    const result = await run({ skipFormula: true });
+    expect(result._tag).toBe("Right");
+    if (result._tag !== "Right") return;
+    expect(calls.decided).toEqual([]);
+    expect(result.right.rows.map((row) => row.eatbid.state === "value" ? row.eatbid.kind : row.eatbid.reason)).toEqual(["learned", "not-computed"]);
   });
 
   test("하한율 90이 아니거나 시장 공고가 모자라면 계산 전으로 둔다", async () => {

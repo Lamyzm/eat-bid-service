@@ -23,6 +23,8 @@ test.use(AS_CALLER);
 
 /** 처음에는 전화할 곳에 없는 업체다. */
 const NOT_LISTED = BROWSE_FIRM.supplierPartyId;
+/** 상호가 가장 긴 업체의 줄이다. 번호가 없는 업체는 그 아래 따로 모인다. */
+const longest = (page: Page) => lines(page).filter({ hasNotText: '번호 없음' }).last();
 /** 다른 담당자가 업체 찾기에서 담은 것과 같다. 보이는 목록은 다음에 다시 읽을 때 바뀐다. */
 const addFirm = (page: Page, id: string) =>
   page.request.post(`${CALL_LIST_PATH}/firms/${id}`, { data: { seatConfirmed: true } });
@@ -83,10 +85,8 @@ for (const width of [390, 1366]) {
     await page.setViewportSize({ width, height: 844 });
     await openCallList(page);
     await main(page).getByRole('button', { name: '순서 바꾸기' }).click();
-    const moving = (await ids(page)).at(-1)!;
-    const up = lines(page)
-      .last()
-      .getByRole('button', { name: /위로$/u });
+    const moving = (await longest(page).getAttribute('data-firm'))!;
+    const up = longest(page).getByRole('button', { name: /위로$/u });
     await up.scrollIntoViewIfNeeded();
     const box = (await up.boundingBox())!;
     const place = async () => (await ids(page)).indexOf(moving);
@@ -101,7 +101,7 @@ for (const width of [390, 1366]) {
   test(`${width}px에서 상호가 길어도 잘리지 않고 모두 보인다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await openCallList(page);
-    await lines(page).last().locator('[data-pick]').click();
+    await longest(page).locator('[data-pick]').click();
     const name = (await tiles(page).getByRole('heading').first().textContent())!;
     expect(name.length).toBeGreaterThan(12);
     const clipped = (target: Locator) =>
@@ -111,7 +111,7 @@ for (const width of [390, 1366]) {
         name
       );
     expect(await clipped(tiles(page).locator('*'))).toBe(false);
-    expect(await clipped(lines(page).last().locator('*'))).toBe(false);
+    expect(await clipped(longest(page).locator('*'))).toBe(false);
   });
 }
 

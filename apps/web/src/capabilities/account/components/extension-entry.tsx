@@ -30,7 +30,7 @@ function ActiveExtensionEntry({
   if (readiness === undefined || !isNoBusinessConnected(readiness.businesses)) return null;
   return (
     <Link
-      href='/extension'
+      href='/help/install'
       className={cn(buttonVariants({ variant: 'neutral', size: 'sm' }), 'max-sm:hidden')}
     >
       확장 설치

@@ -12,10 +12,15 @@ import {
   CALL_LIST_PATH,
   callTab,
   firmLine,
+  ids,
   lines,
   main,
   openCallList,
   openFind,
+  phoneCell,
+  phoneFinder,
+  phonePanel,
+  pressUntil,
   tiles
 } from './support/operator-call/pages';
 import {
@@ -33,7 +38,6 @@ test.afterEach(async ({ request }, testInfo) => {
 });
 
 const isList = (url: URL) => url.pathname === CALL_LIST_PATH;
-const phone = (page: Page) => main(page).getByRole('region', { name: '전화번호' });
 const numbersIn = async (target: Locator) =>
   ((await target.textContent()) ?? '').match(/[\d,.]+(?=건)/gu) ?? [];
 
@@ -150,49 +154,85 @@ test('업체 한 곳에서 담고 바로 전화할 곳을 열면 다른 업체�
   await expect(page).toHaveURL(wanted);
 });
 
-test('번호 없는 업체는 번호 적기에서 바로 번호를 적고 전화할 곳에 그 번호가 선다', async ({
+test('번호 없는 업체는 따로 모이고, 찾은 번호를 붙여넣으면 바로 전화할 수 있다', async ({
   page
 }) => {
   await openCallList(page);
-  const without = lines(page).filter({ hasText: '번호 없음' }).first();
+  const find = main(page).getByRole('region', { name: /^번호 없는 업체/u });
+  const without = find.locator('li[data-firm]').last();
   const id = (await without.getAttribute('data-firm'))!;
   await without.locator('[data-pick]').click();
-  await tiles(page).getByRole('link', { name: '번호 적기' }).click();
+  await expect(tiles(page).getByRole('button', { name: '전화하기' })).toHaveCount(0);
+  // 찾은 곳의 업체가 맞는지 견줄 사업자번호가 곁에 있다.
+  await expect(tiles(page).getByRole('button', { name: /사업자번호/u })).toBeVisible();
 
-  const number = phone(page).getByRole('textbox', { name: '업체 전화번호' });
-  await expect(number).toBeFocused();
-  // 출처를 고르지 않으면 저장하지 않는다.
-  await number.fill('042-000-0100');
-  await phone(page).getByRole('button', { name: '번호 저장' }).click();
-  await expect(phone(page).getByText('번호 출처를 골라 주세요')).toBeVisible();
+  const bizno = phoneCell(phoneFinder(page), '비즈노');
+  const open = bizno.getByRole('link', { name: /^비즈노에서 이 업체 열기/u });
+  await expect(open).toHaveAttribute('href', /^https:\/\/bizno\.net\/article\/\d{10}$/u);
+  await expect(open).toHaveAttribute('target', '_blank');
 
-  await phone(page)
-    .getByRole('combobox', { name: /번호 출처/u })
-    .click();
-  await page.getByRole('option', { name: '기타' }).click();
-  await phone(page).getByRole('textbox', { name: '번호를 찾은 곳' }).fill('간판');
-  await phone(page).getByRole('button', { name: '번호 저장' }).click();
-  await expect(phone(page)).toContainText('번호 출처 간판');
-  await expect(phone(page).getByRole('button', { name: '번호 고치기' })).toBeFocused();
+  // 비즈노가 뒷자리를 가린 번호는 저장하지 않는다.
+  await bizno.getByRole('textbox').fill('042-000-****');
+  await bizno.getByRole('button', { name: '저장' }).click();
+  await expect(bizno.getByText('뒷자리가 가려진 번호예요')).toBeVisible();
+  await bizno.getByRole('textbox').fill('042) 000-0100');
+  await bizno.getByRole('button', { name: '저장' }).click();
 
-  await main(page)
-    .getByRole('link', { name: /^전화할 곳 \d+번째$/u })
-    .click();
-  await expect(tiles(page)).toContainText('042-000-0100');
+  await expect(tiles(page).getByText('042-000-0100')).toBeVisible();
+  await expect(tiles(page)).toBeFocused();
+  await expect(phoneFinder(page)).toHaveCount(0);
+  await expect(find.locator(`li[data-firm="${id}"]`)).toHaveCount(0);
   await expect(firmLine(page, id)).toContainText('042-000-0100');
+});
+
+test('출처마다 적은 번호 가운데 하나를 골라 전화하고, 고른 번호를 지우면 번호 없는 업체로 간다', async ({
+  page
+}) => {
+  await openCallList(page);
+  const id = (await ids(page))[0]!;
+  await page.goto(`/admin/firms/${id}`);
+  const registry = phoneCell(phonePanel(page), '조달청 등록 정보');
+  await hydrated(registry.getByRole('button', { name: '이 번호 쓰기' }));
+  const number = (await registry.getByText(/^[\d-]+$/u).textContent())!;
+  await registry.getByRole('button', { name: '이 번호 쓰기' }).click();
+  await expect(registry).toContainText('전화 걸 번호');
+  await expect(phonePanel(page).getByText('전화 걸 번호')).toHaveCount(1);
+
+  const back = main(page).getByRole('link', { name: /^전화할 곳 \d+번째$/u });
+  await back.click();
+  await expect(tiles(page).getByText(number)).toBeVisible();
 
   await page.goto(`/admin/firms/${id}`);
-  await phone(page).getByRole('button', { name: '번호 고치기' }).click();
-  await phone(page).getByRole('button', { name: '번호 지우기' }).click();
+  await hydrated(registry.getByRole('button', { name: '조달청 등록 정보 번호 지우기' }));
+  await registry.getByRole('button', { name: '조달청 등록 정보 번호 지우기' }).click();
   const confirm = page.getByRole('alertdialog', { name: '번호 지우기' });
-  await expect(confirm).toContainText('042-000-0100');
+  await expect(confirm).toContainText(number);
   // 창을 연 두 번 누르기의 둘째 누름은 버리므로 창이 닫힐 때까지 누른다.
-  await expect(async () => {
-    await confirm.getByRole('button', { name: '지우기' }).click();
-    await expect(confirm).toBeHidden({ timeout: 500 });
-  }).toPass();
-  await expect(number).toHaveValue('');
-  await expect(number).toBeFocused();
+  await pressUntil(confirm.getByRole('button', { name: '지우기' }), () =>
+    expect(confirm).toBeHidden({ timeout: 500 })
+  );
+  await expect(registry).toContainText('지운 번호예요');
+  await expect(registry).toBeFocused();
+  // 다른 칸에 번호가 남아 있어도 대신 고르지 않는다.
+  await expect(phonePanel(page).getByText('전화 걸 번호')).toHaveCount(0);
+
+  await back.click();
+  await expect(
+    phoneCell(phoneFinder(page), '네이버 지도').getByRole('button', { name: '이 번호 쓰기' })
+  ).toBeVisible();
+});
+
+test('번호가 있는 업체와 없는 업체를 번갈아 펼쳐도 아래 목록이 밀리지 않는다', async ({ page }) => {
+  await openCallList(page);
+  const first = lines(page).first();
+  const at = await tiles(page).evaluate((all) => all.getBoundingClientRect().height);
+  const without = lines(page).filter({ hasText: '번호 없음' });
+  for (const line of [without.first(), first, without.last()]) {
+    await line.locator('[data-pick]').click();
+    await expect(line.locator('[data-pick]')).toHaveAttribute('aria-current', 'true');
+    await expect(tiles(page).getByRole('link', { name: '업체 보기' })).toBeVisible();
+    expect(await tiles(page).evaluate((all) => all.getBoundingClientRect().height)).toBe(at);
+  }
 });
 
 test('한 담당자가 맡은 업체를 다른 담당자가 넘겨받으면 맡은 사람이 바뀐다', async ({
@@ -283,7 +323,7 @@ for (const [who, cookie] of [
       const id = await lines(page).first().getAttribute('data-firm');
       await openFind(page);
       await page.goto(`/admin/firms/${id}`);
-      await hydrated(phone(page).getByRole('button').first());
+      await hydrated(phonePanel(page).getByRole('button').first());
       await expect(main(page).getByRole('region', { name: '연락 기록' })).toContainText(
         '연락 방법'
       );
