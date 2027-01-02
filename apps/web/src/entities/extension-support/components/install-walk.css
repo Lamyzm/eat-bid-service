@@ -74,6 +74,9 @@
     overflow: hidden;
     background: var(--eb-tile-sky);
   }
+  [data-slot='open-picture'] {
+    container-type: size;
+  }
 
   @variant max-lg {
     [data-slot='narrow-walk-stops'] {
@@ -155,10 +158,16 @@
     [data-slot='open-promise'] {
       order: 2;
     }
-    :is([data-slot='open-picture'], [data-slot='intro-picture']) > [data-slot='eat-window'] {
+    [data-slot='intro-picture'] > [data-slot='eat-window'] {
       --u: 0.0371rem;
       top: 1rem;
       right: 1rem;
+    }
+    /* 휴대폰에서도 단추 글자가 16px보다 작아지지 않게 창을 크게 두고 아래를 자른다. */
+    [data-slot='open-picture'] > [data-slot='eat-window'] {
+      --u: 0.0595rem;
+      --gap: 1rem;
+      --window-height: 100cqh;
     }
     [data-slot='narrow-walk-bar'] {
       position: sticky;
@@ -345,11 +354,11 @@
     [data-slot='open-picture'] {
       margin-right: calc(-3.5 * var(--g));
       border-radius: calc(1.5 * var(--g)) 0 0 calc(1.5 * var(--g));
-      container-type: size;
       > [data-slot='eat-window'] {
-        --u: max(calc(0.05127 * var(--g)), calc((100cqh - 2 * var(--g)) / 620));
-        top: var(--g);
-        right: var(--g);
+        /* 낮은 창은 높이에, 세로로 긴 창은 폭에 맞춘다. 폭만 모자라면 공고 글이 단추에 가린다. */
+        --u: min(calc((100cqh - 2 * var(--g)) / 430), calc((100cqw - var(--g)) / 480));
+        --gap: var(--g);
+        --window-height: calc(100cqh - 2 * var(--g));
       }
     }
     [data-slot='wide-walk-bar'] {
