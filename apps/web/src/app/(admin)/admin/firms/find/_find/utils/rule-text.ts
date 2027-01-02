@@ -89,6 +89,10 @@ export function setAsideText(
       const days = `최근 ${groupDigits(rule?.activeWithinDays ?? 0)}일 투찰`;
       return textOf(`${days}이 없는 업체`, `${days} 없음`);
     }
+    case 'few-recommendable': {
+      const few = `추천이 나오는 공고가 ${sharePercentText(rule?.recommendableShareBelow?.value ?? '0')} 미만`;
+      return textOf(`${few}인 업체`, few);
+    }
     case 'excluded-area': {
       const main = `${withJosa(excludedAreaText(rule, names), '이/가')} 주 지역`;
       return textOf(`${main}인 업체`, main);
@@ -100,6 +104,11 @@ export function setAsideText(
 
 function textOf(noun: string, mark: string): SetAsideText {
   return { hide: `${noun} 빼기`, show: `${noun}도 보기`, mark };
+}
+
+/** 표의 `추천이 나오는 공고 비율`이 무엇의 몇 퍼센트인지다. 추천은 계약한 지역의 공고에만 나오지만 계약할 지역은 아직 정해지지 않아 모든 지역의 공고를 센다. `periodName`은 `2026년`이나 `12달`이다. */
+export function recommendableText(periodName: string): string {
+  return `추천이 나오는 공고 비율은 ${periodName} 투찰 가운데 하한율 90% 공고의 비율이에요. 모든 지역의 공고를 함께 셌어요`;
 }
 
 /** 판 아래에 적는 세는 기간과 계산한 때다. */

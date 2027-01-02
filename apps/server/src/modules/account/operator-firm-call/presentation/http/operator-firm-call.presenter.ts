@@ -31,11 +31,14 @@ function lastContactWire(contact: FirmLastContact): NonNullable<OperatorCallFirm
     : { kind: "note", channel: contact.channel, ...common };
 }
 
-function callFirmWire({ state, listed, holder, openCall, seatCustomers, seatRecordFirms }: CallFirm): OperatorCallFirm {
+function callFirmWire(
+  { state, listed, holder, openCall, seatCustomers, seatRecordFirms }: CallFirm,
+  asked: { readonly recommendableBids: boolean },
+): OperatorCallFirm {
   return {
     supplierPartyId: bigintText(state.supplierPartyId),
     supplierLabel: state.supplierLabel,
-    listed: listed === null ? null : listedFirmWire(listed),
+    listed: listed === null ? null : listedFirmWire(listed, asked),
     declined: state.declined,
     phone: state.phone === null ? null : { ...state.phone, updatedAt: instantText(state.phone.updatedAt) },
     nextContactOn: state.nextContactOn,
@@ -62,7 +65,7 @@ const sharedWire = (view: CallListView | CallSheetView, principalId: bigint) => 
 export function toCallListResponse(view: CallListView, principalId: bigint, withLastContactedOn: boolean): OperatorCallListV1Response {
   return {
     ...sharedWire(view, principalId),
-    firms: view.firms.map(callFirmWire),
+    firms: view.firms.map((firm) => callFirmWire(firm, { recommendableBids: false })),
     contactedFirms: view.contactedFirms.map(({ supplierPartyId, lastContactedOn, nextContactOn }) => ({
       supplierPartyId: bigintText(supplierPartyId),
       contacted: lastContactedOn !== null,
@@ -82,10 +85,10 @@ const endedCallWire = (call: EndedFirmCall): OperatorFirmCall => ({
   noteId: call.noteId === null ? null : bigintText(call.noteId),
 });
 
-export function toCallSheetResponse(view: CallSheetView, principalId: bigint): OperatorCallSheetV1Response {
+export function toCallSheetResponse(view: CallSheetView, principalId: bigint, asked: { readonly recommendableBids: boolean }): OperatorCallSheetV1Response {
   return {
     ...sharedWire(view, principalId),
-    firm: callFirmWire(view.firm),
+    firm: callFirmWire(view.firm, asked),
     place: view.place,
     calls: view.calls.map(endedCallWire),
     closestNextRank: view.closestNextRank === null

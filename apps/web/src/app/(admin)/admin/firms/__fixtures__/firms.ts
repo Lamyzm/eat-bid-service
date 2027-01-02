@@ -26,6 +26,7 @@ export const RULE: OperatorFirmListRule = {
   highBidFloorMultiplier: '1.2000',
   singleSeatShare: { value: '0.600000', unit: 'ratio' },
   excludedAreaCodeValueIds: [NAMHAE.codeValueId],
+  recommendableShareBelow: { value: '0.275000', unit: 'ratio' },
   changedAt: '2026-12-30T01:00:00Z'
 };
 
@@ -42,6 +43,7 @@ export function firm(id: string, over: Partial<OperatorListedFirm> = {}): Operat
     awardedAmount: { amount: '12340000', currency: 'KRW' },
     lastOpenedOn: '2026-12-29',
     highBids: { bidCount: 0, awardedCount: 0 },
+    recommendableBids: { bidCount: 200, unknownFloorBidCount: 0 },
     mainAreaCodeValueId: DAEJEON.codeValueId,
     items: { kind: 'known', items: ['김치류'] },
     standing: { bidsMany: true, awardedFew: true, awardedPercentOfAverage: 50 },
