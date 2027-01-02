@@ -22,8 +22,8 @@ interface FeedScope {
   readonly filter: FeedFilter;
 }
 
-function regionPredicate({ sidoId, sigunguIds }: FeedFilter): SQL {
-  const sido = sidoId === null ? sql`true` : sql`lane.sido_id = ${sidoId}::bigint`;
+function regionPredicate({ sidoId, foldedSidoIds = [], sigunguIds }: FeedFilter): SQL {
+  const sido = sidoId === null ? sql`true` : sql`lane.sido_id = any(${bigintArrayLiteral([sidoId, ...foldedSidoIds])}::bigint[])`;
   const sigungu = sigunguIds === null ? sql`true` : sql`lane.sigungu_id = any(${bigintArrayLiteral(sigunguIds)}::bigint[])`;
   return sql`${sido} and ${sigungu}`;
 }

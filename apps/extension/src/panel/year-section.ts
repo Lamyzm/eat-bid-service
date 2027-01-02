@@ -25,7 +25,7 @@ function bars(document: Document, months: readonly YearMonth[]): Draw {
   const text = (x: number, y: number, className: string, words: string) => svg(document, 'text', { x, y, class: className, 'text-anchor': 'middle' }, [words]);
   return (width, height) => {
     const slot = width / months.length;
-    const most = Math.max(1, ...months.flatMap((month) => [month.mine, month.ours ?? 0]));
+    const most = Math.max(1, ...months.flatMap((month) => [month.mine ?? 0, month.ours ?? 0]));
     const onBars = slot >= (most > 9 ? ROOM_ON_BARS.two : ROOM_ON_BARS.one);
     const top = onBars ? 18 : 2;
     const floor = height - FOOT - (onBars ? 0 : COUNT_LINE * 2);
@@ -33,7 +33,7 @@ function bars(document: Document, months: readonly YearMonth[]): Draw {
     const gap = Math.max(2, slot * 0.05);
     return months.flatMap((month, index) => {
       const center = slot * (index + 0.5);
-      // 견줄 수 있는 공고가 없던 달은 막대를 그리지 않는다. 0건은 바닥에 얇게 남긴다.
+      // 견줄 수 있는 공고가 없던 달은 두 막대를 그리지 않는다. 0건은 바닥에 얇게 남긴다.
       const pair = ([[month.mine, center - gap / 2 - bar, MINE, 'wo'], [month.ours, center + gap / 2, OURS, 'ea']] as const).flatMap(([count, x, fill, className], line) => {
         if (count === null) return [];
         const tall = Math.max(2, (count / most) * (floor - top));
@@ -64,7 +64,7 @@ function count(document: Document, color: string, label: Children, value: number
 }
 
 function counts(document: Document, { mine, ours }: Known): HTMLElement {
-  const most = Math.max(1, mine, ours ?? 0);
+  const most = Math.max(1, mine ?? 0, ours ?? 0);
   return element(document, 'dl', { className: 'tw' }, [
     count(document, MINE, ['내 낙찰'], mine, most, 'panel-year-mine'),
     // 좁은 한 줄에서는 `eatbid 값`까지만 보이고, 넓으면 `이었다면`이 붙는다.
@@ -72,8 +72,14 @@ function counts(document: Document, { mine, ours }: Known): HTMLElement {
   ]);
 }
 
+/** 두 건수를 어디서 셌는지다. 사이트 홈·공고 상세의 글과 같다(#1707). */
+function basis(document: Document, { compared }: Known): HTMLElement {
+  const words = compared === 0 ? 'eatbid 값과 비교할 공고가 아직 없어요' : `비교한 공고 ${compared.toLocaleString('ko-KR')}건 기준`;
+  return element(document, 'p', { className: 'basis', testId: 'panel-year-basis' }, [words]);
+}
+
 function monthsList(document: Document, months: readonly YearMonth[]): HTMLElement {
-  return element(document, 'ul', { className: 'sr' }, months.map(({ label, mine, ours }) => element(document, 'li', {}, [`${label} 내 낙찰 ${mine}건${ours === null ? '' : `, eatbid 값 ${ours}건`}`])));
+  return element(document, 'ul', { className: 'sr' }, months.map(({ label, mine, ours }) => element(document, 'li', {}, [mine === null ? `${label} 비교한 공고 없음` : `${label} 내 낙찰 ${mine}건, eatbid 값 ${ours}건`])));
 }
 
 /** `alone`은 넣은 사업장 칸이 없어 그만큼 자리가 남는 화면이다. 건수를 크게 쓰고 막대를 붙인다. */
@@ -86,7 +92,7 @@ export function yearSection(document: Document, year: RecentYear, firmName: stri
     ...base,
     className: expansion.open ? 'yt' : base.className,
     title: [title],
-    body: [counts(document, year), element(document, 'div', { className: 'hi' }, [figure(document, 'yr', bars(document, year.months)), monthsList(document, year.months)])],
+    body: [counts(document, year), basis(document, year), element(document, 'div', { className: 'hi' }, [figure(document, 'yr', bars(document, year.months)), monthsList(document, year.months)])],
     expansion,
   });
 }

@@ -675,7 +675,8 @@ main 병합
   - superseded 판정은 preflight 첫 시도의 값이다. 실패한 회차를 다시 돌릴 때 `gh run rerun --failed`로 실패한 job만 돌리면
     그사이 더 새 릴리스가 승격됐어도 다시 빌드하고 promote가 거절한다. 전체를 다시 돌리면(`gh run rerun`) preflight가 다시 판정한다.
   - 옛 태그를 롤백할 셈으로 다시 불러도 운영은 되돌아가지 않는다. 회차는 superseded로 건너뛰고 초록으로 끝나며 그 까닭을
-    notice로 남긴다. 롤백은 되돌리는 PR로 한다(ADR 0081 결정 4).
+    notice로 남긴다. 롤백은 되돌리는 PR로 한다(ADR 0081 결정 4). `trial` 계정을 모르는 버전으로 되돌릴 때는 먼저
+    [체험 계정을 모든 자리에서 뺀다](../operations/trial-account.md#4-롤백하거나-그만-쓸-때).
 - **태그는 검증된 커밋에만 붙는다.** PR 검사가 초록이어도 병합 커밋의 `main` 회차는 따로 돌고, v0.1.36은 그
   회차가 실패로 끝난 2분 뒤에 태그됐다(main은 9월 11일부터 빨간 채로 v0.1.33~36이 나갔다). 그래서
   `workflow:tag`는 `origin/main` HEAD의 tree를 초록으로 검증한 `validate.yml` 회차가 있을 때만 태그를 만든다. main

@@ -136,7 +136,7 @@ export function harness(options: {
     entered: { submittedAmounts: async () => called("entered", new Map((options.entered ?? []).map((id) => [id, MILLION]))) },
     periods: {
       execute: (input) => {
-        periodInputs.push({ businessIds: input.businessIds, range: input.range });
+        periodInputs.push({ businessIds: input.businessIds, range: input.range, include: input.include });
         if (options.periods === undefined) throw new Error("묻지 않은 요청은 최근 1년을 읽지 않는다");
         return Effect.succeed(called("periods", options.periods));
       },

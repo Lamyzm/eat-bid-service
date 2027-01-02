@@ -78,7 +78,7 @@ export class GetMyPanelNotice {
   execute(input: GetMyPanelNoticeInput): Effect.Effect<MyPanelNoticeRecord, GetMyPanelNoticeFailure> {
     const record = this.recordOf(input);
     if (input.include?.recentYear !== true) return record;
-    return Effect.all([record, recentYearOf(this.ports, input)], { concurrency: "unbounded" })
+    return Effect.all([record, recentYearOf(this.ports, { ...input, comparedWon: input.include.recentYearComparedWon === true })], { concurrency: "unbounded" })
       .pipe(Effect.map(([found, recentYear]) => "auction" in found ? { ...found, recentYear } : found));
   }
 

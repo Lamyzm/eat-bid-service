@@ -49,6 +49,8 @@ export interface SidoCodeRecord extends RegionCodeRecord {
 export interface FeedFilter {
   readonly kind: IntakeTodayKind | null;
   readonly sidoId: bigint | null;
+  /** `sidoId`에 건수가 더해진 통합 전 시도다(`folded-sidos.ts`). 거름은 둘 가운데 어느 시도든 통과시킨다. */
+  readonly foldedSidoIds?: readonly bigint[];
   readonly sigunguIds: readonly bigint[] | null;
 }
 

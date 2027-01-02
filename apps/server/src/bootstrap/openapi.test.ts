@@ -182,6 +182,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/business-areas",
       // 계정의 사업장 칸 수다(#1445).
       "/api/v1/operator/customers/{workspaceId}/business-slots",
+      "/api/v1/operator/customers/{workspaceId}/businesses",
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
@@ -231,6 +232,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/seats",
       // 운영 할 일 다섯 종류다(#701). 저장하지 않고 읽을 때 사실에서 만든다.
       "/api/v1/operator/tasks",
+      "/api/v1/operator/trial-account",
       // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
       "/api/v1/operator/value-check-targets",
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
@@ -263,6 +265,7 @@ describe("canonical OpenAPI 산출물", () => {
         "addOperatorCallListFirm",
         "addOperatorCustomerNote",
         "addOperatorFirmNote",
+        "addOperatorTrialBusiness",
         "addValueCheckTarget",
         "bulkExtendAccountPasses",
         "cancelAccountPass",
@@ -342,6 +345,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorFirmLedger",
         "getOperatorFirmList",
         "getOperatorFirmPhones",
+        "getOperatorTrialAccount",
         "getOperatorValueOrderBoard",
         "getOrganizationAuctionLedger",
         "getOrganizationProfile",

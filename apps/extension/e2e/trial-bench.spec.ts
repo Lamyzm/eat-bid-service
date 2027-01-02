@@ -54,6 +54,21 @@ test('넘겨받은 쿠키로 로그인해 공고의 값을 읽고 가짜 eaT의 
   }
 });
 
+test('패널은 늦게 오는 아래 칸까지 채워진 뒤에 찍는다', async ({ request }, testInfo) => {
+  await request.get(`${E2E_SITE_ORIGIN}/__heal?on=1`);
+  const bench = await openBench(async () => [SESSION]);
+  try {
+    // 이 공고는 지난 낙찰과 최근 1년이 값보다 늦게 온다.
+    const notice = await bench.openNotice({ ...NOTICE, bidNo: 'E261204-702498-0' });
+    await notice.read();
+    expect(await notice.photograph(testInfo.outputPath('panel.png'))).toBe(true);
+    expect(await notice.panel.getByTestId('panel-past').innerText()).toContain('라마식품');
+    expect(await notice.panel.getByTestId('panel-year-mine').count()).toBe(1);
+  } finally {
+    await bench.close();
+  }
+});
+
 test('세션이 끝날 때가 되면 다음 공고를 열기 전에 쿠키를 새로 받는다', async () => {
   const issued: number[] = [];
   const issue = async () => [`trial-session-order=${issued.push(issued.length + 1)}; Path=/; HttpOnly; SameSite=Lax`, SESSION, 'trial-old=; Path=/; Max-Age=0'];

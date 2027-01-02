@@ -7,6 +7,7 @@ import { z } from "zod";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
 import { MY_AUCTION_LEDGER_RESULTS } from "./auction-ledger-mine.response";
@@ -100,6 +101,15 @@ export const panelNoticeFirmSchema = z.strictObject({
   value: auctionLedgerValueSchema.nullable(),
 }).meta({ id: "PanelNoticeFirm" });
 
+/**
+ * 견준 공고(eatbid 값이 있는 공고, `replay.compared`)에서만 센 내 낙찰이다. 사이트 홈과 공고 상세의 `내 낙찰`이 이 수다. `figures.won`은 넣은 공고
+ * 전체의 낙찰이라 `replay.won` 옆에 세우면 두 수의 기준이 달라진다(#1707). 달은 `months`와 같은 순서다.
+ */
+const panelComparedWonSchema = z.strictObject({
+  total: nonNegativeCountSchema,
+  months: z.array(z.strictObject({ month: kstMonthTextSchema, won: nonNegativeCountSchema })).max(panelRecentYearMonths),
+});
+
 /** 값을 낸 규칙의 판과 자료 build다(AGENTS 7). */
 const panelNoticeMetaSchema = z.strictObject({
   asOf: instantTextSchema,
@@ -117,6 +127,8 @@ export const panelRecentYearSchema = z.strictObject({
   linked: z.boolean(),
   total: myResultSpanSchema,
   months: z.array(myResultMonthSchema).max(panelRecentYearMonths),
+  /** `include=recent-year-compared-won`으로 물은 요청에만 있다. */
+  comparedWon: panelComparedWonSchema.optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(64),

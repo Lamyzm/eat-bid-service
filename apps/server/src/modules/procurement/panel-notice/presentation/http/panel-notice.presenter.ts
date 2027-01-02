@@ -23,11 +23,12 @@ function wonBusinessOf({ winnerPartyId }: PastAwardRecord, { businessByParty }: 
   return winnerPartyId === null ? null : businessByParty.get(winnerPartyId) ?? null;
 }
 
-function recentYearWire({ asOf, linked, total, months, ...lineage }: PanelRecentYear): PanelRecentYearWire {
+function recentYearWire({ asOf, linked, total, months, comparedWon, ...lineage }: PanelRecentYear): PanelRecentYearWire {
   return {
     linked,
     total: { fromMonth: total.fromMonth, throughMonth: total.throughMonth, figures: figuresWire(total.figures) },
     months: months.map(({ month, figures }) => ({ month, figures: figuresWire(figures) })),
+    ...(comparedWon === null ? {} : { comparedWon }),
     meta: {
       asOf: instantText(asOf),
       calculationVersion: lineage.calculationVersion,

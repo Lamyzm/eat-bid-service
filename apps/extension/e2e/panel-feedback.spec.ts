@@ -164,7 +164,7 @@ test('키보드로 넣거나 복사한 뒤 초점이 누른 단추에 남고 넣
   await panel.keyboard.press('Enter');
   await expect(panel.getByTestId('panel-fill')).toContainText(SAME);
   await expect(fill).toBeFocused();
-  await expect(fill).toHaveAccessibleName('eaT 금액 칸 3,503,135원, 추천과 같아요');
+  await expect(fill).toHaveAccessibleName('eaT 칸이 추천과 같아요, 3,503,135원');
 
   const copy = panel.getByTestId('panel-copy');
   await fakeClipboard(panel, true);
