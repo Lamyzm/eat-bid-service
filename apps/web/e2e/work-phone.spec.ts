@@ -236,21 +236,39 @@ test('주소가 사업장 하나로 좁혔어도 다른 사업장을 고르면 �
   await expect(firmValue(page, index)).not.toContainText(before);
 });
 
-test('아래 칸을 펼쳐 목록에서 공고를 누르면 칸이 닫히고 그 공고의 카드가 올라온다', async ({
+test('아래 칸을 펼쳐 목록에서 공고를 누르면 그 위로 카드가 올라오고, 닫으면 보던 줄에 그대로 있다', async ({
   page
 }) => {
   await openWork(page);
   const name = await choose(page, 1);
-  await tile(page, 'item').locator('[data-slot="tile-toggle"]').click();
+  const item = tile(page, 'item');
+  await item.locator('[data-slot="tile-toggle"]').click();
   await workReady(page);
-  const opener = tile(page, 'item').locator('[data-notice]').nth(2);
+  const opener = item.locator('[data-notice]').nth(12);
+  await opener.scrollIntoViewIfNeeded();
   const school = await opener.innerText();
-  await opener.click();
-  await expect(tile(page, 'item')).not.toHaveAttribute('data-expanded');
-  await expect(page.getByRole('dialog', { name: school })).toBeVisible();
-  // 목록에서 보던 사업장이 카드에도 선다.
+  const place = (await opener.boundingBox())!.y;
+  const openCard = async () => {
+    await opener.click();
+    await expect(page.getByRole('dialog', { name: school })).toBeVisible();
+  };
+  const isBackInList = async () => {
+    await expect(sheet(page)).toBeHidden();
+    await expect(page).toHaveURL(/\?open=item$/);
+    await expect(opener).toBeFocused();
+    expect(Math.abs((await opener.boundingBox())!.y - place)).toBeLessThan(2);
+  };
+  await openCard();
+  // 첫 화면에서 보던 사업장이 카드에도 선다.
   await expect(sheet(page).locator('[data-slot="value-head"]')).toContainText(name);
+  await page.goBack();
+  await isBackInList();
+  await openCard();
+  // Esc 한 번은 카드만 닫고, 또 한 번이 칸을 닫는다.
   await page.keyboard.press('Escape');
+  await isBackInList();
+  await page.keyboard.press('Escape');
+  await expect(item).not.toHaveAttribute('data-expanded');
   await expect(head(page).getByRole('button')).toContainText(name);
 });
 

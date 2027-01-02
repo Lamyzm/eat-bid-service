@@ -1,4 +1,4 @@
-/** @module 책임: 공고 목록이 서는 데 필요한 것 — 거른 공고, 사업장마다의 값, 날마다의 건수, 지금 세울 공고 — 을 읽는다. 첫 화면과 펼친 칸 옆의 목록이 함께 쓴다. */
+/** @module 책임: 공고 목록과 카드가 서는 데 필요한 것 — 거른 공고, 사업장마다의 값, 날마다의 건수, 지금 세울 공고 — 을 읽는다. 첫 화면과 펼친 칸 옆의 목록이 함께 쓴다. */
 'use client';
 
 import type { OpenAuction } from '@/api/auctions';
@@ -17,12 +17,24 @@ export function useNoticeRows() {
   const list = state.kind === 'ready' ? state.value : null;
   const businesses = useShownBusinesses();
   const ownOf = useNoticeOwn(list?.notices ?? NONE, businesses);
+  const shown = useShownNotice(list, selectedId, ownOf);
   return {
     state,
     businesses,
     ownOf,
     countOn: useCountOn(list?.total ?? 0),
-    shown: useShownNotice(list, selectedId, ownOf)
+    shown,
+    /** 지금 세울 공고의 카드다. 아직 정하지 못했거나 공고가 없으면 null이다. */
+    card:
+      list === null || shown === null || shown === 'waiting'
+        ? null
+        : {
+            notice: shown,
+            own: ownOf(shown.auctionAttemptId),
+            firms: businesses.length,
+            today: list.today,
+            asOf: list.asOf
+          }
   };
 }
 

@@ -97,6 +97,51 @@ test('눕힌 휴대폰에서도 펼친 칸의 목록이 제 안에서 끝까지 
     .toBe(recount(RECENT).length);
 });
 
+test('눕힌 휴대폰에서도 펼친 지역 칸의 마지막 단추까지 손으로 내려 누를 수 있다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await openWork(page, { search: '?open=area' });
+  const picker = tile(page, 'area').locator('[data-slot="area-picker"]');
+  const last = picker.getByRole('button', { name: /참가제한지역 모름/ });
+  await expect(last).toBeVisible();
+  await picker.hover({ position: { x: 20, y: 20 } });
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, 2_000);
+        // 잘라 낸 상자 안은 보이지 않는 것으로 센다.
+        return last.evaluate(
+          (node) =>
+            new Promise((done) =>
+              new IntersectionObserver(([seen]) => done(seen?.intersectionRatio === 1)).observe(
+                node
+              )
+            )
+        );
+      },
+      { intervals: [50] }
+    )
+    .toBe(true);
+});
+
+test('날짜를 누른 직후 목록의 제목에 앞 조건의 건수가 남지 않는다', async ({ page }) => {
+  await openWork(page, { search: '?open=due' });
+  const title = tile(page, 'due').locator('[data-slot="notices-head"] h3');
+  await expect(title).toHaveText(/\d+건/);
+  const { promise: mayAnswer, resolve: answer } = Promise.withResolvers<void>();
+  await page.route('**/api/v1/auctions/summary?*', async (route) => {
+    await mayAnswer;
+    await route.continue();
+  });
+  const day = tile(page, 'due').locator('[data-slot="due-days"] button:enabled').nth(1);
+  await day.click();
+  await expect(title).toHaveText(/마감\s*$/);
+  answer();
+  const count = /(\d+)건$/.exec((await day.getAttribute('aria-label')) ?? '')?.[1];
+  await expect(title).toHaveText(new RegExp(`마감 ${count}건$`));
+});
+
 test('펼친 칸의 목록에서 방향키를 누르고 있으면 아직 그리지 않은 공고까지 끊기지 않고 내려간다', async ({
   page
 }) => {

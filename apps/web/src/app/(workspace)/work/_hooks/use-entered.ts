@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { myNoticeQueries } from '@/api/account';
 import type { EnteredValue } from '@/entities/own-value/utils/own-value';
 import { formatValuePercent, wonDigits } from '@/shared/lib/number-format';
+import { useIsHydrating } from '@/shared/lib/use-is-hydrating';
 
 import { useNoticeScope } from '@/app/(workspace)/work/_hooks/use-notice-scope';
 import { usePickedBusinesses } from '@/app/(workspace)/work/_hooks/use-picked-businesses';
@@ -21,7 +22,9 @@ const AMOUNT_UNKNOWN: EnteredValue = { percent: null, won: null };
 function useEnteredQuery() {
   const { scope } = useNoticeScope();
   const { picked } = usePickedBusinesses();
-  return useQuery(myNoticeQueries.enteredAmounts(scope, picked));
+  const isHydrating = useIsHydrating();
+  const { data, isPending, refetch } = useQuery(myNoticeQueries.enteredAmounts(scope, picked));
+  return isHydrating ? { data: undefined, isPending: true, refetch } : { data, isPending, refetch };
 }
 
 /** 넣은 공고의 수를 세는 자리가 함께 본다. 기록을 못 읽었으면 `넣음`이 없는 공고도 넣었는지 모르는 것이라 0건이라고 말하지 못한다. */

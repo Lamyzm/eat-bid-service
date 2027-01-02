@@ -45,6 +45,7 @@ import { DueTile } from './_due/components/due-tile';
 import { DUE_TILE } from './_due/utils/tile';
 import { ItemTile } from './_item/components/item-tile';
 import { ITEM_TILE } from './_item/utils/tile';
+import { FirmChoice } from './_notices/components/firm-choice';
 import { NoMatches } from './_notices/components/no-matches';
 import { NoticeBeside } from './_notices/components/notice-beside';
 import { NoticeConditions } from './_notices/components/notice-conditions';
@@ -185,31 +186,33 @@ async function NoticeLoader({ searchParams }: Props) {
                 inner={INNER}
                 pass={passMissing ? <PassMissingLine /> : null}
               >
-                <NoticeSelection>
-                  <NoticeTiles
-                    notices={
-                      <NoticesTile
-                        pickArea={pickArea}
-                        otherAreas={<OtherAreas />}
-                        firmNames={firmNames}
-                        // 두세 곳이면 사업장별 목록이 옆 칸에서 나오지 않고 이 목록과 자리를 바꾼다.
-                        replacedBy={place === 'names' ? VALUE_TILE.id : undefined}
-                      />
-                    }
-                    due={<DueTile list={beside} />}
-                    area={<AreaTile list={<NoticeBeside firmNames={firmNames} />} />}
-                    item={<ItemTile list={beside} />}
-                    value={
-                      place === 'none' ? null : (
-                        <ValueTile
-                          place={place}
-                          conditions={<NoticeConditions pickArea={pickArea} />}
-                          empty={<NoMatches />}
+                <FirmChoice>
+                  <NoticeSelection>
+                    <NoticeTiles
+                      notices={
+                        <NoticesTile
+                          pickArea={pickArea}
+                          otherAreas={<OtherAreas />}
+                          firmNames={firmNames}
+                          // 두세 곳이면 사업장별 목록이 옆 칸에서 나오지 않고 이 목록과 자리를 바꾼다.
+                          replacedBy={place === 'names' ? VALUE_TILE.id : undefined}
                         />
-                      )
-                    }
-                  />
-                </NoticeSelection>
+                      }
+                      due={<DueTile list={beside} />}
+                      area={<AreaTile list={<NoticeBeside firmNames={firmNames} />} />}
+                      item={<ItemTile list={beside} />}
+                      value={
+                        place === 'none' ? null : (
+                          <ValueTile
+                            place={place}
+                            conditions={<NoticeConditions pickArea={pickArea} />}
+                            empty={<NoMatches />}
+                          />
+                        )
+                      }
+                    />
+                  </NoticeSelection>
+                </FirmChoice>
               </NoticeBoard>
             </NoticeProvider>
           </NuqsAdapter>

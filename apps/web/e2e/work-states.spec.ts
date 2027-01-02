@@ -2,7 +2,7 @@
  * @module 책임: 넣을 공고(`/work`, #1249)가 공고 0건, 넣은 기록 없음, 사업장 없음, 이용권 없음, 수집 늦음과 읽기 하나씩의 실패를 서로 다른 모습으로 말하고, 실패한
  * 자리만 다시 시도를 내며, 기본 거름을 모를 때 전국 목록으로 몰래 넓히지 않는지를 실제 브라우저에서 확인한다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import {
   card,
@@ -254,6 +254,30 @@ test('넣은 기록이 없는 계정이 100건 넘는 전국 공고를 처음 �
   await rereadAtOnce(page);
   await openWork(page, { account: '10-zero' });
   await expect(rows(page)).toHaveCount(100);
+  consoleErrors.expectNone();
+});
+
+test('사업장별 추천과 넣은 기록이 목록보다 먼저 와 있어도 서버와 브라우저의 첫 그림이 같다', async ({
+  page
+}) => {
+  const consoleErrors = collectConsoleErrors(page);
+  const answers = new Map<string, Parameters<Route['fulfill']>[0]>();
+  // 첫 방문의 답을 두었다가 다음 방문부터 곧바로 준다. 서버가 빠르면 큰 칸을 이어받기 전에 답이 와 있다.
+  await page.route('**/api/v1/me/**', async (route) => {
+    const url = route.request().url();
+    const kept = answers.get(url);
+    if (kept !== undefined) return route.fulfill(kept);
+    const response = await fetchRoute(route);
+    const answer = { response, body: await response.body() };
+    answers.set(url, answer);
+    await route.fulfill(answer);
+  });
+  await openWork(page);
+  for (let visit = 0; visit < 3; visit += 1) {
+    await expect(card(page)).toContainText('원');
+    await page.reload();
+    await workReady(page);
+  }
   consoleErrors.expectNone();
 });
 

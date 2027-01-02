@@ -142,8 +142,13 @@
       text-align: right;
     }
   }
-  /* 크고 높은 창에서는 막대를 키워 남는 높이를 쓴다. */
+  /* 크고 높은 창이다. 막대를 키워 남는 높이를 쓴다. */
   @media (width >= 1800px) and (height >= 1000px) {
+    /* 날짜를 옆으로 넘기지 않고 다음 줄로 이어 모두 보인다. */
+    [data-slot='due-days'] {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     [data-slot='due-hours'] {
       grid-auto-rows: minmax(2rem, 6rem);
       i {

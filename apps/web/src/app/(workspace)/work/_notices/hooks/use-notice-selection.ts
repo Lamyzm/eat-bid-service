@@ -7,7 +7,7 @@ export interface NoticeSelectionState {
   /** 누른 공고다. 누른 적이 없으면 null이고, 처음 세울 공고는 `useShownNotice`가 정한다. */
   readonly selectedId: string | null;
   readonly select: (id: string) => void;
-  /** 다른 칸의 목록에서 공고를 눌렀다. 첫 화면이 다시 서면 그 공고의 카드로 간다. */
+  /** 넓은 창에서 다른 칸의 목록을 눌렀다. 첫 화면이 다시 서면 그 공고의 카드로 간다. */
   readonly arrive: (id: string) => void;
   /** 그렇게 온 것인지 한 번만 알려 준다. */
   readonly takeArrival: () => boolean;

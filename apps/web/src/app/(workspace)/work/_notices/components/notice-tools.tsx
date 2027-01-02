@@ -51,13 +51,12 @@ export function NoticeTools({ pickArea }: { readonly pickArea?: ReactNode }) {
             '마감 전'
           ) : (
             // 거름을 바꾼 뒤의 공고 수를 읽기 도구도 듣는다.
-            <span role='status'>
+            <span role='status' aria-busy={refreshing}>
               {listName(summary)}{' '}
               <HeldCount
-                count={formatCount(summary.total)}
+                // 이름은 누르는 즉시 새 거름을 따른다. 앞 거름의 수를 그 옆에 두면 틀린 건수가 된다.
+                count={refreshing ? '' : formatCount(summary.total)}
                 most={formatCount(Math.max(summary.open.total, summary.total))}
-                aria-busy={refreshing}
-                className='transition-opacity aria-busy:opacity-60'
               />
             </span>
           )}

@@ -48,14 +48,13 @@ export function NoticesFull({
 }) {
   const { selectedId, select: keep, takeArrival } = useNoticeSelection();
   const rows = useNoticeRows();
-  const { state, businesses, ownOf, shown } = rows;
+  const { state, shown, card } = rows;
   const list = state.kind === 'ready' ? state.value : null;
   const heading = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const returning = useRef(selectedId !== null);
-  const notice = shown === 'waiting' ? null : shown;
-  const isGone = selectedId === null || (list !== null && notice?.auctionAttemptId !== selectedId);
-  const { isOpen, open, close } = usePhoneSheet(selectedId, isGone);
+  const sheet = usePhoneSheet(rows);
+  const { open } = sheet;
   const toCard = useCallback(
     (id: string, keyboard: boolean) => {
       if (window.matchMedia(belowQuery('lg')).matches) open(id);
@@ -87,16 +86,6 @@ export function NoticesFull({
     if (takeArrival() && selectedId !== null) toCard(selectedId, true);
   }, [takeArrival, toCard, selectedId]);
 
-  const card =
-    notice === null || list === null
-      ? null
-      : {
-          notice,
-          own: ownOf(notice.auctionAttemptId),
-          firms: businesses.length,
-          today: list.today,
-          asOf: list.asOf
-        };
   const none = list !== null && list.notices.length === 0;
   const isFailed = state.kind === 'failed';
   const side = () => {
@@ -134,11 +123,7 @@ export function NoticesFull({
       />
       {side()}
       {/* 줄에서 본 사업장의 값이 카드에서도 먼저 선다. 옆 카드에서 고른 사업장과는 따로다. */}
-      <PhoneCard
-        isOpen={isOpen}
-        onClose={close}
-        card={card === null || isGone ? null : { ...card, pickedId: viewedId(viewed) }}
-      />
+      <PhoneCard sheet={sheet} firmId={viewedId(viewed)} />
     </div>
   );
 }

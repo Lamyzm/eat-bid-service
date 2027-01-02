@@ -5,31 +5,33 @@ import { useState, type ComponentProps } from 'react';
 
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 
+import type { PhoneSheet } from '../hooks/use-phone-sheet';
 import { NoticeCard } from './notice-card';
 
-type Card = Omit<ComponentProps<typeof NoticeCard>, 'heading' | 'onPick'>;
-
 export function PhoneCard({
-  isOpen,
-  onClose,
-  card
+  sheet: { card, isOpen, close },
+  firmId
 }: {
-  readonly isOpen: boolean;
-  readonly onClose: () => void;
-  /** 아직 세울 공고를 모르면 null이고 판도 열지 않는다. */
-  readonly card: Card | null;
+  readonly sheet: PhoneSheet;
+  /** 목록에서 값을 보던 사업장이다. */
+  readonly firmId: string | null;
 }) {
   return (
-    <Sheet open={isOpen && card !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
+    <Sheet open={isOpen && card !== null} onOpenChange={(next) => (next ? undefined : close())}>
       {/* 색 이름은 펼침판 안의 칸에만 걸린다. 그 밖에 그려지는 이 판에는 따로 단다. */}
       <SheetContent side='bottom' data-notice-sheet='' data-tile-tone='blue'>
-        {card === null ? null : <Opened key={card.notice.auctionAttemptId} {...card} />}
+        {card === null ? null : (
+          <Opened key={card.notice.auctionAttemptId} {...card} pickedId={firmId} />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Opened({ pickedId, ...card }: Card) {
+function Opened({
+  pickedId,
+  ...card
+}: Omit<ComponentProps<typeof NoticeCard>, 'heading' | 'onPick'>) {
   const [chosenId, choose] = useState<string | null>(null);
   return (
     <NoticeCard

@@ -134,6 +134,8 @@
   --eb-tile-blue-past: #adc7f2;
   --eb-tile-blue-on-past: #0e326d;
   --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  /* 파란 칸에서 막대가 글 뒤에 깔릴 때의 바탕이다(#1557). 비치는 값은 대비를 잴 수 없어 섞은 값을 적는다. */
+  --eb-tile-blue-bar-ground: #2d70dd;
   /* 파란 칸 위의 낙찰 글, 짚은 구슬의 테, 사업장을 넣는 단추와 그 hover다(#1546). 낙찰 글은 호박 칸 바탕(#ffe2a3)보다 옅어야 4.5:1을 넘는다. */
   --eb-tile-blue-won: #fff0cf;
   --eb-tile-blue-halo: rgb(255 255 255 / 0.45);
@@ -299,6 +301,7 @@
   --eb-tile-blue-past: #adc3e5;
   --eb-tile-blue-on-past: #0e2c5c;
   --eb-tile-blue-hover: rgb(255 255 255 / 0.1);
+  --eb-tile-blue-bar-ground: #2d64be;
   --eb-tile-blue-won: #ffe9bd;
   --eb-tile-blue-halo: rgb(255 255 255 / 0.4);
   --eb-tile-blue-action: #0f3675;

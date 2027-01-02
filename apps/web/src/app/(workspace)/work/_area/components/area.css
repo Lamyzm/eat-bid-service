@@ -71,6 +71,7 @@
   [data-slot='area-head'] {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -137,6 +138,17 @@
     }
     [data-slot='seat-grid'] b {
       font-size: 1rem;
+    }
+  }
+  /* 눕힌 휴대폰이다. 타일을 더 낮출 수 없어 넘치는 만큼 고르기가 제 안에서 스크롤한다. */
+  @media (640px <= width < 1024px) and (height < 576px) {
+    [data-slot='area-picker'] {
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      /* 가장자리 단추의 초점 테두리가 잘리지 않게 한다. */
+      margin: -0.25rem;
+      padding: 0.25rem;
+      scrollbar-width: thin;
     }
   }
 }

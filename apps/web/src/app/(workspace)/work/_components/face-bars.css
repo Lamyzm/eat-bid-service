@@ -64,7 +64,7 @@
     }
   }
   [data-tile-tone='blue'] [data-slot='face-bar'] {
-    --bar-ground: var(--eb-tile-blue-hover);
+    --bar-ground: var(--eb-tile-blue-bar-ground);
     --bar: var(--eb-tile-blue-action);
   }
 }

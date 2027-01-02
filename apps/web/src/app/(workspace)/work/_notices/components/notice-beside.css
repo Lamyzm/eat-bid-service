@@ -21,6 +21,15 @@
       padding-right: 3rem;
     }
   }
+  /* 첫 화면보다 좁은 목록이다. 품목과 지역이 한 줄에 다 서지 않으면 자르지 않고 다음 줄로 넘긴다. */
+  [data-notice-beside] [data-slot='notice-under'] {
+    flex-wrap: wrap;
+    white-space: normal;
+    word-break: keep-all;
+    > [data-rest] {
+      max-width: 100%;
+    }
+  }
   /* 좁은 목록에서는 품목이 먼저 잘린다. 칸이 줄어도 읽히는 왼쪽에서 폭을 덜어 목록에 준다. */
   @media (1024px <= width <= 1340px) {
     [data-expanded]:has([data-notice-beside]) [data-slot='tile-full'] {
@@ -118,8 +127,20 @@
   }
 }
 
-/* 칸 색 위에서는 기본 초점 테두리가 옅어 보이지 않는다. 칸의 글 색으로 두른다. */
 @layer utilities {
+  /* 첫 화면의 넓은 목록은 학교 이름을 한 줄로 줄이지만 여기서는 두 줄, 아주 좁은 휴대폰에서는 세 줄까지 적는다. */
+  [data-notice-beside] [data-slot='notice-row'] button[data-notice][data-notice] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    @media (width < 360px) {
+      -webkit-line-clamp: 3;
+    }
+  }
+  /* 칸 색 위에서는 기본 초점 테두리가 옅어 보이지 않는다. 칸의 글 색으로 두른다. */
   [data-expanded]:has([data-notice-beside])
     [data-slot='tile-side']
     :is([data-slot='toggle'], [data-slot='button'], [data-slot='checkbox']):focus-visible {
