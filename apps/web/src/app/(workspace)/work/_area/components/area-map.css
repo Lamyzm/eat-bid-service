@@ -28,9 +28,21 @@
     inset: 0;
     pointer-events: none;
     container: area-map-labels / inline-size;
-    > span {
+    /* 자리 하나에 시도가 둘 이상 서면(전남광주와 통합 전 코드) 위아래로 쌓고 이름과 건수를 한 줄에 둔다. */
+    > [data-slot='area-map-spot'] {
       position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25em;
       translate: -50% -50%;
+    }
+    > div > span:not(:only-child) > b {
+      display: inline;
+      margin-left: 0.25em;
+    }
+    > div > span {
+      position: relative;
       cursor: pointer;
       pointer-events: auto;
       color: var(--tile-ink);
@@ -57,7 +69,7 @@
       font-variant-numeric: tabular-nums;
     }
     /* 켜진 지역이 있는 시도는 파란 판, 지금 시군구를 보는 시도는 짙은 판이다. */
-    > span:is([data-lit], [data-look]) {
+    > div > span:is([data-lit], [data-look]) {
       z-index: 1;
       border-radius: 0.2em;
       background-color: var(--eb-tile-blue);
@@ -65,13 +77,13 @@
       color: var(--eb-tile-blue-ink);
       text-shadow: none;
     }
-    > span[data-look] {
+    > div > span[data-look] {
       z-index: 2;
       background-color: var(--tile-ink);
       box-shadow: 0 0 0 0.15em var(--tile-ink);
       color: var(--eb-panel);
     }
-    > span[data-focused] {
+    > div > span[data-focused] {
       z-index: 3;
       outline: 2px solid var(--eb-ink-1);
       outline-offset: 0.25em;
@@ -79,13 +91,13 @@
   }
   /* 좁은 지도에서 옆 이름표와 겹치면 건수를 빼고 이름만 세운다. */
   @container area-map-labels (width < 14.5rem) {
-    [data-slot='area-map-labels'] > span:not([data-look]) > b {
+    [data-slot='area-map-labels'] > div > span:not([data-look]) > b {
       display: none;
     }
   }
   /* 휴대폰 지도에서는 이름끼리 겹친다. 켜진 시도와 지금 보는 시도의 이름만 세우고, 누른 시도의 이름은 아래 판의 제목이 말한다. */
   @container area-map-labels (width < 11rem) {
-    [data-slot='area-map-labels'] > span:not([data-lit], [data-look]) {
+    [data-slot='area-map-labels'] > div > span:not([data-lit], [data-look]) {
       display: none;
     }
   }

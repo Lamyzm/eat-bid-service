@@ -29,7 +29,10 @@ export class NationalRegionsController {
   @ResponseSchema(operation.successResponses[200].schema)
   async read(@Query(new StandardSchemaPipe(operation.querySchema)) query: IntakeRegionsQuery): Promise<IntakeRegionsV1Response> {
     try {
-      return toIntakeRegionsResponse(await this.runner.run(this.regions.execute()), { collected: query.include?.includes("collected") === true });
+      return toIntakeRegionsResponse(await this.runner.run(this.regions.execute()), {
+        collected: query.include?.includes("collected") === true,
+        foldedSidos: query.include?.includes("folded-sidos") === true,
+      });
     } catch (error) {
       if (error instanceof NationalBoardUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;

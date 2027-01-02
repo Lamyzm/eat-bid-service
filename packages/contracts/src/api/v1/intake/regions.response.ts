@@ -48,6 +48,11 @@ export const intakeRegionSidoSchema = z.strictObject({
   counts: intakeRegionCountsSchema,
   sigungus: z.array(intakeRegionSigunguSchema).max(intakeRegionMaxSigungus),
   unknownSigungu: intakeRegionCountsSchema,
+  /**
+   * `counts`에 이미 더해 따로 싣지 않은 통합 전 시도다(`include=folded-sidos`를 보낸 요청에만). 사업장 지역이 이 코드일 때 받는 시도를 찾고,
+   * 코드값 하나로 거르는 화면(`하루 그림`)이 빠뜨리는 개찰이 있는지 본다.
+   */
+  foldedSidos: z.array(z.strictObject({ sido: codeReferenceSchema, openings: nonNegativeCountSchema })).max(4).optional(),
 }).meta({ id: "IntakeRegionSido" });
 export type IntakeRegionSido = z.infer<typeof intakeRegionSidoSchema>;
 

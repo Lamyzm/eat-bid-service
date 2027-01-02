@@ -4,7 +4,7 @@ import { Effect } from "effect";
 
 import { kstDate, kstDayAfter, kstDayStart } from "../../../procurement/domain/kst-day";
 import type { IntakeTodayWindow } from "../../application/intake-today-reader";
-import { NOW, noticeFacts, readerOf, resultFacts, TODAY_START } from "../testing/national-board-records";
+import { NOW, noticeFacts, readerOf, resultFacts, sido, TODAY_START } from "../testing/national-board-records";
 import type { FeedFilter, FeedRecord } from "./national-board-reader";
 import { ReadNationalFeed } from "./read-national-feed";
 
@@ -23,8 +23,8 @@ const PAGE: FeedRecord = {
   hasMore: true,
 };
 
-const execute = (snapshot: Parameters<typeof readerOf>[0], pick: Parameters<ReadNationalFeed["execute"]>[0]["pick"]) =>
-  Effect.runPromise(new ReadNationalFeed(readerOf(snapshot), fixedClock(NOW), PAGING).execute({ filter: FILTER, pick }));
+const execute = (snapshot: Parameters<typeof readerOf>[0], pick: Parameters<ReadNationalFeed["execute"]>[0]["pick"], filter: FeedFilter = FILTER) =>
+  Effect.runPromise(new ReadNationalFeed(readerOf({ regionCodes: async () => [], ...snapshot }), fixedClock(NOW), PAGING).execute({ filter, pick }));
 
 describe("전국 현황판 목록 읽기", () => {
   test("쪽을 읽으면 고른 거름과 쪽 크기를 넘기고, 더 이른 묶음이 있을 때만 이 쪽의 가장 이른 시각을 다음 쪽 자리로 낸다", async () => {
@@ -41,6 +41,21 @@ describe("전국 현황판 목록 읽기", () => {
       [FILTER, { before: null, instants: 2, rowsPerGroup: 3 }],
       [FILTER, { before: EARLY, instants: 2, rowsPerGroup: 3 }],
     ]);
+  });
+
+  test("통합 코드를 거르면 지도에서 그 수에 더해진 통합 전 코드의 소식도 함께 읽는다", async () => {
+    const asked: unknown[] = [];
+    await execute({
+      regionCodes: async () => [
+        sido(5, "광주", "gwangju", []),
+        sido(13, "전남", "south-jeolla", []),
+        sido(18, "전남광주", ["gwangju", "south-jeolla"], []),
+      ],
+      latestArrival: async () => LATE,
+      feedPage: async (_window, filter) => { asked.push(filter); return NO_MORE; },
+    }, { kind: "page", before: null }, { kind: null, sidoId: 18n, sigunguIds: null });
+
+    expect(asked).toEqual([{ kind: null, sidoId: 18n, sigunguIds: null, foldedSidoIds: [5n, 13n] }]);
   });
 
   test("묶음 하나를 이어 읽으면 그 묶음만 읽고 다음 쪽 자리는 내지 않는다", async () => {

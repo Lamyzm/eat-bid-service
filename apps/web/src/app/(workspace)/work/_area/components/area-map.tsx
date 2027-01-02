@@ -7,7 +7,8 @@ import { SidoMap } from '@/entities/sido-map/components/sido-map';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 
 import type { SidoView } from '../utils/present-area-full';
-import { MAP_FRAME, sidoSpot } from '../utils/sido-spots';
+import { labelSpots } from '../utils/label-spots';
+import { MAP_FRAME } from '../utils/sido-spots';
 import './area-map.css';
 
 const FRAME_STYLE = {
@@ -45,23 +46,27 @@ export function AreaMap({
         />
         {/* 이름과 건수는 지도 단추가 이미 말한다. 이름표를 누르는 것은 마우스와 손가락의 지름길이다. */}
         <div aria-hidden data-slot='area-map-labels'>
-          {sidos.map(({ code, name, count, shapeKeys, lit }) => {
-            const spot = sidoSpot(shapeKeys);
-            return spot === null ? null : (
-              <span
-                key={code}
-                role='presentation'
-                data-look={code === look || undefined}
-                data-lit={lit || undefined}
-                data-focused={code === focused || undefined}
-                style={{ left: `${spot.left}%`, top: `${spot.top}%` }}
-                onClick={() => onLook(code)}
-              >
-                {name}
-                <b>{groupDigits(count)}</b>
-              </span>
-            );
-          })}
+          {labelSpots(sidos).map(({ left, top, sidos: stacked }) => (
+            <div
+              key={stacked[0]?.code}
+              data-slot='area-map-spot'
+              style={{ left: `${left}%`, top: `${top}%` }}
+            >
+              {stacked.map(({ code, name, count, lit }) => (
+                <span
+                  key={code}
+                  role='presentation'
+                  data-look={code === look || undefined}
+                  data-lit={lit || undefined}
+                  data-focused={code === focused || undefined}
+                  onClick={() => onLook(code)}
+                >
+                  {name}
+                  <b>{groupDigits(count)}</b>
+                </span>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </div>
